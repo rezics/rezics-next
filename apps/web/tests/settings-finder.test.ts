@@ -15,6 +15,11 @@ test('localized labels find the owning settings panel, retaining its ordinary or
   expect(matchingSections(full, m.shell_contrast(), personal).has('display')).toBe(true);
   expect(matchingSections(full, m.editor_preferences_heading(), personal).has('display')).toBe(true);
   expect(matchingSections(full, m.settings_muted_discussions_heading(), personal).has('watches')).toBe(true);
+  const answer = m.settings_notification_answer_change();
+  expect(matchingSections(full, answer, personal).has('notifications')).toBe(false);
+  expect(
+    matchingSections(full, answer, { ...personal, notificationKinds: ['answer_change'] }).get('notifications'),
+  ).toBe(answer);
   expect(matchingSections(full, m.account_security_settings(), personal).has('account')).toBe(true);
   expect(matchingSections(full, 'passkey', personal).has('account')).toBe(true);
   expect(matchingSections(full, 'passkey', { ...personal, personal: false }).has('account')).toBe(false);

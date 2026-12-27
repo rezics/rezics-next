@@ -1,8 +1,16 @@
 import { m } from '../paraglide/messages.js';
+import { notificationName } from './notification-target';
+import type { PreferencePageKind } from './preferences';
 import type { SettingsSection } from './sections-navigation';
 
 type Section = SettingsSection['id'];
-export type SectionSearchScope = { personal: boolean; shelf: boolean; gameSaves?: boolean; inventory?: boolean };
+export type SectionSearchScope = {
+  personal: boolean;
+  shelf: boolean;
+  gameSaves?: boolean;
+  inventory?: boolean;
+  notificationKinds?: readonly PreferencePageKind['kind'][];
+};
 
 /** Match only section names and local control labels. Never index a panel's contents or form values. */
 function topics(id: Section, scope: SectionSearchScope): string[] {
@@ -37,7 +45,7 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
     case 'search':
       return [m.search_text_operators()];
     case 'notifications':
-      return [m.inbox_notification_preferences()];
+      return [m.inbox_notification_preferences(), ...(scope.notificationKinds ?? []).map(notificationName)];
     case 'watches':
       return [m.settings_muted_discussions_heading()];
     case 'profile':

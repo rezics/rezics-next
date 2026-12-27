@@ -1,10 +1,12 @@
 import { jsonParameter } from '../database/json.ts';
 import type { Pool, PoolClient } from 'pg';
 import { systemClock, type KernelClock } from '../clock.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { notificationAllowed, readAccount, deadlineClient, within } from './access-port.ts';
+import { deleteDiscussionViews } from './discussion-view-store.ts';
+import readOverlap from './notice-overlap.sql';
 import readFinalization from './notice-read-finalization.sql';
 import recordFinalization from './notice-record-finalization.sql';
 import deleteFinalizations from './notice-delete-finalizations.sql';
@@ -39,6 +41,9 @@ const NOTICE_KINDS = [
   'mention',
   'thread_watch',
   'publication_activity',
+  'answer_change',
+  'status_change',
+  'discussion_view',
   'geo_subscription',
   'moderation_decision',
 ] as const;
@@ -186,13 +191,47 @@ type RecipientNoticeGuard = (client: Pick<PoolClient, 'query'>) => Promise<boole
 
 export function finalizeOptionalNotice(
   pool: Pool,
-  notice: NoticeInput & { kind: Exclude<OptionalNoticeKind, 'geo_subscription'> },
+  notice: NoticeInput & { kind: Exclude<OptionalNoticeKind, 'geo_subscription' | 'discussion_view'> },
   readable: boolean,
   deadline: number,
   clock: KernelClock = systemClock,
   watch?: NoticeWatch,
 ): Promise<void> {
   return finalizeRecipientNotice(pool, notice, readable, deadline, clock, watch);
+}
+
+type OpeningMatch = Pick<NoticeInput, 'recipientId' | 'createdAt'> & {
+  threadId: string;
+  postId: string;
+  actorId: string;
+  readable: boolean;
+};
+
+/** Saved views supply one current match across all active enrollments for this recipient. */
+export function finalizeDiscussionViewNotice(
+  pool: Pool,
+  { readable, ...match }: OpeningMatch,
+  deadline: number,
+  guard: RecipientNoticeGuard,
+  clock: KernelClock = systemClock,
+): Promise<void> {
+  if (match.actorId === match.recipientId) return Promise.resolve();
+  return finalizeRecipientNotice(
+    pool,
+    {
+      ...match,
+      noticeId: newId(requiredRoute(match.recipientId, 'recipient')),
+      kind: 'discussion_view',
+      sourceId: match.postId,
+      decisionId: null,
+      reportId: null,
+    },
+    readable,
+    deadline,
+    clock,
+    undefined,
+    guard,
+  );
 }
 
 /** Geo owns the immutable transition and checks its current enrollment at the recipient commit. */
@@ -227,6 +266,16 @@ export function finalizeGeoNotice(
     guard,
   );
 }
+
+// A reply and a thread watch remain independent. A single opening can qualify via several watches.
+const openingKinds = ['publication_activity', 'discussion_view'];
+const overlapKinds: Partial<Record<OptionalNoticeKind, string[]>> = {
+  publication_activity: ['reply', 'mention', 'thread_watch', 'discussion_view'],
+  discussion_view: ['reply', 'mention', 'thread_watch', 'publication_activity'],
+  reply: openingKinds,
+  mention: openingKinds,
+  thread_watch: openingKinds,
+};
 
 /** Finalize an optional send only after independently released resource Access.
  * Native recipient writers must update core.partition before committing. Its
@@ -306,17 +355,15 @@ async function finalizeRecipientNotice(
                     choices: watch.choiceIds ?? [],
                     published_at: watch.publishedAt,
                   })) !== null);
+            const kinds = overlapKinds[notice.kind];
             const overlapping =
-              notice.kind !== 'geo_subscription' &&
-              (
-                await client.query(
-                  notice.kind === 'publication_activity'
-                    ? `SELECT 1 FROM content.notice WHERE route=$1 AND recipient_id=$2 AND source_id=$3
-                   AND kind IN ('reply','mention','thread_watch') LIMIT 1`
-                    : `SELECT 1 FROM content.notice WHERE route=$1 AND recipient_id=$2 AND source_id=$3 AND kind='publication_activity'`,
-                  [route, notice.recipientId, notice.sourceId],
-                )
-              ).rowCount === 1;
+              !!kinds &&
+              (await readOverlap.run(client, {
+                route,
+                recipient_id: notice.recipientId,
+                source_id: notice.sourceId,
+                kinds,
+              })) !== null;
             // Source Access observations precede this checkout. Fence an
             // intervening suspension at the current native account point,
             // without another Access checkout under the recipient transaction.
@@ -441,7 +488,9 @@ export async function deleteAccountNoticePage(pool: Pool, accountId: string): Pr
       accountId,
       NOTICE_PAGE_SIZE - deleted - finalized - watches,
     );
-    const removed = deleted + finalized + watches + boards;
+    const remaining = NOTICE_PAGE_SIZE - deleted - finalized - watches - boards;
+    const views = remaining ? await deleteDiscussionViews(client, route, accountId, remaining) : 0;
+    const removed = deleted + finalized + watches + boards + views;
     const total =
       removed + (await deleteAccountConversationMutes(client, route, accountId, NOTICE_PAGE_SIZE - removed));
     return total + (await deleteReportDeliveryPage(client, route, accountId, NOTICE_PAGE_SIZE - total));
@@ -591,7 +640,10 @@ export async function eraseAccountNoticesPage(
         WHERE list.route=$1 AND list.account_id=$2 AND list.slot=page.slot`,
         [route, accountId, 50 - removed],
       );
-      const total = removed + (lists.rowCount ?? 0);
+      const removedWithLists = removed + (lists.rowCount ?? 0);
+      const remaining = 50 - removedWithLists;
+      const total =
+        removedWithLists + (remaining ? await deleteDiscussionViews(client, route, accountId, remaining) : 0);
       const removedWithMutes = total + (await deleteAccountConversationMutes(client, route, accountId, 50 - total));
       const found =
         removedWithMutes + (await deleteReportDeliveryPage(client, route, accountId, 50 - removedWithMutes));

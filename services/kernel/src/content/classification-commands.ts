@@ -16,7 +16,7 @@ import { jsonArrayParameter } from '../database/json.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccountActor, Actor } from '../request/access.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { accessCommandAuthorization } from './access-port.ts';
 import { ContentNotFoundError } from './command-errors.ts';
 import type { RequestContext } from './model.ts';
@@ -125,6 +125,15 @@ export async function setDiscussionFields(
       if (previous.revision !== body.policyRevision) conflict();
       const next = bindFields(previous.fields, fields);
       if (canonicalize(previous.fields) === canonicalize(next)) return noEffect({ revision: previous.revision });
+      // A retained field ID can be designated more than once. Only uninterrupted designation
+      // keeps the same start revision, including through renames and unrelated policy edits.
+      const revision = previous.revision + 1;
+      const status = next.find((field) => field.status);
+      const statusSinceRevision = !status
+        ? null
+        : status.id === previous.fields.find((field) => field.status)?.id
+          ? previous.statusSinceRevision
+          : revision;
       const updated = await tx.query(
         configure.sql,
         nativeQueryValues(configure, {
@@ -132,10 +141,10 @@ export async function setDiscussionFields(
           realm_id: realmId,
           expected: body.policyRevision,
           fields: jsonArrayParameter(next),
+          status_since_revision: statusSinceRevision,
         }),
       );
       if (updated.rowCount !== 1) conflict();
-      const revision = body.policyRevision + 1;
       return {
         value: { revision },
         events: [
@@ -249,7 +258,7 @@ export async function classifyDiscussion(
       authorization,
     },
     async (tx) => {
-      const { fields, boardId, revision: policyRevision } = await classificationPolicy(tx, realm);
+      const { fields, boardId, revision: policyRevision, statusSinceRevision } = await classificationPolicy(tx, realm);
       const row = await source.run(tx, { route, thread_id: threadId, term: '', headline: '' });
       if (!row || !row.first_post_id || !row.head_revision_id || !row.created_at) throw new ContentNotFoundError();
       if (
@@ -276,6 +285,9 @@ export async function classifyDiscussion(
       const approve = fields.some(
         (field) => field.source === 'approval' && field.options.some((option) => choices.includes(option.id)),
       );
+      const status = fields.find((field) => field.status);
+      const statusChanged = status?.options.some(({ id }) => before.includes(id) !== choices.includes(id));
+      const selectionId = statusChanged ? newId(route) : null;
       const updated = await tx.query(
         assign.sql,
         nativeQueryValues(assign, {
@@ -287,6 +299,9 @@ export async function classifyDiscussion(
           opening_revision: body.openingRevisionId,
           choices,
           expected: body.revision,
+          status_selection: selectionId,
+          status_since_revision: statusSinceRevision,
+          status_choice: status?.options.find(({ id }) => choices.includes(id))?.id ?? null,
           approved_revision: approve ? body.openingRevisionId : null,
         }),
       );
@@ -304,6 +319,15 @@ export async function classifyDiscussion(
             before,
             choices,
           ),
+          ...(selectionId
+            ? [
+                {
+                  type: 'com.rezics.content.thread.status.changed.v1',
+                  subject: threadId,
+                  data: { actorId: actor.accountId, selectionId },
+                },
+              ]
+            : []),
         ],
       };
     },

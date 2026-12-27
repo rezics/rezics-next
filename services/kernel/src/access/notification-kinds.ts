@@ -3,7 +3,10 @@ export const NOTIFICATION_KINDS = Object.freeze([
   Object.freeze({ kind: 'reply', optional: true, default: true } as const),
   Object.freeze({ kind: 'mention', optional: true, default: true } as const),
   Object.freeze({ kind: 'thread_watch', optional: true, default: true } as const),
+  Object.freeze({ kind: 'answer_change', optional: true, default: false } as const),
+  Object.freeze({ kind: 'status_change', optional: true, default: false } as const),
   Object.freeze({ kind: 'publication_activity', optional: true, default: true } as const),
+  Object.freeze({ kind: 'discussion_view', optional: true, default: true } as const),
   Object.freeze({ kind: 'geo_subscription', optional: true, default: true } as const),
   Object.freeze({ kind: 'moderation_decision', optional: false, default: true } as const),
 ] as const);

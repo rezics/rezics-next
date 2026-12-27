@@ -329,6 +329,27 @@ test('the exact decoder rejects another owner, notice or viewer envelope', () =>
   ).toThrow();
 });
 
+test('discussion changes cannot substitute another post, a stale label or a private view definition', () => {
+  const item = notice({
+    kind: 'status_change',
+    summary: 'changed the discussion status',
+    target: { ...notice().target, status: 'Fixed' },
+  });
+  const decode = (notice: unknown) => decodeInboxNotice({ viewer: { state: 'current' }, notice }, 'alice', item.id);
+  expect(decode(item).target.status).toBe('Fixed');
+  expect(() => decode({ ...item, summary: 'cleared the discussion status' })).toThrow();
+  expect(() => decode({ ...item, target: notice().target })).toThrow();
+  const answer = notice({ kind: 'answer_change', summary: 'accepted an answer' });
+  expect(() =>
+    decode({
+      ...answer,
+      actions: { ...answer.actions, open: { kind: 'thread_post', threadId: answer.threadId, postId: 'post-2' } },
+    }),
+  ).toThrow();
+  const view = notice({ kind: 'discussion_view', summary: 'new discussion matching a saved view' });
+  expect(() => decode({ ...view, target: { ...view.target, viewName: 'My saved view' } })).toThrow();
+});
+
 test('geographic notices open only the admitted Subject and do not accept private context', () => {
   const item = notice({
     kind: 'geo_subscription',

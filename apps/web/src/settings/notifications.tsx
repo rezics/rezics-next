@@ -26,7 +26,7 @@ import { useSettingsNavigationDraft } from './reading-navigation';
 
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { useSettingsCurrent, useSettingsReadCurrent, useSettingsDisposal } from './settings-session-owner';
-import type { NotificationPreferenceKind } from './notification-target';
+import { notificationName, type NotificationPreferenceKind } from './notification-target';
 
 const preferenceActionClassName = 'ui-control';
 
@@ -109,16 +109,6 @@ function activationSource(event: NotificationFocusActivation | HTMLElement) {
   if (submitter instanceof HTMLElement) return submitter;
   const current = document.activeElement;
   return current instanceof HTMLElement && event.currentTarget.contains(current) ? current : event.currentTarget;
-}
-
-export function notificationName(kind: string): string {
-  if (kind === 'reply') return m.settings_notification_reply();
-  if (kind === 'mention') return m.settings_notification_mention();
-  if (kind === 'thread_watch') return m.settings_notification_thread_watch();
-  if (kind === 'publication_activity') return m.settings_notification_publication_activity();
-  if (kind === 'geo_subscription') return m.settings_notification_geo_subscription();
-  if (kind === 'moderation_decision') return m.settings_notification_moderation_decision();
-  return kind;
 }
 
 export function NotificationsCard({
@@ -329,9 +319,11 @@ export function NotificationsCard({
                 const confirmed = state.known.notifications[kind];
                 const hasDraft = state.intent?.[kind] !== undefined || checked !== confirmed;
                 const readOnly = state.currentAdvice && !canEdit ? `${ids}-read-only` : undefined;
-                const description = linked
-                  ? [`${id}-values`, readOnly, `${id}-back`, waitDescription].filter(Boolean).join(' ')
-                  : waitDescription;
+                const help = kind === 'answer_change' ? m.settings_notification_answer_change_help() : undefined;
+                const description =
+                  [help && `${id}-help`, linked && `${id}-values`, readOnly, linked && `${id}-back`, waitDescription]
+                    .filter(Boolean)
+                    .join(' ') || undefined;
                 return (
                   <form
                     key={kind}
@@ -358,6 +350,7 @@ export function NotificationsCard({
                       <Field orientation="horizontal">
                         <FieldContent className="min-w-0">
                           <FieldTitle className="max-w-full wrap-anywhere">{name}</FieldTitle>
+                          {help ? <FieldDescription id={`${id}-help`}>{help}</FieldDescription> : null}
                           {linked ? (
                             <FieldDescription
                               id={`${id}-values`}
@@ -421,7 +414,7 @@ export function NotificationsCard({
                             value="true"
                             defaultChecked={checked}
                             disabled={rowDisabled}
-                            aria-describedby={waitDescription}
+                            aria-describedby={description}
                             aria-label={name}
                             className="size-5 shrink-0 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50"
                           />

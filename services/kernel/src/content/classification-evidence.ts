@@ -70,7 +70,13 @@ export function policyOf(row: {
 export async function classificationPolicy(client: AccessClient, realm: Resource) {
   const row = await policy.run(client, { route: realm.route, realm_id: realm.id });
   if (!row) throw new ContentNotFoundError();
-  return { boardId: row.board_id, answerMode: row.answer_mode, answerRevision: row.answer_revision, ...policyOf(row) };
+  return {
+    boardId: row.board_id,
+    answerMode: row.answer_mode,
+    answerRevision: row.answer_revision,
+    statusSinceRevision: row.status_since_revision,
+    ...policyOf(row),
+  };
 }
 
 /** Only a public endpoint requires a second, anonymous read. The actual visitor always needs current Realm access. */

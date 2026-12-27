@@ -62,8 +62,9 @@ jump the server checks the current destination again. No action creates a public
 ## Thread watch
 
 A publication watch covers new discussions in the selected Realm or Global. A thread watch covers later published
-replies in that thread. The listing bell opens Discussion notifications and the conversation bell opens
-Reply notifications. Each has its own in-app notification preference and still requires readable activity.
+replies and separately enabled answer and controlled status changes in that thread. The conversation bell
+opens Discussion notifications. About watching links to the optional account switches. An opted-in reply
+author can also receive an acceptance without starting a watch. Each kind requires readable activity.
 Both controls link to the localized Settings sections for managing watches and choosing notification preferences.
 Stopping one watch leaves the other intact. Publication changes use the original revision and command key for
 exact retries. Show the acknowledgement separately when a read fails or differs from its revision or state.

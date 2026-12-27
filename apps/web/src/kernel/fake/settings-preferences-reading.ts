@@ -2,12 +2,14 @@ import { decodePreferenceValues, isSidebarSettings, type SidebarSettings } from 
 import { editorPreferencesEqual, mergeEditorPreferences } from '@rezics/editor/preferences';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
-import { settingsPreferencePage } from './settings-notifications';
+import { mergeStoryNotifications, settingsPreferencePage } from './settings-notifications';
 import { mergeStoryShelf } from './shelf-preference-patch';
 import recording from '../recorded/settings-preferences.json';
 import {
+  parseNotificationChange,
   parsePreferenceChange,
   shelfAdviceFor,
+  type NotificationPatch,
   type PreferenceChange,
   type ReadingPreferences,
   type SettingsPage,
@@ -15,7 +17,7 @@ import {
 import { readingAdviceFor, type ReadingIO } from '../../settings/reading-preferences';
 
 type StoryPreferences = ReadingPreferences & { sidebar?: SidebarSettings | null };
-type StoryChange = PreferenceChange & Pick<StoryPreferences, 'sidebar'>;
+type StoryChange = PreferenceChange & Pick<StoryPreferences, 'sidebar'> & { notifications?: NotificationPatch };
 
 function preferenceAdvice(values: ReadingPreferences) {
   return {
@@ -40,7 +42,14 @@ export function readingFixture(
   initial.advice = preferenceAdvice(initial);
   let current: StoryPreferences = { ...initial };
   let notifications = { ...recording.notifications };
-  const receipts = new Map<string, { input: string; preferences: ReadingPreferences }>();
+  const receipts = new Map<
+    string,
+    {
+      input: string;
+      preferences: ReadingPreferences;
+      notifications: typeof notifications;
+    }
+  >();
   const calls: Readonly<PreferenceChange>[] = [];
   let reads = 0;
   let nextRead: { result: SettingsPage; ready: Promise<void> } | undefined;
@@ -76,6 +85,8 @@ export function readingFixture(
         input.editor === undefined ? current.editor : mergeEditorPreferences(current.editor ?? {}, input.editor);
       if (editor === null) return { ok: false, reason: 'invalid', failure: { status: 422 } };
       const shelf = input.shelf === undefined ? current.shelf : mergeStoryShelf(current.shelf ?? {}, input.shelf);
+      const nextNotifications =
+        input.notifications === undefined ? notifications : mergeStoryNotifications(notifications, input.notifications);
       const next: StoryPreferences = {
         ...current,
         ...(input.sidebar !== undefined ? { sidebar: input.sidebar } : {}),
@@ -86,6 +97,7 @@ export function readingFixture(
         version: current.version,
       };
       if (
+        JSON.stringify(nextNotifications) !== JSON.stringify(notifications) ||
         next.spoilerLevel !== current.spoilerLevel ||
         next.suitability !== current.suitability ||
         JSON.stringify(next.sidebar ?? null) !== JSON.stringify(current.sidebar ?? null) ||
@@ -95,7 +107,8 @@ export function readingFixture(
         next.version++;
       next.advice = preferenceAdvice(next);
       current = next;
-      receipts.set(input.idempotencyKey, { input: JSON.stringify(input), preferences: { ...current } });
+      notifications = nextNotifications;
+      receipts.set(input.idempotencyKey, { input: JSON.stringify(input), preferences: { ...current }, notifications });
       if ((scenario === 'lost' || scenario === 'unavailable') && calls.length === 1)
         return { ok: false, reason: 'unavailable', failure: { status: null } };
       return { ok: true, preferences: { ...current } };
@@ -142,6 +155,7 @@ export function readingFixture(
       return finish;
     },
     current: () => ({ ...current, notifications: { ...notifications } }),
+    receiptNotifications: (key: string) => receipts.get(key)!.notifications,
     concurrent: (
       values: Partial<Pick<StoryPreferences, 'spoilerLevel' | 'suitability' | 'editor' | 'sidebar'>> = {},
     ) => {
@@ -266,6 +280,13 @@ export const routes: FakeRoute[] = [
         )
           return { status: 400, code: 'invalid_request' };
         input = { sidebar, expectedVersion, idempotencyKey: key };
+      } else if ('notifications' in body) {
+        input = parseNotificationChange({ ...body, idempotencyKey: key });
+        if (
+          !input ||
+          Object.keys(input.notifications ?? {}).some((kind) => !Object.hasOwn(recording.notifications, kind))
+        )
+          return { status: 400, code: 'invalid_request' };
       } else input = parsePreferenceChange({ ...body, idempotencyKey: key });
       if (!input) return;
       const result = await fixture.io.save(input);
@@ -273,7 +294,7 @@ export const routes: FakeRoute[] = [
         return { status: result.failure?.status ?? 503, code: result.failure?.code ?? 'dependency_unavailable' };
       const { advice, ...values } = result.preferences;
       const page = advice ?? readingAdviceFor(values);
-      const { notifications } = fixture.current();
+      const notifications = fixture.receiptNotifications(input.idempotencyKey);
       return {
         status: 200,
         sidebar: null,

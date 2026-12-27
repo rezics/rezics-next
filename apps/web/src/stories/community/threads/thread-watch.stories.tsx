@@ -113,7 +113,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Reply notifications and browser-session examples use prepared GET {watching} and PUT/DELETE 204 responses through the generated client. Native execution is verified separately.',
+          'Discussion notifications and browser-session examples use prepared GET {watching} and PUT/DELETE 204 responses through the generated client. Native execution is verified separately.',
       },
     },
   },

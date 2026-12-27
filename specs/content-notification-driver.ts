@@ -30,7 +30,16 @@ export interface ApiResult<T> {
   response: Response;
   value: T | null;
 }
-export type NoticeKind = 'reply' | 'mention' | 'publication_activity' | 'moderation_decision';
+export type NoticeKind =
+  | 'reply'
+  | 'mention'
+  | 'thread_watch'
+  | 'publication_activity'
+  | 'answer_change'
+  | 'status_change'
+  | 'discussion_view'
+  | 'geo_subscription'
+  | 'moderation_decision';
 export type Target = { kind: 'thread' | 'post'; id: string };
 export interface Post {
   id: string;

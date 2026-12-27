@@ -18,6 +18,7 @@ export const COMMUNITY_POLL_CLOSED = 'com.rezics.content.community-poll.closed.v
 const reactionKind = Type.Enum(REACTION_KINDS);
 
 const UUID = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
+const discussionChange = Type.Object({ actorId: UUID, selectionId: UUID }, { additionalProperties: false });
 const subjectIds = Type.Array(UUID, { maxItems: 128, uniqueItems: true });
 const activityAt = Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}(?:\\d{3})?Z$' });
 const threadIndexFields = {
@@ -153,14 +154,12 @@ export function CONTENT_EVENTS() {
           },
           { additionalProperties: false },
         ),
-        'com.rezics.content.thread.accepted-answer.changed.v1': Type.Object(
-          { actorId: UUID, selectionId: UUID },
-          { additionalProperties: false },
-        ),
         'com.rezics.content.discussion.fields.changed.v1': Type.Object(
           { realmId: UUID, actorId: UUID, revision: Type.Integer({ minimum: 1 }) },
           { additionalProperties: false },
         ),
+        'com.rezics.content.thread.accepted-answer.changed.v1': discussionChange,
+        'com.rezics.content.thread.status.changed.v1': discussionChange,
         'com.rezics.content.thread.classified.v1': Type.Object(
           {
             threadId: UUID,

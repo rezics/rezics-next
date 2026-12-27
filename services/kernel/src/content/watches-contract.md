@@ -152,9 +152,9 @@ first post, thread and publication revision. Delayed first publication counts. H
 and restores do not emit this original publication. A source refusal commits completed work so restoration cannot
 reopen it. Candidate timestamps retain database precision. Range checkouts end before recipient Access. Current
 source/board/thread/Realm/place eligibility precedes the delivered preference/finalization path, which additionally
-locks the live personal edge and suppresses an already sent reply/mention/thread notice from that source. All optional
-finalizers serialize on the same recipient/source advisory transaction key, and thread finalizers also check for an
-existing board notice; either worker order produces at most one notice. Refusals
+locks the live personal edge and suppresses an already sent reply, mention, thread or subscribed-view notice from that source. All optional
+finalizers serialize on the same recipient/source advisory transaction key, and opening notices check
+for a prior [saved-view or publication delivery](notifications-contract.md#notify-a-participant-about-a-decision). Refusals
 remain final across preference changes. The account-home watch and its inverse enrollment keys
 change atomically. Erasure includes board tombstones and cascades to every enrollment key.
 Retention includes board source progress.

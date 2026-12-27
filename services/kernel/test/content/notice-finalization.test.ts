@@ -4,6 +4,7 @@ import {
   deleteExpiredNoticesPage,
   eraseAccountNoticesPage,
   finalizeOptionalNotice,
+  finalizeDiscussionViewNotice,
 } from '../../src/content/notices.ts';
 import { createModerationDecisionEffect } from '../../src/content/moderation-decisions.ts';
 import { createReplyNoticeEffect } from '../../src/content/reply-notices.ts';
@@ -336,6 +337,49 @@ test('current recipient preference or eligibility before commit suppresses perma
       // success: the already committed recipient refusal must still win.
       await createReplyNoticeEffect(f.db.pool, f.accounts.access).run(event);
       expect(await f.notices(post.id)).toEqual([]);
+    }
+  } finally {
+    await f.close();
+  }
+}, 120_000);
+
+test('overlapping saved views and publication watches send once in either order, ignoring a withdrawn view', async () => {
+  const f = await replyNoticeFixture();
+  try {
+    const { principal: recipientId, recipient: actorId } = f.accounts;
+    for (const first of ['discussion_view', 'publication_activity', 'withdrawn']) {
+      const {
+        id: threadId,
+        firstPost: { id: postId },
+      } = await f.thread();
+      const match = { recipientId, actorId, threadId, postId, createdAt: new Date() };
+      const deadline = Date.now() + 30_000;
+      const view = (active: boolean) =>
+        finalizeDiscussionViewNotice(f.db.pool, { ...match, readable: true }, deadline, async () => active);
+      const place = () =>
+        finalizeOptionalNotice(
+          f.db.pool,
+          {
+            ...match,
+            noticeId: newId(routeOf(recipientId)!),
+            kind: 'publication_activity',
+            sourceId: postId,
+            decisionId: null,
+            reportId: null,
+          },
+          true,
+          deadline,
+        );
+      if (first === 'publication_activity') await place();
+      await view(first !== 'withdrawn');
+      await view(true);
+      await place();
+      expect(await f.notices(postId)).toMatchObject([
+        {
+          recipient_id: recipientId,
+          kind: first === 'discussion_view' ? 'discussion_view' : 'publication_activity',
+        },
+      ]);
     }
   } finally {
     await f.close();

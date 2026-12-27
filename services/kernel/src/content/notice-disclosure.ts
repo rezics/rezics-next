@@ -12,6 +12,7 @@ import {
   type NoticePostReference,
 } from './reads.ts';
 import { readReporterNoticeOutcome } from './reports.ts';
+import { discloseChange, type ChangeSource } from './discussion-notice-source.ts';
 import type { NoticeKind } from './notices.ts';
 import { isGeoNoticeContext, type GeoNoticeContext } from './geo-notice-contract.ts';
 
@@ -43,6 +44,7 @@ export type NoticeTarget = Readonly<{
   threadTitle: string | null;
   boardTitle: string | null;
   subjectId?: string;
+  status?: string;
 }>;
 
 export type NoticeOpenAction =
@@ -112,7 +114,9 @@ function projectionTarget(context: InboxPostContext | undefined, kind: NoticeKin
         threadId: context.threadId,
         postId: context.postId,
         ...(context.publishedByDelegate ? { publishedByDelegate: true } : {}),
-        ...(kind === 'reply' ? { place: context.place } : {}),
+        ...(['reply', 'answer_change', 'status_change', 'discussion_view'].includes(kind)
+          ? { place: context.place }
+          : {}),
         boardId: context.boardId,
         threadTitle: context.threadTitle,
         boardTitle: context.boardTitle,
@@ -203,6 +207,8 @@ export async function discloseNoticeCandidates(
       reportId: string | null;
     }
   >();
+  const changes = new Map<string, ChangeSource>();
+  const statuses = new Map<string, string>();
   const sourceBoards = new Map<string, string>();
   const sourceObservations = new Map<
     string,
@@ -218,27 +224,32 @@ export async function discloseNoticeCandidates(
   for (const candidate of candidates) {
     if (candidate.kind === 'geo_subscription') continue;
     if (candidate.kind !== 'moderation_decision') {
-      if (
-        candidate.source_id !== candidate.post_id ||
-        !candidate.thread_id ||
-        !candidate.post_id ||
-        routeOf(candidate.thread_id) === null ||
-        routeOf(candidate.thread_id) !== routeOf(candidate.post_id)
-      )
+      const { thread_id: threadId, post_id: postId, source_id: sourceId, kind } = candidate;
+      if (!threadId || !postId || !sourceId || routeOf(threadId) === null || routeOf(threadId) !== routeOf(postId))
         continue;
-      const ref = { threadId: candidate.thread_id, postId: candidate.post_id } satisfies NoticePostReference;
+      let summary: string;
+      if (kind === 'answer_change' || kind === 'status_change') {
+        const change = { kind, threadId, sourceId } satisfies ChangeSource;
+        const observed = await discloseChange(dependencies, change, postId);
+        if (!observed) continue;
+        changes.set(candidate.notice_id, change);
+        summary = observed.summary;
+      } else {
+        if (sourceId !== postId) continue;
+        summary = {
+          reply: 'replied in a discussion',
+          mention: 'mentioned you',
+          thread_watch: 'new activity in a watched discussion',
+          publication_activity: 'new discussion in a watched place',
+          discussion_view: 'new discussion matching a saved view',
+        }[kind];
+      }
+      const ref = { threadId, postId } satisfies NoticePostReference;
       refs.set(contextKey(ref), ref);
       source.set(candidate.notice_id, {
-        summary:
-          candidate.kind === 'reply'
-            ? 'replied in a discussion'
-            : candidate.kind === 'mention'
-              ? 'mentioned you'
-              : candidate.kind === 'thread_watch'
-                ? 'new activity in a watched discussion'
-                : 'new discussion in a watched place',
+        summary,
         ref,
-        open: { kind: 'thread_post', threadId: candidate.thread_id, postId: candidate.post_id },
+        open: { kind: 'thread_post', threadId, postId },
         decisionId: null,
         reportId: null,
       });
@@ -396,6 +407,15 @@ export async function discloseNoticeCandidates(
   const currentSourceIds = new Set<string>();
   for (const candidate of candidates) {
     if (!source.has(candidate.notice_id)) continue;
+    const change = changes.get(candidate.notice_id);
+    if (change && candidate.post_id) {
+      const current = await discloseChange(dependencies, change, candidate.post_id);
+      if (current && current.summary === source.get(candidate.notice_id)?.summary) {
+        currentSourceIds.add(candidate.notice_id);
+        if (current.status) statuses.set(candidate.notice_id, current.status);
+      }
+      continue;
+    }
     const before = sourceObservations.get(candidate.notice_id);
     if (!before) {
       if (source.has(candidate.notice_id)) currentSourceIds.add(candidate.notice_id);
@@ -526,10 +546,13 @@ export async function discloseNoticeCandidates(
         : candidate.actor_id
           ? (actors.get(candidate.actor_id) ?? unavailableNoticeActor())
           : unavailableNoticeActor();
+    const status = statuses.get(candidate.notice_id);
     result.set(candidate.notice_id, {
       actor,
       actorId: actor.state === 'available' ? actor.accountId : null,
-      target: boardContext ? projectionBoardTarget(board) : projectionTarget(context, candidate.kind),
+      target: boardContext
+        ? projectionBoardTarget(board)
+        : { ...projectionTarget(context, candidate.kind), ...(status ? { status } : {}) },
       // The author's decision receipt has its own identifiers even when the content context is withheld.
       ...(disclosed.decisionId && disclosed.ref ? { decisionTarget: disclosed.ref } : {}),
       summary: disclosed.summary,

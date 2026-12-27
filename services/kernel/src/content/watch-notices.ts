@@ -44,30 +44,35 @@ function validateEvent(event: CloudEvent): { source: WatchSource; route: number;
   return { source, route, publishedAt };
 }
 
-async function loadPage(
-  pool: Pool,
-  input: ReturnType<typeof validateEvent>,
-): Promise<{ rows: WatchRow[]; done: boolean }> {
-  const { source, route, publishedAt } = input;
+type WatchDelivery = {
+  sourceId: string;
+  threadId: string;
+  actorId: string;
+  route: number;
+  publishedAt: Date;
+};
+
+async function loadPage(pool: Pool, input: WatchDelivery): Promise<{ rows: WatchRow[]; done: boolean }> {
+  const { route, publishedAt } = input;
   return withWritableNoticeRoute(pool, route, async (client) => {
     await client.query(
-      `INSERT INTO content.thread_watch_notice_work(route,post_id,thread_id,published_at)
-       VALUES ($1,$2,$3,$4) ON CONFLICT (route,post_id) DO NOTHING`,
-      [route, source.itemId, source.threadId, publishedAt.toISOString()],
+      `INSERT INTO content.thread_watch_notice_work(route,source_id,thread_id,published_at)
+       VALUES ($1,$2,$3,$4) ON CONFLICT (route,source_id) DO NOTHING`,
+      [route, input.sourceId, input.threadId, publishedAt.toISOString()],
     );
     const progress = await client.query<WorkRow>(
       `SELECT thread_id::text, published_at, cursor_created_at::text, cursor_route, cursor_watch_id::text, done
        FROM content.thread_watch_notice_work
-       WHERE route=$1 AND post_id=$2 FOR UPDATE`,
-      [route, source.itemId],
+       WHERE route=$1 AND source_id=$2 FOR UPDATE`,
+      [route, input.sourceId],
     );
     const work = progress.rows[0];
-    if (!work || work.thread_id !== source.threadId || work.published_at.getTime() !== publishedAt.getTime())
+    if (!work || work.thread_id !== input.threadId || work.published_at.getTime() !== publishedAt.getTime())
       throw new TypeError('Thread-watch notice progress does not match its source');
     if (work.done) return { rows: [], done: true };
     const rows = (await readWatchPage.run(client, {
-      thread_id: source.threadId,
-      actor_id: source.actorId,
+      thread_id: input.threadId,
+      actor_id: input.actorId,
       published_at: publishedAt.toISOString(),
       cursor_created_at: work.cursor_created_at,
       cursor_route: work.cursor_route,
@@ -78,7 +83,7 @@ async function loadPage(
   });
 }
 
-async function advancePage(pool: Pool, route: number, postId: string, rows: readonly WatchRow[]): Promise<boolean> {
+async function advancePage(pool: Pool, route: number, sourceId: string, rows: readonly WatchRow[]): Promise<boolean> {
   const last = rows.at(-1);
   const done = rows.length < WATCH_PAGE_SIZE;
   await withWritableNoticeRoute(pool, route, async (client) => {
@@ -86,14 +91,14 @@ async function advancePage(pool: Pool, route: number, postId: string, rows: read
       await client.query(
         `UPDATE content.thread_watch_notice_work
          SET cursor_created_at=$3::timestamptz,cursor_route=$4::integer,cursor_watch_id=$5::uuid,done=$6
-         WHERE route=$1 AND post_id=$2 AND NOT done
+         WHERE route=$1 AND source_id=$2 AND NOT done
            AND (cursor_created_at IS NULL OR (cursor_created_at,cursor_route,cursor_watch_id) <= ($3::timestamptz,$4::integer,$5::uuid))`,
-        [route, postId, last.created_at, last.route, last.watch_id, done],
+        [route, sourceId, last.created_at, last.route, last.watch_id, done],
       );
     } else {
       await client.query(
-        `UPDATE content.thread_watch_notice_work SET done=true WHERE route=$1 AND post_id=$2 AND NOT done`,
-        [route, postId],
+        `UPDATE content.thread_watch_notice_work SET done=true WHERE route=$1 AND source_id=$2 AND NOT done`,
+        [route, sourceId],
       );
     }
   });
@@ -116,6 +121,25 @@ async function sourceIsReply(pool: Pool, input: ReturnType<typeof validateEvent>
   });
 }
 
+// All watch sources share the same strict enrollment cutoff and durable page frontier.
+// A change uses its routed selection ID so independent changes to one post never collide.
+export async function deliverThreadWatches(
+  pool: Pool,
+  input: WatchDelivery,
+  deliver: (row: WatchRow) => Promise<void>,
+) {
+  for (;;) {
+    const page = await loadPage(pool, input);
+    if (page.done) return;
+    for (const row of page.rows) {
+      if (row.route !== routeOf(row.watcher_account_id) || row.route !== routeOf(row.watch_id))
+        throw new TypeError('Thread-watch recipient identity does not match its route');
+      await deliver(row);
+    }
+    if (await advancePage(pool, input.route, input.sourceId, page.rows)) return;
+  }
+}
+
 /** The outer effect is a durable DBOS step; each keyset page commits progress after its recipient decisions. */
 export function createThreadWatchNoticeEffect(pool: Pool, access: Access): Effect {
   return {
@@ -127,12 +151,17 @@ export function createThreadWatchNoticeEffect(pool: Pool, access: Access): Effec
       if (input.publishedAt.getTime() < clock().getTime() - NOTICE_RETENTION_MS) return;
       if (!(await sourceIsReply(pool, input))) return;
       const readableDeps = { pool, access };
-      for (;;) {
-        const page = await loadPage(pool, input);
-        if (page.done) return;
-        for (const row of page.rows) {
-          if (row.route !== routeOf(row.watcher_account_id) || row.route !== routeOf(row.watch_id))
-            throw new TypeError('Thread-watch recipient identity does not match its route');
+      const { threadId, actorId, itemId } = input.source;
+      await deliverThreadWatches(
+        pool,
+        {
+          threadId,
+          actorId,
+          sourceId: itemId,
+          route: input.route,
+          publishedAt: input.publishedAt,
+        },
+        async (row) => {
           const deadline = deadlineFor(30_000);
           const readable = await postReadableByAccount(
             readableDeps,
@@ -164,10 +193,8 @@ export function createThreadWatchNoticeEffect(pool: Pool, access: Access): Effec
               publishedAt: input.publishedAt,
             },
           );
-        }
-        if (await advancePage(pool, input.route, input.source.itemId, page.rows)) return;
-        if (page.rows.length === 0) return;
-      }
+        },
+      );
     },
   };
 }
