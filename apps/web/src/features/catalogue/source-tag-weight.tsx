@@ -89,49 +89,62 @@ function reading(statement: Stmt): Reading {
 }
 
 /** A source metric adapter. Its evidence stays on this exact association, outside viewer actions. */
-export function SourceTagWeight({ statement, locale }: { statement: Stmt; locale: string }) {
+export function SourceTagWeight({
+  statement,
+  locale,
+  tag,
+  descriptionId,
+}: {
+  statement: Stmt;
+  locale: string;
+  tag?: string;
+  descriptionId?: string;
+}) {
   const result = reading(statement);
   const options = { locale: locale as never };
   if (result.state === 'absent') return null;
-  if (result.state === 'unsupported')
+  if (result.state !== 'available') {
+    const status =
+      result.state === 'unsupported'
+        ? m.subject_source_tag_weight_unsupported({}, options)
+        : result.state === 'empty'
+          ? m.subject_source_tag_weight_empty({}, options)
+          : m.subject_source_tag_weight_unavailable({}, options);
     return (
-      <span data-slot="source-tag-weight" data-state="unsupported" className="text-xs text-muted-foreground">
-        {m.subject_source_tag_weight_unsupported({}, options)}
+      <span
+        id={descriptionId}
+        data-slot="source-tag-weight"
+        data-state={result.state}
+        className="text-xs text-muted-foreground"
+      >
+        {status}
       </span>
     );
-  if (result.state === 'empty')
-    return (
-      <span data-slot="source-tag-weight" data-state="empty" className="text-xs text-muted-foreground">
-        {m.subject_source_tag_weight_empty({}, options)}
-      </span>
-    );
-  if (result.state !== 'available')
-    return (
-      <span data-slot="source-tag-weight" data-state="unavailable" className="text-xs text-muted-foreground">
-        {m.subject_source_tag_weight_unavailable({}, options)}
-      </span>
-    );
+  }
+  const weight = m.subject_source_tag_weight_value({ value: result.amount }, options);
+  const help = m.subject_source_tag_weight_source({}, options);
   return (
     <span
       data-slot="source-tag-weight"
       data-state="available"
-      className="inline-flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
+      className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
     >
       <a
         className="ui-touch-target inline-flex items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-ring"
+        aria-label={tag ? weight + ' · ' + tag : undefined}
         title={m.subject_source_tag_weight_record({}, options)}
         href={result.recordUrl}
         data-source-citation={result.recordUrl}
         rel="noopener noreferrer nofollow"
       >
-        {m.subject_source_tag_weight_value({ value: result.amount }, options)}
+        <span id={descriptionId}>{weight}</span>
       </a>
       <a
         className="ui-touch-target inline-flex min-h-7 min-w-7 items-center justify-center rounded-sm hover:text-foreground focus-visible:outline-ring"
         href={VNDB_DOCS}
         data-source-citation={VNDB_DOCS}
-        aria-label={m.subject_source_tag_weight_source({}, options)}
-        title={m.subject_source_tag_weight_source({}, options)}
+        aria-label={tag ? help + ' · ' + tag : help}
+        title={help}
         rel="noopener noreferrer nofollow"
       >
         <CircleHelp aria-hidden="true" className="size-4" />

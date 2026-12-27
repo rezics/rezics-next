@@ -15,9 +15,11 @@ export function ConceptMeaningDialog({
   request,
   label,
   read = readMeaning,
+  contextual = false,
 }: {
   request: ConceptMeaningRequest;
   label: string;
+  contextual?: boolean;
   read?: ConceptMeaningReader | undefined;
 }) {
   const o = { locale: request.locale as never };
@@ -59,11 +61,12 @@ export function ConceptMeaningDialog({
     >
       <DialogTrigger
         ref={opener}
+        aria-label={contextual ? m.subject_classification_meaning({}, o) + ' · ' + label : undefined}
         render={
           <Button
             type="button"
             variant="link"
-            className="ui-control h-auto max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere"
+            className={`ui-control h-auto max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere ${contextual ? 'text-destination underline underline-offset-4' : ''}`}
           />
         }
       >
