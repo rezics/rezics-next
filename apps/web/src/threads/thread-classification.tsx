@@ -82,7 +82,8 @@ export function ThreadClassification({ realmId, threadId, openingRevisionId, isC
       locale={visit.locale}
       subject={viewer.subject}
       csrfToken={allowed ? session.csrfToken : null}
-      active={!loaded.isFetching}
+      active={!loaded.isFetching && visit.resultCurrent()}
+      readVersion={visit.readVersion}
       current={visit.resultCurrent}
       sameReader={visit.current}
       reload={() => {
@@ -127,7 +128,7 @@ function ClassificationLink({
 }
 
 type Status = 'saving' | 'saved' | 'denied' | 'conflict' | 'invalid' | 'unknown';
-type Edit = { policy: number; revision: number; choices: string[] };
+type Edit = { policy: number; revision: number; asManager: boolean; choices: string[] };
 
 function ClassificationEditor({
   page,
@@ -135,6 +136,7 @@ function ClassificationEditor({
   subject,
   csrfToken,
   active,
+  readVersion,
   current,
   sameReader,
   reload,
@@ -144,6 +146,7 @@ function ClassificationEditor({
   subject: string;
   csrfToken: string | null;
   active: boolean;
+  readVersion: () => number;
   current: () => boolean;
   sameReader: () => boolean;
   reload: () => void;
@@ -154,7 +157,7 @@ function ClassificationEditor({
   const [edit, change] = useState<Edit>();
   const [status, report] = useState<Status>();
   const [accepted, accept] = useState<number>();
-  const [withdrawn, withdraw] = useState(false);
+  const [refusedAt, refuse] = useState<number>();
   const opener = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const notice = useRef<HTMLParagraphElement>(null);
@@ -167,9 +170,12 @@ function ClassificationEditor({
     !!edit && (choices.length !== thread.choices.length || choices.some((key) => !thread.choices.includes(key)));
   const pendingSave = status === 'unknown' || status === 'saving';
   const conflict =
-    status === 'conflict' || (edit && (edit.policy !== policyRevision || edit.revision !== thread.revision));
+    status === 'conflict' ||
+    (edit &&
+      (edit.policy !== policyRevision || edit.revision !== thread.revision || edit.asManager !== page.canManage));
   const stale = accepted !== undefined && thread.revision < accepted;
-  const canEdit = !!csrfToken && !withdrawn && page.coverage === 'current';
+  // A refused command loses its intent. Only a later admitted read may offer another edit.
+  const canEdit = !!csrfToken && (refusedAt === undefined || readVersion() > refusedAt) && page.coverage === 'current';
   const valid = validDiscussionChoices(page, choices);
   const path = `/${locale}/realms/${realmId}`;
   const record = JSON.stringify([subject, realmId, thread.id, thread.openingRevisionId]);
@@ -238,7 +244,7 @@ function ClassificationEditor({
       policyRevision,
       revision: thread.revision,
       openingRevisionId: thread.openingRevisionId,
-      asManager: page.canManage,
+      asManager: edit.asManager,
       choices: [...choices],
     };
     pending.current = command;
@@ -253,7 +259,7 @@ function ClassificationEditor({
     if (outcome.kind === 'saved' || outcome.kind === 'denied') {
       change(undefined);
       if (outcome.kind === 'saved') accept(outcome.revision);
-      else withdraw(true);
+      else refuse(readVersion());
       reload();
     }
     report(outcome.kind);
@@ -263,7 +269,7 @@ function ClassificationEditor({
     status === 'unknown'
       ? m.rfm_unknown()
       : status === 'denied'
-        ? m.rcm_denied()
+        ? m.rcm_change_denied()
         : status === 'saving'
           ? m.realm_shelf_loading()
           : conflict
@@ -313,7 +319,12 @@ function ClassificationEditor({
               className="ui-control"
               onClick={() => {
                 if (!current()) return;
-                change({ policy: policyRevision, revision: thread.revision, choices: thread.choices });
+                change({
+                  policy: policyRevision,
+                  revision: thread.revision,
+                  asManager: page.canManage,
+                  choices: thread.choices,
+                });
                 report(undefined);
                 focus.current = 'title';
               }}

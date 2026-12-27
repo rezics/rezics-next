@@ -82,7 +82,16 @@ export function managedDiscussionFixture(realmId: string): DiscussionClassificat
   };
 }
 
-type Scenario = 'current' | 'lost' | 'conflict' | 'sparse' | 'none' | 'incomplete' | 'missing-starter';
+type Scenario =
+  | 'current'
+  | 'lost'
+  | 'conflict'
+  | 'sparse'
+  | 'none'
+  | 'incomplete'
+  | 'missing-starter'
+  | 'manager-to-author'
+  | 'after-refusal';
 const missingStarter = key(88);
 type Visit = { scenario: Scenario; changed: Map<string, string[]>; receipt?: string };
 let active: Visit | undefined;
@@ -99,6 +108,8 @@ function allowed(request: Request) {
 
 function discussionPage(params: URLSearchParams) {
   const page = managedDiscussionFixture(interfaceRealmId);
+  if (active?.scenario === 'manager-to-author') page.canManage = true;
+  if (active?.scenario === 'after-refusal') page.canManage = false;
   if (active?.scenario === 'none') return { status: 200, ...page, fields: [], subjects: [] };
   if (active?.scenario === 'incomplete') page.coverage = 'incomplete';
   const threadId = params.get('threadId');
@@ -263,6 +274,12 @@ export const routes: FakeRoute[] = [
       const body = (await request.json()) as DiscussionAssignmentInput;
       const receipt = JSON.stringify([key, match[1], body]);
       if (visit.receipt === receipt) return { status: 200, revision: body.revision + 1 };
+      if (visit.scenario === 'manager-to-author') {
+        visit.scenario = 'after-refusal';
+        return { status: 403 };
+      }
+      if (visit.scenario === 'after-refusal' && (body.asManager || body.choices.includes(featured)))
+        return { status: 403 };
       if (visit.scenario === 'conflict') {
         visit.scenario = 'current';
         return { status: 409 };

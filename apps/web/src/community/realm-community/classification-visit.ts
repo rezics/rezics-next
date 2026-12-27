@@ -158,6 +158,7 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     path,
     result,
     resultCurrent,
+    readVersion: () => client.getQueryState(queryKey)?.dataUpdateCount ?? 0,
     router,
     session,
     sessionOwner: ownerState,

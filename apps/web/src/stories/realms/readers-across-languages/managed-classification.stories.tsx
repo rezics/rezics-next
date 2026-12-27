@@ -123,6 +123,29 @@ export const Assignment: Story = { render: render('thread') };
 export const Author: Story = { render: render('thread', 'current', first.authorId) };
 export const Conflict: Story = { render: render('thread', 'conflict') };
 export const LostSave: Story = { render: render('thread', 'lost') };
+export const ManagerToAuthor: Story = { render: render('thread', 'manager-to-author', first.authorId) };
+export const RefileAsAuthor: Story = {
+  ...ManagerToAuthor,
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const edit = () => view.findByRole('button', { name: m.rcm_edit() });
+    const save = () => view.getByRole('button', { name: m.rcm_save() });
+    await userEvent.click(await edit());
+    await userEvent.click(await view.findByRole('checkbox', { name: /Featured/ }));
+    await userEvent.click(save());
+    await expect(await view.findByText(m.rcm_change_denied())).toBeVisible();
+    await userEvent.click(await edit());
+    const protectedStatus = await view.findByRole('checkbox', { name: /Featured/ });
+    await expect(protectedStatus).toBeDisabled();
+    await expect(protectedStatus).not.toBeChecked();
+    await userEvent.click(view.getByRole('checkbox', { name: /Open for suggestions/ }));
+    await userEvent.click(save());
+    await expect(await view.findByText(m.rcm_saved())).toBeVisible();
+    await expect(await view.findByRole('link', { name: /Status.*Open for suggestions/ })).toBeVisible();
+  },
+};
 
 export const SearchWithinSection: Story = {
   tags: ['interaction', '!dev'],
@@ -145,9 +168,7 @@ export const SearchWithinSection: Story = {
     await expect(origin.searchParams.get('subject')).toBe(linkedModel.id);
     await expect(origin.searchParams.get('cursor')).toBe('past_hidden_rows');
     const row = within(result.closest('li')!);
-    await expect(
-      row.getByRole('link', { name: (name) => name.includes(m.rcm_approved_link()) }),
-    ).toBeVisible();
+    await expect(row.getByRole('link', { name: (name) => name.includes(m.rcm_approved_link()) })).toBeVisible();
     const refine = row.getByRole('link', { name: /Status · Featured/ });
     const selection = new URL(refine.getAttribute('href')!, destination).searchParams;
     await expect(selection.get('filters')).toBe(comparingEditions + ',' + featured);

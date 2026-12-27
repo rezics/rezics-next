@@ -12806,6 +12806,7 @@
   "rcm_unaccepted": "没有可见的已采纳答案",
   "rcm_filter_limit": "已选 32 项。请先移除一项再添加。",
   "rcm_approved_link": "管理员已确认此首帖关联",
+  "rcm_change_denied": "此次修改未获准，请查看当前分类。",
   "realm_address_missing": "如果你信任发链接的人，请私下向对方核实链接。不同社区可能同名。",
   "realm_appearance_add_on_save": "保存后添加",
   "realm_appearance_banner": "横幅",

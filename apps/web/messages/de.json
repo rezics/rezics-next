@@ -12806,6 +12806,7 @@
   "rcm_unaccepted": "Ohne sichtbare angenommene Antwort",
   "rcm_filter_limit": "Du hast 32 Optionen ausgewählt. Entferne eine, um eine weitere hinzuzufügen.",
   "rcm_approved_link": "Verweis im Startbeitrag von der Verwaltung bestätigt",
+  "rcm_change_denied": "Die Änderung wurde abgelehnt. Prüfe die aktuelle Einordnung.",
   "realm_address_missing": "Wenn du der Person vertraust, die dir den Link geschickt hat, frag sie privat, ob er noch stimmt. Verschiedene Realms können denselben Namen haben.",
   "realm_appearance_add_on_save": "Wird beim Speichern hinzugefügt",
   "realm_appearance_banner": "Banner",
