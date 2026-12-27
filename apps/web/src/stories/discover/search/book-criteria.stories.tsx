@@ -118,7 +118,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Open Length & tags or choose Edit search in Search options. Enter 1000000 or paste 100 万字 in the character minimum. Try Journeys, Friendship and Deserts. The last tag has two schemes. Combined filters return a completed empty page so each constraint can be removed independently.',
+          'Open Length & tags or choose Edit search in Search options. In Chinese, select 万字 or 萬字 and enter 80 and 120.5 for 800,000 to 1,205,000 characters. Try Journeys, Friendship and Deserts. Deserts has two schemes. Combined filters return a completed empty page so each constraint can be removed independently.',
       },
     },
   },
@@ -200,6 +200,21 @@ const selected = new URLSearchParams({
     ],
   }),
 });
+
+export const CharacterRange: Story = {
+  render: () => {
+    const search = new URLSearchParams({
+      q: '渡口',
+      type: 'schema:Book',
+      'r.rezics:chapterCount': selected.get('r.rezics:chapterCount')!,
+      condition: selected.get('condition')!,
+    });
+    return (
+      <PageStory prepareSessionOnEntry visitor="Signed Out" path={'/search?' + search} prepareFixture={prepareBooks} />
+    );
+  },
+};
+
 function EmptyVisit() {
   const host = useRef<HTMLDivElement>(null);
   const onReady = useCallback((visit: PageStoryContext) => {

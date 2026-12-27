@@ -17,14 +17,9 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { distinguishTargets } from './credit-fields';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
-import {
-  EditorFailure,
-  PartValue,
-  ScalarControl,
-  StatementFields,
-  statementHolderKey,
-  type StatementFieldsRead,
-} from './statement-editor-view';
+import { InitialStatement, InitialFieldName } from './initial-statement';
+import { usePendingProperty } from './pending-property';
+import { ScalarControl, StatementFields, statementHolderKey, type StatementFieldsRead } from './statement-editor-view';
 import { creationStatement, emptyCreationStatement, type SnakInput, type StatementInput } from './statement-editor';
 import { controlId, presentStatementViolations, type PresentedViolation } from './statement-validation-presentation';
 import { ReferenceReusePanel } from './reference-reuse-view';
@@ -107,7 +102,11 @@ export function screenCreationControl(pointer: string, rows: ScreenRow[], releas
   )[0]!;
   const nativeAddress = qualifier || reference ? address : 'fact';
   if (definition?.datatype === 'wikibase-item' && path.endsWith('/value/content'))
-    return { id: controlId(id, stableAddress, 'value'), label: `${label} · ${presented.label}` };
+    return {
+      id: controlId(id, stableAddress, 'value'),
+      withdrawnId: `${id}-fact`,
+      label: `${label} · ${presented.label}`,
+    };
   const field = (
     ['state', 'value', 'date', 'amount', 'unit', 'lowerBound', 'upperBound', 'text', 'language'] as const
   ).find((candidate) => presented.target === controlId(id, nativeAddress, candidate));
@@ -123,8 +122,8 @@ export function screenCreationControl(pointer: string, rows: ScreenRow[], releas
     path === '/value/content' &&
     rows.filter((entry) => entry.statement.property.id === property).length === 1
   )
-    return { id: target, labelId: `${id}-heading` };
-  return { id: target, label: `${label} · ${presented.label}` };
+    return { id: target, withdrawnId: `${id}-fact`, labelId: `${id}-heading` };
+  return { id: target, withdrawnId: `${id}-fact`, label: `${label} · ${presented.label}` };
 }
 export function screenGroupLabel(group: ScreenGroup, locale: string) {
   const o = { locale: locale as never };
@@ -391,12 +390,16 @@ export function ScreenInitialFields({
   const o = { locale: locale as never };
   const localTargets = useScreenTargets();
   const propertySelectId = useId();
-  const [property, setProperty] = useState('');
   const groups = screenGroups(release, type);
   const fields = Object.entries(groups)
     .filter(([group]) => group !== 'authored')
     .flatMap(([, ids]) => ids)
     .filter((id) => !omitProperties.includes(id) && release.properties[id]?.disclosure !== 'sourceOrConsent');
+  const available = (id: string) =>
+    fields.includes(id) &&
+    !!release.properties[id] &&
+    (release.properties[id].multivalued || !rows.some((row) => row.statement.property.id === id));
+  const { property, withdrawn, choose: setProperty } = usePendingProperty(available);
   const current = useRef({ rows, disabled, change, release, fields, property });
   current.current = { rows, disabled, change, release, fields, property };
   const mounted = useRef(true);
@@ -512,7 +515,7 @@ export function ScreenInitialFields({
           {m.character_add_fact({}, o)}
         </FieldLabel>
         <Select
-          value={(fields.includes(property) ? property : '') === '' ? null : fields.includes(property) ? property : ''}
+          value={property || null}
           onValueChange={(nextSelectValue) => {
             const state = current.current;
             const selected = nextSelectValue ?? '';
@@ -522,8 +525,12 @@ export function ScreenInitialFields({
             }
           }}
         >
-          <SelectTrigger className={screenSelectClassName} id={propertySelectId}>
-            <SelectValue />
+          <SelectTrigger
+            className={screenSelectClassName}
+            id={propertySelectId}
+            aria-describedby={withdrawn ? `${propertySelectId}-withdrawn` : undefined}
+          >
+            <SelectValue placeholder={m.correction_choose({}, o)} />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
@@ -533,32 +540,27 @@ export function ScreenInitialFields({
                 .map(([group, ids]) => (
                   <SelectGroup key={group}>
                     <SelectLabel>{screenGroupLabel(group as ScreenGroup, locale)}</SelectLabel>
-                    {ids
-                      .filter(
-                        (id) =>
-                          fields.includes(id) &&
-                          (release.properties[id]!.multivalued ||
-                            !rows.some((row) => row.statement.property.id === id)),
-                      )
-                      .map((id) => (
-                        <SelectItem key={id} value={id} lang={name(id).lang ?? undefined}>
-                          {name(id).text}
-                        </SelectItem>
-                      ))}
+                    {ids.filter(available).map((id) => (
+                      <SelectItem key={id} value={id} lang={name(id).lang ?? undefined}>
+                        {name(id).text}
+                      </SelectItem>
+                    ))}
                   </SelectGroup>
                 ))}
             </SelectGroup>
           </SelectContent>
         </Select>
+        {withdrawn && (
+          <p role="status" id={`${propertySelectId}-withdrawn`} className="text-sm text-muted-foreground">
+            {m.initial_field_choice_withdrawn({}, o)}
+          </p>
+        )}
       </Field>
       <Button
         className={screenActionClassName}
         type="button"
         variant="outline"
-        disabled={
-          !fields.includes(property) ||
-          (!release.properties[property]?.multivalued && rows.some((row) => row.statement.property.id === property))
-        }
+        disabled={!available(property)}
         onPointerDown={() => {
           pendingFocus.current = undefined;
         }}
@@ -600,9 +602,15 @@ export function ScreenInitialFields({
                 lang={name(property).lang ?? undefined}
                 className="min-w-0 max-w-full font-sans font-semibold [overflow-wrap:anywhere]"
               >
-                {name(property).text}
+                <InitialFieldName property={property} read={context} locale={locale} />
               </ContentItemHeading>
-              {admitted ? (
+              <InitialStatement
+                id={`${id}-fact`}
+                admitted={admitted}
+                statement={row.statement}
+                read={context}
+                locale={locale}
+              >
                 <StatementFields
                   heading="parent"
                   localDraft
@@ -655,12 +663,7 @@ export function ScreenInitialFields({
                   }
                   focusReference={focusCopy && focusCopy.holder === id ? focusCopy : undefined}
                 />
-              ) : (
-                <>
-                  <EditorFailure reason="stale" locale={locale} />
-                  <PartValue part={row.statement} read={context} locale={locale} />
-                </>
-              )}
+              </InitialStatement>
               <ScreenInitialRemove
                 row={row}
                 disabled={disabled}

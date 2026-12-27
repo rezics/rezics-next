@@ -124,6 +124,7 @@ const fixtures = {
   update: prepareManuscript('opening-update'),
   withdrawn: prepareManuscript('share-withdrawn'),
   release: prepareManuscript('release'),
+  serial: prepareManuscript('serial'),
   correction: prepareManuscript('correction'),
   gamebook: prepareManuscript('gamebook'),
   repeated: prepareManuscript('repeated-entry'),
@@ -380,6 +381,11 @@ export const PublishOpening: Story = {
 export const ChapterRelease: Story = {
   name: 'Review or withdraw a chapter release',
   render: () => <ManuscriptPage scenario="release" />,
+};
+
+export const NextChapter: Story = {
+  name: 'Add chapter 201 while keeping the correction to chapter 42 private',
+  render: () => <ManuscriptPage scenario="serial" />,
 };
 
 export const GamebookRelease: Story = {

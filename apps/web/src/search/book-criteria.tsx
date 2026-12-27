@@ -1,7 +1,9 @@
-import { useId, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { FilterDocument, FilterRange } from '@rezics/filter';
+import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { XIcon } from 'lucide-react';
@@ -19,23 +21,63 @@ import {
   type BookCount,
   type BookTag,
 } from './book-criteria-model';
-import type { RangeDraft, RangeDraftState } from './refinement/range-draft';
+import {
+  changeCharacterScale,
+  characterBounds,
+  inTenThousands,
+  normalizeCountDigits,
+  type CharacterScale,
+  type RangeDraft,
+  type RangeDraftState,
+} from './refinement/range-draft';
 
 type Options = { locale: (typeof locales)[number] };
+
+function characterUnits(property: BookCount, { locale }: Options) {
+  if (property !== bookCharacters) return;
+  if (locale === 'zh-Hans')
+    return {
+      characters: '字',
+      wan: '万字',
+      abbreviation: '万',
+      invalid: '请填 0 或正整数。按万字输入时也可填 1 至 4 位小数，如 120.5。',
+      reversed: '最小值超过了最大值。',
+      swap: '交换上下限',
+    };
+  if (locale === 'zh-Hant')
+    return {
+      characters: '字',
+      wan: '萬字',
+      abbreviation: '萬',
+      invalid: '請填 0 或正整數。以萬字輸入時也可填 1 至 4 位小數，如 120.5。',
+      reversed: '最小值超過了最大值。',
+      swap: '交換上下限',
+    };
+}
 
 function countLabel(property: BookCount, options: Options) {
   if (property === bookCharacters) return m.search_book_characters({}, options);
   return property === bookChapters ? m.search_book_chapters({}, options) : m.search_book_words({}, options);
 }
 
+function formatBounds(
+  lower: string | number | undefined,
+  upper: string | number | undefined,
+  format: (digits: string) => string,
+) {
+  if (lower === undefined) return '≤ ' + format(String(upper));
+  if (upper === undefined) return '≥ ' + format(String(lower));
+  return format(String(lower)) + '–' + format(String(upper));
+}
+
 export function countRangeLabel(property: BookCount, range: FilterRange, options: Options) {
-  const format = (bound: number | string) => bookCountNumber(property, String(bound), options.locale);
-  const bounds =
-    range.gte === undefined
-      ? '≤ ' + format(range.lte!)
-      : range.lte === undefined
-        ? '≥ ' + format(range.gte)
-        : format(range.gte) + '–' + format(range.lte);
+  const units = characterUnits(property, options);
+  // Keep one scale across the chip. "1–80万" could be read as a minimum of ten thousand.
+  const abbreviated = [range.gte, range.lte].every((bound) => bound === undefined || String(bound).length > 4);
+  const bounds = formatBounds(range.gte, range.lte, (digits) => {
+    if (!units) return bookCountNumber(property, digits, options.locale);
+    return abbreviated ? inTenThousands(digits) + units.abbreviation : BigInt(digits).toLocaleString(options.locale);
+  });
   return countLabel(property, options) + ' ' + bounds;
 }
 
@@ -92,7 +134,7 @@ export function MoreFilters({
 
 function CountRange({
   property,
-  value,
+  value: draft,
   onChange,
   options,
 }: {
@@ -103,6 +145,27 @@ function CountRange({
 }) {
   const id = useId();
   const label = countLabel(property, options);
+  const units = characterUnits(property, options);
+  const minimum = useRef<HTMLInputElement>(null);
+  // Switching an untouched field only changes its display. Once typed, the shared draft owns the scale.
+  const [display, setDisplay] = useState<CharacterScale>('characters');
+  const value = units && !draft.characterScale && display === 'wan' ? changeCharacterScale(draft, display) : draft;
+  const scale = value.characterScale ?? 'characters';
+  const bounds = units && characterBounds(value);
+  const wan = units && scale === 'wan';
+  const reversed = value.invalid && bounds?.reversed;
+
+  function edit(bound: 'lower' | 'upper', raw: string, composing = false) {
+    const text = composing ? raw : normalizeCountDigits(raw);
+    if (text === value[bound]) return;
+    const next = { ...value, [bound]: text, removed: false, invalid: false };
+    if (units) {
+      next.characterScale = scale;
+      next.removed = !next.lower && !next.upper;
+    }
+    onChange(next);
+  }
+
   return (
     <div
       className="col-span-full grid min-w-0 grid-cols-subgrid items-center gap-y-1"
@@ -110,22 +173,52 @@ function CountRange({
       role="group"
       aria-label={label}
     >
-      <span className="col-span-full text-sm font-medium wrap-anywhere @min-[21rem]/length:col-span-1">{label}</span>
+      {units ? (
+        <ToggleGroup
+          aria-label={label + ' · ' + m.refinement_unit({}, options)}
+          variant="outline"
+          spacing={0}
+          className={`${choiceGroupClass} col-span-full @min-[21rem]/length:col-span-1`}
+          value={[scale]}
+          onValueChange={([next]) => {
+            if (next !== 'characters' && next !== 'wan') return;
+            if (!draft.characterScale) setDisplay(next);
+            else onChange(changeCharacterScale(value, next));
+          }}
+        >
+          <ToggleGroupItem value="characters" className={choiceItemClass}>
+            {units.characters}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="wan" className={choiceItemClass}>
+            {units.wan}
+          </ToggleGroupItem>
+        </ToggleGroup>
+      ) : (
+        <span className="col-span-full text-sm font-medium wrap-anywhere @min-[21rem]/length:col-span-1">{label}</span>
+      )}
       {(['lower', 'upper'] as const).map((bound) => {
         const hint = bound === 'lower' ? m.search_book_min({}, options) : m.search_book_max({}, options);
+        const invalid =
+          value.invalid && (!bounds || reversed || (bound === 'lower' ? bounds.invalidLower : bounds.invalidUpper));
         return (
           <Input
             key={bound}
+            ref={bound === 'lower' ? minimum : undefined}
             className="ui-touch-target min-w-0 px-2 tabular-nums"
-            aria-label={label + ' · ' + hint}
-            inputMode="numeric"
+            aria-label={label + ' · ' + hint + (wan ? ' · ' + units.wan : '')}
+            inputMode={wan ? 'decimal' : 'numeric'}
             autoComplete="off"
             value={value[bound]}
-            aria-invalid={value.invalid || undefined}
-            aria-describedby={value.invalid ? id : undefined}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid || (wan && !value.invalid) ? id : undefined}
             onChange={(event) =>
-              onChange({ ...value, [bound]: event.currentTarget.value, removed: false, invalid: false })
+              edit(
+                bound,
+                event.currentTarget.value,
+                event.nativeEvent instanceof InputEvent && event.nativeEvent.isComposing,
+              )
             }
+            onCompositionEnd={(event) => edit(bound, event.currentTarget.value)}
           />
         );
       })}
@@ -136,15 +229,39 @@ function CountRange({
           size="icon"
           className="ui-touch-target size-7"
           aria-label={m.refinement_remove({ value: label }, options)}
-          onClick={() => onChange({ lower: '', upper: '', unit: '1', removed: true, invalid: false })}
+          onClick={() => onChange({ ...value, lower: '', upper: '', removed: true, invalid: false })}
         >
           <XIcon aria-hidden="true" />
         </Button>
       )}
-      {value.invalid && (
-        <p id={id} className="col-span-full text-sm text-destructive">
-          {m.search_book_invalid_count({}, options)}
+      {wan && bounds && !value.invalid && (
+        <p id={id} className="col-span-full text-xs text-muted-foreground tabular-nums wrap-anywhere">
+          {!bounds.invalidLower && !bounds.invalidUpper && !bounds.reversed && (bounds.lower || bounds.upper)
+            ? formatBounds(bounds.lower, bounds.upper, (digits) => BigInt(digits).toLocaleString(options.locale))
+            : '1 ' + units.wan + ' = 10,000'}{' '}
+          {units.characters}
         </p>
+      )}
+      {value.invalid && (
+        <div className="col-span-full flex flex-wrap items-center gap-x-2 text-sm">
+          <p id={id} role="alert" className="text-destructive">
+            {units ? (reversed ? units.reversed : units.invalid) : m.search_book_invalid_count({}, options)}
+          </p>
+          {units && reversed && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="ui-touch-target"
+              onClick={() => {
+                onChange({ ...value, lower: value.upper, upper: value.lower, invalid: false });
+                minimum.current?.focus();
+              }}
+            >
+              {units.swap}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -232,12 +349,16 @@ export function BookCriteria({
   accessHint: boolean;
 }) {
   const { options } = tagProps;
+  const columns =
+    counts.includes(bookCharacters) && characterUnits(bookCharacters, options)
+      ? '@min-[21rem]/length:grid-cols-[6.25rem_repeat(2,minmax(0,1fr))_auto]'
+      : '@min-[21rem]/length:grid-cols-[minmax(0,0.85fr)_repeat(2,minmax(0,1fr))_auto]';
   return (
     <section className="min-w-0 space-y-4" data-book-criteria aria-label={m.books_catalogue_title({}, options)}>
       {accessHint && <p className="text-sm text-muted-foreground">{m.search_book_access({}, options)}</p>}
       {counts.length > 0 && (
         <div className="@container/length" role="group" aria-label={m.search_book_counts({}, options)}>
-          <div className="grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))_auto] gap-x-1.5 gap-y-2 @min-[21rem]/length:grid-cols-[minmax(0,0.85fr)_repeat(2,minmax(0,1fr))_auto]">
+          <div className={`grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))_auto] gap-x-1.5 gap-y-2 ${columns}`}>
             <span className="hidden text-sm font-medium wrap-anywhere @min-[21rem]/length:block">
               {m.search_book_counts({}, options)}
             </span>

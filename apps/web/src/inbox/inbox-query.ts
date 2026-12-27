@@ -152,7 +152,7 @@ export const unreadCountQuery = queryOptions({
   queryFn: () => readUnreadCount(),
 });
 
-export function unreadCountQueryFor(viewer: InboxViewer | null, now: InboxClock) {
+export function unreadCountQueryFor(viewer: InboxViewer | null, now: InboxClock, refreshOnReturn = false) {
   const admitFetch = () => viewer !== null && viewer.isCurrent() && !unreadCountFetchBlocked(viewer, now());
   return queryOptions({
     ...unreadCountDefaults,
@@ -165,7 +165,15 @@ export function unreadCountQueryFor(viewer: InboxViewer | null, now: InboxClock)
     gcTime: 0,
     refetchOnWindowFocus: admitFetch,
     refetchOnReconnect: admitFetch,
-    refetchOnMount: admitFetch,
+    refetchOnMount: (query) => {
+      if (!admitFetch()) return false;
+      // A new reply or a withdrawal can change the total while this tab reads the source.
+      // Refresh the shared observation alongside the page. Leave failed reads on their normal retry policy.
+      const previous = query.state.data;
+      if (refreshOnReturn && query.state.status === 'success' && previous?.signedIn && previous.state === 'ready')
+        return 'always' as const;
+      return true;
+    },
   });
 }
 

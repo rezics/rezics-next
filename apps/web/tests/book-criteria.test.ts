@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import recording from '../src/kernel/recorded/definitions-release.json';
 import { bookConditions, bookFields, plainBookSearch } from '../src/search/book-criteria-model';
 import { conditionMetadata } from '../src/search/condition-editor-model';
-import { rangeFromDraft } from '../src/search/refinement/range-draft';
+import { changeCharacterScale, rangeFromDraft } from '../src/search/refinement/range-draft';
 import { searchLoaderDeps } from '../src/search/search-params';
 import { discoveryRequest } from '../src/search/search-request';
 
@@ -57,9 +57,40 @@ test('a million characters is an exact threshold and never a word or chapter sho
     rangeFromDraft({ lower, upper, unit: '1', invalid: false }, { property, datatype: 'quantity', units: ['1'] });
   for (const lower of ['1000000', '100 万字', '100萬'])
     expect(range(lower)).toEqual({ type: 'quantity', unit: '1', gte: '1000000' });
+  expect(range('８０万', '１２０．５ 萬字')).toEqual({ type: 'quantity', unit: '1', gte: '800000', lte: '1205000' });
   expect(range('0', '9007199254740993')).toEqual({ type: 'quantity', unit: '1', gte: '0', lte: '9007199254740993' });
   expect(range('100万', '999999')).toBeUndefined();
   for (const key of ['schema:wordCount', 'rezics:chapterCount']) expect(range('100万', '', key)).toBeUndefined();
+});
+
+test('editing both character bounds in ten-thousands preserves exact counts, including a single character', () => {
+  const definition = { property: 'rezics:characterCount', datatype: 'quantity', units: ['1'] } as const;
+  const absolute = { lower: '1', upper: '9007199254740993', unit: '1', invalid: false };
+  const scaled = changeCharacterScale(absolute, 'wan');
+  expect(scaled).toMatchObject({ lower: '0.0001', upper: '900719925474.0993' });
+  expect(changeCharacterScale(scaled, 'characters')).toMatchObject(absolute);
+  const edited = { ...scaled, lower: '80', upper: '120.5' };
+  expect(rangeFromDraft(edited, definition)).toEqual({ type: 'quantity', unit: '1', gte: '800000', lte: '1205000' });
+  expect(rangeFromDraft({ ...edited, lower: '0', upper: '' }, definition)).toEqual({
+    type: 'quantity',
+    unit: '1',
+    gte: '0',
+  });
+  expect(rangeFromDraft({ ...edited, lower: '', upper: '0.0001' }, definition)).toEqual({
+    type: 'quantity',
+    unit: '1',
+    lte: '1',
+  });
+  for (const property of ['schema:wordCount', 'rezics:chapterCount']) {
+    const range = rangeFromDraft({ ...edited, upper: '' }, { ...definition, property });
+    expect(String(range?.gte)).toBe('80');
+  }
+  expect(rangeFromDraft({ ...edited, lower: '120.5001' }, definition)).toBeUndefined();
+  for (const upper of ['120.', '120.50001', '-1', '1e2']) {
+    const partial = { ...edited, upper };
+    expect(rangeFromDraft(partial, definition)).toBeUndefined();
+    expect(changeCharacterScale(partial, 'characters')).toEqual({ ...partial, invalid: true });
+  }
 });
 
 test('the plain Book action cannot remove other restrictions or redirect an ISBN', () => {
