@@ -50,7 +50,7 @@ export type FacetNativeReadyFacet = Readonly<{
 }>;
 
 export type FacetNativePageFinalization = Readonly<{
-  status: 'current' | 'changed';
+  status: 'current' | 'changed' | 'preparing';
   cost: PublicFilterCost;
 }>;
 

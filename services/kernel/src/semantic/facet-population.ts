@@ -264,7 +264,8 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
           );
           if (!page || !page.generation || page.subjects.length > 1 || page.complete !== (page.subjects.length === 0))
             return fail('unready');
-          if (prior && page.generation !== state.selection?.generation) return fail('changed');
+          if (prior && (page.generation !== state.selection?.generation || (prior.complete && !page.complete)))
+            return fail('changed');
           selected = page;
         }
         if (prior?.complete)

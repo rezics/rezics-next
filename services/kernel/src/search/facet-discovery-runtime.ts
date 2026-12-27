@@ -415,7 +415,7 @@ export async function readFacetDiscovery(
   const final = await page.finalize();
   charge(final.cost);
   if (final.status !== 'current') {
-    if (positions.some(Boolean)) throw restart();
+    if (final.status === 'changed' && positions.some(Boolean)) throw restart();
     throw ready();
   }
   return { facets: result, as_of: page.asOf };
