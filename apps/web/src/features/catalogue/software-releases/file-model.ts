@@ -77,6 +77,20 @@ function sameContext(expected: SelectedContext, actual: SelectedContext | undefi
   );
 }
 
+/** Keep release projections and the public statements that substantiate them under the same reader. */
+export function releaseEvidence(
+  page: SubjectPageData,
+  body: NonNullable<ReturnType<typeof subjectBody>>,
+  reader: Reader,
+  locale: string,
+) {
+  const definitions = subjectCatalogueTagDefinitions(body.subject, page.catalogue);
+  const facts = definitions && projectSoftwareFacts(body, definitions, locale, reader.spoilerLevel);
+  if (facts?.kind !== 'release') return;
+  const visible = (property: string) => publicPublicationStatements(body.subject, property, reader, locale);
+  return { facts, visible };
+}
+
 // A membership in the application window is a candidate. Confirm its exact forward statement again.
 export function pairedRelease(
   page: SubjectPageData,
@@ -98,13 +112,12 @@ export function pairedRelease(
     !sameContext(application.context, scope.context)
   )
     return;
-  const definitions = subjectCatalogueTagDefinitions(body.subject, page.catalogue);
-  const facts = definitions && projectSoftwareFacts(body, definitions, locale, scope.reader.spoilerLevel);
-  if (facts?.application?.id !== application.id || facts.application.membership !== choice.membership) return;
+  const evidence = releaseEvidence(page, body, scope.reader, locale);
+  if (!evidence) return;
+  const { facts, visible } = evidence;
+  if (facts.application?.id !== application.id || facts.application.membership !== choice.membership) return;
   const disclosed = (property: string, id?: string) =>
-    id
-      ? publicPublicationStatements(body.subject, property, scope.reader, locale).find((row) => row.id === id)
-      : undefined;
+    id ? visible(property).find((row) => row.id === id) : undefined;
   if (!disclosed(releaseOfSoftware, choice.membership)) return;
   const versionSource = disclosed(softwareVersion, facts.version?.id);
   const version = versionSource?.value;

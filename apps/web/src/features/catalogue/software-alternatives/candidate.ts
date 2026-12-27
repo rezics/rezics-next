@@ -1,14 +1,11 @@
 import { defaultReader } from '../../../subject/reader';
 import type { SubjectPageData } from '../../pages/page-model';
 import { pageText } from '../../pages/shared';
-import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata';
-import { publicPublicationStatements } from '../../pages/subject-metadata';
 import { subjectPageRealm, subjectPageTitle } from '../../pages/subject-page-summary';
 import { subjectBody } from '../../pages/subject-read';
 import { candidateContext } from '../candidate-context';
-import { releaseFileScope } from '../software-releases/file-model';
+import { releaseEvidence, releaseFileScope } from '../software-releases/file-model';
 import {
-  projectSoftwareFacts,
   releaseOfSoftware,
   softwareLicense,
   softwareReleaseType,
@@ -23,10 +20,9 @@ export function readCandidate(page: SubjectPageData, id: string, locale: string)
   if (!read || read.subject.type !== softwareReleaseType || read.subject.context !== candidateContext) return;
   const scope = releaseFileScope(page, read, defaultReader);
   if (scope?.context.population.kind !== 'global') return;
-  const definitions = subjectCatalogueTagDefinitions(read.subject, page.catalogue);
-  const facts = definitions && projectSoftwareFacts(read, definitions, locale);
-  if (!facts) return;
-  const visible = (property: string) => publicPublicationStatements(read.subject, property, defaultReader, locale);
+  const evidence = releaseEvidence(page, read, defaultReader, locale);
+  if (!evidence) return;
+  const { facts, visible } = evidence;
   const value = (row: SoftwareFact) =>
     row.value.type === 'value' && typeof row.value.content === 'string' && row.value.content.trim()
       ? row.value.content

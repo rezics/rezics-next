@@ -1,5 +1,10 @@
 # Provider review
 
+The provider queue, its navigation and person resolution belong to the Imports workflow.
+[File choice](file-field.tsx), [review rows](batch-list.tsx), [actions](controls.tsx),
+[comparisons](comparison.tsx) and [departure](departure.tsx) are shared Web controls.
+Library uses them for books and study cards without acquiring provider queue operations.
+
 Web owns the complete private `/imports/review` journey, its Context-choice adapter, stories, caller fixtures and
 localized wording. The first-scope audit found a raw Context UUID entry, generic scope labels and async work whose
 subject-only lifetime could survive a session replacement. This surface replaces that entry with a real named
