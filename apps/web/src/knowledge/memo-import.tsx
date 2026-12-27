@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronUp, FileUp, LockKeyhole, Pin } from 'lucide-react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -18,6 +18,7 @@ import { MemoImportVisit, type ImportOptions, type ImportScope } from './memo-im
 import { knowledgeControl } from './workspace';
 
 type Props = {
+  back: ReactNode;
   operations: MemoOperations;
   locale: string;
   onImported: () => void;
@@ -83,6 +84,7 @@ function ReviewedRow({
 }) {
   const id = useId();
   const item = useRef<HTMLLIElement>(null);
+  const comparison = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (open) item.current?.scrollIntoView({ block: 'nearest' });
   }, [open]);
@@ -100,6 +102,9 @@ function ReviewedRow({
   const match = row.duplicate ?? row.repeatedBy;
   const candidate = state.comparison?.matches.get(row.number);
   const check = candidate?.check;
+  useLayoutEffect(() => {
+    if (check) comparison.current?.scrollIntoView({ block: 'nearest' });
+  }, [check]);
   const warnings = [
     row.issue && issueText(row.issue),
     match && m.notes_import_duplicate({ number: match }),
@@ -230,7 +235,10 @@ function ReviewedRow({
           }}
         >
           {candidate && !saved && (
-            <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-border pb-2">
+            <div
+              ref={comparison}
+              className="flex scroll-mb-40 flex-wrap items-center justify-between gap-x-2 border-b border-border pb-2"
+            >
               <div className="min-w-0 text-sm">
                 <p>{m.notes_import_example({ date: memoDate(memoCapturedAt(candidate.memo), locale) })}</p>
                 <MemoLabels value={candidate.memo} />
@@ -328,7 +336,7 @@ function ReviewedRow({
   );
 }
 
-export function MemoImport({ operations, locale, onImported, onBusyChange }: Props) {
+export function MemoImport({ back, operations, locale, onImported, onBusyChange }: Props) {
   const [visit] = useState(() => new MemoImportVisit(operations));
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const [opened, setOpened] = useState<number>();
@@ -343,7 +351,11 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
   const locked = !!working || uncertain;
   const unsaved = visit.rows('remaining');
   const remaining = unsaved.length > 0;
-  const metadata = unsaved.some((row) => row.organization);
+  const showOptions =
+    remaining &&
+    state.scope !== 'saved' &&
+    (state.scope !== 'issues' || visit.rows('issues').some((row) => row.preview));
+  const metadata = showOptions && unsaved.some((row) => row.organization);
   const changed = state.selected.size > 0 || state.edits.size > 0;
   const protectedNow = locked || changed || (!saved && !!remaining);
   const clear = () => {
@@ -386,6 +398,7 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
   if (!review) {
     return (
       <div className="min-w-0 space-y-3">
+        {back}
         <p>{m.notes_import_local()}</p>
         <input
           type="file"
@@ -478,9 +491,9 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
         </p>
       )}
       {review.incomplete && <p role="alert">{m.notes_import_incomplete()}</p>}
-      {remaining && <p className="text-sm">{m.notes_import_private()}</p>}
+      {showOptions && <p className="text-sm">{m.notes_import_private()}</p>}
       {metadata && <p className="text-xs leading-relaxed text-muted-foreground">{m.notes_import_metadata()}</p>}
-      {remaining && (
+      {showOptions && (
         <div className="flex flex-wrap items-center gap-x-4">
           {metadata && (
             <ImportOption visit={visit} name="organization" label={m.notes_import_organization()} locked={locked} />
@@ -504,7 +517,7 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
             visit.scope(scope);
           }}
         />
-        {remaining && operations.can('list') && (
+        {showOptions && operations.can('list') && (
           <>
             {(!comparison || comparison.next) && (
               <Button

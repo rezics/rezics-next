@@ -36,7 +36,7 @@ choices for the next group. Saved entries show what went into each copy.
 ## Review a second import
 
 [Review](memo-import.tsx) starts with nothing selected. For a Memos ZIP, check the reported
-account and export time. They describe the source only. Open **All items** to narrow the
+account and export time. They describe the source only. Open **All** to narrow the
 list to possible repeats, issues, entries still to save or saved copies. Numbers refer to
 the original file order across views. **Issues** includes unreadable entries and unresolved
 save attempts. A missing attachment alone leaves the text available.
