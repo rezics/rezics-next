@@ -353,11 +353,13 @@ test('selected-value evidence has independent family sections, complete supplied
         propertyLabel: { text: '', lang: 'fr' },
         title: { text: '', lang: 'fr' },
         typeLabel: { text: '' },
+        competition: { kind: 'denied' },
         change: { kind: 'denied' },
       },
     });
     expect(section(container, m.subject_value_unlabelled()).querySelector('h2')?.getAttribute('lang')).toBe('fr');
-    expect(text(section(container, m.value_change()))).toBe(m.value_change() + m.value_metadata_denied());
+    expect(text(section(container, m.value_decision()))).toContain(m.value_metadata_denied());
+    expect(text(section(container, m.value_change()))).toBe(m.value_change() + m.changes_denied());
     await show({
       ...supplied,
       page: {

@@ -57,14 +57,16 @@ function MyCopies({ platformId, locale }: { platformId: string; locale: string }
   const href = `/${encodeURIComponent(locale)}/library/copies?${new URLSearchParams({ platformId })}`;
   return (
     <Exposure operation="copy.list">
-      <PlatformLinks owner={session.subject} className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm">
-        <span className="text-muted-foreground">{m.library_heading({}, options)}</span>
-        <a className={copyLink} href={href}>
-          {m.subject_platform_copies({}, options)}
-        </a>
-        <a className={copyLink} href={`${href}&status=owned`}>
-          {m.subject_platform_owned({}, options)}
-        </a>
+      <PlatformLinks owner={session.subject} className="flex min-w-0 items-baseline gap-x-4 text-sm">
+        <span className="shrink-0 text-muted-foreground">{m.library_heading({}, options)}</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+          <a className={copyLink} href={href}>
+            {m.subject_platform_copies({}, options)}
+          </a>
+          <a className={copyLink} href={`${href}&status=owned`}>
+            {m.subject_platform_owned({}, options)}
+          </a>
+        </div>
       </PlatformLinks>
     </Exposure>
   );

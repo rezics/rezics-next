@@ -200,6 +200,7 @@ function VndbImportSession({ visit, libraryReturn, address, onAddressChange }: V
     }
   }
 
+  const opening = snap.stage === 'review' && !snap.page && snap.busy;
   const locked = snap.busy || !!snap.retryCommand || snap.cleanupPending;
   useLoadingFeedback(snap.busy);
   const showSourceRetry = snap.notice?.kind === 'unknown' && snap.notice.command.kind === 'source';
@@ -279,7 +280,7 @@ function VndbImportSession({ visit, libraryReturn, address, onAddressChange }: V
               {m.library_vndb_download_source()}
             </ImportAction>
           ) : null}
-          {snap.uploadId && !snap.cleanupPending && snap.stage !== 'removed' ? (
+          {snap.uploadId && !opening && !snap.cleanupPending && snap.stage !== 'removed' ? (
             <div className="flex min-w-0 flex-wrap gap-3">
               {snap.stage === 'review' || snap.stage === 'results' ? (
                 <ImportAction
@@ -341,7 +342,9 @@ function VndbImportSession({ visit, libraryReturn, address, onAddressChange }: V
           onReadFailure={() => void act((current) => current.fileReadFailed(), 'stage')}
         />
       ) : null}
-      {snap.stage === 'review' ? (
+      {opening ? (
+        <p role="status">{m.library_vndb_loading_review()}</p>
+      ) : snap.stage === 'review' ? (
         <>
           {snap.limits ? (
             <ImportDetails>

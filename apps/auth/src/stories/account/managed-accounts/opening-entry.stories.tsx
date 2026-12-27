@@ -118,14 +118,13 @@ async function reviewSelection(canvas: HTMLElement) {
   review.click();
 }
 
-async function privateConfirmation(canvas: HTMLElement) {
+async function privateConfirmation(
+  canvas: HTMLElement,
+  identities = [openingIdentity.human, openingIdentity.subject, openingIdentity.operator],
+) {
   await waitFor(() => canvas.querySelector('#opening-confirmation'));
   const rows = [...canvas.querySelectorAll('form[action="/operator-sessions/open"] dl dd')];
-  if (
-    ![openingIdentity.human, openingIdentity.subject, openingIdentity.operator].every((id, index) =>
-      rows[index]?.textContent?.includes(id),
-    )
-  )
+  if (rows.length !== identities.length || !identities.every((id, index) => rows[index]?.textContent?.includes(id)))
     throw new Error('The review must identify the exact human, operated actor and current operator.');
   if (
     !canvas.textContent?.includes(m.auth_opening_identity_undisclosed()) ||
@@ -163,6 +162,31 @@ export const FromManagedAccounts = {
 
 export const AfterHumanSignIn = {
   render: () => <OpeningEntry mode="returned" />,
+};
+
+export const ConfirmedSwitch = {
+  render: () => <OpeningEntry mode="returned" />,
+  play: async ({ canvasElement }: Interaction) => {
+    const { confirm, submit } = await privateConfirmation(canvasElement, [
+      managedSelection.operator,
+      managedSelection.subject,
+    ]);
+    confirm.click();
+    await waitFor(() => !submit.disabled);
+    submit.click();
+    await waitFor(() => canvasElement.querySelector('#opening-safe-exit'));
+    const result = canvasElement.textContent ?? '';
+    if (
+      !result.includes(m.auth_opening_response_note()) ||
+      !button(canvasElement, managedSelection.subject) ||
+      result.includes(managedSelection.operator) ||
+      !result.includes(m.auth_opening_operator_auth()) ||
+      !result.includes(m.auth_opening_manage_request()) ||
+      !result.includes('account:manage') ||
+      !result.includes(m.auth_opening_limits())
+    )
+      throw new Error('Show the current software account and its own session access after the switch.');
+  },
 };
 
 export const PrivateReview = {
@@ -235,5 +259,15 @@ export const CurrentSessionAfterLostResponse = {
     (await loseOpening(context)).click();
     await waitFor(() => context.canvasElement.querySelector('#opening-current-state-heading'));
     if (observed(context.canvasElement).issuanceRequests !== 1) throw new Error('Readback repeated opening.');
+    const result = context.canvasElement.textContent ?? '';
+    if (
+      !result.includes(m.auth_opening_readback_note()) ||
+      result.includes(m.auth_opening_response_note()) ||
+      result.includes(m.auth_opening_manage_request()) ||
+      !result.includes(m.auth_permission_description_subject_read()) ||
+      !result.includes('account:manage:extension') ||
+      !result.includes('archive:review')
+    )
+      throw new Error('Show only the observed permissions and keep unfamiliar codes without confirming the opening.');
   },
 };

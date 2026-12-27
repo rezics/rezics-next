@@ -23,7 +23,10 @@ Decision: previous navigation evicts the oldest address first at eight addresses
 stream again. Titles, qualifiers and source Subjects open in the same tab. The return address names the exact
 stream, opaque cursor and row on the admitted Subject. Reopen the row only if the Context, Realm,
 revision and release still match. Make a fresh authorized read. A URL never contains a reader session,
-a cached page or permission to disclose the target.
+a cached page or permission to disclose the target. Expand the preview when needed to reveal the
+returned event. A direct return restores only the addressed page. When it has a cursor but no previous
+address, explain beside Previous page how to find earlier results from First page. Keep the selected
+relationship. As soon as a real previous address exists, offer that step without the explanation.
 
 ## Cost
 
@@ -44,9 +47,11 @@ It drops the old page, addresses and native session before requesting a new admi
 stream key is carried into the new observation of the same Subject/context/locale/viewer. The native reader validates
 it against the new descriptors. If it is no longer admitted, the reader explains this and offers an explicit read of
 the current choices; there is no automatic second page request or retry. The existing route owns private admission.
-Completion messages remain local; page navigation does not move focus. Work is O(Release
-metadata + current Subject/page bytes), independent of total catalogue size; transport and runtime allocations add
-transient memory.
+Completion messages remain local. If a read drops keyboard focus, restore it to the initiating control
+when available. If that control is gone, use Retry for an unavailable read or the current relationship
+heading on success. Never move focus away from another active control.
+Work is O(Release metadata + current Subject/page bytes), independent of total catalogue size.
+Transport and runtime allocations add transient memory.
 
 Focused tests pin distinct identities, released direction, partial-date qualifiers, hidden summaries, stale observations
 and exact same-locale Subject destinations. Stories use authored examples and do not establish native configuration or
