@@ -1,4 +1,3 @@
-import { readOriginalSubjectTypes } from '../semantic/identity-adapters/read.ts';
 import { memoizedValue } from '../memoized.ts';
 import { jsonParameter } from '../database/json.ts';
 import { createHash } from 'node:crypto';
@@ -9,20 +8,24 @@ import type { IdentityMapping } from '../semantic/identity-adapters/identity-epo
 import type { RealmSubjectIdentityMapping } from './contract/index.ts';
 import { SEMANTIC_EVENTS, SUBJECT_MERGED, SUBJECT_REVISED } from '../semantic/events.ts';
 import { COMMUNITY_EVENTS } from '../community/events.ts';
+import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import readOutboxEvent from './read-outbox-event-index.sql';
 import {
   createRealmSubjectCandidates,
-  REALM_SUBJECT_RAW_LIMIT,
+  observeRealmSubjectIdentities,
+  projectRealmSubjectIdentity,
   realmSubjectHome,
   realmSubjectRoute,
   type CandidateVersion,
+  type IdentityReader,
   type RealmSubjectCandidate,
 } from './realm-subject-candidates.ts';
 import { createRealmSubjectCensus } from './realm-subject-census.ts';
-import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import acknowledge from './realm-subject-acknowledge.sql';
+import advanceIdentity from './realm-subject-identity-advance.sql';
 import maintenanceRead from './realm-subject-maintenance.sql';
 import owner from './realm-subject-owner.sql';
 import repair from './realm-subject-repair.sql';
@@ -73,9 +76,6 @@ export const REALM_SUBJECT_IDENTITY_WORKFLOW = 'content.realmSubject.identity';
 export const REALM_SUBJECT_CENSUS_WORKFLOW = 'content.realmSubject.census';
 export const REALM_SUBJECT_CENSUS_SCHEDULE = 'content.realmSubject.census.minute';
 export const REALM_SUBJECT_CENSUS_PAGE = 32;
-export function REALM_SUBJECT_IDENTITY_PAGE() {
-  return memoizedValue(REALM_SUBJECT_IDENTITY_PAGE, () => REALM_SUBJECT_RAW_LIMIT);
-}
 const maxPosition = 9_223_372_036_854_775_807n;
 function schemas(): readonly Record<string, unknown>[] {
   return memoizedValue(schemas, () => [CONTENT_EVENTS(), COMMUNITY_EVENTS(), SEMANTIC_EVENTS]);
@@ -92,11 +92,7 @@ export type RealmSubjectIdentityWork = Readonly<{
 export function projectRealmSubjectIdentityMappings(
   mappings: readonly IdentityMapping[],
 ): readonly RealmSubjectIdentityMapping[] {
-  return mappings.map((mapping) =>
-    mapping.state === 'mapped'
-      ? { terminal: mapping.terminal, identityEpoch: mapping.epoch.toString() }
-      : { terminal: null, identityEpoch: null },
-  );
+  return mappings.map(projectRealmSubjectIdentity);
 }
 export type RealmSubjectIdentityPage = Readonly<{
   state: 'done' | 'more' | 'unknown';
@@ -131,19 +127,6 @@ type ThreadState = Readonly<{
   kind: 'discussion' | 'review';
   subjects: readonly string[];
   version: CandidateVersion;
-  active: boolean;
-}>;
-type IdentityRow = Readonly<{
-  route: number;
-  realm: string;
-  original: string;
-  terminal: string | null;
-  identityEpoch: string | null;
-  thread: string;
-  opening: string;
-  revision: string;
-  board: string;
-  kind: 'discussion' | 'review';
   active: boolean;
 }>;
 
@@ -442,12 +425,12 @@ export async function observeRealmSubjectPopulation(
 /** Bounded live producer, captured-cut runner and current ancestor observation adapter. */
 export function createRealmSubjectLifecycle(input: {
   pool: Pool;
-  readIdentityMappings: (pool: Pool, originals: readonly string[]) => Promise<readonly RealmSubjectIdentityMapping[]>;
+  readIdentityMappings: IdentityReader;
   enqueueIdentity?: (work: RealmSubjectIdentityWork) => Promise<void>;
 }) {
   const { pool } = input;
   const candidates = createRealmSubjectCandidates(pool);
-  const census = createRealmSubjectCensus(pool);
+  const census = createRealmSubjectCensus(pool, input.readIdentityMappings);
   const scope = createRealmSubjectScope(pool);
 
   async function invalidateScope(event: CloudEvent, data: Record<string, unknown>, source: Source, deadline: number) {
@@ -531,14 +514,16 @@ export function createRealmSubjectLifecycle(input: {
     }
     const originals = uniqueIds([...native.subjects, ...removed]);
     for (const part of chunks(originals, 100)) {
-      const [mappings, types] = await Promise.all([
-        input.readIdentityMappings(pool, part),
-        native.active && native.kind === 'discussion'
-          ? readOriginalSubjectTypes(pool, part, deadline)
-          : Promise.resolve(new Map<string, string>()),
-      ]);
+      const batch = await observeRealmSubjectIdentities(
+        pool,
+        part,
+        input.readIdentityMappings,
+        native.active && native.kind === 'discussion',
+        deadline,
+        { realm, thread },
+      );
       for (const [index, original] of part.entries()) {
-        const { terminal, identityEpoch } = mappings[index]!;
+        const { terminal, identityEpoch, discussionType } = batch.identities[index]!;
         const candidate: RealmSubjectCandidate = {
           realm,
           original,
@@ -552,10 +537,11 @@ export function createRealmSubjectLifecycle(input: {
           board: native.board,
           kind: native.kind,
           active: native.active && native.subjects.includes(original),
-          discussionType: native.subjects.includes(original) ? (types.get(original) ?? null) : null,
+          discussionType: native.subjects.includes(original) ? discussionType : null,
         };
-        await candidates.write(candidate, source, 'live', deadline);
+        await candidates.write(candidate, source, 'live', deadline, batch.prior.get(original));
       }
+      await batch.verify();
     }
     return obsolete.length < 129;
   }
@@ -635,80 +621,74 @@ export function createRealmSubjectLifecycle(input: {
       }>(
         `SELECT after_route,after_realm_id AS after_realm_id,after_thread_id AS after_thread_id,complete
          FROM content.realm_subject_identity_work
-         WHERE route=$1 AND source_partition=$2 AND source_epoch=$3 AND source_position=$4 AND event_id=$5`,
-        [route, work.partition, work.epoch, work.position, work.eventId],
+         WHERE route=$1 AND source_partition=$2 AND source_epoch=$3 AND source_position=$4 AND event_id=$5
+           AND original_id=$6`,
+        [route, work.partition, work.epoch, work.position, work.eventId, work.original],
       ),
     );
     const state = stored.rows[0];
     if (!state) return { state: 'unknown', after: null };
     if (state.complete) return { state: 'done', after: null };
-    const rows = await realmSubjectHome(pool, route, deadline, false, async (client) =>
-      client.query<IdentityRow>(
-        `SELECT route,realm_id AS realm,original_id AS original,terminal_id AS terminal,
-          identity_epoch::text AS "identityEpoch",thread_id AS thread,opening_id AS opening,
-          revision_id AS revision,board_id AS board,kind,active
-         FROM content.realm_subject_candidate
-         WHERE original_id=$1 AND (route,realm_id,thread_id)>($2::integer,$3::uuid,$4::uuid)
-         ORDER BY route,realm_id,thread_id LIMIT $5`,
-        [work.original, state.after_route, state.after_realm_id, state.after_thread_id, REALM_SUBJECT_IDENTITY_PAGE()],
-      ),
-    );
-    if (rows.rows.length === 0) {
-      await realmSubjectHome(pool, route, deadline, true, async (client) =>
-        client.query(
-          `UPDATE content.realm_subject_identity_work SET complete=true
-           WHERE route=$1 AND source_partition=$2 AND source_epoch=$3 AND source_position=$4 AND event_id=$5 AND NOT complete`,
-          [route, work.partition, work.epoch, work.position, work.eventId],
-        ),
-      );
+    const cursor = { route: state.after_route, realm: state.after_realm_id, thread: state.after_thread_id };
+    const advance = (after: typeof cursor, complete: boolean) =>
+      realmSubjectHome(pool, route, deadline, true, async (client) => {
+        const result = await client.query(
+          advanceIdentity.sql,
+          nativeQueryValues(advanceIdentity, {
+            route,
+            source_partition: work.partition,
+            epoch: work.epoch,
+            position: BigInt(work.position),
+            event_id: work.eventId,
+            original: work.original,
+            prior_route: cursor.route,
+            prior_realm: cursor.realm,
+            prior_thread: cursor.thread,
+            next_route: after.route,
+            next_realm: after.realm,
+            next_thread: after.thread,
+            complete,
+          }),
+        );
+        if (result.rowCount !== 1) throw new ProblemError('dependency_unavailable');
+      });
+    const rows = await candidates.byOriginal(work.original, cursor, deadline);
+    if (rows.length === 0) {
+      await advance(cursor, true);
       return { state: 'done', after: null };
     }
-    const [mappings, types] = await Promise.all([
-      input.readIdentityMappings(pool, [work.original]),
-      readOriginalSubjectTypes(pool, [work.original], deadline),
-    ]);
-    const { terminal, identityEpoch } = mappings[0]!;
-    for (const row of rows.rows) {
+    const batch = await observeRealmSubjectIdentities(pool, [work.original], input.readIdentityMappings, true, deadline);
+    const { terminal, identityEpoch, discussionType } = batch.identities[0]!;
+    for (const row of rows) {
+      if (!row.active) continue;
       const native = await readThreadState(pool, row.thread, deadline);
-      // The opening's own lifecycle event qualifies any new source revision. An
-      // identity repair may change the type at the exact revision it observed.
+      // The opening producer owns additions, removals and first publication.
       if (
         !native ||
         native.realm !== row.realm ||
         native.board !== row.board ||
+        native.kind !== row.kind ||
         native.opening !== row.opening ||
-        native.revision !== row.revision
+        native.revision !== row.revision ||
+        native.createdAt !== row.createdAt ||
+        native.publishedAt !== row.publishedAt ||
+        !native.subjects.includes(row.original)
       )
         continue;
-      if (!(await candidates.fence(row.realm, row.thread, native.version, deadline))) continue;
-      await candidates.write(
+      await candidates.repairIdentity(
+        row,
         {
-          ...row,
-          createdAt: native.createdAt,
-          publishedAt: native.publishedAt,
           terminal,
           identityEpoch,
-          active: native.active && native.subjects.includes(row.original),
-          discussionType:
-            native.active && native.kind === 'discussion' && native.subjects.includes(row.original)
-              ? (types.get(row.original) ?? null)
-              : null,
+          discussionType: native.active && row.kind === 'discussion' && row.publishedAt !== null ? discussionType : null,
         },
-        native.version,
-        'live',
         deadline,
       );
     }
-    const last = rows.rows.at(-1)!;
+    await batch.verify();
+    const last = rows.at(-1)!;
     const after = { route: last.route, realm: last.realm, thread: last.thread };
-    await realmSubjectHome(pool, route, deadline, true, async (client) => {
-      await client.query(
-        `UPDATE content.realm_subject_identity_work
-         SET after_route=$6,after_realm_id=$7,after_thread_id=$8
-         WHERE route=$1 AND source_partition=$2 AND source_epoch=$3 AND source_position=$4 AND event_id=$5 AND NOT complete`,
-        [route, work.partition, work.epoch, work.position, work.eventId, after.route, after.realm, after.thread],
-      );
-    });
+    await advance(after, false);
     return { state: 'more', after };
   }
 

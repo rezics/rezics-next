@@ -1,10 +1,13 @@
 import type { Pool, QueryResultRow } from 'pg';
-import { readOriginalSubjectTypes, readIdentityMappings } from '../semantic/identity-adapters/read.ts';
+import { readIdentityMappings } from '../semantic/identity-adapters/read.ts';
 import {
   createRealmSubjectCandidates,
+  observeRealmSubjectIdentities,
+  projectRealmSubjectIdentity,
   realmSubjectHome,
   realmSubjectRoute,
   type CandidateVersion,
+  type IdentityReader,
   type RealmSubjectCandidate,
 } from './realm-subject-candidates.ts';
 
@@ -26,8 +29,11 @@ type Census = {
 const zero = '00000000-0000-0000-0000-000000000000';
 const fields = 'generation::text,cut_epoch,cut_position::text,upper_id,after_id,pending,ordinal,exhausted';
 
+const nativeMappings: IdentityReader = async (pool, originals) =>
+  (await readIdentityMappings(pool, originals)).map(projectRealmSubjectIdentity);
+
 /** Finite native source keys and durable cross-home handoff. Never marks a population ready. */
-export function createRealmSubjectCensus(pool: Pool) {
+export function createRealmSubjectCensus(pool: Pool, readMappings = nativeMappings) {
   const candidates = createRealmSubjectCandidates(pool);
   function point<T extends QueryResultRow>(route: number, deadline: number, sql: string, parameters: unknown[]) {
     return realmSubjectHome(
@@ -122,13 +128,14 @@ export function createRealmSubjectCensus(pool: Pool) {
         }
         // Semantic alone determines terminals. An unavailable mapping remains a structural
         // original, with unresolved coverage; it is never silently treated as a self mapping.
-        const [mappings, types] = await Promise.all([
-          readIdentityMappings(pool, [original]),
-          pending.publicOpening
-            ? readOriginalSubjectTypes(pool, [original], deadline)
-            : Promise.resolve(new Map<string, string>()),
-        ]);
-        const mapping = mappings[0]!;
+        const batch = await observeRealmSubjectIdentities(
+          pool,
+          [original],
+          readMappings,
+          pending.publicOpening,
+          deadline,
+          { realm: pending.realm, thread: pending.thread },
+        );
         await candidates.write(
           {
             realm: pending.realm,
@@ -141,14 +148,14 @@ export function createRealmSubjectCensus(pool: Pool) {
             kind: pending.kind,
             original,
             active: true,
-            discussionType: types.get(original) ?? null,
-            terminal: mapping.state === 'mapped' ? mapping.terminal : null,
-            identityEpoch: mapping.state === 'mapped' ? mapping.epoch.toString() : null,
+            ...batch.identities[0]!,
           },
           { epoch: state.cut_epoch, position: state.cut_position },
           'baseline',
           deadline,
+          batch.prior.get(original),
         );
+        await batch.verify();
         await advance(route, state, deadline, pending, state.after_id, state.ordinal + 1);
         return 'progress';
       }

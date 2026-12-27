@@ -1,9 +1,15 @@
 import type { Pool, PoolClient } from 'pg';
 import { within, deadlineClient } from './access-port.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import { withConnection, discardConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { ProblemError } from '../http/problem-error.ts';
+import type { IdentityMapping } from '../semantic/identity-adapters/identity-epoch-contract.ts';
+import { readOriginalSubjectTypes } from '../semantic/identity-adapters/read.ts';
+import type { RealmSubjectIdentityMapping } from './contract/index.ts';
+import updateIdentity from './realm-subject-identity-update.sql';
+import openingIdentities from './realm-subject-opening-identities.sql';
 
 export const REALM_SUBJECT_RAW_LIMIT = 32;
 export type CandidateVersion = Readonly<{ epoch: number; position: string }>;
@@ -29,6 +35,88 @@ export type RealmSubjectCoverage = Readonly<{
   ownerEpoch: number;
 }>;
 export type CandidateKey = Readonly<{ terminal: string; original: string; thread: string }>;
+type Identity = RealmSubjectIdentityMapping & { discussionType: string | null };
+type Snapshot = RealmSubjectCandidate & CandidateVersion & Identity & { route: number; live: boolean };
+export type IdentityReader = (
+  pool: Pool,
+  originals: readonly string[],
+) => Promise<readonly RealmSubjectIdentityMapping[]>;
+
+export function projectRealmSubjectIdentity(mapping: IdentityMapping): RealmSubjectIdentityMapping {
+  return mapping.state === 'mapped'
+    ? { terminal: mapping.terminal, identityEpoch: mapping.epoch.toString() }
+    : { terminal: null, identityEpoch: null };
+}
+
+function sameIdentity(a: RealmSubjectCandidate | Identity, b: RealmSubjectCandidate | Identity) {
+  return (
+    a.terminal === b.terminal &&
+    a.identityEpoch === b.identityEpoch &&
+    (a.discussionType ?? null) === (b.discussionType ?? null)
+  );
+}
+
+function validateIdentity({ terminal, identityEpoch }: RealmSubjectIdentityMapping) {
+  if (terminal !== null) realmSubjectRoute(terminal);
+  if (
+    (terminal === null) !== (identityEpoch === null) ||
+    (identityEpoch !== null &&
+      (!/^(0|[1-9][0-9]*)$/.test(identityEpoch) || BigInt(identityEpoch) > 9223372036854775807n))
+  )
+    throw new TypeError('Invalid candidate identity');
+}
+
+/** A repair may have passed an original before its first insertion. Prove the batch again
+ * after the writes, while the source event, census ordinal or repair page is still pending. */
+export async function observeRealmSubjectIdentities(
+  pool: Pool,
+  originals: readonly string[],
+  readMappings: IdentityReader,
+  includeTypes: boolean,
+  deadline: number,
+  opening?: Pick<RealmSubjectCandidate, 'realm' | 'thread'>,
+) {
+  if (originals.length > 100) throw new RangeError('At most 100 original identity keys');
+  // A duplicate producer might settle the same ticket or ordinal before this one
+  // returns. Capture only these prior mappings before consulting the foreign home.
+  const prior = new Map<string, Identity>();
+  if (opening) {
+    const route = realmSubjectRoute(opening.realm);
+    const rows = await realmSubjectHome(pool, route, deadline, false, (client) =>
+      nativeSourceQuery(client, openingIdentities, { route, ...opening, originals: [...originals] }),
+    );
+    for (const row of rows) {
+      prior.set(row.original_id, {
+        terminal: row.terminal_id,
+        identityEpoch: row.identity_epoch?.toString() ?? null,
+        discussionType: row.discussion_type,
+      });
+    }
+  }
+  async function collect() {
+    const [mappings, types] = await Promise.all([
+      readMappings(pool, originals),
+      includeTypes ? readOriginalSubjectTypes(pool, originals, deadline) : Promise.resolve(new Map<string, string>()),
+    ]);
+    if (mappings.length !== originals.length) throw new ProblemError('dependency_unavailable');
+    return mappings.map(({ terminal, identityEpoch }, i) => ({
+      terminal,
+      identityEpoch,
+      discussionType: types.get(originals[i]!) ?? null,
+    }));
+  }
+  const identities = await collect();
+  return {
+    prior,
+    identities,
+    async verify() {
+      const current = await collect();
+      if (identities.some((before, i) => !sameIdentity(before, current[i]!)))
+        throw new ProblemError('dependency_unavailable');
+    },
+  };
+}
+
 export function realmSubjectRoute(id: string): number {
   const route = routeOf(id);
   if (route === null) throw new TypeError('Expected native Realm Subject locator');
@@ -83,6 +171,8 @@ const columns = `realm_id AS realm, original_id AS original, terminal_id AS term
  to_char(thread_created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
  to_char(thread_published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "publishedAt",
  revision_id AS revision, board_id AS board, kind, active`;
+const snapshotColumns = `route,${columns},discussion_type AS "discussionType",
+ live,source_epoch AS epoch,source_position::text AS position`;
 const versionEqual = (a: CandidateVersion, b: CandidateVersion) => a.epoch === b.epoch && a.position === b.position;
 
 /** Structural locators only. Callers obtain and validate native provenance before writing. */
@@ -106,6 +196,37 @@ export function createRealmSubjectCandidates(pool: Pool) {
       [route, realm, delta],
     );
   }
+  // Only the opening producer can install a candidate or fence a whole Thread. Match the
+  // prior mapping as well as the source, since identity epochs belong to control homes.
+  async function remap(client: Pick<PoolClient, 'query'>, before: Snapshot, next: Identity) {
+    if (!before.active || sameIdentity(before, next)) return false;
+    const { route, realm, thread, original, board, kind, opening, revision, live, epoch } = before;
+    const result = await client.query(
+      updateIdentity.sql,
+      nativeQueryValues(updateIdentity, {
+        route,
+        realm,
+        thread,
+        original,
+        board,
+        kind,
+        opening,
+        revision,
+        live,
+        epoch,
+        position: BigInt(before.position),
+        prior_terminal: before.terminal,
+        prior_epoch: before.identityEpoch === null ? null : BigInt(before.identityEpoch),
+        prior_type: before.discussionType,
+        terminal: next.terminal,
+        identity_epoch: next.identityEpoch === null ? null : BigInt(next.identityEpoch),
+        discussion_type: next.discussionType,
+      }),
+    );
+    if (result.rowCount !== 1) throw new ProblemError('dependency_unavailable');
+    await bump(client, route, realm, Number(next.terminal === null) - Number(before.terminal === null));
+    return true;
+  }
   async function fenceAt(client: Pick<PoolClient, 'query'>, route: number, realm: string, thread: string) {
     return (
       await client.query<CandidateVersion>(
@@ -126,6 +247,31 @@ export function createRealmSubjectCandidates(pool: Pool) {
     );
   }
   return {
+    async byOriginal(
+      original: string,
+      after: { route: number; realm: string; thread: string },
+      deadline: number,
+    ) {
+      return realmSubjectHome(pool, realmSubjectRoute(original), deadline, false, async (client) =>
+        (
+          await client.query<Snapshot>(
+            `SELECT ${snapshotColumns} FROM content.realm_subject_candidate
+             WHERE original_id=$1 AND (route,realm_id,thread_id)>($2::integer,$3::uuid,$4::uuid)
+             ORDER BY route,realm_id,thread_id LIMIT $5`,
+            [original, after.route, after.realm, after.thread, REALM_SUBJECT_RAW_LIMIT],
+          )
+        ).rows,
+      );
+    },
+    async repairIdentity(before: Snapshot, next: Identity, deadline: number) {
+      const route = realmSubjectRoute(before.realm);
+      if (route !== before.route) throw new TypeError('Invalid Realm Subject owner');
+      validateIdentity(next);
+      return realmSubjectHome(pool, route, deadline, true, async (client) => {
+        await generation(client, route, before.realm);
+        return remap(client, before, next);
+      });
+    },
     async initialize(realm: string, deadline: number) {
       const route = realmSubjectRoute(realm);
       await realmSubjectHome(pool, route, deadline, true, (client) => generation(client, route, realm));
@@ -166,6 +312,7 @@ export function createRealmSubjectCandidates(pool: Pool) {
       version: CandidateVersion,
       mode: 'baseline' | 'live',
       deadline: number,
+      prior?: Identity,
     ) {
       candidateVersion(version);
       const route = realmSubjectRoute(candidate.realm);
@@ -174,34 +321,40 @@ export function createRealmSubjectCandidates(pool: Pool) {
       if (
         realmSubjectRoute(candidate.opening) !== realmSubjectRoute(candidate.thread) ||
         realmSubjectRoute(candidate.revision) !== realmSubjectRoute(candidate.thread) ||
-        (candidate.kind !== 'discussion' && candidate.kind !== 'review') ||
-        (candidate.terminal === null) !== (candidate.identityEpoch === null)
+        (candidate.kind !== 'discussion' && candidate.kind !== 'review')
       )
         throw new TypeError('Invalid candidate provenance');
-      if (candidate.terminal !== null) {
-        realmSubjectRoute(candidate.terminal);
-        if (
-          !/^(0|[1-9][0-9]*)$/.test(candidate.identityEpoch!) ||
-          BigInt(candidate.identityEpoch!) > 9223372036854775807n
-        )
-          throw new TypeError('Invalid identity epoch');
-      }
+      validateIdentity(candidate);
       return realmSubjectHome(pool, route, deadline, true, async (client) => {
         await generation(client, route, candidate.realm);
         const fence = await fenceAt(client, route, candidate.realm, candidate.thread);
         if (mode === 'baseline' ? fence !== undefined : !fence || !versionEqual(fence, version)) return false;
         const key = [route, candidate.realm, candidate.original, candidate.thread];
         const old = (
-          await client.query<
-            RealmSubjectCandidate & { unresolved: boolean; live: boolean; epoch: number; position: string }
-          >(
-            `SELECT route,${columns},discussion_type AS "discussionType",active AND terminal_id IS NULL AS unresolved,
-              live,source_epoch AS epoch,source_position::text AS position
+          await client.query<Snapshot & { unresolved: boolean }>(
+            `SELECT ${snapshotColumns},active AND terminal_id IS NULL AS unresolved
           FROM content.realm_subject_candidate WHERE route=$1 AND realm_id=$2 AND original_id=$3 AND thread_id=$4`,
             key,
           )
         ).rows[0];
-        if (mode === 'baseline' && old) return false;
+        if (old && !sameIdentity(old, candidate) && (!prior || !sameIdentity(old, prior)))
+          throw new ProblemError('dependency_unavailable');
+        if (mode === 'baseline' && old) {
+          // A replay after an interrupted verification may only refresh its own structural row.
+          if (
+            old.live ||
+            !versionEqual(old, version) ||
+            old.revision !== candidate.revision ||
+            old.opening !== candidate.opening ||
+            old.board !== candidate.board ||
+            old.kind !== candidate.kind ||
+            old.createdAt !== candidate.createdAt ||
+            old.publishedAt !== candidate.publishedAt ||
+            old.active !== candidate.active
+          )
+            return false;
+          return remap(client, old, { ...candidate, discussionType: candidate.discussionType ?? null });
+        }
         if (old && old.createdAt !== candidate.createdAt) throw new TypeError('Thread creation time changed');
         // A census may have seen a draft. Only its first publication can fill the empty key.
         if (old && old.publishedAt !== null && old.publishedAt !== candidate.publishedAt)
@@ -212,7 +365,7 @@ export function createRealmSubjectCandidates(pool: Pool) {
           (Object.keys(candidate) as (keyof RealmSubjectCandidate)[]).every((key) => old[key] === candidate[key])
         )
           return false;
-        await client.query(
+        const result = await client.query(
           `INSERT INTO content.realm_subject_candidate
           (route,realm_id,original_id,thread_id,opening_id,revision_id,board_id,kind,terminal_id,identity_epoch,active,live,source_epoch,source_position,discussion_type,thread_created_at,thread_published_at)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
@@ -236,6 +389,7 @@ export function createRealmSubjectCandidates(pool: Pool) {
             candidate.publishedAt,
           ],
         );
+        if (result.rowCount !== 1) throw new ProblemError('dependency_unavailable');
         await bump(
           client,
           route,

@@ -1,0 +1,125 @@
+import { expect, test } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
+import { createRealmSubjectCandidates } from '../../src/content/realm-subject-candidates.ts';
+import { createRealmSubjectCensus } from '../../src/content/realm-subject-census.ts';
+import { createRealmSubjectLifecycle } from '../../src/content/realm-subject-lifecycle.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { realmBoardWorld } from './realm-board-create-support.ts';
+
+const deadline = () => Date.now() + 60_000;
+const zero = '00000000-0000-0000-0000-000000000000';
+
+test.serial(
+  'identity work between opening links preserves the next census and live writes and rejects stale mappings',
+  async () => {
+    const world = await realmBoardWorld();
+    try {
+      const { pool, admin } = world.db;
+      const realm = world.realm.realmId as string;
+      const other = await world.subject('skos:Concept', world.schemeId);
+      const { thread } = await world.checked('POST', '/v1/threads', {
+        placeId: realm,
+        subjectId: world.conceptId,
+        subjectIds: [other],
+        title: 'Two linked subjects',
+        body: fromPlainText('The opening links both.'),
+        licence: 'MIT',
+        visibility: 'published',
+      });
+      const threadId = thread.id as string;
+      const route = routeOf(threadId)!;
+      const store = createRealmSubjectCandidates(pool);
+      const links = () => store.thread(realm, threadId, null, deadline());
+      const coverage = () => store.observe(realm, deadline());
+      let reads = 0;
+      const census = createRealmSubjectCensus(pool, async (_, ids) =>
+        ids.map((id) =>
+          ++reads === 1 ? { terminal: null, identityEpoch: null } : { terminal: id, identityEpoch: '9007199254740993' },
+        ),
+      );
+      const cut = await census.capture(route, deadline());
+      await census.step(route, deadline());
+      const initial = await census.observe(route, deadline());
+      // An identity event can pass this key before its first insertion.
+      await expect(census.step(route, deadline())).rejects.toMatchObject({ code: 'dependency_unavailable' });
+      expect(await census.observe(route, deadline())).toEqual(initial);
+      expect((await coverage())?.unresolved).toBe('1');
+      await census.step(route, deadline());
+      expect((await coverage())?.unresolved).toBe('0');
+      const first = (await links())[0]!;
+      const original = first.original;
+      const sibling = original === other ? world.conceptId : other;
+      const identityRoute = routeOf(original)!;
+      const snapshot = async () =>
+        (await store.byOriginal(original, { route: -1, realm: zero, thread: zero }, deadline()))[0]!;
+      async function ticket(position: string) {
+        const work = { original, partition: partitionOf(identityRoute), epoch: 1, position, eventId: crypto.randomUUID() };
+        await admin.query(
+          `INSERT INTO content.realm_subject_identity_work
+           (route,source_partition,source_epoch,source_position,event_id,original_id) VALUES ($1,$2,1,$3,$4,$5)`,
+          [identityRoute, work.partition, position, work.eventId, original],
+        );
+        return work;
+      }
+
+      // The native home advances beyond the opening without changing its links.
+      await world.checked('POST', `/v1/threads/${threadId}/posts`, {
+        body: fromPlainText('Later reply.'),
+        licence: 'MIT',
+      });
+      const redirect = { terminal: sibling, identityEpoch: '2' };
+      const repair = createRealmSubjectLifecycle({ pool, readIdentityMappings: async () => [redirect] });
+      const baseline = await ticket('1');
+      expect((await repair.identityPage(baseline, deadline())).state).toBe('more');
+      expect(await snapshot()).toMatchObject({
+        ...first,
+        ...redirect,
+        live: false,
+        epoch: cut.epoch,
+        position: cut.position,
+        discussionType: 'skos:Concept',
+      });
+      expect((await repair.identityPage(baseline, deadline())).state).toBe('done');
+      // A second producer finishes the same ordinal before the slower read returns.
+      const delayed = createRealmSubjectCensus(pool, async () => {
+        await census.step(route, deadline());
+        return [{ terminal: original, identityEpoch: '1' }];
+      });
+      await expect(delayed.step(route, deadline())).rejects.toMatchObject({ code: 'dependency_unavailable' });
+      const second = (await links()).find((row) => row.original === sibling)!;
+      expect(second).toMatchObject({ terminal: sibling, identityEpoch: '9007199254740993' });
+
+      expect(await store.fence(realm, threadId, cut, deadline())).toBe(true);
+      await store.write({ ...first, discussionType: null }, cut, 'live', deadline(), await snapshot());
+      const stale = await snapshot();
+      const live = await ticket('2');
+      const raced = createRealmSubjectLifecycle({
+        pool,
+        async readIdentityMappings() {
+          await store.repairIdentity(stale, { ...redirect, discussionType: 'skos:Concept' }, deadline());
+          return [{ terminal: original, identityEpoch: '9007199254740994' }];
+        },
+      });
+      await expect(raced.identityPage(live, deadline())).rejects.toMatchObject({ code: 'dependency_unavailable' });
+      expect(await snapshot()).toMatchObject({ ...redirect, live: true, position: cut.position });
+      const current = await coverage();
+      expect((await repair.identityPage(live, deadline())).state).toBe('more');
+      expect(await coverage()).toEqual(current);
+      expect(await store.write({ ...second, discussionType: 'skos:Concept' }, cut, 'live', deadline())).toBe(true);
+
+      const beforeRemoval = await snapshot();
+      const removal = { epoch: cut.epoch, position: (BigInt(cut.position) + 1n).toString() };
+      await store.fence(realm, threadId, removal, deadline());
+      await store.write({ ...first, active: false, discussionType: null }, removal, 'live', deadline(), beforeRemoval);
+      const removed = await coverage();
+      await expect(
+        store.repairIdentity(beforeRemoval, { terminal: null, identityEpoch: null, discussionType: null }, deadline()),
+      ).rejects.toMatchObject({ code: 'dependency_unavailable' });
+      expect((await snapshot()).active).toBe(false);
+      expect(await coverage()).toEqual(removed);
+    } finally {
+      await world.close();
+    }
+  },
+  120_000,
+);
