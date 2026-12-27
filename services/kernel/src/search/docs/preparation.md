@@ -21,12 +21,21 @@ so an expired attempt cannot overwrite a successor frontier. Due discovery re-en
 revision; only a claim, an advance, or expired-lease recovery changes that dispatchable frontier. Ordinary Subject
 repairs can run up to four independently bounded repair steps per delivery before yielding the queue.
 The same four-turn limit applies to ordinary population with an active Subject alias.
-A cold Subject publication or a prepared repair can run up to 64 turns per delivery. After
-the fourth, twice the longest turn must fit inside the first two seconds of the delivery.
-Publication requires fresh evidence of a cold target from its last committed step or
-advancing fence drain. It commits a separate revision per turn. A prepared repair can
-hold its lease only while the same job commits enrollment, a facet repair page or a
-settlement advance. Recovery resumes the durable native frontier when the lease expires.
+A marked Type facet can keep the same lease within those four turns once the adopted
+prepared Subject has committed a verified nonterminal page for its original execution.
+Each turn reopens custody and rechecks the physical target. An empty nonterminal page
+can commit its intent and frontier together under the original work and settlement
+comparisons when the extra input key leaves the final custody and release reserve
+intact. A saved intent still needs independent replay. Terminal closure, winner
+verification and receiver acknowledgement retain their own checks.
+
+A cold Subject publication, prepared enrollment or statement facet repair can run up to
+64 turns per delivery. After the fourth, twice the longest turn must fit inside the first
+two seconds of the delivery. Publication requires fresh evidence of a cold target from its
+last committed step or advancing fence drain. It commits a separate revision per turn.
+Prepared enrollment and statement repair can hold the lease while the same job commits
+enrollment, a statement page or a settlement advance. Recovery resumes the durable
+native frontier when the lease expires.
 A retry or a handoff to the Book value builder gets its own revision. Each continuation
 checks the target again and spends its own bounded allowance under the original deadline
 with one second reserved for handoff. Scheduling hints cannot authorize alias changes
