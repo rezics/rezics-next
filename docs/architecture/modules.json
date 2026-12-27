@@ -1629,6 +1629,7 @@
         "apps/web/src/library/shelf/shelf-preferences.ts",
         "apps/web/src/library/shelf/shelf-return.ts",
         "apps/web/src/library/workspace/library-nav.tsx",
+        "apps/web/src/library/record-audience.tsx",
         "apps/web/src/library/workspace/library-workspace-admission.tsx",
         "apps/web/src/library/workspace/pins-current.tsx"
       ],
@@ -1724,6 +1725,7 @@
       ],
       "publicEntries": [
         "apps/web/src/search/discovery-public-links.ts",
+        "apps/web/src/features/pages/subject-community-navigation.ts",
         "apps/web/src/features/pages/subject-discussion-actions.ts",
         "apps/web/src/features/pages/subject-discussion-view.tsx",
         "apps/web/src/features/pages/subject-visit-navigation.ts",
@@ -2004,6 +2006,7 @@
         "apps/web/src/threads/thread-href.ts",
         "apps/web/src/threads/post-link.ts",
         "apps/web/src/threads/publication-scope.ts",
+        "apps/web/src/threads/answer-origin.ts",
         "apps/web/src/threads/prose-prefix.ts",
         "apps/web/src/threads/subject-boards/preview-scope.tsx",
         "apps/web/src/threads/board-watch/contract.ts",
@@ -2316,6 +2319,7 @@
         "apps/web/src/document-body.tsx",
         "apps/web/src/identity/read.ts",
         "apps/web/src/favorites/saved-item.tsx",
+        "apps/web/src/favorites/subject.ts",
         "apps/web/src/features/feed/feed-results.tsx",
         "apps/web/src/books/catalogue/shelf-link.tsx",
         "apps/web/src/books/catalogue/route.tsx",

@@ -204,10 +204,27 @@ export function GuideReferences({
                     </bdi>
                   </p>
                   <p>
-                    <bdi dir="ltr">
-                      /{link.path}
-                      {link.suffix}
-                    </bdi>
+                    {guest === 'open' && !disabled ? (
+                      <a
+                        className="ui-touch-target inline-flex min-h-11 max-w-full items-center gap-2 font-medium underline underline-offset-4"
+                        href={zoneRouteHref(locale, zoneId, link.path) + link.suffix}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={m.zone_editor_open()}
+                      >
+                        <span className="sr-only">{m.zone_editor_open()} </span>
+                        <bdi dir="ltr">
+                          /{link.path}
+                          {link.suffix}
+                        </bdi>
+                        <ExternalLink aria-hidden className="size-4 shrink-0" />
+                      </a>
+                    ) : (
+                      <bdi dir="ltr">
+                        /{link.path}
+                        {link.suffix}
+                      </bdi>
+                    )}
                     {link.alias && target && (
                       <>
                         {' '}
@@ -238,7 +255,9 @@ export function GuideReferences({
                   {guideChecks ? (
                     <p
                       className={
-                        guest === 'heading' || guest === 'missing' ? 'font-medium text-destructive' : undefined
+                        guest === 'heading' || guest === 'missing' || guest === 'source'
+                          ? 'font-medium text-destructive'
+                          : undefined
                       }
                     >
                       {m.zone_anchors_guest()} ·{' '}
@@ -250,9 +269,11 @@ export function GuideReferences({
                           ? m.zone_guide_closed()
                           : guest === 'heading'
                             ? m.zone_links_heading()
-                            : guest
-                              ? m.zone_guide_unknown()
-                              : m.zone_guide_unchecked()}
+                            : guest === 'source'
+                              ? m.zone_anchors_source()
+                              : guest
+                                ? m.zone_guide_unknown()
+                                : m.zone_guide_unchecked()}
                     </p>
                   ) : main && !link.alias && !link.suffix && !link.issue ? (
                     <p>
@@ -266,17 +287,6 @@ export function GuideReferences({
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 @lg:max-w-[48%] @lg:justify-end">
-                  {guest === 'open' && !disabled && (
-                    <a
-                      className="ui-touch-target inline-flex min-h-11 items-center gap-2 font-medium underline underline-offset-4"
-                      href={zoneRouteHref(locale, zoneId, link.path) + link.suffix}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {m.zone_editor_open()}
-                      <ExternalLink aria-hidden className="size-4 shrink-0" />
-                    </a>
-                  )}
                   {editable && (
                     <Button
                       className="ui-control"

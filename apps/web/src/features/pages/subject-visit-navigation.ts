@@ -9,6 +9,7 @@ export {
   personBiographyReturn,
   personBiographyReturnFragment,
   subjectCommunityVisitReturn,
+  subjectDiscussionReturn,
   subjectGraphVisitReturn,
   crossSubjectLink,
   subjectReadingOrigin,

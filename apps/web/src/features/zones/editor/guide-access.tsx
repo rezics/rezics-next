@@ -42,6 +42,7 @@ export function GuideAccess({
             opened: [...checks.values()].filter((result) => result === 'open').length,
             count: pages.length,
           })}
+        {!checking && guideChecks && linkSummary}
       </span>
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -53,13 +54,17 @@ export function GuideAccess({
           {checking ? m.zone_guide_stop() : m.zone_guide_check_all()}
         </Button>
         {!checking && !!guideChecks?.remaining && (
-          <Button className="ui-control" disabled={disabled} onClick={() => onCheck(true)}>
+          <Button
+            className="ui-control h-auto max-w-full text-start whitespace-normal"
+            disabled={disabled}
+            onClick={() => onCheck(true)}
+          >
             {m.zone_anchors_more({ count: guideChecks.remaining })}
           </Button>
         )}
         {linkSummary && (
           <Button
-            className="ui-control h-auto whitespace-normal text-start"
+            className="ui-control h-auto max-w-full text-start whitespace-normal underline underline-offset-4"
             variant="link"
             disabled={disabled}
             onClick={onReview}

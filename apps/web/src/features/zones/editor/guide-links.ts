@@ -8,6 +8,7 @@ import {
 import { pageText } from '../../pages/reading-values';
 import { readingSections, zoneReadingLayout } from '../../../zones/reading-layout';
 import { validZoneFocus } from '../../../zones/visit';
+import type { ReceivedZonePage } from '../../../zones/receive';
 import type { ZonePublic } from '../../../zones/appearance';
 import type { EditorState, ZoneConfigurationResponse } from './model';
 import { localLinks, pathChanges } from './page-paths';
@@ -45,10 +46,25 @@ function pageIndex(page: ZonePage, locale: string) {
   return { page, ...headingIndex(page.document, locale) };
 }
 
-/** Only locator strings cross the guest boundary. Dynamic content cannot certify a static heading. */
-export function guestLocators(document: CompositionDocument, locale: string) {
-  const { anchors, proseOnly } = headingIndex(document, locale);
-  return proseOnly ? [...anchors.keys()] : undefined;
+const headingSuffix = /^#(?:section|zone-heading)-[a-zA-Z0-9_-]{1,64}$/;
+const focusSuffix = /^\?focus=[a-zA-Z0-9_-]{1,64}$/;
+
+function sourceKey({ block, index, path, suffix }: Pick<GuideLink, 'block' | 'index' | 'path' | 'suffix'>) {
+  return JSON.stringify([block, index, path, suffix]);
+}
+
+/** No guest text, arbitrary query or external URL crosses the preview boundary. */
+export function guestLocators(page: ReceivedZonePage, locale: string) {
+  const { layout, anchors, proseOnly } = headingIndex(page.document, locale);
+  if (!proseOnly) return;
+  const locators = [...anchors.keys()];
+  if (page.alias === undefined) {
+    for (const link of localLinks(page.zone.id, layout.nodes.values())) {
+      if (isZoneRoute(link.path) && (!link.suffix || headingSuffix.test(link.suffix) || focusSuffix.test(link.suffix)))
+        locators.push(sourceKey(link));
+    }
+  }
+  return locators;
 }
 
 export function sameGuideHead(a: ZonePublic, b: ZonePublic) {
@@ -84,9 +100,9 @@ export function guidePaths({ zone, configuration }: ZoneConfigurationResponse) {
 
 function anchorState(suffix: string, target: ReturnType<typeof pageIndex>) {
   if (!suffix || target.anchors.has(suffix)) return;
-  if (/^#(?:section|zone-heading)-[a-zA-Z0-9_-]+$/.test(suffix)) return 'heading';
+  if (headingSuffix.test(suffix)) return 'heading';
   // Other focus locators can target a list, row or subject selected only at read time.
-  if (/^\?focus=[a-zA-Z0-9_-]+$/.test(suffix) && target.proseOnly) return 'heading';
+  if (focusSuffix.test(suffix) && target.proseOnly) return 'heading';
   return 'unchecked';
 }
 
@@ -150,9 +166,12 @@ export function guestDestination(link: GuideLink, checks: EditorState['guideChec
     return;
   const result = checks.paths.get(link.path);
   if (!result || result.status !== 'open') return result?.status;
-  if (!link.suffix) return 'open';
   if (!result.locators || link.issue === 'unchecked') return 'unconfirmed';
-  return result.locators.has(link.suffix) ? 'open' : 'heading';
+  if (link.suffix && !result.locators.has(link.suffix)) return 'heading';
+  const source = checks.paths.get(link.source.route);
+  if (!source) return;
+  if (source.status !== 'open' || !source.locators) return 'unconfirmed';
+  return source.locators.has(sourceKey(link)) ? 'open' : 'source';
 }
 
 /** Apply exactly one occurrence to a new document. Never edit other uses of the same URL or label. */

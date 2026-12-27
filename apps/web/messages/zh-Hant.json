@@ -20530,6 +20530,7 @@
   "zone_anchors_guest": "訪客",
   "zone_anchors_found": "已找到小標題",
   "zone_anchors_more": "繼續 · 剩餘 {count} 個路徑",
+  "zone_anchors_source": "來源頁中沒有此連結",
   "zone_anchors_summary": "查看指南連結 · 已確認 {opened}/{count}",
   "zone_anchors_review": "查看指南連結",
   "zone_links_guest": "每次最多檢查 {limit} 個路徑，包括已儲存的頁面和站內連結使用的別名。小標題以訪客看到的內容為準。",

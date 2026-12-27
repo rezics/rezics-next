@@ -20530,6 +20530,7 @@
   "zone_anchors_guest": "게스트",
   "zone_anchors_found": "제목 찾음",
   "zone_anchors_more": "계속 · 남은 경로 {count}개",
+  "zone_anchors_source": "원본 페이지에 링크 없음",
   "zone_anchors_summary": "링크 검토 · {count}개 중 {opened}개 확인됨",
   "zone_anchors_review": "가이드 링크 검토",
   "zone_links_guest": "저장된 페이지와 내부 링크에 쓰인 별칭을 한 번에 최대 {limit}개 경로까지 확인합니다. 제목은 게스트에게 보이는 내용에서 찾습니다.",

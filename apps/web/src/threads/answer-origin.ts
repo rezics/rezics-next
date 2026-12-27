@@ -2,7 +2,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useContext, useEffect, useRef, type MouseEvent } from 'react';
 import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
-import { subjectDiscussionReturn } from '../features/pages/subject-visit-return';
+import { subjectDiscussionReturn } from '../features/pages/subject-visit-navigation';
 import type { ExactRevisionIdentity } from './exact-revision';
 import { exactRevisionHref } from './exact-revision-href';
 import { historicalReaderSource, type HistoricalReaderSource } from './historical-reader-provenance';

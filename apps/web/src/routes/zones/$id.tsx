@@ -1,5 +1,5 @@
 import { BrowseByType } from '../../discovery/browse';
-import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
+import { createFileRoute, notFound, useLocation, useRouter } from '@tanstack/react-router';
 import { RealmDirectory } from '../../community/realm-discovery/directory';
 import { PageReadError } from '../../features/pages/page-read-failure';
 import { m } from '../../paraglide/messages.js';
@@ -65,6 +65,7 @@ function ZoneHomeRoute() {
   const initial = Route.useLoaderData();
   const { credentialMode } = Route.useRouteContext();
   const locale = getLocale();
+  const fragment = useLocation({ select: (location) => location.hash });
   const nonce = useRouter().options.ssr?.nonce;
   return (
     <ZoneReadBoundary
@@ -85,6 +86,7 @@ function ZoneHomeRoute() {
         if (!siteHome || siteHome.kind === 'authored')
           return (
             <ZoneComposedPage
+              fragment={fragment}
               page={page}
               siteHome={siteHome?.kind === 'authored'}
               visit={{
