@@ -17,8 +17,20 @@ import { formatMinorAmount } from './money';
 import { createOfferRequest, type AcquisitionProblem } from './offer-recovery';
 import { OfferPurchaseWorkspace } from './offer-purchase-workspace';
 
-type Phase = 'ready' | 'submitting' | 'retry' | 'terms-changed' | 'unavailable' | 'closed' | 'existing';
+type Phase = 'ready' | 'submitting' | 'retry' | 'retrying' | 'terms-changed' | 'unavailable' | 'closed' | 'existing';
 type Authority = ReturnType<typeof useBuyerCurrentOrigin>;
+
+function purchaseNote(phase: Phase, existing: AcquisitionProblem | null, termsKnown: boolean) {
+  if (existing)
+    return existing.code === 'benefit_already_owned' ? m.offer_already_owned() : m.offer_acquisition_pending();
+  if (phase === 'terms-changed') return m.offer_terms_changed();
+  if (phase === 'unavailable') return m.offer_unavailable();
+  if (phase === 'retry') return m.offer_retry_note();
+  if (phase === 'retrying') return m.offer_retrying();
+  if (phase === 'closed') return m.offer_start_closed();
+  if (phase === 'submitting') return m.rw_buyer_starting();
+  return termsKnown ? null : m.rw_buyer_missing_terms();
+}
 
 export function OfferPage({ offer }: { offer: OfferPageData }) {
   const address = JSON.stringify([offer.id, getLocale()]);
@@ -47,8 +59,9 @@ function OfferPurchase({
   const submission = useRef<ReturnType<typeof createOfferRequest> | null>(null);
   const offer = submittedOffer.current ?? observedOffer;
   const [submissionPhase, setPhase] = useState<Phase>('ready');
+  const submitting = submissionPhase === 'submitting' || submissionPhase === 'retrying';
   const phase = submittedOffer.current
-    ? submissionPhase === 'submitting' && !pendingOrigin.current?.isCurrent()
+    ? submitting && !pendingOrigin.current?.isCurrent()
       ? 'retry'
       : submissionPhase
     : offer.state === 'delisted'
@@ -83,7 +96,7 @@ function OfferPurchase({
   const focusResult = useRef(false);
   const decision = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (!focusResult.current || phase === 'submitting') return;
+    if (!focusResult.current || phase === 'submitting' || phase === 'retrying') return;
     focusResult.current = false;
     const panel = decision.current;
     if (!panel || pendingOrigin.current !== origin || !origin.isCurrent()) return;
@@ -138,7 +151,7 @@ function OfferPurchase({
     }
     focusResult.current = keyboard;
     pendingOrigin.current = origin;
-    setPhase('submitting');
+    setPhase(phase === 'retry' ? 'retrying' : 'submitting');
     const result = await submission.current(() => origin.isCurrent() && authority.intent.isObserved());
     // Dispatched writes can still commit; only their originating UI may consume the result.
     if (!origin.isCurrent()) return;
@@ -160,23 +173,7 @@ function OfferPurchase({
 
   // A local child render may run before a queued authority replacement commits.
   const currentExisting = phase === 'existing' && origin.isCurrent() ? existing : null;
-  const note = currentExisting
-    ? currentExisting.code === 'benefit_already_owned'
-      ? m.offer_already_owned()
-      : m.offer_acquisition_pending()
-    : phase === 'terms-changed'
-      ? m.offer_terms_changed()
-      : phase === 'unavailable'
-        ? m.offer_unavailable()
-        : phase === 'retry'
-          ? m.offer_retry_note()
-          : phase === 'closed'
-            ? m.offer_start_closed()
-            : phase === 'submitting'
-              ? m.rw_buyer_starting()
-              : !termsKnown
-                ? m.rw_buyer_missing_terms()
-                : null;
+  const note = purchaseNote(phase, currentExisting, termsKnown);
   const buyDisabled = !canStart || !termsKnown || phase !== 'ready';
 
   return (
@@ -292,11 +289,11 @@ function OfferPurchase({
               >
                 {m.offer_review_terms()}
               </Button>
-            ) : phase === 'retry' ? (
+            ) : phase === 'retry' || phase === 'retrying' ? (
               <Button
                 type="button"
                 className="ui-control w-full text-center"
-                disabled={!canStart || !termsKnown}
+                disabled={phase === 'retrying' || !canStart || !termsKnown}
                 onClick={(event) => void start(event?.detail === 0)}
               >
                 {m.offer_retry()}
