@@ -201,18 +201,20 @@ async function acceptSubjects(): Promise<void> {
   );
   console.log('A first-party link opened an isolated Web window and preserved the active route.');
 
-  assert.deepEqual(
-    await observeDownload(warm.id, 'application/ld+json', 'collection-acceptance.jsonld'),
-    {
-      prevented: false,
-      defaultPath: 'collection-acceptance.jsonld',
-      path: '',
-    },
-    'The export did not reach the native Save dialog without a preset destination.',
-  );
+  // A cancelled dialog must release this window for the next transfer.
+  for (const [mediaType, filename] of [
+    ['application/json', 'rezics-study-cards.json'],
+    ['application/ld+json', 'collection-acceptance.jsonld'],
+  ] as const) {
+    assert.deepEqual(
+      await observeDownload(warm.id, mediaType, filename),
+      { prevented: false, defaultPath: filename, path: '', state: 'cancelled' },
+      'The export did not reach native Save options without a preset destination.',
+    );
+  }
   const rejectedDownload = await observeDownload(warm.id, 'text/html', 'unselected.html');
   assert.equal(rejectedDownload.prevented, true, 'An unrelated download was admitted.');
-  console.log('A Web Collection blob reached native Save options and an unrelated download was refused.');
+  console.log('Cancelling a Study export allowed a Collection export. An unrelated download was refused.');
   await pinCurrentSubject(warmPin);
 
   const size = { width: 910, height: 670 };
@@ -604,13 +606,14 @@ async function observeDownload(contents: number, mediaType: string, filename: st
     link.click();
     link.remove();
   })()`;
-  return evaluate<{ prevented: boolean; defaultPath?: string; path: string }>(
+  return evaluate<{ prevented: boolean; defaultPath?: string; path: string; state?: string }>(
     `new Promise((resolve, reject) => {
       const contents = require('electron').webContents.fromId(${contents});
       contents.session.once('will-download', (event, item) => {
         const result = { prevented: Boolean(event.defaultPrevented), defaultPath: item.getSaveDialogOptions()?.defaultPath, path: item.getSavePath() };
-        if (!event.defaultPrevented) item.cancel();
-        resolve(result);
+        if (event.defaultPrevented) return resolve(result);
+        item.once('done', (_, state) => resolve({ ...result, state }));
+        item.cancel();
       });
       contents.executeJavaScript(${JSON.stringify(web)}, true).catch(reject);
     })`,

@@ -96,7 +96,28 @@ targets the main window, reopening it if only independent workspace windows rema
 Right-click an external web link and choose **Open link in browser…** to review its host and open
 it in the system browser. **File → Open Collection Export…** selects one local Web Collection
 JSON-LD export up to 4 MB and opens it in the system's associated app.
-The Web app's Collection and private Library exports use the system Save dialog.
+
+## Save a Web export
+
+The [download handler](src/main.ts) offers one system Save dialog at a time per Web window.
+The Web main frame must initiate one object URL from the configured Website origin. The
+[filename and media type](src/export-download.ts) must match an explicit Web producer.
+Collection ItemList uses JSON-LD. The following transfers use JSON.
+
+- [Study cards](../web/src/library/continue/study-transfer.tsx), [passage notebook](../web/src/library/passage-notebook/controls.tsx),
+  [reading status](../web/src/library/reading-status-transfer.tsx), [private Library](../web/src/library/private-export/README.md)
+  and its selected personal notes.
+- Notes [visitor document](../web/src/knowledge/memo-text-file.ts), [one to ten memos](../web/src/knowledge/memo-export.ts),
+  [research table](../web/src/knowledge/table/files.tsx) and [one document revision](../web/src/knowledge/transfer-visit.ts).
+- Studio [playtest report](../web/src/studio/narrata-report-view.tsx) and the editor's
+  [portable writing and raw recovery](../web/src/threads/portable-writing.ts).
+
+The dialog suggests the filename and requests overwrite confirmation. Cancellation releases the
+window for another attempt. Web owns the preview, bytes and import checks. In a packaged client,
+cancel a [Study transfer](../../docs/products/applications/desktop.md#move-study-cards-to-another-device),
+retry it, save to a private folder and reopen the file under the same account.
+
+## Restore a window and pin Subjects
 
 On restart, Desktop restores its window bounds. Ordinary startup can reopen the most recent
 Subject by ID and locale. Web loads current data and permissions. The desktop workspace file holds these
