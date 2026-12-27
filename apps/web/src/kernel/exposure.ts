@@ -16,6 +16,8 @@ const libraryMarkers = Object.fromEntries(LIBRARY_OPERATION_MARKERS.map((id) => 
 
 /** Controls require either their gate group or an exact operation marker. */
 export const operationGroups = {
+  'opening.read': 'openings',
+  'opening.change': 'openings',
   'search.profile_contributions': 'profile_search',
   'subject.search': 'search',
   'subject.facets': 'search_advanced',

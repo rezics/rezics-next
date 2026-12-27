@@ -59,6 +59,22 @@ fresh idempotency key. It confirms the resulting layout with a fresh owner read.
 describes row updates, full-list replacements, removals and retry behavior.
 `@rezics/client/conversation-agent` retains the focused Conversation entry and its own tool set.
 
+Openings is [outside the first public release](../../docs/scope.md#what-a-release-promises) and closed by default.
+For [private requests and proposals](../../examples/agents/README.md#review-an-opening)
+explicitly select `topics: ['openings']`, an origin and one account with its own token. Kernel requires
+the direct `gate:openings` grant and `opening:read` on both methods, plus `opening:write` for changes.
+`opening_read` forwards one `OpeningQuery` to `client.openings.get({ query })`. Reuse a non-null
+`nextCursor` as `cursor` for the same viewer and selection even when the page is empty. Keep
+responses private, including saved requests, invitations and organizer views.
+
+`opening_prepare({ change })` reads the current venue for review. To authorize one request,
+withdrawal or poll reply, pass the host-reviewed `openingSelection: { origin, accountId, key, change }`
+and `access: 'draft'` to a new dispatcher. Import `OpeningSelection` from `@rezics/client/agent`.
+`opening_apply({ change })` must match exactly. It sends the host copy to `client.openings.post`
+with the quoted UUID key. Preserve the selection across uncertain retries. Read the returned
+`id` to check current state. The [Openings guide](../../apps/web/public/agents/skills/rezics-openings/SKILL.md)
+explains the limits on replies and the decisions left to people.
+
 Generate `src/kernel/` and the public documents together with
 `bun run --cwd services/kernel typecheck --generate-only --emit-client --emit-openapi`.
 The generator walks each mounted method, its request and success types, and the data exports in

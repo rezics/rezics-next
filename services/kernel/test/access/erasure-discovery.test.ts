@@ -53,6 +53,84 @@ const discover = (accountId: string, store: string, role: string, page = 0) =>
 async function residue(table: string, role: string, id: string, routing: string) {
   const route = routing === 'owner' ? routeOf(id)! : routing === 'zero' ? 0 : 1;
   const nativeId = newId(route);
+  if (table === 'opening_standing') {
+    await insert(table, {
+      route,
+      account_id: id,
+      id: nativeId,
+      subject_id: newId(64),
+      region_key: 'shanghai, cn',
+      version_key: 'IMAX',
+      preferences: '{}',
+    });
+    return;
+  }
+  if (table.startsWith('opening_')) {
+    const owner = role === 'account_id' ? newId(64) : id;
+    const participant = role === 'account_id' ? id : newId(64);
+    await insert('opening_venue', {
+      route,
+      id: nativeId,
+      owner_id: owner,
+      listed: true,
+      definition: '{}',
+      ...(table === 'opening_venue' ? { evaluate_at: Date.parse(at) } : {}),
+    });
+    if (table === 'opening_venue') return;
+    const common = { route, venue_id: nativeId, host_id: owner, account_id: participant };
+    if (table === 'opening_notice') {
+      for (const [slot, kind] of [
+        ['participant', 'poll'],
+        ['booking', 'booked'],
+      ] as const) {
+        await insert(table, {
+          ...common,
+          slot,
+          kind,
+          round_id: newId(route),
+          notice_id: newId(route),
+          created_at: Date.parse(at),
+        });
+      }
+      if (role === 'host_id')
+        await insert(table, {
+          ...common,
+          account_id: owner,
+          slot: 'host',
+          kind: 'ready',
+          round_id: newId(route),
+          notice_id: newId(route),
+          created_at: Date.parse(at),
+        });
+      return;
+    }
+    if (table === 'opening_intent') await insert(table, common);
+    else {
+      await db.admin.query(
+        "INSERT INTO openings.attempt (venue_id, round_id, status, snapshot, slot) VALUES ($1,$1,'booked','{}','[1,2)')",
+        [nativeId],
+      );
+      if (table === 'opening_activation') {
+        await insert(table, {
+          route,
+          venue_id: nativeId,
+          round_id: nativeId,
+          host_id: owner,
+          resource: 'room',
+          slot: '[1,2)',
+        });
+      } else
+        await insert(table, {
+          ...common,
+          round_id: nativeId,
+          activity_id: nativeId,
+          seats: 1,
+          unit_price: 100,
+          slot: '[1,2)',
+        });
+    }
+    return;
+  }
   if (table === 'account_discovery_intent') {
     // Account insertion already populated the maintained intent.
     return;
@@ -359,6 +437,12 @@ const inventory: Record<string, string> = {
   launcher_report: 'reporter',
   launcher_submission: 'account_id',
   launcher_publisher: 'account_id',
+  opening_venue: 'owner_id',
+  opening_standing: 'account_id',
+  opening_activation: 'host_id',
+  opening_intent: 'account_id,host_id',
+  opening_seat: 'account_id,host_id',
+  opening_notice: 'account_id,host_id',
   account_discovery_intent: 'account_id',
   account_discovery_claim_intent: 'account_id',
   account_discovery_claim_cursor: 'account_id',

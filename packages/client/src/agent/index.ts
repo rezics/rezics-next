@@ -1,6 +1,7 @@
 import type { PublishingAs } from '@rezics/access';
 import { publishingTools } from './publishing.ts';
 import { benchmarkTools } from './benchmarks.ts';
+import { openingTools, type OpeningPreview, type OpeningSelection } from './openings.ts';
 import { Type as t } from 'typebox';
 import { conversationTools } from '../conversation-agent.ts';
 import { catalogueTools } from './catalogue.ts';
@@ -9,12 +10,13 @@ import { subjectTools } from './subjects.ts';
 import { knowledgeTools } from './knowledge.ts';
 import { AgentError, closed, dispatcher, tool, type AgentOptions, type AgentTool } from './runtime.ts';
 
-export { AgentError, type AgentOptions };
+export { AgentError, type AgentOptions, type OpeningPreview, type OpeningSelection };
 
 export const agentTopics = [
   'api',
   'subjects',
   'benchmarks',
+  'openings',
   'conversations',
   'knowledge',
   'feeds',
@@ -31,9 +33,11 @@ export interface Guide {
 export interface RezicsAgentOptions extends AgentOptions {
   /** Host-selected author and grant. A model cannot select or issue a grant. */
   publishingAs?: PublishingAs;
+  /** One reviewed private change. Only an explicit openings topic can use it. */
+  openingSelection?: OpeningSelection;
   /** The host binds guide readers to trusted local files. */
   guides?: readonly Guide[];
-  /** An optional host allowlist further restricts domain tools. Local guides remain available. */
+  /** Openings requires explicit selection. Omitting the list allows other topics. Local guides remain available. */
   topics?: readonly (typeof agentTopics)[number][];
 }
 
@@ -80,6 +84,8 @@ export function rezicsAgent(options: RezicsAgentOptions = {}) {
     if (enabled('api')) tools.push(...catalogueTools(context));
     if (enabled('subjects')) tools.push(...subjectTools(context));
     if (enabled('benchmarks')) tools.push(...benchmarkTools(context));
+    if (options.topics?.includes('openings'))
+      tools.push(...openingTools(context, options.origin, options.openingSelection));
     if (enabled('conversations')) tools.push(...conversationTools(context));
     if (enabled('knowledge')) tools.push(...knowledgeTools(context));
     // A token alone would still personalize Home. Require the full private grant for any account configuration.

@@ -93,6 +93,13 @@ introduces no separate approval history or owner store.
   retain the link; own tombstoning does not erase another account's stored relationship/history.
 - `application_data.namespace`, owner: [the barrier](lifecycle-fence.sql) removes the selected account's namespaces,
   cascading to every private record and tombstone. Temporary fences preserve these rows.
+- [Openings](../openings/README.md) excludes fenced organizers and participants from live planning.
+  [Native cleanup](erasure-native-stores.ts) deletes private standing requests by owner and requests, seats and inbox
+  notices by participant or organizer in indexed pages. Notice cleanup addresses each slot separately, including
+  a retained booking update alongside a later invitation. Erasing the organizer releases shared activations, retires
+  the venue and clears its owner, active round and next evaluation time. Venue descriptions, Subject links and
+  aggregate attempt snapshots remain without the account key.
+  Author-supplied text can still identify an organizer. No text purge deadline is enforced.
 - `access.account_preferences`, owner: [the barrier](lifecycle-fence.sql) deletes private spoiler, suitability, shelf,
   editor, sidebar, notification and version data with the tombstone. Fencing without tombstone preserves the row.
 - `access.agent_page`, verified account: [account-agent effects](account-agent-effect.ts) wait for reversal/unmerge

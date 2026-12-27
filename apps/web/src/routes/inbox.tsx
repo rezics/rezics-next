@@ -2,6 +2,7 @@ import { createFileRoute, useRouterState } from '@tanstack/react-router';
 import { createInboxShellPort, InboxShellProvider } from '../inbox';
 import { InboxPageView } from '../inbox/inbox-page';
 import { setInboxResponsePolicy } from '../inbox/inbox-read';
+import { InboxOpeningNotices } from '../openings/notices';
 import { InboxAchievementNotices } from '../features/achievement-live/projections';
 import { inboxContent } from '../inbox/adapters/presentation';
 import { inboxPageSearch } from '../inbox/inbox-decode';
@@ -31,7 +32,12 @@ function InboxRoutePage() {
         historyKey={historyKey}
         initialAddress={initialAddress}
         content={inboxContent}
-        additionalNotices={(rememberOrigin) => <InboxAchievementNotices rememberOrigin={rememberOrigin} />}
+        additionalNotices={(rememberOrigin) => (
+          <>
+            <InboxOpeningNotices historyKey={historyKey} rememberOrigin={() => rememberOrigin?.('openings')} />
+            <InboxAchievementNotices rememberOrigin={rememberOrigin} />
+          </>
+        )}
       />
     </InboxShellProvider>
   );

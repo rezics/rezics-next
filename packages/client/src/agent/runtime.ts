@@ -94,6 +94,7 @@ export function tool<T extends TSchema>(
       name === 'conversation_update' ||
       name === 'knowledge_revise' ||
       name === 'knowledge_memo_revise' ||
+      name === 'opening_apply' ||
       name === 'feed_configuration_save'
         ? { destructiveHint: true }
         : {}),

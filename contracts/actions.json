@@ -104,6 +104,8 @@
   ["offer:manage",{"anonymous":false}],
   ["offer:read",{"anonymous":true}],
   ["openapi:read",{"anonymous":true}],
+  ["opening:read",{"anonymous":false}],
+  ["opening:write",{"anonymous":false,"authority":"own-account"}],
   ["order:create",{"anonymous":false}],
   ["order:read",{"anonymous":false,"authority":"own-account"}],
   ["order:reconcile",{"anonymous":false,"authority":"own-account"}],

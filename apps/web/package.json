@@ -56,6 +56,7 @@
     "@rezics/launcher-contract": "workspace:*",
     "@rezics/money": "workspace:*",
     "@rezics/narrata": "workspace:*",
+    "@rezics/openings": "workspace:*",
     "@rezics/operations": "workspace:*",
     "@rezics/progress": "workspace:*",
     "@rezics/reader": "workspace:*",

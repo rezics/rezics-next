@@ -44,6 +44,7 @@ type ReturnScope =
   | 'settings-collections'
   | 'settings-records'
   | 'account-activity'
+  | 'opening-notices'
   | 'daily-activity'
   | 'library-continue'
   | 'saved-chapters'
@@ -189,6 +190,7 @@ export function rememberHistoryReturnTarget(
         scope === 'library-copies' ||
         scope === 'library-shelf' ||
         scope === 'account-activity' ||
+        scope === 'opening-notices' ||
         scope === 'daily-activity' ||
         scope === 'library-continue' ||
         scope === 'saved-chapters') && {

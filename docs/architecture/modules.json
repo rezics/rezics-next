@@ -87,6 +87,10 @@
       "extensions": [".ts"]
     },
     {
+      "path": "packages/openings/src",
+      "extensions": [".ts"]
+    },
+    {
       "path": "packages/operations/src",
       "extensions": [".ts"]
     },
@@ -1113,6 +1117,16 @@
       "postgresPaths": ["services/kernel/src/footprint/**"]
     },
     {
+      "id": "kernel-openings",
+      "kind": "adapter",
+      "owner": "content",
+      "paths": ["services/kernel/src/openings/**", "services/kernel/db/openings/**"],
+      "publicEntries": ["services/kernel/src/openings/routes.ts", "services/kernel/src/openings/work.ts"],
+      "allowedDependencies": ["kernel-platform", "kernel-access", "openings", "openings-planner"],
+      "capabilities": ["opening-requests", "opening-bookings"],
+      "postgresPaths": ["services/kernel/src/openings/**"]
+    },
+    {
       "id": "kernel-atlas",
       "kind": "adapter",
       "owner": "content",
@@ -1266,6 +1280,7 @@
         "kernel-access",
         "kernel-access-contract",
         "kernel-atlas",
+        "kernel-openings",
         "kernel-commerce",
         "kernel-economy-contract",
         "kernel-economy-core",
@@ -1348,6 +1363,7 @@
         "kernel-history-contract",
         "kernel-library",
         "kernel-messaging",
+        "kernel-openings",
         "kernel-platform",
         "kernel-rating",
         "kernel-search",
@@ -2031,6 +2047,7 @@
         "apps/web/src/threads/subject-boards/rank-page.tsx",
         "apps/web/src/threads/wide-document-copy.ts",
         "apps/web/src/media/cover-crop.ts",
+        "apps/web/src/media/kernel.ts",
         "apps/web/src/media/type-presentation.ts"
       ],
       "allowedDependencies": [
@@ -2182,6 +2199,15 @@
       "capabilities": ["semantic-pages"]
     },
     {
+      "id": "web-openings",
+      "kind": "UI/transport library",
+      "owner": "web",
+      "paths": ["apps/web/src/openings/**", "apps/web/src/openings-studio/**"],
+      "publicEntries": ["apps/web/src/openings/workspace.tsx", "apps/web/src/openings/notices/index.tsx"],
+      "allowedDependencies": ["money", "openings", "openings-planner", "ui", "web-app", "web-content", "web-search"],
+      "capabilities": ["opening-participation", "opening-studio"]
+    },
+    {
       "id": "web-composition",
       "kind": "composition root",
       "owner": "web",
@@ -2197,6 +2223,7 @@
         "web-content",
         "web-imports",
         "web-library",
+        "web-openings",
         "web-performance",
         "web-public-collection-discovery",
         "web-search",
@@ -2221,6 +2248,8 @@
       "owner": "web",
       "paths": ["apps/web/src/**"],
       "excludes": [
+        "apps/web/src/openings/**",
+        "apps/web/src/openings-studio/**",
         "apps/web/src/content-editions/contract.ts",
         "apps/web/src/library/**",
         "apps/web/src/search/**",
@@ -2295,6 +2324,10 @@
         "apps/web/src/paraglide/server.d.ts",
         "apps/web/src/kernel/query.ts",
         "apps/web/src/kernel/platform-closed.ts",
+        "apps/web/src/kernel/problem-code.ts",
+        "apps/web/src/shell/path-link.tsx",
+        "apps/web/src/subject/choice-field.tsx",
+        "apps/web/src/subject/public-labels.tsx",
         "apps/web/src/session/query.ts",
         "apps/web/src/session/guard.ts",
         "apps/web/src/session/performance-ambient.ts",
@@ -2472,6 +2505,25 @@
       "publicEntries": ["@rezics/operations/resource", "@rezics/operations/paths"],
       "allowedDependencies": [],
       "capabilities": []
+    },
+    {
+      "id": "openings",
+      "kind": "core",
+      "owner": "content",
+      "paths": ["packages/openings/src/**"],
+      "excludes": ["packages/openings/src/planner.ts", "packages/openings/src/planner/**", "packages/openings/src/calendar.ts"],
+      "publicEntries": ["@rezics/openings", "packages/openings/src/index.ts"],
+      "allowedDependencies": [],
+      "capabilities": ["opening-terms"]
+    },
+    {
+      "id": "openings-planner",
+      "kind": "core",
+      "owner": "content",
+      "paths": ["packages/openings/src/planner.ts", "packages/openings/src/planner/**", "packages/openings/src/calendar.ts"],
+      "publicEntries": ["@rezics/openings/planner", "@rezics/openings/calendar"],
+      "allowedDependencies": ["openings"],
+      "capabilities": ["opening-allocation"]
     },
     {
       "id": "operations",
@@ -2786,6 +2838,7 @@
         "editor-preferences",
         "filter",
         "money",
+        "openings",
         "operations",
         "operations-resource",
         "progress",

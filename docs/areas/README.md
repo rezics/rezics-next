@@ -14,6 +14,7 @@ owns deployment evidence.
 - [Vault](vault.md)
 - [Semantic catalogue and Zones](semantic.md)
 - [Benchmarks](benchmarks.md)
+- [Openings](openings.md) — private requests, venue planning and confirmed bookings
 - [Search and composition](search.md)
 - [Geo](geo.md) — closed by default behind individual account grants
 - [Content and communities](content.md)

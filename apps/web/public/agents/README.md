@@ -12,6 +12,7 @@ For the tools enabled in a particular session, use `rezics_capabilities` or the 
 | Curate Home and edit private feeds, tabs and sidebar groups | [Feeds](/agents/skills/rezics-feeds/SKILL.md)                  | `feeds`                  |
 | Find a model, add a Subject or propose a sourced statement | [Subjects and Wiki](/agents/skills/rezics-subjects/SKILL.md)  | `subjects`               |
 | Compare models or submit benchmark evidence | [Benchmarks](/agents/skills/rezics-benchmarks/SKILL.md) | `benchmarks` |
+| Find openings and review private requests and replies | [Openings](/agents/skills/rezics-openings/SKILL.md) | `openings` |
 | Prepare a chat excerpt or continue an answer privately     | [Conversations](/agents/skills/rezics-conversations/SKILL.md) | `conversations`          |
 | Write a document that cites a published reply              | [Knowledge](/agents/skills/rezics-knowledge/SKILL.md)         | `knowledge`              |
 
@@ -40,6 +41,9 @@ The host operator configures the environment. Keep credentials out of prompts, c
 - To limit the tool list, set `REZICS_AGENT_TOPICS` to a comma-separated selection of the topics above.
   For example, `subjects,conversations` lets an importer check model identities and work on transcripts.
   All local guides remain readable.
+- Openings is closed by default. Even for reads, explicitly include `openings` and use an account
+  with a direct grant. [Review one change](/agents/skills/rezics-openings/SKILL.md#review-one-change)
+  in the trusted host before enabling a private write.
 - Discarding an unpublished Conversation also requires `REZICS_AGENT_ALLOW_DISCARD=1` and confirmation
   for the specific draft.
 

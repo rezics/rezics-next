@@ -64,6 +64,27 @@ following requirements apply to a future split.
 Do not introduce a second publication path, grant a runner catalogue write access or let an analytics
 cache keep deleted evidence visible. [Benchmark behavior and costs](../benchmarks.md) remain with the product.
 
+## Opening a venue
+
+A catalogue entry can have interested readers before any operator offers dates. A venue can have
+two rooms ready and still be missing the right to show a film. Keep the authorities separate.
+
+- Semantic supplies visible Subject identities. [Standing requests](../../services/kernel/src/openings/standing/README.md)
+  stay private to the account. Discovery uses indexed supply and rechecks the current publication.
+- [Planning](../../packages/openings/PLANNING.md) accepts explicit terms, an evaluated set of
+  requests and a clock. It can run inside the client for simulation or behind an isolated service.
+  A remote calculation must be bound to its inputs and deadline. An estimate never authorizes a booking.
+- [Openings](../../services/kernel/src/openings/README.md) owns the only write path for a roster,
+  a round, its notifications and its conflict reservations. Move this authority as a unit. Two
+  independently writable copies would both admit the last seat. The API and scheduled worker use
+  the same command, clock and access contracts.
+- Web and the agent client use the published operation contract. A failed simulation leaves live
+  demand untouched. A scheduler outage delays prompts. Late execution must still leave the agreed
+  response period, and every booking requires an explicit current decision.
+
+An independent licence issuer, venue system or settlement provider would own its own receipts.
+Their obligations are outside the [current product](../openings.md).
+
 ## Reading a chapter that occurs twice
 
 A publisher reuses one essay as a preface in a collection and as a chapter in an anthology.

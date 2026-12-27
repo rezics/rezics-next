@@ -342,6 +342,7 @@
         "@rezics/launcher-contract": "workspace:*",
         "@rezics/money": "workspace:*",
         "@rezics/narrata": "workspace:*",
+        "@rezics/openings": "workspace:*",
         "@rezics/operations": "workspace:*",
         "@rezics/progress": "workspace:*",
         "@rezics/reader": "workspace:*",
@@ -456,6 +457,7 @@
         "@rezics/filter": "workspace:*",
         "@rezics/geo-contract": "workspace:*",
         "@rezics/launcher-contract": "workspace:*",
+        "@rezics/openings": "workspace:*",
         "@rezics/operations": "workspace:*",
         "@rezics/progress": "workspace:*",
         "@rezics/search-text": "workspace:*",
@@ -653,6 +655,16 @@
         "typebox": "1.4.13",
       },
     },
+    "packages/openings": {
+      "name": "@rezics/openings",
+      "version": "0.1.0",
+      "dependencies": {
+        "typebox": "1.4.13",
+      },
+      "devDependencies": {
+        "@types/bun": "1.5.0",
+      },
+    },
     "packages/operations": {
       "name": "@rezics/operations",
     },
@@ -831,6 +843,7 @@
         "@rezics/launcher-contract": "workspace:*",
         "@rezics/money": "workspace:*",
         "@rezics/narrata": "workspace:*",
+        "@rezics/openings": "workspace:*",
         "@rezics/operations": "workspace:*",
         "@rezics/progress": "workspace:*",
         "@rezics/search-text": "workspace:*",
@@ -1901,6 +1914,8 @@
     "@rezics/money": ["@rezics/money@workspace:packages/money"],
 
     "@rezics/narrata": ["@rezics/narrata@workspace:packages/narrata"],
+
+    "@rezics/openings": ["@rezics/openings@workspace:packages/openings"],
 
     "@rezics/operations": ["@rezics/operations@workspace:packages/operations"],
 
