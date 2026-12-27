@@ -227,11 +227,16 @@ nativeTest(
       'aria-pressed',
       'true',
     );
-    const unreadPage = await fixture.readInbox(aliceId, 'alice', { selection: 'unread' });
+    const replies = alicePage.getByRole('button', { name: 'Reply', exact: true });
+    await replies.click();
+    await browserExpect(replies).toHaveAttribute('aria-pressed', 'true');
+    const unreadPage = await fixture.readInbox(aliceId, 'alice', { selection: 'unread', kind: 'reply' });
     expect(unreadPage.selection).toBe('unread');
-    expect(unreadPage.items.every((item) => item.unread)).toBe(true);
-    await alicePage.getByRole('button', { name: 'All notifications', exact: true }).click();
-    await browserExpect(firstRows).toHaveCount(20);
+    expect(unreadPage.kind).toBe('reply');
+    expect(unreadPage.items).toHaveLength(initialReplies.length);
+    expect(unreadPage.items.every((item) => item.unread && item.kind === 'reply')).toBe(true);
+    expect(unreadPage.actions.markSeen).toBeNull();
+    await browserExpect(firstRows).toHaveCount(initialReplies.length);
 
     await openRowConversation(replyRow);
     await destination.focus();
@@ -246,6 +251,11 @@ nativeTest(
     expect(stillUnread?.unread).toBe(true);
     await exactPost.getByRole('button', { name: 'Back to inbox', exact: true }).click();
     await browserExpect(replyRow.locator('[data-inbox-notice-action]')).toBeFocused();
+    await browserExpect(replies).toHaveAttribute('aria-pressed', 'true');
+    await browserExpect(alicePage.getByRole('button', { name: 'Unread notifications', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await browserExpect(alicePage.locator(`[data-notice-id="${replyNotice.id}"]`)).toHaveCount(1);
 
     await followAcknowledgedMention(fixture, alicePage, 'alice', initialMentionNotice);
@@ -594,7 +604,8 @@ nativeTest(
       'Inbox Content growth-notice-inbox examined work stays on constant rows/statements and the 80-candidate / 201-key windows; browser 64/512/4096 axes are pinned in inbox-browser-work.test.ts',
     );
 
-    expect(auth.origin).toContain('127.0.0.1');
+    expect(auth.origin).toBe(stack.issuerOrigin);
+    expect(new URL(auth.origin).protocol).toBe('https:');
   },
   lifecycle,
 );
