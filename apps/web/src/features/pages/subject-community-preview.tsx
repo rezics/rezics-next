@@ -1,4 +1,5 @@
 import { CircleCheckIcon } from 'lucide-react';
+import { useAnswerOpening } from '../../threads/answer-origin';
 import { acceptedAnswerLabel } from '../../threads/accepted-answer-card';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { RecordedVote } from '../../threads/recorded-vote';
@@ -13,12 +14,17 @@ export function SubjectCommunityPreview({
   kind,
   thread,
   locale,
+  subjectReturn,
+  isCurrent,
 }: {
+  subjectReturn?: string | undefined;
+  isCurrent?: (() => boolean) | undefined;
   kind: CommunityKind;
   thread: CommunityThread;
   locale: string;
 }) {
   const options = { locale: locale as never };
+  const remember = useAnswerOpening();
   const answer = kind === 'discussion' && thread.nativeCard?.acceptedAnswer;
   if (kind === 'discussion' && !answer && !thread.parentContext) return null;
   const target = thread.reviewTarget;
@@ -76,6 +82,9 @@ export function SubjectCommunityPreview({
             data-slot="subject-accepted-answer"
             className="ui-touch-target inline-flex min-h-9 items-center gap-1.5 font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             href={exactRevisionHref(answer, locale)}
+            onClick={(event) => {
+              if (isCurrent?.()) remember(event, thread.id, subjectReturn, locale);
+            }}
           >
             <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
             {acceptedAnswerLabel(locale)}

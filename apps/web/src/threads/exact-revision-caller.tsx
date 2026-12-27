@@ -4,6 +4,7 @@ import { useRouter } from '@tanstack/react-router';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { EditionCreateEntry } from '../content-editions/edition-create-entry';
+import { answerOrigin } from './answer-origin';
 import { ExactRevisionView } from './exact-revision-view';
 import type { BoardCitation } from './subject-boards/board-source';
 import type { ExactRevisionIdentity, ExactRevisionState } from './exact-revision';
@@ -336,6 +337,7 @@ export function ExactRevisionCaller({
         identity={identity}
         page={page}
         board={board}
+        origin={!historyReturnToken && !board && !loading ? answerOrigin(router, source, identity, locale) : undefined}
         {...(historyReturnToken ? { historyReturn: historyReturn ?? null } : {})}
         onRetry={retry}
         readingIdentity={visit}

@@ -562,7 +562,13 @@ function DiscussionRow({
             href={href}
             hasDiscussionActivity={!!item.activity}
           />
-          <SubjectCommunityPreview kind="discussion" thread={thread} locale={locale} />
+          <SubjectCommunityPreview
+            kind="discussion"
+            thread={thread}
+            locale={locale}
+            subjectReturn={item.source === 'realm' ? undefined : returnHref}
+            isCurrent={rowActions?.origin.isCurrent}
+          />
         </>
       }
     />
