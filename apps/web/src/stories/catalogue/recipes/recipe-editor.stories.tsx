@@ -2,6 +2,7 @@ import { chooseSelectValue, expectSelectValue } from '../../support/select-optio
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { useEffect, useMemo } from 'react';
+import { fromPlainText } from '@rezics/document';
 import { pickText } from '@rezics/composition';
 import { RecipeEditor } from '../../../features/catalogue/recipe-editor-view';
 import {
@@ -32,11 +33,13 @@ function RecipeStory({
   onCreate,
   onFixture,
   evidenceReview = false,
+  method,
   cooking,
 }: {
   scenario?: RecipeScenario;
   correction?: boolean;
   evidenceReview?: boolean;
+  method?: 'original' | 'revised' | 'missing';
   cooking?: 'measured' | 'wording' | 'salad' | 'tart';
   signedOut?: boolean;
   onCreate?: ObserveCreate;
@@ -59,6 +62,7 @@ function RecipeStory({
       correction
         ? {
             ...fixture.corrections,
+            readMethod: async (id: string) => (method === 'missing' ? undefined : fixture.documents.get(id)),
             load: async () => {
               const item = cooking ? recipeCookingExample(fixture, cooking) : recipeExample();
               if (evidenceReview) {
@@ -69,7 +73,45 @@ function RecipeStory({
                 });
                 evidence.push(structuredClone(evidence[0]!));
               }
+              const revised = method === 'revised';
+              if (method) {
+                const steps = [
+                  'Soften the onions in the pot.',
+                  'Stir the soup.',
+                  'Add the lentils, diced carrots and vegetable stock.',
+                  'Stir the soup.',
+                  'Spoon the soup into bowls and scatter the parsley on top.',
+                ];
+                if (revised) steps.splice(1, 0, 'Set aside a spoonful of onions for the bowls.');
+                let block = 0;
+                item.statements['schema:recipeInstructions']![0]!.value = {
+                  type: 'value',
+                  content: {
+                    language: 'en',
+                    licence: 'CC-BY-4.0',
+                    document: fromPlainText(steps.join('\n'), 'text', () => 'soup-' + ++block),
+                  },
+                };
+              }
               await fixture.transport.create({ item, key: crypto.randomUUID() });
+              if (method) {
+                // A fresh visit must see stable identities, even for identical paragraphs.
+                const subject = fixture.publicRead.subject;
+                const row = subject.statements['schema:recipeInstructions']![0]!;
+                const ref = row.value.content as { document: string; digest: string };
+                const doc = fixture.documents.get(ref.document)!;
+                fixture.documents.delete(ref.document);
+                subject.revision = revised ? 44 : 43;
+                row.id = '00000000-0000-4000-8000-00000000e0' + subject.revision;
+                ref.document = '00000000-0000-4000-8000-00000000d0' + subject.revision;
+                ref.digest = (revised ? 'e' : 'd').repeat(64);
+                fixture.documents.set(ref.document, {
+                  ...doc,
+                  id: ref.document,
+                  candidateId: row.id,
+                  digest: ref.digest,
+                });
+              }
               if (cooking) {
                 // The same synthetic reading can reopen its version file after a page reload.
                 const property = cooking === 'wording' ? 'schema:recipeIngredient' : 'wdt:P186';
@@ -92,7 +134,7 @@ function RecipeStory({
               return result;
             },
           },
-    [fixture, scenario, correction, onCreate, evidenceReview, cooking],
+    [fixture, scenario, correction, onCreate, evidenceReview, cooking, method],
   );
   return (
     <PatternStory
@@ -305,6 +347,9 @@ export const ReaderUnavailable: Story = {
 };
 export const Correction: Story = { args: { correction: true } };
 export const CookingForGuests: Story = { args: { correction: true, cooking: 'measured' } };
+export const CookAlong: Story = { args: { correction: true, cooking: 'measured', method: 'original' } };
+export const RevisedMethod: Story = { args: { correction: true, cooking: 'measured', method: 'revised' } };
+export const MissingMethod: Story = { args: { correction: true, cooking: 'measured', method: 'missing' } };
 export const TartForShopping: Story = { args: { correction: true, cooking: 'tart', signedOut: true } };
 export const SaladForShopping: Story = { args: { correction: true, cooking: 'salad', signedOut: true } };
 export const IngredientWording: Story = { args: { correction: true, cooking: 'wording', signedOut: true } };
