@@ -111,7 +111,7 @@ export const OpenContents: Story = {
     const title = canvas.getByRole('link', { name: 'Dream of the Red Chamber' });
     await expect(title).toHaveAttribute('href', expect.stringMatching(/\/contents#book-contents$/));
     await userEvent.click(title);
-    const tab = await canvas.findByRole('tab', { name: m.book_contents_chapters(), selected: true });
+    const tab = await canvas.findByRole('tab', { name: m.book_catalogue_records(), selected: true });
     await waitFor(() => expect(tab).toHaveFocus());
   },
 };

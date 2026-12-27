@@ -104,12 +104,27 @@ export const readHostedSubjectChildren = createServerFn({ method: 'GET', strict:
 export const readSubjectBookAction = createServerFn({ method: 'GET' })
   .validator((value: unknown) =>
     // A native navigation may arrive before the first browser session observation.
-    v.parse(v.strictObject({ locale: shared.locale, viewer: v.optional(shared.viewer), subjectId: hostedId }), value),
+    v.parse(
+      v.strictObject({
+        locale: shared.locale,
+        viewer: v.optional(shared.viewer),
+        subjectId: hostedId,
+        includeEstimates: v.optional(v.literal(true)),
+      }),
+      value,
+    ),
   )
-  .handler(async ({ data: { subjectId, locale, viewer } }) => {
+  .handler(async ({ data: { subjectId, locale, viewer, includeEstimates } }) => {
     const reader = await preparedContentReader(locale, viewer);
     if (reader.state !== 'prepared') return null;
-    return resolveSubjectBookAction(reader.client, reader.authorization, subjectId, locale, reader.signal);
+    return resolveSubjectBookAction(
+      reader.client,
+      reader.authorization,
+      subjectId,
+      locale,
+      reader.signal,
+      includeEstimates,
+    );
   });
 
 export const readCatalogueChapterWindow = createServerFn({ method: 'GET' })

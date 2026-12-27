@@ -51,6 +51,7 @@ export type CustodyRetainedDefinition = Omit<CustodyDefinition<PublicCanonicalCa
 export type CustodyRegistration = Readonly<{ partition: number; id: string }>;
 export type CustodyExecution = Readonly<{
   id: string;
+  facetPopulation?: string;
   start: PrivacyReductionStart;
   ownRows: readonly Readonly<{
     original: string;
@@ -249,6 +250,17 @@ export interface PublicFilterCustody {
       build: string;
       generation: bigint;
       rows: CustodyExecution['ownRows'];
+      expiresAt: number;
+    }>,
+    context: PublicFilterConsumerContext,
+  ): Promise<CustodyRetained | CustodyFailure>;
+  /** Preserve the Source observation and its property, with no readable hit segment. */
+  retainFacetPopulation(
+    request: Readonly<{
+      registration: CustodyRegistration;
+      covered: PrivacyReductionStart;
+      build: string;
+      property: string;
       expiresAt: number;
     }>,
     context: PublicFilterConsumerContext,

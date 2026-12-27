@@ -169,7 +169,7 @@ through the existing relation proposal and never reported as linked from the cre
 
 ### Chapter annotations and reading links
 
-Open **Edit chapters** from the Chapters or Read online tab of a Global table of contents. **Add chapter** searches
+Open **Edit chapters** from the Chapter records or Read online tab of a Global table of contents. **Add chapter** searches
 existing Chapters and offers the missing-work creation flow. Choose a type for this placement, enter the
 printed position independently and cite the source. A contributor can also open an existing Chapter and
 use **Edit chapter** to correct its tags, appearances or reading links.

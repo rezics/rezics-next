@@ -1,4 +1,5 @@
 import { routeOf } from '../route/route.ts';
+import { FACET_PREPARATION_LIFETIME_MS } from './facet-discovery-native.ts';
 import { bookBindingStep, bookCostShare, type BindingStep } from '../request/book-binding-steps.ts';
 import {
   DISCOVERY_BOOK_RANK_CUT_KEYS,
@@ -45,6 +46,8 @@ import repairPage from './public-filter-custody-repair-page.sql';
 import repairEffect from './public-filter-custody-repair-effect.sql';
 import repairPages from './public-filter-custody-repair-pages.sql';
 import repairState from './public-filter-custody-repair-state.sql';
+import facetMarker from './public-filter-facet-marker.sql';
+import facetReceipt from './public-filter-facet-receipt.sql';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -52,6 +55,7 @@ import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { isDeepStrictEqual } from 'node:util';
 import {
   readSearchRepairWinner,
+  retainedFacetRepairWriterWinner,
   retainedRepairWriterWinner,
   verifyDiscoveryRepairWinners,
   readPublicFilterRepairPhysicalTarget,
@@ -428,12 +432,14 @@ function isReleaseReference(
 ): release is CustodyReleaseReference {
   return 'authority' in release && release.authority === 'semantic.readRelease';
 }
-async function hasReleaseAuthority(pool: Queryable, meter: Meter, digest: string) {
-  // The metered pool can borrow a different client for each statement. Keep
-  // the complete text-row codec on this query-only transport.
-  const db = {
-    query: ((query: NativeReadQueryConfig) => sql(pool, meter, query)) as PoolClient['query'],
+function meteredQueries(connection: Queryable, meter: Meter): Queryable {
+  // Preserve the text-row codec on the metered pool and its transaction clients.
+  return {
+    query: ((query: NativeReadQueryConfig) => sql(connection, meter, query)) as PoolClient['query'],
   };
+}
+async function hasReleaseAuthority(pool: Queryable, meter: Meter, digest: string) {
+  const db = meteredQueries(pool, meter);
   return Boolean(
     (await nativeSourceQuery(db, releaseExists, { route: 0, digest })) ||
     (await nativeSourceQuery(db, compositeReference, { digest })),
@@ -850,6 +856,10 @@ export async function readPublicFilterRepairSettlement(
     const subjectPublication =
       publicationRepair.getStore()?.job === input.execution && !('representation' in initial.definition.capture);
     const q = input.queried;
+    const statementFacet =
+      !subjectPublication && q.snapshot.kind === 'prepared' && 'facetPopulation' in initial.definition.capture
+        ? initial.definition.capture.facetPopulation
+        : undefined;
     const home = partition(q.snapshot.observation);
     const targetLanes = repairLanes(q.consumer.physicalTarget);
     // Initialization plus both observations can be due in the same turn.
@@ -925,6 +935,7 @@ export async function readPublicFilterRepairSettlement(
         await requireReleaseAuthority(raw, meter, retained.definition.meaning.digest);
       const work = decode<{
         bootstrap: { id: string; covered: unknown };
+        facetPopulation?: string;
         execution: string;
         queried: PublicFilterQueriedObservation;
         repairPage: unknown;
@@ -935,6 +946,7 @@ export async function readPublicFilterRepairSettlement(
       }>(stateRow.consumer_work);
       if (
         work.bootstrap.id !== state.bootstrap ||
+        (statementFacet && work.facetPopulation !== statementFacet) ||
         !isDeepStrictEqual(work.bootstrap.covered, retained.covered) ||
         !isDeepStrictEqual(work.queried, q)
       )
@@ -1575,6 +1587,16 @@ export async function readPublicFilterRepairSettlement(
       }
       if (replacing) throw new Failure('identity_pending');
       let receipt = proof;
+      // Two independent statement properties can legitimately repair the same
+      // Subject. Keep the original Source proof and verify the later write
+      // under these shared locks before reading its exact live engine version.
+      if (
+        statementFacet &&
+        !isDiscoveryRepairWriterReceipt(receipt) &&
+        writer &&
+        writer.repair_locator !== receipt.locator
+      )
+        receipt = retainedFacetRepairWriterWinner(physical_target, receipt, gate, writer, owner);
       if (
         q.snapshot.kind === 'prepared' &&
         !isDiscoveryRepairWriterReceipt(receipt) &&
@@ -3068,6 +3090,78 @@ export function createPublicFilterCustody(
         });
       });
     },
+    retainFacetPopulation(request, context) {
+      const input = copyCustodyInput(request);
+      registration(input.registration);
+      text(input.build);
+      text(input.property);
+      const now = Date.now();
+      requireValue(
+        input.covered.observation === input.build &&
+          Number.isSafeInteger(input.expiresAt) &&
+          input.expiresAt > now &&
+          input.expiresAt <= now + FACET_PREPARATION_LIFETIME_MS,
+      );
+      return run(context, async (meter) => {
+        const consumer = await registered(input.registration, meter);
+        const marker = { storage: 'facet-population-v1', property: input.property, build: input.build };
+        const key = {
+          partition_no: input.registration.partition,
+          registration: input.registration.id,
+          build: input.build,
+        };
+        return transaction(meter, async (client) => {
+          await admitPreparationWrite(client, meter, { registration: input.registration, consumer });
+          // Only the original owner of a bound facet definition can retain this
+          // descriptor. It cannot attest raw exhaustion or enter the hit reader.
+          const saved = await sql(
+            client,
+            meter,
+            facetMarker.sql,
+            nativeQueryValues(facetMarker, { ...key, marker: encode(marker), property: input.property }),
+          );
+          if (saved.rowCount !== 1 || typeof saved.rows[0]?.created !== 'boolean')
+            throw new Failure('binding_mismatch');
+          if (!saved.rows[0]!.created) {
+            const row = await nativeSourceQuery(meteredQueries(client, meter), facetReceipt, {
+              ...key,
+              now_ms: String(Date.now()),
+            });
+            if (!row) throw new Failure('observation_lost');
+            const value = decode<PublicFilterQueriedObservation>(row.queried);
+            queried(value);
+            if (
+              row.covered !== encode(input.covered) ||
+              row.prepared_rows !== encode(marker) ||
+              !isDeepStrictEqual(value.consumer, consumer) ||
+              value.snapshot.kind !== 'prepared' ||
+              value.snapshot.build !== input.build ||
+              value.snapshot.generation !== 1n
+            )
+              throw new Failure('binding_mismatch');
+            return { status: 'retained' as const, queried: value, cost: meter };
+          }
+          const prepared = { build: input.build, generation: 1n };
+          return retain(
+            input.registration,
+            {
+              consumer,
+              snapshot: {
+                kind: 'prepared',
+                observation: `${input.registration.partition}:${randomUUID()}`,
+                ...prepared,
+              },
+            },
+            input.covered,
+            input.expiresAt,
+            marker,
+            meter,
+            client,
+            prepared,
+          );
+        });
+      });
+    },
     readPreparationFrontier(request, context) {
       const input = copyCustodyInput(request);
       registration(input.registration);
@@ -3131,8 +3225,7 @@ export function createPublicFilterCustody(
             !row ||
             (row.population_job && row.population_job !== input.populationJob) ||
             row.state !== 'active' ||
-            row.segment_state === 'erasing' ||
-            row.segment_state === 'legacy'
+            (row.segment_state !== 'building' && row.segment_state !== 'complete')
           )
             throw new Failure('binding_mismatch');
           const current = preparationFrontier(row);

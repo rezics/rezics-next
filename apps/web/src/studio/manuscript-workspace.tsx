@@ -1,3 +1,4 @@
+import { ShareOpening } from './manuscript-opening-share';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { ShellPathLink } from '../shell/path-link';
@@ -29,6 +30,7 @@ type BookEntry = {
   initial?: 'drafts' | 'new' | undefined;
   bookHref?: string | undefined;
   observation?: OpeningObservation | undefined;
+  onPlaced?: (owner: HostedOwnedBook) => void;
   onOpening?: (observation: OpeningObservation) => void;
 };
 
@@ -204,7 +206,16 @@ function ManuscriptWorkspace(props: WorkspaceProps) {
 }
 
 /** Only open a private chapter list or a document when the author chooses that task. */
-function ManuscriptTools({ owner, point, initial, bookHref, observation, onOpening, ...props }: WorkspaceProps) {
+function ManuscriptTools({
+  owner,
+  point,
+  initial,
+  bookHref,
+  observation,
+  onOpening,
+  onPlaced,
+  ...props
+}: WorkspaceProps) {
   const [binding] = useState<ManuscriptBinding>(props);
   const { locale, source } = binding;
   const copy = manuscriptCopy[locale];
@@ -250,6 +261,13 @@ function ManuscriptTools({ owner, point, initial, bookHref, observation, onOpeni
           bookHref={bookHref}
           current={point?.current ?? current}
           onOpening={onOpening}
+          onPlaced={onPlaced}
+          offerChapterReview={
+            owner?.item.threadId === null &&
+            owner.item.publicationId !== null &&
+            summary?.visibility === 'published' &&
+            summary.publishedRevisionId === owner.item.publishedRevisionId
+          }
           onBack={
             point?.back ??
             ((refresh: boolean, revisionId?: string, documentId?: string) => {
@@ -319,6 +337,15 @@ function ManuscriptTools({ owner, point, initial, bookHref, observation, onOpeni
                 >
                   {copy.opening}
                 </Button>
+                {summary?.visibility === 'published' && summary.publishedRevisionId ? (
+                  <ShareOpening
+                    catalogueId={owner.item.catalogueId}
+                    openingRevisionId={summary.publishedRevisionId}
+                    hasRelease={owner.item.publicationId !== null}
+                    current={current}
+                    locale={locale}
+                  />
+                ) : null}
               </>
             ) : null}
           </div>

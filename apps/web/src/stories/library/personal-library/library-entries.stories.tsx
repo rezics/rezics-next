@@ -732,7 +732,17 @@ export const MemberFiltered: Story = {
 export const MemberSelected: Story = {
   name: 'Owner, selected page across layouts',
   parameters: {
-    admitted: ['personal_library', 'reading_progress', 'library_operation.preview', 'library_operation.confirm'],
+    admitted: [
+      'personal_library',
+      'reading_progress',
+      'library_operation.preview',
+      'library_operation.confirm',
+      'library_entry.put',
+      'library_entry_annotation_correction.create',
+      'library_entry_annotation_correction.confirm_item',
+      'library_entry_annotation_correction.read',
+      'library_entry_annotation_correction.cancel',
+    ],
   },
   beforeEach: () => memberShelf('populated'),
   render: () => (
@@ -746,6 +756,8 @@ export const MemberSelected: Story = {
     launcher.focus();
     await userEvent.keyboard('{Enter}');
     await expect(launcher).toHaveFocus();
+    await expect(launcher).toHaveAccessibleName(m.library_selection_page_selected());
+    await expect(launcher).toHaveAttribute('aria-disabled', 'true');
     const selection = () => canvas.getByRole('region', { name: m.library_selection_heading() });
     await expect(
       within(await canvas.findByRole('region', { name: m.library_selection_heading() })).getByText(
@@ -761,6 +773,32 @@ export const MemberSelected: Story = {
     await waitFor(() => expect(dialog).toBeVisible());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(review).toHaveFocus());
+  },
+};
+
+export const SelectedOnTwoShelfPages: Story = {
+  name: 'Owner, review status on the current shelf page',
+  parameters: ownerParameters,
+  beforeEach: () => memberShelf('large'),
+  render: () => (
+    <PageStory visitor="Signed In" accountId={chapterReaderId} credentialMode="session" path="/library?layout=list" />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
+    await userEvent.click(await canvas.findByRole('checkbox', { name: shelfVolumeTitle(1) }));
+    const jump = canvas.getByRole('combobox', { name: m.library_shelf_address_cursor() });
+    await waitFor(() => expect(jump).toBeEnabled());
+    await chooseSelectValue(jump, '20');
+    await userEvent.click(await canvas.findByRole('checkbox', { name: shelfVolumeTitle(373) }));
+    const tray = await canvas.findByRole('region', { name: m.library_selection_heading() });
+    await expect(tray).toHaveTextContent(m.library_selection_page_count({ total: 2, here: 1 }));
+    await userEvent.click(within(tray).getByRole('button', { name: m.library_selection_review_page() }));
+    const dialog = await within(document.body).findByRole('dialog', { name: m.library_selection_review() });
+    await expect(dialog.querySelectorAll('[data-selection-review-entry]')).toHaveLength(1);
+    await expect(dialog).toHaveTextContent(shelfVolumeTitle(373));
+    await expect(dialog).toHaveTextContent(m.library_selection_page_count({ total: 2, here: 1 }));
+    await expect(within(dialog).getByRole('combobox', { name: m.library_selection_state_single() })).toBeEnabled();
   },
 };
 

@@ -4,6 +4,8 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { MAX_PAGE_COST, MAX_PAGE_READS } from '@rezics/composition';
 import { BoundedReadDeadlineError, withBoundedReadConnection } from '../database/pool.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import facetFinal from './public-filter-facet-final.sql';
 import { routeOf } from '../route/route.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { publicFilterCoverageKeys, PUBLIC_FILTER_CATALOGUE_TEXT_KEYS } from './public-filter-coverage-pending.ts';
@@ -481,6 +483,38 @@ function validBindings(
     q.consumer.readDefinition !== row.read_definition
   )
     return false;
+  if ('facetPopulation' in capture) {
+    // Count-free statement facets have no hit window. Their own rows are the
+    // checked contributors and item targets, including the extra value.
+    if (
+      publication ||
+      discovery ||
+      q.snapshot.kind !== 'prepared' ||
+      row.page_id !== null ||
+      !capture.facetPopulation ||
+      !row.dependency_keys.some((key) => key.kind === 'property' && key.property === capture.facetPopulation)
+    )
+      return false;
+    if (request.start === null) return true;
+    if (!completed || completed.execution === null || completed.consumer_window !== null) return false;
+    const execution = search.decodeState<CustodyExecution>(completed.execution);
+    return (
+      execution.id === request.execution &&
+      execution.facetPopulation === capture.facetPopulation &&
+      isDeepStrictEqual(execution.start, request.start) &&
+      Array.isArray(execution.ownRows) &&
+      (capture.sort === 'name'
+        ? execution.ownRows.length <= 42 && execution.ownRows.length % 2 === 0
+        : execution.ownRows.length <= 21) &&
+      execution.ownRows.every(
+        (row, index) =>
+          !row.metadataKind &&
+          uuid.test(row.original) &&
+          uuid.test(row.terminal) &&
+          ((capture.sort === 'name' && index % 2 === 1) || row.terminal === row.original),
+      )
+    );
+  }
   if (publication && request.start?.observation === `0:${publication.bootstrap}`) {
     if (!completed || completed.execution === null || completed.consumer_window !== null || row.page_id !== null)
       return false;
@@ -611,12 +645,17 @@ function validWindow(execution: CustodyExecution, window: NativeWindow, start: P
   );
 }
 
-function reservePopulationRole(final: boolean): Cost {
+// The statement path independently probes the eleven custody, Source, coverage,
+// execution and START rows, two release authorities, the subscription exclusion,
+// pending, fenced and behind controls and both ordered change indexes. Its own
+// homes use direct baselines. The generic role also admits receiver publications.
+const STATEMENT_FINAL_POINTS = 11 + 2 + 1 + 3 + 2;
+function reservePopulationRole(final: boolean, statement = false): Cost {
   return {
     inputKeys: 64,
     candidates: 0,
     accessPoints: 0,
-    dependencyPoints: 32,
+    dependencyPoints: statement ? STATEMENT_FINAL_POINTS : 32,
     engineSearches: 0,
     engineIteratorSteps: 0,
     outputSlots: 0,
@@ -637,6 +676,7 @@ function populationResult(
   search: PublicFilterSearchBindingPort,
   publication?: PublicationPopulation,
   handedOff = false,
+  independentStatement = false,
 ): PrivacyReductionObservation {
   const withdrawals = row.slot === 0 && Array.isArray(row.book_withdrawals) ? row.book_withdrawals.length : 0;
   const genericWithdrawals = row.withdrawal_verified ? 0 : withdrawals;
@@ -655,11 +695,16 @@ function populationResult(
   cost.inputKeys += 4 * genericWithdrawals + 4 * row.own_births;
   cost.dependencyPoints += 3 * genericWithdrawals + 2 * row.own_births;
   cost.rows += 3 * genericWithdrawals + 2 * row.own_births;
-  const receiverHomes = row.own_homes > 0 && !/discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget);
+  const receiverHomes =
+    !independentStatement &&
+    row.own_homes > 0 &&
+    !/discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget);
   const sharedBaseline = row.own_book_baseline_used ? row.own_homes : 0;
   // The live comparison addresses four Source lanes, the restore row and the database identity.
   const bookProofPoints = (row.own_book_baseline_lookup ? 2 : 0) + (row.own_book_head_lookup ? 6 : 0);
-  const homePoints = 2 * row.own_homes - sharedBaseline - row.own_book_heads_reused + bookProofPoints;
+  const homePoints = independentStatement
+    ? 2 * row.own_homes
+    : 2 * row.own_homes - sharedBaseline - row.own_book_heads_reused + bookProofPoints;
   const homeKeys = receiverHomes ? 12 + 3 * row.own_homes : row.own_homes ? 3 + homePoints : bookProofPoints;
   // Only a verified withdrawal can cover the complete pending probe. The
   // child's immutable coverage_keys still bind its own compiled definition.
@@ -671,7 +716,7 @@ function populationResult(
   cost.dependencyPoints += 2 * headsRead + ownerPoints;
   cost.rows += 2 * headsRead + ownerPoints;
   const final = request.start !== null;
-  const admissible =
+  const valid =
     cost.bytes <= 4 * 1024 * 1024 &&
     validBindings(row, request, search, row, publication) &&
     (!handedOff || row.book_withdrawals === null || row.withdrawal_verified) &&
@@ -684,7 +729,29 @@ function populationResult(
         head.position === null ||
         head.population_fenced ||
         head.current_epoch !== head.source_epoch,
-    ) &&
+    );
+  // A START cannot be created over an invalidated cut. Tell the owning
+  // statement builder when this particular observation must be retired.
+  // Pending coverage, missing authority or a failed read remains retryable.
+  if (
+    valid &&
+    !final &&
+    !publication &&
+    request.queried.snapshot.kind === 'prepared' &&
+    cost.inputKeys <= 1000 &&
+    row.heads.some((head) => head.phase === 'changed')
+  ) {
+    const capture = search.decodeState<PublicCanonicalCaptureInput>(row.capture);
+    if ('facetPopulation' in capture && capture.facetPopulation)
+      return {
+        status: 'unready',
+        reason: 'dependency_pending',
+        cost,
+        changedFacet: { observation: request.queried.snapshot.observation, property: capture.facetPopulation },
+      };
+  }
+  const admissible =
+    valid &&
     (row.heads.length > 0
       ? final
       : row.admitted && (final || (row.inserted_start === start && (pageId === null || row.started_page === pageId))));
@@ -719,6 +786,55 @@ function chargeDiscoveryBookWithdrawalRead(cost: Cost, points = DISCOVERY_BOOK_W
   cost.rows += points;
 }
 
+type StatementBinding = Readonly<{
+  bootstrap: string;
+  definition: string;
+  capture: string;
+}>;
+const statementSupport = new WeakMap<
+  PopulationRequest['queried'],
+  {
+    pool: Pool;
+    routeDigest: string;
+    context: PublicFilterConsumerContext;
+    start: string;
+    execution: string;
+    declaration: CustodyRetainedDefinition;
+    binding: StatementBinding;
+    search: PublicFilterSearchBindingPort;
+    access: PopulationAccess;
+  }
+>();
+
+/** A successful observation of the original empty execution identifies the
+ * independent plan. The support FINAL re-reads every binding and control. No
+ * provisional observation or earlier permission can certify a value page. */
+export async function readStatementSupportFinal(pool: Pool, routeKey: Uint8Array, request: PopulationRequest) {
+  const original = statementSupport.get(request.queried);
+  if (
+    !original ||
+    original.pool !== pool ||
+    original.context !== request.context ||
+    original.start !== request.start?.observation ||
+    request.execution === original.execution ||
+    createHash('sha256').update(routeKey).digest('hex') !== original.routeDigest
+  )
+    return;
+  statementSupport.delete(request.queried);
+  const [observed] = await readPopulations(
+    pool,
+    routeKey,
+    [request],
+    original.search,
+    original.access,
+    undefined,
+    false,
+    undefined,
+    original.binding,
+  );
+  return { definition: original.declaration, observed: observed! };
+}
+
 /** Each role reads its own current snapshot. Grouped Book pages bind every
  * original plan before sharing publication and keyed owner probes.
  */
@@ -731,12 +847,13 @@ async function readPopulations(
   publication?: PublicationPopulation,
   bookPage = true,
   handedOff?: HandedOffStart,
+  facet?: StatementBinding,
 ): Promise<PrivacyReductionObservation[]> {
   if (!requests.length || requests.length > MAX_PAGE_READS) throw new RangeError('Invalid population page width');
   const final = requests[0]!.start !== null;
   const maintenanceStart =
     publication !== undefined && requests[0]!.start?.observation === `0:${publication.bootstrap}`;
-  const costs = requests.map((request) => reservePopulationRole(request.start !== null));
+  const costs = requests.map((request) => reservePopulationRole(request.start !== null, !!facet));
   const unready = () =>
     costs.map((cost) => ({ status: 'unready' as const, reason: 'metadata_missing' as const, cost }));
   let dispatched = false;
@@ -910,34 +1027,65 @@ async function readPopulations(
         : []),
     ];
     const retention = namedStableBook ? rankRetention : undefined;
-    const composed = retention?.statement(sql, values);
+    if (
+      facet &&
+      (discovery ||
+        joined ||
+        publication ||
+        !final ||
+        !member.execution_id ||
+        !member.start_id ||
+        member.page_id !== null ||
+        admitted[0]!.queried.snapshot.kind !== 'prepared')
+    )
+      return unready();
+    const composed = facet
+      ? {
+          text: facetFinal.sql,
+          values: nativeQueryValues(facetFinal, {
+            ...facet,
+            text_keys: [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
+            execution: member.execution_id!,
+            start_id: member.start_id!,
+            observation: member.observation,
+            queried: member.queried,
+            now_ms: BigInt(Date.now()),
+            consumer: member.consumer,
+            physical_target: member.physical_target,
+            incarnation: member.incarnation,
+            route_digest: createHash('sha256').update(routeKey).digest('hex'),
+          }),
+        }
+      : retention?.statement(sql, values);
     const shared = costs[0]!;
     shared.statements++;
-    if (composed) shared.resultWrites++;
+    if (composed && !facet) shared.resultWrites++;
     shared.bytes = Buffer.byteLength(composed?.text ?? sql) + search.encodedStateByteLength(composed?.values ?? values);
     dispatched = true;
     const query = {
-      name: cleanResume
-        ? namedStart
-          ? 'semantic_privacy_discovery_named_opening_start_v3'
-          : 'semantic_privacy_discovery_clean_resume_start_v1'
-        : handedOff
-          ? 'semantic_privacy_discovery_handed_off_start_v2'
-          : publication
-            ? maintenanceStart
-              ? 'semantic_privacy_publication_final_v3'
-              : 'semantic_privacy_published_page_final_v2'
-            : discovery
-              ? stableBook
-                ? cleanStableBook
-                  ? namedStableBook
-                    ? composed
-                      ? 'semantic_privacy_discovery_named_book_retained_final_v1'
-                      : 'semantic_privacy_discovery_named_book_final_v4'
-                    : 'semantic_privacy_discovery_clean_book_final_v1'
-                  : 'semantic_privacy_discovery_stable_book_final_v2'
-                : `semantic_privacy_discovery_${role}_v${final ? 16 : 11}`
-              : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
+      name: facet
+        ? 'semantic_privacy_facet_final_v1'
+        : cleanResume
+          ? namedStart
+            ? 'semantic_privacy_discovery_named_opening_start_v3'
+            : 'semantic_privacy_discovery_clean_resume_start_v1'
+          : handedOff
+            ? 'semantic_privacy_discovery_handed_off_start_v2'
+            : publication
+              ? maintenanceStart
+                ? 'semantic_privacy_publication_final_v3'
+                : 'semantic_privacy_published_page_final_v2'
+              : discovery
+                ? stableBook
+                  ? cleanStableBook
+                    ? namedStableBook
+                      ? composed
+                        ? 'semantic_privacy_discovery_named_book_retained_final_v1'
+                        : 'semantic_privacy_discovery_named_book_final_v4'
+                      : 'semantic_privacy_discovery_clean_book_final_v1'
+                    : 'semantic_privacy_discovery_stable_book_final_v2'
+                  : `semantic_privacy_discovery_${role}_v${final ? 16 : 11}`
+                : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: composed?.text ?? sql,
       values: composed?.values ?? values,
       query_timeout: Math.max(1, deadline - Date.now()),
@@ -985,7 +1133,35 @@ async function readPopulations(
         search,
         publication,
         !!handedOff,
+        !!facet,
       );
+      const request = requests[slot]!;
+      if (
+        !facet &&
+        !publication &&
+        !discovery &&
+        request.start !== null &&
+        observed.status === 'observed' &&
+        !observed.blocking.length &&
+        request.queried.snapshot.kind === 'prepared' &&
+        row.page_id === null &&
+        row.coverage_bootstrap === row.bootstrap &&
+        row.execution !== null
+      ) {
+        const execution = search.decodeState<CustodyExecution>(row.execution);
+        if (execution.facetPopulation && !execution.ownRows.length)
+          statementSupport.set(request.queried, {
+            pool,
+            search,
+            access,
+            context: request.context,
+            routeDigest: row.route_digest,
+            start: request.start.observation,
+            execution: request.execution,
+            declaration: search.decodeState<{ data: CustodyRetainedDefinition }>(row.definition).data,
+            binding: { bootstrap: row.bootstrap, definition: row.definition, capture: row.capture },
+          });
+      }
       if (retention) {
         if (observed.status !== 'observed' || row.stock_retained !== true || row.finished_page !== member.start_id)
           return { status: 'unready' as const, reason: 'metadata_missing' as const, cost: costs[slot]! };

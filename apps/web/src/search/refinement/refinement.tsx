@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { cn } from '@rezics/ui/utils';
 import { XIcon } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
-import { assetKindLabel } from '../../features/catalogue/asset-codes';
+import { assetValueLabel } from '../../features/catalogue/asset-codes';
 import { localizedLabel } from '../results';
 import { useRetryWait } from '../../kernel/use-retry-wait';
 import { FacetContinuationLedger, MAX_CACHED_FACET_PROPERTIES } from './facet-continuation';
@@ -464,7 +464,7 @@ function RefinementInstance({
             <ul className="flex flex-wrap gap-2" aria-label={m.refinement_selected({}, options)}>
               {selected.map(({ property, value }) => {
                 const text =
-                  assetKindLabel(property, value, locale) ||
+                  assetValueLabel(property, value, locale) ||
                   label(
                     pages.find((entry) => entry.property === property)?.values.find((entry) => entry.value === value)
                       ?.labels ?? {},
@@ -717,8 +717,9 @@ function RefinementInstance({
               <>
                 {values.map((entry, index) => {
                   const picked = localizedLabel(entry.labels, locale);
+                  const assetLabel = assetValueLabel(property, entry.value, locale);
                   const text =
-                    assetKindLabel(property, entry.value, locale) ||
+                    assetLabel ||
                     picked.text.trim() ||
                     (selectedValues[0] === entry.value ? selectedLabels[property] : undefined) ||
                     (selectedValueFallbacks.includes(property) || selectedValues.includes(entry.value)
@@ -750,13 +751,14 @@ function RefinementInstance({
                           const nextValues = event.currentTarget.checked
                             ? [...selectedValues, entry.value]
                             : selectedValues.filter((value) => value !== entry.value);
+                          // Collection addresses retain the supplied label, without the format display hint.
                           if (onValueSelectionChange)
                             onValueSelectionChange(
                               property,
                               nextValues,
                               nextValues[0],
                               nextValues[0] === entry.value
-                                ? assetKindLabel(property, entry.value, locale) ||
+                                ? (property !== 'schema:encodingFormat' && assetLabel) ||
                                     picked.text.trim() ||
                                     selectedLabels[property]
                                 : undefined,

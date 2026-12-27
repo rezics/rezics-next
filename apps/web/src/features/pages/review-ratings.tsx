@@ -1,5 +1,8 @@
 import { useContext, type ReactNode } from 'react';
 import { BOOK_REVIEW_QUESTION_ID } from '@rezics/composition';
+import { ArrowDown } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { m } from '../../paraglide/messages.js';
 import { PublicRatingFigure } from './public-rating-figure';
 import { ReadingDomainContext } from './reading-overview';
 import { GLOBAL, hasPublicMean, suppliedRatingSources, type RatingSources } from './subject-ratings';
@@ -44,6 +47,8 @@ export function ReviewIntroduction({
 type ReviewRatingsProps = {
   locale: string;
   starFilter?: BookReviewStarFilter | undefined;
+  replacesQuestion?: boolean;
+  readReviews?: (() => void) | undefined;
   subjectId: string;
   sources: ReviewSources;
   retryPage?: (source: ReviewRatingSource) => void;
@@ -55,6 +60,8 @@ export function ReviewRatings({
   subjectId,
   locale,
   starFilter,
+  replacesQuestion,
+  readReviews,
   sources,
   retryPage,
   onOverview,
@@ -101,6 +108,7 @@ export function ReviewRatings({
   }
   const question = sources.question.kind === 'ready' ? sources.question.value : undefined;
   const figure = sources.global.kind === 'ready' ? sources.global.value : undefined;
+  const options = { locale: locale as never };
   const distribution =
     question && figure ? (
       <WorkRatingDistribution
@@ -116,6 +124,22 @@ export function ReviewRatings({
   return status(
     'figure',
     <div id="work-ratings" data-slot="work-ratings" data-presentation="book-community" className="scroll-mt-24">
+      {!onOverview && (
+        <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm font-medium">
+          <span>
+            {m.prq_global({}, options)} · {m.review_rating_overall({}, options)}
+          </span>
+          {readReviews && (
+            <Button variant="link" className="ui-touch-target h-auto px-0 py-1" type="button" onClick={readReviews}>
+              {m.work_read_reviews({}, options)}
+              <ArrowDown aria-hidden className="size-4" />
+            </Button>
+          )}
+          {replacesQuestion && (
+            <span className="basis-full font-normal">{m.review_rating_replace_question({}, options)}</span>
+          )}
+        </div>
+      )}
       <WorkRatingSummary mean={headline.mean} count={headline.count} reviewCount={reviewCount} locale={locale}>
         {question && status('global', distribution)}
         {!question && retryPage && status('question')}

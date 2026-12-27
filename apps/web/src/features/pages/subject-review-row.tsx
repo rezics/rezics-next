@@ -7,18 +7,21 @@ import { Star } from 'lucide-react';
 import { TextContentPreview } from '../feed/content-preview';
 import { DocumentBody } from '../../document-body';
 import { m } from '../../paraglide/messages.js';
+import { meaningExcerpt } from '../../ratings/question-presentation';
 import { isMentionHandle } from '../../kernel/mention-handles';
 import { useSession } from '../../session/query';
 import { PostAuthorFollow } from '../../threads/post-author-follow';
 import { PostImageGallery } from '../../threads/post-image-gallery';
+import { recordedUnits } from '../../threads/review-rating-display';
 import type { CommunityThread } from './subject-community';
+import { SelectedReviewQuestion } from './subject-review-criteria';
 import { SpoilerBlur } from './values';
 import { Byline } from '../../threads/byline';
 import type { PageAuthor, PageAuthors } from '../../identity/read-contract';
 import { documentExcerpt } from './document-excerpt';
 import { linkClass } from './shared';
 import { ReviewScore } from './book-rating-stars';
-import { standardBookReviewRating } from '@rezics/composition';
+import { BOOK_REVIEW_QUESTION_ID, standardBookReviewRating } from '@rezics/composition';
 
 type ReviewProfile = {
   authorId: string;
@@ -244,6 +247,7 @@ export function SubjectReviewRow({
 }
 
 function SubjectReviewScore({ thread, locale }: { thread: CommunityThread; locale: string }) {
+  if (thread.matchedCitation !== undefined) return <MatchedReviewScore thread={thread} locale={locale} />;
   const options = { locale: locale as never };
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const stars = thread.bookRating ?? standardBookReviewRating(thread.voteCitation);
@@ -273,5 +277,56 @@ function SubjectReviewScore({ thread, locale }: { thread: CommunityThread; local
         <span className="font-normal"> / {scale}</span>
       </span>
     </span>
+  );
+}
+
+function MatchedReviewScore({ thread, locale }: { thread: CommunityThread; locale: string }) {
+  const current = useContext(SelectedReviewQuestion);
+  const options = { locale: locale as never };
+  const match = thread.matchedCitation;
+  const overall = standardBookReviewRating(match);
+  if (overall !== undefined) return <ReviewScore value={overall} locale={locale} />;
+  if (!match || match.questionId === BOOK_REVIEW_QUESTION_ID)
+    return (
+      <span className="text-sm text-muted-foreground">{m.subject_community_citation_unavailable({}, options)}</span>
+    );
+
+  // A historical card describes the opening's primary citation only. A filter can match any of its citations.
+  const citation = thread.card?.citation;
+  const historical =
+    citation?.state === 'available' &&
+    citation.recorded.questionId === match.questionId &&
+    citation.recorded.units === match.units &&
+    citation.recorded.revision === match.revision
+      ? citation.question
+      : undefined;
+  const number = new Intl.NumberFormat(locale);
+  return (
+    <div data-slot="review-score" className="min-w-0 space-y-0.5 text-sm wrap-anywhere">
+      <p>
+        {historical ? (
+          <bdi>{historical.label}</bdi>
+        ) : current?.id === match.questionId ? (
+          <>
+            {m.thread_review_current_question({}, options)} ·{' '}
+            <bdi>{current.meaning ? meaningExcerpt(current.meaning) : current.label}</bdi>
+          </>
+        ) : (
+          m.subject_book_review_filtered({}, options)
+        )}
+      </p>
+      <p className="tabular-nums">
+        {historical ? (
+          <strong>
+            {number.format(match.units)} / {number.format(historical.scale.max)}
+          </strong>
+        ) : (
+          <>
+            <strong>{recordedUnits(match.units, locale)}</strong>
+            <span className="text-muted-foreground"> · {m.review_rating_scale_unknown({}, options)}</span>
+          </>
+        )}
+      </p>
+    </div>
   );
 }

@@ -4,14 +4,14 @@ Locate a story by outcome. The tables distinguish available fixtures from missin
 
 ## Find a page
 
-- **[Books, Search and presentation](discovery.md)** Check discovery, authoring, search results, Home and curation.
+- **[Books, Search and presentation](discovery.md)** [Refine a book search](discovery.md#search-results), [compare editions or share a Studio opening](discovery.md#book-editions-and-studio). Check Home and curation.
 - **[Accounts, organizations and staff](accounts.md)** Check the active viewer, account recovery, route guards and privileged actions.
 - **[Discussions, notices and messages](community.md)** Trace publication and return paths across posts, the Inbox and direct messages.
 - **[Check-in and economy](economy.md)** Check participation rewards, private auctions, Wallet access, offers and orders.
 - **[Collections, saved items and sharing](collections.md)** Check a shared item as a different viewer, including refusal and recovery.
-- **[Library and progress](library.md)** Check private copies, loans, follows, import, progress and undo.
-- **[Realms and Zones](realms.md)** Check direct and named addresses, membership and scoped Subject views.
-- **[Subjects and sources](subjects.md)** Check overview, individual sources, alternate views and relations.
+- **[Library and progress](library.md)** [Edit one saved answer](library.md#my-ratings). Check private copies, loans, follows, import, progress and undo.
+- **[Realms and Zones](realms.md)** [Choose a reading group](realms.md#realm-directory), check membership and compare community readings.
+- **[Subjects and sources](subjects.md)** [Choose a model, sprite or software file](subjects.md#creative-assets-and-software), [rate a book or assess a tag](subjects.md#ratings-and-classification). Trace sources and relations.
 
 Follow the [catalogue](../../../../docs/development/storybook.md#catalogue-and-ownership) for representative route and viewer states.
 Record distinct outcomes at their owning page or region. List new stories in the interface brief.
@@ -52,7 +52,7 @@ starting point. The source links identify what to review. They carry no claim of
 | Review an agent request | apps/browser-extension/src/stories/agents.stories.tsx#ConcurrentRequests | Inspect the ferry excerpt, take over the tab and resume to review the updated departure. |
 | Resume a game | apps/launcher/src/renderer/installed-games.stories.tsx#ReturningPlayer | Edit a journal entry in apps/launcher/src/plugins/visual-novel/journal.stories.tsx#SaveRoute and recover a concurrent edit in apps/launcher/src/plugins/visual-novel/journal.stories.tsx#ReloadAfterConflict. |
 | Review an installation | apps/launcher/src/renderer/package-install-review.stories.tsx#ChangesReady | Compare the update with the new package. Cancel a pending download in apps/launcher/src/renderer/package-install-review.stories.tsx#CancelDownloadWithKeyboard. |
-| Compare editions | apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#EditionPlacements | Choose a repeated chapter and check the selected Post revision. Try apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#Afterwords for an ambiguous reading. |
+| Compare chapter placements | apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#Editions | Follow the selected Post revision in apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#EditionPlacements. Try apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#Afterwords for an ambiguous reading. |
 | Compare two Subjects | apps/web/src/stories/catalogue/work-relationships/subject-comparison.stories.tsx#FilmAndRecording | Separate same-name credits. Follow the roles and supporting evidence in apps/web/src/stories/catalogue/work-relationships/subject-comparison.stories.tsx#AlbumAndConcert. |
 | Review a result page | apps/web/src/stories/discover/search/book-results.stories.tsx#LargeBookList | Follow a shared fact, then return to its ranked result. |
 | Check citation coverage | apps/web/src/stories/subjects/sources/catalogue-sources.stories.tsx#RecordingCoverage | Follow a displayed value back to its supporting statements. |

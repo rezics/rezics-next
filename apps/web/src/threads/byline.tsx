@@ -143,7 +143,6 @@ export function Byline({
               action={previewAction}
             >
               <a
-                aria-label={review?.stats.length && !person.sharedName ? person.name : undefined}
                 className={cn(
                   personLink,
                   identityWidth,
@@ -179,7 +178,7 @@ export function Byline({
                           className={cn('@min-[38rem]/review:block', i > 0 && '@max-[21rem]/review:hidden')}
                         >
                           {i > 0 && (
-                            <span aria-hidden className="@min-[38rem]/review:hidden">
+                            <span className="@min-[38rem]/review:hidden">
                               {' '}
                               ·{' '}
                             </span>

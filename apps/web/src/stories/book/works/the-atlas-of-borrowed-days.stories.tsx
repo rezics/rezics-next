@@ -19,7 +19,13 @@ import {
   editionSpecs,
   sideStories,
 } from '../../../kernel/fixtures/book-showcase';
-import { bookDiscussionTitles, bookReviewTitles, staleComparisonEdition } from '../../../kernel/fake/book-showcase';
+import {
+  bookDiscussionTitles,
+  bookReviewTitles,
+  prepareBookShowcase,
+  staleComparisonEdition,
+} from '../../../kernel/fake/book-showcase';
+import { chapterReaderId, prepareEditionChapters } from '../../../kernel/fake/library-checkpoint-story';
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import { bookContentsChaptersFragment } from '../../../books/reader/book-link';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
@@ -35,7 +41,7 @@ import {
   tabs,
   visit,
 } from '../../support/book-showcase-story';
-import { pageReady } from '../../page';
+import { PageStory, pageReady } from '../../page';
 import { chooseSelectOptionByName } from '../../support/select-option';
 
 const meta = {
@@ -281,7 +287,11 @@ export const CreditsAndReviewActions: Story = {
     const formatCount = new Intl.NumberFormat(getLocale());
     await waitFor(() => expect(marks).toHaveTextContent(`${formatCount.format(7)} / ${formatCount.format(10)}`));
     const profile = rows[0]!.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
-    await expect(within(profile).getByRole('link', { name: atlasShowcaseReviewer.displayName })).toBeVisible();
+    const reviewer = within(profile).getByRole('link');
+    await expect(reviewer).toHaveAccessibleName(expect.stringContaining(atlasShowcaseReviewer.displayName));
+    await expect(reviewer).toHaveAccessibleName(
+      expect.stringContaining(m.subject_review_profile_reviews({ count: '494' })),
+    );
     profile.scrollIntoView({ block: 'center' });
     await expect(
       await within(profile).findByRole('button', {
@@ -374,6 +384,47 @@ export const ReadingEditions: Story = {
   render: () => <BookStory state="edition-reading" />,
 };
 
+export const EditionCoverage: Story = {
+  name: 'Japanese editions · catalogue record and online chapters',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'On page two, compare the Japanese editions. The paperback lists 120 chapters in the catalogue. Open Reading options for its three hosted chapters and for the 80-chapter serial with five extra letters.',
+      },
+    },
+  },
+  render: () => <BookStory state="edition-coverage" view="editions" member={false} />,
+};
+
+function savedEditions() {
+  const release = prepareBookShowcase('edition-reading');
+  const close = prepareEditionChapters();
+  return () => {
+    close();
+    release();
+  };
+}
+
+export const SavedEditions: Story = {
+  name: 'Saved passage in the bunko edition without a shelf entry',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path={subjectViewHref({ id: atlasEditions[1].id, label: book.label }, getLocale(), 'overview')}
+      prepareFixture={savedEditions}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const direct = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+    await expect(direct).toHaveAccessibleDescription(/帰港/);
+    await expect(direct).toHaveAttribute('hreflang', 'ja');
+    await expect(direct).toHaveAttribute('href', expect.stringContaining('subject=' + atlasEditions[1].id));
+  },
+};
+
 export const EditionReadingReturn: Story = {
   ...ReadingEditions,
   name: 'Interaction · two editions with a chapter of the same name',
@@ -408,7 +459,7 @@ export const EditionReadingReturn: Story = {
     await saveAndReturn('Web serial.');
 
     const bunko = await choose('Bunko edition.');
-    await userEvent.click(await bunko.findByRole('link', { name: m.book_reader_contents() }));
+    await userEvent.click(await bunko.findByRole('link', { name: m.literary_edition_online_contents() }));
     await canvas.findByRole('link', { name: /番外編/ });
     const last = await canvas.findByRole('link', { name: /出発/ });
     const end = new URL(linkHref(last), window.location.origin);
@@ -423,6 +474,8 @@ export const EditionReadingReturn: Story = {
     ] as const) {
       const item = await choose(label);
       const resume = await item.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+      await expect(resume).toHaveAccessibleDescription(expect.stringContaining(label));
+      await expect(within(resume).getByText('出発')).toBeVisible();
       const saved = new URL(linkHref(resume), window.location.origin);
       await expect(saved.pathname).toBe(target.pathname);
       for (const field of ['subject', 'release', 'occurrence', 'bodyRevision', 'bodyLanguage', 'bodySha256'])

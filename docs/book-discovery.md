@@ -64,9 +64,17 @@ of up to 20 works in native ID order. Within that page the [preview](../apps/web
 rotates by UTC day and separates repeated titles and similar synopsis openings. The sample
 makes no genre, ranking or publication-date claim. **Show other books** samples the next native
 window on request. A final window can still show its remaining titles. **See all** and the saved
-Search keep the complete Book predicate in normal title order. On small screens, six works
-from an unpinned sample fill two rows when it is the only shelf. With competing shelves each
-preview retains its own horizontal navigation.
+Search keep the complete Book predicate in normal title order.
+
+With no selected interests or pins, the catalogue sample can be ready before the topics,
+even if the topic request has already returned a preparation notice. The first usable
+sample stays in place for the visit. Topic controls, retry and the remaining shelves
+appear below it, with direct links to any matches already shown. A manual retry that
+finds no tags or genres reports that result there. Back and Restore keep the shelf order.
+When topics are ready first or together, the planner keeps their usual order. On small
+screens a full six-work sample fills two rows when it opens alone and keeps both rows
+as topics arrive. Other previews retain horizontal navigation. Short phones show
+the sample’s title links above the covers to keep the first choices clear of navigation.
 
 On the built-in host, enter one or two phrases of up to 48 characters each. A positive direction
 such as `想看音乐和建筑` produces separate literal Book searches for `音乐` and `建筑`. Each

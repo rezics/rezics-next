@@ -35,6 +35,11 @@ source for that figure. Choose **Review included changes**, check the previous a
 values, then **Save changes**. Book counts update directly. Other proposed facts still
 go through review.
 
+If a source can update a word count automatically, the editor says so beside the
+figure. To stop updates without changing the number, select **Keep this count and
+stop automatic updates** and save. Changing or clearing that count also stops updates.
+If you enter a new number, add a source that supports it.
+
 For a serial published here, sign in and open its introduction. If a linked work or
 edition offers **Compare counts**, choose the entry and the figure. Check the estimate,
 date and coverage against the entry before saving. The serial's own estimate can change

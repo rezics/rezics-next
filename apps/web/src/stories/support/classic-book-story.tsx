@@ -1,6 +1,6 @@
 import { pickText, type View } from '@rezics/composition';
 import { expect, waitFor, within } from 'storybook/test';
-import { classicBook, classicSummary } from '../../kernel/fixtures/classic-books';
+import { classicBook, classicSummary, redChamberChapterId } from '../../kernel/fixtures/classic-books';
 import { prepareClassicBookFixture } from '../../kernel/fake/classic-books';
 import accounts from '../../kernel/recorded/accounts.json';
 import { m } from '../../paraglide/messages.js';
@@ -12,12 +12,14 @@ import { atView } from './book-showcase-story';
 export const frontPageClassic = 'dream-of-the-red-chamber';
 
 export function ClassicBookStory({
+  chapter,
   member = true,
   accountId = accounts.accounts[0]!.id,
   view = 'overview',
   query = '',
   fragment = '',
 }: {
+  chapter?: number;
   member?: boolean;
   accountId?: string;
   view?: View;
@@ -25,7 +27,7 @@ export function ClassicBookStory({
   fragment?: string;
 }) {
   const locale = getLocale();
-  const id = classicBook(frontPageClassic).id;
+  const id = chapter === undefined ? classicBook(frontPageClassic).id : redChamberChapterId(chapter);
   const summary = classicSummary(id, locale);
   return (
     <PageStory

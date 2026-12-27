@@ -68,6 +68,8 @@ export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'auth
   licence: string;
   postRevisionId?: string;
   voteCitation?: CommunityVoteCitation | null;
+  /** Undefined without a criterion. Null keeps an unproven match from falling back to another score. */
+  matchedCitation?: CommunityVoteCitation | null;
   bookRating?: number;
   reactions?: CommunityReactionCounts;
   viewerReaction?: ReactionKind | null;
@@ -213,6 +215,22 @@ function communityCitation(value: unknown): value is CommunityVoteCitation {
     (value.revision as number) <= 2_147_483_647 &&
     Object.keys(value).every((key) => key === 'questionId' || key === 'units' || key === 'revision')
   );
+}
+
+function matchingCitation(questionId: string, primary: unknown, citations: unknown) {
+  if (citations === undefined) return communityCitation(primary) && primary.questionId === questionId ? primary : null;
+  if (!Array.isArray(citations) || citations.length > 5 || !citations.every(communityCitation)) return null;
+  const first = citations[0];
+  if (
+    primary !== undefined &&
+    (!communityCitation(primary) ||
+      first?.questionId !== primary.questionId ||
+      first.units !== primary.units ||
+      first.revision !== primary.revision)
+  )
+    return null;
+  const matches = citations.filter((citation) => citation.questionId === questionId);
+  return matches.length === 1 ? matches[0]! : null;
 }
 
 function historicalCardInput(thread: unknown): unknown {
@@ -432,6 +450,7 @@ function project(
         .map(standardBookReviewRating)
         .find((rating) => rating !== undefined)
     : undefined;
+  const criterion = review && expected.reviewQuery?.ratingQuestionId;
   const opening = !review && (!nativeCard || nativeCard.presentation) ? discussionOpening(post.body) : undefined;
   const summary = reviewBodyAdmitted ? documentExcerpt(post.body, 280).text : (opening?.text ?? '');
   const projected: CommunityThread = {
@@ -456,6 +475,7 @@ function project(
     licence: post.licence,
     ...(nativeId(post.revisionId) ? { postRevisionId: post.revisionId } : {}),
     ...(standardRating === undefined ? {} : { bookRating: standardRating }),
+    ...(criterion && { matchedCitation: matchingCitation(criterion, post.voteCitation, post.voteCitations) }),
     ...(citationPresent ? { voteCitation: post.voteCitation as CommunityVoteCitation | null } : {}),
     ...(reactionsPresent ? { reactions: reactions! } : {}),
     ...(admitViewer && viewerPresent ? { viewerReaction: thread.viewerReaction as ReactionKind | null } : {}),

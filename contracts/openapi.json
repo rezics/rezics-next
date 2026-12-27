@@ -321948,6 +321948,14 @@
           },
           {
             "in": "query",
+            "name": "includeCountMaintenance",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "includeDocuments",
             "required": false,
             "schema": {
@@ -322529,6 +322537,10 @@
                         }
                       },
                       "type": "object"
+                    },
+                    "maintainedWordCount": {
+                      "format": "uuid",
+                      "type": "string"
                     },
                     "related": {
                       "patternProperties": {

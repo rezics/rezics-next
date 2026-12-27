@@ -60,7 +60,7 @@ echo "$REZICS_LOCAL_STACK_WEB_ORIGIN/en/books"
 
 1. Open Books. Once the header is ready, search for **The Lantern Ferry** and press Enter. Choose
    **Ada Marsh**. Otis Reed wrote a different book with the same title. On his German print Edition
-   **Contents → Chapters** lists *The Boatbuilder*. **Read online** explains the absence of hosted text.
+   **Contents → Chapter records** lists *The Boatbuilder*. **Read online** explains the absence of hosted text.
 2. From Ada’s Work use **Choose an edition**. The English Web serial and Louise Vidal’s French pocket
    paperback each point to this Work through `schema:exampleOfWork`. Open the English title,
    choose **Read**, then **Next chapter**. *A Light Below* ends with a dry pair of boots.

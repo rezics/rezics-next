@@ -88,7 +88,8 @@ export function StoryArcCreate({
   const admitted = active.ready && !!active.release.types[storyArcType];
   const profileMetadata = {
     ready: admitted,
-    pending: !active.ready,
+    // The form tracks the active request. A failed read must leave its retry enabled.
+    pending: false,
     failure: <p>{m.catalogue_create_unavailable({}, o)}</p>,
     types: metadataTypes,
   };

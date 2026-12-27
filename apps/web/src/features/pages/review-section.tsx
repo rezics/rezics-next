@@ -26,7 +26,8 @@ import {
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 import { followReviewLink, placedReviewsHref, subjectPublicationHref } from './subject-community-navigation';
 import { useCommunityWindow, type CommunityWindowProps } from './subject-community-window';
-import { restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
+import { SelectedReviewQuestion, useSelectedReviewQuestion } from './subject-review-criteria';
+import { focusFirstReview, restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
 import { reviewThemesForWindow } from './subject-review-themes';
 import { StreamHeading } from './view-heading';
 import type { BookReviewStarFilter } from './work-rating-distribution';
@@ -39,7 +40,8 @@ export type ReviewSectionProps = CommunityWindowProps & { placement: 'overview' 
  * The caller supplies the native window and destination. Placement never changes the request or grants access.
  */
 export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
-  const owner = useContext(OverviewContext)?.reviewNode;
+  const overview = useContext(OverviewContext);
+  const owner = overview?.reviewNode;
   const primary = !owner || owner === props.id;
   const literary = useLiteraryReviews();
   const limit =
@@ -118,7 +120,7 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
   }, [region.state, updatingReading, currentHref, reading.key, reading.available, router, summary]);
 
   const entry = reviewEntry(publicRegion, community?.reader, signedIn);
-  const population = useContext(OverviewContext)?.context?.population;
+  const population = overview?.context?.population;
   const reviewPlaceName =
     publicRegion.state === 'ready' && publicRegion.context?.place.kind === 'realm'
       ? publicRegion.context.place.title
@@ -145,6 +147,10 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
         : undefined;
   const citedQuestion = threads.find((thread) => thread.card?.citation.state === 'available')?.card?.citation;
   const reviewQuestion = pageQuestion ?? (citedQuestion?.state === 'available' ? citedQuestion.question : undefined);
+  const selectedQuestion = useSelectedReviewQuestion(
+    primary && paged ? publicRegion.request?.reviewQuery?.ratingQuestionId : undefined,
+    locale,
+  );
   const total =
     !following.active && region.state === 'ready' && !region.request?.cursor
       ? communityWindowCount(threads.length, next, region.reviewTotal)
@@ -181,6 +187,9 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
     />
   );
   const themes = reviewThemesForWindow(visit);
+  function readReviews() {
+    if (section.current) focusFirstReview(section.current);
+  }
   const hasList =
     following.active ||
     (publicRegion.state === 'ready' &&
@@ -243,9 +252,10 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
       {paged && header}
       {paged && primary && (publicRegion.state === 'ready' || canRecover) ? (
         <ReviewFilters
-          key={region.request?.reviewQuery?.q ?? ''}
+          key={JSON.stringify([locale, region.request?.reviewQuery?.q])}
           href={href}
           region={publicRegion}
+          readReviews={rows.length && region.state === 'ready' && !updatingReading ? readReviews : undefined}
           summary={article}
           themes={themes}
           question={reviewQuestion?.lifecycle?.state !== 'retired' ? reviewQuestion : undefined}
@@ -274,10 +284,18 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
               )}
         </p>
       )}
-      <CommunityFeed visit={visit} literary={literary} hasInvitation={!!entry} />
+      <CommunityFeed
+        key={
+          paged && overview ? JSON.stringify([overview.reader.spoilerLevel, overview.reader.suitability]) : undefined
+        }
+        visit={visit}
+        literary={literary}
+        hasInvitation={!!entry}
+      />
     </CommunityFrame>
   );
-  if (paged || !primary) return list;
+  if (paged || !primary)
+    return <SelectedReviewQuestion.Provider value={selectedQuestion}>{list}</SelectedReviewQuestion.Provider>;
   // Only an exact unfiltered count for this audience belongs beside the public vote count.
   const reviewCount =
     total?.relation === 'exact' && region.request?.place === PAGE_GLOBAL_CONTEXT && !region.request.reviewQuery
