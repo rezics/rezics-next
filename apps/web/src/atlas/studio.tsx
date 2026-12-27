@@ -6,6 +6,7 @@ import {
   type AtlasDefinition,
   type AtlasDetail,
   type AtlasDraft,
+  type AtlasEvent,
   type AtlasSource,
   type AtlasReference,
 } from '@rezics/document/atlas';
@@ -33,6 +34,7 @@ import {
   useAtlasSession,
 } from './api';
 import { AtlasFailure, AtlasPending, usePageWindow } from './gallery-parts';
+import { SubjectChronology } from './studio-timeline';
 import { StudioPreview } from './studio-preview';
 import type { StudioSelection } from './studio-events';
 import { actionSize, CalendarFields, fieldStyle } from './studio-fields';
@@ -104,21 +106,24 @@ export function StudioEditor({
   const busy = write.busy || leaving;
   const current = !copy && !write.error && draft === seed && atlas && atlas.latest === atlas.revision ? atlas : null;
   const [preview, show] = useState<AtlasDetail | null>(null);
+  const [timeline, inspect] = useState<AtlasDefinition | null>(null);
   const [problem, report] = useState<StudioIssue | null>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
-  const returning = useRef(false);
+  const returning = useRef<false | 'title' | 'chronology'>(false);
   const fields = useRef<HTMLFieldSetElement>(null);
   const failure = useRef<HTMLDivElement>(null);
   // The new sheet's fields only exist after the preview and selection commit together.
   useEffect(() => {
-    if (preview || !returning.current) return;
+    if (preview || timeline || !returning.current) return;
+    const selector =
+      returning.current === 'chronology' ? '[data-studio="chronology"]' : '[data-studio="event"] input[aria-required]';
     returning.current = false;
-    const input = fields.current?.querySelector<HTMLInputElement>('[data-studio="event"] input[aria-required]');
+    const input = fields.current?.querySelector<HTMLElement>(selector);
     if (input) {
       input.focus({ preventScroll: true });
       input.scrollIntoView({ block: 'center' });
     } else previewButton.current?.focus();
-  }, [preview]);
+  }, [preview, timeline, active]);
   useEffect(() => {
     if (write.error) failure.current?.focus();
   }, [write.error]);
@@ -166,7 +171,12 @@ export function StudioEditor({
   function update(next: AtlasDefinition) {
     edit({ ...draft, definition: next });
   }
-  async function review(action: 'preview' | 'save' | 'stay' | 'copy') {
+  function openEvent(event: AtlasEvent, returnEvent?: string) {
+    returning.current = 'title';
+    select({ sheet: event.sheet, marker: event.marker, event: event.key, returnEvent });
+    inspect(null);
+  }
+  async function review(action: 'chronology' | 'preview' | 'save' | 'stay' | 'copy') {
     if (busy) return;
     const result = prepareDraft(draft);
     if ('issue' in result) {
@@ -176,6 +186,10 @@ export function StudioEditor({
       return;
     }
     report(null);
+    if (action === 'chronology') {
+      inspect(result.draft.definition);
+      return;
+    }
     if (action === 'preview') {
       show({
         ...result.draft,
@@ -205,7 +219,9 @@ export function StudioEditor({
     const place = studioDestination(result.draft.definition, active, view);
     onSaved(
       { id: saved.id, revision: saved.revision, ...place },
-      action === 'stay' ? { sheet: place.sheet, marker: place.marker, event: active.event } : undefined,
+      action === 'stay'
+        ? { sheet: place.sheet, marker: place.marker, event: active.event, returnEvent: active.returnEvent }
+        : undefined,
     );
   }
 
@@ -261,7 +277,15 @@ export function StudioEditor({
             />
           </div>
           {sheet ? (
-            <SheetEditor sheet={sheet} active={active} select={select} definition={definition} update={update} />
+            <SheetEditor
+              sheet={sheet}
+              active={active}
+              select={select}
+              definition={definition}
+              update={update}
+              chronology={() => void review('chronology')}
+              returnTo={openEvent}
+            />
           ) : (
             <div className="grid min-w-0 gap-3 rounded-xl bg-muted/60 p-4 text-sm">
               <p>{m.atlas_visit_first_sheet()}</p>
@@ -391,13 +415,24 @@ export function StudioEditor({
           </Button>
         )}
       </FormActions>
+      {timeline && (
+        <SubjectChronology
+          definition={timeline}
+          current={timeline.events.find((event) => event.key === active.event)!}
+          close={() => {
+            returning.current = 'chronology';
+            inspect(null);
+          }}
+          edit={(event) => openEvent(event, event.key === active.event ? active.returnEvent : active.event)}
+        />
+      )}
       {preview ? (
         <StudioPreview
           atlas={preview}
           active={active}
           entry={view}
           close={(next) => {
-            returning.current = true;
+            returning.current = 'title';
             if (next) select(next);
             show(null);
           }}
