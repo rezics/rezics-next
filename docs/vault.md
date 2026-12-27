@@ -69,8 +69,14 @@ hidden commits. Missing canonical rows stop loading. Verify record counts agains
 open. Keep separate indexes for delivered history and unpublished edits, including offline-only vaults.
 Store each verified summary under a local profile key bound to its log and revision. A local edit
 commits the batch, index changes and manifest together. After a download, verify new revisions
-in pages on unlock and checkpoint the derived index. Rebuild an incomplete index from the encrypted
-log. Exclude indexes from exports.
+in pages on unlock and checkpoint the derived index. Rebuild a missing, incomplete or incompatible
+index from the encrypted log. Exclude indexes from exports.
+
+When reading authenticated history or importing an archive, validate the passkey fields and the
+original binding between the relying party and its canonical HTTPS origin. A change to the public
+suffix list must preserve the revision, its parents and its original relying party. Keep eligibility
+out of the index. Apply the current public and private suffix rules to new passkey writes, provider
+matching, registration and assertion. A stored summary alone grants no permission to sign.
 
 Keep current titles, usernames, URLs, relationships and code settings available for offline search.
 Opening a previously indexed vault reads those summaries without opening historical batches or
