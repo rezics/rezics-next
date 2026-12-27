@@ -11,6 +11,8 @@ import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { authorNames, needsAuthors, formatBibliography, formatCsl } from './format';
 import { formatBiblatex } from './biblatex';
+import { BookNote } from './book-note';
+import type { ExportReturn } from './editor';
 import { PandocCitation } from './pandoc-citation';
 import { OrderActions } from './order-actions';
 import { CitationPreview } from './preview';
@@ -171,15 +173,15 @@ export function Output({
   rows: Row[];
   locale: Locale;
   origin: string;
-  start: 'text' | 'csl' | 'bib';
-  correct: (index: number, format: 'csl' | 'bib') => void;
+  start: 'text' | ExportReturn;
+  correct: (index: number, format: ExportReturn) => void;
   numbered: boolean;
   toggle: () => void;
   download: (text: string, format: 'text' | 'csl' | 'bib') => boolean;
   close: () => void;
 }) {
   const o = { locale };
-  const [format, setFormat] = useState<string>(start);
+  const [format, setFormat] = useState<string>(typeof start === 'object' ? 'chicago' : start);
   const visited = useVisitedTabs(format);
   const checked = formatBibliography(rows, locale, origin, numbered);
   return (
@@ -187,11 +189,12 @@ export function Output({
       {checked ? (
         <Tabs value={format} onValueChange={(value) => setFormat(String(value))} className="min-w-0 gap-3">
           <TabsList
-            className="max-w-full flex-wrap group-data-horizontal/tabs:h-auto [&>button]:min-h-8 [&>button]:pointer-coarse:min-h-11"
+            className="max-w-full flex-wrap rounded-2xl group-data-horizontal/tabs:h-auto [&>button]:min-h-8 [&>button]:pointer-coarse:min-h-11"
             aria-label={m.asset_search_format({}, o)}
           >
             <TabsTrigger value="text">{m.editor_preferences_plain({}, o)}</TabsTrigger>
             <TabsTrigger value="inline">{m.cite_inline({}, o)}</TabsTrigger>
+            <TabsTrigger value="chicago">Chicago</TabsTrigger>
             <TabsTrigger value="csl">CSL-JSON</TabsTrigger>
             <TabsTrigger value="bib">BibLaTeX</TabsTrigger>
           </TabsList>
@@ -205,6 +208,14 @@ export function Output({
           </TabsContent>
           <TabsContent value="inline" keepMounted={visited.includes('inline')} className="min-w-0">
             <InlinePreview checked={checked} locale={locale} download={(text) => download(text, 'text')} />
+          </TabsContent>
+          <TabsContent value="chicago" keepMounted={visited.includes('chicago')} className="min-w-0">
+            <BookNote
+              checked={checked}
+              locale={locale}
+              initial={typeof start === 'object' ? start.position : 0}
+              edit={(position, focus) => correct(position, { position, focus })}
+            />
           </TabsContent>
           {(['csl', 'bib'] as const).map((kind) => (
             <TabsContent key={kind} value={kind} keepMounted={visited.includes(kind)} className="min-w-0">

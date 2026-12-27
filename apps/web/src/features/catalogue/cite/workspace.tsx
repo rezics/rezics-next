@@ -11,7 +11,7 @@ import { productName } from '../../../shell/product-navigation';
 import { useAuthoringDeparture } from '../../../threads/authoring-departure';
 import type { Author } from './authors';
 import { Bibliography, Output } from './bibliography';
-import { Editor, FinderField, type Draft } from './editor';
+import { Editor, FinderField, type Draft, type ExportReturn } from './editor';
 import type { Finder } from './find';
 import { BookIntake } from './book-intake';
 import { checkRows, maxCitations, openProject, projectFile, refreshRow, type ReadSource, type Row } from './project';
@@ -38,7 +38,7 @@ export function CiteWorkspace({
   const [removed, setRemoved] = useState<Removed>();
   const [draft, setDraft] = useState<Draft>();
   const [choosing, setChoosing] = useState(false);
-  const [output, setOutput] = useState<'text' | 'csl' | 'bib' | false>(false);
+  const [output, setOutput] = useState<'text' | ExportReturn | false>(false);
   const [numbered, setNumbered] = useState(false);
   const [task, setTask] = useState<Task>();
   const [notice, setNotice] = useState('');
@@ -137,7 +137,7 @@ export function CiteWorkspace({
     });
     setChoosing(false);
     setTask(undefined);
-    setFocus(returnTo ? 'authors' : 'location');
+    setFocus(typeof returnTo === 'object' ? returnTo.focus : returnTo ? 'authors' : 'location');
   }
   useEffect(() => {
     if (initial) void inspect(initial, null, '');
@@ -190,7 +190,7 @@ export function CiteWorkspace({
     setRows(rows.filter((_, i) => i !== index));
     reset('list');
   }
-  async function recheck(action: 'preview' | 'restore' | 'undo' | 'csl' | 'bib', input?: File, current = rows) {
+  async function recheck(action: 'preview' | 'restore' | 'undo' | ExportReturn, input?: File, current = rows) {
     const signal = begin(input ? 'opening' : 'checking');
     try {
       const project = input ? await openProject(input) : undefined;
@@ -205,7 +205,7 @@ export function CiteWorkspace({
       if (next.some((row) => row.review)) {
         setNotice(m.cite_review({}, o));
         setFocus('list');
-      } else if (action === 'preview' || action === 'csl' || action === 'bib') {
+      } else if (action !== 'restore' && action !== 'undo') {
         setOutput(action === 'preview' ? 'text' : action);
         setFocus('output');
       } else setFocus('list');
