@@ -419,9 +419,19 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         if (!handle.executeFacetPopulation) notReady();
         return handle.executeFacetPopulation(queried, property, context, support);
       },
-      capture: async (plan, snapshot, context) => {
+      capture: async (plan, snapshot, context, facetObservation) => {
         const handle = await subjectOperations(physicalTarget, current, context);
-        return handle.capture({ plan: { ...plan, generation }, snapshot }, context);
+        return handle.capture(
+          {
+            plan: { ...plan, generation },
+            snapshot,
+            ...(facetObservation && { facetObservation }),
+            ...(prepare &&
+              plan.facetPopulation &&
+              (!facetObservation || facetObservation.kind === 'replacement') && { scheduleFacet: true as const }),
+          },
+          context,
+        );
       },
       async repair(job, context) {
         const digest = job.consumer.meaningDigest;

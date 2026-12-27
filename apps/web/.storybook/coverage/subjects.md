@@ -10,6 +10,12 @@ Check overview, individual sources, alternate views and relations. [Coverage map
 | Compare North Quay lantern 1.2 with 1.1. Distinguish the GLB file record from the published glTF location. | signed in | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#ReusableLantern |
 | Check the sprite sheet’s 4 × 2 grid and 32 px cells before applying local PNG details to the draft. | contributor | apps/web/src/stories/catalogue/changes-and-corrections/catalogue-create.stories.tsx#AssetFileDetails |
 | Pick the Linux build from same-name ZIP files in one Fieldnotes release. Check the selected file’s requirements. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#BuildChoices |
+| Compare two GLBs against a 35,000 triangle budget. | anonymous | apps/web/src/stories/discover/search/creative-assets.stories.tsx#InspectModel |
+| Identify the 32 px grid among two moth sheets. | anonymous | apps/web/src/stories/discover/search/creative-assets.stories.tsx#InspectSheet |
+| Limit triangles when the format choices are unavailable. | anonymous | apps/web/src/stories/discover/search/creative-assets.stories.tsx#ModelWithoutOptions |
+| Choose a sprite grid while the format choices are loading. | anonymous | apps/web/src/stories/discover/search/creative-assets.stories.tsx#SheetWhilePreparing |
+| Distinguish Winter Notes releases with the same name by version and date. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#WinterNotesHistory |
+| Add the first summary to Paper Clock and return to its entry. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#FirstSummary |
 
 ## Ratings and classification
 

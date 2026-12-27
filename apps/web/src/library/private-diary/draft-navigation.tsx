@@ -5,14 +5,11 @@ import {
   usePublicationNoteDraftNavigation,
 } from '../publication-note-draft-navigation';
 
-/** Field selection is intent: a deliberate Clear, empty reflection or incomplete date is still a draft. */
-export function hasJournalDraft(draft: JournalDraft) {
-  return (
-    draft.startDate.kind !== 'untouched' ||
-    draft.finishDate.kind !== 'untouched' ||
-    draft.reflection.kind !== 'untouched' ||
-    draft.assessment.kind !== 'untouched'
-  );
+export const journalEditorFields = ['reflection', 'startDate', 'finishDate', 'assessment'] as const;
+
+/** A deliberate Clear, empty reflection or incomplete date still counts, even before validation. */
+export function selectedJournalFields(draft: JournalDraft) {
+  return journalEditorFields.filter((field) => draft[field].kind !== 'untouched');
 }
 
 /** Reuse the Progress page's decision; isolated occurrence callers get the same boundary. */
@@ -27,7 +24,7 @@ export function usePrivateJournalDraftNavigation(options: {
   command: 'pending' | 'uncertain' | 'acknowledged' | null;
   discard: () => void;
 }) {
-  const dirty = hasJournalDraft(options.draft);
+  const dirty = selectedJournalFields(options.draft).length > 0;
   const state = () => ({
     active: options.isCurrent(),
     dirty: dirty || options.command !== null,

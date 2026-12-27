@@ -738,6 +738,9 @@ async function exerciseMixedCoverage(
     }
     assert.deepEqual(await readMixedParent(null), originalParent);
     assert.deepEqual(await readMixedParent(uid()), []);
+    const alreadyEnrolled = async () =>
+      (await q(mixedReconciliation, physicalTarget, target.uuid, namedId, clauses(namedId))).rowCount === 1;
+    assert.equal(await alreadyEnrolled(), true);
     if (shelves) {
       assert.deepEqual(await readMixedParent(null, wideId), originalParent);
       assert.deepEqual(await readMixedParent(parent, wideId), originalParent);
@@ -747,6 +750,69 @@ async function exerciseMixedCoverage(
       assert.deepEqual(await readMixedParent(null), []);
       assert.deepEqual(await readMixedParent(null, wideId), []);
       await q('ROLLBACK TO current_shelf_pointer');
+
+      // A settled original at home zero cannot cover a later property removal.
+      // Keep unrelated evidence and a different publication out of that decision.
+      await q('SAVEPOINT shelf_reduction');
+      const changed = 1797;
+      const holder = newId(changed * 16);
+      const head = (
+        await q(
+          'UPDATE semantic.public_filter_privacy_head SET position=position+1 WHERE partition_no=$1 RETURNING owner_epoch,position',
+          changed,
+        )
+      ).rows[0];
+      await q(
+        `INSERT INTO search.public_filter_coverage_baseline
+           (partition_no,registration,bootstrap,source_home,source_epoch,source_position,
+            creation_position,native_enqueue_revision,receipt,predecessor,root)
+         VALUES (0,$1,$2,$3,$4,$5::bigint-1,0,0,$6,$6,$6)`,
+        registration,
+        parent,
+        changed,
+        head.owner_epoch,
+        head.position,
+        root,
+      );
+      await q(
+        `INSERT INTO search.public_filter_coverage_home
+           (partition_no,registration,source_home,source_epoch,baseline_bootstrap,acknowledged_baseline,
+            acknowledged_observation,acknowledged_execution,acknowledged_settlement,relevant_position,
+            acknowledged_position,last_change_generation,behind)
+         VALUES (0,$1,$2,$3,$4,$4,$5,'execution','settlement',$6,$6::bigint-1,3,true)`,
+        registration,
+        changed,
+        head.owner_epoch,
+        parent,
+        observation,
+        head.position,
+      );
+      const selection = (property: string) =>
+        q(
+          `INSERT INTO semantic.public_filter_privacy_log
+           (partition_no,owner_epoch,position,transaction_id,cause,affected,impacts,recorded_at)
+         VALUES ($1,$2,$3,$4,'selection',$5,$6,now())`,
+          changed,
+          head.owner_epoch,
+          head.position,
+          transaction,
+          JSON.stringify([
+            { kind: 'selection', route: changed * 16, subject: holder, slot: uid(), candidate: newId(changed * 16) },
+          ]),
+          JSON.stringify([
+            { kind: 'keys', route: changed * 16, subject: holder, keys: [{ kind: 'property', property }] },
+          ]),
+        );
+      await q('SAVEPOINT shelf_evidence');
+      await selection('schema:illustrator');
+      assert.equal(await alreadyEnrolled(), true);
+      await q('ROLLBACK TO shelf_evidence');
+      await selection('schema:keywords');
+      assert.equal(await alreadyEnrolled(), false);
+      assert.deepEqual(await readMixedParent(null), []);
+      await q('UPDATE search.discovery_book_view SET bootstrap=$2 WHERE prefix=$1', target.prefix, uid());
+      assert.equal(await alreadyEnrolled(), true);
+      await q('ROLLBACK TO shelf_reduction');
       await q(
         'UPDATE search.public_filter_coverage_home SET behind=true,relevant_position=1 WHERE (partition_no,registration,source_home)=(0,$1,0)',
         registration,
@@ -755,9 +821,6 @@ async function exerciseMixedCoverage(
       assert.deepEqual(await readMixedParent(parent, wideId), []);
       return;
     }
-    const alreadyEnrolled = async () =>
-      (await q(mixedReconciliation, physicalTarget, target.uuid, namedId, clauses(namedId))).rowCount === 1;
-    assert.equal(await alreadyEnrolled(), true);
     await q('SAVEPOINT cold_book_reconciliation');
     await q(
       "UPDATE search.public_filter_observation SET consumer_work='fixture' WHERE (partition_no,observation)=(0,$1)",

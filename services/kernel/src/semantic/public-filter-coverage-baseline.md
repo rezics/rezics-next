@@ -183,10 +183,17 @@ pending job. At the first unproved key, retain only the preceding verified prefi
 reader requests that exact width and checks the lookahead again. Held and manifest publications
 keep their own proofs.
 
-Use the same eligibility when writing a batch and reopening its creation events. A prepared
-statement facet can replay a counted batch only with the same interval, count, digest and next
-cursor. Only the original Subject publication can combine commands for one Subject in a packed
-receipt.
+An adopted ordinary prepared Subject cut can also count up to 64 creation events within one
+open window. This grants no wider home scan or empty Book proof. Exclude publications, borrowed
+coverage, held births, catalogue enrollment, mixed captures, suggestions and statement facets
+from this additional path. Stop at the first Subject or statement event and resume at its exact
+successor after repair. A missing slot blocks progress.
+
+Apply the same eligibility on independent replay. Each successful ordinary range read charges
+three authority keys plus the events read. Require the original interval, count, digest and
+successor for counted receipts, including prepared statement facets. Retained single events
+replay singly. Only the original Subject publication can combine commands for one Subject
+in a packed receipt.
 
 An existing projection can stay in place when its route, release, revisions, terminal, owner,
 source position and sole local privacy head agree with this observation. Reclamation or another
@@ -416,9 +423,23 @@ requested consumer and a later native enqueue is outstanding, the worker can sta
 enrollment. Earlier unrelated dirt can mask a later native gap in this bounded probe. Serving
 still has to prove the requested scope at capture, START and FINAL.
 
-The pending selector keeps a partial Home ACK with the original repair. A published Book view
-continues to own its named proof. A later baseline replaces receiver rows under the same
-registration. A zero dirty count on the old baseline after this change does not prove settlement.
+The pending selector keeps a partial Home ACK with the original repair.
+
+## Reconciliation after a selected statement changes
+
+The active Book publication can remain discoverable through a settled home zero after a
+different home loses a selected keyword or genre. The same background lookup checks at most
+nine dirty homes on that publication. This includes the existing withdrawal allowance of eight
+homes and one lookahead. The exact registered consumer, pointer, baseline and original ACK
+must agree. The home must have advanced beyond the original generation and privacy position.
+At that position a selection, statement moderation or consent reduction must identify an
+enrolled property in the current owner's log. A whole-Book withdrawal keeps its own proof.
+A change beyond this bounded window can remain masked by earlier unrelated homes.
+
+This evidence lets the worker begin a fresh enrollment. The original capture and repair
+still own any unfinished work. A later baseline replaces receiver rows under the same
+registration, so zero dirty homes on the old baseline cannot establish settlement. The
+ordinary publisher must independently confirm the new receipt and current authority.
 [Native selector cases](../../test/search/discovery-book-withdrawal-scope.test.ts)
 
 ## Preparation cost

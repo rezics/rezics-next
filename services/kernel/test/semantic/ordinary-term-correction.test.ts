@@ -187,6 +187,12 @@ test('The real terms PATCH command updates multilingual current terms and safe r
   f.status(detail, 200);
   expect(detail.body.change).toEqual({ kind: 'terms', fields: before[1]!.term_changes });
   expect(JSON.stringify(detail.body)).not.toContain('A correction');
+  const page = await f.call('GET', `/v1/subjects/${subject}/revisions?limit=1`, 'owner');
+  f.status(page, 200);
+  expect(page.body.revisions).toEqual([
+    { revision: 2, kind: 'terms', release: expect.any(String), source: null, terms: detail.body.change.fields },
+  ]);
+  expect(page.body.next).toEqual(expect.any(String));
   await f.caughtUp(subject);
   expect(await f.current(subject)).toMatchObject({
     revision: 2,
@@ -362,6 +368,33 @@ test('native terms deletion and restoration retain the real original imported fi
       )
     ).rows,
   ).toEqual([{ term_support: [1] }]);
+  expect((await patch(subject, 4, { descriptions: { fr: 'Local description' } })).status).toBe(200);
+  const path = `/v1/subjects/${subject}/revisions`;
+  const page = await f.call('GET', path, 'owner');
+  f.status(page, 200);
+  expect(page.body.revisions[1]).toMatchObject({ revision: 4, terms: [{ field: 'aliases', languages: ['fr'] }] });
+  await f.real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'platform', 'source_fence:takedown');
+  f.status(
+    await f.call('POST', '/v1/sourceFences:takedown', 'platform', {
+      source: source.source,
+      externalId: source.external_id,
+      fieldGroup: 'facts',
+      reason: 'Provider revoked',
+    }),
+    200,
+  );
+  f.status(await f.call('GET', `${path}/4`, 'owner'), 404);
+  const withdrawn = await f.call('GET', path, 'owner');
+  f.status(withdrawn, 200);
+  expect(
+    withdrawn.body.revisions.map((row: { revision: number; terms?: unknown }) => [row.revision, row.terms]),
+  ).toEqual([
+    [5, [{ field: 'descriptions', languages: ['fr'] }]],
+    [4, undefined],
+    [3, undefined],
+    [2, undefined],
+    [1, undefined],
+  ]);
 });
 
 test('a native term fact-bound failure rolls back the command SourceSet allocation with its revision and publication', async () => {

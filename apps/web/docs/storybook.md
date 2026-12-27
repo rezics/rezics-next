@@ -66,8 +66,9 @@ history and existing browser history bridge. Retirement detaches the bridge, abo
 cache and releases the fixture before the next visit starts. Book requests capture their visit's mutable state
 before reading their body, so a late request from a retired story cannot write into the next story. Library
 readback summaries use the request locale, including for destinations whose fallback label remains English.
-The bridge keeps the outer Storybook URL and uses production links, GET forms and Back/Forward; it installs no
-second router. New showcase owners can use this boundary without adding a renderer.
+The bridge keeps the outer Storybook URL and routes production links, GET forms and ordinary Back and
+Forward visits through the same memory router. Its history traversal can skip draft blockers. Follow the
+[preview guidance](../../../docs/development/storybook/preview.md#preview-navigation) for guarded navigation.
 
 ## Community readings of one novel
 
