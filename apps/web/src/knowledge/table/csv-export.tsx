@@ -127,7 +127,16 @@ export function CsvExport({
                     className="col-start-1 row-start-2 line-clamp-2 min-w-0 whitespace-pre-wrap pl-7 text-muted-foreground @2xl:col-start-2 @2xl:row-start-1 @2xl:pl-0"
                     dir="auto"
                   >
-                    {example ? cell(example, key) : scope === 'template' ? column.header : '—'}
+                    {example ? (
+                      <>
+                        <span className="tabular-nums">#{example.id} · </span>
+                        <bdi>{cell(example, key)}</bdi>
+                      </>
+                    ) : scope === 'template' ? (
+                      column.header
+                    ) : (
+                      '—'
+                    )}
                   </p>
                   {checked && (
                     <div className="col-start-2 row-start-1 flex items-center justify-end @2xl:col-start-3">

@@ -69,7 +69,7 @@ export function CsvDelivery({
           {m.library_columns()} · {header.length}
         </span>
         <span>
-          {m.notes_import_skipped()} · {copy.records} {omitted}
+          {m.notes_import_skipped()} · {copy.records} × {omitted} · {copy.note} × {references}
         </span>
       </div>
       <div className="space-y-1">
@@ -78,9 +78,7 @@ export function CsvDelivery({
             {csvCopy[getLocale()].skipped} · {skipped.join(' / ')}
           </p>
         )}
-        <p>
-          {words.privacy} {copy.note} × {references}
-        </p>
+        <p>{words.privacy}</p>
       </div>
       <div className="space-y-2">
         {!!values.length && (
