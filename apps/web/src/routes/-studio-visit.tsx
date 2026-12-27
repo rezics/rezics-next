@@ -127,7 +127,7 @@ export default function StudioVisit({
         chapter={search.chapter}
         outlineRevision={search.outlineRevision}
         append={search.append === '1'}
-        points={search.points === '1'}
+        points={search.points}
         prepare={search.prepare === '1'}
         importing={search.import === '1'}
         stageId={search.stageId ?? null}
@@ -506,13 +506,13 @@ function BookStudioEntry({
   ...props
 }: Parameters<typeof BookStudioVisit>[0] & {
   append: boolean;
-  points: boolean;
+  points: StudioSearch['points'];
   prepare: boolean;
   importing: boolean;
   stageId: string | null;
 }) {
   if (importing) return <HostedBookImportEntry {...props} />;
-  if (points) return <HostedDraftPointEntry {...props} />;
+  if (points) return <HostedDraftPointEntry {...props} startPublication={points === 'publish'} />;
   if (prepare || append) {
     const { owner, locale } = props;
     return (
@@ -623,6 +623,7 @@ function BookStudioVisit({
   const [attempt, setAttempt] = useState(0);
   const [opened, setOpened] = useState<HostedOwnedBook | null>(null);
   const [observation, setObservation] = useState<OpeningObservation>();
+  const [outdatedOutline, setOutdatedOutline] = useState<HostedOwnedBook>();
   const [result, setResult] = useState<StudioResult<Parameters<typeof StudioWorkspace>[0]> | null>(null);
   useEffect(() => {
     setResult(null);
@@ -777,6 +778,7 @@ function BookStudioVisit({
     opened.item.threadId === null &&
     observation?.owner === opened &&
     (!observation.summary || observation.summary.publishedRevisionId !== opened.item.publishedRevisionId);
+  const reopenPublication = refreshPublication || outdatedOutline === opened;
   const recovery = (
     <>
       <Button className="ui-control" type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
@@ -826,7 +828,13 @@ function BookStudioVisit({
   return (
     <StudioCanvas returnBook={returnBook}>
       {manuscript && !outlineRevision ? (
-        <ManuscriptBookTools {...manuscript} bookHref={bookHref} observation={observation} onOpening={setObservation} />
+        <ManuscriptBookTools
+          {...manuscript}
+          bookHref={bookHref}
+          observation={observation}
+          onOpening={setObservation}
+          onPlaced={setOutdatedOutline}
+        />
       ) : null}
       {!result ? (
         <StudioPreparing />
@@ -834,10 +842,10 @@ function BookStudioVisit({
         <StudioWorkspace
           {...result.value}
           {...(manuscript ? { manuscriptHref: bookHref } : {})}
-          refreshPublication={refreshPublication}
+          refreshPublication={reopenPublication}
           publicationTools={
-            refreshPublication ? (
-              observation?.summary ? (
+            reopenPublication ? (
+              !refreshPublication || observation?.summary ? (
                 <a className="studio-skip" href={bookHref}>
                   {manuscriptCopy[locale].reopen}
                 </a>
