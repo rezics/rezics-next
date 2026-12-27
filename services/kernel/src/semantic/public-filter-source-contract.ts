@@ -144,6 +144,8 @@ export type PublicFilterSubjectIdentityRequest = Readonly<{
   context: PublicFilterReadContext;
   /** Require current public Access and a direct identity for every requested key. */
   requireVisibleOriginals?: true;
+  /** Single public Book window. Require direct visible originals and the current active release. */
+  directBooks?: true;
   bookTerms?: true;
   /** Prepare the exact single-tag witness alongside the current terms when possible. */
   bookKeyword?: PublicFilterBookKeyword;
