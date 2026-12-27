@@ -12,13 +12,22 @@ request, return protocol and work limits.
 
 ## Entry points and current data
 
-**Books is a Zone.** Opening [`/{locale}/books`](../apps/web/src/routes/books.tsx) creates no follow.
+The [Books shortcut](../apps/web/src/routes/books.tsx) uses the same [site entry rules](zones.md#public-directory)
+as other configured Zones. Opening `/{locale}/books` creates no follow.
 
 | Host | Current behavior |
 | --- | --- |
 | No `BOOKS_ZONE_ID` | [Built-in Books](../apps/web/src/books/catalogue/README.md#discovery-and-reading) offers Discover and `?view=catalogue`. Each ready Work, Series or Edition descriptor admits its own browse and shelf links. Book also enables Discover shelves. |
-| Explicit binding | [Resolve anonymously](../apps/web/src/zones/directory/read.server.ts). Require a matching public UUID with a [unique role](../apps/web/src/zones/directory/role.ts) and disclosed home. Replace the history entry with that Zone's home. Its identity governs navigation, Search, lists, follows and pins. Failed binding leaves retry and direct ISBN lookup, never a Global fallback. |
+| Explicit binding | Open the admitted Zone's authored Home. Its identity governs navigation, Search, lists, follows and pins. An unavailable binding leaves retry and direct ISBN lookup. The empty Library shelf checks the same binding before offering suggestions. |
 | [Starter](../packages/definitions/presentation/book/zone.json) | Home requests six works. `works` and `editions` each request twelve in name order under [separate scopes](../packages/definitions/filters/book.yaml). It supplies no Zone ID and never updates saved copies. |
+
+An authored Home can be plain text. The shortcut alone adds no reading controls or chapter
+requests. A [configured Home with a readable Work list](../apps/web/src/zones/book-page.tsx)
+can offer Updates, Library, Feeds and a signed-in reader's private checkpoint. Require an active,
+visible, non-geographic TypeList restricted to `schema:Book` and its matching native window.
+Omit these controls on continuations and filtered visits. Library checks its own access. A
+direct ISBN link stays on the lookup page and can return to the admitted site without opening
+Global shelves.
 
 **Release boundary.** [First release](scope.md#public-systems) requires [exact Book, Series and
 Edition discovery](../services/kernel/src/search/request.ts). Other Search is closed by default.

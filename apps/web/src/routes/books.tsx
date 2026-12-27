@@ -1,7 +1,7 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { BookCataloguePage, readBookIsbn } from '../books/catalogue/route';
 import { normalizeBookIsbn } from '../books/catalogue/isbn-intake';
-import { loadBooksZone } from '../zones/directory/server';
+import { loadSiteZone } from '../zones/directory/server';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
@@ -18,7 +18,7 @@ export const Route = createFileRoute('/books')({
   loader: {
     staleReloadMode: 'blocking',
     handler: async ({ deps, location }) => {
-      const host = await loadBooksZone();
+      const host = await loadSiteZone({ data: 'books' });
       if (host.kind === 'zone' && !deps.lookup)
         throw redirect({
           to: '/zones/$id',

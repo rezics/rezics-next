@@ -57,7 +57,6 @@ test('the generated router marks only the public page routes for shared caching'
     '/threads/$id_/$slug',
     '/@{$handle}',
     '/@{$handle}_/$view',
-    '/books',
     '/catalogue/',
     '/collections/',
     '/collections/$id',
@@ -71,6 +70,9 @@ test('the generated router marks only the public page routes for shared caching'
 
   for (const path of [
     '/en/search?q=The',
+    '/en/zones',
+    '/en/realms/directory',
+    '/en/discover',
     '/en/library/',
     '/en/settings',
     '/en/my/paths',
@@ -88,7 +90,7 @@ test('the generated router marks only the public page routes for shared caching'
   }
 });
 
-test('the generated Book reader route stays outside the public Book catalogue', () => {
+test('the live Books binding and its independent Book reader stay outside shared caching', () => {
   const path = '/books/00000000-0000-4000-8000-000000000001/read';
   const router = createRouter({
     routeTree,
@@ -107,7 +109,7 @@ test('the generated Book reader route stays outside the public Book catalogue', 
     matches: ['__root__', '/books_/$id/read'],
     discoveryPublic: false,
     readerPublic: false,
-    cataloguePublic: true,
+    cataloguePublic: false,
   });
 });
 

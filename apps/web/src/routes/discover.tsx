@@ -1,4 +1,5 @@
-import { loadCatalogueZoneId } from '../zones/directory/server';
+import { SiteZoneUnavailable } from '../zones/directory/unavailable';
+import { loadSiteZone } from '../zones/directory/server';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { BrowseByType, occupationIds } from '../discovery/browse';
@@ -12,19 +13,30 @@ const occupations = createServerFn({ method: 'GET' }).handler(async () => {
 });
 
 export const Route = createFileRoute('/discover')({
+  codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
   preload: false,
   shouldReload: true,
-  loader: async () => {
-    const id = await loadCatalogueZoneId();
-    if (id)
-      throw redirect({
-        to: '/zones/$id',
-        params: { id },
-        replace: true,
-        headers: { 'cache-control': 'private, no-store' },
-      });
-    return occupations();
+  loader: {
+    staleReloadMode: 'blocking',
+    handler: async ({ location }) => {
+      const host = await loadSiteZone({ data: 'catalogue' });
+      if (host.kind === 'zone')
+        throw redirect({
+          to: '/zones/$id',
+          params: { id: host.id },
+          hash: location.hash,
+          replace: true,
+          headers: { 'cache-control': 'private, no-store' },
+        });
+      if (host.kind === 'unavailable') return host;
+      return { kind: 'builtin' as const, occupations: await occupations() };
+    },
   },
   head: ({ match }) => pageHead({ title: m.discover_by_type() }, pageHeadContext(match.pathname)),
-  component: () => <BrowseByType occupations={Route.useLoaderData()} />,
+  component: Discover,
 });
+
+function Discover() {
+  const host = Route.useLoaderData();
+  return host.kind === 'unavailable' ? <SiteZoneUnavailable /> : <BrowseByType occupations={host.occupations} />;
+}

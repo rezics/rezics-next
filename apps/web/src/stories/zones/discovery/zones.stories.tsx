@@ -246,9 +246,10 @@ export const WithheldBinding: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const locale = getLocale();
-    const next = await canvas.findByRole('link', { name: m.zone_directory_next_page() });
+    const retry = await canvas.findByRole('link', { name: m.status_retry() });
     await expect(withheldReadAnonymous).toBe(true);
-    await expect(next).toHaveAttribute('href', `/${locale}/zones?cursor=${nextCursor}`);
+    await expect(retry).toHaveAttribute('href', `/${locale}/zones`);
+    await expect(canvas.queryByRole('link', { name: m.zone_directory_next_page() })).toBeNull();
     await expect(current?.router.state.location.publicHref).toBe(`/${locale}/zones`);
   },
 };
