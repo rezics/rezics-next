@@ -1724,6 +1724,12 @@ export function ViewerInboxPage({
           </h1>
           <InboxUnreadSummary
             loadedUnread={loadedUnread}
+            refreshOnReturn={
+              admittedReturn?.phase === 'arrived' &&
+              !!admittedReturn.noticeId &&
+              !admittedReturn.markedRead &&
+              (!admittedReturn.source || admittedReturn.source === 'detail')
+            }
             showPageStatus={triagePage && !hasUnread && !rangeConfirmation && !pageQuery.isFetching}
           />
         </div>

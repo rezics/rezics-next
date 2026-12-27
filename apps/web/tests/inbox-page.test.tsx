@@ -1363,6 +1363,12 @@ test('Back to a later Unread window drops a revoked reply and offers a deliberat
   origin.target.threadTitle = 'Title before withdrawal';
   const href = '/en/threads/original-thread/title-before-withdrawal?post=original-post#post-original-post';
   const returned = Promise.withResolvers<void>();
+  let total = 5;
+  let countReads = 0;
+  countSpy.mockImplementation(async () => {
+    countReads++;
+    return nativeCount(total);
+  });
   const queries: InboxPageQuery[] = [];
   const acknowledge = mock(async () => {});
   const bulkWrites = seenCommands.length;
@@ -1389,6 +1395,8 @@ test('Back to a later Unread window drops a revoked reply and offers a deliberat
     await view.settle(() => view.host.textContent?.includes('Thread destination') === true);
     expect(view.router.state.location.href).toBe(href);
 
+    expect(countReads).toBe(1);
+    total = 4;
     await act(async () => view.router.history.back());
     await view.settle(() => queries.length === 3 && view.host.textContent?.includes(m.inbox_loading()) === true);
     expect(queries).toEqual([first, later, later]);
@@ -1404,6 +1412,9 @@ test('Back to a later Unread window drops a revoked reply and offers a deliberat
     expect(document.activeElement).toBe(getByRole(view.host, 'heading', { name: m.inbox_heading(), level: 1 }));
     expect(queries).toEqual([first, later, later]);
 
+    const summary = getByRole(view.host, 'status', { name: m.inbox_unread_summary() });
+    await view.settle(() => summary.textContent === m.inbox_unread_count({ count: '4' }));
+    expect(countReads).toBe(2);
     await view.click(m.inbox_start_first_page());
     await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
     expect(queries).toEqual([first, later, later, first]);

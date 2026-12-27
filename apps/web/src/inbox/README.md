@@ -42,6 +42,9 @@ admitted thread-post destination.
 
 Unread-count returns are private, `no-store` and scoped to the immutable current viewer. Concurrent count consumers
 for that viewer episode share one coalesced native count query, independently of page and acknowledgement custody.
+On return from a notice or its source, refresh a previously ready summary alongside the list, even within its
+normal cache lifetime. A new arrival can be outside this window and a withdrawn reply can disappear.
+Use the shared count read and keep its retry deadline. A confirmed read in Unread already updates the count.
 
 Reading the page or opening a destination does not acknowledge notices. A chosen unread notice has an explicit
 keyboard-reachable action which acknowledges only that notice. Use the native page action only when admitted.
