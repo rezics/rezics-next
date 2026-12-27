@@ -20530,6 +20530,7 @@
   "zone_anchors_guest": "Sin sesión",
   "zone_anchors_found": "Encabezado encontrado",
   "zone_anchors_more": "Continuar · rutas pendientes: {count}",
+  "zone_anchors_source": "Falta el enlace en la página de origen",
   "zone_anchors_summary": "Revisar enlaces · {opened} de {count} confirmados",
   "zone_anchors_review": "Revisar enlaces de la guía",
   "zone_links_guest": "Se comprueban las páginas guardadas y los alias de enlaces locales, hasta {limit} rutas por vez. Los encabezados se buscan en la vista sin sesión.",

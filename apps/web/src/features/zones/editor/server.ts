@@ -208,7 +208,7 @@ export const readSavedPreview = createServerFn({ method: 'GET', strict: false })
       return observed<Preview>(
         {
           ...result,
-          guestLocators: guest.kind === 'page' ? guestLocators(guest.page.document, data.locale) : undefined,
+          guestLocators: guest.kind === 'page' ? guestLocators(guest.page, data.locale) : undefined,
           guest: guest.kind === 'page' ? 'open' : guest.kind === 'missing' ? 'missing' : 'unconfirmed',
         },
         prepared.ownerObservation,

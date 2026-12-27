@@ -219,7 +219,7 @@ links first. The review beside Save also returns to unresolved references. These
 advisories. They never prevent narrowing the audience of the saved site.
 
 Match a Section’s continuation or a LinkGrid address under this exact Zone ID.
-A Section needs a different, non-Home destination. Use the source path, label, block
+A Section needs another page’s non-Home main path. Use the source path, label, block
 ID and grid position to distinguish occurrences. **Change link** selects a primary
 page and, for a grid link, optionally a heading from the reader index. Replacing one
 link replaces its entire destination in the draft. Cancel keeps the original. Save
@@ -294,7 +294,7 @@ page selections and edits until the editor can reconcile the saved version.
 
 Preview sends the saved route and languages to the ordinary reader. Under current credentials,
 distinguish missing, denied, preparing and unavailable. The guest check sends no credentials,
-follows no continuation and returns only its outcome. An unsaved path has no reader link.
+follows no continuation and returns only its outcome and local reader locators. An unsaved path has no reader link.
 Open, Copy and Share use the localized saved address without private return state, draft,
 selection or cursor. Follow applies to the Zone.
 
@@ -303,23 +303,38 @@ selection or cursor. Follow applies to the Zone.
 After saving a public or unlisted guide with multiple pages, choose **Check all pages as
 a guest** in **Preview and share**. Compare the outcome beside each saved title and path.
 The writing and full editors offer this for prose, sections, link grids and layout
-blocks without scopes or mounts. **Review main path** on a saved local reference
-selects its primary destination in Preview and share. Guest outcomes beside links
-apply only to saved main paths, even when a link carries an alias or heading.
-Select a row to preview the page with your own access, copy a checked link or return to
-that page in the editor. A page that opened can still contain different content for other
-readers. A page that did not open has no guest copy action. An unconfirmed result needs
-another check. Changing visibility to private clears the results and keeps unsaved work.
+blocks without scopes or mounts. Choose **Review guide links** to compare the
+saved destinations with the guest document. **Review main path** selects the
+primary page for a separate preview using your own access. Only an opened primary
+page enables copying its guest address. An alias cannot confer that permission.
 
-The first missed case is a readable Home with an inaccessible second page. The
-[editor session](../../apps/web/src/features/zones/editor/model.ts) replaces up to 16
-individual selections and previews with one explicit pass. It performs the same bounded
-work in path order, one page at a time. Each disclosed primary path costs one preview
-request, with a signed-in read and at most one anonymous read. Skip paths absent
-from navigation and leave their access unconfirmed. Never traverse aliases, follow
-continuations or fetch sibling pages on an ordinary visit. Keep only outcomes keyed by
-page ID. A new pass clears old results. Stopping keeps completed results and discards
-the outstanding response. A mismatched saved head invalidates the entire pass.
+A link can fail even if every main path opened. The [guest check](../../apps/web/src/features/zones/editor/server.ts)
+uses the reader’s visible headings in this locale. Confirm the source block,
+grid position and local destination on the guest page too. A link absent there
+cannot earn a successful result. A plain destination needs an open path. A simple
+`?focus=node`, `#section-node` or `#zone-heading-node` also needs that exact
+locator. Other suffixes stay unconfirmed. A missing heading
+can coexist with a heading visible to the editor. Follow a confirmed address
+to open it in a separate tab with your current access. **Change link**
+repairs one occurrence in the draft. Save and check again. See [the bus stop
+example](../research/product-visits/zoneanchors.md).
+
+The [editor session](../../apps/web/src/features/zones/editor/model.ts) processes
+up to 16 paths per action, first saved pages and then distinct retained aliases used
+by local grids. Each admitted path costs one signed-in preview and at most one
+anonymous read. Skip undisclosed pages and unrelated addresses. Never follow a
+redirect, query, fragment or continuation to discover another page. No automatic
+sibling reads occur on arrival. An interrupted read leaves its path unconfirmed.
+Stop keeps completed checks and ignores late results. Continue takes the next
+window. Start again to retry, including after an unavailable read.
+
+The pass keeps outcomes and locators for this visit. A guide can have 16 pages,
+each with a main path and up to 16 aliases. Only primary pages supply
+source occurrences. Alias reads contribute heading IDs only. Editing or previewing
+one page retires the link results. Writing, reloading or encountering a different
+version, audience, navigation or page identity clears the pass. Refresh the saved
+version before retrying a changed guide. Making the site private clears guest
+checks and preserves unsaved work.
 
 ### Design references
 

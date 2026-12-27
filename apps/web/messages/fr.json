@@ -20530,6 +20530,7 @@
   "zone_anchors_guest": "Sans connexion",
   "zone_anchors_found": "Titre trouvé",
   "zone_anchors_more": "Continuer · chemins restants : {count}",
+  "zone_anchors_source": "Lien absent de la page source",
   "zone_anchors_summary": "Voir les liens · {opened} sur {count} confirmés",
   "zone_anchors_review": "Voir les liens du guide",
   "zone_links_guest": "Vérifie les pages enregistrées et les alias des liens locaux, jusqu’à {limit} chemins à la fois. Les titres sont recherchés dans la vue sans connexion.",
