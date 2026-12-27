@@ -348,7 +348,14 @@ async function seedThread(
       };
     },
   );
-  await applyBoardCandidate(database, { id: threadId, boardId, createdAt: at, epoch: 1, position: 1n });
+  await applyBoardCandidate(database, {
+    id: threadId,
+    boardId,
+    createdAt: at,
+    publishedAt: at,
+    epoch: 1,
+    position: 1n,
+  });
   return { threadId, openingPostId: opening.post };
 }
 

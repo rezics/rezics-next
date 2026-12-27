@@ -11,7 +11,12 @@ import { discussionFilters, discussionSort } from '../../threads/discussion-filt
 import { discussionCursor, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 import { readRealmDiscussions, type RealmDiscussionPage } from './discussion-reader';
 
-type Input = Omit<RealmDiscussionSearch, 'expired'> & { realmId: string; subject: string | null; locale: string };
+type Input = Omit<RealmDiscussionSearch, 'expired' | 'sort'> & {
+  sort: ReturnType<typeof discussionSort>;
+  realmId: string;
+  subject: string | null;
+  locale: string;
+};
 
 function inputOf(input: Input): Input {
   if (
@@ -25,7 +30,7 @@ function inputOf(input: Input): Input {
   const filters = discussionFilters(input);
   if (
     filters.query !== input.query ||
-    filters.questionStatus !== input.questionStatus ||
+    filters.replyStatus !== input.replyStatus ||
     filters.questionsOnly !== input.questionsOnly
   )
     throw new Error('Invalid Realm discussion filter');

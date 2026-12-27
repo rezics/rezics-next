@@ -79,7 +79,7 @@ function discussionQuery(search: DiscussionSearch, reader: BrowserObservationSna
 
 export const Route = createFileRoute('/discussions')({
   gcTime: 0,
-  staticData: { publicCache: false, readingWindowSearch: /^(sort|query|questionStatus|questionsOnly|cursor)$/ },
+  staticData: { publicCache: false, readingWindowSearch: /^(sort|query|replyStatus|questionsOnly|cursor)$/ },
   validateSearch: discussionSearch,
   loaderDeps: ({ search }) => search,
   loader: async ({ context, deps, location }) => {
@@ -106,7 +106,7 @@ function DiscussionSortLink({
 }) {
   const link = useLinkProps({
     to: '/discussions',
-    search: option === 'new' ? filters : { sort: option, ...filters },
+    search: { sort: option, ...filters },
     preload: false,
     resetScroll: false,
   });
@@ -121,7 +121,7 @@ function DiscussionSortLink({
 function emptyResults(search: DiscussionSearch, next: string | null) {
   if (next) return m.board_discussion_search_sparse();
   if (search.cursor) return m.board_discussion_search_end();
-  if (search.questionStatus && !search.query) return m.board_question_empty();
+  if (search.replyStatus && !search.query) return m.board_question_empty();
   return search.query ? m.board_discussion_search_open_empty() : m.board_discussion_search_empty();
 }
 
@@ -149,7 +149,7 @@ function GlobalWindow({ restored }: { restored: boolean }) {
   const locale = getLocale();
   const sort = search.sort ?? 'new';
   const filters = discussionFilters(search);
-  const filtered = !!(filters.query || filters.questionStatus || filters.questionsOnly);
+  const filtered = !!(filters.query || filters.replyStatus || filters.questionsOnly);
   const firstPage = { sort, ...filters };
   const state = isError || session.state === 'unavailable' ? 'unavailable' : page.state;
   const retrying = isFetching && state === 'unavailable';
@@ -293,9 +293,10 @@ function GlobalWindow({ restored }: { restored: boolean }) {
           csrfToken={session.csrfToken}
           isCurrent={rowOrigin.isCurrent}
           onSaved={(mode) => {
-            if (filters.questionStatus && (search.cursor || mode === 'off')) {
+            const removeAnswered = mode === 'off' && filters.replyStatus === 'answered';
+            if (removeAnswered || (search.cursor && (filters.replyStatus || sort === 'active'))) {
               const next = { ...filters };
-              if (mode === 'off') delete next.questionStatus;
+              if (removeAnswered) delete next.replyStatus;
               void router.navigate({ href: filterHref(next), replace: true });
               return;
             }
@@ -311,7 +312,7 @@ function GlobalWindow({ restored }: { restored: boolean }) {
             <DiscussionFilters
               origin={rowOrigin}
               value={filters}
-              questionsEnabled={state === 'ready' && page.state === 'ready' && page.questionsEnabled}
+              answersEnabled={state === 'ready' && page.state === 'ready' && page.answersEnabled}
               href={filterHref}
               locale={locale}
             />
@@ -427,7 +428,7 @@ function GlobalWindow({ restored }: { restored: boolean }) {
               <DiscussionRows
                 key={returnHref}
                 page={page}
-                answeredOnly={search.questionStatus === 'answered'}
+                answeredOnly={search.replyStatus === 'answered'}
                 returnHref={returnHref}
                 verification={data.verification}
                 actions={rowOrigin ? { reader: viewer?.subject ?? null, origin: rowOrigin } : null}

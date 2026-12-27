@@ -268,15 +268,28 @@ export async function runHiddenAnswerJourney({
         mark('reader-confirm-withdrawn-preview-is-gone');
         await expect(subjectAnswer).toHaveCount(0);
         await expect(questionRow).not.toContainText(former.text);
+        const listing = `/v1/publication-places/${realmId}/threads?kind=discussion&query=${marker}&questionsOnly=yes`;
         const answered = await native(
           'withheld-answer-is-absent-from-answered-projection',
           200,
           'GET',
-          `/v1/publication-places/${realmId}/threads?kind=discussion&questionStatus=answered`,
+          `${listing}&replyStatus=answered`,
           'anonymous',
         );
         const answeredThreads = [...(answered.threads as Json[]), ...(answered.pinnedThreads as Json[])];
         expect(answeredThreads.some(({ id }) => id === threadId)).toBe(false);
+        const unaccepted = await native(
+          'remaining-reply-is-readable-without-the-withheld-selection',
+          200,
+          'GET',
+          `${listing}&replyStatus=unaccepted`,
+          'anonymous',
+        );
+        const visible = [...(unaccepted.threads as Json[]), ...(unaccepted.pinnedThreads as Json[])];
+        expect(visible.find(({ id }) => id === threadId)).toMatchObject({
+          activity: { replyStatus: 'unaccepted', latestReply: { postId: replacement.id } },
+        });
+        expect(unaccepted.questions).toContainEqual({ threadId, status: 'unaccepted' });
 
         const coldReader = await readerContext.newPage();
         mark('fresh-reader-sees-withheld-thread-row');
@@ -427,7 +440,10 @@ export async function runHiddenAnswerJourney({
         mark('fresh-reader-confirms-persisted-replacement');
         await openPage(coldReader, threadUrl.href);
         await checkedAnswerLink(coldReader, replacement);
-        await expect(coldReader.locator('[data-content-item-link="thread-subject-return"]')).toHaveAttribute('href', subjectReturn);
+        await expect(coldReader.locator('[data-content-item-link="thread-subject-return"]')).toHaveAttribute(
+          'href',
+          subjectReturn,
+        );
         await expect(coldReader.getByText(former.text, { exact: true })).toHaveCount(0);
 
         return {

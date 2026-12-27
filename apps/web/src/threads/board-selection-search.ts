@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import * as v from 'valibot';
-import { boardQuestionStatuses } from './board-question-status';
+import { boardReplyStatuses } from './board-question-status';
 import { boardRequestSort, discussionQuery, type DiscussionFiltersValue } from './discussion-filter-values';
 import type { DiscussionOrder } from './discussion-sort';
 import { isPublicationScopeId } from './publication-scope';
@@ -31,7 +31,7 @@ const boardInput = v.strictObject({
       ),
     ),
     questionsOnly: v.optional(v.literal('yes')),
-    questionStatus: v.optional(v.picklist(boardQuestionStatuses)),
+    replyStatus: v.optional(v.picklist(boardReplyStatuses)),
   }),
 });
 
@@ -60,7 +60,7 @@ export const searchBoard = createServerFn({ method: 'POST' })
   .validator((input: PlaceInput) => v.parse(boardInput, input))
   .handler(({ data }): Promise<SelectionSearchResult> =>
     readSelectionSearch(data, (client, fetch) => {
-      const { sort, query, questionsOnly, questionStatus } = data.selection;
+      const { sort, query, questionsOnly, replyStatus } = data.selection;
       return client['publication-places']({ placeId: data.placeId })['discussion-search'].post(
         {
           ...terms(data),
@@ -68,7 +68,7 @@ export const searchBoard = createServerFn({ method: 'POST' })
             sort: boardRequestSort(sort ?? 'new'),
             ...(query ? { query } : {}),
             ...(questionsOnly ? { questionsOnly } : {}),
-            ...(questionStatus ? { questionStatus } : {}),
+            ...(replyStatus ? { replyStatus } : {}),
           },
         },
         { fetch },

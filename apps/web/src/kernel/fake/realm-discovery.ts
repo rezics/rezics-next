@@ -3,6 +3,8 @@ import type { PublicationThreadsResponse, RealmDiscussionSubjectsPage } from '@r
 import { fakeAdmitted } from '../fake-admissions';
 import type { FakeRoute } from '../fake-modules';
 import { classicBooks } from '../fixtures/classic-books';
+import { answerSettings } from './answer-policy-state';
+import { exampleActivity, searchExampleDiscussions } from './discussion-selection';
 import { peopleReadingId, readingModel } from './people-reading';
 import {
   clubAccessDenied,
@@ -10,6 +12,7 @@ import {
   interfaceRealmId,
   isProtectedClub,
   newestRealmDiscussions,
+  realmDiscussionReplies,
 } from './realm-home-interface';
 
 // Illustrative native windows for the Readers Across Languages route stories.
@@ -137,6 +140,10 @@ function discussionSubjects(params: URLSearchParams) {
   return { status: 200, ...page };
 }
 
+function realmAnswersEnabled() {
+  return (answerSettings.get(interfaceRealmId)?.mode ?? 'off') !== 'off';
+}
+
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
@@ -175,6 +182,11 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       const params = new URL(request.url).searchParams;
       if (params.get('kind') !== 'discussion') return;
+      if (clubAccessDenied(request)) return { status: 404 };
+      const answersEnabled = realmAnswersEnabled();
+      const status = params.get('replyStatus');
+      if (!answersEnabled && status === 'answered') return { status: 400, code: 'invalid_request' };
+      const signedIn = request.headers.has('authorization');
       const sort = params.get('sort');
       const hot = sort === 'hot';
       const cursor = params.get('cursor');
@@ -185,28 +197,66 @@ export const routes: FakeRoute[] = [
           ? newestRealmDiscussions.toReversed()
           : newestRealmDiscussions;
       const query = params.get('query')?.toLowerCase() ?? '';
-      const rows =
-        params.has('questionsOnly') || params.has('questionStatus')
+      const rows = ordered
+        .filter((row) => !params.has('questionsOnly') || row.question)
+        .filter((row) => ((row.title ?? '') + ' ' + publicPostText(row.firstPost)).toLowerCase().includes(query))
+        .map((row) => ({ ...row, activity: exampleActivity(realmDiscussionReplies(row.id, signedIn).at(-1)) }))
+        .filter((row) => !status || row.activity.replyStatus === status);
+      if (sort === 'recent') {
+        const at = (row: (typeof rows)[number]) => row.activity.latestReply?.at ?? row.publishedAt ?? row.createdAt;
+        rows.sort((a, b) => at(b).localeCompare(at(a)));
+      }
+      const threads =
+        cursor === 'sparse'
           ? []
-          : ordered.filter((row) =>
-              ((row.title ?? '') + ' ' + publicPostText(row.firstPost)).toLowerCase().includes(query),
-            );
+          : cursor === 'older'
+            ? rows.slice(-1)
+            : hot && rows.length > 3
+              ? rows.slice(0, -1)
+              : rows;
       const page = {
-        ...(params.has('questionStatus') ? { questions: [] } : {}),
+        ...(answersEnabled
+          ? { questions: threads.map(({ id, activity }) => ({ threadId: id, status: activity.replyStatus })) }
+          : {}),
         placeId: interfaceRealmId,
         pinnedThreads: [],
-        threads:
-          cursor === 'sparse'
-            ? []
-            : cursor === 'older'
-              ? rows.slice(-1)
-              : hot && rows.length > 3
-                ? rows.slice(0, -1)
-                : rows,
+        threads,
         next: cursor === 'sparse' || (!cursor && hot && rows.length > 3) ? 'older' : null,
         rankRefreshedAt: hot || sort === 'active' ? '2026-11-02T12:00:00.000Z' : null,
       } satisfies PublicationThreadsResponse;
       return { status: 200, ...page };
+    },
+  },
+  {
+    method: 'POST',
+    path: `/v1/publication-places/${interfaceRealmId}/discussion-search`,
+    story: ({ request }) => {
+      if (clubAccessDenied(request)) return { status: 404 };
+      const signedIn = request.headers.has('authorization');
+      return searchExampleDiscussions(
+        request,
+        newestRealmDiscussions,
+        (row, { questionsOnly, replyStatus }) => {
+          if (questionsOnly && !row.question) return;
+          const replies = realmDiscussionReplies(row.id, signedIn);
+          if (replyStatus && replyStatus !== exampleActivity(replies.at(-1)).replyStatus) return;
+          return replies;
+        },
+        realmAnswersEnabled(),
+      );
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/posts\/([^/]+)\/revisions\/([^/]+)$/,
+    story: ({ request, match }) => {
+      const signedIn = request.headers.has('authorization');
+      const post = newestRealmDiscussions
+        .flatMap((row) => [row.firstPost, ...realmDiscussionReplies(row.id, signedIn)])
+        .find(({ id }) => id === match?.[1]);
+      if (!post) return;
+      if (clubAccessDenied(request) || post.revisionId !== match?.[2]) return { status: 404 };
+      return { status: 200, post, headers: { etag: JSON.stringify(post.revisionId) } };
     },
   },
   {

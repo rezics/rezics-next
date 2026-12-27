@@ -1,3 +1,4 @@
+import { newestPublication } from '../../../kernel/fake/discussion-selection';
 import { answerPolicyFixture, globalAnswerModerator, globalAnswersEnabled } from '../../../kernel/fake/answer-policy';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { publicPostText } from '../../../features/pages/document-excerpt';
@@ -10,7 +11,8 @@ import {
   conversationLong,
   conversationUntitled,
   discussionAuthors,
-  largeBoardThread,
+  globalBoardRow,
+  globalDiscussionWindows,
   largeConversationThread,
   otherAuthorsQuestionThread,
   questionThread,
@@ -33,16 +35,7 @@ import { sessionQuery } from '../../../session/query';
 const activeCursor = 'translation group/active+next==';
 const hotCursor = 'translation group/hot+next==';
 const newCursor = 'translation group/new+next==';
-const more = Array.from({ length: 16 }, (_, index) => largeBoardThread(index + 1));
-const newest = [
-  largeConversationThread,
-  ...more,
-  conversationLong,
-  unansweredQuestionThread,
-  otherAuthorsQuestionThread,
-];
-const hot = [otherAuthorsQuestionThread, largeConversationThread, ...more, conversationLong, unansweredQuestionThread];
-const second = [questionThread, ...Array.from({ length: 8 }, (_, index) => largeBoardThread(index + 17))];
+const { newest, hot, second } = globalDiscussionWindows;
 const authors = [
   [conversationDiscussion.authorId, 'Mira Okabe', 'mira'],
   [conversationLong.authorId, 'Jonas Lind', 'jonas'],
@@ -50,11 +43,12 @@ const authors = [
   [questionThread.authorId, 'Casey Reader', 'casey'],
 ].map(([id, displayName, handle]) => ({ id, displayName, handle, state: 'active', kind: 'actor', automated: false }));
 
-type Scenario = 'normal' | 'activity' | 'empty' | 'sparse' | 'unavailable' | 'delayed' | 'withdrawn';
+type Scenario = 'normal' | 'off' | 'activity' | 'empty' | 'sparse' | 'unavailable' | 'delayed' | 'withdrawn';
 let releaseHot: (() => void) | undefined;
 
 function directory(scenario: Scenario) {
   return () => {
+    const releasePolicy = answerPolicyFixture(false, scenario === 'off' ? 'off' : 'questions');
     resetQuestionExamples();
     seedAcceptedQuestionAnswer(1);
     if (scenario === 'withdrawn') concealQuestionAnswerOnExactRead();
@@ -80,7 +74,6 @@ function directory(scenario: Scenario) {
         resetQuestionExamples();
         seedAcceptedQuestionAnswer(1, { concealed: !memberReplyVisible });
       }
-      const visibleReply = scenario === 'withdrawn' ? !!publicAcceptedAnswer(questionThread.id) : memberReplyVisible;
       const next = rank ? hotCursor : active ? activeCursor : newCursor;
       const cursor = searchParams.get('cursor');
       const last = next + 'last';
@@ -96,63 +89,47 @@ function directory(scenario: Scenario) {
         });
       }
       const blank = scenario === 'empty' || (scenario === 'sparse' && !cursor);
-      const status = searchParams.get('questionStatus');
+      const status = searchParams.get('replyStatus');
       const query = searchParams.get('query')?.toLowerCase() ?? '';
       const questionsOnly = searchParams.get('questionsOnly') === 'yes';
       const answersEnabled = globalAnswersEnabled();
-      if (status && !answersEnabled) return Response.json({ code: 'invalid_request' }, { status: 400 });
-      const selected = (id: string) =>
-        !answersEnabled || (id === questionThread.id && !visibleReply) ? undefined : publicAcceptedAnswer(id);
-      const matches = (row: typeof questionThread) =>
-        ((row.title ?? '') + ' ' + publicPostText(row.firstPost)).toLowerCase().includes(query);
+      if (status === 'answered' && !answersEnabled) return Response.json({ code: 'invalid_request' }, { status: 400 });
       const ordinary = [...(rank ? hot : newest), ...second, conversationUntitled];
-      if (active && visibleReply) ordinary.unshift(...ordinary.splice(ordinary.indexOf(questionThread), 1));
-      const rows =
-        status === 'answered'
-          ? [otherAuthorsQuestionThread, questionThread].filter((row) => selected(row.id))
-          : status === 'no-public-replies'
-            ? [unansweredQuestionThread]
-            : status
-              ? [otherAuthorsQuestionThread, questionThread].filter((row) => !selected(row.id))
-              : ordinary;
-      const found =
-        scenario === 'empty'
-          ? []
-          : rows.filter(matches).flatMap((row) => {
-              if ([otherAuthorsQuestionThread, questionThread, unansweredQuestionThread].includes(row))
-                return [{ ...row, question: true }];
-              return questionsOnly ? [] : [row];
-            });
+      // Reply-presence queues include the pin in ordinary order so sparse pages can resume within it.
+      const separatePin = !status || (status === 'answered' && !active);
+      if (!separatePin) ordinary.push(conversationDiscussion);
+      if (!rank && !active) ordinary.sort(newestPublication);
+      if (searchParams.get('sort') === 'oldest') ordinary.reverse();
+      const matches = (row: typeof questionThread) =>
+        (!questionsOnly || row.question) &&
+        ((row.title ?? '') + ' ' + publicPostText(row.firstPost)).toLowerCase().includes(query);
+      const select = (rows: (typeof questionThread)[]) =>
+        rows
+          .filter(matches)
+          .map(globalBoardRow)
+          .filter((row) => !status || row.activity.replyStatus === status);
+      const found = scenario === 'empty' ? [] : select(ordinary);
+      if (active) {
+        const at = (row: (typeof found)[number]) => row.activity.latestReply?.at ?? row.publishedAt ?? row.createdAt;
+        found.sort((a, b) => at(b).localeCompare(at(a)));
+      }
       // Preserve a final short window so the story can revisit two prior cursors.
       const boundary = newest.length + second.length;
       const start = cursor === last ? boundary : cursor ? newest.length : 0;
       const end = cursor === last ? found.length : cursor ? boundary : newest.length;
       const threads = blank ? [] : found.slice(start, end);
+      const pinnedThreads = !separatePin || blank || cursor ? [] : select([conversationDiscussion]);
       return Response.json({
         placeId: PAGE_GLOBAL_CONTEXT,
-        pinnedThreads: questionsOnly || status || blank || cursor ? [] : [conversationDiscussion].filter(matches),
-        threads: threads.map((row) => {
-          if (row.id === unansweredQuestionThread.id) return { ...row, activity: { replyStatus: 'no-replies' } };
-          if (row.id !== questionThread.id) return row;
-          const reply = questionReplies[visibleReply ? 1 : 0]!;
-          return {
-            ...row,
-            activity: {
-              replyStatus: selected(row.id) ? 'answered' : 'unaccepted',
-              latestReply: { postId: reply.id, at: reply.createdAt },
-            },
-          };
-        }),
-        questions: !globalAnswersEnabled()
-          ? undefined
-          : threads.flatMap(({ id }) => {
-              if (id === unansweredQuestionThread.id) return [{ threadId: id, status: 'no-public-replies' }];
-              const answer = selected(id);
-              if (answer) return [{ threadId: id, status: 'answered', answer }];
-              if (id === questionThread.id || id === otherAuthorsQuestionThread.id)
-                return [{ threadId: id, status: 'unaccepted' }];
-              return [];
-            }),
+        pinnedThreads,
+        threads,
+        questions: answersEnabled
+          ? [...pinnedThreads, ...threads].map(({ id, activity }) => ({
+              threadId: id,
+              status: activity.replyStatus,
+              answer: publicAcceptedAnswer(id),
+            }))
+          : undefined,
         next: found.length > end ? (cursor ? last : next) : null,
         rankRefreshedAt: rank && threads.length ? '2026-12-01T09:30:00.000Z' : null,
       });
@@ -163,6 +140,7 @@ function directory(scenario: Scenario) {
       releaseHot = undefined;
       if (globalThis.fetch === recorded) globalThis.fetch = previous;
       resetQuestionExamples();
+      releasePolicy();
     };
   };
 }
@@ -196,7 +174,8 @@ export const NewDiscussions: Story = {
       'href',
       exactRevisionHref(publicAcceptedAnswer(otherAuthorsQuestionThread.id)!, getLocale()),
     );
-    await expect(rows.getByText(m.discussion_no_replies())).toBeVisible();
+    const noReplies = rows.getByRole('link', { name: unansweredQuestionThread.title! }).closest('li')!;
+    await expect(noReplies).toHaveTextContent(m.discussion_no_replies());
     await expect(canvas.getAllByRole('link', { name: 'Mira Okabe' })[0]).toHaveAttribute(
       'href',
       `/${getLocale()}/@mira`,
@@ -204,20 +183,17 @@ export const NewDiscussions: Story = {
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
   },
 };
+export const RepliesWithoutAnswers: Story = {
+  name: 'Find discussions with replies before answers are enabled',
+  args: { path: '/discussions?sort=hot', prepareFixture: directory('off'), previewNewTabs: true },
+};
+
 export const GlobalAnswers: Story = {
   name: 'Global moderator sets the answer policy',
   args: {
     visitor: 'Signed In',
     credentialMode: 'session',
     accountId: globalAnswerModerator,
-    prepareFixture() {
-      const release = directory('normal')();
-      const reset = answerPolicyFixture();
-      return () => {
-        reset();
-        release();
-      };
-    },
   },
 };
 export const HotDiscussions: Story = {
@@ -276,7 +252,8 @@ export const ActivityReturnInteraction: Story = {
     );
     back.focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(canvasElement.querySelector('a[data-discussion-activity]')).toHaveFocus());
+    const activity = () => canvasElement.querySelector(`a[data-discussion-activity="${questionThread.id}"]`);
+    await waitFor(() => expect(activity()).toHaveFocus());
     await expect(view.getAllByText(m.thread_unread_title()).length).toBeGreaterThan(0);
 
     // An account change in a second tab replaces the reader without remounting this route.
@@ -286,7 +263,7 @@ export const ActivityReturnInteraction: Story = {
     await waitFor(() => expect(view.queryByRole('link', { name: questionThread.title! })).toBeNull());
     await view.findByRole('link', { name: largeConversationThread.title! });
     await expect(view.queryAllByText(m.thread_unread_title())).toHaveLength(0);
-    await expect(canvasElement.querySelector('a[data-discussion-activity]')).toBeNull();
+    await expect(activity()).toBeNull();
   },
 };
 
@@ -310,7 +287,7 @@ export const WithheldActivity: Story = {
 };
 
 export const AnsweredQuestions: Story = {
-  args: { path: '/discussions?questionStatus=answered&questionsOnly=yes' },
+  args: { path: '/discussions?replyStatus=answered&questionsOnly=yes' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('link', { name: questionThread.title! })).toBeVisible();
@@ -339,7 +316,7 @@ const replyPhrase = 'restores the pause';
 
 function matchedAnswer() {
   const reply = questionReplies[1]!;
-  const place = discussionWindowHref(getLocale(), { sort: 'hot', questionStatus: 'answered', questionsOnly: 'yes' });
+  const place = discussionWindowHref(getLocale(), { sort: 'hot', replyStatus: 'answered', questionsOnly: 'yes' });
   return {
     context: threadLocation(getLocale(), questionThread, undefined, reply.id, undefined, place),
     version: exactRevisionHref({ postId: reply.id, revisionId: reply.revisionId }, getLocale()),
@@ -366,7 +343,7 @@ function answerDestination() {
 
 export const FindAnswerInReplies: Story = {
   name: 'Find a phrase from an answer after opening posts have no matches',
-  args: { path: '/discussions?sort=hot&questionStatus=answered&questionsOnly=yes' },
+  args: { path: '/discussions?sort=hot&replyStatus=answered&questionsOnly=yes' },
   render: (args) => <PageStory {...args} path={answerDestination() ?? args.path} previewNewTabs={answerTab} />,
   play: async (story) => {
     if (answerDestination()) return;
@@ -395,12 +372,12 @@ export const FindAnswerInReplies: Story = {
 };
 
 export const WithdrawnAnswer: Story = {
-  args: { path: '/discussions?questionStatus=answered&questionsOnly=yes', prepareFixture: directory('withdrawn') },
+  args: { path: '/discussions?replyStatus=answered&questionsOnly=yes', prepareFixture: directory('withdrawn') },
 };
 export const Empty: Story = { args: { prepareFixture: directory('empty') } };
 export const Sparse: Story = { args: { prepareFixture: directory('sparse') } };
 export const Expired: Story = {
-  args: { path: '/discussions?sort=hot&questionStatus=answered&questionsOnly=yes&cursor=expired' },
+  args: { path: '/discussions?sort=hot&replyStatus=answered&questionsOnly=yes&cursor=expired' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(m.board_discussion_search_restart_help());
@@ -409,7 +386,7 @@ export const Expired: Story = {
     await expect(filters.getByRole('link', { name: m.board_discussion_reset() })).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.board_directory_restart() })).toHaveAttribute(
       'href',
-      expect.stringContaining('questionStatus=answered&questionsOnly=yes'),
+      expect.stringContaining('replyStatus=answered&questionsOnly=yes'),
     );
   },
 };

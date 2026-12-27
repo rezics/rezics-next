@@ -9,12 +9,12 @@ type Activity = {
   latestReply?: { postId: string; at: string };
 };
 
-export function replyLabel(status: Activity['replyStatus']) {
+export function replyLabel(status: Activity['replyStatus'], answersEnabled = true) {
   switch (status) {
     case 'answered':
       return m.rcm_accepted();
     case 'unaccepted':
-      return m.discussion_with_replies();
+      return answersEnabled ? m.discussion_with_replies() : m.board_visible_replies();
     case 'no-replies':
       return m.discussion_no_replies();
     case 'unknown':
@@ -30,12 +30,14 @@ export function DiscussionActivity({
   activity,
   acceptedAnswer,
   answerInPreview = false,
+  answersEnabled = true,
   placeReturn,
   subjectReturn,
 }: {
   thread: { id: string; title?: string | null };
   activity?: Activity | undefined;
   answerInPreview?: boolean;
+  answersEnabled?: boolean;
   acceptedAnswer?: { postId: string; revisionId: string } | undefined;
   placeReturn?: string | undefined;
   subjectReturn?: string | undefined;
@@ -67,7 +69,7 @@ export function DiscussionActivity({
           <span className="inline-flex items-center gap-1 text-[13px]">{accepted}</span>
         )
       ) : (
-        <span className="text-[13px]">{replyLabel(replyStatus)}</span>
+        <span className="text-[13px]">{replyLabel(replyStatus, answersEnabled)}</span>
       )}
       {latestReply && (
         <a

@@ -1449,6 +1449,7 @@
   "board_question_answered": "Answered",
   "board_question_empty": "No discussions have this reply status.",
   "board_question_filter": "Reply status",
+  "board_visible_replies": "With visible replies",
   "board_question_heading": "Questions",
   "board_question_incomplete": "Reply status incomplete",
   "board_question_no_public_replies": "No visible replies",

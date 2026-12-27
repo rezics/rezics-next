@@ -4,7 +4,6 @@ import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { readThreadPage, readThreadSlug } from './reads';
 import { readThreadPersonal } from './reads';
 import type { LoadedThreadPage } from './thread-page';
-import type { BoardQuestionStatus } from './board-question-status';
 
 export type CredentialMode = ReadCredentialMode;
 

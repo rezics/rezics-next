@@ -1,9 +1,9 @@
-import { boardQuestionStatus, type BoardQuestionStatus } from './board-question-status';
+import { boardReplyStatus, type BoardReplyStatus } from './board-question-status';
 
 export type DiscussionFiltersValue = {
   query?: string;
   questionsOnly?: 'yes';
-  questionStatus?: BoardQuestionStatus;
+  replyStatus?: BoardReplyStatus;
 };
 
 // Leave room for the native cursor and encoded listing address on Thread and revision links.
@@ -17,11 +17,11 @@ export function discussionQuery(input: unknown): string | undefined {
 
 export function discussionFilters(input: Record<string, unknown>): DiscussionFiltersValue {
   const query = discussionQuery(input.query);
-  const questionStatus = boardQuestionStatus(input.questionStatus);
+  const replyStatus = boardReplyStatus(input.replyStatus);
   return {
     ...(query ? { query } : {}),
     ...(input.questionsOnly === 'yes' ? { questionsOnly: 'yes' as const } : {}),
-    ...(questionStatus ? { questionStatus } : {}),
+    ...(replyStatus ? { replyStatus } : {}),
   };
 }
 

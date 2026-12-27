@@ -1,3 +1,4 @@
+import { newestPublication } from './discussion-selection';
 import { storyFollowPoint } from './follow-point';
 import { documentText, fromPlainText } from '@rezics/document';
 import type { ReadingPageResponse } from '@rezics/client';
@@ -327,9 +328,7 @@ export const lateComparisonReply = {
   body: fromPlainText('I mark the passages that sound different, then read those pages side by side.', 'blocks'),
 };
 
-export const newestRealmDiscussions = interfaceRealmDiscussionThreads.toSorted((left, right) =>
-  right.createdAt.localeCompare(left.createdAt),
-);
+export const newestRealmDiscussions = interfaceRealmDiscussionThreads.toSorted(newestPublication);
 
 const reports = [
   ['Long chapters lose their final paragraph', 'The last paragraph goes missing only in chapters above 8,000 words.'],

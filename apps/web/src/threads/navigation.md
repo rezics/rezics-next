@@ -35,12 +35,13 @@ include an Open queue, a locked duplicate, a question with a workaround and a lo
 Global discussions open at `/discussions`. Realm discussions open from Realm Home. Both enter the ordinary
 Thread route. Both feeds show the current order in a single shared sort selector. Each menu item keeps its route and filters.
 Keep Start and the notification bell beside the heading. Group secondary actions in More. Show opening
-search and question filters on demand. A filtered address always exposes its form and reset. Reply search
-has a separate scope and remains independently reachable. Show a single question state and a compact byline.
-Global keeps the place visible above title, author and excerpt rows. On a phone the excerpt can wrap to
-two lines. Both listings offer New, Hot, Latest visible activity and Oldest, opening search and a question status selector
-when Content supplies that projection. Opening searches accept up to 256 UTF-16 code units. Changing the order
-retains the filters. Changing either restarts the native cursor. A sparse page can still have a next page.
+search and discussion filters on demand. A filtered address shows the active selections and offers
+a reset. Reply search has a separate scope and remains independently reachable. Global keeps the place
+visible above title, author and excerpt rows. On a phone the excerpt can wrap to two lines.
+Both listings offer New, Hot, Latest visible activity and Oldest. New and Oldest use the first publication
+date shown in the byline, including when the author saved a draft earlier. Opening searches accept up
+to 256 UTF-16 code units. Changing order keeps the filters. Changing a filter keeps the explicit order.
+Both changes restart the native cursor. A sparse page can still have a next page.
 The first window waits for the current browser session. Global keeps the committed rows and selection together
 while loading a different window. Content can return up to five first-page pins and twenty ordinary results
 with one batched identity read. Only Hot displays the rank refresh time. On these pages, `sort=active`
@@ -125,19 +126,23 @@ The picker also offers Liked for the exact target. Voting and scrolling never lo
 Selecting Liked opens its own audience editor. Cancel returns to the same list choice. Confirm Like, change visibility or Unlike explicitly. Keep failed reads and
 unconfirmed changes in the picker. Refresh reads the owner record before another write is possible.
 
-### Read a question and its status
+### Filter by replies and questions
 
-Both lists and the Thread header identify a readable question from the opening's explicit question flag.
-A question can belong to a place without answer selection. An enabled place's status
-observation supplies the answer badge and filter. Select **Questions only** to restrict results and pins
-to explicit questions at any place, with or without text or an answer status. The native reader applies
-this before paging. Selecting an answer status alone retains all qualifying discussions.
+Every Global and Realm discussion list offers **No visible replies** and **With visible replies**.
+When the place enables answer selection, the second option splits into **Replies, no accepted answer**
+and **Answered**. A protected reply can qualify for one reader while remaining invisible to another.
+An unfinished scan displays an incomplete status. Follow the queue's continuation even across empty
+pages. Both presence and absence queues include pins in ordinary order.
 
-Mixed and answered results link to the selected revision when it remains visible to this reader.
-An unfinished reply scan displays an incomplete status. Follow the filtered queue's continuation
-even across empty pages. Both presence and absence queues keep pins in ordinary order. Keep the title link to the discussion.
-The list never fetches answer bodies. If the reference is absent, retain the question excerpt.
-If access changes before arrival, the exact reader can withhold that version without exposing a replacement.
+Both lists and the Thread header identify questions by the opening's explicit flag. **Questions only**
+restricts results and pins independently of reply status, opening text and whether the place permits
+answers. Reply status alone includes ordinary discussions. An enabled place may allow its author to
+select an answer there too.
+
+Mixed and answered results link to the exact selected revision when it remains visible to this reader.
+Keep the title link to the discussion. The list never fetches answer bodies. If the reference is absent,
+retain the opening excerpt. If access changes before arrival, the exact reader can withhold that version
+without exposing a replacement.
 
 Global and Realm share the same discussion rows and page controls. On narrow screens, only the title
 shares a line with row actions. Give the author, date and excerpt the full width. Show the number of
