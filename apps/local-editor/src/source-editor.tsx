@@ -9,7 +9,12 @@ import { markdownBuffer, markdownSource } from './markdown-buffer.ts';
 
 const ManuscriptPreview = lazy(() => import('./manuscript-preview.tsx'));
 
-export type ManuscriptControls = { focusOutline: () => void; focusView: () => void; covered: () => boolean };
+export type ManuscriptControls = {
+  focusOutline: () => void;
+  focusView: () => void;
+  covered: () => boolean;
+  revealLine: (line: number) => void;
+};
 
 export function SourceEditor({
   ref,
@@ -90,7 +95,20 @@ export function SourceEditor({
     return sheets.current?.getClientRects().length === 0;
   }
 
-  useImperativeHandle(ref, () => ({ focusOutline: () => outline.current?.focus(), focusView, covered }), [focusView]);
+  function revealLine(number: number) {
+    if (!view || view.state.readOnly || view.composing) return;
+    const doc = view.state.doc;
+    const line = doc.line(Math.min(number, doc.lines));
+    const anchor = number > doc.lines ? doc.length : line.from + Number(number === 1 && line.text.startsWith('\uFEFF'));
+    view.dispatch({
+      selection: { anchor },
+      effects: EditorView.scrollIntoView(anchor, { y: 'start', yMargin: 24 }),
+      annotations: isolateHistory.of('full'),
+    });
+    if (!preview) view.focus();
+  }
+
+  useImperativeHandle(ref, () => ({ focusOutline: () => outline.current?.focus(), focusView, covered, revealLine }));
 
   const fallback = useCallback(() => {
     session.show('source');
@@ -123,16 +141,9 @@ export function SourceEditor({
             open={open}
             onClose={onClose}
             onJump={(heading, levels) => {
-              const line = view.state.doc.line(heading.line);
-              const anchor = line.from + (line.number === 1 && line.text.startsWith('\uFEFF') ? 1 : 0);
               if (covered()) onClose();
-              view.dispatch({
-                selection: { anchor },
-                effects: EditorView.scrollIntoView(anchor, { y: 'start', yMargin: 24 }),
-                annotations: isolateHistory.of('full'),
-              });
+              revealLine(heading.line);
               setTarget({ doc: view.state.doc, heading, levels });
-              if (!preview) view.focus();
             }}
           />
         )}

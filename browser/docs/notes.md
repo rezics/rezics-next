@@ -7,19 +7,34 @@ The newest edits appear first. When several notes match, open **Edited** to reve
 Title uses the name shown in the list, including the opening words of an untitled note. Sorting keeps the search
 and applies to the current list only. **Recent notes** on Home always follows edit time.
 
+## Take one note to Web Notes
+
+1. Save your edits. In **Knowledge → Export**, find the note by title or text. If titles repeat, expand the numbered rows to compare the writing. Row numbers stay with the same entries as you filter.
+2. Select just one note and choose **Review selection**. Check the full text for private details. Downloads are unencrypted and keep any passwords or paths you typed. Browser leaves out saved references, file access, connection settings and browsing history.
+3. Choose **Save .txt** and check Downloads for `browser-note.txt`. The file contains the body alone. Web Notes treats every line as writing, including the first. To keep the Browser title, choose **Save backup**. This also works for a note with only a title.
+4. Sign in to [Web Notes](https://rezics.com/en/knowledge). Choose **Import & export → Import files → Choose local files** and open the text file. Expand the preview. Leave **Append filename and original date if known** off to keep just the writing. Select the item and choose **Save page (1)** to add a private memo.
+
+Browser works offline and sends nothing to Web Notes. You move the file yourself. Web Notes normalizes Windows line endings to LF. For files over 1 MiB or 10,000 lines, split the writing into smaller files before importing on the web.
+
+## Bring a text file into Browser
+
+In the Web Notes guest editor, choose **Keep a copy → Download .txt** before leaving the page. Check the download. You can also start with a plain text file from another editor.
+
+1. Select the destination workspace in Browser. Choose **Knowledge → Import** and pick a UTF-8 `.txt` file up to 2 MiB. Opening the file only shows a preview.
+2. Check the workspace name and choose **Review selection**. The whole file becomes one untitled note, including blank lines and dividers. The filename stays out of the note. **Back** lets you revise the selection. **Cancel**, Escape or switching workspaces closes the review without adding anything.
+3. Choose **Import 1 → Open copy**. Edit the text, add an optional title and press **Ctrl+S**. Changes stay in this copy. The original file, notes and drafts stay intact. URLs, commands and markup remain plain text.
+
+If Browser cannot read the file, check that it contains writing and save a new copy as UTF-8 without null characters. You can choose a different file in the same dialog.
+
 ## Take notes to another workspace
 
-1. Save any edits you want to keep. In **Knowledge → Export**, select up to 128 saved notes. Search by title or text and expand a row to read the whole note. The numbers stay with the same entries as you filter.
-2. Choose **Review selection**. Check the titles and text for private details. Both downloads are unencrypted and include exactly what you wrote, even a password or path you typed. Saved references, file access, connection settings and browsing history stay behind.
-3. Choose **Save text** for a readable `.txt` file or **Save backup** for an editable copy you can restore. You can download both from the same selection. Check Downloads before closing the browser. Move the `.json` backup to the other device yourself.
-4. Select or create the destination workspace. Choose **Knowledge → Import** and pick the backup. Opening a file only shows a preview. Check the workspace name, change the selection and choose **Review selection**. **Back** lets you revise the list. **Cancel** or Escape leaves it unsaved.
-5. Choose **Import** with the selected count. Check how many were added and skipped. Choose **Done**, then open any new note to edit it. Use **Add links** to attach sources from this workspace and save.
+In **Knowledge → Export**, select up to 128 saved notes and choose **Review selection**. When you select several notes, **Save text** combines their titles and writing in one readable file. Importing that text creates one note, even if you see dividers.
 
-Each restored entry gets its own identity, even when two entries have identical titles and text. An empty title stays empty. Nothing updates an existing note or draft. The browser treats URLs, commands and markup as text.
+Choose **Save backup** to keep the notes separate. Move the JSON file to the other device. In the destination workspace, choose **Knowledge → Import**, pick the backup, check the selection and choose **Review selection**. Confirm the count with **Import** and check how many were added and skipped. Each entry gets its own identity, even when titles and text repeat. Empty titles stay empty. Use **Add links** in each new note to attach local sources.
 
 ### Retry an import
 
-Choose the same backup again. Entries already imported into this workspace start unchecked, even if you edited them here. Workspace remembers their positions in that backup until you delete the copies. Other notes with exactly the same title and body also start unchecked. Select a marked row to recover another copy. A matching title alone never removes a choice.
+Choose the same text file or backup again. Entries already imported into this workspace start unchecked, even if you edited them here. Workspace remembers their positions in that file until you delete the copies. Other notes with exactly the same title and body also start unchecked. Select a marked row to recover another copy. A matching title alone never removes a choice.
 
 Import accepts a complete UTF-8 Browser notes backup (`rezics-browser-notes-v1`) up to 2 MiB with 1–128 notes. The backup contains a format label and an ordered list of titles and bodies. A damaged entry, unsupported version or extra field stops the whole import. Choose the original JSON file or export smaller groups. If the destination changed, reopen **Import** in the intended workspace and check the list again.
 

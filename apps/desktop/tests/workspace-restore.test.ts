@@ -20,9 +20,9 @@ test('checkpoints the exact Subject and window without retaining page or session
     const snapshot = {
       version: 1,
       startup: {
-        key: 'conversations',
+        key: 'compare',
         locale: 'fr',
-        href: '/studio/conversations?draft=secret',
+        href: '/catalogue/compare?left=secret',
         title: 'Private work title',
       },
       bounds: { ...bounds, screenTitle: 'Private work title' },
@@ -33,7 +33,7 @@ test('checkpoints the exact Subject and window without retaining page or session
     writeWorkspaceState(path, snapshot);
     expect(readWorkspaceState(path)).toEqual({
       version: 1,
-      startup: { key: 'conversations', locale: 'fr' },
+      startup: { key: 'compare', locale: 'fr' },
       bounds,
       maximized: false,
       subject: { id: subjectId, locale: 'zh-Hant' },
@@ -55,6 +55,7 @@ test('drops a retired or malformed startup choice without losing reading state o
       null,
       'studio',
       { key: '/studio' },
+      { key: 'products' },
       { key: 'retired' },
       { key: 'studio', locale: '../en' },
     ]) {

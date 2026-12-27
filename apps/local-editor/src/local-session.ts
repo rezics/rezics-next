@@ -11,6 +11,12 @@ export type SaveManuscript =
   | { status: 'saved'; file: LocalFile }
   | { status: 'conflict'; externalSource: string | null; recoveryName?: string };
 
+export type FileComparison = {
+  visit: number;
+  edits: string;
+  conflict: Extract<SaveManuscript, { status: 'conflict' }>;
+};
+
 export interface LocalFilePort {
   open(): Promise<OpenedManuscript | null>;
   release(handle: string): Promise<void>;
@@ -77,6 +83,18 @@ export class LocalSession {
 
   show(mode: 'source' | 'preview') {
     this.#mode = mode;
+  }
+
+  comparison(): FileComparison | null {
+    if (this.#pending || !this.#conflict) return null;
+    // The author may have kept writing since Save detected the conflict.
+    return { visit: this.#visit, edits: this.source, conflict: this.#conflict };
+  }
+
+  isCurrent(comparison: FileComparison) {
+    return (
+      comparison.visit === this.#visit && comparison.conflict === this.#conflict && comparison.edits === this.source
+    );
   }
 
   keepBuffer() {

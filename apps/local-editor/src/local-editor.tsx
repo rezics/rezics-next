@@ -2,9 +2,10 @@ import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { LocalSession, type LocalFailure, type LocalFilePort } from './local-session.ts';
+import { LocalSession, type FileComparison, type LocalFailure, type LocalFilePort } from './local-session.ts';
 import { SourceEditor, type ManuscriptControls } from './source-editor.tsx';
 import { EditorDialog } from './editor-dialog.tsx';
+import { ComparisonDialog } from './comparison-dialog.tsx';
 
 function describeFailure({ operation, reason }: LocalFailure): string {
   if (operation === 'new') {
@@ -33,7 +34,7 @@ function describeFailure({ operation, reason }: LocalFailure): string {
   }
 }
 
-type Dialog = 'new' | 'open' | 'close' | 'compare';
+type Dialog = 'new' | 'open' | 'close' | FileComparison;
 const isMac = navigator.platform.startsWith('Mac');
 
 export function LocalEditor({ files }: { files: LocalFilePort }) {
@@ -146,7 +147,15 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
             <bdi>{session.name}</bdi>
           </h1>
           <span className="file-state" data-dirty={session.dirty} role="status">
-            {busy ? 'Working…' : session.dirty ? 'Unsaved changes' : session.hasFile ? 'Saved' : 'New file'}
+            {busy
+              ? 'Working…'
+              : session.dirty
+                ? 'Unsaved changes'
+                : session.conflict
+                  ? 'Needs review'
+                  : session.hasFile
+                    ? 'Saved'
+                    : 'New file'}
           </span>
         </div>
         <button
@@ -231,7 +240,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
             </p>
           ) : null}
           <div className="file-actions">
-            <button disabled={busy} type="button" onClick={() => setDialog('compare')}>
+            <button disabled={busy} type="button" onClick={() => setDialog(session.comparison())}>
               Compare…
             </button>
             <button
@@ -301,38 +310,25 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
           </div>
         </EditorDialog>
       ) : null}
-      {dialog === 'compare' && session.conflict ? (
-        <EditorDialog title="Compare file versions" wide onCancel={() => setDialog(null)}>
-          <div className="comparison">
-            <section aria-label="Your edits">
-              <h3>Your edits</h3>
-              <pre tabIndex={0}>{session.source}</pre>
-            </section>
-            <section aria-label={session.conflict.recoveryName ? 'Recovery copy' : 'File on disk'}>
-              <h3>{session.conflict.recoveryName ? 'Recovery copy' : 'File on disk'}</h3>
-              {session.conflict.externalSource === null ? (
-                <p>The current file could not be read as Markdown.</p>
-              ) : (
-                <pre tabIndex={0}>{session.conflict.externalSource}</pre>
-              )}
-            </section>
-          </div>
-          <div className="dialog-actions">
-            <button autoFocus type="button" onClick={() => setDialog(null)}>
-              Cancel
-            </button>
-            <button
-              className="primary"
-              type="button"
-              onClick={() => {
-                setDialog(null);
-                run(() => session.saveAs());
-              }}
-            >
-              Save a Copy…
-            </button>
-          </div>
-        </EditorDialog>
+      {dialog && typeof dialog === 'object' ? (
+        <ComparisonDialog
+          comparison={dialog}
+          onCancel={() => setDialog(null)}
+          onSource={(line) => {
+            if (!session.isCurrent(dialog)) return setDialog(null);
+            flushSync(() => {
+              setDialog(null);
+              if (manuscript.current?.covered()) setOutlineVisit(null);
+              session.show('source');
+              render();
+            });
+            manuscript.current?.revealLine(line);
+          }}
+          onSave={() => {
+            setDialog(null);
+            if (session.isCurrent(dialog)) run(() => session.saveAs());
+          }}
+        />
       ) : null}
     </main>
   );
