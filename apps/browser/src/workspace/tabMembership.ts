@@ -29,7 +29,7 @@ export function isMember(data: Library, owners: Membership, spaceId: string, tab
 }
 
 export function requireMember(data: Library, owners: Membership, spaceId: string, tab: chrome.tabs.Tab) {
-  if (!isMember(data, owners, spaceId)) throw new Error('This tab or workspace changed. Choose the tab again.');
+  if (!isMember(data, owners, spaceId, tab)) throw new Error('This tab or workspace changed. Choose the tab again.');
 }
 
 export function assertWorkspaceTab(spaceId: string, tab: chrome.tabs.Tab) {
