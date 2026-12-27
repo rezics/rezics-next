@@ -51,7 +51,8 @@ export function hasDispatchableRepairCoverage(
               indexed !== null ||
               (typeof statement?.property?.id === 'string' &&
                 !!statement.property.id &&
-                !bookInputs.has(statement.property.id)),
+                !bookInputs.has(statement.property.id) &&
+                !(capture.populationCoverage && statement.property.id === 'schema:genre')),
           )))
     );
   }

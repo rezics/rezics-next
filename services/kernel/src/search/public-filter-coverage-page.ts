@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import type { BookShelfFacet } from './book-keyword-pruning.ts';
 import type { AccessClient } from '../request/access.ts';
 import type { BookRankCopyCuts, BookRankStableSeal } from '../semantic/source-binding-port.ts';
 import { encode } from './public-filter-codec.ts';
@@ -110,6 +111,7 @@ export type PublicFilterCoveragePage = Readonly<{
   queryDiscovery(
     queried: PublicFilterQueriedObservation,
     refill?: PublicFilterConsumerRefill,
+    shelf?: BookShelfFacet,
   ): Promise<DiscoveryConsumerQuery>;
   /** Private mounted Book selection. Finish or refill must settle this first window before publication. */
   queryBookFirstWindow?(queried: PublicFilterQueriedObservation): Promise<DiscoveryConsumerQuery>;

@@ -281,8 +281,8 @@ export type DiscoveryConsumerCaptureInput = Omit<PublicFilterConsumerCaptureInpu
     feedIntroductions?: 'subjects' | 'mixed';
     /** Internal Feed order on the same identifier index. */
     descendingId?: true;
-    /** Worker enrollment also proves intrinsic name order on this physical population. */
-    populationCoverage?: 'intrinsic-v1';
+    /** Worker enrollment also covers intrinsic name order, Home placement and released Book genres. */
+    populationCoverage?: 'intrinsic-v2';
     /** Credited-creator text matches Persons credited on works; `text` is then the creator-name operand. */
     textField?: 'credited_creator';
     creditQualifiers?: readonly { property: string; value: string }[];

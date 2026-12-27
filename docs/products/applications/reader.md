@@ -26,8 +26,9 @@ to check the full outline if a search misses it.
 - **To resume later**, sign in and choose **Save position** when reading from a
   linked work. **Continue reading** returns to that place in that release and
   language. Each work has one saved position, so check before replacing it.
-- **To keep several passages**, sign in and open **Tools** at the paragraph, check the excerpt,
-  name it and choose **Save this passage**. If you close Tools while naming a bookmark and reopen
+- **To keep several passages**, sign in and open **Tools** → **Account bookmarks** at the paragraph.
+  Check the excerpt, name it and choose **Save this passage**.
+  If you close Tools while naming a bookmark and reopen
   it farther down the chapter, the original passage stays selected. Choose the other excerpt to
   switch. Open a saved name to return to its paragraph. You can keep up to 32 account bookmarks
   per release, even without a catalogue entry. Device bookmarks stay in this browser.
@@ -45,14 +46,61 @@ offer downloads.
 
 ## Play an interactive book
 
-Open a Gamebook's contents to see **Story route**. Sign in and choose **Start story** or
-**Continue story**. Follow the choices in the text. Some choices become available only
-after you have found a clue. Turn on **Show spoilers** to see where a branch leads.
+Open a Gamebook’s **Contents** and choose **Start story** or **Continue story** on
+**Story route**. Follow the choices in the text. An answer can change a later paragraph,
+open a route or reveal a clue on a map. Turn on **Show spoilers** to see where a branch leads.
 
-Use **Previous step** to go back one decision. **All visits** can take you back to a different
-ending, even after you have chosen another path. Two visits to the same chapter may offer
-different choices. A new edition keeps its own story progress.
+### Keep a guest trial
 
-Switch to **Chapters** to browse the book freely. **Read full chapter** opens the current
-chapter from play. Reading ahead and updating your ordinary bookmark leave the story save
-where you last made a choice.
+You can try a public story in one tab. Before you close it, choose **Sign in to save**.
+When you return, compare **Trial** and **Account** if both appear.
+Choose **Save trial and continue** to add the trial as another path. Your earlier paths
+stay in **My visits**. To keep only the account route, choose **Discard trial** and confirm.
+If the transfer is unconfirmed, choose **Retry and verify save** in the same tab.
+
+If your browser blocks tab storage, leaving the page ends the trial. Sign in before
+starting if you want to keep your choices.
+
+### Try another path
+
+**Read earlier passages** lets you look back without changing your path. Choose
+**Return to this decision** to answer again, or **Previous step** to go back one visit.
+At an ending, use **Back to last decision** when available or **Start again** to return
+to the opening. Both keep the paths you’ve already taken.
+
+After your first choice or bookmark, open **My visits** in the story or in **Contents**.
+You can bookmark a turning point, name an ending or find a path you left behind. Two visits
+to the same chapter may offer different choices. Use **Show on story route** to inspect
+a visit without moving your save. Choose the visit itself to continue from there.
+
+If a step fails to open, **Retry last choice** uses the options named beside the alert.
+To try different items, change your selection and choose **Confirm choices**. If the save
+itself is still unconfirmed, use **Retry and verify save** to check the same decision.
+
+### Browse without choosing
+
+Open **Chapters** for the full outline or **Read full chapter** for the text you’re
+reading. Reading ahead or saving an ordinary chapter position leaves your story where
+you last played. Choose **Interactive reading** by the chapter title to return. The back
+arrow above the story names the chapter you were browsing when it’s still available.
+Use it to go back there. **Read full chapter** opens the chapter for your current visit.
+
+Expand **Read alternate passages** to see other versions of a paragraph. To save a
+quotation from one, open **Tools** and **Device bookmarks**, enter a name and the words
+you want, then choose **Find matches** and **Save this occurrence**. If the text is
+folded when you return, choose **Open alternate text at my quotation**.
+
+### Resume a saved edition
+
+Open **Continue** in [Library](../personal/library.md). Under **Interactive reading**,
+check the edition, language and visit, then choose the title to resume, even on another
+device. **Open latest edition** opens a separate story history. Your earlier edition
+keeps its own paths.
+
+If another device has moved your save, compare **This device** and **Account**.
+**Reload saved progress** follows the account. When available, **Return to my step**
+makes this device’s visit current again and keeps the other path in **My visits**.
+
+To erase an edition’s story history, open **Manage story saves**, choose **Delete progress**
+and check the edition before confirming. This permanently deletes its paths, story bookmarks
+and endings on every device. Other editions and ordinary chapter bookmarks stay in place.

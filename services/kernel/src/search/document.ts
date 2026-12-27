@@ -10,7 +10,7 @@ import {
   type SubjectSnapshot,
 } from './source.ts';
 import { DOCUMENT_TEXT_COST, DOCUMENT_TEXT_RECIPE } from './document-text.ts';
-import { COMPLETE_BOOK_KEYWORDS } from './book-keyword-pruning.ts';
+import { COMPLETE_BOOK_GENRES, COMPLETE_BOOK_KEYWORDS } from './book-keyword-pruning.ts';
 import { creditSearchFields, type CreditedNameDocument, type CreditSearchFields } from './credit-search-document.ts';
 
 export const MISSING_NAME = '\u{10FFFF}';
@@ -218,6 +218,11 @@ function subjectDocument(partition: number, subject: IndexedSubject, credit: Cre
             subject.relationFacetOverflow.includes('schema:keywords')
               ? [COMPLETE_BOOK_KEYWORDS]
               : []),
+            ...(subject.type === 'schema:Book' &&
+            subject.completeBookGenres === true &&
+            subject.relationFacetOverflow.includes('schema:genre')
+              ? [COMPLETE_BOOK_GENRES]
+              : []),
           ]),
         }),
     ...credit,
@@ -325,11 +330,18 @@ export function validateIndexObservation(
       !Array.isArray(subject.statements) ||
       (subject.relationFacetOverflow !== undefined &&
         (!Array.isArray(subject.relationFacetOverflow) ||
-          !subject.relationFacetOverflow.every((property) => typeof property === 'string'))) ||
+          !subject.relationFacetOverflow.every(
+            (property) =>
+              typeof property === 'string' && property !== COMPLETE_BOOK_KEYWORDS && property !== COMPLETE_BOOK_GENRES,
+          ))) ||
       (subject.completeBookKeywords !== undefined &&
         (subject.completeBookKeywords !== true ||
           subject.type !== 'schema:Book' ||
-          !subject.relationFacetOverflow?.includes('schema:keywords')))
+          !subject.relationFacetOverflow?.includes('schema:keywords'))) ||
+      (subject.completeBookGenres !== undefined &&
+        (subject.completeBookGenres !== true ||
+          subject.type !== 'schema:Book' ||
+          !subject.relationFacetOverflow?.includes('schema:genre')))
     )
       throw new TypeError('Source snapshot contains invalid subject state');
     if (subject.redirect !== null) subjectPartition(subject.redirect);

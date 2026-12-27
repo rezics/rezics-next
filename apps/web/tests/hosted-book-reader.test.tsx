@@ -42,6 +42,7 @@ mock.module('@tanstack/react-start', () => ({ ...actualStart, ...start }));
 mock.module('@tanstack/react-start/server', () => ({ ...actualServer, ...start }));
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
+const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 const { HostedBookReader } = await import('../src/books/reader/hosted-book-reader');
 const { NativeHostedBookReader } = await import('../src/books/reader/native-hosted-book-reader');
 const { m } = await import('../src/paraglide/messages.js');
@@ -185,7 +186,7 @@ test('the story route protects previews and distinguishes two visits to the same
   const href = hostedBookAddressHref(await book.harborChapter(), 'en');
   const revisit = mock((_step: number) => {});
   const offer = { id: 'quay', label: 'Follow the tide', target: ids.harbor };
-  const scene = { id: ids.first, title: 'The signal desk' };
+  const scene = { id: ids.first, title: 'The signal desk', href: hostedBookAddressHref(await book.chapter(), 'en') };
   const renderContents =
     (revealed: boolean, canRevisit = true) =>
     (address: ReturnType<typeof book.contents>, chapters: ReactNode) => (
@@ -233,7 +234,8 @@ test('the story route protects previews and distinguishes two visits to the same
   const exact = { ...book.contents(ids.nested), selection: (await book.chapter(true)).selection };
   await render({ address: exact, renderContents: renderContents(false) });
   await waitForReader(() => host.querySelector('[data-slot="book-outline"]'), 'chapter return');
-  expect(host.querySelector('[data-slot="story-route"]')).toBeNull();
+  expect(route().closest('[role="tabpanel"]')?.hasAttribute('hidden')).toBe(true);
+  expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Chapters');
 });
 
 test('offline reading keeps local text and display while the live session and navigation are unavailable', async () => {
@@ -1391,9 +1393,10 @@ test('canonical reader links preserve native occurrence, frozen release and boun
 });
 
 test('interactive reading returns only to the exact local chapter and its originating contents window', async () => {
-  const { hostedBookSearch, parseHostedBookSearch } = await import('../src/books/reader/address');
+  const { hostedBookHref, hostedBookSearch, parseHostedBookSearch } = await import('../src/books/reader/address');
   const { narrataPlayHref } = await import('../src/narrata/book');
-  const { parsePlaySearch, playReadingLinks } = await import('../src/narrata/reading-address');
+  const { freeReadingHref, parsePlaySearch, playReadingLinks, trialReturnHref } =
+    await import('../src/narrata/reading-address');
   const { withBookCatalogueReturn } = await import('../src/books/reader/catalogue-navigation');
   const book = createIllustrativeHostedBook();
   const origin = book.contents(ids.nested, illustrativeBookCursor);
@@ -1421,6 +1424,33 @@ test('interactive reading returns only to the exact local chapter and its origin
   };
   const chooser = { subject: ids.author, catalogueReturn: '1', catalogueCursor: illustrativeBookLastCursor };
   expect(returns(links.chapter!)).toEqual({ ...reading, ...chooser });
+  const scope = { catalogueId: ids.catalogue, release: ids.release, locale: 'fr' as const, readerOrigin: search };
+  const resume = new URL(trialReturnHref(scope, 'zh-Hans'), 'https://reader.test');
+  expect(resume.pathname).toBe(play.pathname);
+  expect(Object.fromEntries(resume.searchParams)).toEqual({ ...reading, ...chooser });
+  const current = hostedBookSearch(chapter);
+  const admitted = hostedBookHref(ids.catalogue, 'fr', current);
+  expect(returns(freeReadingHref(scope, admitted))).toEqual({ ...reading, ...chooser });
+  const next = { ...current, occurrence: ids.first, language: 'zh-Hans' };
+  expect(returns(freeReadingHref(scope, hostedBookHref(ids.catalogue, 'fr', next)))).toEqual({ ...next, ...chooser });
+  const translated = { ...current, bodyRevision: ids.harborRevision, bodyLanguage: 'zh-Hans' };
+  expect(returns(freeReadingHref(scope, hostedBookHref(ids.catalogue, 'fr', translated)))).toEqual({
+    ...reading,
+    ...translated,
+    ...chooser,
+  });
+  const workReturn = '/fr/subjects/' + ids.author;
+  const firstPage = parsePlaySearch({ release: ids.release, subject: ids.author, catalogueReturn: '1', workReturn });
+  const viaWork = freeReadingHref({ ...scope, readerOrigin: firstPage }, admitted);
+  expect(Object.fromEntries(new URL(viaWork, 'https://reader.test').searchParams)).toEqual({
+    ...current,
+    ...firstPage,
+  });
+  const viaContents = playReadingLinks(ids.catalogue, 'fr', firstPage).contents;
+  expect(Object.fromEntries(new URL(viaContents, 'https://reader.test').searchParams)).toEqual({
+    ...firstPage,
+    view: 'contents',
+  });
   const contents = returns(links.contents);
   expect(contents).toEqual({
     ...hostedBookSearch({ ...origin, selection: chapter.selection, languagePreference: chapter.languagePreference }),
@@ -1429,6 +1459,10 @@ test('interactive reading returns only to the exact local chapter and its origin
   const fromContents = playReadingLinks(ids.catalogue, 'fr', parsePlaySearch(contents));
   expect(fromContents.chapter).toBeNull();
   expect(returns(fromContents.contents)).toEqual(contents);
+  expect(returns(freeReadingHref({ ...scope, readerOrigin: parsePlaySearch(contents) }, admitted))).toEqual({
+    ...reading,
+    ...chooser,
+  });
   const direct = playReadingLinks(ids.catalogue, 'fr', parsePlaySearch({ release: ids.release }));
   expect(direct.chapter).toBeNull();
   expect(returns(direct.contents)).toEqual({ release: ids.release, view: 'contents' });
@@ -1579,7 +1613,9 @@ test('the default production route reads native contents and exact chapters, the
     const parent = createRootRoute({
       component: () => (
         <QueryClientProvider client={client}>
-          <Outlet />
+          <PageVisitBinding>
+            <Outlet />
+          </PageVisitBinding>
         </QueryClientProvider>
       ),
     });
@@ -1714,7 +1750,9 @@ test('a localized exact Book visit keeps its original work window after chapter 
       await act(async () =>
         root!.render(
           <QueryClientProvider client={client}>
-            <HostedBookVisitView visit={visit} location={input} locale="ja" navigate={() => {}} reload={() => {}} />
+            <PageVisitBinding>
+              <HostedBookVisitView visit={visit} location={input} locale="ja" navigate={() => {}} reload={() => {}} />
+            </PageVisitBinding>
           </QueryClientProvider>,
         ),
       );
@@ -1857,7 +1895,9 @@ test('a signed-in reader can use passage bookmarks from a chapter link without a
     await act(async () =>
       root!.render(
         <QueryClientProvider client={client}>
-          <HostedBookVisitView visit={visit} location={location} locale="en" navigate={() => {}} reload={() => {}} />
+          <PageVisitBinding>
+            <HostedBookVisitView visit={visit} location={location} locale="en" navigate={() => {}} reload={() => {}} />
+          </PageVisitBinding>
         </QueryClientProvider>,
       ),
     );
@@ -1866,7 +1906,9 @@ test('a signed-in reader can use passage bookmarks from a chapter link without a
     expect(tools.open).toBe(false);
     await click(tools.querySelector('summary')!);
     for (const label of [m.book_reader_bookmarks(), m.book_reader_bookmarks_device_only()]) {
-      const summary = [...tools.querySelectorAll('details > summary')].find((item) => item.textContent === label)!;
+      const summary = [...tools.querySelectorAll('[data-bookmarks] > summary')].find((item) =>
+        [...item.querySelectorAll('span')].some((part) => part.textContent === label),
+      )!;
       expect((summary.parentElement as HTMLDetailsElement).open).toBe(false);
       expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
       expect(summary.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
@@ -3021,7 +3063,9 @@ test('the mounted chooser rereads exact sparse, previous, retry, first and selec
     const parent = createRootRoute({
       component: () => (
         <QueryClientProvider client={client}>
-          <Outlet />
+          <PageVisitBinding>
+            <Outlet />
+          </PageVisitBinding>
         </QueryClientProvider>
       ),
     });
@@ -3435,7 +3479,13 @@ test('Book language choice mints an exact body address while Automatic and chapt
     ),
   );
   expect(languages.list).toHaveBeenCalledTimes(1);
-  await click(button('frLes volets'));
+  const frenchChoice = () => {
+    const choice = host.querySelector('[data-slot="book-language-controls"] button [lang="fr"]')?.closest('button');
+    expect(choice?.querySelector('bdi')?.textContent).toBe('French');
+    expect(choice?.querySelector('[lang="fr"]')?.textContent).toBe('Les volets');
+    return choice!;
+  };
+  await click(frenchChoice());
   expect((await waitForChapter('Le gardien ouvre les volets.')).getAttribute('lang')).toBe('fr');
   expect(host.getAttribute('lang')).not.toBe('fr');
   const selected = source.read.mock.calls.at(-1)![0].address;
@@ -3466,7 +3516,7 @@ test('Book language choice mints an exact body address while Automatic and chapt
   );
   expect(automatic).toBeDefined();
   expect(automatic!.getAttribute('aria-pressed')).toBe('false');
-  expect(button('frLes volets').getAttribute('aria-pressed')).toBe('true');
+  expect(frenchChoice().getAttribute('aria-pressed')).toBe('true');
   await click(automatic!);
   expect(source.read.mock.calls.at(-1)![0].address.languagePreference?.language).toBeNull();
   await waitForChapter('The keeper opened the eastern shutters.');
@@ -3484,8 +3534,8 @@ test('Book language choice mints an exact body address while Automatic and chapt
       (item) => item.textContent === m.book_reader_language_automatic(),
     );
     expect(auto?.getAttribute('aria-pressed')).toBe(String(preference !== undefined));
-    expect(button('frLes volets').getAttribute('aria-pressed')).toBe('false');
-    expect(panel.textContent).toContain(m.book_reader_language_served({ language: 'fr' }));
+    expect(frenchChoice().getAttribute('aria-pressed')).toBe('false');
+    expect(panel.textContent).toContain(m.book_reader_language_served({ language: 'French' }));
   }
 });
 

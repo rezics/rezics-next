@@ -35,10 +35,19 @@ keeps up to 30 days or 2,000 activity references per reader, whichever limit com
 Choose **All tabs** to see the full names of your Home tabs and open a feed. A number
 distinguishes feeds with the same name. **Edit Home tabs** lets you add, hide and reorder
 feeds. The first tab opens on a new visit.
-If you see a new items notice while reading, keep going or open the new items. After refreshing,
-choose **Back to my place** to resume where you left off. If you refreshed several times, choose
-it again for the next earlier place. This also works after a reload in the same tab when the
-browser kept your places and the items are still available.
+
+## Keep your place
+
+When **Show new items** appears, the article stays where it is. Keep reading, dismiss the
+notice or choose it to open the new items. After opening them or refreshing the feed, choose
+**Back to my place** to return to that article. Choose it again to step back another visit.
+**Dismiss this place** skips one saved position.
+
+The browser tab remembers positions for up to eight recent selections, with up to eight
+earlier places per selection. Reloading the same tab can restore your place. If the browser
+runs low on storage, it drops older places first. A saved position contains no article text.
+REZICS checks access again when you return. If the item is gone, you can keep reading the
+current feed.
 
 ## Tune what you see
 
@@ -85,6 +94,10 @@ When the owner changes that list, you see the updated selection. If you lose acc
 you can still rename or remove the shortcut.
 
 ## Try a topic in Books
+
+If **All books** opens while tags and genres are still loading, you can already choose a book.
+Use **Try again** below the sample to check for topics. Once more topics are available,
+**Shuffle topics** changes the suggestions and keeps pinned shelves in place.
 
 On the built-in Books **Discover** page, enter `music, architecture` under **What would you
 like to read?** and choose **Show books**. Each topic gets its own results. Change one while

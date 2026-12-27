@@ -1,4 +1,5 @@
 import type { AtlasDetail, AtlasReference } from '@rezics/document/atlas';
+import { createContext, useContext } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { Pin, RefreshCw } from 'lucide-react';
@@ -57,12 +58,20 @@ export function EmbedView({
   );
 }
 
+// A locally rehearsed release is self-contained. A missing atlas must never fall through to a live read.
+const Releases = createContext<readonly AtlasDetail[] | null>(null);
+export const AtlasReleasePreview = Releases.Provider;
 export function AtlasEmbed({ view, editing = false }: { view: AtlasReference; editing?: boolean | undefined }) {
-  const remote = useAtlasDetail(releaseQuery(view));
-  const atlas = remote.data && matchesRelease(view, remote.data) ? remote.data : null;
+  const prepared = useContext(Releases);
+  const remote = useAtlasDetail(prepared ? null : releaseQuery(view));
+  const atlas = prepared
+    ? (prepared.find((item) => matchesRelease(view, item)) ?? null)
+    : remote.data && matchesRelease(view, remote.data)
+      ? remote.data
+      : null;
   return (
     <div className="min-w-0 space-y-2 text-sm leading-snug">
-      {!atlas ? <EmbedStatus remote={remote} /> : null}
+      {!atlas ? prepared ? <p role="status">{m.atlas_embed_unavailable()}</p> : <EmbedStatus remote={remote} /> : null}
       <EmbedView atlas={atlas} view={view} editing={editing} />
     </div>
   );

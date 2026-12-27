@@ -743,6 +743,7 @@ function nativePreflightFixture() {
     revisionKind: 'structure',
     revisionId,
     sourceRevisionId: null,
+    gamebookEntryId: null,
     snapshot: { route: 1, catalogueId, generationId, generationKind: 'draft', sequence: 7n },
   } as const;
   const batches: { index: string; ids: readonly string[] }[] = [];

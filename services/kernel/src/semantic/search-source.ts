@@ -433,6 +433,7 @@ function appendSearchSourceRelations(subject: IndexedSubject, related: SearchSou
   subject.statements.push(...related.statements);
   if (related.overflow.length) subject.relationFacetOverflow = related.overflow;
   if (related.completeBookKeywords) subject.completeBookKeywords = true;
+  if (related.completeBookGenres) subject.completeBookGenres = true;
 }
 
 export function subjectSource(
