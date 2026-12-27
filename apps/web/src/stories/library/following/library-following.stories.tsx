@@ -454,7 +454,11 @@ export const RemoveUnavailableTarget: Story = {
     await userEvent.click(
       within(row).getByRole('button', {
         name: m.library_follow_more_actions({
-          title: m.library_subject_unavailable() + ' · …' + followingStoryCollectionId.slice(-6),
+          title: [
+            m.library_following_kind_collection(),
+            m.library_subject_unavailable(),
+            '…' + followingStoryCollectionId.slice(-6),
+          ].join(' · '),
         }),
       }),
     );
@@ -764,7 +768,7 @@ export const AccountWithdrawn: Story = {
     await expect(within(hidden).queryByText('Mina Chen')).toBeNull();
     const namesake = canvas.getByText('@minac').closest('li')!;
     await expect(namesake).toHaveAttribute('data-follow-target', '0192f3a0-6c1e-7b2a-9d4e-000000000023');
-    const title = m.library_subject_unavailable() + ' · ' + reference;
+    const title = [m.home_card_kind_account(), m.library_subject_unavailable(), reference].join(' · ');
     await userEvent.click(within(hidden).getByRole('button', { name: m.library_follow_more_actions({ title }) }));
     const body = within(context.canvasElement.ownerDocument.body);
     const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
