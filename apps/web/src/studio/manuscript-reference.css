@@ -1,0 +1,44 @@
+.studio-manuscript:has(.studio-reference) {
+  container-type: inline-size;
+}
+
+.studio-reference {
+  max-block-size: max(22rem, 48dvh);
+  overflow-y: auto;
+  gap: 0.5rem;
+  border-block-end: 1px solid var(--border);
+  padding-block-end: 0.75rem;
+}
+
+.studio-reference > :not(ol, [tabindex]) {
+  flex: none;
+}
+
+.studio-reference > [tabindex] {
+  min-block-size: 7rem;
+}
+
+@container (min-width: 54rem) {
+  [data-slot='manuscript-editor']:has(> .studio-reference) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
+    max-inline-size: 74rem;
+    column-gap: 1.5rem;
+    align-items: start;
+  }
+
+  .studio-reference {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    inset-block-start: calc(var(--shell-header-height, 0px) + 1rem);
+    max-block-size: calc(100dvh - var(--shell-header-height, 0px) - 3rem);
+    border-block-end: 0;
+    border-inline-start: 1px solid var(--border);
+    padding-inline-start: 1rem;
+  }
+
+  .studio-reference ~ * {
+    grid-column: 1;
+  }
+}

@@ -3,7 +3,7 @@ import { IdentifierDetail } from '../resource-identifier';
 import { HostedPublicationPointLink } from './hosted-publication-point-link';
 import { RevisionReference } from './version-reference';
 import { WritingTitle, ScrolledTitle } from './writing-title';
-import { ArrowLeft, Eye, History, Pencil, Plus, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Eye, History, Pencil, Plus, X } from 'lucide-react';
 import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
 import { WorkspaceSectionButton } from '../shell/workspace-section';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -54,6 +54,8 @@ import { writingDeskCopy } from './writing-desk-copy';
 import { releaseCopy } from './hosted-release-preparation-copy';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList, ManuscriptReadOnly, ManuscriptVersions } from './manuscript-editor-history';
+import { ManuscriptReference } from './manuscript-reference';
+import { referenceCopy } from './manuscript-reference-copy';
 import { ChapterReturn } from './manuscript-return-view';
 import { ManuscriptPaste } from './manuscript-editor-paste';
 import type { ManuscriptSubjectReturn } from './manuscript-subject-return';
@@ -240,7 +242,13 @@ function Editor({
       if (!restore || revealedPassage.current || !saved) return;
       const frame = requestAnimationFrame(() => {
         const state = visit.snapshot();
-        if (revealedPassage.current || !visit.isCurrent() || state.saved !== saved || state.dirty || state.phase !== 'editing')
+        if (
+          revealedPassage.current ||
+          !visit.isCurrent() ||
+          state.saved !== saved ||
+          state.dirty ||
+          state.phase !== 'editing'
+        )
           return;
         if (!sameHostedTarget(saved, hit.item)) {
           revealedPassage.current = true;
@@ -262,6 +270,16 @@ function Editor({
   const restore = useRef(false);
   const previewPanel = useRef<HTMLDivElement>(null);
   const [history, setHistory] = useState(false);
+  const [reference, setReference] = useState(false);
+  const referencePanel = useRef<HTMLElement>(null);
+  const returnToWriting = () => {
+    const target = caret.restore();
+    if (target) {
+      const range = target.isContentEditable ? document.getSelection() : null;
+      const focus = range?.focusNode?.parentElement;
+      (focus && target.contains(focus) ? focus : target).scrollIntoView({ block: 'nearest' });
+    }
+  };
   const [placementTitle, setPlacementTitle] = useState<string>();
   const labels = useMemo(() => workspaceEditorLabels(locale), [locale]);
   const opening = selection.kind !== 'chapter';
@@ -489,6 +507,16 @@ function Editor({
     setHistory(false);
     setPreview(!previewing);
   }
+  const canReference =
+    selection.kind === 'chapter' &&
+    !previewing &&
+    !history &&
+    !review &&
+    !error &&
+    (phase === 'editing' || sending || phase === 'confirming');
+  useLayoutEffect(() => {
+    if (!canReference) setReference(false);
+  }, [canReference]);
   if (phase === 'ended') return <ManuscriptEnded locale={locale} />;
   const documentHeading =
     selection.kind === 'create'
@@ -825,6 +853,20 @@ function Editor({
               : null
           }
         >
+          {reference && canReference && selection.kind === 'chapter' && (
+            <ManuscriptReference
+              panel={referencePanel}
+              binding={binding}
+              catalogueId={selection.catalogueId}
+              writingId={saved?.documentId ?? selection.documentId}
+              current={visit.isCurrent}
+              write={returnToWriting}
+              close={() => {
+                setReference(false);
+                returnToWriting();
+              }}
+            />
+          )}
           <form
             className="studio-stack"
             ref={form}
@@ -853,6 +895,21 @@ function Editor({
                   }
                 >
                   {!previewing && <ScrolledTitle canvas={writing} title={working.title} />}
+                  {canReference && (
+                    <ToolbarButton
+                      compact
+                      label={referenceCopy[locale].title}
+                      icon={<BookOpen />}
+                      aria-expanded={reference}
+                      disabled={busy}
+                      onClick={() => {
+                        if (referencePanel.current) {
+                          referencePanel.current.focus({ preventScroll: true });
+                          referencePanel.current.scrollIntoView({ block: 'nearest' });
+                        } else setReference(true);
+                      }}
+                    />
+                  )}
                   {historyButton}
                   {!previewing && <TrialActions compact />}
                   <ToolbarButton
