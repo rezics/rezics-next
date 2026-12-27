@@ -196,7 +196,7 @@ function rowsByHome<T extends { route: number | null }>(rows: T[]) {
 }
 
 function relationCursor(row: RelationCursorRow): RelationCursor | undefined {
-  const { route, subject_id, property, value, revision, book_keyword_at_end, after_slot, after_candidate } = row;
+  const { route, subject_id, property, value, revision, book_topic_at_end, after_slot, after_candidate } = row;
   if (route === null || subject_id === null || property === null || value === null || revision === null) return;
   return {
     route,
@@ -204,9 +204,9 @@ function relationCursor(row: RelationCursorRow): RelationCursor | undefined {
     property,
     value,
     revision,
-    // Restored evidence can lie behind the retained cursor at exact Book keyword EOF.
-    after_slot: book_keyword_at_end ? ZERO : after_slot,
-    after_candidate: book_keyword_at_end ? ZERO : after_candidate,
+    // Restored evidence can lie behind the retained cursor at the end of an exact Book topic range.
+    after_slot: book_topic_at_end ? ZERO : after_slot,
+    after_candidate: book_topic_at_end ? ZERO : after_candidate,
     previous_slot: after_slot,
     previous_candidate: after_candidate,
   };
@@ -397,9 +397,9 @@ async function readBookKeywordOpeningPacket(
         SELECT route / 16 AS partition_no,
           least(${MAX_RELATION_FACET_VALUES}, greatest(1, 1000 / count(*)::integer)) AS property_limit,
           jsonb_agg(jsonb_build_object('route',route,'subject_id',subject_id,'property',property,'value',value,
-            'after_slot',CASE WHEN book_keyword_at_end THEN '${ZERO}' ELSE after_slot END,
-            'after_candidate',CASE WHEN book_keyword_at_end THEN '${ZERO}' ELSE after_candidate END)) AS requests
-        FROM cursors GROUP BY route / 16 HAVING NOT bool_and(book_keyword_absent)
+            'after_slot',CASE WHEN book_topic_at_end THEN '${ZERO}' ELSE after_slot END,
+            'after_candidate',CASE WHEN book_topic_at_end THEN '${ZERO}' ELSE after_candidate END)) AS requests
+        FROM cursors GROUP BY route / 16 HAVING NOT bool_and(book_topic_absent)
       ), selected AS (
         SELECT witness.* FROM homes prefetch CROSS JOIN LATERAL (${probeRowsForHome()}) witness
       )
@@ -407,7 +407,7 @@ async function readBookKeywordOpeningPacket(
         coalesce((SELECT jsonb_agg(to_jsonb(s) ORDER BY s.property,s.slot_id,s.candidate_id) FROM selected s),'[]'::jsonb) AS selections,
         (SELECT to_jsonb(tag) FROM (${tagHeaders}) tag) AS tag,
         -- Preserve the identity scope field order used by its opening and closing fingerprints.
-        CASE WHEN EXISTS (SELECT 1 FROM cursors WHERE book_keyword_absent)
+        CASE WHEN EXISTS (SELECT 1 FROM cursors WHERE book_topic_absent)
           THEN (SELECT row_to_json(scope) FROM (${tagIdentity}) scope) END AS identity`,
     values,
   });
@@ -501,7 +501,7 @@ async function readBookKeywordOpeningRows(
     if (cursors.length !== requests.length) continue;
     // The cursor query already sought the exact active value. A home with only
     // absence rows cannot contribute to the selected seek on this snapshot.
-    const absent = cursorRows.every((row) => row.book_keyword_absent);
+    const absent = cursorRows.every((row) => row.book_topic_absent);
     opening.set(partition, { requests, cursorRows, ...(absent && { selections: [] }) });
     if (!absent) selectionPages.push({ partition, cursors });
   }
@@ -998,9 +998,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       JSON.stringify([nativeKey(p), p.qualifiers ?? [], p.spoilerThreshold, p.proveAbsence]);
     const wantsAbsence = (p: RelationFacetProbe) =>
       p.proveAbsence === true &&
-      p.property === 'schema:keywords' &&
+      (p.property === 'schema:keywords' || p.property === 'schema:genre') &&
       p.qualifiers === undefined &&
-      p.spoilerThreshold === undefined &&
       routeOf(p.value) !== null;
     async function selectedRows(client: CommandTransaction, cursors: RelationCursor[]): Promise<SelectedStatement[]> {
       if (!cursors.length) return [];
@@ -1129,7 +1128,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             (row) => {
               const cursor = relationCursor(row);
               if (!cursor) return [];
-              if (row.book_keyword_absent) {
+              if (row.book_topic_absent) {
                 const candidate = admitted.get(
                   nativeKey({ subject: cursor.subject_id, property: cursor.property, value: cursor.value }),
                 );
@@ -1227,7 +1226,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           const current =
             phase?.closingRows?.cursors.get(absences) ??
             (await readCursors.run(client, { partition_no: partition, requests: absences }));
-          if (current.length !== absences.length || current.some(({ book_keyword_absent }) => !book_keyword_absent))
+          if (current.length !== absences.length || current.some(({ book_topic_absent }) => !book_topic_absent))
             return null;
           for (const [value, basis] of keywordBases)
             if (basis !== null && (await singletonKeywordBasis(client, value, phase)) !== basis) return null;
@@ -1455,7 +1454,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
               : 'NULL::text'
           } AS content_fingerprint,
           CASE WHEN (SELECT current FROM gate) AND ${readIdentity} IS NOT NULL AND
-              (${readIdentity} OR EXISTS (SELECT 1 FROM cursors WHERE book_keyword_absent))
+              (${readIdentity} OR EXISTS (SELECT 1 FROM cursors WHERE book_topic_absent))
             THEN (SELECT row_to_json(scope) FROM (${tagIdentity}) scope) END AS identity`,
       values,
     });

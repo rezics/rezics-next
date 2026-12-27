@@ -20,7 +20,7 @@ export type RelationFacetProbe = {
   qualifiers?: readonly FilterQualifier[];
   /** Journey policy: voice credits also need permitted appearances of their own characters. */
   spoilerThreshold?: SpoilerThreshold;
-  /** Request a current absence proof for a positive, unqualified Book keyword. */
+  /** Request a current absence proof for an unqualified Book keyword or genre. */
   proveAbsence?: true;
 };
 

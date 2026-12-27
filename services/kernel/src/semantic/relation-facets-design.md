@@ -37,17 +37,22 @@ Fences only go down and take effect on the next read. A saved witness, completed
 queued event never authorizes disclosure without these current checks. An invalid recorded witness cannot return
 true merely because it was visible when built.
 
-When no visible witness is found in this budget return `"not_proven"` and commit a source-partition rebuild request.
-This includes a bounded range with no witnesses: these tests choose the conservative unproven result rather than
-inventing a negative proof cache. Never infer false from an overflowing prefix or a removed/stale hint. Search
-must drop and refill this candidate for positive AND negated predicates. Ordinary unproven results are not 503s.
-Pool, partition and actual I/O failures still reject the entire call with typed unavailability. There is no truth
-or proof cache. This design makes no promise of exact first-call existence beyond the permitted witnesses.
+A bounded witness search can end without a visible match. Return `"not_proven"` and request a rebuild
+on the Source partition. A removed hint or the end of an overflow prefix cannot prove absence.
+Search can drop and refill where its reader allows partial results. A reader that requires a complete
+page must withhold it when a predicate remains uncertain. Never use that uncertainty to accept a
+negated predicate. Pool, partition and I/O failures reject the call with typed unavailability.
 
-After a completed rebuild, absence from a complete nonoverflow snapshot lets Search's normal snapshot filtering
-converge for both signs. An overflow absence still requires the point port and may remain unproven until source
-changes/rebuilds remove overflow; Search cannot turn that unknown into a negative hit. The source tests check
-snapshot convergence and aligned match results; Search owns actual candidate drop/refill and negation integration.
+A public Book shelf with one positive genre or keyword can skip a confirmed nonmatch. The
+[original filter](../search/book-filter-predicate.ts) must identify Books and one direct value.
+For a current visible Book, [the exact active selection lookup](search-selected-cursors.sql)
+checks the complete value range by its final key. An empty range proves absence even with a spoiler
+limit. A hidden or undisclosed selection still occupies that range. Require a current singleton
+target and check the same identity, Book and absence again before releasing the page.
+[The relation reader](search-relations.ts) keeps this evidence local to the read.
+
+After a completed rebuild, a complete nonoverflow snapshot can resolve both signs. Other overflowing
+ranges can remain uncertain until the source changes or a rebuild removes overflow.
 
 ## Concrete storage and bounded access plans
 

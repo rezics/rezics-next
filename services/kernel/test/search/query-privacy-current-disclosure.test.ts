@@ -461,6 +461,39 @@ test('a simple Discovery window reads terms and fresh anchors once across Subjec
   await expect(run()).rejects.toMatchObject({ code: 'search_restart_required' });
 });
 
+test.each(['schema:genre', 'schema:keywords'])(
+  'a public Book shelf may skip a proved %s nonmatch but must withhold an uncertain page',
+  async (property) => {
+    const candidates = [hit(1), hit(2)];
+    const mounted = registry([1, 2].map((n) => book(n, { statements: [], relationFacetOverflow: [property] })));
+    const owner = mounted.entries.find((entry) => entry.owner === 'semantic')!;
+    if (owner.owner !== 'semantic') throw new Error('Expected Subject owner');
+    let absent = true;
+    let current = true;
+    owner.source.prepareRelationFacets = async (probes) => ({
+      bounds: [],
+      match: async () =>
+        probes.map((probe) => {
+          expect(probe.spoilerThreshold).toBe(0);
+          if (probe.subject === id(2)) return true;
+          return absent && probe.proveAbsence ? false : 'not_proven';
+        }),
+      revalidate: async () => current,
+    });
+    const selected = { statement: { property, in: [id(99)] } };
+    const read = (filter: DiscoveryFilterDocument) =>
+      currentDiscoveryCandidates(mounted, candidates, filter, bundledRelease, { ...context, spoilerThreshold: 0 });
+    const shelf = { and: [{ type: { in: ['schema:Book'] } }, selected] };
+    expect([...(await read(shelf)).keys()]).toEqual([candidates[1]]);
+    await expect(read(selected)).rejects.toMatchObject({ code: 'index_not_ready' });
+    absent = false;
+    await expect(read(shelf)).rejects.toMatchObject({ code: 'index_not_ready' });
+    absent = true;
+    current = false;
+    await expect(read(shelf)).rejects.toMatchObject({ code: 'index_not_ready' });
+  },
+);
+
 test('Book keyword, positive tag and word count share a bounded Source page across homes', async () => {
   const tag = id(99);
   const rows = [book(1), book(2, { id: id(2).replace('00a0', '00b0') })].map((row) => ({
