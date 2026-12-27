@@ -83,19 +83,29 @@ export const routes: FakeRoute[] = [
       const input: unknown = await request.json();
       if (owner.hold.books) await owner.hold.books;
       if (visit !== owner) return;
+      if (!isRecord(input) || !isRecord(input.filter) || !JSON.stringify(input.filter).includes('"schema:Book"')) return;
+      // These small catalogues use the title-order fallback for the entire preview.
+      const day = input.bookPreviewDay;
       if (
-        visit?.plain &&
-        isRecord(input) &&
-        isRecord(input.filter) &&
-        JSON.stringify(input.filter).includes('"schema:Book"')
-      ) {
+        day !== undefined &&
+        (typeof day !== 'number' ||
+          !Number.isInteger(day) ||
+          day < 0 ||
+          day > 100_000_000 ||
+          input.sort !== undefined ||
+          input.text !== undefined ||
+          input.representation !== undefined)
+      )
+        return { status: 422, code: 'unsupported_query' };
+      const byTitle = day !== undefined || input.sort === 'name';
+      if (owner.plain) {
         // This public catalogue admits only a direct Type lookup and optional literal text.
         if (input.representation || input.spoilerThreshold !== undefined) return { status: 403 };
         const { classicBooks, classicSummary } = await import('../fixtures/classic-books');
         const { seriesVolumes, bookSummary } = await import('../fixtures/book-showcase');
         const locale = languageList(input.languages)[0] ?? 'en';
         const query = typeof input.text === 'string' ? input.text.toLowerCase() : '';
-        if (visit.pending.delete(query || 'all')) {
+        if (owner.pending.delete(query || 'all')) {
           if (query) return { status: 429, code: 'rate_limited', headers: { 'retry-after': '4' } };
           return { status: 503, code: 'index_not_ready', headers: { 'retry-after': '4' } };
         }
@@ -109,7 +119,7 @@ export const routes: FakeRoute[] = [
           .sort(
             (a, b) =>
               a.label.value.localeCompare(b.label.value, locale) ||
-              (input.sort === 'name' ? a.id.localeCompare(b.id) : 0),
+              (byTitle ? a.id.localeCompare(b.id) : 0),
           );
         return {
           status: 200,
@@ -123,13 +133,7 @@ export const routes: FakeRoute[] = [
           as_of: '2026-12-01T00:00:00.000Z',
         };
       }
-      if (
-        !isRecord(input) ||
-        input.text ||
-        !isRecord(input.filter) ||
-        !JSON.stringify(input.filter).includes('"schema:Book"')
-      )
-        return;
+      if (input.text) return;
       const filter = parsePublicPageFilter(input.filter);
       const locale = languageList(input.languages)[0] ?? 'en';
       const results = owner.works
@@ -137,7 +141,7 @@ export const routes: FakeRoute[] = [
         .sort(
           (a, b) =>
             pickText(a.labels, locale).text.localeCompare(pickText(b.labels, locale).text, locale) ||
-            (input.sort === 'name' ? a.id.localeCompare(b.id) : 0),
+            (byTitle ? a.id.localeCompare(b.id) : 0),
         );
       if (!input.representation && owner.pending.delete('all'))
         return { status: 503, code: 'index_not_ready', headers: { 'retry-after': '2' } };
@@ -149,7 +153,7 @@ export const routes: FakeRoute[] = [
             // Two sample works share a tag. One has a genre with exactly the same name.
             if (
               !owner.hold.sample ||
-              input.sort !== 'name' ||
+              day === undefined ||
               input.cursor ||
               (entry !== owner.works[0] && !entry.items?.['schema:genre'])
             )
