@@ -67,6 +67,21 @@ A group that needs uninterrupted filing can keep an unrestricted local branch su
 **Other**. A group that accepts reports only for named products can omit it. If every
 ordinary path disappears, a manager must repair the policy. A draft cannot waive the rule.
 
+## Start from an empty selection
+
+When a current managed result has no rows, no incoming cursor and no continuation,
+offer a start under the same [Realm participation decision](../apps/web/src/community/realm-home-actions.tsx)
+as the header. An explicit opening Subject with a valid publication ID identifies
+what to ask about. Direct assignments can suggest filing for an ordinary discussion.
+Use the Subject chooser if the reader filtered a section to questions without selecting
+an original. A public directory can omit restrictions. Only the current posting form
+can supply writable defaults.
+
+The [empty result](../apps/web/src/community/realm-community/managed-empty.tsx) needs no
+additional read. Carry the admitted selection to the existing composer, which checks
+the destination again. A finished continuation says nothing about earlier pages.
+Incomplete coverage calls for another read. See the [Discourse comparison](research/product-visits/realmquestion.md).
+
 ## Change a classification
 
 Community owns the Realm, its visibility and who governs it. Access supplies current grants.
