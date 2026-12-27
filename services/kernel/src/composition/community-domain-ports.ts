@@ -10,6 +10,8 @@ import * as nativeRequestAccess from '../request/access.ts';
 import * as nativeAccessResourceDenials from '../access/resource-denials.ts';
 import * as nativeAccessIndex from '../access/index.ts';
 import * as nativeAccessCommandAdmission from '../access/command-admission.ts';
+import { admitGroup } from '../access/gates/admission.ts';
+import { loadRelatedIdentities } from '../semantic/related-subject-read.ts';
 import { deriveAccess } from '../access/derived-access.ts';
 import * as nativeAccessPermission from '../access/permission.ts';
 import { globalContextAnchor } from '../semantic/context.ts';
@@ -97,6 +99,8 @@ export function composeCommunityDomainPorts(): void {
     SubjectRedirectError: nativeSemanticMerges.SubjectRedirectError,
     withReadTransaction: nativeSemanticRead.withReadTransaction,
     readItemTypes: nativeSemanticSubject.readItemTypes,
+    loadRelatedIdentities,
+    admitGroup,
     readDiscoveryOperation: nativeContentDiscoveryMutation.readDiscoveryOperation,
     readDiscoveryOutcome: nativeContentDiscoveryMutation.readDiscoveryOutcome,
     readDiscoverySource: nativeContentDiscovery.readDiscoverySource,

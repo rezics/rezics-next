@@ -831,6 +831,8 @@ const typed = [
   'GET /v1/posts/:id/revisionDisclosure',
   'GET /v1/realms/:realmId/polls',
   'GET /v1/realms/:realmId/threadTags',
+  'GET /v1/realms/:realmId/bookLabels',
+  'POST /v1/realms/:realmId/bookLabels',
   'GET /v1/subjects/:id/community',
   'GET /v1/subjects/:id/community-realms',
   'GET /v1/subjects/:id/community-realms/config',

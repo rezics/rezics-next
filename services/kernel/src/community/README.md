@@ -16,6 +16,7 @@ See [Realm classification](../../../../docs/realm-classification.md) and
   [Category rules](realm-categories.ts) group adopted Subjects by type on the
   [publication shelf](docs/publications.md#realm-home-publication-shelf).
   For tags on discussion openings, follow [Content](../content/realm-discussions-contract.md#realm-discussion-tags).
+- [Endorse a Book’s genre or topic](docs/book-labels.md) for a Realm, including one without a catalogue.
 - [Find Realms related to a Subject](docs/subject-discussions.md). The
   [directory and source settings](subject-community-realms.ts) distinguish adoption, official status
   and inclusion of a Realm's discussions and reviews in the [Subject feed](../content/discussions-contract.md#subject-community-feed).

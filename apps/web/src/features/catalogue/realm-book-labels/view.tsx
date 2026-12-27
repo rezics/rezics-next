@@ -1,0 +1,474 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { RealmBookLabelChange, RealmBookLabelPage, RealmBookLabelQuery } from '@rezics/client';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { Button } from '@rezics/ui/shadcn/button';
+import { identifierPreview, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { UsersRound } from 'lucide-react';
+import type { RealmLabelRead, RealmLabelWrite } from '../../../community/realm-book-label-actions';
+import { coverSrc } from '../../../media/cover-src';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { ResourceIdentifier } from '../../../resource-identifier';
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../../search/visited-pages';
+import { subjectHref } from '../../../subject/subject-href';
+import { RealmPicker, type RealmChoice } from '../../../community/realm-picker';
+
+export type RealmLabelTransport = {
+  canWrite: boolean;
+  viewer: string;
+  read: (realm: string, query: RealmBookLabelQuery, signal: AbortSignal) => Promise<RealmLabelRead>;
+  change: (realm: string, change: RealmBookLabelChange, key: string) => Promise<RealmLabelWrite>;
+  search: EntityPickerSearch;
+};
+type Props = { book: string; title: string; transport: RealmLabelTransport };
+type Position = { cursor?: string; trail: PageTrail };
+type Destination = {
+  realmId: string;
+  property: RealmBookLabelQuery['property'];
+  labels: Position;
+  realmPreview?: RealmChoice['preview'];
+  concept?: {
+    id: string;
+    books?: Position;
+    fromSearch?: boolean;
+    preview?: NonNullable<EntityPickerSubject['distinction']>['preview'];
+  };
+};
+type Request = { realm: string; change: RealmBookLabelChange; key: string };
+type Failure = 'denied' | 'unavailable' | 'conflict' | 'restart';
+
+function first(): Position {
+  return { trail: startTrail(undefined) };
+}
+
+function firstPage(destination: Destination): Destination {
+  return destination.concept?.books
+    ? { ...destination, concept: { ...destination.concept, books: first() } }
+    : { ...destination, labels: first() };
+}
+
+function subjectQuery(book: string, { property, labels, concept }: Destination): RealmBookLabelQuery {
+  const cursor = concept ? concept.books?.cursor : labels.cursor;
+  return {
+    property,
+    ...(concept?.books ? {} : { bookId: book }),
+    ...(concept ? { conceptId: concept.id } : {}),
+    ...(cursor ? { cursor } : {}),
+  };
+}
+
+export function RealmBookLabelView({ book, title, transport }: Props) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        type="button"
+        className="ui-control-sm"
+        ref={trigger}
+        onClick={() => setOpen(true)}
+      >
+        <UsersRound className="size-4" aria-hidden />
+        {m.realm_book_label_title()}
+      </Button>
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={m.realm_book_label_title()}
+        description={<bdi className="sr-only">{title}</bdi>}
+        closeLabel={m.library_entry_reading_close()}
+        finalFocus={() => trigger.current ?? false}
+        className="sm:max-w-xl"
+      >
+        {open && <LabelVisit book={book} title={title} transport={transport} />}
+      </ResponsiveDialog>
+    </>
+  );
+}
+
+function LabelVisit({ book, title, transport }: Props) {
+  const [where, setWhere] = useState<Destination>();
+  const [page, setPage] = useState<RealmBookLabelPage>();
+  const [failure, setFailure] = useState<Failure>();
+  const [busy, setBusy] = useState(false);
+  const [uncertain, setUncertain] = useState<Request>();
+  const pending = useRef<AbortController | null>(null);
+  const area = useRef<HTMLDivElement>(null);
+  const restore = useRef<string | undefined>(undefined);
+  useEffect(() => () => pending.current?.abort(), []);
+  useLayoutEffect(() => {
+    if (busy) return;
+    const element =
+      restore.current &&
+      area.current?.querySelector<HTMLElement>(
+        restore.current === 'search' ? 'input[role="combobox"]' : '[data-return="' + restore.current + '"]',
+      );
+    if (page || failure) (element || area.current)?.focus();
+    restore.current = undefined;
+  }, [page, failure, busy]);
+
+  function start() {
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setUncertain(undefined);
+    setFailure(undefined);
+    return controller.signal;
+  }
+
+  async function visit(destination: Destination, focus?: string) {
+    const signal = start();
+    setPage(undefined);
+    setWhere(destination);
+    restore.current = focus;
+    try {
+      const result = await transport.read(destination.realmId, subjectQuery(book, destination), signal);
+      if (signal.aborted) return;
+      if (result.kind === 'ready') setPage(result.page);
+      else setFailure(result.kind);
+    } catch {
+      if (!signal.aborted) setFailure('unavailable');
+    } finally {
+      if (!signal.aborted) setBusy(false);
+    }
+  }
+
+  async function submit(request: Request) {
+    if (busy || !where) return;
+    const signal = start();
+    try {
+      const outcome = await transport.change(request.realm, request.change, request.key);
+      if (signal.aborted) return;
+      if (outcome.kind === 'saved') {
+        // A replay proves only the old decision. Show the current pair after every acknowledgement.
+        await visit(where);
+      } else if (outcome.kind === 'unavailable') {
+        setUncertain(request);
+      } else {
+        setPage(undefined);
+        setFailure(outcome.kind);
+      }
+    } catch {
+      if (!signal.aborted) setUncertain(request);
+    } finally {
+      if (!signal.aborted) setBusy(false);
+    }
+  }
+
+  function reset() {
+    pending.current?.abort();
+    setPage(undefined);
+    setWhere(undefined);
+    setFailure(undefined);
+    setUncertain(undefined);
+    setBusy(false);
+    requestAnimationFrame(() => area.current?.querySelector<HTMLElement>('[data-resource-picker-trigger]')?.focus());
+  }
+  const link = where?.concept;
+  const back = () =>
+    where &&
+    link &&
+    visit(
+      {
+        realmId: where.realmId,
+        realmPreview: where.realmPreview,
+        property: where.property,
+        labels: where.labels,
+      },
+      link.fromSearch ? 'search' : (link.books ? 'books-' : 'review-') + link.id,
+    );
+  const canWrite = !!page?.canManage && transport.canWrite;
+  const label = page?.property === 'schema:genre' ? m.rw_works_genre() : m.realm_book_label_topic();
+  const review = link && !link.books ? page?.items[0] : undefined;
+  const position = link?.books ?? where?.labels;
+
+  return (
+    <div ref={area} tabIndex={-1} className="grid min-w-0 gap-4 text-sm wrap-anywhere outline-none">
+      {!link?.books && (
+        <div className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+          <bdi>{page?.anchor.label ?? title}</bdi>
+          <ResourceIdentifier label={m.work_franchise_kind_book()} value={book} />
+        </div>
+      )}
+      {!where && (
+        <>
+          <p className="text-muted-foreground">{m.realm_book_label_scope()}</p>
+          <RealmPicker
+            viewer={transport.viewer}
+            label={m.realm_resource_label()}
+            value={null}
+            onValueChange={(choice) => {
+              if (choice)
+                void visit({
+                  realmId: choice.realmId,
+                  realmPreview: choice.preview,
+                  property: 'schema:genre',
+                  labels: first(),
+                });
+            }}
+          />
+        </>
+      )}
+      {busy && <p role="status">{m.candidate_loading()}</p>}
+      {failure && (
+        <div className="grid gap-3">
+          <p role="alert">
+            {failure === 'denied'
+              ? m.realm_publication_check_denied()
+              : failure === 'conflict'
+                ? m.realm_book_label_changed()
+                : m.realm_book_label_unavailable()}
+          </p>
+          {where && (
+            <div className="flex flex-wrap gap-2">
+              {failure !== 'denied' && (
+                <Button onClick={() => void visit(failure === 'restart' ? firstPage(where) : where)}>
+                  {m.exposure_reload()}
+                </Button>
+              )}
+              {link && (
+                <Button variant="outline" onClick={back}>
+                  {m.subject_connections_return()}
+                </Button>
+              )}
+              <Button variant="outline" onClick={reset}>
+                {m.realm_picker_choose()}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {page && where && position && (
+        <>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b pb-3">
+            <strong className="text-base">
+              <bdi>{page.realm.title}</bdi>
+            </strong>
+            {page.realm.address && <bdi dir="ltr">@{page.realm.address}</bdi>}
+            <ResourceIdentifier label={m.realm_resource_label()} value={page.realm.id} preview={where.realmPreview} />
+            <span className="text-muted-foreground">
+              {page.realm.visibility === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}
+            </span>
+            {!link && (
+              <Button variant="ghost" size="sm" className="ui-control-sm ms-auto" onClick={reset}>
+                {m.realm_publication_change()}
+              </Button>
+            )}
+          </div>
+          {review ? (
+            <>
+              <dl className="grid gap-3">
+                <div>
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="flex flex-wrap items-center gap-x-2 font-medium">
+                    <bdi>{review.target.label ?? m.subject_value_unlabelled()}</bdi>
+                    <ResourceIdentifier label={label} value={review.target.id} preview={link?.preview} />
+                  </dd>
+                </div>
+              </dl>
+              <p role="status">{review.endorsed ? m.realm_book_label_active() : m.realm_book_label_inactive()}</p>
+              <p className="text-muted-foreground">{m.realm_book_label_scope()}</p>
+              {uncertain && <p role="alert">{m.realm_book_label_uncertain()}</p>}
+              <div className="flex flex-wrap gap-2">
+                {canWrite && (
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      void submit(
+                        uncertain ?? {
+                          realm: where.realmId,
+                          key: crypto.randomUUID(),
+                          change: {
+                            bookId: book,
+                            conceptId: review.target.id,
+                            property: page.property,
+                            expectedRealmHead: page.realm.head,
+                            expectedDecisionId: review.decisionId,
+                            action: review.endorsed ? 'withdraw' : 'endorse',
+                          },
+                        },
+                      )
+                    }
+                  >
+                    {uncertain
+                      ? m.contribution_retry()
+                      : review.endorsed
+                        ? m.realm_book_label_withdraw()
+                        : m.realm_book_label_endorse()}
+                  </Button>
+                )}
+                {uncertain && (
+                  <Button variant="outline" onClick={() => void visit(where)}>
+                    {m.exposure_reload()}
+                  </Button>
+                )}
+                <Button variant="outline" disabled={busy} onClick={back}>
+                  {m.subject_connections_return()}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <LabelList
+              page={page}
+              where={where}
+              position={position}
+              canWrite={canWrite}
+              transport={transport}
+              visit={visit}
+              back={back}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function LabelList({
+  page,
+  where,
+  position,
+  canWrite,
+  transport,
+  visit,
+  back,
+}: {
+  page: RealmBookLabelPage;
+  where: Destination;
+  position: Position;
+  canWrite: boolean;
+  transport: RealmLabelTransport;
+  visit: (destination: Destination) => Promise<void>;
+  back: () => void;
+}) {
+  const books = page.direction === 'books';
+  const property = page.property === 'schema:genre' ? m.rw_works_genre() : m.realm_book_label_topic();
+  const section = books ? m.realm_book_label_books() : property;
+  const peers = page.items.map((item) => item.target.id);
+  return (
+    <>
+      {books ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" className="ui-control-sm" onClick={back}>
+            {m.subject_connections_return()}
+          </Button>
+          <span>
+            {property} · <bdi>{page.anchor.label ?? m.subject_value_unlabelled()}</bdi>
+          </span>
+          <ResourceIdentifier label={property} value={page.anchor.id} preview={where.concept?.preview} />
+          <h3 className="w-full font-medium">{section}</h3>
+        </div>
+      ) : (
+        <div className="grid min-w-0 items-end gap-3 sm:grid-cols-[auto_1fr]">
+          <ChoiceField
+            label={m.realm_book_label_type()}
+            value={page.property}
+            items={
+              [
+                { value: 'schema:genre', label: m.rw_works_genre() },
+                { value: 'schema:keywords', label: m.realm_book_label_topic() },
+              ] as const
+            }
+            onValueChange={(property) =>
+              void visit({ realmId: where.realmId, realmPreview: where.realmPreview, property, labels: first() })
+            }
+          />
+          {canWrite && (
+            <div className="grid min-w-0 gap-2">
+              <span className="font-medium">{m.realm_book_label_search()}</span>
+              <EntityPicker
+                label={m.realm_book_label_search()}
+                placeholder={m.classification_search()}
+                src={coverSrc}
+                search={transport.search}
+                inlineResults
+                onValueChange={([selected]) => {
+                  if (selected)
+                    void visit({
+                      ...where,
+                      concept: { id: selected.id, fromSearch: true, preview: selected.distinction?.preview },
+                    });
+                }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+      {!page.items.length && (
+        <p role="status" className="text-muted-foreground">
+          {books ? m.realm_book_label_books_empty() : m.realm_book_label_empty()}
+        </p>
+      )}
+      <ul className="grid min-w-0 divide-y">
+        {page.items.map(({ target }) => {
+          const name = target.label ?? m.subject_value_unlabelled();
+          const concept = { id: target.id, preview: identifierPreview(target.id, peers) };
+          const exactName = name + ' · ' + shortenIdentifier(target.id, peers);
+          return (
+            <li key={target.id} className="flex min-w-0 flex-wrap items-center gap-x-2 py-2">
+              <div className="flex min-w-0 flex-1 basis-40 flex-wrap items-center gap-x-1">
+                {books ? (
+                  <a
+                    className="ui-touch-target text-destination hover:underline"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    href={subjectHref({ id: target.id, label: name }, getLocale()).href}
+                  >
+                    <bdi>{name}</bdi>
+                    <span className="sr-only"> · {m.books_catalogue_new_tab()}</span>
+                  </a>
+                ) : (
+                  <Button
+                    variant="link"
+                    className="h-auto min-h-11 min-w-0 justify-start px-0 text-start whitespace-normal text-destination underline underline-offset-4"
+                    data-return={'books-' + target.id}
+                    aria-label={exactName + ' · ' + m.realm_book_label_books()}
+                    onClick={() => void visit({ ...where, concept: { ...concept, books: first() } })}
+                  >
+                    <bdi>{name}</bdi>
+                  </Button>
+                )}
+                <ResourceIdentifier value={target.id} label={name} peers={peers} />
+              </div>
+              {!books && canWrite && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="ui-control-sm"
+                  data-return={'review-' + target.id}
+                  aria-label={m.realm_publication_review_button() + ' · ' + exactName}
+                  onClick={() => void visit({ ...where, concept })}
+                >
+                  {m.realm_publication_review_button()}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <VisitedPageNavigation
+        section={section}
+        current={position.cursor}
+        offered={page.next}
+        trail={position.trail}
+        onSelect={(cursor, move) => {
+          const next = {
+            ...(cursor ? { cursor } : {}),
+            trail: advanceTrail(position.trail, position.cursor, cursor, move),
+          };
+          void visit(
+            books && where.concept
+              ? { ...where, concept: { ...where.concept, books: next } }
+              : { ...where, labels: next },
+          );
+        }}
+      />
+    </>
+  );
+}

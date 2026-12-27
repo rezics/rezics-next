@@ -9,6 +9,7 @@ Use [participation](../participation.ts), [joining](../join.ts) and [membership 
 `community.realm.owner` and `community.realm.moderator` grant `realm:read`, `realm:restore`, `realm:ban`,
 `realm:publish` and `moderation:takedown`. Owners also have `realm:manage` and `access:grant`.
 Publishing a Subject requires a configured catalogue in addition to publication authority.
+[Book labels](book-labels.md) require management and independent read eligibility, even for publishers.
 The takedown action applies to threads and posts in that Realm. The standing role grants
 active accounts `realm:participate`; `community.realm.member` grants both `realm:read`
 and `realm:participate` through the Realm's `member` group. `realmReadEligibility`

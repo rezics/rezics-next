@@ -47,6 +47,8 @@ export const operationGroups = {
   'subject.create': 'subject.create',
   'realm.create': 'realm.create',
   'realm.thread_tags': 'realm_thread_tags',
+  'realm.book_labels': 'realm_book_labels',
+  'realm.decide_book_label': 'realm_book_labels',
   'thread.list_polls': 'community_poll_directory',
   'provider_review.list': 'provider_review.list',
   'messaging.list': 'messaging',

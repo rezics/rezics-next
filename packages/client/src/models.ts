@@ -38,6 +38,11 @@ export type {
 } from './kernel/content/schemas';
 export type { PreferencePage, PreferencePageAction, PreferencePageKind } from './kernel/access/preferences';
 export type {
+  RealmBookLabelChange,
+  RealmBookLabelPage,
+  RealmBookLabelQuery,
+} from './kernel/community/contract/book-labels';
+export type {
   RealmClaimApprovalAdvice as RealmClaimReviewApprovalAdvice,
   RealmClaimantPresentation as RealmClaimReviewClaimant,
   RealmClaimReviewInspection,
