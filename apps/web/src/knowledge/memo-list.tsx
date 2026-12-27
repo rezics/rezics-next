@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, CalendarDays, Check, ChevronRight, PenLine, Pin, RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -88,6 +88,8 @@ type ListProps = {
   list: Exclude<MemoList, { kind: 'search' }>;
   select: (row: MemoSummary | MemoRevision) => void;
   toggle?: () => void;
+  reviewWeek?: ((date: string) => ReactNode) | undefined;
+  week?: boolean;
   writeToday?: (() => void) | undefined;
   disabled?: boolean;
   revision?: number;
@@ -104,6 +106,8 @@ export function MemoRows({
   select,
   toggle,
   writeToday,
+  reviewWeek,
+  week = false,
   disabled,
   revision = 0,
   selected,
@@ -115,7 +119,8 @@ export function MemoRows({
   const searchable = list.kind === 'active' && operations.can('search');
   const filtering = searchable && Object.keys(address.filters).length > 0;
   const timeline = !!toggle;
-  const journal = searchable && timeline && !!address.beforeJournal;
+  const beforeJournal = searchable && timeline ? address.beforeJournal : undefined;
+  const journal = !!beforeJournal;
   const canRead = operations.can('read');
   const canRestore = list.kind === 'trashed' && operations.can('restore');
   const heading = useRef<HTMLHeadingElement>(null);
@@ -143,8 +148,9 @@ export function MemoRows({
   }, [page, timeline]);
   const kind = list.kind;
   const historyId = list.kind === 'history' ? list.memoId : undefined;
-  const title =
-    kind === 'history'
+  const title = week
+    ? m.notes_week_choose()
+    : kind === 'history'
       ? m.knowledge_history_heading()
       : kind === 'trashed'
         ? m.knowledge_memo_trash()
@@ -202,23 +208,48 @@ export function MemoRows({
   );
   return (
     <section className="min-w-0" aria-label={title}>
-      <div className="flex flex-wrap items-center gap-x-1 pb-1">
+      <div
+        className={
+          journal
+            ? '@container flex items-center gap-x-1 pb-1 [&>h2]:shrink-0'
+            : 'flex flex-wrap items-center gap-x-1 pb-1'
+        }
+      >
+        {beforeJournal && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="ui-touch-target"
+            aria-label={m.notes_daily_exit()}
+            title={m.notes_daily_exit()}
+            onClick={() => change(beforeJournal)}
+          >
+            <ArrowLeft aria-hidden />
+          </Button>
+        )}
         <h2 ref={heading} tabIndex={-1} className="mr-auto scroll-mt-32 text-base font-semibold lg:scroll-mt-44">
           {title}
         </h2>
         {journal && writeToday && (
-          <Button type="button" variant="outline" className={knowledgeControl} onClick={writeToday} disabled={disabled}>
-            <PenLine aria-hidden /> {m.notes_daily_write()}
+          <Button
+            type="button"
+            variant="outline"
+            className={knowledgeControl + ' shrink px-2 text-center'}
+            onClick={writeToday}
+            disabled={disabled}
+          >
+            <PenLine aria-hidden className="hidden @min-[20rem]:block" /> {m.notes_daily_write()}
           </Button>
         )}
-        {searchable && toggle && (
+        {searchable && toggle && !journal && (
           <Button
             variant="ghost"
             className={knowledgeControl}
-            onClick={() => change(address.beforeJournal ?? journalDay(address, day(new Date().toISOString())))}
+            onClick={() => change(journalDay(address, day(new Date().toISOString())))}
           >
-            {journal ? <ArrowLeft aria-hidden /> : <CalendarDays aria-hidden />}
-            {journal ? m.notes_daily_exit() : m.notes_daily_journal()}
+            <CalendarDays aria-hidden />
+            {m.notes_daily_journal()}
           </Button>
         )}
         {toggle && !journal && (
@@ -243,6 +274,7 @@ export function MemoRows({
           key={JSON.stringify([address.filters, address.cursor, revision])}
           operations={operations}
           locale={locale}
+          review={reviewWeek?.(day(address.filters.from))}
           date={day(address.filters.from)}
           choose={(date) => change(journalDay(address, date))}
         />
@@ -250,12 +282,12 @@ export function MemoRows({
       {searchable && (
         <MemoFinder
           key={journal ? 'journal' : 'archive'}
-          journal={journal}
+          journal={week ? 'week' : journal ? 'day' : undefined}
           filters={address.filters}
           embedded={!toggle}
           current={operations.current}
           apply={(filters) => {
-            if (!journal) return change(firstMemos(filters));
+            if (!journal && !week) return change(firstMemos(filters));
             const { q: _, ...range } = address.filters;
             change({ ...address, ...firstMemos(filters.q ? { ...range, q: filters.q } : range) });
           }}
@@ -287,7 +319,7 @@ export function MemoRows({
         </p>
       ) : (
         <>
-          {page.examined !== undefined && (!journal || address.filters.q) && (
+          {page.examined !== undefined && ((!journal && !week) || address.filters.q) && (
             <p role="status" className="py-2 text-sm text-muted-foreground">
               <span className="block">{m.notes_workspace_examined({ count: page.examined })}</span>
               {page.next ? page.items.length > 0 && m.notes_workspace_continue() : m.notes_workspace_end()}

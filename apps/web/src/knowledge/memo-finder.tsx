@@ -14,13 +14,13 @@ export function MemoFinder({
   filters,
   apply,
   embedded,
-  journal = false,
+  journal,
   current,
 }: {
   filters: MemoFilters;
   apply: (filters: MemoFilters) => void;
   embedded: boolean;
-  journal?: boolean;
+  journal?: 'day' | 'week' | undefined;
   current: () => boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -31,7 +31,8 @@ export function MemoFinder({
     latest.current = { current, apply };
   }, [current, apply]);
   const visit = useId();
-  const label = journal ? m.notes_daily_search() : m.notes_workspace_search();
+  const label =
+    journal === 'week' ? m.notes_week_search() : journal ? m.notes_daily_search() : m.notes_workspace_search();
   const scopeLabel = productName('notes', getLocale());
   const header = useRegisterHeaderSearchPreset(
     useMemo(

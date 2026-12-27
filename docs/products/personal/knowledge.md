@@ -43,6 +43,20 @@ copy and choose **Save**. It gets today's date and its own history. The original
 keeps its tags, pin and Subject links. Editing the original directly keeps it
 on its old day. Browsing days alone never creates a memo.
 
+## Write a weekly note
+
+Choose the last day in **Journal**, then **Review week**. This includes that
+day and the six days before it. Search or move to another page to find up to
+ten memos. Open **Selected memos and dates** to check them or remove one.
+
+**Preview draft** shows the plain text with the oldest entry first. If a
+memo changed, review its latest version or remove it. **Edit selection**
+takes you back to the same choices. Closing the review clears them.
+
+Finish any open draft before choosing **Open in editor**. Write your
+reflection and **Save** it as a new private memo. The originals stay in
+place. Their tags, pins and links stay with them.
+
 ## Find a thought again
 
 Choose **Pin** for work in progress, or open **Tags** and press Enter after
