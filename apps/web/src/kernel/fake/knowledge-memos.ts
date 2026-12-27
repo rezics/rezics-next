@@ -296,6 +296,7 @@ function setup(mode: Scenario) {
     changedMatch: mode === 'find' ? items[1152]?.memoId : mode === 'forms' ? items[0]?.memoId : undefined,
     inspected: false,
     refuse: mode === 'pause',
+    interruptedLookup: mode === 'pause' ? items[3]?.memoId : undefined,
     expired: mode === 'pause' ? items[2]?.memoId : undefined,
     lost: mode === 'lost',
     failedRead: mode === 'lost' || mode === 'week' || mode === 'forms',
@@ -353,6 +354,10 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     }
     if (visit.expired === id) return { status: 403, code: 'forbidden', headers };
     if (!item || item.deletedAt) return missing;
+    if (visit.interruptedLookup === id) {
+      visit.interruptedLookup = undefined;
+      return unavailable;
+    }
     if (visit.failedRead) {
       visit.failedRead = false;
       return unavailable;

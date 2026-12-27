@@ -168,7 +168,7 @@ export const PauseDraft: Story = {
     docs: {
       description: {
         story:
-          'The first save is refused. Set aside the draft, edit the pilot memo, switch drafts, finish the first and return to the edit. Open the rose memo to lose access.',
+          'The first save is refused. Set aside the draft, edit the pilot memo, switch drafts, finish the first and return to the edit. The first switchman read fails. Open the rose memo to lose access.',
       },
     },
   },
