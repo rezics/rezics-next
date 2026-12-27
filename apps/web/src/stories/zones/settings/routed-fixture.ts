@@ -15,6 +15,8 @@ export type RoutedZoneFixture = {
   privateSite?: boolean;
   publish?: 'denied' | 'fail-once' | 'lost-response';
   guestUnavailable?: string;
+  guestDocument?: (page: ConfiguredPage) => CompositionDocument;
+  advanceBeforeGuest?: string;
   advanceBeforePreview?: boolean;
   concurrentPage?: ConfiguredPage;
   ownerPageCursor?: string;
@@ -198,7 +200,10 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
         const recorded = page && recordings.get(page.id);
         if (!owner && fixture.guestUnavailable === (recorded?.template.key ?? target.route))
           return problem(404, 'not_found');
-        if (saved && !changed && fixture.advanceBeforePreview) {
+        if (
+          saved &&
+          ((!changed && fixture.advanceBeforePreview) || (!owner && fixture.advanceBeforeGuest === target.route))
+        ) {
           saved.zone = { ...saved.zone, revision: (BigInt(saved.zone.revision) + 1n).toString() };
           changed = true;
         }
@@ -218,7 +223,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
           profile: original?.profile ?? 'storybook:zone-settings',
           template: { scope: 'route', key: page.route },
           ...(page.route === target.route ? {} : { alias: target.route }),
-          document: page.document,
+          document: !owner && fixture.guestDocument ? fixture.guestDocument(page) : page.document,
           reads: canCarryReads ? carriedReads(original, page) : {},
         });
       }

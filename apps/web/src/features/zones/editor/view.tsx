@@ -41,7 +41,7 @@ import { narrowsVisibility, savedReaderHref, type Visibility, type ZoneEditorSes
 import { useRestoreClock } from '../manage/restore-clock';
 import { SiteAvatar } from '../manage/site-avatar';
 import { GuideReferences } from './guide-review';
-import { canCheckGuide, reviewGuide, retargetLink } from './guide-links';
+import { canCheckGuide, guestDestination, reviewGuide, retargetLink } from './guide-links';
 import { GuideAccess } from './guide-access';
 import { guideTarget, simplePageFields } from './simple-page';
 import { SimplePageFields } from './simple-page-fields';
@@ -595,6 +595,27 @@ export function ZoneConfigurationEditor({
   }
   const audienceHint = linkAudience();
   const multiGuide = saved && canCheckGuide(saved);
+  const linkSummary = review?.links.length
+    ? state.guideChecks
+      ? m.zone_anchors_summary({
+          count: review.links.length,
+          opened: review.links.filter((link) => guestDestination(link, state.guideChecks) === 'open').length,
+        })
+      : m.zone_anchors_review()
+    : undefined;
+  function checkGuide(resume = false) {
+    if (!currentDraft()) return;
+    if (state.checkingGuide) session.stopGuideCheck();
+    else {
+      void session.checkGuide(resume);
+      requestAnimationFrame(() => {
+        if (!currentDraft()) return;
+        const heading = editor.current?.querySelector<HTMLElement>('#zone-preview-heading');
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView({ block: 'start' });
+      });
+    }
+  }
   const returnToEditor = (
     <Button
       variant="link"
@@ -1097,6 +1118,10 @@ export function ZoneConfigurationEditor({
                   ref={openReferences}
                   key={state.generation + ':references:' + page.id}
                   review={review}
+                  zoneId={saved.zone.id}
+                  locale={locale}
+                  guideChecks={!dirty ? state.guideChecks : undefined}
+                  onCheck={multiGuide && !dirty && state.preview?.kind !== 'changed' ? () => checkGuide() : undefined}
                   selected={page}
                   disabled={disabled}
                   editable={loaded.permissions.configure}
@@ -1699,17 +1724,10 @@ export function ZoneConfigurationEditor({
                     checks={state.guestChecks}
                     checking={state.checkingGuide}
                     disabled={disabled}
-                    onCheck={() => {
-                      if (!currentDraft()) return;
-                      if (state.checkingGuide) session.stopGuideCheck();
-                      else {
-                        void session.checkGuide();
-                        requestAnimationFrame(() => {
-                          if (currentDraft())
-                            editor.current?.querySelector('#zone-preview-heading')?.scrollIntoView({ block: 'start' });
-                        });
-                      }
-                    }}
+                    guideChecks={state.guideChecks}
+                    linkSummary={linkSummary}
+                    onReview={() => openReferences.current?.()}
+                    onCheck={checkGuide}
                     onSelect={(index) => {
                       if (!currentDraft()) return;
                       setSelected(index);

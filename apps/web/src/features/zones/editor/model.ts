@@ -1,4 +1,5 @@
 import {
+  MAX_ZONE_PAGES,
   platformRegistry,
   validateZoneConfiguration,
   type CompositionViolation,
@@ -12,7 +13,7 @@ import type {
   ZonePageResponse,
   ZonePublishInput,
 } from '../../../zones/appearance';
-import { canCheckGuide } from './guide-links';
+import { canCheckGuide, guidePaths, sameGuideHead } from './guide-links';
 import { pageLinksForSave } from './page-paths';
 import { zoneRouteHref } from '../../../zones/destinations';
 import { hasValidOwnerCsrfToken, type OwnerReadObservation } from './owner-lifetime';
@@ -54,7 +55,7 @@ export type LifecycleMutation = {
 };
 type GuestCheck = 'open' | 'missing' | 'unconfirmed';
 export type Preview =
-  | (Result<ZonePageResponse> & { guest?: GuestCheck })
+  | (Result<ZonePageResponse> & { guest?: GuestCheck; guestLocators?: string[] | undefined })
   | { kind: 'changed'; ownerObservation?: OwnerReadObservation }
   | { kind: 'preparing'; retryAfter: string; ownerObservation?: OwnerReadObservation };
 export type Transport = {
@@ -104,7 +105,13 @@ export type EditorState = {
   preview?: Preview | undefined;
   /** Saved page checks belong to this visit and revision, independently of the displayed draft. */
   guestChecks: ReadonlyMap<string, GuestCheck>;
-  checkingGuide?: { pageId: string } | undefined;
+  guideChecks?:
+    | {
+        paths: ReadonlyMap<string, { status: GuestCheck; locators?: ReadonlySet<string> | undefined }>;
+        remaining: number;
+      }
+    | undefined;
+  checkingGuide?: { pageId: string; path: string } | undefined;
   notice?: 'saved' | 'published' | 'refreshed' | 'restored' | undefined;
   generation: number;
 };
@@ -162,6 +169,8 @@ export class ZoneEditorSession {
   }
   private update(patch: Partial<EditorState>) {
     if (!this.current()) return;
+    // A single preview, edit or new saved basis retires the previous whole-guide evidence.
+    if (patch.guestChecks || patch.draft || patch.conflict) this.state = { ...this.state, guideChecks: undefined };
     this.state = { ...this.state, ...patch };
     this.listeners.forEach((listener) => listener());
   }
@@ -461,7 +470,11 @@ export class ZoneEditorSession {
       return;
     return saved;
   }
-  private async readPreview(saved: ZoneConfigurationResponse, route: string): Promise<Preview | undefined> {
+  private async readPreview(
+    saved: ZoneConfigurationResponse,
+    route: string,
+    primary = route,
+  ): Promise<Preview | undefined> {
     const checking = this.state.checkingGuide;
     try {
       const preview = await this.transport.preview(route);
@@ -469,11 +482,10 @@ export class ZoneEditorSession {
       // A different saved head cannot identify blocks or filters in this editor's basis.
       if (
         preview.kind === 'ready' &&
-        (preview.value.zone.id !== saved.zone.id ||
-          preview.value.zone.revision !== saved.zone.revision ||
-          preview.value.zone.visibility !== saved.zone.visibility ||
+        (!sameGuideHead(preview.value.zone, saved.zone) ||
           preview.value.template.scope !== 'route' ||
-          preview.value.template.key !== route)
+          preview.value.template.key !== primary ||
+          preview.value.alias !== (primary === route ? undefined : route))
       )
         return { kind: 'changed' };
       return preview;
@@ -498,29 +510,32 @@ export class ZoneEditorSession {
   stopGuideCheck() {
     if (this.state.checkingGuide) this.update({ checkingGuide: undefined, busy: false });
   }
-  async checkGuide() {
+  async checkGuide(resume = false) {
     const saved = this.previewBasis();
     if (!saved || !canCheckGuide(saved)) return;
-    // Walk primary paths one at a time. Never request a path absent from the saved reader navigation.
-    const routes = new Set(saved.zone.navigation.map(({ route }) => route));
-    let guestChecks = new Map<string, GuestCheck>();
-    for (const page of saved.configuration.pages) {
-      const checkingGuide = { pageId: page.id };
-      this.update({ busy: true, checkingGuide, guestChecks, preview: undefined, notice: undefined });
+    const previous = resume ? this.state.guideChecks : undefined;
+    const work = guidePaths(saved);
+    let guestChecks = new Map(previous ? this.state.guestChecks : undefined);
+    let paths = new Map(previous?.paths);
+    let guideChecks = { paths, remaining: work.length - paths.size };
+    // Finish primary paths first. A retained alias never supplies a main-path copy permission.
+    for (const { page, path, admitted } of work.slice(paths.size, paths.size + MAX_ZONE_PAGES)) {
+      const checkingGuide = { pageId: page.id, path };
+      this.update({ busy: true, checkingGuide, guestChecks, guideChecks, preview: undefined, notice: undefined });
       if (!this.current() || this.state.checkingGuide !== checkingGuide) return;
-      const preview = routes.has(page.route) ? await this.readPreview(saved, page.route) : unavailable;
-      // A stopped read may finish during another pass over the same page.
+      const preview = admitted ? await this.readPreview(saved, path, page.route) : unavailable;
       if (!this.current() || !preview || this.state.checkingGuide !== checkingGuide) return;
       if (preview.kind === 'changed') {
         this.update({ preview, guestChecks: new Map(), checkingGuide: undefined, busy: false });
         return;
       }
-      guestChecks = new Map(guestChecks).set(
-        page.id,
-        preview.kind === 'ready' && preview.guest ? preview.guest : 'unconfirmed',
-      );
+      const status = preview.kind === 'ready' && preview.guest ? preview.guest : 'unconfirmed';
+      const locators = preview.kind === 'ready' && preview.guestLocators ? new Set(preview.guestLocators) : undefined;
+      paths = new Map(paths).set(path, { status, locators });
+      guideChecks = { paths, remaining: work.length - paths.size };
+      if (page.route === path) guestChecks = new Map(guestChecks).set(page.id, status);
     }
-    this.update({ guestChecks, checkingGuide: undefined, busy: false });
+    this.update({ guestChecks, guideChecks, checkingGuide: undefined, busy: false });
   }
   async moreCollections() {
     if (!this.current()) return;
