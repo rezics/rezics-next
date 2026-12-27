@@ -12,6 +12,7 @@ import { MemoHelp, MemoLabels, MemoOrganizationEditor, organize, pendingTag } fr
 import { day, journalDay } from './memo-days';
 import { firstMemos, type MemoPlace, type memoReturn } from './memo-return';
 import { DocumentBody } from '../document-body';
+import { MemoTagBatch } from './memo-tag-batch';
 import { MemoTemplates } from './memo-templates';
 import { MemoWeekReview } from './memo-week-review';
 import { MemoComposer } from './memo-composer';
@@ -500,6 +501,22 @@ export function MemoWorkspace({
                 focusEditor();
                 return true;
               }}
+            />
+          )}
+          {!capture && listAvailable && operations.can('read') && operations.can('revise') && (
+            <MemoTagBatch
+              locale={locale}
+              operations={operations}
+              disabled={blocked}
+              openId={head?.memoId}
+              initial={() => place.active}
+              refresh={() => setRefresh((n) => n + 1)}
+              find={(tag) => {
+                place.active = firstMemos({ tag });
+                setTimeline((n) => n + 1);
+                showState('active');
+              }}
+              results={() => timelineRef.current?.querySelector('h2') ?? false}
             />
           )}
           <MemoPortability
