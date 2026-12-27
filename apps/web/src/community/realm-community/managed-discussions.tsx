@@ -13,7 +13,13 @@ import { threadLocation } from '../../threads/thread-href';
 import type { CommunityVisitApplication } from '../contract/visit';
 import type { RealmHome } from '../realm-page-model';
 import { ClassificationFilter, optionPath } from './classification-filter';
-import { classificationLabels, fullLabel, type ClassificationLabel } from './classification-labels';
+import {
+  classificationLabels,
+  chooseInField,
+  withChoices,
+  fullLabel,
+  type ClassificationLabel,
+} from './classification-labels';
 import { useClassificationVisit } from './classification-visit';
 import { useDiscoveryNavigation } from './discovery-navigation';
 import { CopyRealmLink } from './discovery-reference';
@@ -82,13 +88,7 @@ function Conditions({
     const option = labels.get(key);
     if (!option) continue;
     const keep = selected.filter((id) => id !== key);
-    const next: ManagedFilters = { ...query };
-    delete next.cursor;
-    if (keep.length) next.filters = keep.join(',');
-    else delete next.filters;
-    if (keep.length < 2) delete next.match;
-    if (!keep.some((id) => page.fields.some((field) => field.options.some((option) => option.parentId === id))))
-      delete next.descendants;
+    const next = withChoices(query, keep, labels);
     const unique = !Array.from(labels.values()).some((other) => other.id !== key && other.value === option.value);
     list.push({
       key,
@@ -147,6 +147,9 @@ function Directory({
       aria-label={m.rcm_browse()}
       className="min-w-0 space-y-3 border-t border-border pt-4 @3xl/discovery:border-none @3xl/discovery:pt-1"
     >
+      {choiceIds(query.filters).length >= 32 ? (
+        <p className="text-sm text-muted-foreground">{m.rcm_filter_limit()}</p>
+      ) : null}
       {page.fields.map((field) => {
         const options = field.options.flatMap((item) => labels.get(item.id) ?? []);
         if (!options.length) return null;
@@ -157,7 +160,14 @@ function Directory({
             </h3>
             <ul className="mt-0.5">
               {options.map((item) => {
-                const href = managedHref(path, { filters: item.id, ...(query.sort ? { sort: query.sort } : {}) });
+                const next = chooseInField(query, item, labels);
+                if (!next)
+                  return (
+                    <li key={item.id} className="py-2 text-sm text-muted-foreground">
+                      {optionPath(item)}
+                    </li>
+                  );
+                const href = managedHref(path, next);
                 return (
                   <li key={item.id}>
                     <a

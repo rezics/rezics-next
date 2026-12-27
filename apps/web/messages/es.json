@@ -12783,6 +12783,7 @@
   "rcm_close": "Cerrar",
   "rcm_filter_detail": "Combina opciones o busca conversaciones sobre un tema concreto.",
   "rcm_unaccepted": "Sin respuesta aceptada visible",
+  "rcm_filter_limit": "Has elegido 32 opciones. Quita una para añadir otra.",
   "realm_address_missing": "Si confías en quien te envió el enlace, pídele en privado que lo confirme. Varios Realms pueden tener el mismo nombre.",
   "realm_appearance_add_on_save": "Se añadirá al guardar",
   "realm_appearance_banner": "Banner",

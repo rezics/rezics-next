@@ -12783,6 +12783,7 @@
   "rcm_close": "關閉",
   "rcm_filter_detail": "組合分類條件，或尋找討論特定對象的貼文。",
   "rcm_unaccepted": "沒有可見的已採納答案",
+  "rcm_filter_limit": "已選 32 項。請先移除一項再新增。",
   "realm_address_missing": "如果你信任傳送連結的人，請私下向對方確認連結。不同社群可能同名。",
   "realm_appearance_add_on_save": "儲存後新增",
   "realm_appearance_banner": "橫幅",

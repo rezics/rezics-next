@@ -1,5 +1,6 @@
 import type { DiscussionClassificationsPage, PublicDiscussionClassificationsPage } from '@rezics/client';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { choiceIds, type ManagedFilters } from './managed-address';
 import { discussionPaths } from './discussion-choices';
 
 export type ManagedPage = DiscussionClassificationsPage | PublicDiscussionClassificationsPage;
@@ -33,6 +34,36 @@ export function classificationLabels(page: ManagedPage) {
     }
   }
   return labels;
+}
+
+/** Removing a chip and choosing a sibling both start a fresh window in this selection. */
+export function withChoices(query: ManagedFilters, ids: string[], labels: Map<string, ClassificationLabel>) {
+  const next = { ...query };
+  delete next.cursor;
+  if (ids.length) next.filters = ids.join(',');
+  else delete next.filters;
+  if (ids.length < 2) delete next.match;
+  if (!ids.some((id) => labels.get(id)?.field.options.some((child) => child.parentId === id && labels.has(child.id))))
+    delete next.descendants;
+  return next;
+}
+
+/** A directory shortcut replaces just its own field, preserving the linked opening and other conditions. */
+export function chooseInField(
+  query: ManagedFilters,
+  option: ClassificationLabel,
+  labels: Map<string, ClassificationLabel>,
+) {
+  const original = choiceIds(query.filters);
+  const keys = original.filter((id) => labels.get(id)?.field.id !== option.field.id);
+  if (keys.length >= 32) return undefined;
+  // Keep a current link byte-stable, even if another field was selected after this one.
+  const ids = original.includes(option.id)
+    ? original.filter((id) => id === option.id || labels.get(id)?.field.id !== option.field.id)
+    : [...keys, option.id];
+  const next = withChoices(query, ids, labels);
+  if (next.emptyFieldId === option.field.id) delete next.emptyFieldId;
+  return next;
 }
 
 export function fullLabel(label: ClassificationLabel) {

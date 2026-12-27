@@ -166,6 +166,7 @@ function FilterDraft({ page, labels, query, path, coverSrc }: FilterProps) {
           </fieldset>
         );
       })}
+      {selected.length >= 32 ? <p className="text-sm text-muted-foreground">{m.rcm_filter_limit()}</p> : null}
       {hasChildren ? (
         <Toggle checked={descendants} change={include}>
           {m.rcm_descendants()}

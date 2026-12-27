@@ -68,6 +68,35 @@ export const Directory: Story = {};
 const publicDirectory = { admitted: ['realm_discussion_directory'] };
 const combined = { filters: comparingEditions + ',' + featured, subjectId: linkedModel.id };
 export const Guest: Story = { parameters: publicDirectory, render: render(combined, 'current', null) };
+export const RefineModel: Story = {
+  tags: ['interaction', '!dev'],
+  parameters: publicDirectory,
+  render: render({ subjectId: linkedModel.id }, 'current', null),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const directory = () => view.findByRole('navigation', { name: m.rcm_browse() });
+    await expect(await view.findByRole('link', { name: first.title! })).toBeVisible();
+    const status = within(await directory()).getByRole('link', { name: /Featured/ });
+    await expect(status.getAttribute('href')).toContain('subject=' + linkedModel.id);
+    await userEvent.click(status);
+    const result = await view.findByRole('link', { name: comparison.title! });
+    await expect(result).toBeVisible();
+    await expect(view.queryByRole('link', { name: interfaceRealmDiscussionThreads[1]!.title! })).toBeNull();
+    const section = within(await directory()).getByRole('link', { name: /Comparing editions/ });
+    const query = new URL(section.getAttribute('href')!, 'https://rezics.invalid').searchParams;
+    await expect(query.get('subject')).toBe(linkedModel.id);
+    await expect(query.get('filters')?.split(',')).toEqual([featured, comparingEditions]);
+    await userEvent.click(section);
+    await expect(await view.findByRole('link', { name: comparison.title! })).toBeVisible();
+    const other = within(await directory()).getByRole('link', { name: /Book club/ });
+    const move = new URL(other.getAttribute('href')!, 'https://rezics.invalid').searchParams;
+    await expect(move.get('subject')).toBe(linkedModel.id);
+    await expect(move.get('filters')?.split(',')).toHaveLength(2);
+    await expect(move.get('filters')).toContain(featured);
+    await expect(move.get('filters')).not.toContain(comparingEditions);
+  },
+};
 export const GuestClosed: Story = { parameters: { admitted: [] }, render: render(combined, 'current', null) };
 export const PublicForMember: Story = {
   parameters: publicDirectory,

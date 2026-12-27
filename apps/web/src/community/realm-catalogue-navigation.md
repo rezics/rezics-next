@@ -156,7 +156,9 @@ See [selection semantics](../../../../services/kernel/src/content/realm-discussi
 
 The [list](realm-community/managed-discussions.tsx) shows the current filters above the
 results, with a field directory beside them on wide screens and below them on narrow screens.
-An option is a direct link. A dialog change stays local until applied. Changing criteria or
+Choosing a directory option replaces the selection in its own field, including a request
+for no value there. It keeps the opening Subject and other conditions. Use the dialog to
+combine multiple options in one field. A dialog change stays local until applied. Changing criteria or
 order starts on the first page. Keep the private cursor only on an admitted return to the
 same scope. A shared address or sign-in destination carries the selection without a position.
 An invalid address cannot broaden to all discussions. When coverage is incomplete, offer a

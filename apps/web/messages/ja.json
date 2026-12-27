@@ -12783,6 +12783,7 @@
   "rcm_close": "閉じる",
   "rcm_filter_detail": "複数の分類を組み合わせたり、特定の対象についての議論を探したりできます。",
   "rcm_unaccepted": "採用済みの回答が表示されていない",
+  "rcm_filter_limit": "32 件選択しています。追加するには選択を 1 件解除してください。",
   "realm_address_missing": "信頼できる相手から届いたリンクなら、個別に連絡してリンクを確認してください。同じ名前のレルムが複数ある場合があります。",
   "realm_appearance_add_on_save": "保存すると追加されます",
   "realm_appearance_banner": "バナー",
