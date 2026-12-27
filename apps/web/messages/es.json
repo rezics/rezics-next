@@ -13902,6 +13902,7 @@
   "rfm_kind": "Tipo de opción",
   "rfm_leave": "¿Salir de la clasificación de conversaciones?",
   "rfm_limit": "Hasta {maximum} de {total}",
+  "rfm_lower_limit": "Al reducir el límite se conservan las opciones elegidas. El próximo cambio de clasificación deberá respetar el nuevo límite. Solo los administradores pueden quitar opciones protegidas.",
   "rfm_local": "Etiqueta local",
   "rfm_managers": "Solo la administración",
   "rfm_maximum": "Máximo de opciones",

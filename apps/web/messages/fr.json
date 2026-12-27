@@ -13902,6 +13902,7 @@
   "rfm_kind": "Type d’option",
   "rfm_leave": "Quitter le classement des discussions ?",
   "rfm_limit": "Jusqu’à {maximum} sur {total}",
+  "rfm_lower_limit": "Réduire la limite conserve les choix actuels. La prochaine modification du classement devra respecter la nouvelle limite. Seuls les gestionnaires peuvent retirer les choix protégés.",
   "rfm_local": "Libellé local",
   "rfm_managers": "Gestionnaires uniquement",
   "rfm_maximum": "Maximum de choix",

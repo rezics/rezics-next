@@ -13902,6 +13902,7 @@
   "rfm_kind": "选项类型",
   "rfm_leave": "离开讨论分类设置？",
   "rfm_limit": "{total} 项中最多选 {maximum} 项",
+  "rfm_lower_limit": "降低上限后，原有选择会保留。下次更改分类时须符合新上限。只有管理员可以取消受保护的选项。",
   "rfm_local": "本地标签",
   "rfm_managers": "仅限管理员",
   "rfm_maximum": "最多可选",

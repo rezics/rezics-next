@@ -13902,6 +13902,7 @@
   "rfm_kind": "選項類型",
   "rfm_leave": "離開討論分類設定？",
   "rfm_limit": "{total} 項中最多選 {maximum} 項",
+  "rfm_lower_limit": "調降上限後，原有選擇會保留。下次變更分類時須符合新上限。只有管理員可以取消受保護的選項。",
   "rfm_local": "本地標籤",
   "rfm_managers": "僅限管理員",
   "rfm_maximum": "最多可選",
