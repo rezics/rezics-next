@@ -10,6 +10,7 @@ import { loadCatalogueTerms, readCatalogueTermsAuthority, saveCatalogueTerms } f
 import { readCreateDefinitions } from './create-subject-actions';
 import { editorRequest } from './editor-request';
 import { NamesTermsReturn } from './work-names/navigation';
+import type { FileDescriptionEntry } from './subject-terms-link';
 import { m } from '../../paraglide/messages.js';
 
 export const SubjectTermsSession = candidateSession(function SubjectTermsSession({
@@ -18,6 +19,7 @@ export const SubjectTermsSession = candidateSession(function SubjectTermsSession
   returnToChanges,
   signInSearch,
   returnLanguage,
+  fileDescription,
   via,
 }: {
   id: string;
@@ -25,6 +27,7 @@ export const SubjectTermsSession = candidateSession(function SubjectTermsSession
   returnToChanges?: boolean;
   signInSearch?: string;
   returnLanguage?: string | undefined;
+  fileDescription?: FileDescriptionEntry | undefined;
   via?: string | undefined;
 }) {
   const work = useCatalogueLifetime(JSON.stringify([id, locale, signInSearch, returnToChanges, via]));
@@ -74,6 +77,7 @@ export const SubjectTermsSession = candidateSession(function SubjectTermsSession
       <SubjectTermsPage
         signInSearch={signInSearch}
         returnLanguage={returnLanguage}
+        fileDescription={fileDescription}
         id={id}
         locale={locale}
         session={state}
