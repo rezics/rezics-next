@@ -127,7 +127,7 @@ export function KnowledgeNavigationEntry({
   address,
   locale,
   binding,
-  access,
+  access: admission,
   operations,
   returning,
   retryAccess,
@@ -146,11 +146,22 @@ export function KnowledgeNavigationEntry({
   selectedDocumentId?: string | undefined;
 }) {
   const options = { locale: locale as never };
-  const owner = JSON.stringify([address, locale, binding, access, sourceId(operations)]);
+  const owner = JSON.stringify([address, locale, binding, admission, sourceId(operations)]);
+  const [closed, setClosed] = useState<{ owner: string; access: 'denied' | 'signed-out' }>();
+  if (closed && closed.owner !== owner) setClosed(undefined);
+  const access = closed?.owner === owner ? closed.access : admission;
+  const conceal = useCallback(
+    (access: 'denied' | 'signed-out') => {
+      returning?.clear();
+      setClosed({ owner, access });
+    },
+    [owner, returning],
+  );
   const content =
     access === 'available' ? (
       <KnowledgeNavigationOwner
         key={owner}
+        conceal={conceal}
         address={address}
         locale={locale}
         binding={binding}
@@ -198,7 +209,7 @@ export function KnowledgeNavigationEntry({
       locale={locale}
       outline={address.kind === 'outline'}
       notebookId={access === 'available' && address.kind === 'outline' ? address.notebookId : undefined}
-      {...(access === 'available' ? presentation : { primaryAction: presentation.primaryAction })}
+      {...(access === 'available' ? presentation : { primaryAction: closed ? undefined : presentation.primaryAction })}
     >
       {content}
     </NavigationFrame>
@@ -206,6 +217,7 @@ export function KnowledgeNavigationEntry({
 }
 
 function KnowledgeNavigationOwner({
+  conceal,
   address,
   locale,
   binding,
@@ -214,6 +226,7 @@ function KnowledgeNavigationOwner({
   selectedDocumentId,
   embedded,
 }: {
+  conceal: (access: 'denied' | 'signed-out') => void;
   selectedDocumentId?: string | undefined;
   embedded?: boolean | undefined;
   address: KnowledgeNavigationAddress;
@@ -260,6 +273,7 @@ function KnowledgeNavigationOwner({
     if (search !== undefined && operations.findTitles) {
       return (
         <NotebookTitleSearch
+          conceal={conceal}
           notebookId={address.notebookId}
           initial={search}
           locale={locale}

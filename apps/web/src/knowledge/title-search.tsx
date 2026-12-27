@@ -26,6 +26,7 @@ export function NotebookTitleSearch({
   restored,
   initial,
   close,
+  conceal,
 }: {
   notebookId: string;
   locale: string;
@@ -35,6 +36,7 @@ export function NotebookTitleSearch({
   restored: KnowledgeNavigationRestoration | undefined;
   initial: string;
   close: () => void;
+  conceal: (access: 'denied' | 'signed-out') => void;
 }) {
   const options = { locale: locale as never };
   const label = m.knowledge_find_open({}, options);
@@ -53,12 +55,8 @@ export function NotebookTitleSearch({
   const active = () => operations.current?.() ?? true;
   useLayoutEffect(() => {
     if (!returningToPage.current) field.current?.focus();
-    return operations.subscribeRetirement?.(() => {
-      setDraft('');
-      setPosition(undefined);
-      setResult({ state: 'retired' });
-    });
-  }, [operations]);
+    return operations.subscribeRetirement?.(() => conceal('denied'));
+  }, [operations, conceal]);
   useLayoutEffect(() => {
     if (!position || !operations.findTitles || !active()) return;
     let live = true;
@@ -74,17 +72,21 @@ export function NotebookTitleSearch({
       )
         read = { state: 'changed' };
       if (read.state === 'denied' || read.state === 'retired' || read.state === 'signed-out') {
-        setDraft('');
-        setPosition(undefined);
+        restored?.orientation?.cancel();
+        conceal(read.state === 'signed-out' ? 'signed-out' : 'denied');
+        return;
       }
       setResult(read);
     };
     const { titlePrefix, cursor } = position;
-    void operations.findTitles({ titlePrefix, cursor }).then(accept, () => accept({ state: 'unavailable' }));
+    const find = operations.findTitles;
+    queueMicrotask(() => {
+      if (live && active()) void find({ titlePrefix, cursor }).then(accept, () => accept({ state: 'unavailable' }));
+    });
     return () => {
       live = false;
     };
-  }, [operations, position]);
+  }, [operations, position, conceal, restored]);
   useLayoutEffect(() => {
     if (!result || !returningToPage.current) return;
     returningToPage.current = false;
@@ -100,49 +102,69 @@ export function NotebookTitleSearch({
     setResult(undefined);
     setPosition(next);
   };
-  const denied = result?.state === 'retired' || result?.state === 'signed-out' || result?.state === 'denied';
   const page = result?.state === 'ready' ? result : null;
   const peers = page?.rows.map((row) => row.documentId);
+  const longPage = !!page && page.rows.length > 6;
+  const pager = (footer: boolean) =>
+    position &&
+    page && (
+      <VisitedPageNavigation
+        footer={footer}
+        current={position.cursor ?? undefined}
+        offered={page.next}
+        trail={position.trail}
+        section={label}
+        locale={locale}
+        onSelect={(cursor, move) => {
+          change({
+            titlePrefix: position.titlePrefix,
+            cursor: cursor ?? null,
+            revision: page.revision,
+            trail: advanceTrail(position.trail, position.cursor ?? undefined, cursor, move),
+          });
+          boundary.current?.focus({ preventScroll: true });
+          field.current?.scrollIntoView({ block: 'center' });
+        }}
+      />
+    );
   return (
     <section className="min-w-0 space-y-4" aria-label={label}>
       <Button type="button" variant="outline" className={knowledgeControl} onClick={close}>
         <ArrowLeft aria-hidden />
         {m.knowledge_navigation_outline({}, options)}
       </Button>
-      {!denied && (
-        <form
-          role="search"
-          aria-label={label}
-          className="space-y-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (draft.trim() && !pending) change(first(draft.trim()));
-          }}
-        >
-          <label htmlFor={fieldId} className="block font-medium">
-            {m.knowledge_find_prefix({}, options)}
-          </label>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Input
-              id={fieldId}
-              ref={field}
-              type="search"
-              autoComplete="off"
-              maxLength={512}
-              className="ui-control min-w-0 flex-1 basis-40"
-              value={draft}
-              onChange={(event) => {
-                setDraft(event.currentTarget.value);
-                change(undefined);
-              }}
-            />
-            <Button type="submit" disabled={!draft.trim() || pending} className={knowledgeControl}>
-              <Search aria-hidden />
-              {m.search_submit({}, options)}
-            </Button>
-          </div>
-        </form>
-      )}
+      <form
+        role="search"
+        aria-label={label}
+        className="space-y-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (draft.trim() && !pending) change(first(draft.trim()));
+        }}
+      >
+        <label htmlFor={fieldId} className="block font-medium">
+          {m.knowledge_find_prefix({}, options)}
+        </label>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Input
+            id={fieldId}
+            ref={field}
+            type="search"
+            autoComplete="off"
+            maxLength={512}
+            className="ui-control min-w-0 flex-1 basis-40"
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.currentTarget.value);
+              change(undefined);
+            }}
+          />
+          <Button type="submit" disabled={!draft.trim() || pending} className={knowledgeControl}>
+            <Search aria-hidden />
+            {m.search_submit({}, options)}
+          </Button>
+        </div>
+      </form>
       <div
         ref={boundary}
         aria-busy={pending}
@@ -150,13 +172,6 @@ export function NotebookTitleSearch({
         className="min-w-0 space-y-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {pending && <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>}
-        {denied && (
-          <p role="alert">
-            {result.state === 'signed-out'
-              ? m.knowledge_navigation_signed_out({}, options)
-              : m.knowledge_navigation_denied({}, options)}
-          </p>
-        )}
         {position && (result?.state === 'unavailable' || result?.state === 'changed') && (
           <>
             <p role="alert">
@@ -180,13 +195,15 @@ export function NotebookTitleSearch({
         )}
         {position && page && (
           <>
-            <p role="status" className="text-sm text-muted-foreground">
-              {page.next
-                ? m.knowledge_find_more({}, options)
-                : !position.cursor && !page.rows.length
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <p role="status" className="text-sm text-muted-foreground">
+                {!position.cursor && !page.next && !page.rows.length
                   ? m.knowledge_find_none({}, options)
-                  : m.knowledge_find_end({}, options)}
-            </p>
+                  : m.library_subject_page_rows({ count: page.rows.length }, options)}
+                {page.next && <> {m.knowledge_find_more({}, options)}</>}
+              </p>
+              {longPage && pager(false)}
+            </div>
             <ul className="min-w-0 divide-y divide-border border-y border-border empty:hidden">
               {page.rows.map((row) => {
                 const chosen = row.documentId === restored?.documentId;
@@ -225,7 +242,10 @@ export function NotebookTitleSearch({
                           ? row.ancestors.map((title, index) => (
                               <span key={index}>
                                 {index > 0 && (
-                                  <ChevronRight aria-hidden className="mx-1 inline size-3 rtl:rotate-180" />
+                                  <>
+                                    <span className="sr-only"> / </span>
+                                    <ChevronRight aria-hidden className="mx-1 inline size-3 rtl:rotate-180" />
+                                  </>
                                 )}
                                 <bdi>{title}</bdi>
                               </span>
@@ -245,23 +265,12 @@ export function NotebookTitleSearch({
                 );
               })}
             </ul>
-            <VisitedPageNavigation
-              current={position.cursor ?? undefined}
-              offered={page.next}
-              trail={position.trail}
-              section={label}
-              locale={locale}
-              onSelect={(cursor, move) => {
-                change({
-                  titlePrefix: position.titlePrefix,
-                  cursor: cursor ?? null,
-                  revision: page.revision,
-                  trail: advanceTrail(position.trail, position.cursor ?? undefined, cursor, move),
-                });
-                boundary.current?.focus({ preventScroll: true });
-                field.current?.scrollIntoView({ block: 'center' });
-              }}
-            />
+            {!page.next && (page.rows.length > 0 || position.cursor) && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.knowledge_find_end({}, options)}
+              </p>
+            )}
+            {pager(longPage)}
           </>
         )}
       </div>
