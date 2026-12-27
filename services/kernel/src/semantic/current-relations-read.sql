@@ -94,10 +94,11 @@ WHERE redirect.target IS NULL AND COALESCE(live.body->>'rank','normal')<>'deprec
    SELECT 1 FROM semantic.record_lifecycle WHERE route=wanted.route AND subject_id=wanted.id AND candidate_id=wanted.candidate
      AND state IN ('deleted','purging','purged') AND route>=wanted.home*16 AND route<(wanted.home+1)*16
    UNION ALL
+   -- A sourced proposal can be retracted without ever having a consent row.
+   SELECT 1 FROM semantic.retraction WHERE route=wanted.route AND subject_id=wanted.id AND candidate_id=wanted.candidate
+     AND wanted.route>=wanted.home*16 AND wanted.route<(wanted.home+1)*16
+   UNION ALL
    SELECT 1 FROM semantic.statement_disclosure d WHERE route=wanted.route AND subject_id=wanted.id AND candidate_id=wanted.candidate
      AND route>=wanted.home*16 AND route<(wanted.home+1)*16
-     AND (NOT d.disclosed AND NOT (input.moderator OR d.account_id=input.account) OR EXISTS (
-       SELECT 1 FROM semantic.retraction WHERE route=wanted.route AND subject_id=wanted.id AND candidate_id=wanted.candidate
-         AND route>=wanted.home*16 AND route<(wanted.home+1)*16
-     ))
+     AND NOT d.disclosed AND NOT (input.moderator OR d.account_id=input.account)
  );

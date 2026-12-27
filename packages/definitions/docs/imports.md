@@ -85,7 +85,9 @@ retraction revision, removes the source-candidate identity, and returns 200 `{ r
 A retract in `summary` or `cover` uses those same 404 and 409 answers. It carries
 no rights, calls no content hook, and leaves the document and the media claim
 with content. A later proposal may then create a new candidate. Proposals and
-retractions leave Context adoptions unchanged.
+retractions leave Context adoptions unchanged. A retracted relation stops contributing to current
+matches even when a Context still selects it. Another selected assertion for the same target can
+still supply the match.
 
 Revision listings show the source envelope or null for individual writes.
 Candidate listings expose the proposing `source`, latest `retracted` revision
