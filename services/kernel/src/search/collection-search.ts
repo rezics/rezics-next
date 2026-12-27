@@ -198,7 +198,11 @@ type Advanced = { kind: 'advanced'; episode: string; digest: string };
 export async function readCollectionSearch(options: Options): Promise<PublicSearchPage> {
   let previous: Advanced | undefined;
   let reserve = 100;
+  const visit = options.reader.collectionVisit;
   for (let i = 0; i < 4; i++) {
+    visit?.signal?.throwIfAborted();
+    // A committed frontier lets us yield this permit to a waiting request.
+    if (previous && visit?.hasSpareCapacity?.() === false) break;
     const start = Date.now();
     const result = await collectionStep(options, previous);
     if (!('kind' in result)) return result;
@@ -532,9 +536,11 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
   async function authorize(requireLive: () => void) {
     if (attempt.visitor) {
       if (!visit) unavailable();
+      visit.signal?.throwIfAborted();
       requireLive();
       work.native(await attempt.visitor.source.close(work.remaining()).catch(settleFailure));
       await visit.authorize(requireLive);
+      visit.signal?.throwIfAborted();
       requireLive();
     } else {
       if (!route) unavailable();

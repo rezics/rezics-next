@@ -129,6 +129,8 @@ export type PublicSearchReadContext = Readonly<{
   /** Isolate an interruptible shared visit without conferring owner or reader authority. */
   collectionVisit?: Readonly<{
     nonce: string;
+    signal?: AbortSignal;
+    hasSpareCapacity?(): boolean;
     authorize(requireLive: () => void): Promise<void>;
   }>;
   /** Request-only execution and current route checks for an authenticated owner's derived work. */

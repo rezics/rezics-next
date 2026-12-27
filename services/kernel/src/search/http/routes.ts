@@ -1041,6 +1041,8 @@ export function searchRoutes<App>(
               await admitCatalogue(permit);
               checkReaderLifetime?.();
             }
+            const hasSpareCapacity = () =>
+              !job.signal?.aborted && admission.waiting === 0 && admission.running.normal < admission.normalConcurrency;
             const completed = await executeCatalogueSearch({
               search,
               body: nativeBody,
@@ -1048,18 +1050,16 @@ export function searchRoutes<App>(
               actor,
               active,
               authorize: (resource) => authorize(resource, permit),
-              ...(publicBook && bookTopicPreview && !composed
-                ? {
-                    topicSample: () =>
-                      !job.signal?.aborted &&
-                      admission.waiting === 0 &&
-                      admission.running.normal < admission.normalConcurrency,
-                  }
-                : {}),
+              ...(publicBook && bookTopicPreview && !composed ? { topicSample: hasSpareCapacity } : {}),
               context: {
                 emptyRecovery: !collection && body.geo === undefined,
                 ...(visit !== null && {
-                  collectionVisit: { nonce: visit, authorize: authorizeCollection },
+                  collectionVisit: {
+                    nonce: visit,
+                    ...(job.signal && { signal: job.signal }),
+                    hasSpareCapacity,
+                    authorize: authorizeCollection,
+                  },
                 }),
                 ...(collection && actor.kind === 'account' && collectionWorkClient
                   ? {
