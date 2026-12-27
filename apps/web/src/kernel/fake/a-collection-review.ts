@@ -22,6 +22,7 @@ import profileJson from '@rezics/composition/profiles/platform.json';
 import type { KernelRecording } from '../fake';
 import { surveyPublication } from './collection-presentation-windows';
 import { collectionBookDestination } from './collection-stories';
+import { interfaceCursors, interfaceInventory, interfaceRealmId } from './realm-home-interface';
 import { storyFollowPoint } from './follow-point';
 import type { FakeRoute } from '../fake-modules';
 import type { DiscoveryHit, DiscoveryPage } from '../../search/discovery';
@@ -73,7 +74,17 @@ const archive = ['Winter reading', 'New voices', 'Summer crossings', 'After the 
 type ReviewCollection = keyof typeof collectionReviewIds | number;
 const collectionId = (kind: ReviewCollection) =>
   typeof kind === 'number' ? reviewId(800 + kind) : collectionReviewIds[kind];
-export type CollectionSearchOutcome = 'ready' | 'interrupted' | 'denied';
+export type CollectionSearchOutcome =
+  | 'ready'
+  | 'interrupted'
+  | 'denied'
+  | 'restart'
+  | 'standalone'
+  | 'long'
+  | 'windowed'
+  | 'revoked'
+  | 'unsupported';
+export type PrivateCollectionReads = { authenticated: boolean; input: SearchInput }[];
 export type BookListScenario =
   | 'ready'
   | 'empty'
@@ -82,7 +93,13 @@ export type BookListScenario =
   | 'large'
   | { editions: readonly ReviewItem[] }
   | { catalogue: readonly ReviewItem[] }
-  | { collection: 'books'; accountId: string; query: string; outcome: CollectionSearchOutcome };
+  | {
+      collection: 'books';
+      accountId: string;
+      query: string;
+      outcome: CollectionSearchOutcome;
+      privateReads?: PrivateCollectionReads | undefined;
+    };
 let activeBookList: BookListScenario | undefined;
 let directory: 'sample' | 'many' | undefined;
 const failures = new Set<string>();
@@ -104,7 +121,9 @@ function canReadCollection(request: Request, input: SearchInput) {
     search.outcome !== 'denied' &&
     request.headers.has('authorization') &&
     storyAccountId() === search.accountId &&
-    id === collectionReviewIds[search.collection]
+    (search.outcome === 'standalone'
+      ? !id && input.population?.realm === interfaceRealmId
+      : id === collectionReviewIds[search.collection])
   );
 }
 
@@ -357,8 +376,25 @@ const collectionAnswer: NonNullable<FakeRoute['story']> = ({ request, match }) =
   const locale = localeOf(request);
   if (kind === 'owner' && editor?.metadata.visibility === 'private' && !request.headers.has('authorization'))
     return { status: 404, code: 'not_found' };
+  const search = collectionSearch();
+  const privateOwner = search?.privateReads && search.collection === kind ? search.accountId : undefined;
+  if (privateOwner && (!request.headers.has('authorization') || storyAccountId() !== privateOwner))
+    return { status: 404, code: 'not_found' };
   const all = collectionRows(kind, locale);
-  if (!match?.[2]) return { status: 200, collection: reviewCollection(kind, all) };
+  if (!match?.[2]) {
+    const collection = reviewCollection(kind, all);
+    if (privateOwner)
+      return {
+        status: 200,
+        collection: {
+          ...collection,
+          visibility: 'private',
+          curatorAccountId: privateOwner,
+          curator: { ...collection.curator, id: privateOwner },
+        },
+      };
+    return { status: 200, collection };
+  }
   const cursor = url.searchParams.get('cursor');
   if (cursor !== null && ![collectionReviewCursor, collectionReviewLastCursor].includes(cursor))
     return { status: 409, code: 'stale_cursor' };
@@ -404,6 +440,7 @@ type SearchInput = {
   emptyRecovery?: boolean;
   filter?: DiscoveryFilterDocument;
   sort?: string;
+  population?: { realm: string };
   cursor?: string;
   limit?: number;
   scope?: { kind: string; id: string };
@@ -432,15 +469,20 @@ function* searchEntries(input: SearchInput, { offset = 0, facetsOnly = false } =
         ),
       ));
   const scoped = collectionSearch();
-  const catalogue = scoped
-    ? collectionRows(scoped.collection, 'en').map((member) => reviewItemMap.get(member.subjectId!)!)
-    : editor
-      ? [...reviewItemMap.values()]
-      : (selectedCatalogue() ?? [
-          ...(activeBookList === 'ready' ? classicCatalogueBooks : reviewBooks),
-          ...reviewLiterary,
-          ...(typeof activeBookList === 'object' && 'editions' in activeBookList ? activeBookList.editions : []),
-        ]);
+  const catalogue =
+    scoped?.outcome === 'long'
+      ? Array.from({ length: reviewArchiveSize }, (_, index) => reviewArchiveBook(index))
+          .filter((item) => item.labels.en!.startsWith('The '))
+          .slice(0, 42)
+      : scoped && scoped.outcome !== 'standalone'
+        ? collectionRows(scoped.collection, 'en').map((member) => reviewItemMap.get(member.subjectId!)!)
+        : editor
+          ? [...reviewItemMap.values()]
+          : (selectedCatalogue() ?? [
+              ...(activeBookList === 'ready' ? classicCatalogueBooks : reviewBooks),
+              ...reviewLiterary,
+              ...(typeof activeBookList === 'object' && 'editions' in activeBookList ? activeBookList.editions : []),
+            ]);
   const entries = catalogue.filter(accepts);
   const ranked = input.sort === 'rating' && activeBookList !== 'ready' && !selectedCatalogue();
   // IDs ascend from the ordinary titles through archive ID 1000 and up. Its suffix starts at
@@ -649,23 +691,66 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       return directoryAnswer(input);
   }
   if (!activeBookList) return;
+  const scoped = collectionSearch();
+  if (scoped?.privateReads) {
+    const authenticated = request.headers.has('authorization');
+    scoped.privateReads.push({ authenticated, input });
+    if (!authenticated || storyAccountId() !== scoped.accountId) return { status: 404, code: 'not_found' };
+  }
   if (!canReadCollection(request, input)) return { status: 403, code: 'forbidden' };
   if (input.prepareShare) return exampleSearchLink(input);
-  const scoped = collectionSearch();
   if (scoped) {
-    // A single constructed response for the Web visit. Native Discovery does not admit this combination.
+    // Strict simulated catalogue transport. No mixed page or fallback if the principal, scope or order drift.
+    if (scoped.outcome === 'revoked') return { status: 401, code: 'invalid_credentials' };
+    if (scoped.outcome === 'unsupported') return { status: 422, code: 'unsupported_query' };
+    const ranked = input.population?.realm === interfaceRealmId;
     if (
-      !discovery ||
-      input.text !== scoped.query ||
-      input.sort !== 'rating' ||
+      input.representation !== undefined ||
+      input.kindPage ||
+      'kindCountLeaf' in input ||
+      'facetPreview' in input ||
       'ratingPopulation' in input ||
-      !input.filter ||
-      !('and' in input.filter) ||
-      input.filter.and.length !== 1 ||
-      input.cursor
+      'emptyRecoveryActions' in input ||
+      (input.population && (!ranked || input.sort !== 'rating')) ||
+      (input.sort !== undefined && input.sort !== 'rating') ||
+      (input.text !== undefined && input.text !== scoped.query) ||
+      !input.languages?.length ||
+      ![1, 3, scoped.outcome === 'standalone' ? 20 : 100].includes(input.limit ?? 0)
     )
       return { status: 422, code: 'unsupported_query' };
     if (scoped.outcome === 'interrupted') return { status: 503, code: 'dependency_unavailable' };
+    if (input.cursor && (scoped.outcome === 'restart' || input.cursor !== bookReviewCursor || !ranked))
+      return { status: 409, code: 'search_restart_required' };
+    const locale = input.languages[0]!;
+    const all = [...searchEntries(input)];
+    // Two synthetic publications in opposite order to Global. The other eligible Subjects follow by name.
+    const published = [reviewBooks[4]!, reviewBooks[0]!];
+    const tail = all.filter((row) => !published.includes(row));
+    const byName = (a: ReviewItem, b: ReviewItem) => a.labels.en!.localeCompare(b.labels.en!, 'en');
+    const ordered = ranked
+      ? [...published.filter((row) => all.includes(row)), ...tail.sort(byName)]
+      : input.sort || input.text
+        ? all
+        : all.sort(byName);
+    // Inject a short continuation only for window lifecycle stories. At 100 requested slots,
+    // today's source cap leaves no second Collection page. The ordinary visit gets the full set.
+    const split = ranked && !!input.text && scoped.outcome === 'windowed' ? 1 : input.limit!;
+    const rows = input.cursor ? ordered.slice(split, split + input.limit!) : ordered.slice(0, split);
+    return {
+      status: 200,
+      subjects: rows.map((entry) => ({
+        id: entry.id,
+        type: entry.type,
+        labels: entry.labels,
+        // In this sample the indexed description includes a byline. No creator-only search is implied.
+        descriptions: { en: [entry.description, entry.creator?.label].filter(Boolean).join(' — ') },
+        summary: reviewSummary(entry, locale),
+        facts: reviewFacts(entry),
+        figure: rating(entry),
+      })),
+      next: !input.cursor && ordered.length > split ? bookReviewCursor : null,
+      as_of: reviewDate,
+    };
   }
   const exactType = input.filter && 'type' in input.filter ? input.filter.type.in[0] : undefined;
   if (
@@ -739,7 +824,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       >,
     })),
     kinds: {
-      values: (scoped ? ['schema:Book'] : ['schema:Book', 'schema:BookSeries', 'bf:Instance']).map((id) => ({
+      values: ['schema:Book', 'schema:BookSeries', 'bf:Instance'].map((id) => ({
         id,
         labels: definitions.release.types[id as 'schema:Book'].labels,
         icon: 'book',
@@ -763,8 +848,9 @@ const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   if (!canReadCollection(request, input)) return { status: 403, code: 'forbidden' };
   const kind = scope ? collectionKinds.get(scope) : undefined;
   if (!activeBookList && kind === undefined) return;
-  const entries =
-    kind !== undefined
+  const entries = collectionSearch()
+    ? searchEntries(input)
+    : kind !== undefined
       ? collectionRows(kind, 'en')
           .map((row) => reviewItemMap.get(row.subjectId!)!)
           .filter((entry) => matches(entry, input.filter))
@@ -806,7 +892,10 @@ function reviewEntry(id: string) {
     const item = items.find((item) => item.id === id);
     if (item) return item;
   }
-  return reviewItemMap.get(id) ?? (activeBookList === 'large' ? reviewArchiveBookById(id) : undefined);
+  return (
+    reviewItemMap.get(id) ??
+    (activeBookList === 'large' || collectionSearch()?.outcome === 'long' ? reviewArchiveBookById(id) : undefined)
+  );
 }
 
 /** The same released composition and Subject envelope as production; empty sections stay explicitly empty. */
@@ -866,6 +955,15 @@ const subjectPageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) =
 };
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/me/realms',
+    story: ({ request }) => {
+      const search = collectionSearch();
+      if (!search || search.accountId !== storyAccountId() || !request.headers.has('authorization')) return;
+      return { status: 200, ...interfaceInventory(interfaceCursors.member) };
+    },
+  },
   {
     method: 'POST',
     path: '/v1/viewerActions',

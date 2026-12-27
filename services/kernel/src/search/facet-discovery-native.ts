@@ -155,7 +155,12 @@ export type FacetNativeOpening = FacetNativeStart | FacetPhase<'reserved', Facet
 
 export interface FacetNativeOperations {
   captureFacet(
-    request: Readonly<{ plan: FacetNativePlan; facetObservation?: string; groupStatements?: true }>,
+    request: Readonly<{
+      plan: FacetNativePlan;
+      facetObservation?: string;
+      groupStatements?: true;
+      allowAssetHandoff?: true;
+    }>,
     context: PublicFilterConsumerContext,
   ): Promise<FacetNativeOpening>;
   /** One atomic common page, including shared native START/FINAL, current targets and all siblings. */

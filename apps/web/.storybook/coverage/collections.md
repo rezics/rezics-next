@@ -50,6 +50,10 @@ Even a signed-in recipient can see only the currently disclosed placement and cu
 
 ## Collection detail
 
+`PrivateSessionExpires` opens the owner menu on a private list. The owner can edit and inspect
+follower counts. The owner view has no Follow button. When the session read returns signed out,
+the same address shows Page not found and the open menu closes.
+
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/collections/$id.tsx | Read the public list and inspect its cover | Guest | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor |
@@ -67,7 +71,7 @@ Even a signed-in recipient can see only the currently disclosed placement and cu
 | apps/web/src/routes/collections/$id.tsx | Follow privately from the reading region | Signed-in non-curator | apps/web/src/stories/library/collections/library-collection-patterns.stories.tsx#FollowingEnabled |
 | apps/web/src/routes/collections/$id.tsx | Keep reading while bulk status controls are unavailable | Signed-in reader | apps/web/src/stories/lists/collections/collection-comparison.stories.tsx#UnavailableActionsDisclosure |
 | apps/web/src/routes/collections/$id.tsx | Remove personal reading facts on reader change in the member region | Replacement reader | apps/web/src/stories/lists/collections/collection-viewer.stories.tsx#ReaderReplacement |
-| apps/web/src/routes/collections/$id.tsx | Lose access to a private Collection and its tools after session expiry | Signed-out former viewer | missing |
+| apps/web/src/routes/collections/$id.tsx | Lose access to a private Collection and its tools after session expiry | Signed-out former viewer | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PrivateSessionExpires |
 | apps/web/src/routes/collections/$id.tsx | Open a public list with owner actions | Curator | apps/web/src/stories/lists/collections/collection-showcase.stories.tsx#Owner |
 | apps/web/src/routes/collections/$id.tsx | Read a private list and check its visibility | Curator | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PrivateCurator |
 | apps/web/src/routes/collections/$id.tsx | Start with no members | Curator | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Empty |
@@ -84,6 +88,11 @@ Even a signed-in recipient can see only the currently disclosed placement and cu
 
 ## Filter and reopen results
 
+Open `UnsupportedFilter` to try the correction by hand. The [simulated members reader](../../src/kernel/fake/collection-filters.ts)
+returns `422 unsupported_query` for this combination of Book filters. The response does not identify a field.
+In this example, remove **author** to keep the keywords and word count on the first page of the same Collection.
+`UnsupportedFilterRecovery` makes that choice with Enter.
+
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/collections/$id.tsx | Inspect the filter panel before choosing criteria | Guest, pattern | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#Reference |
@@ -93,7 +102,7 @@ Even a signed-in recipient can see only the currently disclosed placement and cu
 | apps/web/src/routes/collections/$id.tsx | Distinguish no matches from an empty Collection | Guest, pattern | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#NoMatches |
 | apps/web/src/routes/collections/$id.tsx | Keep the selected concept while results prepare | Guest, pattern | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#Preparing |
 | apps/web/src/routes/collections/$id.tsx | Clear a failed filter while retaining the type | Guest, pattern | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#FilterSourceUnavailable |
-| apps/web/src/routes/collections/$id.tsx | Recover from an unsupported filter | Guest or member | missing |
+| apps/web/src/routes/collections/$id.tsx | Recover from an unsupported filter | Guest or member | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#UnsupportedFilterRecovery |
 | apps/web/src/routes/collections/$id.tsx | Public saved query has no results | Guest | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#Empty |
 | apps/web/src/routes/collections/$id.tsx | Wait for a public saved query | Guest | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#Preparing |
 | apps/web/src/routes/collections/$id.tsx | Public query results are unavailable | Guest | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#Unavailable |
@@ -145,13 +154,16 @@ uses a recorded title. It cannot demonstrate readback of the submitted title.
 - The [owner’s built-in Favorites address](../../src/library/collection-load.ts) redirects to `/favorites`.
   Another reader can browse disclosed public records separately.
 - [Zone sources](../../../../docs/scope.md#public-systems) require platform grants. The editor owns the
-  mounting decision. Unmounting should leave the original Collection readable under its own permissions.
+  mounting decision. In the simulated visit, one public Collection supplies every book in Field Notes.
+  After removal the Zone still opens with no results. A guest with the original Collection address can
+  still read the list under its own permissions. The Zone does not redirect to it.
 
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/my/zones/$id/edit.tsx | Choose a Reading list in Sources | Zone editor, pattern | apps/web/src/stories/zones/owner-workspace/zones-configuration.stories.tsx#Configuration |
 | apps/web/src/routes/my/zones/$id/edit.tsx | Handle unavailable source choices | Zone editor, pattern | apps/web/src/stories/zones/owner-workspace/zones-configuration.stories.tsx#SourceUnavailable |
-| apps/web/src/routes/my/zones/$id/edit.tsx | Remove a mount and reopen the independently public original | Authorized editor and guest | missing |
+| apps/web/src/routes/my/zones/$id/edit.tsx | Identify the Collection already included in a public Zone | Authorized editor | apps/web/src/stories/zones/settings/configured-sites.stories.tsx#MountedCollection |
+| apps/web/src/routes/my/zones/$id/edit.tsx | Remove a mount and reopen the independently public original | Authorized editor and guest | apps/web/src/stories/zones/settings/configured-sites.stories.tsx#RemoveCollectionMount |
 
 ## Saved Shelf, private Knowledge, Reading Insights and device authorization
 

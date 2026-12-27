@@ -149,9 +149,18 @@ function SavedSearchCriteria({ state, data, locale }: CriteriaProps) {
   return <SearchCriteria state={state} data={data} locale={locale} bookTagNames={names} />;
 }
 
-export function searchSortLabel(sort: SearchPageData['sort'], options: { locale: (typeof locales)[number] }) {
+export function searchSortLabel(
+  sort: SearchPageData['sort'],
+  options: { locale: (typeof locales)[number] },
+  state?: SearchLoaderDeps,
+) {
+  if (sort === 'rating' && state?.ratingPopulation)
+    return `${m.search_sort_rating({}, options)} · ${m.realm_resource_label({}, options)}`;
   return {
-    relevance: m.search_sort_relevance,
+    relevance:
+      !state?.query && state?.resourceScope?.kind === 'collection'
+        ? m.release_search_sort_name
+        : m.search_sort_relevance,
     rating: m.search_sort_rating,
     distance: m.search_sort_distance,
   }[sort]({}, options);
@@ -355,6 +364,13 @@ export function SearchCriteria({
           saved={saved}
         />
       )}
+      {state.sort === 'rating' && state.ratingPopulation && (
+        <p>
+          {m.search_population_label({}, options)} ·{' '}
+          <ResourceIdentifier value={state.ratingPopulation} locale={locale} />{' '}
+          {m.search_population_order_help({}, options)}
+        </p>
+      )}
       {invalidPredicate && <p>{m.search_context_predicate_unavailable({}, options)}</p>}
       {!confirmation && state.cursor && <p>{m.search_context_refresh_help({}, options)}</p>}
       <div className={confirmation ? 'flex items-start gap-2 pt-1 text-muted-foreground' : 'contents'}>
@@ -362,7 +378,7 @@ export function SearchCriteria({
           <div className="min-w-0 flex-1">
             <p>
               {state.type && <>{catalogueType(state.type)} · </>}
-              {m.search_sort_label({}, options)} · {searchSortLabel(state.sort ?? 'relevance', options)}
+              {m.search_sort_label({}, options)} · {searchSortLabel(state.sort ?? 'relevance', options, state)}
             </p>
             {preferences}
           </div>

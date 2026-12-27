@@ -29,7 +29,10 @@ child of the outer AND. The operand is `{realm:{id:UUID}}` or `{collection:{id:U
 the canonical ID. A label, pasted address or browser query cannot establish membership.
 Use the [request-only editor](resource-condition-editor.md) for confirmation. Keep the current
 choice and pause preview and submission while a chooser is open. Cancel restores it. Confirm
-changes only the chosen operand.
+changes only the chosen operand. For a single required Collection in the editor, the
+[shared Subject parser](../../../../packages/filter/README.md#subject-search-within-a-collection)
+places its ID in the scope filter and leaves the residual condition intact. Keep OR, NOT,
+duplicates and conflicting scopes editable when the Collection is not a single required operand.
 
 [Changing or removing a resource](search-scope-restart.ts) keeps the text and sibling predicates
 but drops all `f.*` fields and the hit cursor. Apply this to header GET and Filters submission.
@@ -41,8 +44,9 @@ A draft stays in the composer. A committed change runs a fresh search. Library u
 
 [Request assembly](search-request.ts) combines the authored predicates, selected facets, ranges
 and exact result kinds. Keep the same population through kind reads and [scoped facet requests](refinement/scoped-refinement.md).
-The mixed request uses `discovery-v1`, ten hits and eight kind entries. Realm catalogue and Geo
-use their own [request projection](search-application.ts).
+The mixed request uses `discovery-v1`, ten hits and eight kind entries. Realm catalogue, Geo,
+[Collection membership and standard Realm rating](rating-population.md) use the Subject
+[request projection](search-application.ts).
 
 The [public Book catalogue](../../../../services/kernel/src/search/docs/runtime.md#default-public-runtime-composition)
 accepts one positive Type predicate containing distinct Book, Book Series or Edition types.

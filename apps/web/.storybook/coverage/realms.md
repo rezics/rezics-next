@@ -144,7 +144,8 @@ outline before publication.
 ## Zone detail
 
 The Zone examples use controlled Web responses. A closed source at the root shows an error.
-A direct Subject link instead shows a missing page before any global Subject read.
+A direct Subject overview or details link shows a missing page before any global Subject read.
+A return to the Zone requires a separately verified origin. Neither direct link supplies one.
 
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
@@ -163,17 +164,18 @@ A direct Subject link instead shows a missing page before any global Subject rea
 | --- | --- | --- | --- |
 | apps/web/src/routes/zones/$id_.$.tsx | open the configured guide | signed in | apps/web/src/stories/zones/reader/zone.stories.tsx#Subject |
 | apps/web/src/routes/zones/$id_.$.tsx | open an unknown configured path | anonymous | apps/web/src/stories/zones/reader/zone.stories.tsx#Preparing |
-| apps/web/src/routes/zones/$id_.$.tsx | read unavailable on a configured subpage (503) | anonymous | missing |
+| apps/web/src/routes/zones/$id_.$.tsx | read unavailable on a configured subpage (503) | anonymous | apps/web/src/stories/zones/reader/zones-configured-static.stories.tsx#GuideUnavailable |
+| apps/web/src/routes/zones/$id_.$.tsx | retry the saved guide after a 503 and read it on the same route | anonymous | apps/web/src/stories/zones/reader/zones-configured-static.stories.tsx#RetryGuide |
 
 ## Subject in a Zone
 
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/zones/$id_.subjects.$subjectId.tsx | find the link back to the Zone | anonymous | apps/web/src/stories/zones/reader/zone.stories.tsx#SubjectReturn |
-| apps/web/src/routes/zones/$id_.subjects.$subjectId.tsx | open the overview directly when the source is closed | anonymous | missing |
+| apps/web/src/routes/zones/$id_.subjects.$subjectId.tsx | open the overview directly when the source is closed | anonymous | apps/web/src/stories/zones/reader/zones-configured-static.stories.tsx#ClosedSubjectOverview |
 
 ## Subject view in a Zone
 
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
-| apps/web/src/routes/zones/$id_.subjects.$subjectId_.$view.tsx | open a valid details link directly when the source is closed | anonymous | missing |
+| apps/web/src/routes/zones/$id_.subjects.$subjectId_.$view.tsx | open a valid details link directly when the source is closed | anonymous | apps/web/src/stories/zones/reader/zones-configured-static.stories.tsx#ClosedSubjectDetails |

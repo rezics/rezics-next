@@ -106,7 +106,12 @@ import { validateSearchInput } from './search-query-input';
 import type { BookSearchPresentation, SearchPageData } from './search-query-contract';
 import { searchReadTimeout } from './search-read-timeout';
 export type { SearchFacetValueLabel, SearchPageData } from './search-query-contract';
-import { collectionBlocksApply, searchStateWithoutScope } from './search-scope-restart';
+import {
+  collectionBlocksApply,
+  projectCollectionScope,
+  collectionOrRealmRating,
+  searchStateWithoutScope,
+} from './search-scope-restart';
 import { namedKinds } from './kind-choice';
 import { DiscoveryKinds, KindSelectionSummary } from './discovery-kinds';
 
@@ -218,6 +223,7 @@ const readKindsWithLocale = createServerFn({ method: 'GET' })
     const reader = searchRequiresCurrentReader(data) ? await readScopedSearchReader(requestContext) : undefined;
     if (searchRequiresCurrentReader(data) && (!reader || data.reader !== reader.owner))
       return { status: 'unavailable' as const, recovery: { status: 'session' as const } };
+    if (collectionOrRealmRating(data)) return { status: 'unavailable' as const };
     if (data.resourceScope?.kind === 'realm') {
       const request = {
         ...realmSearchRequest({ ...requestParams(data), cursor: undefined }, requestLanguages(data.locale)),
@@ -404,6 +410,7 @@ export function SearchPage({
   heading,
   embedded = false,
   standalone = false,
+  advancedSearch = false,
   signedOut,
   editor: localEditor,
   onEditQuery,
@@ -429,6 +436,7 @@ export function SearchPage({
   heading?: ReactNode;
   embedded?: boolean;
   standalone?: boolean;
+  advancedSearch?: boolean;
   signedOut?: boolean;
   editor?: SearchEditor;
   onEditQuery?: ((range?: { start: number; end: number }) => void) | undefined;
@@ -718,14 +726,15 @@ export function SearchPage({
     [assetData, committedState, assetPage, locale],
   );
   const pageValues = assets?.pageValues;
+  const draftTypes = draftFacets.type;
   const offerPageValues =
     pageValues &&
     assetTypes &&
     !draft.type &&
     !draft.kinds?.length &&
     !editingResource &&
-    draftFacets.type?.length === assetTypes.length &&
-    draftFacets.type.every((type) => assetTypes.includes(type)) &&
+    draftTypes?.length === assetTypes.length &&
+    assetTypes.every((type) => draftTypes.includes(type)) &&
     draftFacets['rezics:assetKind']?.length === 1 &&
     draftFacets['rezics:assetKind'][0] === assets?.kind;
   const showBookTags =
@@ -1251,7 +1260,8 @@ export function SearchPage({
     : editor
       ? m.search_submit({}, options)
       : filterCopy.apply;
-  const applied = projectCondition && !editing ? { ...committedState, cursor: undefined } : editedState;
+  const applied =
+    projectCondition && !editing ? { ...committedState, cursor: undefined } : projectCollectionScope(editedState);
   const pendingRequest = editor ? { ...applied, query: editor.query } : applied;
   const collectionBlocked = collectionBlocksApply(pendingRequest);
   const previewKey = editor
@@ -1264,6 +1274,7 @@ export function SearchPage({
   }, [previewKey, rangeDraftState, draft, editingResource, tagDraft.pending]);
   const canPreview =
     !!editor &&
+    !collectionBlocked &&
     !tagDraft.pending &&
     !editingResource &&
     data?.recovery?.status !== 'loading' &&
@@ -1743,6 +1754,7 @@ export function SearchPage({
 
   const results = (
     <SearchResultsRegion
+      ratingViewer={advancedSearch && standalone && session ? searchSessionSubject(session) : undefined}
       subjectRestricted={standalone && hasSubjectType}
       key={isBookCatalogueSearch(committedState) ? stateKey : JSON.stringify([stateKey, locale, session, readerOwner])}
       query={query}
@@ -2173,7 +2185,7 @@ export function SearchPage({
         </p>
       )}
       {!pageValues && refinementFields(surface)}
-      <input type="hidden" name="filter" value={editedState.filter ?? ''} />
+      <input type="hidden" name="filter" value={applied.filter ?? ''} />
       {currentScope?.kind === 'realm' ? (
         <RealmAuthorSearchEntry locale={locale} realmId={currentScope.id} />
       ) : !currentScope && !draft.type && !embedded ? (
@@ -2221,17 +2233,17 @@ export function SearchPage({
                 languages={draft.languages}
                 onLanguages={(languages) => setDraft((previous) => ({ ...previous, languages }))}
                 showApply={false}
+                submitCondition={false}
                 framed={false}
                 showHeading={false}
               />
-            ) : draft.condition ? (
-              <input type="hidden" name="condition" value={JSON.stringify(draft.condition)} />
             ) : null}
           </div>
         </details>
-      ) : draft.condition ? (
-        <input type="hidden" name="condition" value={JSON.stringify(draft.condition)} />
       ) : null}
+      {applied.condition && (
+        <input type="hidden" name="condition" disabled={editingResource} value={JSON.stringify(applied.condition)} />
+      )}
       {!presentationPending && !data?.conditionMetadata && data?.recovery?.status !== 'loading' && !localEditor && (
         <a className={linkClass} href={hrefFor(committedState)}>
           {m.search_facet_retry({}, options)}
