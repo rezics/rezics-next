@@ -5,6 +5,36 @@ and select a [starting chapter at publication](../../../../services/kernel/src/c
 The [interpreter](../../../../packages/narrata/README.md) runs in the reader. No separate program build,
 publication registry, external narrative service or per-book Worker configuration is required.
 
+## Compare two paths in one draft
+
+In Studio, [play the draft](../studio/manuscript-workspace.md#play-an-unpublished-chapter)
+from its opening. In the [signal desk trial](../stories/content/studio/narrata-trial.stories.tsx),
+lend the lamp and walk to the quay. Choose **Try another choice** twice, or open **Story state**
+on a phone and choose **Rewind here** by the first decision. The previous answer is marked.
+Keep the lamp and take the stairs. Both paths take two decisions. Only the first includes a
+return to the desk. **Compare paths** shows the first different answers and the counters
+that differ at the two stops. **Return to original** puts you back on the quay with the same
+return, reply and decisions.
+
+[Inky’s tutorial](https://www.inklestudios.com/ink/web-tutorial/) separates rewinding one answer
+from restarting a preview. [Running ink](https://github.com/inkle/ink/blob/master/Documentation/RunningYourInk.md)
+distinguishes loading story state from jumping to a named section. In the runtime,
+[Story.ChooseChoiceIndex](https://github.com/inkle/ink/blob/master/ink-engine-runtime/Story.cs)
+resumes the chosen thread, while a direct path jump resets the call stack by default.
+[StoryState](https://github.com/inkle/ink/blob/master/ink-engine-runtime/StoryState.cs)
+restores variables, choices and execution stacks together.
+
+Studio therefore retains the actual stop on the first rewind. Reopening just the destination
+would lose the detour and replaying the inputs after an edit could reach a different ending.
+**Try another choice** follows the last decision with alternatives, skipping forced steps.
+Further rewinds share the original stop. Until the paths diverge,
+[TrialPlay](../studio/narrata-trial-session.ts) compares each new answer’s ordered option IDs
+with the original answer at the same step in the same frozen book. Comparing two
+stops reads at most two sets of 128 counters. Returning rechecks the active and destination
+placements and reuses the original visits without rerunning their effects. The extra stop lives
+only in the [paused trial](../studio/book-structure.md#draft-trials-and-route-inspection).
+Starting a new trial or replay replaces it. Recorded inputs remain available in the inspector.
+
 ## Reading and returning
 
 The current or explicitly selected release advertises its own entry. At the root, Contents opens on
