@@ -7255,6 +7255,7 @@
   "knowledge_successor_accept": "Je suis autorisé à conserver cette version dans un nouveau carnet de mon compte. Au départ, je serai seul à y avoir accès. Je vérifierai les références et remplacerai les images manquantes.",
   "knowledge_successor_ack": "Télécharger l’accusé de réception",
   "knowledge_successor_check": "Vérifier l’accusé de réception reçu",
+  "knowledge_successor_children": "Sous-documents laissés sur place",
   "knowledge_successor_choose": "Choisissez un éditeur avec un accès direct. Vérifiez qu’il peut ouvrir cette version dans sa propre session. Vérifiez séparément les droits du Realm.",
   "knowledge_successor_consent": "L’équipe m’autorise à remettre une copie permanente à cet éditeur. Toute personne qui obtient le fichier peut le lire même après la fin de son accès.",
   "knowledge_successor_create": "Créer mon carnet privé",

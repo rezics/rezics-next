@@ -7255,6 +7255,7 @@
   "knowledge_successor_accept": "Tengo permiso para conservar esta versión en un cuaderno nuevo de mi cuenta. Al principio solo yo tendré acceso. Revisaré las referencias y repondré las imágenes que falten.",
   "knowledge_successor_ack": "Descargar acuse de recibo",
   "knowledge_successor_check": "Comprobar el acuse recibido",
+  "knowledge_successor_children": "Documentos secundarios que quedan en el original",
   "knowledge_successor_choose": "Elige un editor con acceso directo. Confirma que puede abrir esta versión en su propia sesión. Revisa los permisos del Realm por separado.",
   "knowledge_successor_consent": "El equipo me autoriza a entregar una copia permanente a este editor. Quien obtenga el archivo podrá leerlo incluso cuando termine su acceso.",
   "knowledge_successor_create": "Crear mi cuaderno privado",

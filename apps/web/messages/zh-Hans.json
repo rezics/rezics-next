@@ -7255,6 +7255,7 @@
   "knowledge_successor_accept": "我有权在自己账户的新笔记本中保留此版本。起初仅我可访问。我会核对引用并补齐缺失的图片。",
   "knowledge_successor_ack": "下载回执",
   "knowledge_successor_check": "核对收到的回执",
+  "knowledge_successor_children": "留在原处的子文档",
   "knowledge_successor_choose": "选择直接获授编辑权限的账户。请确认对方能用自己的账户打开此版本。领域权限需另外核对。",
   "knowledge_successor_consent": "团队已同意我将永久副本交给此编辑。任何拿到文件的人都能阅读，即使访问权限已终止。",
   "knowledge_successor_create": "创建我的私人笔记本",

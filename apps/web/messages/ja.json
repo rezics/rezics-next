@@ -7255,6 +7255,7 @@
   "knowledge_successor_accept": "自分のアカウントの新しいノートにこの版を保存する許可を得ています。最初は自分だけが閲覧できます。参照を確認し、不足する画像を補います。",
   "knowledge_successor_ack": "受領書をダウンロード",
   "knowledge_successor_check": "届いた受領書を確認",
+  "knowledge_successor_children": "元のノートに残る子文書",
   "knowledge_successor_choose": "直接権限を付与された編集者を選び、本人のアカウントでこの版を開けるか確認してください。Realm 経由の権限は別途確認してください。",
   "knowledge_successor_consent": "この編集者に恒久的なコピーを渡す許可をチームから得ています。アクセス終了後も、ファイルを入手した人は誰でも読めます。",
   "knowledge_successor_create": "自分の非公開ノートを作成",

@@ -7255,6 +7255,7 @@
   "knowledge_successor_accept": "我有權在自己帳戶的新筆記本中保留此版本。起初只有我能存取。我會核對引用並補上缺少的圖片。",
   "knowledge_successor_ack": "下載回條",
   "knowledge_successor_check": "核對收到的回條",
+  "knowledge_successor_children": "留在原處的子文件",
   "knowledge_successor_choose": "選擇直接獲授編輯權限的帳戶。確認對方能以自己的帳戶開啟此版本。請另外核對領域權限。",
   "knowledge_successor_consent": "團隊已同意我將永久副本交給這位編輯。任何取得檔案的人都能閱讀，即使存取權已終止。",
   "knowledge_successor_create": "建立我的私人筆記本",

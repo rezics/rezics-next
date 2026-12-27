@@ -7255,6 +7255,7 @@
   "knowledge_successor_accept": "Ich darf diese Fassung in einem neuen Notizbuch meines Kontos behalten. Anfangs habe nur ich Zugriff. Ich prüfe Verweise und ersetze fehlende Bilder.",
   "knowledge_successor_ack": "Bestätigung herunterladen",
   "knowledge_successor_check": "Zurückgesandte Bestätigung prüfen",
+  "knowledge_successor_children": "Zurückbleibende Unterdokumente",
   "knowledge_successor_choose": "Wähle eine Person mit direktem Bearbeitungsrecht. Prüfe, ob sie diese Fassung im eigenen Konto öffnen kann. Prüfe den Zugriff über Realms gesondert.",
   "knowledge_successor_consent": "Das Team erlaubt mir, dieser Person eine dauerhafte Kopie zu geben. Wer die Datei erhält, kann sie auch nach Ende des Zugriffs lesen.",
   "knowledge_successor_create": "Mein privates Notizbuch erstellen",

@@ -85,7 +85,27 @@ function example(receiving: boolean) {
     };
   }
   const destination: ManualOperations['destination'] = {
-    async readOutline({ notebookId }) {
+    async readOutline({ notebookId, parentPlacementId, cursor }) {
+      if (parentPlacementId) {
+        const north = parentPlacementId === id(41);
+        const placements = Array.from({ length: north ? (cursor ? 1 : 20) : 0 }, (_, index) => ({
+          placementId: id(300 + (cursor ? 20 : index)),
+          documentId: id(400 + (cursor ? 20 : index)),
+          position: String(cursor ? 21 : index + 1),
+          parentPlacementId,
+          title: cursor ? 'Winter relief contacts' : 'Gate log · July ' + (index + 1),
+        }));
+        return {
+          state: 'ready',
+          page: {
+            notebookId,
+            parentPlacementId,
+            structureRevisionId: id(30),
+            placements,
+            next: north && !cursor ? 'remaining' : null,
+          },
+        };
+      }
       if (notebookId === target && readFailure) {
         readFailure = false;
         return { state: 'unavailable', status: 503 };

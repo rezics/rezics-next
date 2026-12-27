@@ -4,11 +4,10 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import { ResourceIdentifier } from '../resource-identifier';
+import { ManualInventory } from './manual-inventory';
 import type { KnowledgePrivateOperations } from './private-page';
 import type { KnowledgePrivateHead } from './private-knowledge';
-import { knowledgeControl, KnowledgeDetails } from './workspace';
-import { mediaCount } from './manual-file';
+import { knowledgeControl } from './workspace';
 import { useManualOperations, type ManualOperations } from './manual-operations';
 import { SendManual } from './manual-send';
 import { ReceiveManual } from './manual-receive';
@@ -18,6 +17,7 @@ type Props = {
   role: 'owner' | 'editor';
   csrfToken: string;
   read: KnowledgePrivateOperations['read'];
+  readOutline: KnowledgePrivateOperations['readOutline'];
   destination: ManualOperations['destination'];
   disabled: boolean;
   retire: (reason: 'denied') => void;
@@ -49,6 +49,7 @@ function Entry({
   operations,
   csrfToken,
   read,
+  readOutline,
   disabled,
   retire,
   pending,
@@ -56,6 +57,11 @@ function Entry({
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [locked, setLocked] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const warning = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (leaving) warning.current?.focus();
+  }, [leaving]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const live = useRef(false);
@@ -83,13 +89,16 @@ function Entry({
     busy,
     error: setError,
     pending(value) {
+      setLeaving(false);
       setLocked(value);
       pending(value);
     },
     async checkSource() {
       if (!current()) return false;
-      if (!(await operations.role())) {
-        if (current()) setError(m.knowledge_successor_stale());
+      const role = await operations.role();
+      if (!role || role === 'denied') {
+        if (current() && role === 'denied') retire('denied');
+        else if (current()) setError(m.knowledge_successor_stale());
         return false;
       }
       if (!current()) return false;
@@ -101,6 +110,10 @@ function Entry({
         return false;
       }
       if (
+        result.viewer !== head.accountId ||
+        result.csrfToken !== csrfToken ||
+        result.head.notebookId !== head.notebookId ||
+        result.head.documentId !== head.documentId ||
         result.head.revisionId !== head.revisionId ||
         result.head.sha256 !== head.sha256 ||
         result.head.placement?.placementId !== head.placement?.placementId ||
@@ -145,7 +158,9 @@ function Entry({
       <ResponsiveDialog
         open={open}
         onOpenChange={(next) => {
-          if (!busy && !locked) setOpen(next);
+          if (busy) return;
+          if (locked && !next) setLeaving(true);
+          else setOpen(next);
         }}
         title={title}
         description={<span className="sr-only">{m.knowledge_successor_scope()}</span>}
@@ -164,29 +179,34 @@ function Entry({
               </p>
               <ManualIds value={head} />
             </div>
-            <KnowledgeDetails
-              label={m.knowledge_successor_inventory({
-                links: head.references?.length ?? 0,
-                media: mediaCount(head.body),
-              })}
-            >
-              <p>
-                {m.knowledge_licence()} · {head.licence} · {head.language}
-              </p>
-              <p>
-                {m.knowledge_private_subject_ids()} {head.subjectIds.join(', ') || '—'}
-              </p>
-              <p>
-                {m.knowledge_history_source_digest()} <ResourceIdentifier value={head.sha256} full />
-              </p>
-              <p>{m.knowledge_successor_omitted()}</p>
-              {head.publicationId && (
-                <p>
-                  {m.knowledge_publication_intro()} <ResourceIdentifier value={head.publicationId} />
-                </p>
-              )}
-            </KnowledgeDetails>
+            <ManualInventory visit={visit} readOutline={readOutline} denied={() => retire('denied')} />
             {owner ? <SendManual {...visit} /> : <ReceiveManual {...visit} />}
+            {locked && leaving && (
+              <div tabIndex={-1} ref={warning} className="space-y-2">
+                <p>{m.knowledge_note_leave_pending()}</p>
+                <Button
+                  type="button"
+                  className={knowledgeControl}
+                  disabled={busy}
+                  variant="outline"
+                  onClick={() => setLeaving(false)}
+                >
+                  {m.action_cancel()}
+                </Button>
+                <Button
+                  type="button"
+                  className={knowledgeControl}
+                  disabled={busy}
+                  variant="ghost"
+                  onClick={() => {
+                    visit.pending(false);
+                    setOpen(false);
+                  }}
+                >
+                  {m.reaction_discard()}
+                </Button>
+              </div>
+            )}
             {busy && <p role="status">{m.knowledge_restore_preparing()}</p>}
             {error && (
               <p role="alert" ref={alert} tabIndex={-1}>

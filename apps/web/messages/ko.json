@@ -7255,6 +7255,7 @@
   "knowledge_successor_accept": "내 계정의 새 노트에 이 버전을 보관할 권한이 있습니다. 처음에는 나만 접근할 수 있습니다. 참조를 확인하고 누락된 이미지를 보완하겠습니다.",
   "knowledge_successor_ack": "인수 확인서 다운로드",
   "knowledge_successor_check": "돌려받은 인수 확인서 확인",
+  "knowledge_successor_children": "원래 노트에 남는 하위 문서",
   "knowledge_successor_choose": "직접 권한을 받은 편집자를 선택하세요. 본인 계정에서 이 버전을 열 수 있는지 확인하세요. Realm 권한은 별도로 확인하세요.",
   "knowledge_successor_consent": "이 편집자에게 영구 사본을 전달할 수 있도록 팀의 동의를 받았습니다. 접근 권한이 종료되어도 파일을 얻은 사람은 누구나 읽을 수 있습니다.",
   "knowledge_successor_create": "내 비공개 노트 만들기",
