@@ -42,9 +42,9 @@ function FindNote({ rows, disabled, change }: { rows: ComparisonNote[]; disabled
         items={rows}
         disabled={disabled}
         value={null}
-        itemToStringLabel={(item: ComparisonNote) => item.text}
+        itemToStringLabel={(item: ComparisonNote) => item.text || m.library_pair_saved()}
         onValueChange={(item: ComparisonNote | null) => {
-          if (item) change([...item.pair]);
+          if (item) change([{ ...item.pair[0] }, { ...item.pair[1] }]);
         }}
       >
         <ComboboxInput aria-label={label} placeholder={label} className="min-w-0 flex-[1_1_14rem] bg-background" />
@@ -54,7 +54,7 @@ function FindNote({ rows, disabled, change }: { rows: ComparisonNote[]; disabled
             {(item: ComparisonNote) => (
               <ComboboxItem key={pairId(item.pair)} value={item}>
                 <span className="grid min-w-0 gap-1 wrap-anywhere">
-                  <bdi>{item.text}</bdi>
+                  <bdi>{item.text || m.library_pair_saved()}</bdi>
                   {item.pair.map((target, index) => (
                     <span key={passageId(target)} className="flex min-w-0 items-baseline gap-2 text-xs">
                       <span className="font-semibold">{index === 0 ? 'A' : 'B'}</span>
@@ -196,7 +196,9 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
         </>
       ) : saved ? (
         <>
-          <h4 className="font-semibold">{personal}</h4>
+          <h4 className="font-semibold" role="status">
+            {saved.text ? personal : m.library_pair_saved()}
+          </h4>
           <p dir="auto" className="text-base whitespace-pre-wrap">
             {saved.text}
           </p>
@@ -210,7 +212,7 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
             <Button
               size="sm"
               variant={draft === null ? 'destructive' : 'default'}
-              disabled={busy || failure === 'conflict' || failure === 'full' || (draft !== null && !draft.trim())}
+              disabled={busy || failure === 'conflict' || failure === 'full'}
               onClick={() => void save()}
             >
               {draft === null ? m.library_copy_delete() : m.library_copy_save()}
@@ -222,7 +224,7 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
         ) : saved ? (
           <>
             <Button variant="outline" size="sm" disabled={busy} onClick={() => edit(saved.text)}>
-              {m.library_collection_edit()}
+              {saved.text ? m.library_collection_edit() : m.library_pair_add_note()}
             </Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => edit(null)}>
               {m.library_copy_delete()}

@@ -17,6 +17,7 @@ import {
   type PassageRead,
   type PassageResult,
 } from './passage-directory-read';
+import type { ComparisonKey } from './comparison-key';
 import { useComparisonNotes } from './comparison-notes-view';
 import { ComparePassage, ParallelReading } from './parallel-reading';
 import { useStudyCards, type StudyAction } from './study-cards';
@@ -167,7 +168,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
   }
 
   async function select(
-    target: PassageKey,
+    target: ComparisonKey,
     open?: true | { source: 'comparison' | 'study'; failed: (failure: PassageResult) => void },
   ) {
     if (opening || editing) return;
@@ -223,7 +224,11 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
   }
 
   const page = result?.state === 'listed' ? result.page : undefined;
-  const { finder, note, editing: editingNote } = useComparisonNotes({
+  const {
+    finder,
+    note,
+    editing: editingNote,
+  } = useComparisonNotes({
     reader: session.subject,
     enabled: expanded && !!session.csrfToken && result?.state !== 'denied',
     admitted: !!page,
@@ -233,7 +238,14 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     check: (signal) => request({ kind: 'list' }, signal),
     denied,
   });
-  const { studyPanel, studyAction, practice, studying, editing: editingCard, pauseStudy } = useStudyCards({
+  const {
+    studyPanel,
+    studyAction,
+    practice,
+    studying,
+    editing: editingCard,
+    pauseStudy,
+  } = useStudyCards({
     reader: session.subject,
     enabled: expanded && !!session.csrfToken && result?.state !== 'denied',
     admitted: !!page,
@@ -249,7 +261,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
   const editing = editingNote || editingCard;
   const refresh = () => {
     heading.current?.focus();
-    if (pair) setPair(pair.length === 2 ? [pair[0], pair[1]] : [pair[0]]);
+    if (pair) setPair(pair.length === 2 ? [{ ...pair[0] }, { ...pair[1] }] : [{ ...pair[0] }]);
     setWindowPage({ ...windowPage });
   };
   const retry = (failure: PassageResult, target?: PassageKey) => (
