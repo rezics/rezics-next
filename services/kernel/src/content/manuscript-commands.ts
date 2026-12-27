@@ -1,3 +1,4 @@
+import { retireDiscovery } from './manuscript-discovery-events.ts';
 import { countDocumentText } from '@rezics/document';
 import { createHmac } from 'node:crypto';
 import {
@@ -239,6 +240,8 @@ async function mutate(
           revisionId,
           mediaIds: saved.mediaIds,
         });
+      if (change.kind === 'set_visibility' && saved.previousPublishedRevisionId !== null)
+        events.push(...(await retireDiscovery(tx, catalogueId)));
       if (
         change.kind === 'set_visibility' &&
         (change.visibility === 'published' || saved.previousPublishedRevisionId !== null)

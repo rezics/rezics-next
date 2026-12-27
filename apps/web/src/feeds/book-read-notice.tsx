@@ -33,7 +33,7 @@ export function BookReadNotice({
   retry,
 }: {
   failure: BookReadFailure;
-  surface: Surface;
+  surface: Surface | 'facets';
   label?: string | undefined;
   busy: boolean;
   retry: (keyboard: boolean) => void;
@@ -41,24 +41,27 @@ export function BookReadNotice({
   const id = useId();
   const { state, retryAt } = failure;
   const waiting = useRetryWait(retryAt);
-  const restart = surface === 'discovery' ? m.discovery_restart_action : m.home_feed_restart;
+  const owner = surface === 'facets' ? 'discovery' : surface;
+  const preparingTopics = surface === 'facets' && state === 'preparing' && !busy;
+  const restart = owner === 'discovery' ? m.discovery_restart_action : m.home_feed_restart;
   return (
     <div role="status" className="flex min-w-0 items-center gap-3 text-sm text-muted-foreground">
       <div id={id} className="min-w-0 wrap-anywhere">
-        {label && <bdi className="block font-medium text-foreground">{label}</bdi>}
-        {busy ? m.candidate_loading() : message(state, surface)}
+        {label && !preparingTopics && <bdi className="block font-medium text-foreground">{label}</bdi>}
+        {busy ? m.candidate_loading() : preparingTopics ? m.books_discovery_topics_preparing() : message(state, owner)}
         {waiting && !busy && <> {m.search_recovery_wait()}</>}
       </div>
-      {!busy && state !== 'denied' && state !== 'unsupported' && (
+      {(!busy || surface === 'facets') && state !== 'denied' && state !== 'unsupported' && (
         <Button
           type="button"
           variant="outline"
           size="sm"
           className="ui-touch-target"
           aria-describedby={id}
-          disabled={waiting}
+          disabled={busy || waiting}
+          focusableWhenDisabled={surface === 'facets'}
           onClick={(event) => {
-            if (retryAt && retryAt > Date.now()) return;
+            if (busy || (retryAt && retryAt > Date.now())) return;
             retry(!event.detail);
           }}
         >

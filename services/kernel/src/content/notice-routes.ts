@@ -43,7 +43,7 @@ const noticeParams = t.Object({ accountId: t.String(), noticeId: t.String() }, {
 const muteParams = t.Object({ accountId: t.String(), threadId: t.String() }, { additionalProperties: false });
 const muteState = t.Object({ muted: t.Boolean() }, { additionalProperties: false });
 const muteId = t.String({ format: 'uuid' });
-const inboxKind = t.Optional(t.Union([t.Literal('mention'), t.Literal('moderation_decision')]));
+const inboxKind = t.Optional(t.Union([t.Literal('reply'), t.Literal('mention'), t.Literal('moderation_decision')]));
 function mutePage() {
   return memoizedValue(mutePage, () =>
     t.Object(
@@ -151,6 +151,20 @@ function item() {
           threadId: t.Union([t.String(), t.Null()]),
           postId: t.Union([t.String(), t.Null()]),
           publishedByDelegate: t.Optional(t.Literal(true)),
+          place: t.Optional(
+            t.Union([
+              t.Object({ kind: t.Literal('global') }, { additionalProperties: false }),
+              t.Object(
+                {
+                  kind: t.Literal('realm'),
+                  id: t.String(),
+                  title: t.String(),
+                  address: t.Union([t.String(), t.Null()]),
+                },
+                { additionalProperties: false },
+              ),
+            ]),
+          ),
           boardId: t.Union([t.String(), t.Null()]),
           threadTitle: t.Union([t.String(), t.Null()]),
           boardTitle: t.Union([t.String(), t.Null()]),
