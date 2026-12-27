@@ -116,6 +116,7 @@ export function MemoRows({
   remember,
 }: ListProps) {
   const [address, setAddress] = useState<MemoPosition>(() => initial ?? firstMemos());
+  const [reload, setReload] = useState(0);
   const searchable = list.kind === 'active' && operations.can('search');
   const filtering = searchable && Object.keys(address.filters).length > 0;
   const timeline = !!toggle;
@@ -187,6 +188,10 @@ export function MemoRows({
 
   function move(cursor: string | undefined, direction: PageMove) {
     change({ ...address, cursor, trail: advanceTrail(address.trail, address.cursor, cursor, direction) });
+  }
+  function refresh() {
+    setReload((n) => n + 1);
+    move(undefined, 'first');
   }
   function emptyMessage(page: MemoPage) {
     if (kind === 'history') return m.knowledge_history_empty();
@@ -264,14 +269,16 @@ export function MemoRows({
           className="ui-touch-target"
           aria-label={m.notes_workspace_refresh()}
           title={m.notes_workspace_refresh()}
-          onClick={() => move(undefined, 'first')}
+          onClick={refresh}
         >
           <RefreshCw aria-hidden />
         </Button>
       </div>
       {journal && (
         <MemoJournal
-          key={JSON.stringify([address.filters, address.cursor, revision])}
+          revision={revision + reload}
+          firstPage={!address.cursor && !address.filters.q && page ? (page.next ? 21 : page.items.length) : undefined}
+          refresh={refresh}
           operations={operations}
           locale={locale}
           review={reviewWeek?.(day(address.filters.from))}
@@ -308,7 +315,7 @@ export function MemoRows({
               {m.knowledge_navigation_retry()}
             </Button>
           ) : (
-            <Button variant="outline" className={knowledgeControl} onClick={() => move(undefined, 'first')}>
+            <Button variant="outline" className={knowledgeControl} onClick={refresh}>
               {m.knowledge_notebook_trash_restart()}
             </Button>
           )}
