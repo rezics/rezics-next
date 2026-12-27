@@ -104,10 +104,11 @@ export type LocalImportContribution<Api> = {
 export type LaunchSetup = {
   issue?: string | undefined;
   playLabel?: string | undefined;
+  requiredChoice?: { label: string; panel: string; focusId: string; message: string } | undefined;
   blocked: boolean;
   revision: string | null | undefined;
   refresh: () => void;
-  control: (open: (panel: string, focusId: string) => void) => ReactNode;
+  control?: (open: (panel: string, focusId: string) => void) => ReactNode;
 };
 
 export type LaunchSetupProps = {

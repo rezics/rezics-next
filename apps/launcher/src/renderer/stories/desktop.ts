@@ -1,4 +1,4 @@
-import type { VisualNovelCatalogEntry } from '@rezics/launcher-contract';
+import type { MinecraftAccounts, VisualNovelCatalogEntry } from '@rezics/launcher-contract';
 import { steamShortcuts } from './steam';
 import { modProfiles } from './thunderstore';
 import { firstGame } from './first-game';
@@ -18,6 +18,27 @@ function signal<T>() {
     },
     publish(value: T) {
       for (const notify of listeners) notify(value);
+    },
+  };
+}
+
+export function minecraftPlayers(
+  withDefault: boolean,
+): Pick<DesktopApi, 'minecraftAccounts' | 'selectMinecraftAccount'> {
+  const offline = 'offline:0132456789ab4abca123456789012345';
+  const validUntil = Date.now() + 3600000;
+  const accounts: MinecraftAccounts = {
+    activeId: withDefault ? offline : null,
+    persistent: true,
+    profiles: [
+      { kind: 'microsoft', id: 'owner', name: 'River', state: 'ready', validUntil },
+      { kind: 'offline', id: offline, ownerId: 'owner', name: 'Ridge', state: 'ready', validUntil },
+    ],
+  };
+  return {
+    minecraftAccounts: async () => structuredClone(accounts),
+    selectMinecraftAccount: async (id) => {
+      accounts.activeId = id;
     },
   };
 }
@@ -180,7 +201,9 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     },
     onMinecraftDownloadSourceChanged: sourceChanged.subscribe,
     readMinecraftLaunchProfiles: async () => ({ state: 'ready' }),
-    minecraftAccounts: async () => ({ activeId: null, profiles: [], persistent: false }),
+    ...(profile === 'returning'
+      ? minecraftPlayers(true)
+      : { minecraftAccounts: async () => ({ activeId: null, profiles: [], persistent: false }) }),
     readMinecraftSignIn: async () => ({ state: 'idle' }),
     listMinecraftWorlds: async () => [],
     readSnapshotHistory: async () => ({ snapshots: [], issues: [] }),
