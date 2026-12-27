@@ -131,6 +131,7 @@ const fixtures = {
   release: prepareManuscript('release'),
   serial: prepareManuscript('serial'),
   comparison: prepareManuscript('release-audit'),
+  partial: prepareManuscript('release-partial'),
   correction: prepareManuscript('correction'),
   gamebook: prepareManuscript('gamebook'),
   repeated: prepareManuscript('repeated-entry'),
@@ -421,6 +422,13 @@ export const NextChapter: Story = {
 export const ReleaseAudit: Story = {
   name: 'Compare a serial before correcting one placement',
   render: () => <ManuscriptPage scenario="comparison" />,
+};
+
+export const InterruptedComparison: Story = {
+  name: 'Resume an interrupted comparison with a hidden placement',
+  render: () => (
+    <PageStory path={bookPath + '&points=publish'} {...manuscriptPreview} prepareFixture={fixtures.partial} />
+  ),
 };
 
 export const GamebookRelease: Story = {

@@ -99,6 +99,7 @@ type Scenario =
   | 'endings'
   | 'serial'
   | 'release-audit'
+  | 'release-partial'
   | 'release'
   | 'replaced'
   | 'gamebook'
@@ -135,7 +136,9 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   let changeAfterReview = scenario === 'export-changed';
   let readingExport = false;
   const manyPlaced = scenario === 'placed' || exportBook || scenario === 'export-long';
-  const comparing = scenario === 'release-audit';
+  const partial = scenario === 'release-partial';
+  let interruptRelease = partial;
+  const comparing = scenario === 'release-audit' || partial;
   const serial = scenario === 'serial' || comparing;
   const released = scenario === 'release' || serial || renamed;
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
@@ -739,6 +742,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         position: number - 1,
         title,
         target: target(versions.get(documentId)![0]!),
+        ...(comparing && number === 42 ? { selectedLanguage: 'en' } : {}),
       };
     };
     const end = comparing ? 245 : 200;
@@ -752,17 +756,25 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     }
     if (comparing) {
       items[59] = { ...items[41]!, position: 59, occurrenceId: id(2060) };
-      items[41] = { ...items[41]!, selectedLanguage: 'en' } as (typeof items)[number];
       rememberStructure();
     }
-    freeze([...items]);
+    const releaseRows = [...items];
+    if (partial)
+      releaseRows[10] = {
+        kind: 'chapter',
+        position: 10,
+        parentId: null,
+        occurrenceId: id(2011),
+        availability: 'unavailable',
+      };
+    freeze(releaseRows);
     await write(42, crossing, 'Day 42. The lighthouse keeper waved from the west bank.');
     if (comparing) {
-      items[41] = { ...items[41]!, selectedLanguage: 'en' } as (typeof items)[number];
       const previous = items[7]!;
       items[7] = { ...items[8]!, position: 7 };
       items[8] = { ...previous, position: 8 };
-      items[15] = { ...items[15]!, title: 'The fog bell' } as (typeof items)[number];
+      const bell = items[15]!;
+      if (bell.availability === 'available') items[15] = { ...bell, title: 'The fog bell' };
       await save(id(1023), {
         title: 'Crossing 23',
         body: fromPlainText('This scene stays private.', 'blocks'),
@@ -945,7 +957,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         return missing();
       const revision = { catalogueId, revisionId, kind: 'structure', sourceRevisionId: null };
       const translations =
-        comparing && occurrenceId === id(2042)
+        comparing && (occurrenceId === id(2042) || occurrenceId === id(2009))
           ? versions.get(id(80))?.[0]
           : translationFor(row.occurrenceId, revisionId);
       const language = searchParams.get('language');
@@ -1018,6 +1030,10 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
           ? { catalogueId, revisionId, kind: 'structure', sourceRevisionId: null, items }
           : releases.get(revisionId ?? '');
       if (!snapshot || snapshot.kind !== searchParams.get('kind')) return missing();
+      if (interruptRelease && snapshot.kind === 'publication' && start === 20) {
+        interruptRelease = false;
+        return Response.json({}, { status: 503 });
+      }
       return Response.json({
         ...snapshot,
         items: snapshot.items.slice(start, end),
