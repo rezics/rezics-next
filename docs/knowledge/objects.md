@@ -190,7 +190,13 @@ Decision: Web’s first public consumer is the localized `/knowledge/documents/$
 An exact citation link also carries the immutable source digest and its optional block ID. The reader checks them
 against the disclosed exact response before rendering and opens the selected block in context.
 
-Decision: Web creates a private notebook only after the writer reviews and submits its title, then holds the acknowledged notebook receipt separately while creating a root document. Private bodies, drafts, command intents and receipts live only in the current page visit; exact private heads are read directly by the prepared viewer and revision writes compare against that observed head.
+Decision: Web creates a private notebook only after the writer reviews and submits its title, then holds the acknowledged notebook receipt separately while creating a root document. The editor keeps private bodies, drafts, command intents and receipts only for the current visit. The prepared viewer reads exact private heads directly. Revision writes compare against the observed head.
+
+An owner may explicitly take a [recovery file of unsaved writing](../../apps/web/src/knowledge/history-recovery.md#keep-unsaved-writing).
+The unencrypted file contains title and plain text changes, block IDs and account, document and revision
+identifiers. It carries no command or authorization. Applying it requires the original account and document,
+an admitted base revision and a fresh private read.
+Only a clean editor can accept the reviewed changes. A save remains a separate decision.
 
 Decision: Web reviews only a captured saved current head before explicit single-document publication or update;
 withdrawal reviews the observed current publication identity. Confirmation freezes the document, expected head,
