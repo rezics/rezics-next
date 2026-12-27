@@ -177,23 +177,52 @@ requires complete evidence before enumeration.
 
 #### Live source event
 
-- **Touches.** One indexed outbox event, an original receipt for opening revision
-  events, one native opening and ticket, one policy and three home controls. One
-  destination fence and an indexed seek of at most 128 retained and 129 obsolete
-  originals precede up to 256 candidate writes. Each of the at most three batches
-  reads prior mappings and checks up to 100 identities and their types before and after
-  the writes. Close with a destination fence or edit observation
-  and one conditional source acknowledgement.
-- **Bound.** Each source has up to 128 current originals. Retire up to 128 old
-  originals per turn, including previous event references within that budget.
-  Work uses indexed point and ordered range reads independent of old tombstone count.
-  The normal receiver runs on every delivery. The scheduled fallback can attempt
-  eight keys per minute before contention, unavailable owners and partial removals.
-  Sustained failed delivery above that rate grows the backlog.
-- **Evidence.** [Default delivery](../../test/content/realm-subject-lifecycle.test.ts)
-  covers revision withdrawal, stale replay and native takedown or restoration.
-  [Committed-source recovery](../../test/content/classification-linked-coverage.test.ts)
-  exercises more than one reservation, intervening edits and recovery without a relay.
+Read one indexed outbox event, the original receipt for opening revision events,
+one native opening and ticket, one policy and three home controls. The delivery
+transaction fences the Thread and creates the Realm generation if needed, even
+for an opening with no links.
+
+The active index supplies at most 128 retained and 129 obsolete keys. Retire at
+most 128 and keep the source ticket if a lookahead remains. Merge current and
+retired IDs into up to three sorted batches of 100 distinct originals each.
+For each batch, capture the prior mappings on the Realm home. Read Semantic
+mapping evidence and applicable original types only for current active links.
+
+The [writer](realm-subject-candidates.ts) takes one generation lock and checks
+the Thread fence once per batch. It locks only the selected prior rows, verifies
+their mappings and immutable creation and first publication keys, and skips
+unchanged rows. One [set write](realm-subject-opening-write.sql) applies all
+remaining rows. Increment the generation revision by the number changed and
+adjust the unresolved count by the signed difference in active missing mappings.
+A short write rolls back the entire batch. The Realm work uses a four-statement
+prior read and a write transaction of at most ten client statements per batch.
+Each changed active discussion can still update its ordered link control on
+the server. The census uses the same writer for one ordinal at a time.
+
+Release the Realm home before checking Semantic evidence again. Only complete,
+verified batches can release a ticket. A newer fence stops the older producer.
+An interrupted turn can replay its completed batches without double-counting.
+The schedule can revisit at most eight Threads per
+minute before contention, unavailable owners and partial removals. A sustained
+delivery backlog above that rate will grow. The schedule is a recovery path.
+The ordinary receiver runs for each event.
+
+The [native adapter](adapters/realm.ts) uses Semantic's [shared physical pool
+reader](../semantic/docs/canonical-identity.md). A multi-home mapping read takes
+two independent observations of the exact sources, controls and owners. One
+source home or a reader without a physical snapshot uses Semantic's ordinary
+home reads. Isolated deployments must supply their own home-aware reader.
+Both paths retain the 100-original limit, timeout and pending-state rules.
+
+The [recovery case](../../test/content/realm-subject-identity.test.ts) exercises
+a full opening, a disjoint replacement and an interruption after the second
+set write. It checks bounded statements, exact revision and unresolved counts,
+withdrawal, first publication and eventual ticket retirement.
+
+[Default delivery](../../test/content/realm-subject-lifecycle.test.ts) covers revision
+withdrawal, stale replay and native takedown or restoration. [Committed-source
+recovery](../../test/content/classification-linked-coverage.test.ts) exercises multiple
+reservations, intervening edits and recovery without a relay.
 
 #### Identity continuation
 
