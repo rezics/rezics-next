@@ -2,13 +2,19 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import {
+  bugsSection,
   comparingEditions,
   featured,
   prepareManagedDiscussions,
   readingSection,
 } from '../../../kernel/fake/managed-classification';
 import { linkedModel } from '../../../kernel/fake/realm-discovery';
-import { interfaceRealmId, interfaceRealmDiscussionThreads } from '../../../kernel/fake/realm-home-interface';
+import {
+  interfaceRealmId,
+  interfaceRealmDiscussionThreads,
+  participationAccountId,
+  prepareRealmParticipationFixture,
+} from '../../../kernel/fake/realm-home-interface';
 import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
 import { m } from '../../../paraglide/messages.js';
 import { managedHref, type ManagedFilters } from '../../../community/realm-community/managed-address';
@@ -26,7 +32,9 @@ function render(
   const prepareFixture = () => {
     const requests = prepareStoryServerRequests();
     const release = prepareManagedDiscussions(scenario);
+    const leave = accountId === participationAccountId ? prepareRealmParticipationFixture(true) : undefined;
     return () => {
+      leave?.();
       release();
       requests();
     };
@@ -38,6 +46,7 @@ function render(
       {...(accountId ? { accountId } : {})}
       path={path}
       prepareFixture={prepareFixture}
+      previewNewTabs={scenario === 'bugs'}
     />
   );
 }
@@ -49,6 +58,7 @@ const meta = {
     admitted: [
       'realm.discussion_subjects',
       'realm.discussion_classifications',
+      'realm.discussion_search',
       'realm.discussion_classifications_set',
       'realm.discussion_fields_set',
     ],
@@ -75,7 +85,12 @@ type Story = StoryObj<typeof meta>;
 export const Directory: Story = {};
 export const ReadOnlyManager: Story = {
   parameters: {
-    admitted: ['realm_discussion_classification', 'realm.discussion_subjects', 'realm.discussion_classifications'],
+    admitted: [
+      'realm_discussion_classification',
+      'realm.discussion_subjects',
+      'realm.discussion_classifications',
+      'realm.discussion_search',
+    ],
   },
   play: async (context) => {
     await pageReady(context);
@@ -132,6 +147,11 @@ export const FindInOpenings: Story = {
   render: render({ ...combined, query: 'side by side' }, 'current', null),
 };
 export const FindInReplies: Story = { render: render({ filters: comparingEditions, query: 'fox' }) };
+// Search for decoder_42% to reach the fifth report, then open its nested reply on the second reading page.
+const bugsAndModel = { filters: bugsSection, subjectId: linkedModel.id };
+export const BugsAndModel: Story = {
+  render: render(bugsAndModel, 'bugs', participationAccountId),
+};
 export const NoAcceptedAnswer: Story = {
   render: render({ filters: featured, questionsOnly: 'yes', answerStatus: 'no-accepted-answer' }),
 };
@@ -213,22 +233,57 @@ export const SearchWithinSection: Story = {
   },
 };
 
-export const ChooseRepliesInSection: Story = {
+export const SearchRepliesInSection: Story = {
   ...FindInReplies,
   tags: ['interaction', '!dev'],
   play: async (context) => {
     await pageReady(context);
     const view = within(context.canvasElement);
     await userEvent.click(await view.findByRole('button', { name: m.board_discussion_search_replies_choose() }));
-    const picker = within(await view.findByRole('search', { name: m.discussion_reply_search_title() }));
-    await expect(picker.getByRole('searchbox', { name: m.gapreplysearch_field() })).toHaveValue('fox');
-    const choices = picker.getAllByRole('checkbox');
-    await expect(choices).toHaveLength(2);
-    for (const choice of choices) await expect(choice).not.toBeChecked();
-    await userEvent.click(picker.getByRole('checkbox', { name: /Which translation stayed with you/ }));
-    await userEvent.click(picker.getByRole('button', { name: m.search_submit() }));
-    const matches = await view.findByRole('list', { name: /Which translation stayed with you/ });
-    await expect(within(matches).getByText(/fox’s lines short/)).toBeVisible();
+    const form = within(await view.findByRole('search', { name: m.thread_search_replies() }));
+    await expect(form.getByRole('searchbox', { name: m.gapreplysearch_field() })).toHaveValue('fox');
+    await userEvent.click(form.getByRole('button', { name: m.search_submit() }));
+    const matches = within(await view.findByRole('list', { name: m.thread_search_replies() }));
+    await expect(matches.getByText(first.title!)).toBeVisible();
+    await expect(matches.getByText(/fox’s lines short/)).toBeVisible();
+  },
+};
+
+export const GuestFindsLateReply: Story = {
+  tags: ['interaction', '!dev'],
+  parameters: publicDirectory,
+  render: render(bugsAndModel, 'bugs', null),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await userEvent.click(await view.findByText(m.thread_search_replies()));
+    const form = within(await view.findByRole('search', { name: m.thread_search_replies() }));
+    await userEvent.type(form.getByRole('searchbox', { name: m.gapreplysearch_field() }), 'decoder_42%');
+    await userEvent.click(form.getByRole('button', { name: m.search_submit() }));
+    await userEvent.click(await view.findByRole('button', { name: m.threads_next_page() }));
+    const matches = within(await view.findByRole('list', { name: m.thread_search_replies() }));
+    await expect(matches.getByText('Why do translated footnotes disappear?')).toBeVisible();
+    await expect(matches.getByText(/Choose decoder_42%/)).toBeVisible();
+    const result = matches.getByRole('link', { name: (name) => name.includes(m.gapreplysearch_open()) });
+    const destination = new URL(result.getAttribute('href')!, 'https://rezics.invalid');
+    await expect(destination.href).not.toContain('decoder_42');
+    const origin = new URL(destination.searchParams.get('placeReturn')!, destination);
+    await expect(origin.searchParams.get('subject')).toBe(linkedModel.id);
+    await expect(origin.searchParams.get('filters')).toBe(bugsSection);
+    await userEvent.click(result);
+    await waitFor(
+      () => {
+        const post = context.canvasElement.querySelector(destination.hash);
+        expect(post).toHaveTextContent('Choose decoder_42% in the export preset.');
+      },
+      { timeout: 8000 },
+    );
+    const back = (await view.findAllByRole('link', { name: /Readers Across Languages/ })).find(
+      (link) => link.getAttribute('href') === origin.pathname + origin.search,
+    );
+    await userEvent.click(back!);
+    await expect(await view.findByRole('link', { name: 'Long chapters lose their final paragraph' })).toBeVisible();
+    await expect(view.queryByRole('link', { name: first.title! })).toBeNull();
   },
 };
 

@@ -169,11 +169,12 @@ export const realmProfilePost = {
   thread: { id: thread.id, title: thread.title },
 };
 function discussionComments(threadId: string) {
-  return threadId === thread.id
+  const replies = realmDiscussionReplies(threadId);
+  return replies.length
     ? {
         ...emptyComments,
-        count: { kind: 'exact' as const, value: interfaceRealmReplies.length },
-        lastActivityAt: interfaceRealmReplies.at(-1)!.createdAt,
+        count: { kind: 'exact' as const, value: replies.length },
+        lastActivityAt: replies.at(-1)!.createdAt,
       }
     : emptyComments;
 }
@@ -318,6 +319,86 @@ export const interfaceRealmDiscussionThreads = [
 export const newestRealmDiscussions = interfaceRealmDiscussionThreads.toSorted((left, right) =>
   right.createdAt.localeCompare(left.createdAt),
 );
+
+const reports = [
+  ['Long chapters lose their final paragraph', 'The last paragraph goes missing only in chapters above 8,000 words.'],
+  ['Apostrophes split proper names', 'In the French edition, O’Connor appears as two names in the index.'],
+  ['Mixed scripts change the line order', 'The source and translation switch places in a bilingual caption.'],
+  ['The glossary repeats the first entry', 'Each new page starts with a translated copy of the same term.'],
+  ['Why do translated footnotes disappear?', 'I can see the markers, but the notes disappear after export.'],
+] as const;
+let bugReports: ReturnType<typeof createBugReports> | undefined;
+
+function createBugReports(modelId: string) {
+  const discussions = reports.map(([title, description], index) => {
+    const item = fixtureThread(400 + index * 3, title, description, '2026-11-0' + (6 - index), 'd'.repeat(64), {
+      question: true,
+    });
+    const subjectIds = [modelId];
+    return { ...item, subjectIds, firstPost: { ...item.firstPost, subjectIds } };
+  });
+  const footnotes = discussions.at(-1)!;
+  const replies = [
+    'Does the source have endnotes or footnotes?',
+    'Footnotes, with a separate marker for each note.',
+    'The first edition uses the same markers. I can reproduce it there.',
+    'I still see the translated notes in the editor.',
+    'The preview shows every note for me as well.',
+    'Which languages did you select?',
+    'French to English. It happens in English to Spanish too.',
+    'I tried a short passage with two notes and both survived.',
+    'Try it with notes on different pages.',
+    'That did it. My second page loses its notes.',
+    'I see the markers on both pages after saving.',
+    'Plain text export keeps the notes at the end.',
+    'Can you try the side-by-side layout?',
+    'The two-column layout keeps only the source notes.',
+    'I checked the output before the layout step. The notes are missing there already.',
+    'Does splitting the chapters change the output?',
+    'Yes, but the numbering starts over for each part.',
+    'Could the model be treating markers as ordinary punctuation?',
+    'The old model keeps the same markers, even on long chapters.',
+    'The issue began after I changed the export preset.',
+    'Which setting keeps the markers and the translated text together?',
+    'Choose decoder_42% in the export preset. It preserves note numbers across page breaks.',
+  ].map((text, index) => ({
+    ...thread.firstPost,
+    threadId: footnotes.id,
+    authorId: (index % 2 ? mira : jonas).id,
+    id: id(500 + index),
+    revisionId: id(600 + index),
+    parentId: index === 21 ? id(520) : footnotes.firstPost.id,
+    createdAt: new Date(Date.parse(footnotes.createdAt) + (index + 1) * 300_000).toISOString(),
+    body: fromPlainText(text, 'blocks'),
+  }));
+  return { discussions, replies };
+}
+
+export function prepareBugReports(modelId: string) {
+  const visit = createBugReports(modelId);
+  bugReports = visit;
+  return {
+    discussions: visit.discussions,
+    release: () => {
+      if (bugReports === visit) bugReports = undefined;
+    },
+  };
+}
+
+function discussionById(threadId?: string) {
+  return (
+    interfaceRealmDiscussionThreads.find((item) => item.id === threadId) ??
+    bugReports?.discussions.find((item) => item.id === threadId)
+  );
+}
+
+export function realmDiscussionReplies(threadId: string) {
+  if (threadId === thread.id) return interfaceRealmReplies;
+  return bugReports?.replies[0]?.threadId === threadId ? bugReports.replies : [];
+}
+
+const lateReplies = 'later_footnotes';
+const replyWindow = 20;
 
 function workSummary(languages: readonly string[]) {
   const [language, value] = Object.entries(chosenLabels(interfaceWork.labels, languages))[0] ?? [
@@ -738,14 +819,16 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/posts\/([^/]+)\/location$/,
-    story: ({ match }) => {
-      const selected = interfaceRealmDiscussionThreads.find((row) => row.id === match?.[1]);
+    story: ({ match, request }) => {
+      const selected = discussionById(match?.[1]);
       if (!selected) return;
       const post = match?.[2];
-      return selected.firstPost.id === post ||
-        (selected.id === thread.id && interfaceRealmReplies.some((reply) => reply.id === post))
-        ? { status: 200, cursor: null }
-        : { status: 404, code: 'not_found' };
+      if (post === selected.firstPost.id) return { status: 200, cursor: null };
+      const replies = realmDiscussionReplies(selected.id);
+      const index = replies.findIndex((reply) => reply.id === post);
+      if (index < 0) return { status: 404, code: 'not_found' };
+      const position = new URL(request.url).searchParams.get('sort') === 'new' ? replies.length - index - 1 : index;
+      return { status: 200, cursor: position >= replyWindow ? lateReplies : null };
     },
   },
   {
@@ -937,7 +1020,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
     story: ({ match }) => {
-      if (!interfaceRealmDiscussionThreads.some((item) => item.id === match?.[1])) return;
+      if (!discussionById(match?.[1])) return;
       return { status: 200, __responseBody: { version: null, reason: null, canManage: false } };
     },
   },
@@ -945,7 +1028,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)(\/reading-page)?$/,
     story: ({ match, request }) => {
-      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
+      const selected = discussionById(match?.[1]);
       if (!selected) return;
       const signedIn = request.headers.has('authorization');
       const voter = storyAccountId();
@@ -954,8 +1037,16 @@ export const routes: FakeRoute[] = [
         ? { ...selected, ...observation }
         : { ...selected, reactions: observation.reactions };
       if (!match?.[2]) return { status: 200, thread: countedThread, reactionsAsOf: voteSource() };
-      const replies = selected.id === thread.id ? [...interfaceRealmReplies] : [];
-      const page = authoredReadingPage(countedThread, replies, replies.length ? [author, mira, jonas] : [author]);
+      const params = new URL(request.url).searchParams;
+      const replies = realmDiscussionReplies(selected.id);
+      const ordered = params.get('sort') === 'new' ? replies.toReversed() : replies;
+      const cursor = params.get('cursor');
+      if (cursor && (cursor !== lateReplies || ordered.length <= replyWindow))
+        return { status: 400, code: 'invalid_cursor' };
+      const items = cursor ? ordered.slice(replyWindow) : ordered.slice(0, replyWindow);
+      const page = authoredReadingPage(countedThread, items, items.length ? [author, mira, jonas] : [author]);
+      page.query.cursor = cursor;
+      page.replies.next = !cursor && ordered.length > replyWindow ? lateReplies : null;
       const comments = discussionComments(selected.id);
       page.conversationActivity = {
         state: 'current',
@@ -995,7 +1086,7 @@ export const routes: FakeRoute[] = [
     method: 'PUT',
     path: /^\/v1\/threads\/([^/]+)\/reaction$/,
     story: async ({ match, request }) => {
-      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
+      const selected = discussionById(match?.[1]);
       if (!selected) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'need_authentication' };
       if (readOnlyParticipant()) return { status: 403 };
@@ -1012,7 +1103,7 @@ export const routes: FakeRoute[] = [
     method: 'DELETE',
     path: /^\/v1\/threads\/([^/]+)\/reaction$/,
     story: ({ match, request }) => {
-      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
+      const selected = discussionById(match?.[1]);
       if (!selected) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'need_authentication' };
       if (readOnlyParticipant()) return { status: 403 };
