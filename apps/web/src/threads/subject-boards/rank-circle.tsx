@@ -27,8 +27,26 @@ function Evidence({
   sources: Contribution[];
   labels: Map<string, string>;
   first: string;
-  second: string;
+  second?: string;
 }) {
+  if (!second) {
+    const count = sources.filter(({ positions }) => positions.get(first)?.level != null).length;
+    return (
+      <details>
+        <summary className="min-h-11 cursor-pointer py-3 font-medium">
+          {m.rank_circle_placed({ count, total: sources.length })}
+        </summary>
+        <ul className="divide-y border-y">
+          {sources.map((source) => (
+            <li key={source.id} className="flex justify-between gap-3 py-2">
+              <bdi>{sourceName(source)}</bdi>
+              <span className="shrink-0 max-w-[42%] text-end">{place(source, first)}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    );
+  }
   const totals = pairTotals(sources, first, second);
   return (
     <>
@@ -79,9 +97,10 @@ export function RankCircle({ active, board, name }: Props) {
   const [different, filter] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const own = useMemo(() => contribution(board, '', 0), [board]);
+  const duplicate = files.find((file) => file.signature === own.signature);
   const sources = useMemo(
-    () => [{ ...own, included: includeOwn && !files.some((file) => file.signature === own.signature) }, ...files],
-    [own, includeOwn, files],
+    () => [{ ...own, included: includeOwn && !duplicate }, ...files],
+    [own, includeOwn, files, duplicate],
   );
   const selected = useMemo(() => sources.filter((row) => row.included), [sources]);
   const summary = useMemo(() => {
@@ -99,7 +118,11 @@ export function RankCircle({ active, board, name }: Props) {
   const rows = [...labels]
     .filter(
       ([key, label]) =>
-        key !== first && (!first || !withdrawn.has(key)) && label.normalize('NFC').toLowerCase().includes(needle),
+        !managing &&
+        !second &&
+        key !== first &&
+        (!first || !withdrawn.has(key)) &&
+        label.normalize('NFC').toLowerCase().includes(needle),
     )
     .sort((a, b) => a[1].localeCompare(b[1], getLocale()))
     .flatMap(([key, label]) => {
@@ -125,6 +148,11 @@ export function RankCircle({ active, board, name }: Props) {
           {managing ? m.rank_circle_results() : m.rank_circle_sources()}
         </Button>
       </div>
+      {duplicate ? (
+        <p role="status">
+          {m.rank_challenge_answer()} · {m.rank_circle_duplicate({ source: sourceName(duplicate) })}
+        </p>
+      ) : null}
       {managing ? (
         <CircleFiles
           sources={sources}
@@ -151,16 +179,30 @@ export function RankCircle({ active, board, name }: Props) {
                 {second ? m.rank_circle_pairs() : m.rank_challenge_back()}
               </Button>
               {!second ? (
-                <strong>
-                  <bdi>{labels.get(first)}</bdi>
-                </strong>
+                <>
+                  <strong>
+                    <bdi>{labels.get(first)}</bdi>
+                  </strong>
+                  <Button
+                    type="button"
+                    className="ui-control-sm ms-auto"
+                    variant="ghost"
+                    onClick={() => {
+                      setWithdrawn(new Set(withdrawn).add(first));
+                      filter(false);
+                      select(undefined);
+                    }}
+                  >
+                    {m.rank_circle_withdraw()}
+                    <span className="sr-only">{labels.get(first)}</span>
+                  </Button>
+                </>
               ) : null}
             </div>
           ) : null}
           {!selected.length ? <p role="status">{m.rank_circle_empty()}</p> : null}
-          {first && second ? (
-            <Evidence first={first} second={second} sources={selected} labels={labels} />
-          ) : (
+          {first ? <Evidence first={first} {...(second && { second })} sources={selected} labels={labels} /> : null}
+          {!second ? (
             <>
               <p className="text-muted-foreground">{first ? m.rank_circle_detail() : m.rank_circle_method()}</p>
               <div className="flex flex-wrap items-center gap-2">
@@ -182,7 +224,7 @@ export function RankCircle({ active, board, name }: Props) {
                   {m.board_compare_differences()}
                 </Button>
               </div>
-              <ul key={first} className="max-h-[43dvh] divide-y overflow-auto overscroll-contain border-y">
+              <ul key={first} className="max-h-[44dvh] divide-y overflow-auto overscroll-contain border-y">
                 {rows.map(({ key, label, row, pair }) => (
                   <li key={key} className="flex items-center gap-2 py-1">
                     {row || pair ? (
@@ -206,13 +248,15 @@ export function RankCircle({ active, board, name }: Props) {
                                 {m.rank_circle_placed({ count: row.placed, total: selected.length })}
                               </span>
                             ) : null}
+                            {row?.divided || pair?.divided ? (
+                              <span className="ms-2">
+                                {row ? m.rank_circle_divided({ count: row.divided }) : m.rank_circle_split()}
+                              </span>
+                            ) : null}
                           </span>
                           <span className="font-normal text-muted-foreground tabular-nums">
                             {row ? m.rank_circle_score(row) : m.rank_circle_pair(pair!)}
                           </span>
-                          {row?.divided || pair?.divided ? (
-                            <span>{row ? m.rank_circle_divided({ count: row.divided }) : m.rank_circle_split()}</span>
-                          ) : null}
                         </span>
                         <ChevronRight aria-hidden />
                       </Button>
@@ -221,19 +265,18 @@ export function RankCircle({ active, board, name }: Props) {
                         {label} · {m.rank_circle_withdrawn()}
                       </span>
                     )}
-                    {!first ? (
+                    {!first && !row ? (
                       <Button
                         type="button"
                         className="ui-control-sm"
-                        variant={row ? 'ghost' : 'outline'}
+                        variant="outline"
                         onClick={() => {
                           const next = new Set(withdrawn);
-                          if (row) next.add(key);
-                          else next.delete(key);
+                          next.delete(key);
                           setWithdrawn(next);
                         }}
                       >
-                        {row ? m.rank_circle_withdraw() : m.rank_circle_restore()}
+                        {m.rank_circle_restore()}
                         <span className="sr-only">{label}</span>
                       </Button>
                     ) : null}
@@ -242,7 +285,7 @@ export function RankCircle({ active, board, name }: Props) {
               </ul>
               {!rows.length ? <p role="status">{m.rank_challenge_empty()}</p> : null}
             </>
-          )}
+          ) : null}
         </>
       )}
     </>

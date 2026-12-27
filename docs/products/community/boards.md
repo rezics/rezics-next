@@ -52,10 +52,13 @@ download can count twice if it has new keys. Rank cannot verify who answered.
 Choose **View comparison**. Names appear alphabetically. Each row counts
 opponents. A choice leads an opponent when more answers put it first in that
 pair. Equal counts leave them level. If no answer places both, they stay
-unpaired. **Withdraw** leaves a choice out of every comparison. **Restore**
-brings it back. The original files stay intact.
+unpaired.
 
-Open a name, then another to see the original placements. A shared tier is a
+Open a name and expand **Ranked in** for its placements. **Withdraw** leaves
+this choice out of every comparison. **Restore** on the list brings it back.
+The original files stay intact.
+
+Open an opponent to see the pair side by side. A shared tier is a
 tie. Missing, ambiguous and unplaced entries supply no preference. **Differences
 only** finds pairs where the answers disagree, including a tie against a
 preference. Choose **Sources** to uncheck or remove a file. **View comparison**
