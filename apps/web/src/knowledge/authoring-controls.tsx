@@ -133,7 +133,9 @@ export function KnowledgeDestinationReview({
   detail,
   subjectIds,
   showSubject = false,
+  sourceRevisionId,
 }: {
+  sourceRevisionId?: string;
   showSubject?: boolean;
   locale: string;
   destination: KnowledgeAuthoringDestination;
@@ -187,6 +189,13 @@ export function KnowledgeDestinationReview({
             value={destination.structureRevisionId}
             locale={locale}
           />
+          {sourceRevisionId && (
+            <KnowledgeIdentity
+              label={m.knowledge_backlinks_source_revision({}, options)}
+              value={sourceRevisionId}
+              locale={locale}
+            />
+          )}
           <KnowledgeSubjectIds label={m.knowledge_private_subject_ids({}, options)} ids={subjectIds} locale={locale} />
         </dl>
       </KnowledgeDetails>
