@@ -95,7 +95,8 @@ function TableVisit({ copy }: { copy: TableCopy }) {
           : null;
     const node = button ?? results.current;
     node?.focus({ preventScroll: true });
-    node?.scrollIntoView({ block: button ? 'nearest' : 'start' });
+    if (button) (button.closest('article') ?? button).scrollIntoView({ block: 'nearest' });
+    else results.current?.scrollIntoView({ block: 'start' });
   });
 
   function filter(next: Filters) {

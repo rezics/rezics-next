@@ -128,7 +128,13 @@ export function RecordEditor({
       {deleting ? (
         <div className="space-y-2">
           <p role="alert">
-            {copy.remove} · #{initial.id} · <bdi>{initial.title}</bdi> · <bdi>{initial.source}</bdi>
+            {copy.remove} · #{initial.id} · <bdi>{initial.title}</bdi>
+            {initial.source && (
+              <>
+                {' '}
+                · <bdi>{initial.source}</bdi>
+              </>
+            )}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
