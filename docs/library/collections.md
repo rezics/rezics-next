@@ -100,8 +100,16 @@ Do not forward pasted URLs, use a server lookup for arbitrary links or treat a v
 private page read, title-prefix search, pins, layout and continuation as **My collections** in Library.
 Show manually arranged Collections in their native order. The owner's current window can contain
 only built-ins or rules and still have a next page. Do not scan for a fuller page or infer a global count.
-Library still offers the full directory. A private title search stays in the directory. A list opened from
-those results gets a clean return to My lists, and browser Back keeps the search history entry.
+Library still offers its full directory. A list opened from **My lists** can return to the same page
+and layout, including after creation, editing or a refused read. The directory checks the current
+account and fresh rows before refocusing the exact list. A newly created guide might fall outside
+that page. Keep the page in that case and return focus to **New list** if it is available.
+
+A title search and its cursor stay off guide and creation links. One same-tab visit remembers the
+directory for the same viewer. A new tab or discarded visit gets a clean My lists link. Browser Back
+can still reopen the original directory history entry. On a dedicated Lists site, a legacy Library
+return falls back to My lists without transferring the query to Main. Choosing Library directly
+still opens its own directory.
 
 Creation uses its own operation admission, independently of public discovery. Opening **New list** from
 Lists returns the newly created Collection to this workspace. Keep each draft in its current viewer

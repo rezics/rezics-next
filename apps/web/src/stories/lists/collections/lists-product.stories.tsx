@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { prepareCollectionDirectory } from '../../../kernel/fake/a-collection-review';
-import { setCollectionStoryMode } from '../../../kernel/fake/collection-page-stories';
+import { interruptNextGuideNote, setCollectionStoryMode } from '../../../kernel/fake/collection-page-stories';
 import { exactCollectionShare, exactCollectionShareFixture } from '../../../kernel/fake/collection-exact-share';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import { m } from '../../../paraglide/messages.js';
-import { getLocale } from '../../../paraglide/runtime.js';
-import { PageStory } from '../../page';
+import { productLink } from '../../../product-entry-navigation';
+import { deLocalizeUrl, getLocale, localizeUrl } from '../../../paraglide/runtime.js';
+import { PageStory, type PageStoryContext } from '../../page';
 
 const meta = {
   title: 'Lists/Collections/Lists',
@@ -136,5 +137,150 @@ export const CreateAfterInterruption: Story = {
     await expect(main.queryByRole('button', { name: m.collection_reading_public_order() })).toBeNull();
     await userEvent.click(await main.findByRole('button', { name: m.library_collection_add_items() }));
     await expect(await main.findByRole('combobox', { name: m.library_collection_find_subject() })).toBeVisible();
+  },
+};
+
+// Reuse the site's actual output policy. A Library return would leave this preview for Main.
+function onListsHost({ router }: PageStoryContext) {
+  const site = {
+    entry: { mode: 'site', product: 'lists', origin: window.location.origin },
+    website: 'https://main.rezics.invalid',
+  } as const;
+  router.update({
+    ...router.options,
+    rewrite: {
+      input: ({ url }) => deLocalizeUrl(url).href,
+      output: ({ url }) => productLink(localizeUrl(url), site),
+    },
+  });
+}
+
+const later = '/collections/mine?layout=previews&cursor=winter-reading';
+export const LaterPrivateGuide: Story = {
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path={later} prepareFixture={first} onReady={onListsHost} />
+  ),
+};
+
+export const ReturnAfterSaving: Story = {
+  ...LaterPrivateGuide,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const main = within(await canvas.findByRole('main'));
+    const directory = '/' + getLocale() + later;
+    const mine = () => main.findByRole('link', { name: m.collection_lists_mine() });
+    const newList = await main.findByRole('link', { name: m.collection_lists_new() });
+    await userEvent.click(newList);
+    const title = await main.findByRole('textbox', { name: m.library_collection_title() });
+    await expect(await mine()).toHaveAttribute('href', directory);
+    const label = 'Two journeys in winter';
+    await userEvent.type(title, label);
+    await userEvent.click(main.getByText(m.library_visibility_private(), { selector: 'strong' }));
+    await userEvent.click(main.getByRole('button', { name: m.library_collection_create() }));
+    await main.findByRole('heading', { level: 1, name: label });
+    const rows = () => canvasElement.querySelectorAll<HTMLElement>('[data-collection-member-id]');
+    const body = within(canvasElement.ownerDocument.body);
+    for (const note of ['Start with the train scene.', 'Read the scene again.']) {
+      const count = rows().length;
+      await userEvent.click(await main.findByRole('button', { name: m.library_collection_add_items() }));
+      const form = within(await main.findByRole('form', { name: m.library_collection_add_items() }));
+      await userEvent.type(form.getByRole('combobox', { name: m.library_collection_find_subject() }), 'Snow');
+      await userEvent.click(await body.findByRole('option', { name: /Snow Country/ }));
+      await userEvent.click(form.getByText(m.library_member_note(), { selector: 'summary' }));
+      const draft = form.getByRole('textbox', { name: m.library_member_note() });
+      await userEvent.type(draft, note);
+      if (!count) {
+        await userEvent.click(await mine());
+        const prompt = await body.findByRole('alertdialog');
+        await userEvent.click(
+          within(prompt).getByRole('button', { name: m.library_collection_draft_navigation_stay() }),
+        );
+        await expect(draft).toHaveValue(note);
+      }
+      await userEvent.click(form.getByRole('button', { name: m.library_collection_add_selected() }));
+      await waitFor(() => expect(rows()).toHaveLength(count + 1));
+    }
+    const second = rows()[1]!.dataset.collectionMemberId!;
+    const returnToRow = async () => {
+      const link = await mine();
+      await expect(link).toHaveAttribute('href', directory);
+      await userEvent.click(link);
+      const result = await main.findByRole('link', { name: label });
+      await waitFor(() => expect(result).toHaveFocus());
+      return result;
+    };
+    await userEvent.click(await returnToRow());
+    await waitFor(() => expect(rows()[1]).toHaveAttribute('data-collection-member-id', second));
+    await userEvent.click(rows()[1]!.querySelector('[data-collection-detail-opener]')!);
+    await userEvent.click(await main.findByRole('button', { name: m.collection_reading_edit_item() }));
+    const item = await main.findByDisplayValue('Read the scene again.');
+    await userEvent.clear(item);
+    const updated = 'What changed in the reflection?';
+    await userEvent.type(item, updated);
+    interruptNextGuideNote();
+    await userEvent.click(main.getByRole('button', { name: m.library_collection_save() }));
+    const retry = await main.findByRole('button', { name: m.collection_save_retry_original() });
+    await expect(item).toHaveValue(updated);
+    await userEvent.click(retry);
+    await waitFor(() => expect(canvasElement.ownerDocument.activeElement === rows()[1]).toBe(true));
+    await expect(rows()[1]).toHaveAttribute('data-collection-member-id', second);
+    await expect(rows()[1]).toHaveTextContent(updated);
+    await expect(rows()[0]).toHaveTextContent('Start with the train scene.');
+    await returnToRow();
+  },
+};
+
+function archivedUnavailable() {
+  const restore = archive();
+  setCollectionStoryMode('hidden');
+  return restore;
+}
+
+export const ReturnAfterWithdrawal: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path="/collections/mine?layout=rows&title=Books&cursor=directory-100"
+      prepareFixture={archivedUnavailable}
+      onReady={onListsHost}
+    />
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const main = within(await canvas.findByRole('main'));
+    const result = () => canvasElement.querySelector<HTMLAnchorElement>(`[data-collection-row="${collection.id}"] a`);
+    await waitFor(() => expect(result()).toBeVisible());
+    const clean = '/' + getLocale() + '/collections/mine';
+    await expect(new URL(result()!.href).searchParams.get('returnTo')).toBe(clean);
+    await userEvent.click(result()!);
+    const back = await main.findByRole('link', { name: m.collection_lists_mine() });
+    await expect(back).toHaveAttribute('href', clean);
+    await expect(main.getByRole('heading', { name: m.not_found_heading() })).toBeVisible();
+    await userEvent.click(back);
+    await waitFor(() => expect(result()).toHaveFocus());
+    await expect(canvas.getByRole('searchbox', { name: m.library_collections_search() })).toHaveValue('Books');
+  },
+};
+
+export const LegacyLibraryReturn: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => {
+    const legacy = `/${getLocale()}/library/collections?title=Confidential&cursor=private-owner`;
+    return (
+      <PageStory
+        visitor="Signed In"
+        credentialMode="session"
+        path={list + '?' + new URLSearchParams({ returnTo: legacy })}
+        prepareFixture={archivedUnavailable}
+        onReady={onListsHost}
+      />
+    );
+  },
+  play: async ({ canvas }) => {
+    const main = within(await canvas.findByRole('main'));
+    const back = await main.findByRole('link', { name: m.collection_lists_mine() });
+    await expect(back).toHaveAttribute('href', '/' + getLocale() + '/collections/mine');
+    await expect(main.getByRole('heading', { name: m.not_found_heading() })).toBeVisible();
   },
 };

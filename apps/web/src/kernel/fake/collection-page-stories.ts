@@ -134,6 +134,11 @@ let finishPendingSave: (() => void) | undefined;
 const itemIds = members.map((member) => member.id);
 let editorNavigation = false;
 let createdGuide = false;
+let interruptNote = false;
+
+export function interruptNextGuideNote() {
+  interruptNote = true;
+}
 let boundaryUnknownSent = false;
 let boundaryReadFails = false;
 
@@ -154,6 +159,7 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
   mode = next;
   editorNavigation = editor;
   createdGuide = false;
+  interruptNote = false;
   destinationRevision = 3;
   destinationMembers = [];
   destinationMembersUnavailable = false;
@@ -435,8 +441,14 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/collections',
     story: ({ request }) => {
-      if (mode === 'first-guide' && new URL(request.url).searchParams.get('curatorAccountId') === curatorId())
-        return { status: 200, collections: createdGuide ? [collectionResponse(request).collection] : [], next: null };
+      if (mode === 'first-guide' && new URL(request.url).searchParams.get('curatorAccountId') === curatorId()) {
+        const params = new URL(request.url).searchParams;
+        const entries = [
+          ...(params.get('cursor') === 'winter-reading' ? [destinationCollection()] : []),
+          ...(createdGuide ? [collectionResponse(request).collection] : []),
+        ];
+        return { status: 200, collections: entries, next: null };
+      }
       if (editorNavigation && new URL(request.url).searchParams.get('curatorAccountId') === curatorId())
         return {
           status: 200,
@@ -779,6 +791,10 @@ async function writeStory(request: Request) {
     }
   }
   receipts.set(key, clone(response));
+  if (mode === 'first-guide' && interruptNote && request.method === 'PATCH' && match) {
+    interruptNote = false;
+    return { status: 503, code: 'unavailable' };
+  }
   if (request.method === 'POST' && /(?::move|\/\$move)$/.test(path)) {
     if (mode === 'boundary-refresh-failed') boundaryReadFails = true;
     if (mode === 'boundary-unknown' && !boundaryUnknownSent) {
