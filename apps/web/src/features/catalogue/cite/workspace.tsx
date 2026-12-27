@@ -231,8 +231,11 @@ export function CiteWorkspace({
         }),
         filename,
       );
+      return true;
     } catch {
-      setNotice(m.literary_reader_citation_download_failed({}, o));
+      // Structured files report failures beside the download control, below their preview.
+      if (format === 'project' || format === 'text') setNotice(m.literary_reader_citation_download_failed({}, o));
+      return false;
     }
   }
   if (!origin) return <p role="alert">{m.subject_citation_unavailable({}, o)}</p>;

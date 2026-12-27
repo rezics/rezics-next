@@ -175,7 +175,7 @@ export function Output({
   correct: (index: number, format: 'csl' | 'bib') => void;
   numbered: boolean;
   toggle: () => void;
-  download: (text: string, format: 'text' | 'csl' | 'bib') => void;
+  download: (text: string, format: 'text' | 'csl' | 'bib') => boolean;
   close: () => void;
 }) {
   const o = { locale };
@@ -347,10 +347,17 @@ function StructuredPreview({
   checked: NonNullable<ReturnType<typeof formatBibliography>>;
   locale: Locale;
   origin: string;
-  download: (text: string) => void;
+  download: (text: string) => boolean;
 }) {
   const o = { locale };
+  const [failed, setFailed] = useState(false);
   const { sources } = checked;
+  const ids = sources.map(({ source }) => source.id);
+  function edition(source: (typeof sources)[number]['source']) {
+    return sources.some(({ source: other }) => other.id !== source.id && other.title === source.title)
+      ? ' · ' + shortenIdentifier(source.id, ids)
+      : '';
+  }
   const bib = kind === 'bib';
   const result = bib ? formatBiblatex(sources, origin) : formatCsl(sources, origin);
   if (result.oversized !== undefined)
@@ -375,14 +382,13 @@ function StructuredPreview({
       </div>
       {bib && <PandocCitation checked={checked} locale={locale} />}
       {supplied.length > 0 && (
-        <div className="space-y-1 text-sm">
-          <h3 className="font-medium">{m.cite_author_label({}, o)}</h3>
+        <NativeDisclosure open={!bib} label={m.cite_author_label({}, o)}>
           {supplied.map(({ source, positions, authors }) => (
             <div key={source.id} className="flex flex-wrap items-center justify-between gap-x-2">
               <div className="min-w-0 flex-1">
                 <span className="text-muted-foreground">
-                  {positions.map((n) => '#' + n).join(', ')} ·{' '}
-                  <bdi>{source.isbn ? 'ISBN ' + source.isbn : source.title}</bdi>
+                  {positions.map((n) => '#' + n).join(', ')} · <bdi>{source.title}</bdi>
+                  {edition(source)}
                 </span>
                 <p>
                   <bdi>{authorNames(authors)}</bdi>
@@ -400,7 +406,7 @@ function StructuredPreview({
               </Button>
             </div>
           ))}
-        </div>
+        </NativeDisclosure>
       )}
       {review.length > 0 && (
         <NativeDisclosure label={m.cite_csl_review({ count: review.length }, o)}>
@@ -409,6 +415,7 @@ function StructuredPreview({
               <li className="py-2" key={source.id}>
                 <bdi className="font-medium">
                   {positions.map((n) => '#' + n).join(', ')} · {source.title}
+                  {edition(source)}
                 </bdi>
                 <p className="text-muted-foreground">
                   {source.isbn && <span className="block">ISBN {source.isbn}</span>}
@@ -440,11 +447,12 @@ function StructuredPreview({
         shortened={false}
         text={text}
         actions={
-          <Button variant="outline" type="button" className="ui-control" onClick={() => download(text)}>
+          <Button variant="outline" type="button" className="ui-control" onClick={() => setFailed(!download(text))}>
             {bib ? m.cite_bib_download({}, o) : m.cite_csl_download({}, o)}
           </Button>
         }
       />
+      {failed && <p role="alert">{m.literary_reader_citation_download_failed({}, o)}</p>}
       {bib && <p className="text-muted-foreground">{m.cite_bib_refresh({}, o)}</p>}
     </div>
   );
