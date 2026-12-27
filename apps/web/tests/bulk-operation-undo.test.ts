@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { BulkOperationUndo, undoOperand, bulkOperationUndoHref } from '../src/library/bulk-operation-undo';
+import { BulkOperationUndo, undoOffer, undoOperand, bulkOperationUndoHref } from '../src/library/bulk-operation-undo';
 import { prepareNativeBulkUndo } from '../src/library/bulk-operation-undo-native';
 import type { OperationAddress } from '../src/library/bulk-operation-recovery-native';
 import { receiveUndoEvidence } from '../src/library/bulk-operation-undo-evidence';
@@ -14,7 +14,7 @@ const ready = {
   page: { outcomes: [outcome, { ...outcome, ordinal: '1', subjectId: 'book-two' }], next: null },
 };
 
-test('reopened Undo uses only disclosed personal removal evidence and its original deadline', () => {
+test('reopened Undo uses only disclosed personal removal evidence', () => {
   expect(receiveUndoEvidence({ ...ready, page: { ...ready.page, next: 'x'.repeat(4097) } }).state).toBe('unavailable');
   expect(receiveUndoEvidence({ ...ready, page: { ...ready.page, next: 'x'.repeat(4096) } }).state).toBe('ready');
   expect(
@@ -36,7 +36,22 @@ test('reopened Undo uses only disclosed personal removal evidence and its origin
   ])
     expect(undoOperand(operation, row)).toBeUndefined();
   expect(undoOperand({ ...operation, action: 'remove_from_collection' }, outcome)).toBeUndefined();
-  expect(undoOperand(operation, outcome, Date.parse(outcome.deletion!.restoreUntil))).toBeUndefined();
+});
+
+test('a new Undo requires both windows to be open and preserves the exact item deadline', () => {
+  const itemEnd = outcome.deletion!.restoreUntil;
+  const resultsEnd = operation.resultsExpireAt;
+  const laterItem = { ...outcome, deletion: { ...outcome.deletion!, restoreUntil: '2099-12-03T00:00:00Z' } };
+  for (const [row, cutoff] of [
+    [outcome, itemEnd],
+    [laterItem, resultsEnd],
+  ] as const) {
+    const before = Date.parse(cutoff) - 1;
+    expect(undoOffer(operation, row, before)?.startBefore).toBe(cutoff);
+    expect(undoOperand(operation, row, before)?.restoreUntil).toBe(row.deletion!.restoreUntil);
+    expect(undoOperand(operation, row, Date.parse(cutoff))).toBeUndefined();
+  }
+  expect(undoOperand({ ...operation, resultsExpireAt: 'invalid' }, outcome)).toBeUndefined();
 });
 
 test('GET captures nothing; each chosen restore retains its own sender, full headers and command across read recovery', async () => {
