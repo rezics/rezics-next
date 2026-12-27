@@ -411,13 +411,8 @@ export async function observeRealmSubjectPopulation(
   const ancestor = await createRealmSubjectScope(pool).observe(realm, deadline);
   const sweep =
     coverage?.unresolved === '0' && ancestor
-      ? await realmSubjectHome(
-          pool,
-          0,
-          deadline,
-          false,
-          async (client) =>
-            (await nativeSourceQuery(client, maintenanceRead, { consumer: REALM_SUBJECT_LIFECYCLE_EFFECT }))[0],
+      ? await realmSubjectHome(pool, 0, deadline, false, (client) =>
+          nativeSourceQuery(client, maintenanceRead, { consumer: REALM_SUBJECT_LIFECYCLE_EFFECT }),
         )
       : null;
   const revision = createHash('sha256')
