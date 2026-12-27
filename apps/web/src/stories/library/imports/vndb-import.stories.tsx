@@ -464,7 +464,7 @@ const tideboundGames = [
   },
 ];
 
-function prepareSavedChoices() {
+function prepareSavedChoices(start: 'preview' | 'reviewed' = 'preview') {
   const rows = tideboundGames.map((game, ordinal) => {
     const row = vndbLifecyclePreviewRow({
       ordinal,
@@ -478,6 +478,16 @@ function prepareSavedChoices() {
         ...row.nativeScore,
         currentVote: { state: 'set', units: 0, revision: 4, at: '2026-11-04T00:01:00Z' },
       };
+    if (ordinal && start === 'reviewed') {
+      const previous = vndbLifecycleReviewedRow();
+      const baseline = { state: 'planned', revision: 3, incarnationId: reviewId(313) };
+      const score = previous.scoreDecision;
+      if (!row.target || !previous.decision || !score || !('action' in score))
+        throw new Error('Expected a reviewed work');
+      row.target.baseline = baseline;
+      row.decision = { ...previous.decision, targetId: game.id, state: 'completed', baseline, replace: true };
+      row.scoreDecision = { ...score, targetId: game.id, units: 16, currentVote: row.nativeScore.currentVote };
+    }
     return row;
   });
   const release = prepareVndbReview(viewerId, { ...vndbLifecyclePage(rows), uploadId: reviewUpload });
@@ -488,17 +498,69 @@ function prepareSavedChoices() {
   };
 }
 
-export const UnchangedReopen: Story = {
-  name: 'Return to saved Library choices and votes before applying',
-  render: () => (
+const prepareEdit = () => prepareSavedChoices('reviewed');
+
+function savedChoicesPage(prepareFixture: typeof prepareEdit) {
+  return (
     <PageStory
       visitor="Signed In"
       accountId={viewerId}
       prepareSessionOnEntry
-      prepareFixture={prepareSavedChoices}
+      prepareFixture={prepareFixture}
       path={vndbReviewHref({ uploadId: reviewUpload, offset: 0 })}
     />
-  ),
+  );
+}
+
+export const EditSavedMatch: Story = {
+  name: 'Editing the same match preserves status, vote and approval',
+  tags: ['!dev'],
+  render: () => savedChoicesPage(prepareEdit),
+  play: async ({ canvasElement }) => {
+    const edit = await within(canvasElement).findByRole('button', { name: m.library_vndb_edit_state() });
+    const row = within(edit.closest('article')!);
+    const button = (name: string) => row.getByRole('button', { name });
+    const field = (name: string) => row.getByRole('combobox', { name });
+    const check = (name: string) => row.getByRole('checkbox', { name });
+    const approvals = [
+      m.library_bangumi_replace(),
+      m.library_vndb_score_replace_vote(),
+      m.library_vndb_score_consent_apply_vote(),
+    ];
+
+    await userEvent.click(edit);
+    await chooseSelectValue(field(m.library_vndb_state_label()), 'paused');
+    await userEvent.click(button(m.library_vndb_score_use_candidate()));
+    await chooseSelectValue(field(m.library_vndb_score_units()), '12');
+    for (const label of approvals) await userEvent.click(check(label));
+
+    const selected = button(m.library_vndb_match_selected());
+    await expect(selected).toHaveAttribute('aria-pressed', 'true');
+    await expect(selected).toHaveAttribute('aria-disabled', 'true');
+    selected.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(button(m.library_import_state()));
+    await userEvent.click(button(m.library_vndb_score_use_candidate()));
+    await expectSelectValue(field(m.library_vndb_state_label()), 'paused');
+    await expectSelectValue(field(m.library_vndb_score_units()), '12');
+    for (const label of approvals) await expect(check(label)).toBeChecked();
+
+    await userEvent.type(field(m.library_vndb_target_search()), 'Journey');
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Journey/ }));
+    await expect(await row.findByText(m.library_vndb_match_unsaved())).toBeVisible();
+    await userEvent.click(button(m.library_vndb_use_match()));
+    await expect(field(m.library_vndb_target_search())).toHaveValue('');
+    await expectSelectValue(field(m.library_vndb_state_label()), '');
+    await expect(check(m.library_bangumi_replace())).not.toBeChecked();
+    await expect(button(m.library_vndb_score_use_candidate())).toHaveAttribute('aria-pressed', 'false');
+    await expect(row.getByText(m.library_vndb_score_selected_vote({ units: 16 }))).toBeVisible();
+    await expect(vndbReviewRequests()).toEqual(['read:0']);
+  },
+};
+
+export const UnchangedReopen: Story = {
+  name: 'Return to saved Library choices and votes before applying',
+  render: () => savedChoicesPage(prepareSavedChoices),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     const page = within(canvasElement.ownerDocument.body);

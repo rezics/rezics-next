@@ -16,7 +16,7 @@ import { suggestedTool } from '../asset-tools/catalogue';
 import { AssetToolEntry } from '../asset-tools/entry';
 import { CatalogueFileSources } from '../catalogue/catalogue-file-sources';
 import { AssetVersionComparison } from './asset-version-comparison';
-import { modelReference } from './asset-inspection';
+import { modelReference, spriteReference } from './asset-inspection';
 import { PackagePlan } from './package-plan';
 import { assetTechnicalFields, measurementFilter, previewSettings, type TechnicalField } from './asset-technical';
 import { assetFields, type AssetField } from './asset-publication';
@@ -341,7 +341,8 @@ export function AssetLead({ reading, showOverview }: { reading: AssetReading; sh
     fields.find((field) => field.property === 'schema:encodingFormat')?.rows.map((row) => row.content) ?? [];
   const tool = asset && suggestedTool(kind, formats);
   const settings = previewSettings(technical);
-  const reference = tool === 'model' ? modelReference(reading) : undefined;
+  const reference =
+    tool === 'model' ? modelReference(reading) : tool === 'image' ? spriteReference(reading) : undefined;
   const facts = fields.filter((field) => field.group === 'fact');
   const licence = fields.find(
     (field) => field.property === 'schema:license' || field.property === 'rezics:licenseName',

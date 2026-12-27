@@ -1,5 +1,6 @@
 import { appendSql } from '../database/pg-parameters.ts';
 import type { Pool, PoolClient } from 'pg';
+import { limit as pageLimit, orderBy, sql, where } from 'reylo';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { routeZeroReleasePointer } from '../semantic/definition-release-read.ts';
@@ -12,6 +13,7 @@ import { compareScopeOrderedTuple, scopeOrderedNameKey, type ScopeCollectionsSor
 import afterSql from './type-collection-rank-after.sql';
 import cutSql from './type-collection-rank-cut.sql';
 import firstSql from './type-collection-rank-first.sql';
+import bookPreview from './type-book-preview.sql';
 
 export type TypeCollectionRankCut = Readonly<{
   physicalTarget: string;
@@ -19,10 +21,12 @@ export type TypeCollectionRankCut = Readonly<{
   types: readonly Readonly<{ type: string; revision: string }>[];
 }>;
 
+type BookPreviewTuple = [slot: number, subject: string];
+
 export type TypeCollectionRankContinuation = Readonly<{
   cut: TypeCollectionRankCut;
   /** Last raw tuple consumed by the caller, excluding unused lookahead. */
-  after: ScopeCollectionsSortTuple;
+  after: ScopeCollectionsSortTuple | BookPreviewTuple;
 }>;
 
 export async function isTypeCollectionRankCurrent(
@@ -47,9 +51,10 @@ export async function isTypeCollectionRankCurrent(
 }
 
 type RankedHit = Omit<SearchHit, 'sort'> & { sort: [number, string | null, string] };
-type RankPage =
+type PreviewHit = Omit<SearchHit, 'sort'> & { sort: BookPreviewTuple };
+type RankPage<Hit extends SearchHit> =
   | { state: 'changed' | 'unavailable' }
-  | { state: 'ready'; cut: TypeCollectionRankCut; hits: RankedHit[]; exhausted: boolean; examined: number };
+  | { state: 'ready'; cut: TypeCollectionRankCut; hits: Hit[]; exhausted: boolean; examined: number };
 
 type RankRequest = {
   physicalTarget: string;
@@ -196,8 +201,12 @@ export async function readSingleTypePublication(
   };
 }
 
-/** Read the published candidate order. Current disclosure and release checks belong to serving. */
-export async function readTypeCollectionRank(pool: Pool, request: RankRequest): Promise<RankPage> {
+/** Both orders use the same published membership. Only serving can authorize a candidate. */
+async function readPublishedTypes<Hit extends SearchHit>(
+  pool: Pool,
+  request: RankRequest,
+  read: (client: PoolClient, types: string[]) => Promise<Hit[]>,
+): Promise<RankPage<Hit>> {
   const { physicalTarget, incarnation, limit, continuation } = request;
   if (
     !Number.isSafeInteger(limit) ||
@@ -221,18 +230,6 @@ export async function readTypeCollectionRank(pool: Pool, request: RankRequest): 
       expected.types.some((item, index) => item.type !== types[index]))
   )
     return { state: 'changed' };
-  const after = continuation?.after;
-  if (
-    after &&
-    (after.length !== 3 ||
-      !Number.isSafeInteger(after[0]) ||
-      after[0] < 0 ||
-      after[0] > 2147483647 ||
-      routeOf(after[2]) === null)
-  )
-    throw new RangeError('Invalid type Collection rank frontier');
-  const nameKey = after && scopeOrderedNameKey(after[1]);
-
   return withBoundedReadOnlyTransaction(pool, request.deadline, async (client) => {
     const publications = await cutSql.run(client, { target: physicalTarget, incarnation, types });
     if (
@@ -248,6 +245,25 @@ export async function readTypeCollectionRank(pool: Pool, request: RankRequest): 
     if (expected && expected.types.some(({ revision }, index) => revision !== cut.types[index]!.revision))
       return { state: 'changed' };
 
+    const hits = await read(client, types);
+    return { state: 'ready', cut, hits: hits.slice(0, limit), exhausted: hits.length <= limit, examined: hits.length };
+  });
+}
+
+export async function readTypeCollectionRank(pool: Pool, request: RankRequest): Promise<RankPage<RankedHit>> {
+  const { physicalTarget, incarnation, limit, continuation } = request;
+  const after = continuation?.after;
+  if (
+    after &&
+    (after.length !== 3 ||
+      !Number.isSafeInteger(after[0]) ||
+      after[0] < 0 ||
+      after[0] > 2147483647 ||
+      routeOf(after[2]) === null)
+  )
+    throw new RangeError('Invalid type Collection rank frontier');
+  const nameKey = after && scopeOrderedNameKey(after[1]);
+  return readPublishedTypes(pool, request, async (client, types) => {
     const hits: RankedHit[] = [];
     for (const type of types) {
       const params = { target: physicalTarget, incarnation, type, size: limit + 1 };
@@ -259,6 +275,68 @@ export async function readTypeCollectionRank(pool: Pool, request: RankRequest): 
     }
     // One native type per Subject. Both streams use the same exclusive raw frontier.
     if (types.length > 1) hits.sort((a, b) => compareScopeOrderedTuple('collections', a.sort, b.sort));
-    return { state: 'ready', cut, hits: hits.slice(0, limit), exhausted: hits.length <= limit, examined: hits.length };
+    return hits;
+  });
+}
+
+/** Visit [start, end) then [beginning, start) exactly once. A continuation's
+ * last slot determines which part of the shared index still has work. */
+export async function readBookPreview(pool: Pool, request: RankRequest, day: number): Promise<RankPage<PreviewHit>> {
+  if (
+    request.types.length !== 1 ||
+    request.types[0] !== 'schema:Book' ||
+    request.limit > 20 ||
+    !Number.isInteger(day) ||
+    day < 0 ||
+    day > 100_000_000
+  )
+    throw new RangeError('Invalid Book preview');
+  const after = request.continuation?.after;
+  if (
+    after &&
+    (after.length !== 2 ||
+      !Number.isInteger(after[0]) ||
+      after[0] < -2147483648 ||
+      after[0] > 2147483647 ||
+      routeOf(after[1]) === null)
+  )
+    throw new RangeError('Invalid Book preview frontier');
+
+  // Spread adjacent UTC days across the signed 32-bit slot space.
+  const start = Math.imul(day, 0x9e3779b1);
+  const size = request.limit + 1;
+  return readPublishedTypes(pool, request, async (client) => {
+    const hits: PreviewHit[] = [];
+    const { physicalTarget: target, incarnation } = request;
+    const order = orderBy`${bookPreview.$slot}, ${bookPreview.$subject}`;
+    const seek = async (wrapped: boolean, position?: BookPreviewTuple) => {
+      const range = wrapped
+        ? sql`${bookPreview.$slot} < ${start}::integer`
+        : sql`${bookPreview.$slot} >= ${start}::integer`;
+      const predicate = position
+        ? where`${range} AND (${bookPreview.$slot}, ${bookPreview.$subject}) > (${position[0]}::integer, ${position[1]}::uuid)`
+        : where`${range}`;
+      const query = bookPreview.extend(predicate, order, pageLimit(size - hits.length));
+      const rows = await query.run(client, { target, incarnation });
+      for (const { subject: id, slot, security_revision } of rows) {
+        const route = routeOf(id);
+        if (route === null || slot === null || !Number.isInteger(slot))
+          throw new Error('Invalid published Book preview key');
+        hits.push({
+          id,
+          partition: partitionOf(route),
+          index: target,
+          securityRevision: Number(security_revision),
+          sort: [slot, id],
+          matched: [],
+        });
+      }
+    };
+    if (after && after[0] < start) await seek(true, after);
+    else {
+      await seek(false, after);
+      if (hits.length < size) await seek(true);
+    }
+    return hits;
   });
 }

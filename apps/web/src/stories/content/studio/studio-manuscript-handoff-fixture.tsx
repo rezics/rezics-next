@@ -29,6 +29,7 @@ type Scene =
   | 'assigned'
   | 'unavailable'
   | 'edit'
+  | 'another-book'
   | 'revoked'
   | 'changed'
   | 'interrupted'
@@ -61,7 +62,7 @@ function orderWindow(rows: OrderRow[], page?: OrderPage) {
   return { items, nextCursor: rows.some((row) => row.ordinal >= start + 20) ? String(start + 19) : null };
 }
 
-function prepare(scope: HandoffScope, scene: Scene, manage: boolean) {
+function prepare(scope: HandoffScope, scene: Scene, manage: boolean, bookId: string) {
   return () => {
     const release = manage ? prepareManuscript('returning-author')() : null;
     const viewer = manage ? author : editor;
@@ -88,7 +89,7 @@ function prepare(scope: HandoffScope, scene: Scene, manage: boolean) {
     if (scene === 'withheld') document.addEventListener('visibilitychange', hidePair);
     const original = handoffTransport.send;
     const send: HandoffTransport['send'] = async (data) => {
-      if (revoked || data.catalogueId !== catalogueId || ('scope' in data && data.scope !== scope))
+      if (revoked || data.catalogueId !== bookId || ('scope' in data && data.scope !== scope))
         return { state: 'denied' };
       const etag = JSON.stringify(scope + '-' + version);
       if (data.op === 'open') {
@@ -164,14 +165,16 @@ function prepare(scope: HandoffScope, scene: Scene, manage: boolean) {
 
 export function HandoffPage({ scope, scene }: { scope: HandoffScope; scene: Scene }) {
   const manage = ['books', 'choose', 'assigned', 'unavailable'].includes(scene);
-  const path = scene === 'books' ? '/studio?books=1' : '/studio?' + scope + (manage ? 'Editor=' : '=') + catalogueId;
+  // A second assignment shares the chapter labels and both ends of the first Book ID.
+  const bookId = scene === 'another-book' ? id(123456000071) : catalogueId;
+  const path = scene === 'books' ? '/studio?books=1' : '/studio?' + scope + (manage ? 'Editor=' : '=') + bookId;
   return (
     <PageStory
       path={path}
       visitor="Signed In"
       accountId={manage ? author.accountId : editor.accountId}
       credentialMode="session"
-      prepareFixture={prepare(scope, scene, manage)}
+      prepareFixture={prepare(scope, scene, manage, bookId)}
     />
   );
 }

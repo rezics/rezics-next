@@ -1,4 +1,6 @@
+import { walkFilter } from '@rezics/filter';
 import { parseSearchResourceScope, removeSearchResourceScope, type SearchResourceScope } from './advanced-scope';
+import { requestResourceKind } from './resource-condition-model';
 import type { SearchLoaderDeps } from './search-params';
 
 /** A new or removed resource scope starts a first traversal without the previous facet window. */
@@ -8,6 +10,16 @@ export function searchResourceScopeChanged(previous?: SearchResourceScope, next?
 
 export function searchScopeFromFilter(filter?: string): SearchResourceScope | undefined {
   return filter ? parseSearchResourceScope(filter).scope : undefined;
+}
+
+/** Both Search readers reject Collection membership before ordering, even for Global or Relevance. */
+export function collectionBlocksApply(state: Pick<SearchLoaderDeps, 'resourceScope' | 'filter' | 'condition'>): boolean {
+  if ((state.resourceScope ?? searchScopeFromFilter(state.filter))?.kind === 'collection') return true;
+  // The condition editor can add a resource inside a group before an address exists.
+  if (state.condition) {
+    for (const node of walkFilter(state.condition)) if (requestResourceKind(node) === 'collection') return true;
+  }
+  return false;
 }
 
 /** Facet fields belong to the previous scope's continuation and cannot travel into a new predicate. */

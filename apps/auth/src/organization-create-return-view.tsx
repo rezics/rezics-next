@@ -108,6 +108,7 @@ export function OrganizationCreateReturnView({
             <p className="text-lg font-semibold">{m.auth_organization_created({ handle: handle! })}</p>
             {ownerId && (
               <OrganizationIdentity
+                compareInSecurity
                 accountId={ownerId}
                 organizationId={organizationId}
                 label={m.auth_organization_first_owner()}

@@ -169,8 +169,11 @@ function reviewedConflict(code: 'offer_revision_conflict' | 'offer_unavailable')
           await expect(view.getByRole('button', { name: m.offer_buy() })).toBeDisabled();
           await expect(view.queryByRole('button', { name: m.offer_review_terms() })).toBeNull();
         } else {
+          const decision = within(view.getByRole('region', { name: m.offer_previously_reviewed_price() }));
+          const revision = m.offer_terms_revision({ revision: String(subjectOfferFixture.revision) });
+          await expect(decision.getByText(revision)).toBeVisible();
           await userEvent.tab();
-          const review = view.getByRole('button', { name: m.offer_review_terms() });
+          const review = decision.getByRole('button', { name: m.offer_review_terms() });
           await expect(review).toHaveFocus();
           await expect(review).toBeEnabled();
           await expect(view.queryByRole('button', { name: m.offer_buy() })).toBeNull();
