@@ -3275,6 +3275,7 @@
   "conversation_title": "Conversations",
   "conversation_txt_choice": "Vérifiez le TXT sur cet appareil. L’aperçu public envoie votre sélection à REZICS.",
   "conversation_txt_choose": "Vérifier la sélection",
+  "conversation_txt_full": "Ce fichier conserve les spoilers et peut contenir des données personnelles.",
   "conversation_txt_help": "Seuls les textes des messages et les alias sont inclus. Titres, modèles, spoilers, cibles des liens et pièces jointes sont exclus. Vérifiez les noms et les URL dans le texte.",
   "conversation_txt_local": "Choisissez une branche ou des messages. Le TXT utilise des alias et vos remplacements de texte sur cet appareil.",
   "conversation_txt_omitted": "omis",

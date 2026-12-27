@@ -178,6 +178,7 @@ export function ImportReview({ item, index, warnings, back, action }: Props) {
           </div>
           {exportError && <p role="alert">{m.conversation_import_download_failed()}</p>}
           <p className={help}>
+            {m.conversation_txt_full()}{' '}
             {selection.anonymous
               ? visitor
                 ? m.conversation_visitor_aliases()
