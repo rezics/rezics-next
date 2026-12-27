@@ -30,6 +30,7 @@ export function watchStageFocusMovement(tracker: StageFocusTracker): () => void 
   };
   document.addEventListener('focusin', moved, true);
   document.addEventListener('pointerdown', moved, true);
+  document.addEventListener('wheel', moved, { capture: true, passive: true });
   document.addEventListener('keydown', moved, true);
   document.addEventListener('visibilitychange', moved, true);
   // Listen for the window losing focus. Unmounting the previous stage blurs its button.
@@ -37,6 +38,7 @@ export function watchStageFocusMovement(tracker: StageFocusTracker): () => void 
   return () => {
     document.removeEventListener('focusin', moved, true);
     document.removeEventListener('pointerdown', moved, true);
+    document.removeEventListener('wheel', moved, true);
     document.removeEventListener('keydown', moved, true);
     document.removeEventListener('visibilitychange', moved, true);
     window.removeEventListener('blur', moved);
@@ -61,30 +63,41 @@ export function captureStageFocusHandoff(
 }
 
 function canFocus(element: HTMLElement | null): element is HTMLElement {
-  if (!element?.isConnected || element.closest('[hidden], [aria-hidden="true"]')) return false;
+  if (!element?.isConnected || element.matches(':disabled') || element.closest('[hidden], [aria-hidden="true"]'))
+    return false;
   const style = window.getComputedStyle(element);
   return style.display !== 'none' && style.visibility !== 'hidden' && element.getClientRects().length > 0;
+}
+
+export function focusImportSection(target: HTMLElement) {
+  target.focus({ preventScroll: true });
+  target.scrollIntoView?.({ block: 'start' });
 }
 
 export function consumeStageFocusHandoff(
   tracker: StageFocusTracker,
   stage: string,
-  target: HTMLElement | null,
+  stageTarget: HTMLElement | null,
   current: () => boolean,
+  applyInterruption: HTMLElement | null = null,
 ): void {
   const handoff = tracker.handoff;
-  if (!handoff || handoff.to !== stage) return;
+  if (!handoff) return;
+  // An unacknowledged apply stops before Results. Consume the original action's
+  // handoff once, without putting a second submission under the Enter key.
+  const recovery = handoff.to === 'results' ? applyInterruption : null;
+  if (!recovery && handoff.to !== stage) return;
+  const target = recovery ?? stageTarget;
   tracker.handoff = null;
   if (!current() || handoff.interaction !== tracker.interaction || !canFocus(target)) return;
 
   const active = document.activeElement;
-  const openerUnavailable = !canFocus(handoff.opener) && active === document.body;
-  const focusStayedWithAction = active === handoff.opener || active === handoff.activeAtCapture || openerUnavailable;
+  // Retry can already be enabled again after losing focus while the request was pending.
+  const released = active === document.body && (recovery !== null || !canFocus(handoff.opener));
+  const focusStayedWithAction = active === handoff.opener || active === handoff.activeAtCapture || released;
   if (!focusStayedWithAction) return;
 
-  const focusTarget = handoff.restoreOpener && canFocus(handoff.opener) ? handoff.opener : target;
-  focusTarget.focus();
-  // Focusing a long region may leave its first item above the viewport.
-  if (focusTarget === target && (stage === 'confirm' || stage === 'review'))
-    target.scrollIntoView?.({ block: 'start' });
+  if (!recovery && handoff.restoreOpener && canFocus(handoff.opener)) handoff.opener.focus();
+  else if (recovery || stage === 'confirm' || stage === 'review' || stage === 'results') focusImportSection(target);
+  else target.focus();
 }
