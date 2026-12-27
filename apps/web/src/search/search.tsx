@@ -1002,11 +1002,14 @@ export function SearchPage({
       Object.fromEntries(entries.filter(([key]) => Object.hasOwn(sheetUnits, key))),
     );
   }
-  for (const [property, range] of Object.entries(committedState.ranges ?? {})) {
+  const ranges = Object.entries(committedState.ranges ?? {});
+  const pairedCounts =
+    standalone && !!bookType && ranges.filter(([key, range]) => isBookCount(key) && isBookCountRange(range)).length > 1;
+  for (const [property, range] of ranges) {
     if (assets?.packed && Object.hasOwn(sheetUnits, property)) continue;
     const remaining = {
       ...committedState,
-      ranges: Object.fromEntries(Object.entries(committedState.ranges ?? {}).filter(([key]) => key !== property)),
+      ranges: Object.fromEntries(ranges.filter(([key]) => key !== property)),
     };
     if (assets?.triangleRange && property === triangles && (range.gte !== undefined || range.lte !== undefined)) {
       const lower = range.gte === undefined ? undefined : BigInt(range.gte).toLocaleString(locale);
@@ -1016,7 +1019,7 @@ export function SearchPage({
       continue;
     }
     if (bookType && isBookCount(property) && isBookCountRange(range)) {
-      add(`range:${property}`, countRangeLabel(property, range, options), remaining, { property, range });
+      add(`range:${property}`, countRangeLabel(property, range, options, pairedCounts), remaining, { property, range });
       continue;
     }
     add(
