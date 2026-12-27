@@ -347,7 +347,7 @@ export function ComparisonDialog({
                   selected && (
                     <Button
                       ref={review}
-                      className="ui-control-sm"
+                      className="ui-control-sm aria-disabled:pointer-events-none aria-disabled:opacity-50"
                       size="sm"
                       disabled={!complete && !choice}
                       focusableWhenDisabled
