@@ -209,6 +209,34 @@ view names, while relation labels still qualify the rows. Subject identity and p
 serif remains for document Work titles and cover placeholders. These bounds reuse the native aggregate and existing
 continuation URLs; Overview performs no extra reads or per-item hydration.
 
+### Cite an entry in another notes app
+
+Offer **Cite this entry** in Subject views and actions before long relation lists. Use the ordinary
+anonymous Global Overview, including when a signed-in reader sees that same public projection.
+Require the matching admitted Subject, Context, released Type, revision and title. Editing advice
+on an anonymous page does not affect citation. Account pages, Board visits, Realm visits including
+Global fallback, and private results cannot supply this export.
+
+Copy the entry’s title, Type, observed revision and absolute Subject ID link. For a Work or Edition
+reuse its own [disclosed bibliography](../../apps/web/src/features/catalogue/literary-reader/README.md#edition-citation-language).
+Keep recorded language tags, date precision, distinct credit roles and supplied order. A reader can
+add one location, labelled as their own in the preview and copied text. Keep it out of the URL and
+existing machine exports. A page count or a fact’s reference cannot supply that location.
+
+The [current address](reading.md#identity-and-navigation) resolves again under the recipient’s access.
+It can lead to a renamed or merged entry. The revision in the text identifies the observation.
+The link offers neither a historical snapshot nor a jump to a reader-supplied location.
+Replacing the reading, disclosure, locale or reader clears the draft and copy feedback.
+Withdrawal can restrict future visits. It cannot revoke copies held elsewhere.
+
+The [disclosure](../../apps/web/src/features/catalogue/subject-citation.tsx) uses only the supplied
+page. Keep one local location of up to 256 characters and one plain-text preview of up to 8 KiB
+in UTF-8. Reject an overlong location before copying. If the optional bibliography would overflow,
+announce its omission and keep the complete identity, location and link. If these cannot fit or
+the public origin is unavailable, withhold copy. Each activation makes one clipboard attempt.
+A refusal leaves the same text selectable for manual copying. No extra page reads, persistence,
+per-credit requests or work proportional to other entries are needed.
+
 ## Details and editions
 
 Overview gives a reader enough information to identify the Subject. Place direct links to Details and the
