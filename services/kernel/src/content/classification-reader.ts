@@ -166,19 +166,35 @@ async function linkedPopulation(
   },
   epoch: number,
   deadline: number,
+  previous?: string,
 ) {
+  const row = await realmSubjectHome(deps.pool, input.route, deadline, false, (client, home) => {
+    if (home.epoch !== epoch) throw new ProblemError('dependency_unavailable');
+    return nativeSourceQuery(client, linked, input);
+  });
+  if (!row?.bounded || !row.placement || !row.mutations) return null;
+  // Native changes must invalidate a cursor even if the census has never
+  // run. Settled appends do not change this token as the backlog drains.
+  const native = createHash('sha256')
+    .update(row.placement + '/' + row.mutations)
+    .digest('hex');
+  const fallback = { token: native, ordered: false };
+  if (previous === native || !row.covered || !row.generation || !row.revision || row.unresolved !== '0')
+    return fallback;
+  const coverage = {
+    generation: row.generation,
+    revision: row.revision,
+    unresolved: row.unresolved,
+    ownerEpoch: epoch,
+  };
   try {
-    const coverage = await realmSubjectHome(deps.pool, input.route, deadline, false, async (client, home) => {
-      if (home.epoch !== epoch) return null;
-      const row = await nativeSourceQuery(client, linked, input);
-      if (!row?.generation || !row.revision || row.unresolved !== '0') return null;
-      return { generation: row.generation, revision: row.revision, unresolved: row.unresolved, ownerEpoch: home.epoch };
-    });
-    if (!coverage) return null;
     const population = await observeRealmSubjectPopulation(deps.pool, input.realm_id, coverage, deadline);
-    return population.complete ? population.revision : null;
+    // An unrelated open receipt can suspend use of the optimization. The
+    // captured source range and selected generation still fence prior pages.
+    if (!population.populated || (!population.complete && previous === undefined)) return fallback;
+    return { token: native + '/' + population.revision, ordered: population.complete };
   } catch (error) {
-    if (error instanceof ProblemError && error.code === 'dependency_unavailable') return null;
+    if (error instanceof ProblemError && error.code === 'dependency_unavailable') return fallback;
     throw error;
   }
 }
@@ -312,13 +328,15 @@ async function readClassificationWindow(
     through = { through_time: position.after[2], through_id: position.after[3] };
     previousLink = position.after[4];
   }
-  // Keep the managed fallback for a traversal begun without census authority.
+  // Capture native edits on both paths, including a traversal begun without census authority.
   const link =
-    query.subjectId && hasFields && initial.value.ready && previousLink !== ''
+    query.subjectId && hasFields
       ? { route: realm.route, realm_id: realmId, board_id: boardId, subject_id: query.subjectId, ...through }
       : null;
-  const linkedRevision = link ? await linkedPopulation(deps, link, initial.anchor.epoch, deadline) : null;
-  if (previousLink !== undefined && previousLink !== (linkedRevision ?? '')) throw new ProblemError('invalid_cursor');
+  const linkedState = link ? await linkedPopulation(deps, link, initial.anchor.epoch, deadline, previousLink) : null;
+  if (previousLink !== undefined && previousLink !== (linkedState?.token ?? ''))
+    throw new ProblemError('invalid_cursor');
+  const bounded = !link || linkedState !== null;
   let rows: Candidate[] = [];
   if (query.threadId) rows.push({ thread_id: query.threadId, cursor_time: null });
   else if (!fieldsOnly && hasFields) {
@@ -332,7 +350,7 @@ async function readClassificationWindow(
         route: realm.route,
         board_id: boardId,
         realm_id: realmId,
-        subject_id: linkedRevision ? query.subjectId! : null,
+        subject_id: initial.value.ready && linkedState?.ordered ? query.subjectId! : null,
         choices: groups.flat(),
         groups: groups.flatMap((group, index) => group.map(() => index + 1)),
         ascending,
@@ -404,18 +422,26 @@ async function readClassificationWindow(
   }
   if (query.threadId && !thread && !discussions.length) throw new ContentNotFoundError();
   await labels.verify();
-  if (link && linkedRevision && (await linkedPopulation(deps, link, initial.anchor.epoch, deadline)) !== linkedRevision)
-    throw new ProblemError('dependency_unavailable');
+  if (link && linkedState) {
+    const final = await linkedPopulation(deps, link, initial.anchor.epoch, deadline, linkedState.token);
+    if (final?.token !== linkedState.token) throw new ProblemError('dependency_unavailable');
+  }
   const last = rows[PAGE_SIZE - 1];
   // Advance the raw frontier even when all twelve candidates are obsolete or no longer match.
   const nextCursor =
-    rows.length > PAGE_SIZE && last?.cursor_time
+    bounded && rows.length > PAGE_SIZE && last?.cursor_time
       ? await encodeListCursor(
           deps.tokens,
           binding,
           {
             epoch: initial.anchor.epoch,
-            after: [last.cursor_time, last.thread_id, through.through_time, through.through_id, linkedRevision ?? ''],
+            after: [
+              last.cursor_time,
+              last.thread_id,
+              through.through_time,
+              through.through_id,
+              linkedState?.token ?? '',
+            ],
           },
           now,
         )
@@ -446,7 +472,8 @@ async function readClassificationWindow(
   if (board && !(await board.current())) throw new ProblemError('dependency_unavailable');
   if (directory) await requireOpenDiscussionDirectory(deps, deadline);
   else if (!form) await classificationGate(deps, actor, deadline, 'realm:read');
-  const coverage: DiscussionResponse['coverage'] = initial.value.ready && end.value.ready ? 'current' : 'incomplete';
+  const coverage: DiscussionResponse['coverage'] =
+    initial.value.ready && end.value.ready && bounded ? 'current' : 'incomplete';
   return {
     fields,
     revision,

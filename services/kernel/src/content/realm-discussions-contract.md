@@ -296,23 +296,29 @@ thirteen Bugs keys and one NLLB key, then checks one opening on the first reques
   index orders active discussions by Realm, board, original Subject, first publication time
   and Thread ID. The first release fills a draft's time once. Revisions, replies, reference
   changes and replay cannot move it.
-- **Coverage.** A Subject can supply the ordered keys only with current board coverage, a
-  matching owner epoch and a complete [population observation](realm-subject-lifecycle.ts).
-  Keep the census generation, unresolved count, ancestor and sweep checks. An unrelated
-  opening can advance the Realm revision even without a Subject. Use the [selected
-  revision](classification-linked.sql) for the managed cursor and verify it again before
-  returning. Each observation takes at most four bounded reads for the generation, Realm,
-  scope and maintenance state. With an unfinished census or identity repair, start from the
-  choices or board and keep that fallback through the traversal. Check the exact reference
-  on each opening. During board repair the list can be incomplete.
+- **Coverage.** A Subject supplies ordered keys only with current board coverage, matching
+  placement, complete census and [population observation](realm-subject-lifecycle.ts), and
+  no unsettled native opening in the selected range. Check the [selected original](classification-linked.sql)
+  and opening changes again at close. Each observation uses up to four bounded reads for
+  the ordered proof, Realm, scope and maintenance state. A traversal begun without authority
+  continues on the managed choices or board. Verify the exact live reference on every row.
+- **Fallback.** Even an empty census needs a continuation fence. Hash the placement,
+  settled Realm opening edit generation and the exact pending edit tickets inside the
+  captured range. A partial index seeks up to 33 edits independently of publication volume.
+  At most 32 can be bound. An overflow yields incomplete coverage without a resumable
+  position. Retry after [recovery](#recover-an-undelivered-opening). Ordinary publications
+  consume none of this edit budget. A settled edit in the same Realm can conservatively
+  restart a selection even when it affected a different original.
 - **Linked changes.** Each active discussion link maintains one generation and greatest key
   per Realm, board and original on that home. An indexed seek also captures the last linked
   key within the sealed board ceiling. A new link above the previous linked maximum can
   still fall inside this range. Either an insertion inside the range or a change to an
   existing selected link requires a restart. This includes a changed opening revision
   even if the reference survives. Strict appends beyond both maxima leave the selected
-  observation intact. Losing census authority while using this source requires another
-  read. The general Subject directory continues to use its Realm-wide revision.
+  observation intact. A newly pending publication beyond the ceiling or an unrelated open
+  receipt can suspend the optional seek. Continue on managed keys while the original
+  observation, native range and census cut still agree. A changed proof requires restart.
+  The standalone directory continues to use its Realm-wide revision.
 - **Selection.** [Group the choices](discussion-classification.ts) into required sets.
   A required child already implies an included parent. An any-of selection forms a single
   union. Each [seek](classification-page.sql) reads up to thirteen keys in either direction.
@@ -328,8 +334,10 @@ thirteen Bugs keys and one NLLB key, then checks one opening on the first reques
 - **Evidence.** The [native query fixture](../../test/content/classification-page.test.ts)
   covers the rare link, overlapping descendants, a tied boundary and both orders. The
   [HTTP fixture](../../test/content/discussion-classification-http.test.ts) exercises direct
-  references without a completed census. These bounds describe source work. Production
-  latency and throughput remain unmeasured.
+  references without a completed census. The [combined case](../../test/content/classification-linked-coverage.test.ts)
+  uses committed publications, the maintenance receiver, a completed sweep, a stale
+  acknowledgement, both audience routes and an append between pages. Production latency
+  and throughput remain unmeasured.
 
 ## Realm Subject exact-candidate disclosure
 
@@ -457,17 +465,58 @@ capabilities consumed by `createRealmSubjectSearchSource`, which supplies the ex
 unavailable; a structural census alone never claims a ready population. The factory, lifecycle and disclosure owners
 remain the sole owners of their writer and reader contracts.
 
+### Recover an undelivered opening
+
+A committed opening can precede its first relay receipt. A sparse Subject directory
+could previously report current coverage while missing the only matching discussion.
+The [Content baseline](../../db/content/migrations/20261225185305_content_baseline.sql)
+replaces one Thread-home ticket in the source transaction on publication, opening
+revision changes and changes to native availability. Replies do not create tickets.
+The [maintenance observation](realm-subject-maintenance.sql) requires full placement,
+an exhausted census, no unresolved identity work, no open lifecycle receipts and no
+pending opening in this Realm. The standalone directory checks both ends. Search
+requires complete evidence before enumeration.
+
+1. Compare the direct opening with the selected managed listing and Subject directory
+   as the same reader. Check for an outstanding source ticket and active, co-located
+   Thread, policy and Realm homes. An incomplete result cannot prove absence.
+2. The existing minute census workflow calls `createRealmSubjectLifecycle(...).repairPage(deadline)`
+   even after the route sweep finishes. A trusted maintenance invocation can run the
+   same turn. [Reserve](realm-subject-repair.sql) up to eight Threads and one lookahead
+   under a durable cursor before visiting owners. Freeze the greatest Thread for each
+   pass. Failed, superseded and quarantined keys remain eligible next pass. Each turn
+   reserves up to three seconds for selection and three seconds per Thread within a
+   thirty-second deadline. The response counts attempted keys and exceptions. Recheck
+   readiness independently.
+3. Delivery and recovery use the [same native read](realm-subject-lifecycle.ts) and
+   [placement check](realm-subject-owner.sql). Fence the current partition epoch and
+   position, then reconcile all current references and [active remnants](realm-subject-retire.sql)
+   on the Realm home. A full removal window keeps the ticket. Only after the complete
+   refresh can the Realm [record an edit](realm-subject-settle.sql) and the source
+   [retire the exact ticket](realm-subject-acknowledge.sql) under unchanged placement.
+   A crash or a second native edit leaves work for replay. Reopen the original selection
+   after repair. Delivery never rewrites first publication, board activity or grants.
+
 ### Lifecycle operation bounds
 
 #### Live source event
 
-- **Touches:** one indexed outbox event and, for opening revision events, its receipt; one current opening/revision read, one board point, at most 100
-  identity mappings per released batch, one fence and at most 256 indexed candidate writes (128 current plus 128
-  previous subject IDs).
-- **Bound:** subject arrays are schema-capped at 128; each identity read is capped at 100; each candidate update uses
-  its exact Realm/original/thread key. No per-event Realm, board or Subject scan is performed.
-- **Growth check:** [`test/content/realm-subject-lifecycle.test.ts`](../../test/content/realm-subject-lifecycle.test.ts) covers default-worker delivery, revision withdrawal,
-  stale replay and native takedown/restoration.
+- **Touches.** One indexed outbox event, an original receipt for opening revision
+  events, one native opening and ticket, one policy and three home controls. One
+  destination fence and an indexed seek of at most 128 retained and 129 obsolete
+  originals precede up to 256 candidate writes. Each of the at most three batches
+  resolves up to 100 identities. Close with a destination fence or edit observation
+  and one conditional source acknowledgement.
+- **Bound.** Each source has up to 128 current originals. Retire up to 128 old
+  originals per turn, including previous event references within that budget.
+  Work uses indexed point and ordered range reads independent of old tombstone count.
+  The normal receiver runs on every delivery. The scheduled fallback can attempt
+  eight keys per minute before contention, unavailable owners and partial removals.
+  Sustained failed delivery above that rate grows the backlog.
+- **Evidence.** [Default delivery](../../test/content/realm-subject-lifecycle.test.ts)
+  covers revision withdrawal, stale replay and native takedown or restoration.
+  [Committed-source recovery](../../test/content/classification-linked-coverage.test.ts)
+  exercises more than one reservation, intervening edits and recovery without a relay.
 
 #### Identity continuation
 

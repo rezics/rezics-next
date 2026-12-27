@@ -235,6 +235,50 @@ BEGIN
 END;
 $$;
 
+-- Native opening changes precede relay admission. One replaceable ticket on the
+-- Thread home covers all its original Subjects, including a transition to none.
+CREATE FUNCTION content.queue_realm_subject_source() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  item record;
+  opening record;
+  edited boolean;
+BEGIN
+  IF TG_OP = 'DELETE' THEN item := OLD; ELSE item := NEW; END IF;
+  IF TG_TABLE_NAME = 'thread' THEN
+    IF TG_OP = 'UPDATE' AND ROW(OLD.visibility, OLD.availability, OLD.published_at)
+        IS NOT DISTINCT FROM ROW(NEW.visibility, NEW.availability, NEW.published_at) THEN
+      RETURN NULL;
+    END IF;
+    opening := item;
+    edited := TG_OP = 'DELETE' OR (TG_OP = 'UPDATE' AND OLD.published_at IS NOT NULL);
+  ELSE
+    SELECT t.* INTO opening FROM content.thread t
+    WHERE t.route = item.route AND t.thread_id = item.thread_id AND t.first_post_id = item.post_id;
+    IF NOT FOUND THEN RETURN NULL; END IF;
+    IF TG_TABLE_NAME = 'revision' THEN
+      IF NOT EXISTS (
+        SELECT 1 FROM content.post p WHERE p.route = item.route AND p.thread_id = item.thread_id
+          AND p.post_id = item.post_id AND p.head_revision_id = item.revision_id
+      ) THEN RETURN NULL; END IF;
+    END IF;
+    edited := true;
+  END IF;
+  IF opening.publication_place_id = '00000000-0000-8000-8000-000000000000'::uuid
+     OR (opening.published_at IS NULL AND opening.visibility = 'draft') THEN
+    RETURN NULL;
+  END IF;
+  INSERT INTO content.realm_subject_pending AS work
+    (route, thread_id, realm_id, board_id, published_at, edited)
+  VALUES (opening.route, opening.thread_id, opening.publication_place_id, opening.board_id,
+          COALESCE(opening.published_at, '-infinity'), edited)
+  ON CONFLICT (route, thread_id) DO UPDATE SET ticket = EXCLUDED.ticket,
+    published_at = EXCLUDED.published_at, edited = work.edited OR EXCLUDED.edited;
+  RETURN NULL;
+END;
+$$;
+
 -- The authoritative write creates (or supersedes) exactly one native repair ticket.
 -- A delayed receiver can acknowledge only the ticket it actually observed.
 CREATE FUNCTION content.queue_classification_source() RETURNS trigger
@@ -4711,7 +4755,27 @@ CREATE TABLE content.realm_subject_census (
     CONSTRAINT realm_subject_census_pkey PRIMARY KEY (route)
 );
 
+CREATE TABLE content.realm_subject_pending (
+    route integer NOT NULL,
+    thread_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    board_id uuid NOT NULL,
+    published_at timestamp with time zone NOT NULL,
+    edited boolean NOT NULL,
+    ticket uuid DEFAULT gen_random_uuid() NOT NULL,
+    CHECK (route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11))),
+    PRIMARY KEY (route, thread_id)
+);
+
+-- A local scheduling hint. Losing it repeats work but cannot retire a ticket.
+CREATE TABLE content.realm_subject_repair (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    after_thread uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+    through_thread uuid
+);
+
 CREATE TABLE content.realm_subject_generation (
+    opening_changes uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
     route integer NOT NULL,
     realm_id uuid NOT NULL,
     generation uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -5691,6 +5755,14 @@ CREATE INDEX reaction_likes_audience ON content.reaction (route, actor_account_i
 
 CREATE INDEX realm_discovery_operation_recovery ON content.realm_discovery_operation (route, intent, generation) WHERE ((NOT projected) AND (phase = ANY (ARRAY['applied'::text, 'aborted'::text])));
 
+CREATE INDEX realm_subject_pending_due ON content.realm_subject_pending (thread_id);
+
+CREATE INDEX realm_subject_pending_range ON content.realm_subject_pending (realm_id, board_id, published_at, thread_id);
+
+CREATE INDEX realm_subject_pending_edits ON content.realm_subject_pending (realm_id, board_id, published_at, thread_id) WHERE edited;
+
+CREATE INDEX realm_subject_candidate_active_thread ON content.realm_subject_candidate (route, realm_id, thread_id, original_id) WHERE active;
+
 CREATE INDEX realm_subject_discussion_published ON content.realm_subject_candidate (route, realm_id, board_id, original_id, thread_published_at, thread_id) WHERE (active AND kind = 'discussion' AND thread_published_at IS NOT NULL);
 
 CREATE INDEX realm_subject_candidate_original ON content.realm_subject_candidate (original_id, route, realm_id, thread_id);
@@ -5768,6 +5840,7 @@ INSERT INTO content.hosted_publication_retention_adoption_cursor DEFAULT VALUES;
 INSERT INTO content.own_draft_progress (singleton, after_route, after_thread, after_post)
 VALUES (0, 0, '00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000000');
 INSERT INTO content.realm_subject_sweep_state DEFAULT VALUES;
+INSERT INTO content.realm_subject_repair DEFAULT VALUES;
 
 INSERT INTO content.reaction_projection_baseline (source_partition, source_epoch, source_position)
 SELECT partition_no, epoch, position FROM core.partition;
@@ -5808,6 +5881,15 @@ CREATE TRIGGER board_identity BEFORE UPDATE ON content.publication_policy
 
 CREATE TRIGGER board_publication_authority AFTER INSERT OR DELETE OR UPDATE OF visibility, security_revision, realm_id ON content.publication_policy
     FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+CREATE TRIGGER realm_subject_thread_source AFTER INSERT OR DELETE OR UPDATE OF visibility, availability, published_at ON content.thread
+    FOR EACH ROW EXECUTE FUNCTION content.queue_realm_subject_source();
+
+CREATE TRIGGER realm_subject_opening_source AFTER DELETE OR UPDATE OF head_revision_id, visibility, availability, deleted_at, author_erased ON content.post
+    FOR EACH ROW EXECUTE FUNCTION content.queue_realm_subject_source();
+
+CREATE TRIGGER realm_subject_revision_source AFTER DELETE OR UPDATE OF availability, subject_ids ON content.revision
+    FOR EACH ROW EXECUTE FUNCTION content.queue_realm_subject_source();
 
 CREATE TRIGGER classification_link_projection AFTER INSERT OR UPDATE OR DELETE ON content.realm_subject_candidate
     FOR EACH ROW EXECUTE FUNCTION content.track_classification_link();
