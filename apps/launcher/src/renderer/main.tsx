@@ -949,7 +949,12 @@ function Game(props: GameProps) {
   const Provider = bundledInstancePresentation(props.instance)?.LaunchSetup;
   if (!Provider) return <GameWorkspace {...props} />;
   return (
-    <Provider api={window.launcher} instance={props.instance} instanceUnavailable={!!props.library.error}>
+    <Provider
+      api={window.launcher}
+      instance={props.instance}
+      instanceUnavailable={!!props.library.error}
+      preparing={props.preparingMinecraft}
+    >
       {(setup) => <GameWorkspace {...props} setup={setup} />}
     </Provider>
   );
@@ -1321,7 +1326,13 @@ function GameWorkspace({
         </div>
       )}
       {LaunchRecovery && !action.pending && !action.error && !activeSession && selectedPanel !== 'logs' && (
-        <LaunchRecovery key={instance.id} api={api} instance={instance} selectPanel={selectPanel} />
+        <LaunchRecovery
+          key={instance.id}
+          api={api}
+          instance={instance}
+          selectPanel={selectPanel}
+          primaryAction={choice?.recovery}
+        />
       )}
       <Failure error={launchError} />
       {(launchError || (action.error && setup?.issue)) && navigation?.panel !== 'logs' && (
