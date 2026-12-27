@@ -1,6 +1,7 @@
 import { parseCatalogueJson } from '@rezics/definitions/catalogue';
 import {
   documentTextWithoutSpoilers,
+  documentVersion,
   fromPlainText,
   normalizeDocument,
   parseDocument,
@@ -12,6 +13,7 @@ import { admitWriting } from '../threads/portable-writing';
 import { memoTag, validMemoTag, type MemoOrganization } from './memo';
 import { admitMemoBody, inert, readMemoText } from './memo-import-text';
 import { memoPortableBytes, memoPortableLimit, memoPortableVersion } from './memo-portable-format';
+import { readMemoDocument, type MemoLinks } from './memo-text-file';
 import { isKnowledgeId } from './private-knowledge';
 
 export const looseFileLimit = 128;
@@ -29,6 +31,7 @@ type Source = {
   archived?: boolean;
   reply?: boolean;
   literal?: boolean;
+  links?: MemoLinks;
 };
 export type ImportRow = Source & {
   number: number;
@@ -139,8 +142,8 @@ export function sourceLine(row: ImportRow) {
   return [row.name, row.created].filter(Boolean).join(' · ');
 }
 
-export function importBody(row: ImportRow, keepSource: boolean) {
-  const body = row.preview!.body;
+export function importBody(row: ImportRow, keepSource: boolean, keepLinks = false) {
+  const body = keepLinks && row.links ? row.links.body : row.preview!.body;
   if (!keepSource) return body;
   const content = [...(body.doc.content ?? []), ...fromPlainText(sourceLine(row)).doc.content!];
   const copy = normalizeDocument({ ...body, doc: { ...body.doc, content } });
@@ -309,10 +312,14 @@ async function looseReview(files: readonly File[], review: Review, signal: Abort
       } else if (/\.(md|markdown|txt)$/i.test(name)) {
         review.add(source, localBody(source, await readFile(file, limits.sourceBytes)));
       } else if (/\.json$/i.test(name) && files.length === 1) {
-        const value = parseCatalogueJson(await readFile(file, memoPortableBytes), memoPortableBytes);
+        const bytes = await readFile(file, memoPortableBytes);
+        const value = parseCatalogueJson(bytes, memoPortableBytes);
         if (!record(value)) invalid();
         if ('contentPath' in value) review.add(source, null, 'pair');
-        else review.portable(name, value);
+        else if (value.version === documentVersion) {
+          const { preview, links } = readMemoDocument(value, bytes.length);
+          review.add(links ? { name, links } : source, preview);
+        } else review.portable(name, value);
       } else review.add(source, null, name.endsWith('.json') ? 'pair' : 'invalid');
     } catch (error) {
       signal.throwIfAborted();

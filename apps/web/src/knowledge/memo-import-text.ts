@@ -1,7 +1,7 @@
 import {
   documentText,
   fromPlainText,
-  serializeDocument,
+  normalizeDocument,
   type DocumentNode,
   type DocumentSnapshot,
 } from '@rezics/document';
@@ -33,8 +33,14 @@ export function admitMemoBody(body: DocumentSnapshot, previousBytes: number) {
   const text = documentText(body);
   if (body.profile !== 'text' || !text.trim() || text.includes('\0') || !inert(body.doc))
     throw new HostedImportError('invalid');
-  const byteLength = new TextEncoder().encode(serializeDocument(body)).length;
+  // Count normalized bytes without retaining a visitor draft in the canonical storage cache.
+  const byteLength = new TextEncoder().encode(JSON.stringify(normalizeDocument(body))).length;
   if (byteLength > limits.documentBytes || previousBytes + byteLength > limits.expandedBytes)
     throw new HostedImportError('limit');
   return { text, byteLength };
+}
+
+/** Hidden whitespace and annotated runs can carry a destination even if plain text looks identical. */
+export function hasMemoSpoiler(node: DocumentNode): boolean {
+  return !!node.marks?.some((mark) => mark.type === 'spoiler') || !!node.content?.some(hasMemoSpoiler);
 }

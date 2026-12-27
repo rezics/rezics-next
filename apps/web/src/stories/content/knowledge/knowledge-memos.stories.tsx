@@ -33,7 +33,8 @@ export const Visitor: Story = {
     admitted: [],
     docs: {
       description: {
-        story: 'Write a note before signing in. Keep a plain text copy, revise it and check the warning when leaving.',
+        story:
+          'Write a note before signing in. Review a formatted or plain text file. Try it in Recent, then revise the visitor note and check the warning when leaving.',
       },
     },
   },
