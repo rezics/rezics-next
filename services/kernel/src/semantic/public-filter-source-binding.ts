@@ -3784,6 +3784,9 @@ export function createNativePublicFilterSourceBinding(
       return;
     const scopedSuggestion = 'scopedSuggestion' in request && request.scopedSuggestion === true;
     if (scopedSuggestion && (!('purpose' in capture) || slots < 3 || slots > 21 || slots % 2 !== 1)) return;
+    // A single ranking of h raw hits reserves 5 + 14h inputs (at most 285).
+    // A scoped refill keeps the original coverage rules for its entire window.
+    const freshPrefix = 'purpose' in capture && !scopedSuggestion && slots <= 20;
     const scope = { target, incarnation, digest: meaning.digest, routeDigest, dependencies, deadline };
     const population = await withRequestDeadline(deadline, async () => {
       if ('allocation' in request)
@@ -3797,6 +3800,7 @@ export function createNativePublicFilterSourceBinding(
       const validate = await beginTerminalSubjectPopulation(pool, {
         ...scope,
         purpose: 'purpose' in capture ? 'suggest' : 'search',
+        ...(freshPrefix && { freshPrefix: true as const }),
         ...(keyword && { keyword: { id: keyword, release } }),
         ...(!('purpose' in capture) &&
           'sort' in capture &&
@@ -3872,7 +3876,10 @@ export function createNativePublicFilterSourceBinding(
           if (finished || Date.now() >= deadline) return false;
           finished = true;
           if (!isDeepStrictEqual(terminals, await ownRows())) return false;
-          return population.validate([...new Set([...ids, ...terminals])], ids);
+          // Keep rejected hits and every terminal in the check. Only a direct
+          // original from this exact ranking may supply its own replacement.
+          const raw = freshPrefix ? rows.flatMap(({ id }, i) => (terminals[i] === id ? [id] : [])) : ids;
+          return population.validate([...new Set([...ids, ...terminals])], raw);
         };
       },
     };

@@ -304,7 +304,7 @@ test('mounted terminal Catalogue reuses the opening alias and release and reject
   }
 }, 300_000);
 
-test('a settled count correction restores title search and All books without renewing an earlier read', async () => {
+test('a settled count correction restores titles, suggestions and All books only on fresh reads', async () => {
   const deadline = Date.now() + 240_000;
   const title = 'cataloguecountwitness';
   const property = 'rezics:chapterCount';
@@ -338,9 +338,7 @@ test('a settled count correction restores title search and All books without ren
     assert(typeof candidate === 'string');
     return candidate;
   }
-  async function freshRead() {
-    const trace = observeSql(pool);
-    await ready(query, [created.id], deadline).finally(() => trace.close());
+  function finalPopulation(trace: ReturnType<typeof observeSql>) {
     const closing = trace.records
       .filter(({ statement }) => statement.startsWith('/* semantic.terminal-population */'))
       .at(-1);
@@ -349,10 +347,24 @@ test('a settled count correction restores title search and All books without ren
     expect(closing.parameters[9]).toContain(created.id);
     return closing;
   }
+  async function freshRead() {
+    const trace = observeSql(pool);
+    await ready(query, [created.id], deadline).finally(() => trace.close());
+    return finalPopulation(trace);
+  }
   const first = await correct(created.statements[property]![0]!.id, 120);
   const before = await freshRead();
   await correct(first, 121);
   const after = await freshRead();
+
+  // The correction is already settled. A fresh unfiltered prefix must complete
+  // on its own terminal ranking, without waiting for another publication.
+  const prefixTrace = observeSql(pool);
+  const suggested = await fixture
+    .request('anonymous', 'GET', '/v1/subjects:suggest?q=cataloguecountwit&limit=1')
+    .finally(() => prefixTrace.close());
+  expect(status(suggested, 200).body.subjects).toEqual([expect.objectContaining({ id: created.id })]);
+  const prefix = finalPopulation(prefixTrace);
 
   // All books opens a separate, publication-attached PIT. Its all-key check
   // must also accept the current original with a count outside this predicate.
@@ -368,20 +380,22 @@ test('a settled count correction restores title search and All books without ren
     .at(-1);
   assert(sealed && sealed.parameters.length === 8 && typeof sealed.parameters[6] === 'string');
 
-  // Keep the same registration and current physical copy for all three decisions.
+  // Keep the same registration and current physical copy for both readers.
   // A completed second edit may serve a fresh START but cannot renew the first one.
   await withReadTransaction(
     pool,
     async (client) => {
-      async function recheck(opening: unknown, raw = after.parameters[9]) {
-        const values = [...after.parameters];
-        values[8] = opening;
-        values[9] = raw;
-        return (await client.query(after.statement, values)).rowCount;
+      for (const read of [after, prefix]) {
+        const recheck = async (opening: unknown, raw = read.parameters[9]) => {
+          const values = [...read.parameters];
+          values[8] = opening;
+          values[9] = raw;
+          return (await client.query(read.statement, values)).rowCount;
+        };
+        expect(await recheck(read.parameters[8])).toBe(1);
+        expect(await recheck(before.parameters[8])).toBe(0);
+        expect(await recheck(read.parameters[8], [])).toBe(0);
       }
-      expect(await recheck(after.parameters[8])).toBe(1);
-      expect(await recheck(before.parameters[8])).toBe(0);
-      expect(await recheck(after.parameters[8], [])).toBe(0);
     },
     deadline,
   );
