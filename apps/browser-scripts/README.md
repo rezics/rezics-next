@@ -36,6 +36,24 @@ Review the manager, permission changes and in-page SDK controls in the shared
   five per installation. Changes discard that installation's pending requests. The extension never
   forwards a browser session or returns private REZICS data to a script.
 
+## Review a release from a trusted host
+
+Pass the exact source strings to the [read-only review](src/release-review.ts). Omit
+`installedSource` for a first install. Each file uses the manager's 64 KiB parser limit.
+
+```ts
+import { reviewRelease } from '@rezics/browser-scripts/review';
+
+const result = reviewRelease({ source: candidateText, installedSource: installedText });
+if (!result.ok) throw new Error(result.reason);
+const { packageId, installedVersion, version, change, siteRequests, grantRequests } = result;
+```
+
+`change` is `install`, `current`, `update` or `downgrade`. Both request lists report `added`,
+`unchanged` and `removed` declarations. Invalid files, different packages and changed code under
+the same version return a reason without source text. Review reads no local state, runs no
+script and grants no access. Inspect the source and choose sites in the manager before installing.
+
 ## Finding an installation and reviewing a change
 
 The first choice is the package. The second is whether to replace its installed version. Keep the
