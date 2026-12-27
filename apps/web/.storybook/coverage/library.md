@@ -249,6 +249,8 @@ personal removal can restore it. A Collection placement or a status change does 
 
 One public log can be sparse or withdrawn. The owner’s private list has its own empty and preparation states.
 For the sparse detail, take the next page in Owner and open the log without a current work.
+The refusal examples use a constructed 403. The public read normally keeps the note visible after sign-out
+and supplies a revision only to the owner. The owner's refusal and recovery examples start in My Logs and stop before any write.
 
 | Route | Outcome | Viewer | Story |
 | --- | --- | --- | --- |
@@ -260,6 +262,7 @@ For the sparse detail, take the next page in Owner and open the log without a cu
 | apps/web/src/routes/logs/$id.tsx | Retry a temporary failure and read without a Delete action | guest | apps/web/src/stories/library/published-logs/library-log.stories.tsx#UnavailableRecovery |
 | apps/web/src/routes/logs/$id.tsx | Open the later log without a work or note | owner | apps/web/src/stories/library/published-logs/library-my-logs.stories.tsx#Owner |
 | apps/web/src/routes/logs/$id.tsx | Read the full long note, cancel withdrawal and return to the list | owner | apps/web/src/stories/library/published-logs/library-my-logs.stories.tsx#Long |
-| apps/web/src/routes/logs/$id.tsx | Read a long public note without owner controls | guest | missing |
-| apps/web/src/routes/logs/$id.tsx | A refused read removes owner controls | owner | missing |
-| apps/web/src/routes/logs/$id.tsx | Recover owner controls after a temporary read failure | owner | missing |
+| apps/web/src/routes/logs/$id.tsx | Read a long public note without owner controls and return from the credit | guest | apps/web/src/stories/library/published-logs/library-log.stories.tsx#LongPublicNote |
+| apps/web/src/routes/logs/$id.tsx | A refused read removes owner controls and closes an open withdrawal choice | owner | apps/web/src/stories/library/published-logs/library-log.stories.tsx#OwnerReadRefused |
+| apps/web/src/routes/logs/$id.tsx | Sign out before confirming withdrawal and return to a read-only log if checking access fails | owner | apps/web/src/stories/library/published-logs/library-log.stories.tsx#OwnerReadUnavailable |
+| apps/web/src/routes/logs/$id.tsx | Recover owner controls after a temporary read failure without resuming withdrawal | owner | apps/web/src/stories/library/published-logs/library-log.stories.tsx#OwnerReadRecovery |
