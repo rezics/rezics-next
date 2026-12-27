@@ -6,31 +6,56 @@ import { authoritativeTimeValue, withNativeReadTime } from '../command/command.t
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { appendSql } from '../database/pg-parameters.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
-import type { Access, AccountActor } from '../request/access.ts';
+import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { hasPublicCollectionReader } from './anonymous-subject-read.ts';
 import { verifiedKernelExpiry } from './approved-identity.ts';
 import viewerRead from './collection-reader-cut.sql';
 import { readCollectionRoles, type CollectionRoles } from './collection-reader-roles.ts';
 import type { AccessWorkDimensions } from './contract/bounds.ts';
 import { accessRoot } from './derived-access.ts';
 import { accessEvidenceDeadline } from './evidence-deadline.ts';
+import { carryExpiry } from './identity-expiry.ts';
 import { privateSubjectReader } from './private-subject-reader.ts';
 import { readResourceDenialFrontier } from './resource-denial-frontier.ts';
 import { AccessUnavailableError, requireAccessDeadline } from './unavailable.ts';
 
 const action = 'subject:read';
+const guestBasis = createHash('sha256').update('collection-guest-v1:subject:read:visible').digest('base64url');
 
 type BatchProfile = {
   source: object | undefined;
   root: Access;
-  actor: AccountActor;
+  actor: Actor;
   pool: Pool;
+  deadline: number;
   clock: KernelClock;
   latest: number;
-  viewer: string;
+  viewer: string | null;
   roles: CollectionRoles | null;
 };
 const profiles = new WeakMap<object, BatchProfile>();
+
+function currentReader({ actor, root, pool, deadline, viewer, roles }: BatchProfile) {
+  if (Date.now() >= deadline) return false;
+  if (viewer === null) return hasPublicCollectionReader(root, actor);
+  if (actor.kind !== 'account') return false;
+  const reader = privateSubjectReader(root, actor, pool);
+  return !!reader && (!roles || hasNativeRealmRoleReader(reader.realmRoles, pool));
+}
+
+function bindCut(profile: BatchProfile, basis: string, validUntil: number) {
+  const cut = Object.freeze({
+    basis,
+    validUntil,
+    get latest() {
+      return profile.latest;
+    },
+    current: () => currentReader(profile),
+  });
+  if (profile.source) profiles.set(cut, profile);
+  return cut;
+}
 
 /** A cut is local to its original verified actor. The returned inputs constrain an independent
  * native observation. Neither the watermark nor a copy of the cut can supply them.
@@ -39,7 +64,7 @@ export function collectionBatchProfile(
   cut: Readonly<{ validUntil: number }>,
   source: object,
   access: Access,
-  actor: AccountActor,
+  actor: Actor,
   pool: Pool,
   time: number,
 ) {
@@ -54,7 +79,7 @@ export function collectionBatchProfile(
     return;
   const now = profile.clock().getTime();
   if (!(profile.latest <= time && time <= now && now < cut.validUntil)) return;
-  if (profile.roles && !hasNativeRealmRoleReader(privateSubjectReader(access, actor, pool)?.realmRoles, pool)) return;
+  if (!currentReader(profile)) return;
   profile.latest = time;
   return profile.roles;
 }
@@ -77,7 +102,7 @@ export function collectionViewerPoint(
   const at = new Date(time).toISOString();
   return {
     at,
-    viewer: cut && profiles.get(cut)?.viewer,
+    viewer: cut && (profiles.get(cut)?.viewer ?? undefined),
     hasGroups: !!roles,
     append(values: unknown[]) {
       return appendSql(
@@ -109,18 +134,33 @@ const cutWork: AccessWorkDimensions = Object.freeze({
   bytes: 8192,
 });
 
-/** Change evidence for the ordinary private Subject reader. Every pair still needs current disclosure. */
+/** Change evidence for an ordinary Subject reader. Every pair still needs current disclosure. */
 export async function readCollectionReaderCut(
   access: Access,
-  actor: AccountActor,
+  actor: Actor,
   context: { pool: Pool; deadline: number; source?: object; charge(work: AccessWorkDimensions): void },
   clock: KernelClock,
 ) {
   const { pool, deadline } = context;
   const root = accessRoot(access);
+  if (!Number.isFinite(deadline)) return null;
+  if (actor.kind === 'anonymous') {
+    // No principal, role or timed grant. Only the request lifetime bounds this
+    // policy observation. Each point batch has a separate one-use, shorter receipt.
+    requireAccessDeadline(deadline);
+    if (!hasPublicCollectionReader(root, actor)) return null;
+    const validUntil = carryExpiry(deadline, clock, 'kernel');
+    const latest = clock().getTime();
+    if (!Number.isFinite(validUntil) || !(latest < validUntil)) return null;
+    return bindCut(
+      { source: context.source, root, actor, pool, deadline, clock, latest, viewer: null, roles: null },
+      guestBasis,
+      validUntil,
+    );
+  }
   const reader = privateSubjectReader(root, actor, pool);
   const route = routeOf(actor.accountId);
-  if (!reader || route === null || !Number.isFinite(deadline)) return null;
+  if (!reader || route === null) return null;
   const until = accessEvidenceDeadline(Math.min(deadline, reader.deadline));
   const initialExpiry = verifiedKernelExpiry(root, actor, context);
   context.charge(cutWork);
@@ -208,14 +248,9 @@ export async function readCollectionReaderCut(
       ]),
     )
     .digest('base64url');
-  const profile = { source: context.source, root, actor, pool, clock, latest: time, viewer, roles };
-  const cut = Object.freeze({
+  return bindCut(
+    { source: context.source, root, actor, pool, deadline, clock, latest: time, viewer, roles },
     basis,
     validUntil,
-    get latest() {
-      return profile.latest;
-    },
-  });
-  if (context.source) profiles.set(cut, profile);
-  return cut;
+  );
 }

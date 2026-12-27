@@ -5,7 +5,7 @@ import { requireAccessDeadline } from '../access/unavailable.ts';
 import { systemClock, type KernelClock } from '../clock.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { OrderedCollectionSource, WorkReceipt } from '../library/contract/index.ts';
-import type { Access, AccountActor } from '../request/access.ts';
+import type { Access, Actor } from '../request/access.ts';
 import { openCollectionBarrier, readCollectionChanges } from '../semantic/collection-changes.ts';
 import { COLLECTION_CHANGE_LOOKAHEAD, changeStamp, collectionChangePrefix } from './collection-change-prefix.ts';
 import type { orderedSelectionInputs } from './collection-order.ts';
@@ -13,7 +13,7 @@ import type { ScopeWork } from './scope-work.ts';
 
 type Options = Readonly<{
   pool: Pool;
-  actor: AccountActor;
+  actor: Actor;
   access: Access;
   deadline: number;
   clock?: KernelClock;
@@ -24,7 +24,7 @@ type Options = Readonly<{
   rating?: 'global' | Readonly<{ realm: string }>;
 }>;
 
-/** Only a verified, sealed prefix can move. The caller must still reauthorize and win the owner CAS. */
+/** Only a verified, sealed prefix can move. The caller must still reauthorize and win the episode CAS. */
 export class CollectionCoverageProgress extends Error {
   readonly watermark: string;
 
@@ -93,7 +93,15 @@ export async function openCollectionCoverage(options: Options) {
   function requireLive() {
     requireAccessDeadline(deadline);
     const now = clock().getTime();
-    if (!Number.isFinite(until) || !(lastCut.latest <= now && now < until)) unavailable();
+    if (!Number.isFinite(until) || !(lastCut.latest <= now && now < until) || !lastCut.current()) unavailable();
+  }
+
+  async function closeReader() {
+    const current = (await readCollectionReaderCut(access, actor, context, clock)) ?? unavailable();
+    if (current.basis !== reader.basis) restart();
+    if (current.latest < reader.latest) unavailable();
+    lastCut = current;
+    until = Math.min(current.validUntil, reader.validUntil);
   }
 
   async function check(from: bigint, opening: boolean) {
@@ -106,6 +114,9 @@ export async function openCollectionCoverage(options: Options) {
     await intersects(source, work, ids);
     if (through === null) return;
     if (!opening || previous === null || through <= from) unavailable();
+    // Even a visitor turn that only advances change coverage needs a fresh
+    // closing reader. It has no owner command and authorizes no candidate.
+    if ('close' in source) await closeReader();
     requireLive();
     throw new CollectionCoverageProgress(token.encode(through), requireLive);
   }
@@ -114,11 +125,7 @@ export async function openCollectionCoverage(options: Options) {
   requireLive();
   async function close() {
     await check(start, false);
-    const current = (await readCollectionReaderCut(access, actor, context, clock)) ?? unavailable();
-    if (current.basis !== reader.basis) restart();
-    if (current.latest < reader.latest) unavailable();
-    lastCut = current;
-    until = Math.min(current.validUntil, reader.validUntil);
+    await closeReader();
     requireLive();
     return token.encode(start);
   }

@@ -149,11 +149,7 @@ export function bindPublicSubjectPolicy(access: Access, owner: object) {
     });
 }
 
-/** A fresh, single-statement public projection can admit all of its named
- * Subject points at the materialized observation. Only the native app owns
- * this profile. Private, compiled, explicit and custom policies use the
- * complete preparation and independent verification machinery. */
-export function preparePublicSubjectObservation(access: Access, actor: Actor, deadline: number) {
+function publicReader(access: Access, actor: Actor) {
   const native = exactReaders.get(access);
   if (
     !native ||
@@ -166,6 +162,26 @@ export function preparePublicSubjectObservation(access: Access, actor: Actor, de
     return;
   const policy = anonymousSubjectPolicy(native.catalogue);
   if (!policy) return;
+  return { native, policy };
+}
+
+/** The only guest policy admitted across Collection slices. Check the two outcomes
+ * even when the current slice has no Subject points to authorize. */
+export function hasPublicCollectionReader(access: Access, actor: Actor) {
+  const current = publicReader(access, actor);
+  return (
+    !!current && Number.isFinite(current.native.clock().getTime()) && current.policy(true) && !current.policy(false)
+  );
+}
+
+/** A fresh, single-statement public projection can admit all of its named
+ * Subject points at the materialized observation. Only the native app owns
+ * this profile. Private, compiled, explicit and custom policies use the
+ * complete preparation and independent verification machinery. */
+export function preparePublicSubjectObservation(access: Access, actor: Actor, deadline: number) {
+  const current = publicReader(access, actor);
+  if (!current) return;
+  const { native, policy } = current;
   const start = Date.now();
   const expires = accessEvidenceDeadline(deadline);
   if (!Number.isFinite(native.clock().getTime())) throw new TypeError('Invalid command clock');
