@@ -213,9 +213,16 @@ introduce the post. Spoilers stay out of labels and descriptions. Posts without 
 general report reasons.
 
 Check the numbered choices and their descriptions while writing, editing or choosing an existing revision.
-Publishing a post leaves the current Realm settings in place. Attach the exact published revision to apply its
-choices. The post, revision and heading block ID identify a rule even when two headings share a title. The
-number only indicates position in this revision. Previews use the same bounded reads as the rules summary.
+With Markdown shortcuts enabled, typing `##` and a space at the start of a top-level paragraph makes a Heading 2.
+The editor shows zero choices for prose alone. Publishing a post or revision leaves the current rules in place.
+Attach the exact published revision to apply its choices, or leave it unattached and review it again in this visit.
+The post, revision and heading block ID identify a rule even when two headings share a title. The number only
+indicates position in this revision. Previews use the same bounded reads as the rules summary.
+
+When a linked revision has the same title as the attached rules, compare both references, summaries and report
+choices before selecting. Each reading link opens its own revision in another tab. Using the selection changes
+only the draft. Saving the settings applies it. A confirmed save of the same post and revision also closes any
+pending offer to attach that publication.
 
 A lost save response retains the complete request, expected head, key, selected references and draft. Manual retry
 replays that request. After a definite conflict, refresh the current settings. Review only the icon, banner or
@@ -242,6 +249,7 @@ Story review uses the existing `phone390`/`desktop1280`, theme and locale global
 - `patterns-community-realm-appearance-settings--selection-cancelled`
 - `patterns-community-realm-appearance-settings--same-title-revision`
 - `patterns-community-realm-rules-authoring--long-multilingual-english`
+- `patterns-community-realm-rules-authoring--publication-preview`
 - `patterns-community-realm-appearance-settings--native-source`
 - `patterns-community-realm-appearance-settings--processed-image`
 - `pages-community-realm-appearance--management`
@@ -250,6 +258,8 @@ The management example uses a populated Realm with permission to attach an exist
 to publish or revise a post. Follow `pages-community-realm-appearance--banner-without-writing` through the guarded
 banner change and back to the adopted revision on About. The rules composer’s
 `patterns-community-realm-rules-authoring--visit-local-draft-exit` covers undo and cancellation.
+In `publication-preview`, compare rules 2 and 3, confirm the author and publish the synthetic post. The two
+original rules stay active until you attach the three-rule revision.
 Native-source and management-page stories consume the mounted source adapter over recorded HTTP DTOs.
 The existing derivative transport serves explicit fixtures. Native permissions and media availability still
 require verification against their producers.

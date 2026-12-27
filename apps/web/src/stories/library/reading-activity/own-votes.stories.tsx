@@ -30,6 +30,7 @@ type Mode =
   | 'empty'
   | 'sparse'
   | 'retired'
+  | 'stale-clear'
   | 'merged'
   | 'uncertain'
   | 'denied'
@@ -225,6 +226,14 @@ function StoryScreen() {
   const execute = async ({ data }: { data: OwnVoteIntent }) => {
     commandCount.current += 1;
     if (
+      mode === 'stale-clear' &&
+      data.method === 'DELETE' &&
+      data.targetId === targetA &&
+      data.questionId === questionA &&
+      data.query.expectedRevision !== 5
+    )
+      return { kind: 'conflict' as const };
+    if (
       mode === 'uncertain' ||
       ((mode === 'uncertain-current' || mode === 'uncertain-audience') && commandCount.current === 1)
     )
@@ -243,17 +252,19 @@ function StoryScreen() {
         };
   };
   const review = async ({ data }: { data: { intent: OwnVoteIntent; after: 'REVIEW' } }): Promise<OwnVoteReadback> =>
-    mode === 'uncertain'
-      ? { kind: 'unavailable' }
-      : mode === 'uncertain-audience'
-        ? { kind: 'current', ...entry(targetA, questionA).own }
-        : {
-            kind: 'current',
-            audience: data.intent.body?.audience ?? 'private',
-            units: data.intent.body?.units ?? 0,
-            revision: (data.intent.body?.expectedRevision ?? 4) + 1,
-            at: '2026-11-01T10:00:00.000Z',
-          };
+    mode === 'stale-clear'
+      ? { kind: 'current', ...entry(targetA, questionA).own, audience: 'public', revision: 5 }
+      : mode === 'uncertain'
+        ? { kind: 'unavailable' }
+        : mode === 'uncertain-audience'
+          ? { kind: 'current', ...entry(targetA, questionA).own }
+          : {
+              kind: 'current',
+              audience: data.intent.body?.audience ?? 'private',
+              units: data.intent.body?.units ?? 0,
+              revision: (data.intent.body?.expectedRevision ?? 4) + 1,
+              at: '2026-11-01T10:00:00.000Z',
+            };
   return (
     <>
       {mode === 'advice-replaced' ? (
@@ -493,6 +504,22 @@ export const RetiredQuestion: StoryType = {
     await expect(canvas.queryByRole('button', { name: m.library_my_ratings_edit() })).toBeNull();
   },
 };
+export const ClearAfterVisibilityChange: StoryType = {
+  name: 'A public zero replaced the private rating before confirmation',
+  render: () => <Story mode="stale-clear" />,
+  play: async ({ canvasElement }) => {
+    const canvas = await inspectFirst(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_clear() }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog'));
+    await expect(dialog.getByText((text) => text.includes(m.library_visibility_private()))).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: m.library_my_ratings_confirm_clear() }));
+    await expect(await canvas.findByText(m.rating_conflict_notice())).toBeVisible();
+    const check = canvas.getByRole('button', { name: m.library_my_ratings_review_original() });
+    await waitFor(() => expect(check).toHaveFocus());
+    await expect(canvas.queryByRole('button', { name: m.library_my_ratings_clear() })).toBeNull();
+  },
+};
+
 export const MergedSource: StoryType = {
   render: () => <Story mode="merged" />,
   play: async ({ canvasElement }) => {

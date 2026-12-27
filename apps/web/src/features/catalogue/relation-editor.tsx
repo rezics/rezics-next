@@ -23,6 +23,7 @@ import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type MouseEvent } from 'react';
 import { useId } from 'react';
 import type { SubjectRead } from '@rezics/client';
+import { relationTargetPeers } from './relation-target-peers';
 import { pickText } from '@rezics/composition';
 import { catalogueWebUrl } from '@rezics/definitions/contract';
 import { StatementConsentLink } from './statement-consent-view';
@@ -733,10 +734,7 @@ function RelationEditorLive({
   const identity = createdCreditIdentity ?? (chosen && { id: chosen.id, label: chosen.title });
   const peers =
     identity && current && current.authority?.disclosure !== 'unreadable'
-      ? Object.keys(current.public.related).filter(
-          (id) =>
-            id !== identity.id && pickText(current.public.related[id]?.labels ?? {}, locale).text === identity.label,
-        )
+      ? relationTargetPeers(current.public.related, identity.id, identity.label, locale)
       : [];
   // A newly created participant may be absent from the source's published connections.
   // Use its draft label only after the exact participants have passed disclosure.
@@ -744,6 +742,18 @@ function RelationEditorLive({
     current && slot && current.authority?.disclosure === 'available'
       ? participantComparison(current.public, slot, picked.current, locale)
       : current?.public;
+  function slotParticipant(target: string) {
+    const label = pickText(comparison?.related[target]?.labels ?? {}, locale).text;
+    if (!label || !comparison) return m.subject_value_unlabelled({}, options);
+    const namesakes = relationTargetPeers(comparison.related, target, label, locale);
+    return namesakes.length ? (
+      <>
+        {label} <ResourceIdentifier value={target} peers={namesakes} locale={locale} />
+      </>
+    ) : (
+      label
+    );
+  }
   const publishedSlot =
     slot && field
       ? publicRead?.subject.statements[slot.property]?.filter((item) => relationSlotMatches(item, slot, field))
@@ -1962,12 +1972,14 @@ function RelationEditorLive({
                                       {artist ? targetLabel : name(statement.property.id)}
                                     </ContentItemHeading>
                                     <Statement
+                                      id={formId + '-existing-' + statement.id}
                                       statement={statement}
                                       publicRead={current.public}
                                       names={current.names}
                                       locale={locale}
                                     />
                                     <Button
+                                      aria-describedby={formId + '-existing-' + statement.id}
                                       className="ui-control"
                                       variant="outline"
                                       onClick={(event) => {
@@ -2018,7 +2030,7 @@ function RelationEditorLive({
                             }}
                           />
                           {chosen &&
-                            (field.group === 'credit' || !!partHeading) &&
+                            (field.group === 'credit' || !!partHeading || peers.length > 0) &&
                             !entityPickerDistinction(chosen)?.preview &&
                             (!chosen.title ||
                               chosen.title === m.subject_value_unlabelled({}, options) ||
@@ -2661,19 +2673,8 @@ function RelationEditorLive({
                       <p className="text-sm text-muted-foreground">{m.relation_slot_hint({}, options)}</p>
                     )}
                     <p className="min-w-0 font-medium">
-                      {artist ? targetLabel : field.label} ·{' '}
-                      {slot.target
-                        ? pickText(comparison?.related[slot.target]?.labels ?? {}, locale).text ||
-                          m.subject_value_unlabelled({}, options)
-                        : slot.sameAs}
-                      {slot.key && (
-                        <>
-                          {' '}
-                          ·{' '}
-                          {pickText(comparison?.related[slot.key]?.labels ?? {}, locale).text ||
-                            m.subject_value_unlabelled({}, options)}
-                        </>
-                      )}
+                      {artist ? targetLabel : field.label} · {slot.target ? slotParticipant(slot.target) : slot.sameAs}
+                      {slot.key && <> · {slotParticipant(slot.key)}</>}
                     </p>
                     <ResourceDetails label={m.catalogue_technical_details({}, options)} locale={locale}>
                       <dl className="space-y-3">
@@ -3233,12 +3234,14 @@ function participantComparison(
 }
 
 function Statement({
+  id,
   picked,
   statement,
   publicRead,
   names,
   locale,
 }: {
+  id?: string;
   picked?: Record<string, EntityPickerSubject> | undefined;
   statement: RelationDraft;
   publicRead: SubjectRead;
@@ -3257,11 +3260,7 @@ function Statement({
     const label = pickText(publicRead.related[subject]?.labels ?? {}, locale).text;
     const target = picked?.[subject];
     const selected = target?.id === subject && target.title === label ? target : undefined;
-    const peers = label
-      ? Object.keys(publicRead.related).filter(
-          (id) => id !== subject && pickText(publicRead.related[id]?.labels ?? {}, locale).text === label,
-        )
-      : [];
+    const peers = relationTargetPeers(publicRead.related, subject, label, locale);
     const distinction = entityPickerDistinction(selected);
     if (!distinction && !peers.length) return content;
     return (
@@ -3275,7 +3274,7 @@ function Statement({
     );
   }
   return (
-    <div data-relation-statement className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
+    <div id={id} data-relation-statement className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
       {value(statement)}
       {roleFirst(statement.qualifiers).map((snak, index) => (
         <div key={index}>
