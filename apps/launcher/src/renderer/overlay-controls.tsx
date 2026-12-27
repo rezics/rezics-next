@@ -9,19 +9,10 @@ import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import { useEffect, useId, useState } from 'react';
-import type { DesktopApi, OverlayFailure, OverlayStatus } from '../shared/desktop';
+import type { DesktopApi, OverlayStatus } from '../shared/desktop';
+import { overlayRecovery } from '../shared/overlay-recovery';
 import { Failure, Pending, useAction, useRemote } from './actions';
 
-const failureMessage = {
-  missing: 'The Overlay executable is missing. Check the Launcher installation.',
-  'shortcut-mismatch': 'This Overlay build could not confirm the selected shortcut. Try Ctrl+Shift+Space.',
-  webview2: 'Overlay could not start Microsoft Edge WebView2. Install or repair the runtime, then retry Overlay.',
-  'webview2-startup': 'Microsoft Edge WebView2 is available. Overlay could not initialize it.',
-  startup: 'Overlay could not start.',
-  timeout: 'Overlay took too long to become ready.',
-  exited: 'Overlay stopped unexpectedly.',
-  session: 'Overlay could not attach to this game. Retry while the game is running.',
-} satisfies Record<Exclude<OverlayFailure, 'hotkey'>, string>;
 const shortcuts = Object.entries(overlayShortcutLabels).map(([value, label]) => ({ value, label }));
 
 function OverlayShortcutField({
@@ -155,7 +146,7 @@ export function OverlayControls({
         <p role="status" className="text-xs text-muted-foreground">
           {status.reason === 'hotkey'
             ? `Overlay could not register ${overlayShortcutLabels[status.shortcut]}. Choose another shortcut or retry.`
-            : failureMessage[status.reason]}
+            : overlayRecovery[status.reason]}
         </p>
       )}
       <OverlayShortcutField

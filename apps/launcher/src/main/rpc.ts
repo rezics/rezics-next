@@ -153,7 +153,9 @@ export function createDesktopRpc(
     pick,
     app.isPackaged && process.platform === 'win32' && process.arch === 'x64' ? process.execPath : undefined,
   );
+  const local = localGameDesktop(core, chosen, () => selected.clear(), publishInstalled);
   const cloud = cloudRpc({
+    prepareAgentRepair: local.prepareAgentRepair,
     core,
     overlay,
     tasks,
@@ -189,7 +191,6 @@ export function createDesktopRpc(
   let toolRequest = 0;
   let gameSearch: AbortController | undefined;
   let platformSearch: AbortController | undefined;
-  const local = localGameDesktop(core, chosen, () => selected.clear(), publishInstalled);
   const host: HostRpcHandlers = {
     reviewLocalGameLocations: local.reviewLocalGameLocations,
     ...protectedGame.handlers,

@@ -1,6 +1,6 @@
 import type { DeviceAccess } from '@rezics/launcher-core';
 import { createKernelClient } from '@rezics/client';
-import { rezicsSubjectIdPattern } from '@rezics/launcher-contract';
+import { rezicsSubjectIdPattern, type Session } from '@rezics/launcher-contract';
 import { randomUUID } from 'node:crypto';
 import type {
   AgentAction,
@@ -11,22 +11,30 @@ import type {
   AgentState,
   CloudApi,
 } from '../shared/agent-cloud';
+import { overlayRecovery } from '../shared/overlay-recovery';
 import { agentOperations, desktopAgents, type AgentCommand } from './agent-commands';
 import type { CloudContext } from './cloud-context';
+import type { PreparedRepair } from './plugins/local-game';
 import { text } from './rpc-values';
 
 const libraryScopes = ['library_entry:read', 'library_entry:update'];
-const actions: AgentAction[] = ['link', 'favorite', 'backup', 'library'];
+const actions = ['link', 'favorite', 'backup', 'library'] as const;
 const lifetime = 10 * 60_000;
 const stale = new Error('The reviewed installation changed.');
+const overlayOfferRequired = {
+  state: 'offer-required',
+  next: 'Ask the player to share Overlay status for the intended session in Agent review.',
+};
 
-type Plan = AgentReceipt & { subjectId: string; key: string; reviewId: string };
+type Plan = AgentReceipt & { subjectId?: string; key: string; reviewId: string };
+type Target =
+  | { kind: 'novel'; previous: string | null; revision: string; libraryRevision: string }
+  | { kind: 'repair'; repair: PreparedRepair }
+  | { kind: 'overlay'; sessionId: string };
 type Offer = {
   public: AgentOffer;
   instanceId: string;
-  previous: string | null;
-  revision: string;
-  libraryRevision: string;
+  target: Target;
   signal: AbortSignal;
   plan?: Plan;
 };
@@ -71,7 +79,11 @@ export async function collectSubject(
   if (entry?.subjectId !== subjectId || entry.state !== 'planned') throw new Error('Check the Library entry.');
 }
 
-type Services = Pick<CloudContext, 'core' | 'tasks' | 'catalogUrl' | 'authorize' | 'currentAccount' | 'changed'> & {
+type Services = Pick<
+  CloudContext,
+  'core' | 'tasks' | 'catalogUrl' | 'authorize' | 'currentAccount' | 'changed' | 'prepareAgentRepair'
+> & {
+  overlay?: Pick<CloudContext['overlay'], 'status'>;
   fetcher?: typeof fetch;
 };
 
@@ -89,7 +101,19 @@ export function createCloud(ctx: Services) {
     if (history.length > 32) history.pop();
   }
 
+  function overlayStatus(sessionId: string) {
+    const status = ctx.overlay?.status();
+    return status && status.state !== 'inactive' && status.sessionId === sessionId ? status : undefined;
+  }
+
+  function liveOverlay(session: Session | null, instanceId: string, sessionId: string) {
+    if (!session?.pid || session.protection || session.instanceId !== instanceId || session.sessionId !== sessionId)
+      return;
+    return overlayStatus(sessionId);
+  }
+
   function current() {
+    if (active?.target.kind === 'overlay' && !overlayStatus(active.target.sessionId)) active = undefined;
     if (active && (active.signal.aborted || active.public.expiresAt <= Date.now()) && !running) {
       if (active.plan && active.plan.state !== 'done' && active.plan.state !== 'expired')
         record(active.plan, 'expired');
@@ -107,17 +131,57 @@ export function createCloud(ctx: Services) {
       offer: {
         ...offer.public,
         instanceId: offer.instanceId,
-        previous: offer.previous,
-        ...(plan && { plan: { ...receipt(plan), subjectId: plan.subjectId, reviewId: plan.reviewId } }),
+        previous: offer.target.kind === 'novel' ? offer.target.previous : null,
+        ...(offer.target.kind === 'repair' && { repair: offer.target.repair.review }),
+        ...(plan && {
+          plan: { ...receipt(plan), ...(plan.subjectId && { subjectId: plan.subjectId }), reviewId: plan.reviewId },
+        }),
       },
     };
   }
 
+  function beginOffer() {
+    if (opening || current()) throw new Error('Finish or withdraw the current offer in Agent review first.');
+    const account = ctx.currentAccount();
+    if (!account || account.signal.aborted || close.signal.aborted) throw new Error('Reconnect your account.');
+    opening = true;
+    return account;
+  }
+
+  function issue(
+    signal: AbortSignal,
+    instanceId: string,
+    target: Target,
+    available: AgentOffer['available'],
+    matches: AgentOffer['matches'] = [],
+  ) {
+    signal.throwIfAborted();
+    close.signal.throwIfAborted();
+    active = {
+      instanceId,
+      target,
+      public: { offerId: randomUUID(), expiresAt: Date.now() + lifetime, matches, available },
+      signal: AbortSignal.any([signal, close.signal, AbortSignal.timeout(lifetime)]),
+    };
+    return review();
+  }
+
   async function apply(offer: Offer, plan: Plan) {
-    const { signal, instanceId } = offer;
+    const { signal, instanceId, target } = offer;
     delete plan.stoppedAt;
     record(plan, 'running');
     try {
+      signal.throwIfAborted();
+      if (target.kind === 'repair') {
+        plan.stoppedAt = 'repair';
+        // A failed location check needs a new picker review, never a blind retry.
+        await target.repair.apply(signal);
+        plan.completed.push('repair');
+        delete plan.stoppedAt;
+        record(plan, 'done');
+        return;
+      }
+      if (target.kind !== 'novel' || !plan.subjectId) throw stale;
       if (plan.actions.includes('library')) {
         const access = await ctx.authorize(libraryScopes);
         if (access.accountId !== ctx.currentAccount()?.accountId || access.signal.aborted) throw stale;
@@ -131,28 +195,28 @@ export function createCloud(ctx: Services) {
         plan.stoppedAt = action;
         const settings = await core.readVisualNovelSettings(instanceId);
         signal.throwIfAborted();
-        if (settings.revision !== offer.revision) throw stale;
+        if (settings.revision !== target.revision) throw stale;
         switch (action) {
           case 'link': {
             const result = await core.editVisualNovelSettings(
               instanceId,
               { subjectId: plan.subjectId },
-              offer.revision,
+              target.revision,
               signal,
             );
-            if (result.status === 'conflict' || (result.status === 'unchanged' && result.revision !== offer.revision))
+            if (result.status === 'conflict' || (result.status === 'unchanged' && result.revision !== target.revision))
               throw stale;
-            offer.revision = result.revision;
+            target.revision = result.revision;
             break;
           }
           case 'favorite': {
             const library = await core.library.list();
             signal.throwIfAborted();
             if (!library.favorites.includes(instanceId)) {
-              if (library.revision !== offer.libraryRevision) throw stale;
+              if (library.revision !== target.libraryRevision) throw stale;
               await core.library.edit(
                 {
-                  revision: offer.libraryRevision,
+                  revision: target.libraryRevision,
                   action: 'membership',
                   id: 'favorites',
                   instanceIds: [instanceId],
@@ -165,7 +229,7 @@ export function createCloud(ctx: Services) {
           }
           case 'backup':
             await ctx.tasks.run({ kind: 'backup', instanceId, signal }, ({ signal, commit }) =>
-              core.backupReviewedVisualNovel(instanceId, offer.revision, signal, commit),
+              core.backupReviewedVisualNovel(instanceId, target.revision, signal, commit),
             );
             break;
           case 'library': {
@@ -185,9 +249,9 @@ export function createCloud(ctx: Services) {
     } catch (error) {
       // A delayed approval from the first review cannot authorize a retry.
       plan.reviewId = randomUUID();
-      record(plan, signal.aborted ? 'expired' : error === stale ? 'stale' : 'blocked');
+      record(plan, signal.aborted ? 'expired' : target.kind === 'repair' || error === stale ? 'stale' : 'blocked');
     } finally {
-      ctx.changed();
+      if (target.kind === 'novel') ctx.changed();
     }
   }
 
@@ -209,21 +273,46 @@ export function createCloud(ctx: Services) {
         ...(offer.plan && { planId: offer.plan.planId }),
       };
     }
+    if (command === 'agent-overlay') {
+      if (Object.keys(args).length !== 1 || typeof args.offerId !== 'string') throw new Error();
+      if (!offer || offer.target.kind !== 'overlay' || args.offerId !== offer.public.offerId)
+        return overlayOfferRequired;
+      const status = liveOverlay(await core.currentSession(), offer.instanceId, offer.target.sessionId);
+      if (current() !== offer || !status) return overlayOfferRequired;
+      // Never forward a session, shortcut, game identifier or raw bridge response.
+      switch (status.state) {
+        case 'ready':
+          return { state: 'ready', next: 'Use the configured shortcut while the game is in the foreground.' };
+        case 'starting':
+          return { state: 'starting', next: 'Wait for startup and check again with the same offer.' };
+        case 'disabled':
+          return { state: 'disabled', next: 'Enable Overlay in Extensions → Overlay settings if desired.' };
+        case 'failed':
+          return { state: 'failed', reason: status.reason, next: overlayRecovery[status.reason] };
+      }
+    }
     if (command === 'agent-plan') {
-      const { offerId, subjectId, favorite, backup, library } = args;
-      if (
-        Object.keys(args).length !== 5 ||
-        !offer ||
-        offer.public.offerId !== offerId ||
-        typeof subjectId !== 'string' ||
-        !offer.public.matches.some(({ id }) => id === subjectId) ||
-        typeof favorite !== 'boolean' ||
-        typeof backup !== 'boolean' ||
-        typeof library !== 'boolean'
-      )
-        throw new Error();
-      const requested = { link: true, favorite, backup, library };
-      const selected = actions.filter((action) => requested[action]);
+      if (!offer || args.offerId !== offer.public.offerId || offer.target.kind === 'overlay') throw new Error();
+      let subjectId: string | undefined;
+      let selected: AgentAction[];
+      if (offer.target.kind === 'repair') {
+        if (Object.keys(args).length !== 1) throw new Error();
+        selected = ['repair'];
+      } else {
+        const { favorite, backup, library } = args;
+        if (
+          Object.keys(args).length !== 5 ||
+          typeof args.subjectId !== 'string' ||
+          !offer.public.matches.some(({ id }) => id === args.subjectId) ||
+          typeof favorite !== 'boolean' ||
+          typeof backup !== 'boolean' ||
+          typeof library !== 'boolean'
+        )
+          throw new Error();
+        subjectId = args.subjectId;
+        const requested = { link: true, favorite, backup, library };
+        selected = actions.filter((action) => requested[action]);
+      }
       if (selected.some((action) => !offer.public.available.includes(action))) throw new Error();
       if (offer.plan) {
         if (offer.plan.subjectId !== subjectId || offer.plan.actions.join() !== selected.join()) throw new Error();
@@ -234,7 +323,7 @@ export function createCloud(ctx: Services) {
         key: randomUUID(),
         reviewId: randomUUID(),
         state: 'review',
-        subjectId,
+        ...(subjectId && { subjectId }),
         actions: selected,
         completed: [],
       };
@@ -260,11 +349,9 @@ export function createCloud(ctx: Services) {
 
   const handlers: CloudApi = {
     async offerAgentGame(instanceId, query, allowLibrary) {
-      if (opening || current()) throw new Error('Finish or withdraw the current offer first.');
-      opening = true;
+      const account = beginOffer();
       try {
-        const account = ctx.currentAccount();
-        if (!account || typeof allowLibrary !== 'boolean') throw new Error();
+        if (typeof allowLibrary !== 'boolean') throw new Error();
         const id = text(instanceId, 120);
         const title = text(query, 120).trim();
         if (/[\\/\p{Cc}]/u.test(title)) throw new Error();
@@ -292,17 +379,41 @@ export function createCloud(ctx: Services) {
           .map(({ id, title }) => ({ id, title }));
         signal.throwIfAborted();
         if (!matches.length) throw new Error();
-        active = {
-          instanceId: id,
-          previous: settings.subjectId ?? null,
-          revision: settings.revision,
-          libraryRevision: local.revision,
-          public: { offerId: randomUUID(), expiresAt: Date.now() + lifetime, matches, available },
-          signal: AbortSignal.any([signal, AbortSignal.timeout(lifetime)]),
-        };
-        return review();
+        return issue(
+          signal,
+          id,
+          {
+            kind: 'novel',
+            previous: settings.subjectId ?? null,
+            revision: settings.revision,
+            libraryRevision: local.revision,
+          },
+          available,
+          matches,
+        );
       } catch {
         throw new Error('Check the installed novel, public title or Subject ID and selected Library permissions.');
+      } finally {
+        opening = false;
+      }
+    },
+    async offerAgentRepair(instanceId, patch, revision, reviewed) {
+      const account = beginOffer();
+      try {
+        if (!ctx.prepareAgentRepair) throw new Error('Open local game settings on this desktop.');
+        const id = text(instanceId, 120);
+        const repair = await ctx.prepareAgentRepair(id, patch, revision, reviewed);
+        return issue(account.signal, id, { kind: 'repair', repair }, ['repair']);
+      } finally {
+        opening = false;
+      }
+    },
+    async offerAgentOverlay(instanceId, sessionId) {
+      const account = beginOffer();
+      try {
+        if (!liveOverlay(await core.currentSession(), instanceId, sessionId))
+          throw new Error('Choose the current game session with Overlay available.');
+        return issue(account.signal, instanceId, { kind: 'overlay', sessionId }, ['overlay']);
       } finally {
         opening = false;
       }
