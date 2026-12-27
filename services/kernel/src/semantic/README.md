@@ -8,7 +8,8 @@ A Subject’s original ID, canonical representative, current selected facts and 
 differ. Carry the exact original and Context, use the recorded release to interpret each statement and
 check current authority when disclosing it. Keep a missing witness distinct from proven absence.
 
-For a new Book, trace [the write and both indexing paths](../../../../docs/development/performance/product-serving.md#score-one-offer).
+For a new Book, [price the stored model](../../../../docs/areas/performance/operations.md#price-a-data-model)
+and trace [the write and both indexing paths](../../../../docs/development/performance/product-serving.md#score-one-offer).
 For a changed author, count [the affected works and local selections](../../../../docs/development/performance/launch-costs.md#a-credited-creator-changes)
 even when the command edits one statement.
 

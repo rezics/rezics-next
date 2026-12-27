@@ -41,6 +41,30 @@ The coverage categories are `read-bound`, `write-bound`, `access-bound`,
 fixtures. For [composed discovery](discovery.md) use the released contracts
 for all applicable surfaces.
 
+### Price a data model
+
+Apply the [storage decisions](../../architecture.md#choose-the-data-model) at the point where
+the plan branches. Vary each source of amplification separately.
+
+- **Graph read.** One root has 25 neighbours. Each has one further neighbour. Keep the same
+  two hops and change only placement, from one home to a different home for every node
+  on the same database. Dispatch per home would cost `1 + 25 + 25 + 25` expansion and
+  visibility statements. [The batched traversal](../../../services/kernel/src/semantic/docs/relation-visits.md#graph-read)
+  spends at most four. Charge [relation proof](../../../services/kernel/src/semantic/current-relations-cost.md),
+  summaries, authorization and transaction controls separately. Expand every slot by editing it.
+  The result can stay identical while the cost of proving it changes.
+- **Book write.** Compare one label with the same Book plus a word count and one existing
+  Concept. Follow [the command](../../../services/kernel/src/semantic/subject-birth-opening.ts)
+  through each trigger, receipt, History copy and [both search publications](../../development/performance/product-serving.md#score-one-offer).
+  Price index entries changed, repeated writes to the same head, and support for erasure.
+  Separate rows inserted from WAL, page splits and time holding the writer. Repeat the same
+  command key, then edit the label with a fresh key. Only the edit may move the name order.
+- **Lifetime.** A shared positive signed 32-bit sequence starting at one and consuming 100
+  IDs/s lasts at most `(2^31 − 1) / (100 × 86,400) ≈ 249` days, even if all rows are retired
+  immediately. Check replay, aborted transactions and import bursts. A generation used only
+  for equality needs to distinguish incarnations. A resume cursor also needs an ordering
+  that cannot skip an earlier uncommitted change.
+
 ### Validate a Cost citation
 
 The [table parser](../../../services/kernel/test/support/growth-cost-table.ts)

@@ -22,7 +22,8 @@ the versions defined by external standards or providers. Keep the legacy referen
 
 ## Bounded operations
 
-Start from the result a person must be able to obtain. Use the
+Start from the result the caller must be able to obtain. Choose the
+[stored keys and update paths](#choose-the-data-model) together. Use the
 [growth scenarios](#first-release-growth) for the system and the [product cardinalities](development/feature-design.md#research-and-capacity)
 for one hot scope. A billion small lists and a single very large list stress different parts of a plan.
 
@@ -44,6 +45,24 @@ coverage, and the next page needs a safe continuation. For a write, trace the la
 through interruption and replay. If a lifetime, byte limit or retry limit stops a valid case, record
 the missing path in [area acceptance](areas/README.md) until the owner supplies it or changes the
 product promise. Never infer that promise from an implementation threshold.
+
+### Choose the data model
+
+Sketch a read and the write that could make its answer wrong. Include the **negative**
+answer. A Book without a particular tag can enter a result as soon as its last eligible
+assertion is withdrawn. An empty sample of that Book's tags cannot establish absence.
+
+| Decision | What to trace in the owning code |
+| --- | --- |
+| Entity or relationship? | Keep an independently editable Chapter addressable once. Give each Edition placement its own identity and order. Follow one correction through both Editions, including a repeat placement. |
+| Which direction and order? | Write the bound prefix, first eligible key, tie-breaker and next key for both ends of a relation. Name the changes that can move an entry. A position-ordered credit and a name-ordered credit need different refreshes. |
+| Which fields travel together? | Start with the actual requested columns. Count rows, bytes, round trips and lock time separately. Group independently routed keys by physical database and observation. Recheck current authority before disclosure. |
+| What to compute at write time? | Multiply reads by saved work and edits by affected copies, index maintenance, replay and retirement. Include hot keys. Compare changing one shared name with looking up that name once per distinct visible target on a page. |
+| How long can it run? | Divide remaining IDs, order positions or retained bytes by their peak consumption rate. Include retries and aborted allocations. Distinguish a per-record revision from an allocation shared by all records. Check every persisted key, parser and consumer. |
+
+Use the [graph and write examples](areas/performance/operations.md#price-a-data-model)
+before introducing another store. Compare the same projection, result order, update stream,
+access decisions and recovery obligations at the same resource budget.
 
 ### Can the algorithm keep up?
 
@@ -507,10 +526,13 @@ transport adapters. Native adapters bind through service composition roots.
 Writes are single-partition commands. A read may not join rows across partitions; related reads start from an
 authorized native anchor and use route-first indexed keys.
 
-A batched key read is not a join and is admitted for reads. It uses one statement per row kind, selecting by full
-keys with `(route, id) = ANY(keys)`, with no join between partitions. All of a read's batched statements run in one
-`REPEATABLE READ` snapshot per database, grouped by the database that holds the partitions. Partition rows are read
-the same way. A moved partition answers as it does for a single-partition read.
+Batch independent keyed reads by physical database in one `REPEATABLE READ` snapshot per database.
+Use one statement per row kind, carrying each full routed key and its partition guard.
+For [graph traversal](../services/kernel/src/semantic/docs/relation-visits.md#graph-read),
+each node starts its own bounded local adjacency range. One depth can dispatch all of these
+ranges in the same statement without joining business rows across partitions. Preserve
+the traversal order and shared edge limit. Batch partition metadata by key and handle a
+moved partition exactly as for its single-partition read.
 
 Two ordered readers can seek a bounded prefix of a single native index across homes when
 `core.partition_coverage` certifies all 4,096 homes active and unmoved on the same database.
