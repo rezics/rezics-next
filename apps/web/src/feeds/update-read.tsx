@@ -38,11 +38,11 @@ export function useUpdateRead<T>(
   );
 }
 
-export function Retry({ retry }: { retry: () => void }) {
+export function Retry({ retry, message = m.feeds_unavailable() }: { retry: () => void; message?: string }) {
   return (
     <p role="alert" className="text-sm">
-      {m.feeds_unavailable()}{' '}
-      <Button variant="outline" onClick={retry}>
+      {message}{' '}
+      <Button variant="outline" className="ui-control" onClick={retry}>
         {m.library_follow_retry()}
       </Button>
     </p>

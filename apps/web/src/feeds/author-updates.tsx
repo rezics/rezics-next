@@ -121,7 +121,7 @@ export function AuthorUpdates() {
       restore.current = false;
       (choose.current ?? field.current)?.focus();
     }
-  }, [busy, subscriptions.length]);
+  }, [busy, subscriptions.length, position]);
 
   const ids = subscriptions.map((row) => row.accountId);
   if (selected && !ids.includes(selected)) ids.push(selected);
@@ -140,7 +140,8 @@ export function AuthorUpdates() {
   const saved = subscriptions.find((item) => item.accountId === accountId);
   const full = subscriptions.length >= 16;
   const name = (id: string) => {
-    const person = found?.id === id ? found : directory.data?.find((row) => row.id === id);
+    const person =
+      found?.id === id ? found : directory.isError ? undefined : directory.data?.find((row) => row.id === id);
     return person ? '@' + person.handle : id;
   };
   function switchTo(id: string) {
@@ -286,6 +287,7 @@ export function AuthorUpdates() {
             returnTo={inboxVisit?.accountId}
             remember={(visit) => returns.set(router, visit)}
             refresh={() => {
+              restore.current = true;
               move({ offset: position.offset, scans: {} });
               void directory.refetch();
             }}

@@ -2,7 +2,7 @@ import type { SidebarSettings } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { Bookmark, ChevronRight, RefreshCw } from 'lucide-react';
-import { useContext, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useContext, useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { TextContentPreview } from '../features/feed/content-preview';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -45,7 +45,12 @@ export function IssueInbox(props: Props) {
   return (
     <div ref={root} tabIndex={-1} className="min-w-0 scroll-mt-20">
       <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-        <p role="status">{m.feeds_issues_range({ first: offset + 1, last: end, total: subscriptions.length })}</p>
+        <p role="status">
+          {m.feeds_issues_range({
+            range: offset + 1 === end ? String(end) : offset + 1 + '–' + end,
+            total: subscriptions.length,
+          })}
+        </p>
         <Button
           variant="ghost"
           size="icon"
@@ -62,17 +67,18 @@ export function IssueInbox(props: Props) {
           const { accountId } = subscription;
           const author = authors.find((row) => row.id === accountId);
           return (
-            <li key={accountId} className="grid min-w-0 gap-1 py-3 wrap-anywhere">
+            <li key={accountId} className="grid min-w-0 py-2 wrap-anywhere">
               <h2 className="min-w-0">
                 <Button
                   variant="link"
-                  className="ui-control gap-2 px-0 text-start"
+                  className="ui-control gap-2 px-0 text-start text-base font-semibold"
                   disabled={busy}
                   onClick={() => choose(accountId)}
                 >
                   {author ? (
                     <span>
-                      <bdi>{author.name}</bdi> <bdi className="text-muted-foreground">@{author.handle}</bdi>
+                      <bdi>{author.name}</bdi>{' '}
+                      <bdi className="text-sm font-normal text-muted-foreground">@{author.handle}</bdi>
                     </span>
                   ) : (
                     <span>
@@ -152,7 +158,7 @@ function NextOpening({
     if (!moving.current) return;
     moving.current = false;
     if (document.activeElement !== document.body && !list.contains(document.activeElement)) return;
-    (list.querySelector<HTMLElement>('h3 a, button') ?? list).focus();
+    (list.querySelector<HTMLElement>('h3 a') ?? list.querySelector<HTMLElement>('button, a') ?? list).focus();
   }, [accountId, returnTo, router, owner, query.isFetching, busy, scan, threadId]);
 
   return (
@@ -160,7 +166,13 @@ function NextOpening({
       {query.isPending ? (
         <p role="status">{m.candidate_loading()}</p>
       ) : !result || result.state === 'unavailable' ? (
-        <Retry retry={() => void query.refetch()} />
+        <Retry
+          message={result ? m.feeds_issues_unavailable() : m.feeds_unavailable()}
+          retry={() => {
+            moving.current = true;
+            void query.refetch();
+          }}
+        />
       ) : result.state === 'expired' ? (
         <div role="alert">
           {m.home_feed_cursor()}{' '}
@@ -175,23 +187,34 @@ function NextOpening({
       ) : result.state === 'missing' ? (
         <p role="status">{m.feeds_issues_missing()}</p>
       ) : result.state === 'continue' ? (
-        <Button variant="outline" className="ui-control w-fit" onClick={() => advance(result.scan)}>
+        <Button variant="outline" className="ui-control w-fit" disabled={busy} onClick={() => advance(result.scan)}>
           {m.feeds_issues_continue()}
         </Button>
       ) : next ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm text-muted-foreground">
-            <span>
-              {place ? m.feeds_issues_next() : m.feeds_issues_first()} ·{' '}
-              <time dateTime={next.at}>
-                {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(next.at))}
-              </time>
-            </span>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="min-w-0 flex-1 text-lg leading-snug font-semibold">
+              <a
+                className="group grid min-h-11 w-fit scroll-m-20 gap-1"
+                href={next.href}
+                data-history-return-key={next.threadId}
+                onClick={(event) => open(event, next)}
+              >
+                <span className="text-sm font-normal text-muted-foreground">
+                  {place ? m.feeds_issues_next() : m.feeds_issues_first()} ·{' '}
+                  <time dateTime={next.at}>
+                    {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(next.at))}
+                  </time>
+                </span>
+                <bdi className="group-hover:underline">{next.title}</bdi>
+              </a>
+            </h3>
             {save && (
               <Button
                 variant="outline"
                 size="sm"
                 className="ui-control"
+                title={m.feeds_author_updates_place()}
                 aria-label={m.feeds_author_updates_place() + ' · ' + next.title}
                 disabled={busy || query.isFetching}
                 onClick={async () => {
@@ -200,37 +223,27 @@ function NextOpening({
                 }}
               >
                 <Bookmark aria-hidden />
-                {m.feeds_author_updates_place()}
+                <span className="hidden sm:inline">{m.feeds_author_updates_place()}</span>
               </Button>
             )}
           </div>
-          <h3 className="text-lg leading-snug font-semibold">
-            <a
-              className="hover:underline"
-              href={next.href}
-              data-history-return-key={next.threadId}
-              onClick={(event) => open(event, next)}
-            >
-              <bdi>{next.title}</bdi>
-            </a>
-          </h3>
           {next.detail && <TextContentPreview text={next.detail} locale={locale} />}
         </>
       ) : (
         <p role="status">{place ? m.feeds_issues_done() : m.feeds_issues_quiet()}</p>
       )}
       {place && (
-        <div className="mt-1 text-sm">
-          <span className="text-muted-foreground">{m.book_reader_checkpoint_place()} · </span>
-          <a
-            className="underline underline-offset-4"
-            href={place.href}
-            data-history-return-key={'place-' + place.threadId}
-            onClick={(event) => open(event, place)}
-          >
-            <bdi>{place.title}</bdi>
-          </a>
-        </div>
+        <a
+          className="ui-control flex w-fit scroll-m-20 items-center text-sm"
+          href={place.href}
+          data-history-return-key={'place-' + place.threadId}
+          onClick={(event) => open(event, place)}
+        >
+          <span>
+            <span className="text-muted-foreground">{m.book_reader_checkpoint_place()} · </span>
+            <bdi className="underline underline-offset-4">{place.title}</bdi>
+          </span>
+        </a>
       )}
     </div>
   );

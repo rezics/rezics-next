@@ -15,10 +15,19 @@ Check the handle, especially when two writers use the same name. **Subscribe** k
 writer’s original posts here. Use **Find account** to add another. You can subscribe to up to
 16 authors. This sends no email.
 
-Choose an author and open a title to read the full post. Start with **Oldest** to read a
-series in order. Choose **Save my place** beside a post to mark where you stopped.
-On your next visit, open the saved title or look for posts since your marker. Saving a
-different post moves the marker for this author. **Clear saved place** keeps the subscription.
+Choose **Catch up** from the author menu or return to **Author updates**. You’ll see up
+to two writers at a time. Open the next post after your saved place, or the first post
+if you haven’t chosen a place yet. Use Back to return. Choose **Save my place** beside
+the title to advance just that writer. On a phone, tap the bookmark. The linked saved
+title opens the earlier post. Use the page numbers to see more authors.
+
+If **Keep looking for the next post** appears, choose it to check the next few pages.
+You can read another writer in the meantime. If the saved post is unavailable,
+choose the writer’s name to pick another place or clear it.
+
+Choose a writer to open their full list. Start with **Oldest** to read in order.
+Saving a different post moves the marker for this author. **Clear saved place** keeps
+the subscription.
 
 To stop, choose **Unsubscribe** and check the handle before confirming. This removes the
 subscription and its marker. Other authors, follows and alerts stay as they were.
