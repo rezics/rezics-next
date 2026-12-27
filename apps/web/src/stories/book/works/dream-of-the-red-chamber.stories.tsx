@@ -6,7 +6,7 @@ import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { chamberRealm, holdClassicBookReviewPage } from '../../../kernel/fake/classic-books';
 import { chamberReviewExamples } from '../../../kernel/fake/book-review-fixtures';
 import { catalogueStressId } from '../../../kernel/fixtures/book-catalogue-stress';
-import { classicBook, classicSummary } from '../../../kernel/fixtures/classic-books';
+import { classicBook, classicFixtureId, classicSummary } from '../../../kernel/fixtures/classic-books';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { languageName } from '../../../subject/language';
 import { m } from '../../../paraglide/messages.js';
@@ -543,6 +543,55 @@ export const FindReviewReply: Story = {
     await expect(revision).toHaveAttribute('href', expect.stringContaining('/revisions/'));
     await userEvent.clear(field);
     await expect(list()).toBeNull();
+  },
+};
+
+export const FindUnansweredDiscussion: Story = {
+  name: 'Discussion · find an opening with no replies and return to it',
+  tags: ['!dev', 'interaction'],
+  render: () => <ClassicBookStory view="discussion" query="sort=oldest&replyStatus=no-replies" />,
+  play: async (context) => {
+    await atView(context, 'discussion');
+    const canvas = within(context.canvasElement);
+    const feed = within(await canvas.findByRole('region', { name: m.subject_discussion_feed() }));
+    const name = 'Reading Dream of the Red Chamber together';
+    const row = feed.getByRole('link', { name });
+    const origin = new URL(row.getAttribute('href')!, document.baseURI).searchParams.get('subjectReturn')!;
+    const book = classicBook(frontPageClassic).id;
+    const visit = new URL(origin, document.baseURI);
+    await expect(visit.hash).toBe(`#subject-opening-${classicFixtureId(book, 501)}`);
+    await expect(Object.fromEntries(visit.searchParams)).toEqual({ sort: 'oldest', replyStatus: 'no-replies' });
+
+    await userEvent.click(await feed.findByText(m.rcm_search()));
+    const form = within(await feed.findByRole('search', { name: m.rcm_search() }));
+    const field = form.getByRole('searchbox', { name: m.selection_search_phrase() });
+    await expect(feed.queryByRole('button', { name: m.thread_related_continue() })).toBeNull();
+    await userEvent.type(field, 'first reading-group meeting{Enter}');
+    const results = () => feed.findByRole('list', { name: m.rcm_search() });
+    const [opening, evidence] = within(await results()).getAllByRole('link');
+    const postId = classicFixtureId(book, 511);
+    const location = new URL(opening!.getAttribute('href')!, document.baseURI);
+    await expect(Object.fromEntries(location.searchParams)).toEqual({ post: postId, subjectReturn: origin });
+    await expect(location.hash).toBe(`#post-${postId}`);
+    await expect(evidence).toHaveAttribute(
+      'href',
+      `/${getLocale()}/posts/${postId}/revisions/${classicFixtureId(book, 521)}`,
+    );
+
+    await userEvent.clear(field);
+    await userEvent.type(field, 'together{Enter}');
+    const current = within(await results()).getByRole('link');
+    const target = new URL(current.getAttribute('href')!, document.baseURI);
+    await expect(target.pathname).toBe(`/${getLocale()}/threads/${classicFixtureId(book, 501)}`);
+    await expect(Object.fromEntries(target.searchParams)).toEqual({ subjectReturn: origin });
+    await expect(target.hash).toBe('');
+    await userEvent.click(current);
+    const subjects = await canvas.findByRole('list', { name: m.thread_subjects_heading() });
+    const back = within(subjects).getByRole('link', { name: m.subject_discussion() });
+    await expect(back).toHaveProperty('href', visit.href);
+    await userEvent.click(back);
+    const returned = await canvas.findByRole('region', { name: m.subject_discussion_feed() });
+    await waitFor(() => expect(within(returned).getByRole('link', { name })).toHaveFocus());
   },
 };
 
