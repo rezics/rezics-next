@@ -52,6 +52,7 @@ const selected = (n: number): SelectedAssignment => ({
 });
 const label = { id: 'source', name: 'Imported', revision: 1 };
 const target = { id: 'target', name: 'Reading', revision: 2 };
+const alternative = { id: 'next', name: 'Reading next', revision: 1 };
 const entries: LabelShelfEntry[] = Array.from({ length: 6 }, (_, n) => ({
   id: selected(n).assignmentId,
   subjectId: selected(n).subjectId,
@@ -194,7 +195,12 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
               staleTargetPage = false;
               return { state: 'unavailable', labels: [], reason: 'stale_cursor', provenance };
             }
-            return { state: 'loaded', provenance, labels: [label, target], next: data.cursor ? null : 'next-target' };
+            return {
+              state: 'loaded',
+              provenance,
+              labels: [label, target, alternative],
+              next: data.cursor ? null : 'next-target',
+            };
           }}
         >
           <LabelShelfEntries entries={entries} label={label} locale="en" layout="table" size="m" csrfToken="csrf" />
@@ -215,9 +221,20 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   });
   const radios = window.document.querySelectorAll('input[type="radio"]');
-  expect(radios).toHaveLength(1);
+  expect(radios).toHaveLength(2);
   await act(async () => {
-    (radios[0] as unknown as HTMLInputElement).click();
+    (radios[1] as unknown as HTMLInputElement).click();
+  });
+  await click(m.library_entry_reading_close());
+  expect(host.textContent).toContain(m.library_selection_clear());
+  expect(host.textContent).toContain(m.library_consolidation_destination({ name: alternative.name }));
+  expect(host.querySelectorAll('[role="checkbox"][aria-checked="true"]')).toHaveLength(5);
+  expect(calls).toEqual([]);
+  await click(m.library_consolidation_open());
+  const reopened = window.document.querySelectorAll('input[type="radio"]');
+  expect((reopened[1] as unknown as HTMLInputElement).checked).toBe(true);
+  await act(async () => {
+    (reopened[0] as unknown as HTMLInputElement).click();
   });
   await click(m.library_more());
   expect(window.document.body.textContent).toContain(m.library_labels_unavailable());
@@ -239,6 +256,10 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
   ).toBe(false);
   await click(m.library_consolidation_next_review());
   await click(m.library_consolidation_confirm());
+  await click(m.library_entry_reading_close());
+  expect(host.textContent).toContain(m.library_consolidation_discard_review());
+  expect(host.textContent).not.toContain(m.library_selection_clear());
+  await click(m.library_consolidation_open());
   await click(m.library_consolidation_replay());
   expect(calls[2]).toEqual(calls[3]);
   await click(m.library_consolidation_apply());
@@ -246,6 +267,9 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
   await click(m.library_consolidation_replay());
   expect(calls[4]).toEqual(calls[5]);
   expect(refreshes).toEqual([['source', 'target']]);
+  const footer = window.document.querySelector('footer')!;
+  expect(footer.textContent).toContain(m.library_entry_reading_close());
+  expect(footer.textContent).not.toContain(m.library_selection_review_close());
   for (const state of ['moved', 'target_applied_source_retained', 'processing', 'inaccessible', 'changed']) {
     expect(window.document.querySelector(`[data-consolidation-result="${state}"]`)).not.toBeNull();
   }
