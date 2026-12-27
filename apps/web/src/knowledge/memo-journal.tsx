@@ -3,31 +3,33 @@ import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-reac
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
-import { memoCapturedAt } from './memo';
+import { memoCapturedAt, type MemoPage } from './memo';
 import { firstDate, MemoMonth, monthOf, nextMonth } from './memo-month';
 import { day, midnight, shiftDay } from './memo-days';
+import type { MemoPosition } from './memo-return';
 import type { MemoOperations } from './memo-workspace';
 import { knowledgeControl } from './workspace';
 
 export function MemoJournal({
-  date,
+  position,
   locale,
   choose,
   review,
-  firstPage,
+  dayPage,
   revision,
   refresh,
   operations,
 }: {
-  date: string;
+  position: MemoPosition;
   locale: string;
   choose: (date: string) => void;
   review?: ReactNode;
-  firstPage: number | undefined;
+  dayPage: MemoPage | undefined;
   revision: number;
   refresh: () => void;
   operations: Pick<MemoOperations, 'read' | 'current'>;
 }) {
+  const date = day(position.filters.from);
   const today = day(new Date().toISOString());
   const [month, setMonth] = useState<string>();
   const [jump, setJump] = useState(date);
@@ -35,22 +37,19 @@ export function MemoJournal({
   const [busy, setBusy] = useState(false);
   const request = useRef(0);
   useLayoutEffect(() => {
+    setBusy(false);
+    setNotice('');
     return () => {
       request.current++;
     };
-  }, [revision, month, date]);
-  useLayoutEffect(() => {
-    setBusy(false);
-    setNotice('');
-  }, [revision, month, date]);
-  const start = firstDate;
+  }, [revision, month, position]);
   const end = shiftDay(date, 3) > today ? today : shiftDay(date, 3);
   const full = new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' });
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
   const number = new Intl.DateTimeFormat(locale, { day: 'numeric', timeZone: 'UTC' });
   function go(value: string) {
     if (!operations.current()) return;
-    if (value < start || value > day(new Date().toISOString()) || midnight(value) >= midnight(value, true)) {
+    if (value < firstDate || value > day(new Date().toISOString()) || midnight(value) >= midnight(value, true)) {
       setNotice(m.notes_daily_invalid());
       return;
     }
@@ -68,12 +67,13 @@ export function MemoJournal({
     const visit = ++request.current;
     setBusy(true);
     setNotice('');
+    const from = month ?? date;
     const result = await operations.read({
       kind: 'search',
       limit: 1,
       filters: later
         ? { from: month ? midnight(nextMonth(month)) : midnight(date, true), order: 'oldest' }
-        : { until: midnight(month && month >= start ? month : month ? start : date) },
+        : { until: midnight(from < firstDate ? firstDate : from) },
     });
     if (visit !== request.current || !operations.current()) return;
     setBusy(false);
@@ -100,7 +100,7 @@ export function MemoJournal({
           aria-label={m.notes_daily_date()}
           type="date"
           required
-          min={start}
+          min={firstDate}
           max={today}
           value={jump}
           onChange={(event) => setJump(event.target.value)}
@@ -142,7 +142,8 @@ export function MemoJournal({
           locale={locale}
           choose={go}
           operations={operations}
-          firstPage={firstPage}
+          dayPage={dayPage}
+          unfilteredStart={!position.cursor && !position.filters.q}
           revision={revision}
           refresh={refresh}
         />
@@ -150,7 +151,7 @@ export function MemoJournal({
         <div className="grid grid-cols-7" role="group" aria-label={full.format(new Date(date))}>
           {Array.from({ length: 7 }, (_, i) => {
             const label = shiftDay(end, i - 6);
-            if (label < start || midnight(label) >= midnight(label, true)) return <span key={i} />;
+            if (label < firstDate || midnight(label) >= midnight(label, true)) return <span key={i} />;
             const value = new Date(label);
             return (
               <Button

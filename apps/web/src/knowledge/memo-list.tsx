@@ -277,12 +277,12 @@ export function MemoRows({
       {journal && (
         <MemoJournal
           revision={revision + reload}
-          firstPage={!address.cursor && !address.filters.q && page ? (page.next ? 21 : page.items.length) : undefined}
+          dayPage={page}
+          position={address}
           refresh={refresh}
           operations={operations}
           locale={locale}
           review={reviewWeek?.(day(address.filters.from))}
-          date={day(address.filters.from)}
           choose={(date) => change(journalDay(address, date))}
         />
       )}
