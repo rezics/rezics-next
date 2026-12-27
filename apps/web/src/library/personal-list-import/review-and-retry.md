@@ -20,12 +20,17 @@ a row. It implies neither complete review of every field nor application. Neithe
 drafts or issues a request. The page owner replaces the finder when its current window or admission changes.
 
 In [VNDB review](row.tsx), catalogue search belongs to the individual source row. Choose the proposed
-match or select a search result to see the Library status options. Editing search text withdraws the draft
-target and status. Skipping or keeping private evidence needs no target. The [review summary](review.tsx)
-counts each loaded source row with a saved choice once. A vote alone counts even if a Library decision
-remains open. The button counts outstanding changes, including skips and private retention. A status and
-a vote on one row count twice. Confirmation groups them under that row and uses only the reviewed
-target's state labels. A missing title preview leaves the target ID and the choices intact.
+match or select a search result to see the Library status options. A saved match can reopen for editing.
+Repeating an active work, status action or vote action preserves the draft and its confirmations. Compare
+catalogue IDs even when the reader found the proposed work through search. Editing search text withdraws
+the draft target and status. Switching works also clears vote editing and approvals. The previous saved
+choice remains in review until the reader saves a replacement. Skipping or keeping private evidence
+needs no target.
+
+The [review summary](review.tsx) counts each loaded source row with a saved choice once. A vote alone
+counts even if a Library decision remains open. The button counts outstanding changes, including skips
+and private retention. A status and a vote on one row count twice. Confirmation groups them under that row
+and uses only the reviewed target's state labels. A missing title preview leaves the target ID and the choices intact.
 
 ## Review page navigation
 

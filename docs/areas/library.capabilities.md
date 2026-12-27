@@ -286,9 +286,9 @@ example covers only the first change of authority.
   `#XmlIntakeAndReview` `#JumpPastRecordedSkip`
 - [Vndb import](../../apps/web/src/stories/library/imports/vndb-import.stories.tsx)
   `#CatalogueReview` `#Upload` `#Review` `#LargeLibrary` `#JumpToUnrecordedChoice` `#ScoreReview`
-  `#UnchangedReopen` `#ChangedReimport` `#Results` `#RemovedReceipts` `#WithdrawnReceipts`
-  `#LibraryReturn` `#OtherViewer` `#ReplacementCleanupMissing` `#ReplacementCleanupUnknown`
-  `#ReplacementCleanupUnavailable` `#RefusedReplacementReview`
+  `#EditSavedMatch` `#UnchangedReopen` `#ChangedReimport` `#Results` `#RemovedReceipts`
+  `#WithdrawnReceipts` `#LibraryReturn` `#OtherViewer` `#ReplacementCleanupMissing`
+  `#ReplacementCleanupUnknown` `#ReplacementCleanupUnavailable` `#RefusedReplacementReview`
   `#ImportDeadline` `#ResumeRemaining` `#DifferentMember`
 
 ### Subject, Settings and Zone entry points

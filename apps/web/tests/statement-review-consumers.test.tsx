@@ -327,6 +327,16 @@ test('specialist and publication reviews retain reference meaning, group order a
     expect(JSON.stringify({ current, drafts })).toBe(captured);
     expect(statementInput(current.public.subject.statements['schema:url']![1]!).rank).toBe('normal');
     expect(JSON.stringify(command)).toBe(before);
+
+    const { stageCountEstimate } = await import('../src/features/catalogue/book-counts');
+    const { projectChangedSet } = await import('../src/features/catalogue/subject-facts');
+    const book = { ...current, public: publicRead };
+    const changes = freeze(projectChangedSet([stageCountEstimate(book, 'schema:wordCount', 0)!]));
+    await render(<FactsChangedReview items={changes} read={book} locale="ja" stale={false} onJump={jump} />);
+    const total = (label: string) => host.querySelector(`section[aria-label="${label}"] bdi`)?.textContent;
+    expect(total(m.facts_review_current({}, o))).toBe('12000');
+    expect(total(m.book_count_after({}, o))).toBe('0');
+    expect(changes[0]!.statement.value).toMatchObject({ content: { amount: '+0', unit: '1' } });
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.abort();

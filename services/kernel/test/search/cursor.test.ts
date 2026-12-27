@@ -18,6 +18,7 @@ import {
   type RatingPhase,
 } from '../../src/search/rating-cursor.ts';
 import { decodeListCursor, encodeListCursor, LIST_CURSOR_BOUNDS } from '../../src/tokens/list-cursor.ts';
+import { admitSearchRequest } from '../../src/search/request.ts';
 
 const ring = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(7)]]) };
 const binding = { operation: 'subjects.search', principal: 'anonymous', request: { sort: 'rating', limit: 2 } };
@@ -79,6 +80,32 @@ test('Collection rank continuations preserve the exact type revisions and raw fr
   expect(decoded.ok && typeCollectionRankContinuation(decoded.after)).toEqual({ ...continuation, release });
   expect(await decodeSearchCursor(ring, binding, sealed, 1001)).toEqual(invalid);
   expect(typeCollectionRankContinuation(['type-collection-rank-v1', '{"cut":{}}'])).toBeNull();
+});
+
+test('Book preview continuation stays with its visit day across the wrap and cannot enter Catalogue', async () => {
+  const request = { filter: { type: { in: ['schema:Book'] } }, languages: ['en'], descriptions: true, limit: 20 };
+  const preview = (bookPreviewDay: number) => ({
+    ...binding,
+    request: admitSearchRequest({ ...request, bookPreviewDay }).bindingRequest,
+  });
+  const continuation = {
+    cut: {
+      physicalTarget: 'test-subjects-g3',
+      incarnation: 'index-uuid',
+      types: [{ type: 'schema:Book', revision: '7' }],
+    },
+    after: [-10, id] as [number, string],
+  };
+  const release = 'release-digest';
+  const token = await encodeTypeCollectionRankCursor(ring, preview(0), 3, continuation, release, 1000);
+  const decoded = await decodeSearchCursor(ring, preview(0), token, 1001);
+  expect(decoded.ok && typeCollectionRankContinuation(decoded.after)).toEqual({ ...continuation, release });
+  expect(await decodeSearchCursor(ring, preview(1), token, 1001)).toEqual(invalid);
+  const catalogue = { ...binding, request: admitSearchRequest(request).bindingRequest };
+  expect(await decodeSearchCursor(ring, catalogue, token, 1001)).toEqual(invalid);
+  expect(() => admitSearchRequest({ ...request, bookPreviewDay: 0, sort: 'name' })).toThrow();
+  expect(() => admitSearchRequest({ ...request, bookPreviewDay: 0, text: 'a' })).toThrow();
+  expect(() => admitSearchRequest({ ...request, bookPreviewDay: 0, limit: 21 })).toThrow();
 });
 
 test('search cursors interoperate with the shared search profile and reject default-profile tokens', async () => {

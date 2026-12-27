@@ -1,7 +1,11 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { pickText } from '@rezics/composition';
-import { episodeMembershipProperty } from '../screen-episode-membership.ts';
+import {
+  episodeMembershipProperty,
+  matchesScreenMembership,
+  screenMembershipPosition,
+} from '../screen-episode-membership.ts';
 import { readScreenProfile, type ScreenRead } from '../screen-profile';
 import { WORK_PARTS_PAGE_CAP, partStreams } from '../work-parts';
 
@@ -62,23 +66,12 @@ function rowEntries(
     if (type !== 'schema:Episode' && (parentType !== 'schema:TVSeries' || type !== 'schema:TVSeason')) return [];
 
     const statement = row.assertion;
-    if (
-      statement &&
-      (statement.id !== row.statement ||
-        statement.property.id !== row.property ||
-        statement.value.type !== 'value' ||
-        statement.value.content !== parentId)
-    )
-      return [];
+    if (statement && !matchesScreenMembership(statement, row.statement, parentId)) return [];
 
-    const nativePosition = statement?.qualifiers.find((part) => part.property.id === 'schema:position');
     const positionAllowed =
       release.properties[episodeMembershipProperty]?.qualifiers.includes('schema:position') === true &&
       release.properties['schema:position']?.datatype === 'string';
-    const position =
-      positionAllowed && nativePosition?.value.type === 'value' && typeof nativePosition.value.content === 'string'
-        ? nativePosition.value.content
-        : undefined;
+    const position = positionAllowed && statement ? screenMembershipPosition(statement) : undefined;
     const related = row.related
       ? Object.fromEntries(
           Object.entries(row.related).map(([id, value]) => [

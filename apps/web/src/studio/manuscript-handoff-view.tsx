@@ -5,6 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
 import { useReaderVisit } from '../reader/lifetime';
+import { ResourceIdentifier } from '../resource-identifier';
 import { PageHeading } from '../shell/page-heading';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { historicalReaderSource } from '../threads/historical-reader-provenance';
@@ -244,9 +245,11 @@ function HandoffSession({
             : null;
   const retry = panel.state === 'uncertain' ? panel.command : null;
   const selection = panel.state === 'ready' ? { catalogueId, expectedViewer: panel.viewer, etag: panel.etag } : null;
+  const bookReference = id + '-book';
   const outline =
     panel.state === 'ready' && panel.scope === 'order' && selection ? (
       <OrderList
+        bookReference={bookReference}
         locale={locale}
         view={panel}
         saved={saved && !manage}
@@ -297,6 +300,15 @@ function HandoffSession({
       ) : null}
       {panel.state === 'ready' && selection ? (
         <div key={panel.etag} className={resume === 'idle' ? 'grid min-w-0 gap-5' : 'hidden'} aria-busy={busy}>
+          {panel.scope === 'order' && (
+            <p
+              id={bookReference}
+              className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground"
+            >
+              {titleCopy[locale].bookId}
+              <ResourceIdentifier full value={catalogueId} label={titleCopy[locale].bookId} locale={locale} />
+            </p>
+          )}
           {manage ? (
             <HandoffManagement
               locale={locale}

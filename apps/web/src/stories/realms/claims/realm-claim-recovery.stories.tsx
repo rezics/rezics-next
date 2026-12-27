@@ -80,7 +80,9 @@ async function review(canvas: HTMLElement, target: ContainerTarget) {
   await userEvent.keyboard('{Enter}');
   const confirmation = page.getByRole('group', { name: m.rw_claims_confirm_restore() });
   await expect(confirmation).toHaveTextContent(target.id);
-  await expect(within(confirmation).getByRole('button', { name: m.container_lifecycle_cancel() })).toHaveFocus();
+  const cancel = within(confirmation).getByRole('button', { name: m.container_lifecycle_cancel() });
+  await expect(cancel).toHaveFocus();
+  await expect(cancel).toHaveAccessibleDescription(m.container_lifecycle_recovery_match());
   await expect(page.queryByRole('link', { name: m.container_lifecycle_open() })).toBeNull();
   return within(confirmation).getByRole('button', { name: m.container_lifecycle_restore_realm() });
 }

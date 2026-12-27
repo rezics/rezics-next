@@ -11,6 +11,7 @@ import { OverviewSection } from '../../pages/overview-section';
 import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
 import { workReadingSectionClass } from '../work-reading-port';
 import { destinationHref, SubjectLink, type Reading } from './links';
+import { ReleasePair } from './release-pair';
 import { ReleaseFiles, type FileScope } from './files';
 import { useReleaseHeadingFocus, useReleaseHistoryFocus } from './navigation';
 import type { SoftwareCurrent, SoftwareFact, SoftwareFacts, SoftwareHistory } from './model';
@@ -265,6 +266,7 @@ function historyPageHref(firstHref: string, cursor?: string) {
 
 /** Render the current native window. Pagination is an ordinary same-context Subject visit. */
 export function SoftwareReleaseHistory({
+  application,
   history,
   current,
   currentLabel,
@@ -273,6 +275,7 @@ export function SoftwareReleaseHistory({
   locale,
   realm,
 }: Reading & {
+  application?: FileScope | undefined;
   history: SoftwareHistory;
   current?: SoftwareCurrent | undefined;
   currentLabel?: Text | undefined;
@@ -281,7 +284,7 @@ export function SoftwareReleaseHistory({
 }) {
   const o = { locale: locale as never };
   const returnTo = historyPageHref(firstHref, cursor) + '#software-releases';
-  const { list, missing, open, move } = useReleaseHistoryFocus(returnTo);
+  const { list, missing, open, move, pair } = useReleaseHistoryFocus(returnTo);
   const region = {
     id: 'software-releases',
     'data-slot': 'software-release-history',
@@ -330,6 +333,51 @@ export function SoftwareReleaseHistory({
       !!currentLabel?.text && selected?.release.id === row.release.id,
     ],
   );
+  const choices = history.rows.map(({ statement, release, description, version, date }) => {
+    const marked = selected?.release.id === release.id ? selected : undefined;
+    // A later designation read can withdraw either fact. Never refill it from the list.
+    const shownVersion = marked ? marked.version : version;
+    const shownDate = marked ? marked.date : date;
+    const siblings = peers.get(release.id);
+    const label = (
+      <span className="min-w-0 flex-1 space-y-1 wrap-anywhere">
+        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <bdi lang={release.lang} className="font-medium text-primary underline-offset-4 group-hover:underline">
+            {release.label}
+          </bdi>
+          {siblings && (
+            <bdi className="font-mono text-xs text-muted-foreground">{shortenIdentifier(release.id, siblings)}</bdi>
+          )}
+          {marked && currentLabel?.text && (
+            <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium" lang={currentLabel.lang ?? undefined}>
+              {currentLabel.text}
+            </span>
+          )}
+        </span>
+        {(shownVersion || shownDate) && (
+          <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
+            {shownVersion && (
+              <bdi className="font-medium">
+                {typeof shownVersion === 'string' ? shownVersion : <StringValue fact={shownVersion} locale={locale} />}
+              </bdi>
+            )}
+            {shownDate &&
+              ('dateTime' in shownDate ? (
+                <time dateTime={shownDate.dateTime}>{releaseDateText(shownDate.calendar, locale)}</time>
+              ) : (
+                <ReadingDate value={shownDate.value} locale={locale} />
+              ))}
+          </span>
+        )}
+        {description && (
+          <bdi className="block text-sm text-muted-foreground" lang={description.lang ?? undefined}>
+            {description.text}
+          </bdi>
+        )}
+      </span>
+    );
+    return { statement, release, label, reference: siblings ? shortenIdentifier(release.id,siblings) : undefined };
+  });
   return (
     <div {...region}>
       {current?.state === 'unavailable' && (
@@ -342,86 +390,44 @@ export function SoftwareReleaseHistory({
           {missing ? m.software_history_changed({}, o) : m.software_history_partial({}, o)}
         </p>
       )}
-      {history.rows.length ? (
-        <ul className="min-w-0 divide-y divide-border">
-          {history.rows.map(({ statement, release, description, version, date }) => {
-            const marked = selected?.release.id === release.id ? selected : undefined;
-            // A later designation read can withdraw either fact. Never refill it from the list.
-            const shownVersion = marked ? marked.version : version;
-            const shownDate = marked ? marked.date : date;
-            const siblings = peers.get(release.id);
-            return (
-              <li className="min-w-0" key={statement}>
-                <a
-                  className="ui-touch-target group flex min-w-0 items-center gap-3 rounded-sm py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  href={destinationHref(release, { locale, realm, returnTo })}
-                  data-history-return-key={release.id + '/' + statement}
-                  onClick={open}
-                >
-                  <span className="min-w-0 flex-1 space-y-1 wrap-anywhere">
-                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                      <bdi
-                        lang={release.lang}
-                        className="font-medium text-primary underline-offset-4 group-hover:underline"
-                      >
-                        {release.label}
-                      </bdi>
-                      {siblings && (
-                        <bdi className="font-mono text-xs text-muted-foreground">
-                          {shortenIdentifier(release.id, siblings)}
-                        </bdi>
-                      )}
-                      {marked && currentLabel?.text && (
-                        <span
-                          className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium"
-                          lang={currentLabel.lang ?? undefined}
-                        >
-                          {currentLabel.text}
-                        </span>
-                      )}
-                    </span>
-                    {(shownVersion || shownDate) && (
-                      <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
-                        {shownVersion && (
-                          <bdi className="font-medium">
-                            {typeof shownVersion === 'string' ? (
-                              shownVersion
-                            ) : (
-                              <StringValue fact={shownVersion} locale={locale} />
-                            )}
-                          </bdi>
-                        )}
-                        {shownDate &&
-                          ('dateTime' in shownDate ? (
-                            <time dateTime={shownDate.dateTime}>{releaseDateText(shownDate.calendar, locale)}</time>
-                          ) : (
-                            <ReadingDate value={shownDate.value} locale={locale} />
-                          ))}
-                      </span>
-                    )}
-                    {description && (
-                      <bdi className="block text-sm text-muted-foreground" lang={description.lang ?? undefined}>
-                        {description.text}
-                      </bdi>
-                    )}
-                  </span>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      ) : !history.partial && !missing ? (
-        <p className="text-sm text-muted-foreground">{m.game_reader_editions_empty({}, o)}</p>
-      ) : null}
-      <VisitedPageNavigation
-        current={cursor}
-        offered={history.next}
-        section={m.subject_releases({}, o)}
+      <ReleasePair
+        application={application}
+        rows={choices}
+        visit={pair}
         locale={locale}
-        href={(target) => historyPageHref(firstHref, target)}
-        onMove={move}
-      />
+        realm={realm}
+        returnTo={returnTo}
+      >
+        {history.rows.length ? (
+          <ul className="min-w-0 divide-y divide-border">
+            {choices.map(({ statement, release, label }) => {
+              return (
+                <li className="min-w-0" key={statement}>
+                  <a
+                    className="ui-touch-target group flex min-w-0 items-center gap-3 rounded-sm py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    href={destinationHref(release, { locale, realm, returnTo })}
+                    data-history-return-key={release.id + '/' + statement}
+                    onClick={open}
+                  >
+                    {label}
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        ) : !history.partial && !missing ? (
+          <p className="text-sm text-muted-foreground">{m.game_reader_editions_empty({}, o)}</p>
+        ) : null}
+        <VisitedPageNavigation
+          current={cursor}
+          offered={history.next}
+          section={m.subject_releases({}, o)}
+          locale={locale}
+          href={(target) => historyPageHref(firstHref, target)}
+          onMove={move}
+        />
+      </ReleasePair>
     </div>
   );
 }
