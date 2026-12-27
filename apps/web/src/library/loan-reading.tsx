@@ -238,7 +238,7 @@ export function LoanIdentity({
   );
 }
 
-export function LoanFacts({ loan, today }: { loan: Loan; today: string | null }) {
+export function LoanFacts({ loan, today, summary = false }: { loan: Loan; today: string | null; summary?: boolean }) {
   const voidCopy = loanVoidCopy(getLocale());
   const urgency =
     loan.state === 'overdue'
@@ -255,26 +255,30 @@ export function LoanFacts({ loan, today }: { loan: Loan; today: string | null })
         <bdi className="min-w-0 whitespace-pre-wrap font-medium">{loanCounterparty(loan)}</bdi>
       </p>
       <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm tabular-nums [&_dd]:font-medium">
-        <div>
-          <dt
-            className={
-              urgency
-                ? loan.state === 'overdue'
-                  ? 'font-semibold text-destructive'
-                  : 'font-semibold'
-                : 'text-muted-foreground'
-            }
-          >
-            {urgency ?? m.library_loans_due()}
-          </dt>
-          <dd>{loan.dueOn ? <time dateTime={loan.dueOn}>{loan.dueOn}</time> : m.library_loans_undated()}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">{m.library_loans_started()}</dt>
-          <dd>
-            <time dateTime={loan.startedOn}>{loan.startedOn}</time>
-          </dd>
-        </div>
+        {(!summary || (loan.state !== 'returned' && loan.state !== 'voided')) && (
+          <div>
+            <dt
+              className={
+                urgency
+                  ? loan.state === 'overdue'
+                    ? 'font-semibold text-destructive'
+                    : 'font-semibold'
+                  : 'text-muted-foreground'
+              }
+            >
+              {urgency ?? (summary ? m.library_loans_due_new() : m.library_loans_due())}
+            </dt>
+            <dd>{loan.dueOn ? <time dateTime={loan.dueOn}>{loan.dueOn}</time> : m.library_loans_undated()}</dd>
+          </div>
+        )}
+        {!summary && (
+          <div>
+            <dt className="text-muted-foreground">{m.library_loans_started()}</dt>
+            <dd>
+              <time dateTime={loan.startedOn}>{loan.startedOn}</time>
+            </dd>
+          </div>
+        )}
         {loan.state === 'voided' && loan.voidedOn ? (
           <div>
             <dt className="text-muted-foreground">{voidCopy.voidedOn}</dt>

@@ -4,10 +4,11 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { CalendarDayField, calendarDayDate, calendarDayText, displayDay } from './calendar-day-field';
 import { downloadLoanCalendar, loanCalendarDate } from './loan-calendar-export';
-import { LoanCommandIntent, dispatchLoan, type LoanCommand, type LoansOrigin } from './loan-intent';
+import { LoanCommandIntent, dispatchForCopy, type LoanCommand, type LoansOrigin } from './loan-intent';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
+import type { LoanSaved } from './loans-read';
 import type { CopyItem } from './copies-read';
 import { useLoanHolding } from './loan-holding';
 import {
@@ -41,6 +42,8 @@ export function LoanControls({
   readVersion = 0,
   onLockChange,
   onCreated,
+  savedReceipt,
+  onSaved,
   onInvalidHolding,
   exactRefresh,
   editorScopeId,
@@ -55,11 +58,14 @@ export function LoanControls({
   readVersion?: number;
   onLockChange?: (locked: boolean) => void;
   onInvalidHolding?: (item: LoanItem) => void;
+  savedReceipt?: LoanSaved | undefined;
+  onSaved?: (item: LoanItem, result: LoanSaved) => void;
   onCreated?: ((open: true) => void) | undefined;
   exactRefresh?: { label: string; receiptHelp: string };
   editorScopeId?: string | undefined;
 }) {
-  const [machine, setMachine] = useState(() => new LoanCommandIntent(originating, dispatchLoan));
+  const copyId = item?.loan.copyId ?? copy?.id;
+  const [machine, setMachine] = useState(() => new LoanCommandIntent(originating, dispatchForCopy(copyId)));
   const state = useSyncExternalStore(machine.subscribe, machine.snapshot, machine.snapshot);
   const current = machine.current();
   const loan = item?.loan;
@@ -108,15 +114,17 @@ export function LoanControls({
     previousReadVersion.current = readVersion;
     // A current read may clear resolved presentation, never a pending or unknown command.
     if ((state.phase === 'saved' || state.phase === 'refused') && machine.current()) {
-      setMachine(new LoanCommandIntent(originating, dispatchLoan));
+      setMachine(new LoanCommandIntent(originating, dispatchForCopy(copyId)));
       trigger.current = null;
       setOperation(null);
     }
-  }, [machine, originating, readVersion, state.phase]);
+  }, [copyId, machine, originating, readVersion, state.phase]);
   useLayoutEffect(() => {
     // A receipt blocks disposal immediately. Only a fresh loan lookup can clear that advice.
-    if (state.phase === 'saved' && state.intent.operation === 'create') onCreated?.(true);
-  }, [state, onCreated]);
+    if (state.phase !== 'saved' || !machine.current()) return;
+    if (state.intent.operation === 'create') onCreated?.(true);
+    else if (item) onSaved?.(item, state.result);
+  }, [state, machine, item, onCreated, onSaved]);
   useLayoutEffect(() => {
     onLockChange?.(locked);
   }, [locked, onLockChange]);
@@ -180,7 +188,8 @@ export function LoanControls({
           : m.library_loans_return();
   const canEdit = state.phase === 'idle' && !disabled;
 
-  if (state.phase === 'saved')
+  const saved = state.phase === 'saved' ? state.result : savedReceipt;
+  if (saved)
     return (
       <div
         ref={controls}
@@ -197,16 +206,16 @@ export function LoanControls({
         >
           {m.library_loans_receipt()}
         </p>
-        {item && item.loan.id === state.result.loan.id && item.loan.copyId === state.result.loan.copyId ? (
+        {item && item.loan.id === saved.loan.id && item.loan.copyId === saved.loan.copyId ? (
           <LoanIdentity item={item} confirmation receiptId={`${id}-receipt-ids`}>
             {holding}
           </LoanIdentity>
-        ) : copy && state.intent.operation === 'create' && copy.id === state.result.loan.copyId ? (
-          <SelectedCopyIdentity copy={copy} loan={state.result.loan} id={`${id}-receipt-ids`} />
+        ) : copy && copy.id === saved.loan.copyId ? (
+          <SelectedCopyIdentity copy={copy} loan={saved.loan} id={`${id}-receipt-ids`} />
         ) : (
-          <LoanReferences id={`${id}-receipt-ids`} loan={state.result.loan} />
+          <LoanReferences id={`${id}-receipt-ids`} loan={saved.loan} />
         )}
-        <LoanFacts loan={state.result.loan} today={state.result.boundary.today} />
+        <LoanFacts loan={saved.loan} today={saved.boundary.today} />
         {loan?.dueOn && <p className="text-sm">{m.library_loans_calendar_update()}</p>}
         <p className="text-sm text-muted-foreground">{exactRefresh?.receiptHelp ?? m.library_loans_read_distinct()}</p>
         <Button

@@ -368,13 +368,28 @@ test('identical edition and borrower rows keep the second copy and loan together
     expect(references.textContent).not.toContain(first.loan.id);
     await click(button(view.host, m.library_loans_close()));
     expect(document.activeElement).toBe(review);
+
+    // Check the collapsed row itself, not the receipt in its hidden panel.
+    const row = review.closest('li')!;
+    const summary = row.firstElementChild!;
+    expect(summary.textContent).toContain(m.library_loans_returned());
+    expect(summary.textContent).toContain(loanStoryBoundary.today);
+    expect(summary.textContent).not.toContain(m.library_loans_overdue());
+    const sibling = button(view.host, m.library_loans_inspect()).closest('li')!;
+    expect(sibling.textContent).toContain(m.library_loans_overdue());
+    await click(button(sibling, m.library_loans_inspect()));
+    expect(row.querySelector('section')).toBeNull();
+    await click(review);
+    expect(row.textContent).toContain(m.library_loans_receipt());
+    expect(row.textContent).toContain(other.id);
+    expect(row.textContent).not.toContain(m.library_loans_return());
     expect(calls).toHaveLength(1);
   } finally {
     await view.close();
   }
 });
 
-test('uncertain return survives close/reopen and replays exact input beside the selected loan', async () => {
+test('uncertain return survives close and ignores a receipt for another copy on retry', async () => {
   const page = source();
   let attempts = 0;
   respond = async () =>
@@ -382,7 +397,12 @@ test('uncertain return survives close/reopen and replays exact input beside the 
       ? { ok: false, reason: 'unavailable' }
       : {
           ok: true,
-          loan: illustrativeLoan({ returnedOn: loanStoryBoundary.today, state: 'returned', revision: 4 }),
+          loan: illustrativeLoan({
+            copyId: page.items[attempts === 2 ? 1 : 0]!.loan.copyId,
+            returnedOn: loanStoryBoundary.today,
+            state: 'returned',
+            revision: 4,
+          }),
           boundary: loanStoryBoundary,
         };
   const view = await mount(<LoansPage page={page} address={address} originating={origin} onRefresh={() => {}} />);
@@ -399,7 +419,12 @@ test('uncertain return survives close/reopen and replays exact input beside the 
     expect(row.querySelector('section')!.hidden).toBe(true);
     await click(review);
     await click(button(row, m.library_loans_retry_exact()));
-    expect(calls).toHaveLength(2);
+    expect(row.textContent).toContain(m.library_loans_unknown());
+    expect(row.textContent).not.toContain(m.library_loans_receipt());
+    expect(button(view.host, m.library_loans_inspect(), 1).disabled).toBe(true);
+    await click(button(row, m.library_loans_retry_exact()));
+    expect(calls).toHaveLength(3);
+    expect(calls[2]!.data).toEqual(calls[0]!.data);
     expect(calls[1]!.data).toEqual(calls[0]!.data);
     expect(calls[0]!.data).toMatchObject({
       loanId: page.items[0]!.loan.id,
