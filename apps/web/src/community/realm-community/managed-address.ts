@@ -87,9 +87,29 @@ export function managedHref(path: string, query: ManagedFilters = {}) {
   return `${path}?${params}`;
 }
 
+/** This lens names a field definition. It has no selection, position or result predicates. */
+export function fieldsAddress(params: URLSearchParams): { fieldId?: string } | undefined {
+  if (params.get('view') !== 'classification' || params.get('source') !== 'fields') return;
+  for (const key of params.keys())
+    if (!['view', 'source', 'field'].includes(key) || params.getAll(key).length !== 1) return;
+  const fieldId = params.get('field');
+  if (fieldId === null) return {};
+  if (isSubjectId(fieldId)) return { fieldId };
+}
+
+export function fieldsHref(path: string, fieldId?: string) {
+  const params = new URLSearchParams({ view: 'classification', source: 'fields' });
+  if (fieldId) params.set('field', fieldId);
+  return `${path}?${params}`;
+}
+
 /** No omitted or duplicated operand may turn one kind of return into another. */
 export function classificationDestination(path: string, params: URLSearchParams, share = false): string | undefined {
   if (params.get('view') !== 'classification' || params.getAll('view').length !== 1) return;
+  if (params.get('source') === 'fields') {
+    const directory = fieldsAddress(params);
+    return directory ? fieldsHref(path, directory.fieldId) : undefined;
+  }
   if (params.has('source')) {
     const query = managedAddress(params);
     return query ? (share ? sharedManagedHref(path, query) : managedHref(path, query)) : undefined;

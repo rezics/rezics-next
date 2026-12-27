@@ -22,6 +22,7 @@ import type { RealmHome } from '../realm-page-model';
 import { ClassificationFilter, optionPath } from './classification-filter';
 import {
   classificationLabels,
+  fieldDirectory,
   chooseInField,
   withChoices,
   fullLabel,
@@ -36,7 +37,16 @@ import { RealmDiscussionSubjects } from './discussion-subjects';
 import { classificationHref } from './linked-subject-address';
 import { directoryPaging } from './linked-subject-directory';
 import { useSubjectTrail } from './linked-subject-trail';
-import { managedAddress, managedHref, sharedManagedHref, choiceIds, type ManagedFilters } from './managed-address';
+import { BrowseFieldsLink, FieldDirectory } from './field-directory';
+import {
+  fieldsAddress,
+  fieldsHref,
+  managedAddress,
+  managedHref,
+  sharedManagedHref,
+  choiceIds,
+  type ManagedFilters,
+} from './managed-address';
 import { ManagedSearch } from './managed-search';
 import { readPublicDiscussionClassifications } from './public-discussion-transport';
 import { readManagedClassifications } from './managed-transport';
@@ -46,7 +56,7 @@ type Props = { realm: RealmHome; coverSrc: CommunityVisitApplication['coverSrc']
 export function RealmClassification(props: Props) {
   const params = new URL(useLocation().publicHref, 'https://rezics.invalid').searchParams;
   if (!params.has('source')) return <RealmDiscussionSubjects realm={props.realm} />;
-  return <ManagedDiscussions {...props} query={managedAddress(params)} />;
+  return <ManagedDiscussions {...props} params={params} />;
 }
 
 const textLink =
@@ -174,7 +184,14 @@ function Directory({
         return (
           <div key={field.id} className="min-w-0">
             <h3 className="text-sm font-semibold wrap-anywhere">
-              <bdi>{field.name}</bdi>
+              <a
+                className={cn(textLink, 'font-semibold')}
+                href={fieldsHref(path, field.id)}
+                data-history-return-key={'field-' + field.id}
+                data-discovery-focus="fields"
+              >
+                <bdi>{field.name}</bdi>
+              </a>
             </h3>
             <ul className="mt-0.5">
               {options.map((item) => {
@@ -274,15 +291,18 @@ function Results({
         >
           {m.rcm_managed()}
         </h2>
-        <a
-          data-history-return-key="linked"
-          data-discovery-focus={linked ? 'results' : 'classification'}
-          href={directory}
-          className={textLink}
-        >
-          <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-          {m.realm_linked_subjects()}
-        </a>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+          <a
+            data-history-return-key="linked"
+            data-discovery-focus={linked ? 'results' : 'classification'}
+            href={directory}
+            className={textLink}
+          >
+            <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+            {m.realm_linked_subjects()}
+          </a>
+          <BrowseFieldsLink path={path} />
+        </div>
       </div>
       {page.fields.length ? (
         <>
@@ -471,8 +491,12 @@ function Results({
   );
 }
 
-function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: ManagedFilters | undefined }) {
+function ManagedDiscussions({ realm, params, coverSrc }: Props & { params: URLSearchParams }) {
   const { id: realmId } = realm;
+  const fields = params.get('source') === 'fields';
+  const address = fields ? fieldsAddress(params) : undefined;
+  const query = fields ? undefined : managedAddress(params);
+  const request = address ? { fieldsOnly: 'yes' as const } : query;
   const {
     admitted,
     admission,
@@ -496,13 +520,16 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
     publicRead,
   } = useClassificationVisit(realmId, {
     operation: 'realm.discussion_classifications',
-    expired: !query,
+    expired: !request,
     readPublic: ({ subject, locale, signal }) =>
-      readPublicDiscussionClassifications({ data: { realmId, subject, locale, ...query }, signal }),
+      readPublicDiscussionClassifications({ data: { realmId, subject, locale, ...request }, signal }),
     read: ({ subject, locale, signal }) =>
-      readManagedClassifications({ data: { realmId, subject, locale, ...query }, signal }),
+      readManagedClassifications({ data: { realmId, subject, locale, ...request }, signal }),
   });
-  const listing = enabled && loaded.isSuccess && !loaded.isFetching && result?.kind === 'ready' ? result : null;
+  const ready = enabled && loaded.isSuccess && result?.kind === 'ready' && resultCurrent() ? result : null;
+  const listing = query ? ready : null;
+  const directory = address && ready ? fieldDirectory(ready.page, address.fieldId) : undefined;
+  const stale = admitted && (!request || result?.kind === 'stale' || (!!address && !!ready && !directory));
   const updating = useContext(ReadingUpdateContext);
   const replySearch =
     listing && !updating && sessionOwner.client === client && (!viewer || session.csrfToken) && resultCurrent()
@@ -522,7 +549,7 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
     origin: replySearch,
     loading: updating || !settled,
   });
-  const navigation = useDiscoveryNavigation(owner, query ? resultCurrent : current, settled, 'classification');
+  const navigation = useDiscoveryNavigation(owner, request ? resultCurrent : current, settled, 'classification');
   const trail = useSubjectTrail({
     client,
     router,
@@ -532,14 +559,35 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
     path,
     address: {},
     page: null,
+    fieldDirectory: !!directory?.selected,
     managed: listing && query ? { query, nextCursor: listing.page.nextCursor } : undefined,
-    retired: closed || result?.kind === 'stale' || result?.kind === 'denied',
+    retired: closed || stale || result?.kind === 'denied',
     current: resultCurrent,
     visit: navigation.visit,
   });
   const reload = () => {
     if (resultCurrent()) void loaded.refetch();
   };
+  if (directory) {
+    return (
+      <div
+        ref={navigation.root}
+        key={state.__TSR_key}
+        className="@container/discovery min-w-0"
+        onClick={navigation.visit}
+        onContextMenu={navigation.guard}
+        onAuxClick={navigation.guard}
+      >
+        <FieldDirectory
+          directory={directory}
+          path={path}
+          locale={locale}
+          filter={{ query: trail.directory, change: trail.rememberDirectory }}
+          current={resultCurrent}
+        />
+      </div>
+    );
+  }
   if (listing && query) {
     const { page } = listing;
     const labels = classificationLabels(page);
@@ -577,20 +625,20 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
       </div>
     );
   }
-  const stale = admitted && (!query || result?.kind === 'stale');
+  const heading = fields ? m.rcfd_all() : m.rcm_managed();
   const unavailable = enabled && (loaded.isError || result?.kind === 'unavailable');
   return (
-    <section ref={navigation.root} aria-label={m.rcm_managed()} className="space-y-3 text-sm text-muted-foreground">
+    <section ref={navigation.root} aria-label={heading} className="space-y-3 text-sm text-muted-foreground">
       <h2
         tabIndex={-1}
         data-history-return-heading
         className="scroll-my-28 font-heading text-2xl font-semibold text-foreground"
       >
-        {m.rcm_managed()}
+        {heading}
       </h2>
-      {session.state === 'signed-out' && admission === 'denied' ? (
+      {request && session.state === 'signed-out' && admission === 'denied' ? (
         <a
-          href={websiteSignInHref(query ? sharedManagedHref(path, query) : managedHref(path))}
+          href={websiteSignInHref(address ? fieldsHref(path, address.fieldId) : sharedManagedHref(path, query ?? {}))}
           className={directoryPaging}
         >
           {m.rcm_sign_in()}
@@ -599,7 +647,7 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
         <p role="status">{m.realm_shelf_loading()}</p>
       ) : (
         <>
-          <p role="status">{stale ? m.realm_shelf_stale() : m.rcm_denied()}</p>
+          <p role="status">{stale ? (fields ? m.rcfd_unavailable() : m.realm_shelf_stale()) : m.rcm_denied()}</p>
           {(stale || unavailable) && result?.kind !== 'denied' ? (
             <div
               className="flex flex-wrap items-center gap-x-4 gap-y-2"
@@ -609,10 +657,12 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
             >
               {stale ? (
                 <a
-                  href={query?.cursor ? sharedManagedHref(path, query) : managedHref(path)}
+                  href={fields ? fieldsHref(path) : query?.cursor ? sharedManagedHref(path, query) : managedHref(path)}
+                  data-history-return-key="restart"
+                  data-discovery-focus={fields ? 'fields' : 'results'}
                   className={directoryPaging}
                 >
-                  {m.realm_shelf_restart()}
+                  {fields ? m.rcfd_all() : m.realm_shelf_restart()}
                 </a>
               ) : (
                 <Button className="ui-control-sm" size="sm" variant="outline" onClick={reload}>

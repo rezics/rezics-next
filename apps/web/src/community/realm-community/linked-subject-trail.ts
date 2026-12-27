@@ -116,6 +116,7 @@ export function useSubjectTrail(options: {
   path: string;
   address: LinkedSubjectAddress;
   page: LinkedDiscussionPage | null;
+  fieldDirectory?: boolean;
   managed?: { query: ManagedFilters; nextCursor: string | null } | undefined;
   retired: boolean;
   current: () => boolean;
@@ -138,7 +139,7 @@ export function useSubjectTrail(options: {
 
   const [, refresh] = useReducer((value: number) => value + 1, 0);
   function remember(update: { view: SubjectView } | { directory: string }) {
-    if (!key || !page || ('view' in update && !page.selection) || !current()) return;
+    if (!key || !current() || ('view' in update ? !page?.selection : !page && !options.fieldDirectory)) return;
     const active = histories.get(client);
     const store =
       active?.owner === owner && active.reader === reader && active.router === router

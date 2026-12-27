@@ -10,6 +10,7 @@ export function useSubjectFilter<T>(
   locale: string,
   input: {
     directory?: boolean;
+    label?: string;
     active: boolean;
     query: string;
     change: (query: string) => void;
@@ -18,7 +19,7 @@ export function useSubjectFilter<T>(
 ) {
   const { active, current, change, directory } = input;
   const query = active ? input.query : '';
-  const label = directory ? m.realm_linked_filter_names() : m.realm_linked_filter_titles();
+  const label = input.label ?? (directory ? m.realm_linked_filter_names() : m.realm_linked_filter_titles());
   const summary = useRef<HTMLParagraphElement>(null);
   const header = usePageFind({
     label,

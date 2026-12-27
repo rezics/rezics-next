@@ -18,12 +18,14 @@ export type ClassificationLabel = {
 export function classificationLabels(page: ManagedPage) {
   const { paths, subjects } = discussionPaths<Value>(page);
   const labels = new Map<string, ClassificationLabel>();
+  const visible = page.fields.flatMap((field) => field.options.filter((option) => paths.has(option.id)));
   const label = (option: Value) => {
     if (!option.subjectId) return option.label!;
     const subject = subjects.get(option.subjectId)!;
-    const peers = page.subjects.filter((other) => other.name === subject.name).map((other) => other.id);
-    const ambiguous =
-      peers.length > 1 || page.fields.some((field) => field.options.some((item) => item.label === subject.name));
+    const peers = visible.flatMap((item) =>
+      item.subjectId && subjects.get(item.subjectId)?.name === subject.name ? [item.subjectId] : [],
+    );
+    const ambiguous = peers.length > 1 || visible.some((item) => item.label === subject.name);
     if (!ambiguous) return subject.name;
     return [subject.name, subject.type, shortenIdentifier(subject.id, peers)].join(' · ');
   };
@@ -41,6 +43,30 @@ export function classificationLabels(page: ManagedPage) {
     }
   }
   return labels;
+}
+
+/** Public reads omit repair slots, so visible paths alone cannot justify an empty-field filter. */
+export function canFilterEmpty(field: Field, labels: Map<string, ClassificationLabel>) {
+  return (
+    (!('canFilterEmpty' in field) || field.canFilterEmpty) &&
+    field.options.length > 0 &&
+    field.options.every((option) => labels.has(option.id))
+  );
+}
+
+export function fieldDirectory(page: ManagedPage, fieldId?: string) {
+  const labels = classificationLabels(page);
+  const fields = page.fields.flatMap((field) => {
+    const choices = field.options.flatMap((option) => labels.get(option.id) ?? []);
+    if (!choices.length) return [];
+    const parents = new Set(
+      field.options.flatMap((item) => (item.parentId && labels.has(item.id) ? [item.parentId] : [])),
+    );
+    return [{ field, choices, parents, empty: canFilterEmpty(field, labels) }];
+  });
+  const selected = fields.find(({ field }) => field.id === fieldId);
+  if (fieldId !== undefined && !selected) return;
+  return { fields, selected };
 }
 
 /** Removing a chip and choosing a sibling both start a fresh window in this selection. */

@@ -22,6 +22,7 @@ import { useDiscoveryNavigation } from './discovery-navigation';
 import { readPublicDiscussionSubjects } from './public-discussion-transport';
 import { readDiscussionSubjects } from './linked-subject-transport';
 import { useSubjectFilter } from './linked-subject-filter';
+import { BrowseFieldsLink } from './field-directory';
 import { LinkedSubjectReference } from './discovery-reference';
 import { LinkedSubjectDirectory, ManagedDirectoryLink, directoryPaging } from './linked-subject-directory';
 import { linkedSubjectAddress, classificationHref, type LinkedSubjectAddress } from './linked-subject-address';
@@ -291,15 +292,18 @@ export function RealmDiscussionSubjects({ realm }: { realm: RealmHome }) {
         >
           {address.subjectId ? (
             <div className="min-w-0 space-y-2">
-              <a
-                href={classificationHref(path, directory)}
-                data-history-return-key="directory"
-                data-discovery-focus={page.selection ? `subject-${page.selection.id}` : 'classification'}
-                className="inline-flex ui-control items-center gap-2 rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
-                {m.realm_linked_directory_back()}
-              </a>
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
+                <a
+                  href={classificationHref(path, directory)}
+                  data-history-return-key="directory"
+                  data-discovery-focus={page.selection ? `subject-${page.selection.id}` : 'classification'}
+                  className="inline-flex ui-control items-center gap-2 rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+                  {m.realm_linked_directory_back()}
+                </a>
+                <BrowseFieldsLink path={path} />
+              </div>
               <LinkedDiscussions
                 page={page}
                 typeLabel={page.selection ? (typeLabels[page.selection.type] ?? page.selection.type) : ''}

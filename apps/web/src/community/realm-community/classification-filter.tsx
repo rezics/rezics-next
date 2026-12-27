@@ -12,7 +12,7 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { choiceIds, managedHref, type ManagedFilters } from './managed-address';
-import type { ClassificationLabel, ManagedPage } from './classification-labels';
+import { canFilterEmpty, type ClassificationLabel, type ManagedPage } from './classification-labels';
 
 function Toggle({
   checked,
@@ -128,11 +128,7 @@ function FilterDraft({ page, labels, query, path, coverSrc }: FilterProps) {
   const hasChildren = selected.some((key) =>
     page.fields.some((field) => field.options.some((option) => option.parentId === key && labels.has(option.id))),
   );
-  const emptyFields = page.fields.filter(
-    (field) =>
-      ('canFilterEmpty' in field ? field.canFilterEmpty : true) &&
-      field.options.every((option) => labels.has(option.id)),
-  );
+  const emptyFields = page.fields.filter((field) => canFilterEmpty(field, labels));
   function toggle(key: string, checked: boolean) {
     if (checked && labels.get(key)?.field.id === empty) without('');
     select(checked ? [...selected, key] : selected.filter((item) => item !== key));
