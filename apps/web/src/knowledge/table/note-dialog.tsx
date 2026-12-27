@@ -38,10 +38,10 @@ export function RowNote(props: Props) {
         open={open}
         onOpenChange={setOpen}
         finalFocus={() => trigger.current ?? false}
-        closeLabel={m.knowledge_reference_close()}
+        closeLabel={m.editor_workbench_close()}
         title={props.copy.note + ' · #' + props.row.id}
         description={
-          <span className="line-clamp-2">
+          <span className="line-clamp-2 [overflow-wrap:anywhere]">
             <bdi>{props.row.title}</bdi>{' '}
             {props.row.source && (
               <>
@@ -58,7 +58,7 @@ export function RowNote(props: Props) {
   );
 }
 
-type Stage = 'start' | 'choose' | 'browse' | 'loading' | 'failed' | 'invalid' | Review;
+type Stage = 'start' | 'choose' | 'browse' | 'loading' | 'unavailable' | 'failed' | 'invalid' | Review;
 
 function Inspection({
   row,
@@ -69,6 +69,7 @@ function Inspection({
   change,
 }: Props & { access: NoteAccess | null; close: () => void }) {
   const saved = row.reference;
+  const field = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>(saved ? 'start' : 'choose');
   const [link, setLink] = useState('');
   const target = useRef<HTMLDivElement>(null);
@@ -80,7 +81,7 @@ function Inspection({
     };
   }, []);
   useLayoutEffect(() => {
-    if (stage === 'loading') return;
+    if (stage === 'loading' || (stage === 'choose' && field.current === document.activeElement)) return;
     target.current?.focus({ preventScroll: true });
     target.current?.scrollIntoView({ block: 'nearest' });
   }, [stage]);
@@ -92,7 +93,7 @@ function Inspection({
     if (!access?.current()) return;
     setStage('loading');
     const result = await reviewNote(note, { ...access, current: () => mounted.current && access.current() }, suffix);
-    if (mounted.current && access.current()) setStage(result ?? 'failed');
+    if (mounted.current && access.current()) setStage(result ?? (saved === note ? 'unavailable' : 'failed'));
   }
   async function attach(note: RowReference) {
     if (!access?.current()) return;
@@ -115,20 +116,27 @@ function Inspection({
           <p role="status">{m.knowledge_reference_loading()}</p>
         ) : typeof stage === 'object' ? (
           <>
-            <NoteReview review={stage} copy={copy} save={attach} latest={() => void inspect(liveNote(stage.note))} />
+            <NoteReview
+              review={stage}
+              copy={copy}
+              saved={saved}
+              save={attach}
+              latest={() => void inspect(liveNote(stage.note))}
+            />
             <OtherRecords rows={rows} row={row} note={stage.note} copy={copy} />
           </>
         ) : stage === 'browse' && access?.browse ? (
           <NotePicker browse={access.browse} current={access.current} choose={inspect} />
         ) : (
           <>
+            {stage === 'unavailable' && <p role="alert">{m.knowledge_reference_unavailable()}</p>}
             {stage === 'failed' && <p role="alert">{m.knowledge_reference_localFailed()}</p>}
             {access ? (
               <p className="text-muted-foreground">{copy.readHint}</p>
             ) : (
               <p role="alert">{m.knowledge_navigation_denied()}</p>
             )}
-            {saved && stage !== 'choose' && stage !== 'invalid' ? (
+            {saved && (stage === 'start' || stage === 'unavailable') ? (
               <>
                 <p className="font-medium">
                   {noteKind(saved)} · {shortenIdentifier(saved.target.documentId)}
@@ -157,6 +165,7 @@ function Inspection({
                   <label className="grid gap-1.5 font-medium">
                     {copy.pasteNote}
                     <Input
+                      ref={field}
                       type="text"
                       value={link}
                       autoComplete="off"
@@ -175,7 +184,7 @@ function Inspection({
                       }}
                     />
                   </label>
-                  {stage === 'invalid' && <p role="alert">{m.knowledge_reference_invalid()}</p>}
+                  {stage === 'invalid' && <p role="alert">{m.knowledge_private_invalid()}</p>}
                   <Button type="button" className={knowledgeControl} disabled={!link.trim()} onClick={paste}>
                     {m.knowledge_reference_pasteFill()}
                   </Button>
@@ -185,16 +194,13 @@ function Inspection({
           </>
         )}
       </div>
-      <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-2">
-        {access && stage !== 'loading' && stage !== 'invalid' && stage !== 'choose' && (
+      {access && (stage === 'start' || stage === 'browse' || typeof stage === 'object' || stage === 'unavailable') && (
+        <div className="border-t border-border pt-2">
           <Button {...secondary} variant="ghost" onClick={() => setStage('choose')}>
             {m.knowledge_backlinks_other()}
           </Button>
-        )}
-        <Button {...secondary} className={knowledgeControl + ' ms-auto'} onClick={close}>
-          {m.knowledge_reference_close()}
-        </Button>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

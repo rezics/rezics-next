@@ -6,6 +6,7 @@ import {
   lengths,
   matchingRows,
   readTable,
+  writeTable,
   type ResearchTable,
 } from '../src/knowledge/table/records';
 
@@ -58,6 +59,37 @@ test('reject stale choices, stray values, unknown keys and invalid saved setting
   ).toThrow();
 });
 
+const documentId = '0192f3a0-6c1e-7b2a-9d4e-000000000711';
+const reference = {
+  notebookId: '0192f3a0-6c1e-7b2a-9d4e-000000000701',
+  target: {
+    kind: 'revision' as const,
+    documentId,
+    revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000731',
+    sha256: 'b'.repeat(64),
+    blockId: 'pier',
+  },
+};
+
+test('only a deliberate full copy carries locators from filtered rows, never a resolved title or mixed target', () => {
+  const table = { ...pilot, rows: pilot.rows.map((row) => (row.id === 14 ? { ...row, reference } : row)) };
+  expect(writeTable(table, false)).not.toContain(documentId);
+  expect(reopen(JSON.parse(writeTable(table, true))).rows[13]?.reference).toEqual(reference);
+  for (const target of [
+    { ...reference.target, title: 'private' },
+    { ...reference.target, kind: 'document' },
+    { ...reference.target, sha256: 'wrong' },
+    { ...reference.target, blockId: '河'.repeat(100) },
+  ]) {
+    expect(() =>
+      reopen({
+        ...pilot,
+        rows: [...pilot.rows.slice(0, 13), { ...pilot.rows[13], reference: { ...reference, target } }],
+      }),
+    ).toThrow();
+  }
+});
+
 test('a full private copy fits the byte ceiling even with six-byte escapes and all view slots used', () => {
   const fill = (n: number) => '\u0001'.repeat(n);
   const answers = Object.fromEntries(keys.map((key) => [key, fill(lengths.answer)]));
@@ -72,6 +104,7 @@ test('a full private copy fits the byte ceiling even with six-byte escapes and a
       finding: fill(lengths.finding),
       status: 'reading',
       year: 9999,
+      reference: { ...reference, target: { ...reference.target, blockId: 'p'.repeat(256) } },
       answers,
     })),
     views: Array.from({ length: 8 }, (_, i) => ({
@@ -79,5 +112,5 @@ test('a full private copy fits the byte ceiling even with six-byte escapes and a
       view: { ...defaultView, text: fill(lengths.title), where: answers },
     })),
   };
-  expect(reopen(table).rows).toHaveLength(200);
+  expect(readTable(new TextEncoder().encode(writeTable(table, true))).rows).toHaveLength(200);
 });

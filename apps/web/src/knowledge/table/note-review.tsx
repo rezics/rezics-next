@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { documentTextOutsideSpoilers } from '@rezics/document';
+import { useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -48,18 +49,20 @@ export async function reviewNote(note: RowReference, access: NoteAccess, suffix:
   if (result.state !== 'ready' || !access.current()) return null;
   const { documentId, revisionId, sha256, title } = result;
   const blockId = note.target.kind === 'revision' ? note.target.blockId : undefined;
+  const preview = documentTextOutsideSpoilers(result.body).join('\n\n');
   const passages = savedPassages(result.body, blockId);
   passages.items = passages.items.filter((item) => portableBlock(item.id));
   const selected = passages.items.find((row) => row.id === blockId);
   if (blockId && !selected) return null;
   const exact = { notebookId: note.notebookId, target: { kind: 'revision' as const, documentId, revisionId, sha256 } };
   const current = note.target.kind === 'document' ? result : await access.inspect(liveNote(note));
-  if (!access.current() || current.state === 'retired' || current.state === 'signed-out') return null;
+  if (!access.current() || (current.state !== 'ready' && current.state !== 'unavailable')) return null;
   return {
     note,
     exact,
     title,
     suffix,
+    preview,
     passages,
     selected,
     latest: current.state === 'ready' ? { title: current.title, revisionId: current.revisionId } : null,
@@ -69,17 +72,24 @@ export type Review = NonNullable<Awaited<ReturnType<typeof reviewNote>>>;
 
 export function NoteReview({
   review,
+  saved,
   copy,
   save,
   latest,
 }: {
   review: Review;
+  saved: RowReference | undefined;
   copy: TableCopy;
   save: (note: RowReference) => void;
   latest: () => void;
 }) {
   const { title, suffix, note, exact, passages, latest: head } = review;
   const [selection, setSelection] = useState(review.selected);
+  const confirm = useRef<HTMLButtonElement>(null);
+  const follows =
+    saved?.target.kind === 'document' &&
+    saved.notebookId === note.notebookId &&
+    saved.target.documentId === note.target.documentId;
   const old = head && head.revisionId !== exact.target.revisionId;
   const pinned = { ...exact, target: { ...exact.target, ...(selection ? { blockId: selection.id } : {}) } };
   const locale = getLocale();
@@ -91,6 +101,7 @@ export function NoteReview({
           <bdi>{title + suffix}</bdi>
         </p>
         <p className="text-sm text-muted-foreground">
+          {follows && text.live + ' · '}
           {head ? (
             old ? (
               <>
@@ -105,6 +116,11 @@ export function NoteReview({
         </p>
       </div>
       <PassagePreview text={selection?.text ?? passages.items[0]?.text} />
+      <KnowledgeDetails label={m.knowledge_private_review()}>
+        <p tabIndex={0} dir="auto" className="max-h-64 overflow-auto whitespace-pre-wrap leading-relaxed">
+          {review.preview || m.knowledge_backlinks_empty_preview()}
+        </p>
+      </KnowledgeDetails>
       <NoteIdentity note={pinned} />
       {note.target.kind === 'revision' ? (
         <>
@@ -116,7 +132,7 @@ export function NoteReview({
       ) : (
         <>
           <div className="space-y-1">
-            <Button type="button" className={knowledgeControl} onClick={() => save(pinned)}>
+            <Button ref={confirm} type="button" className={knowledgeControl} onClick={() => save(pinned)}>
               {selection ? m.knowledge_reference_cite() : m.knowledge_reference_localConfirm()}
             </Button>
             <p className="text-muted-foreground">
@@ -129,9 +145,16 @@ export function NoteReview({
             </Button>
           ) : (
             <div className="space-y-1">
-              <Button type="button" className={knowledgeControl} variant="outline" onClick={() => save(liveNote(note))}>
-                {m.knowledge_reference_liveConfirm()}
-              </Button>
+              {!follows && (
+                <Button
+                  type="button"
+                  className={knowledgeControl}
+                  variant="outline"
+                  onClick={() => save(liveNote(note))}
+                >
+                  {m.knowledge_reference_liveConfirm()}
+                </Button>
+              )}
               <p className="text-muted-foreground">{text.liveHint}</p>
             </div>
           )}
@@ -141,7 +164,13 @@ export function NoteReview({
               sameRevision={false}
               locale={locale}
               anchor={selection?.id}
-              choose={(id) => setSelection(passages.items.find((p) => p.id === id))}
+              choose={(id) => {
+                setSelection(passages.items.find((p) => p.id === id));
+                requestAnimationFrame(() => {
+                  confirm.current?.focus({ preventScroll: true });
+                  confirm.current?.scrollIntoView({ block: 'center' });
+                });
+              }}
             />
           </KnowledgeDetails>
         </>
@@ -162,6 +191,12 @@ export function OtherRecords({
   copy: TableCopy;
 }) {
   const [start, setStart] = useState(0);
+  const list = useRef<HTMLUListElement>(null);
+  function page(next: number) {
+    setStart(next);
+    list.current?.focus({ preventScroll: true });
+    list.current?.scrollIntoView({ block: 'start' });
+  }
   const peers = rows.filter(
     (item) =>
       item.id !== row.id &&
@@ -171,7 +206,7 @@ export function OtherRecords({
   if (!peers.length) return null;
   return (
     <KnowledgeDetails label={copy.sameNote + ' · ' + peers.length}>
-      <ul className="divide-y divide-border">
+      <ul ref={list} tabIndex={-1} className="divide-y divide-border">
         {peers.slice(start, start + 6).map((item) => (
           <li className="py-2" key={item.id}>
             #{item.id} · <bdi>{item.title}</bdi> · {noteKind(item.reference!)}
@@ -182,18 +217,20 @@ export function OtherRecords({
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap gap-2">
-        {start > 0 && (
-          <Button type="button" variant="outline" className={knowledgeControl} onClick={() => setStart(start - 6)}>
-            {m.knowledge_backlinks_previous()}
-          </Button>
-        )}
-        {start + 6 < peers.length && (
-          <Button type="button" variant="outline" className={knowledgeControl} onClick={() => setStart(start + 6)}>
-            {m.knowledge_navigation_more()}
-          </Button>
-        )}
-      </div>
+      {peers.length > 6 && (
+        <div className="flex flex-wrap gap-2">
+          {start > 0 && (
+            <Button type="button" variant="outline" className={knowledgeControl} onClick={() => page(start - 6)}>
+              {m.knowledge_backlinks_previous()}
+            </Button>
+          )}
+          {start + 6 < peers.length && (
+            <Button type="button" variant="outline" className={knowledgeControl} onClick={() => page(start + 6)}>
+              {m.knowledge_navigation_more()}
+            </Button>
+          )}
+        </div>
+      )}
     </KnowledgeDetails>
   );
 }

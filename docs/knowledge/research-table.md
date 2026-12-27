@@ -22,6 +22,35 @@ choices also changes their sort and board order. Keep choices that records or fi
 still use. Remove references from saved views before deleting a property. Review the
 number of affected records before removing its answers across the file.
 
+## Check the source of a finding
+
+A record can reference one private note. **Source or page** remains ordinary text.
+Keep working in the record while checking the note.
+
+1. With private reading available, open **Notebook reference**. Paste a private
+   document link from this site or choose a notebook and explore its outline
+   when those operations are available. For two notes with the same title, compare
+   the distinguishing identifier, preview and **Source details**.
+2. Use **Choose a passage** to pin a specific paragraph, heading or code excerpt.
+   Review the words and choose **Cite this source**. To pin the entire revision,
+   choose **Use this saved revision**. For a reading list that should follow changes,
+   choose **Use this live document** instead. The selection is checked again.
+   **Apply** commits the record to this table.
+3. Open the record and select its reference. **Check note** reads that address
+   with current access. A live reference shows the latest saved text, including
+   a rename. An exact reference stays with the cited version and compares its
+   identity with the current version. **Preview note** shows readable text
+   outside spoilers. Media and linked documents stay closed.
+4. If the version changed, choose from the latest version to replace the citation.
+   A missing passage, wrong digest or lost access keeps the reference unresolved.
+   Retry, use another link or remove the reference. Close inspection to return
+   to the same unsaved record. Discarding the record edits leaves its reference alone.
+
+Other records for the same note come from this file, including hidden rows and
+different revisions. Compare each locator in its details. This list makes no
+claim about [notebook backlinks](references.md#backlinks-to-a-saved-revision)
+or other files. See [the comparison with Joplin and Notion](../research/product-visits/rowlinks.md).
+
 ## Compare and return
 
 1. Search across titles, sources, findings and answers. **Filter & sort** combines
@@ -46,6 +75,10 @@ number of affected records before removing its answers across the file.
 
 1. Finish editing. Choose **Keep a copy** and **Download JSON**. The file includes all
    records, properties and saved views, even records outside the filter or page.
+   For linked records, choose **Include private IDs** for a complete backup.
+   Anyone with the file can read those identifiers. **Copy without references**
+   leaves the managed locators out and keeps the unsaved warning. Both copies
+   include everything you typed into ordinary fields.
    If delivery fails, select all the JSON and save it as UTF-8 with a `.json` extension.
 2. Check that the file arrived before choosing **I have my copy**. Keep another copy
    after changes. Leaving, reloading, changing language or changing session clears
@@ -63,8 +96,14 @@ and an ordered `rows` array. Each row has a unique positive safe integer `id` be
 `nextId`, a nonblank single-line `title` (160 UTF-16 code units), single-line `source`
 (320), `finding` (1,800, LF line breaks), `year` (integer 1–9999 or null for unknown)
 and `status` (`queue`, `reading` or `cited`). Text is inert. A URL never causes a fetch.
-IDs belong to one file. Replacement never merges IDs.
+Record numbers belong to one file. Replacement never merges records.
 
+- Optional row `reference` contains a notebook UUID `notebookId` and a closed
+  [target](references.md#reference-and-mathematical-meaning) of kind `document`
+  or `revision`. The latter requires the revision UUID and digest. A block ID
+  fits 256 UTF-8 bytes after JSON escaping, excluding quotes. Longer block IDs
+  cannot be selected for this file. No resolved titles or passages travel with
+  the locator. The notebook and document must still exist at the original address.
 - Optional `properties` holds up to four definitions with distinct keys `p1` through
   `p4`, distinct names (48 units) and type `text`, `count` or `choice`. Choices have
   2–6 distinct ordered `options` (32 units each). Names and options are trimmed and
@@ -76,8 +115,8 @@ IDs belong to one file. Replacement never merges IDs.
   in `where`, `sort` (title, year, status or a property key), booleans `descending` and
   `board`, and `group` (status or a choice key). Empty strings clear search, status,
   year and sort. The first view opens on page one. Session, page and undo stay out
-  of the file. Files with just the fixed fields remain valid. Older readers that
-  only understand fixed fields reject extended files.
+  of the file. Files with just the fixed fields remain valid. Older readers reject files
+  containing fields they do not recognize.
 
 Row 13 is the first one a page-local sort can miss. Scan at most 200 rows and
 494,400 stored text units per search. Sort at most 200 matching values with
@@ -85,9 +124,21 @@ stable ties in file order, missing last, lowercase text in code-unit order and
 choices in definition order. Only 12 rows mount. The board counts at most seven
 groups across those matches. Edits retain one prior bounded snapshot. The picker
 rejects more than 3 MiB before reading. Even at six JSON bytes per stored text
-unit, 2,966,400 bytes leave over 179,000 for structure, definitions and saved views.
-The export reopens the entire serialized copy through the same reader before delivery.
+unit, record text takes at most 2,966,400 bytes. Compact JSON reserves under
+110,000 bytes for 200 references and leaves over 69,000 bytes for structure,
+definitions and views. The export reopens the entire
+serialized copy through the same reader before delivery.
 A 201st record or exhausted ID sequence needs another file.
+
+Opening, filtering and editing a row never resolve file references. The
+[private inspection](../../apps/web/src/knowledge/table/note-access.ts) sends
+the chosen address through the session-bound reader. One live check costs one
+document read. A successful exact check adds one current read for comparison.
+Attaching a selection rechecks only that target. A review retains the text
+projection of one version and mounts six passage choices at once. Browsing
+requests one notebook or outline page at a time, up to 20 entries per request.
+The first hidden match can be row 13. Compare at most 200 notebook and document
+ID pairs locally and show six matching records at a time.
 
 [Comparison with Notion and Baserow](../research/product-visits/tableviews.md)
 covers the second-page counterexample and limits on shared work.

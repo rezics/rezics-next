@@ -90,7 +90,7 @@ const reference = v.strictObject({
       documentId: uuid,
       revisionId: uuid,
       sha256: v.pipe(v.string(), v.regex(sha256Pattern)),
-      blockId: v.optional(v.pipe(v.string(), v.maxLength(256), v.check(portableBlock))),
+      blockId: v.exactOptional(v.pipe(v.string(), v.maxLength(256), v.check(portableBlock))),
     }),
   ]),
 });

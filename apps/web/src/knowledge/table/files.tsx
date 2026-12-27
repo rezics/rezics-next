@@ -111,6 +111,7 @@ export function TableFiles({
           if (!next) setReview(undefined);
         }}
         title={review?.kind === 'open' ? copy.open : m.notes_visitor_keep()}
+        description={null}
         closeLabel={m.editor_workbench_close()}
         finalFocus={() => trigger.current ?? false}
       >

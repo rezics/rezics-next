@@ -7,7 +7,9 @@ mentions an extra stop. After renaming the note about the stop, can the research
 open the right passage from the row, see which rows cite it and repeat that trip on
 a second Windows computer?
 
-**The private table preserves the finding. It has no link to a note.** Selecting
+**At revision `d09ffd07e7`, the private table preserved the finding without a
+note link.** See [the follow-up visit](../product-visits/rowlinks.md) for live
+and exact notebook references in the current file. In the earlier visit, selecting
 the title opens the row editor. Source is text, even when it looks like a note
 address. For a claim that depends on a particular passage, use an exact
 [managed reference in a saved note](../../knowledge/references.md#reference-and-mathematical-meaning).
