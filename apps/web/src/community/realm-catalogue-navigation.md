@@ -158,6 +158,9 @@ See [selection semantics](../../../../services/kernel/src/content/realm-discussi
 
 The [list](realm-community/managed-discussions.tsx) shows the current filters above the
 results, with a field directory beside them on wide screens and below them on narrow screens.
+Show an option's local instructions in the directory, filter dialog and filing controls.
+Repeat them for a single active choice above the results so a narrow screen does not
+require a trip to the footer. Keep each row and removable chip short.
 Choosing a directory option or following an unselected label in a result replaces its
 own field, including a request for no value there. It keeps the opening Subject, text and
 other conditions. Only an approval carries a manager's confirmation of the opening link. Use the dialog to

@@ -93,7 +93,9 @@ Create a **Section** field with **Direct selection**, make it required and allow
 Add at least one unrestricted option, such as **Questions**. Mark **Announcements** for
 managers only. Create an optional **Topics** field with several choices for tags. Pick an
 existing Subject for a shared book, person or model, or use a local label for a workflow
-such as **Needs review**.
+such as **Needs review**. Add a short description if the choice needs an example.
+For **Bugs**, try “Include what you expected and what happened.” Readers can see this
+instruction in the directory and writers can see it while posting. Keep it public.
 
 A required field can depend entirely on shared entries. If all eligible entries disappear,
 writers must wait for a manager to repair the field. To keep filing open, add an unrestricted

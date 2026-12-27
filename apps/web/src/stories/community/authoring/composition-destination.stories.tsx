@@ -268,6 +268,7 @@ export const EditFilteredRealm = {
     await expect(summary.closest('details')).toHaveAttribute('open');
     const option = await writer.findByRole('checkbox', { name: /Comparing editions/ });
     await expect(option).toBeChecked();
+    await expect(writer.getByText('Compare passages, translations or printings side by side.')).toBeVisible();
     await expect(writer.getByRole('checkbox', { name: /Group reading/ })).toHaveAttribute('aria-disabled', 'true');
     await expect(writer.getByRole('checkbox', { name: /Featured/ })).toHaveAttribute('aria-disabled', 'true');
     const model = writer.getByRole('checkbox', { name: /NLLB-200/ });

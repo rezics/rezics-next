@@ -84,6 +84,7 @@ export const RefineModel: Story = {
     await expect(result).toBeVisible();
     await expect(view.queryByRole('link', { name: interfaceRealmDiscussionThreads[1]!.title! })).toBeNull();
     const section = within(await directory()).getByRole('link', { name: /Comparing editions/ });
+    await expect(section).toHaveAccessibleDescription('Compare passages, translations or printings side by side.');
     const query = new URL(section.getAttribute('href')!, 'https://rezics.invalid').searchParams;
     await expect(query.get('subject')).toBe(linkedModel.id);
     await expect(query.get('filters')?.split(',')).toEqual([featured, comparingEditions]);

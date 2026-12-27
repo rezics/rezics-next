@@ -39,6 +39,10 @@ a selection limit and admitted options. An option can name an existing Subject d
 Realm governs its use here. The Subject keeps its owner, type and ID everywhere else. For a
 term that has meaning only in this workflow, give the option a local label.
 
+An option can carry a short public description. Explain when to use it. Two Realms can
+name the same model, one for translation questions and another for performance reports.
+Changing the instructions preserves existing choices and leaves the model untouched.
+
 | Example field | Source and choices | Who can change it? |
 | --- | --- | --- |
 | Section | Required direct choice of Questions, Bugs or Announcements | Writers can choose Questions or Bugs. Entering or leaving Announcements requires management. |

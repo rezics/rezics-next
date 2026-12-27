@@ -85,7 +85,7 @@ export function ClassificationFilter(props: FilterProps) {
   );
 }
 
-export function optionPath(option: ClassificationLabel) {
+export function optionPath(option: ClassificationLabel, descriptionId?: string) {
   return (
     <span className="min-w-0 wrap-anywhere">
       {option.path.length > 1 ? (
@@ -94,7 +94,14 @@ export function optionPath(option: ClassificationLabel) {
           {' › '}
         </span>
       ) : null}
-      <bdi>{option.value}</bdi>
+      <bdi className="underline-offset-2 group-hover/option:underline group-aria-[current=page]/option:underline group-aria-[current=page]/option:decoration-2">
+        {option.value}
+      </bdi>
+      {option.description ? (
+        <bdi id={descriptionId} className="mt-0.5 block text-xs font-normal text-muted-foreground">
+          {option.description}
+        </bdi>
+      ) : null}
     </span>
   );
 }

@@ -64,6 +64,7 @@ function Conditions({
 }) {
   const { cursor, filters, subjectId, emptyFieldId, ...rest } = query;
   const selected = choiceIds(filters);
+  const description = selected.length === 1 ? labels.get(selected[0]!)?.description : undefined;
   const subject = page.subjects.find((item) => item.id === subjectId);
   const empty = page.fields.find((field) => field.id === emptyFieldId);
   const list: { key: string; title: string; text?: string; href: string }[] = [];
@@ -126,6 +127,11 @@ function Conditions({
           </a>
         ))}
       </div>
+      {description ? (
+        <p className="max-w-prose text-sm wrap-anywhere text-muted-foreground">
+          <bdi>{description}</bdi>
+        </p>
+      ) : null}
       {query.descendants || selected.length > 1 ? (
         <p className="text-sm text-muted-foreground">
           {[
@@ -152,6 +158,7 @@ function Directory({
   query: ManagedFilters;
 }) {
   const address = sharedManagedHref(path, query);
+  const prefix = useId();
   return (
     <nav
       aria-label={m.rcm_browse()}
@@ -178,17 +185,19 @@ function Directory({
                     </li>
                   );
                 const href = managedHref(path, next);
+                const descriptionId = item.description ? prefix + item.id : undefined;
                 return (
                   <li key={item.id}>
                     <a
-                      className={cn(textLink, 'font-normal', href === address && 'underline decoration-2')}
+                      className={cn(textLink, 'group/option py-1 font-normal hover:no-underline')}
                       data-history-return-key={'select-' + item.id}
                       data-discovery-focus="results"
                       aria-label={fullLabel(item)}
+                      aria-describedby={descriptionId}
                       aria-current={href === address ? 'page' : undefined}
                       href={href}
                     >
-                      {optionPath(item)}
+                      {optionPath(item, descriptionId)}
                     </a>
                   </li>
                 );

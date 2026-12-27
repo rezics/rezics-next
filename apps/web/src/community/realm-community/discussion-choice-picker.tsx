@@ -115,6 +115,9 @@ export function DiscussionChoicePicker({
                             <DiscussionChoiceLabel page={page} option={item} typeLabels={typeLabels} />
                           </span>
                         ))}
+                        {option.description ? (
+                          <bdi className="block text-xs font-normal text-muted-foreground">{option.description}</bdi>
+                        ) : null}
                         {blocked && blocked !== 'maximum' ? (
                           <span className="block text-xs font-normal text-muted-foreground">
                             {blocked === 'approval'

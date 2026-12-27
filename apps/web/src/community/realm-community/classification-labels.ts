@@ -11,6 +11,7 @@ export type ClassificationLabel = {
   id: string;
   field: Field;
   value: string;
+  description?: string;
   path: string[];
 };
 
@@ -30,7 +31,13 @@ export function classificationLabels(page: ManagedPage) {
     for (const option of field.options) {
       const path = paths.get(option.id);
       if (!path) continue;
-      labels.set(option.id, { id: option.id, field, value: label(option), path: path.toReversed().map(label) });
+      labels.set(option.id, {
+        id: option.id,
+        field,
+        value: label(option),
+        path: path.toReversed().map(label),
+        ...(option.description ? { description: option.description } : {}),
+      });
     }
   }
   return labels;

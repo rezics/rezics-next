@@ -37,8 +37,20 @@ export function managedDiscussionFixture(realmId: string): DiscussionClassificat
         maximum: 1,
         options: [
           { id: readingSection, label: 'Reading notes', managerOnly: false },
-          { id: comparingEditions, label: 'Comparing editions', managerOnly: false, parentId: readingSection },
-          { id: other, label: 'Book club', managerOnly: false, parentId: readingSection },
+          {
+            id: comparingEditions,
+            label: 'Comparing editions',
+            description: 'Compare passages, translations or printings side by side.',
+            managerOnly: false,
+            parentId: readingSection,
+          },
+          {
+            id: other,
+            label: 'Book club',
+            description: 'Pick our next read or arrange a group session.',
+            managerOnly: false,
+            parentId: readingSection,
+          },
         ],
       },
       {
@@ -59,7 +71,12 @@ export function managedDiscussionFixture(realmId: string): DiscussionClassificat
         required: false,
         maximum: 2,
         options: [
-          { id: key(8), subjectId: translationConcept.id, managerOnly: false },
+          {
+            id: key(8),
+            subjectId: translationConcept.id,
+            description: 'Discuss how a passage changes between languages.',
+            managerOnly: false,
+          },
           { id: key(11), label: 'Group reading', managerOnly: false, restrictedWith: [comparingEditions] },
         ],
       },

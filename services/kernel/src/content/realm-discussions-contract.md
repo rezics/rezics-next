@@ -38,6 +38,8 @@ decision before issuing a replacement.
 one to eight direct choices per field as its configured maximum, and at most 32 choices
 per Thread. Names are trimmed, single-line NFC text up to 80 code points. An option names
 one local label or one original public Subject. A Subject can occur in several fields.
+Each option may carry a public description under the same text rules up to 64 code
+points. Editing it retains that option's identity, assignments and watches.
 Every new key is rebound on the server, including references in rules. Keep an existing
 field's source and each retained option's Subject fixed. Changing meaning requires a new key.
 Retirement makes the old key ineligible immediately, without scanning the Realm's Threads.
@@ -204,7 +206,10 @@ Responses carry `private, no-store`.
 The [reader](classification-reader.ts) checks the public Realm and the actual reader's
 authority, Board, published opening and Subject visibility. It returns only visible labels.
 The read-only contracts omit Board IDs, repair slots, restriction rules, manager decisions
-and watch state. `realm_discussion_classification` still gates the private directory, management operations
+and watch state. A description requires a visible option and every ancestor. During
+`fieldsOnly` repair a manager can retain a visible child's own instructions under a hidden
+parent. The concealed Subject's key and description remain absent.
+`realm_discussion_classification` still gates the private directory, management operations
 and classification watches. Authoring retains its separate `discussionForm` checks.
 
 Both classification lists take the starter Account and any delegate attribution from the
