@@ -161,6 +161,23 @@ URL. Its identity survives a date edit. The file contains no prompt, discussion,
 attendees or alarm. A saved copy does not synchronise or send an RSVP.
 [When a club needs a meeting service](../research/product-visits/clubagenda.md)
 
+#### Preparing for one reading
+
+Keep a [participant’s question](../research/product-visits/clubdesk.md) with
+one public guide and occurrence. **My progress and question** saves only on
+explicit action. [Local session operations](../../apps/web/src/library/collections/reader/collection-public-reading/session-notes.ts)
+hold up to 12 across guides in this browser. Each stores the guide and entry IDs,
+target family and ID, guide and item titles, chapter, day, completion and up to
+500 characters of personal text. Anyone using the browser can see them. Clearing
+site data loses them. Never put these answers in a guide, prompt, link or calendar.
+
+**Saved readings** lists snapshots by saved day, even before today. Check one
+exact public occurrence on request. A missing reading leaves its local copy
+available. A failed check can be retried. Open the current reading and explicitly
+save to accept changes. Preserve completion on a date change, clear the proposed
+checkmark for a changed chapter and keep a changed target separate. Nothing
+here writes Library progress, confirms attendance or joins a discussion.
+
 #### A calendar for selected readings
 
 In **Reading dates**, check up to 12 entries across date pages, then **Review plan**.

@@ -128,6 +128,10 @@ function Preparation({
   const [finished, setFinished] = useState(!changed && !!previous?.finished);
   const [question, setQuestion] = useState(previous?.question ?? '');
   const [result, setResult] = useState<ReturnType<typeof changeSession>>();
+  const feedback = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (result) feedback.current?.scrollIntoView({ block: 'nearest' });
+  }, [result]);
   const moved = previous && (changed || previous.day !== session.day || previous.title !== session.title);
   const retargeted = previous && previous.target !== session.target;
   const dirty = question !== (previous?.question ?? '') || finished !== (!changed && !!previous?.finished);
@@ -219,9 +223,15 @@ function Preparation({
           />
         )}
       </div>
-      {result === 'saved' && <p role="status">{m.collection_session_saved()}</p>}
+      {result === 'saved' && (
+        <p ref={feedback} role="status">
+          {m.collection_session_saved()}
+        </p>
+      )}
       {result && result !== 'saved' && (
-        <p role="alert">{result === 'full' ? m.collection_session_full() : m.collection_session_error()}</p>
+        <p ref={feedback} role="alert">
+          {result === 'full' ? m.collection_session_full() : m.collection_session_error()}
+        </p>
       )}
     </div>
   );
