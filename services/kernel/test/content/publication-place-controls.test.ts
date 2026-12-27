@@ -1,6 +1,8 @@
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { expect, test } from 'bun:test';
 import { documentText, fromPlainText } from '@rezics/document';
+import markAuthorErased from '../../src/content/account-erasure-authored-mark.sql';
+import { nativeQueryValues } from '../../src/database/native-source-query.ts';
 import { createBoardEffect } from '../../src/content/board-projection.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
 import recipients from '../../src/content/board-watch-recipients.sql';
@@ -669,12 +671,38 @@ test('a private saved intersection enrolls separately and all overlapping views 
 
     // Recheck absence at dispatch for this reader, even when a reply arrived before the opening event ran.
     const stopWaiting = await subscribe('First replies needed', { ...editionQuestions, replyStatus: 'no-replies' });
-    expect(await (await ask()).deliver()).toEqual([{ kind: 'discussion_view' }]);
+    // A mismatched replay must not close an existing Board row before the real opening event reaches views.
+    const unanswered = await ask();
+    const [original] = await recordedEvents(w, unanswered.post.id, published);
+    await processBoardWatchNoticePage(w.db.pool, w.kernel.testAccess, original!, w.routeKey);
+    const wrongTime = (event: CloudEvent) => ({ ...event, time: new Date(Date.parse(event.time) + 1).toISOString() });
+    await effect.run(wrongTime(original!));
+    expect(await unanswered.deliver()).toEqual([{ kind: 'discussion_view' }]);
     expect(await (await publish({ question: true, subject: await w.subject('bf:Instance') })).deliver()).toEqual([]);
     expect(await (await publish({ subject: edition })).deliver()).toEqual([]);
+
+    // Both events run after author erasure retained the exact public reply head.
+    const stopRetained = await subscribe('Replies awaiting selection', {
+      ...editionQuestions,
+      replyStatus: 'unaccepted',
+    });
+    const contributor = await w.person();
     const replied = await ask();
-    await reply(replied);
+    const retained = await reply(replied, contributor.bearer);
+    const marked = await w.db.admin.query(
+      markAuthorErased.sql,
+      nativeQueryValues(markAuthorErased, {
+        route: routeOf(retained.postId)!,
+        account_id: contributor.accountId,
+        item_kind: 'post',
+        item_id: retained.postId,
+      }),
+    );
+    expect(marked.rowCount).toBe(1);
     expect(await replied.deliver()).toEqual([]);
+    expect(await destinations(replied, published, retained.postId)).toEqual([replied.post.id]);
+    await stopRetained();
+
     const privateReply = await ask();
     await hiddenReply(privateReply);
     expect(await privateReply.deliver()).toEqual([{ kind: 'discussion_view' }]);
@@ -749,6 +777,30 @@ test('a private saved intersection enrolls separately and all overlapping views 
     await accept(answered, selected);
     expect(await destinations(answered, published, selected.postId)).toEqual([]);
     expect(await destinations(answered, accepted)).toEqual([answered.post.id]);
+
+    // Neither the opening nor the triggering reply can be restored to retry a refused publication.
+    const delayed = await ask();
+    const visibility = async (postId: string, state: 'taken_down' | 'published') => {
+      const changed = await w.db.admin.query(
+        'UPDATE content.post SET visibility=$3, security_revision=security_revision+1 WHERE route=$1 AND post_id=$2',
+        [routeOf(postId), postId, state],
+      );
+      expect(changed.rowCount).toBe(1);
+    };
+    for (const target of ['opening', 'reply']) {
+      const { postId } = await reply(delayed);
+      const [event] = await recordedEvents(w, postId, published);
+      const withdrawn = target === 'opening' ? delayed.post.id : postId;
+      await visibility(withdrawn, 'taken_down');
+      await effect.run(event!);
+      await visibility(withdrawn, 'published');
+      expect(await destinations(delayed, published, postId)).toEqual([]);
+    }
+    // A refusal is local to its event. An unverified first attempt cannot preempt a new reply.
+    const fresh = await reply(delayed);
+    const [freshEvent] = await recordedEvents(w, fresh.postId, published);
+    await effect.run(wrongTime(freshEvent!));
+    expect(await destinations(delayed, published, fresh.postId)).toEqual([delayed.post.id]);
 
     // A refusal under the account preference covers the opening even if another view matches later.
     const setAlerts = (expectedVersion: number, enabled: boolean) =>

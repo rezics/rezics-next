@@ -74,6 +74,10 @@ and source position to the original outbox record. It seeks only subscriptions t
 | Accepted answer | The exact live selection, readable reply and selected revision under the current place policy. An answer clear or a replaced decision cannot supply this evidence. |
 | Approved reference | A newly approved option needed by the filter, backed by the current opening and an original reference. An [uninterrupted approval](classification-update.sql) survives unrelated filing changes. Removal or editing the opening invalidates it. |
 
+A [retained public reply](erasure-contract.md) still counts after its author's account
+is erased. It can trigger delivery when the published revision is still readable.
+An erased earlier revision cannot qualify through a different retained head.
+
 An approval can come before or after a reply or answer. Check all conditions on either
 relevant event. For a delayed approval, compare the surviving readable choices before
 its revision and through that revision. Require a new match then and a current match now.
@@ -143,8 +147,12 @@ for a selection without a positive choice or Subject. A save writes no subscript
   keys and one lookahead per step. Unknown is never absence. Persist the unfinished
   enrollment and exact reply continuation. Discard that prefix if the Thread home changed.
 - Each event has its own [progress](discussion-view-progress.sql) under the original
-  publication's retention. The opening shares its work row with the Board pass. Later
-  events create work only after finding a candidate. [Advance](discussion-view-advance.sql)
+  publication's retention. The opening shares its work row with the Board pass. An eligible
+  later event starts work only after finding a candidate. A reply source checks one Post
+  and at most two revisions by ID. A verified withdrawal [closes that event](discussion-view-start.sql)
+  with one insert or conditional update, even before the first page. Restoring the
+  opening or reply cannot revive it. A different event can still qualify the reader.
+  Unverified input and expired openings write no progress. [Advance](discussion-view-advance.sql)
   past the last completed enrollment by database timestamp and view ID, including
   refusals. A conditional step prevents a replay from skipping unfinished evidence.
   The [native journey](../../test/content/publication-place-controls.test.ts) covers

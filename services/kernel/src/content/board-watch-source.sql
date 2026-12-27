@@ -1,4 +1,4 @@
--- One exact original publication and its current opening, independent of asynchronous directory rows.
+-- Bind the original event and opening in WHERE. A verified but withdrawn source still needs a terminal decision.
 SELECT t.board_id, t.published_at::text AS published_at, t.publication_place_id AS realm_id,
        p.post_id AS opening_id, p.author_account_id AS opening_author,
        t.accepted_answer_post_id, t.accepted_answer_revision_id, t.classification_opening,
@@ -38,6 +38,14 @@ SELECT t.board_id, t.published_at::text AS published_at, t.publication_place_id 
             AND rr.revision_id IN (p.head_revision_id, r.revision_id) AND rr.lifted_at IS NULL
         )) AS classified,
        head.availability = 'available' AS current_opening,
+       CASE o.type
+         WHEN 'com.rezics.content.post.published.v1' THEN o.subject = p.post_id::text OR reply.available
+         WHEN 'com.rezics.content.thread.classified.v1' THEN
+           o.data->>'revisionId' = p.head_revision_id::text AND t.classification_opening = p.head_revision_id
+           AND t.approval_lineage <> '{}'::jsonb
+         WHEN 'com.rezics.content.thread.accepted-answer.changed.v1' THEN
+           o.data->>'selectionId' = t.answer_selection_id::text AND t.accepted_answer_post_id IS NOT NULL
+         ELSE false END AS current_signal,
        -- A later edit cannot add a reference to the original publication.
        CASE WHEN :for_views::boolean THEN ARRAY(
          SELECT DISTINCT id FROM unnest(r.subject_ids) AS refs(id) WHERE id = ANY(head.subject_ids)
@@ -52,6 +60,22 @@ JOIN content.revision r ON r.route = p.route AND r.thread_id = p.thread_id AND r
 LEFT JOIN content.revision head ON :for_views::boolean
   AND (head.route, head.thread_id, head.post_id, head.revision_id) =
       (p.route, p.thread_id, p.post_id, p.head_revision_id)
+-- A retained public head still counts after author erasure. Bind its original publication independently.
+LEFT JOIN LATERAL (
+  SELECT rp.post_id,
+         (rp.deleted_at IS NULL AND rp.visibility IN ('published', 'protected') AND rp.availability = 'available'
+          AND v.availability = 'available' AND current_head.availability = 'available') AS available
+  FROM content.post rp
+  JOIN content.revision v ON (v.route, v.thread_id, v.post_id) = (rp.route, rp.thread_id, rp.post_id)
+    AND v.revision_id = (o.data->>'revisionId')::uuid
+  LEFT JOIN content.revision current_head
+    ON (current_head.route, current_head.thread_id, current_head.post_id, current_head.revision_id)
+     = (rp.route, rp.thread_id, rp.post_id, rp.head_revision_id)
+  WHERE :for_views::boolean AND t.kind = 'discussion'
+    AND o.type = 'com.rezics.content.post.published.v1' AND o.subject <> p.post_id::text
+    AND (rp.route, rp.thread_id, rp.post_id) = (t.route, t.thread_id, :subject::uuid)
+    AND rp.author_account_id::text = o.data->>'actorId'
+) AS reply ON true
 WHERE o.partition_no = :partition_no::integer AND o.epoch = :epoch::integer AND o.position = :position::bigint
   AND o.id = :event_id::uuid AND o.type = :event_type::text AND o.payload_state = 'present'
   AND o.subject = (:subject::uuid)::text AND o.data = :payload::jsonb
@@ -62,21 +86,11 @@ WHERE o.partition_no = :partition_no::integer AND o.epoch = :epoch::integer AND 
       o.data->>'threadId' = t.thread_id::text AND o.data->>'itemId' = o.subject AND (
         (o.subject = p.post_id::text AND o.data->>'revisionId' = r.revision_id::text
           AND o.data->>'actorId' = p.author_account_id::text)
-        OR (:for_views::boolean AND o.subject <> p.post_id::text AND EXISTS (
-          SELECT 1 FROM content.post reply
-          JOIN content.revision v ON (v.route, v.thread_id, v.post_id) = (reply.route, reply.thread_id, reply.post_id)
-          WHERE (reply.route, reply.thread_id, reply.post_id) = (t.route, t.thread_id, :subject::uuid)
-            AND v.revision_id = (o.data->>'revisionId')::uuid AND v.availability = 'available'
-            AND reply.author_account_id::text = o.data->>'actorId' AND NOT reply.author_erased
-            AND reply.deleted_at IS NULL AND reply.visibility IN ('published', 'protected') AND reply.availability = 'available'
-        )))
+        OR reply.post_id IS NOT NULL)
     WHEN 'com.rezics.content.thread.classified.v1' THEN
       :for_views::boolean AND o.subject = t.thread_id::text AND o.data->>'realmId' = t.publication_place_id::text
-        AND o.data->>'itemId' = p.post_id::text AND o.data->>'revisionId' = p.head_revision_id::text
-        AND t.classification_opening = p.head_revision_id
-        AND t.approval_lineage <> '{}'::jsonb
+        AND o.data->>'threadId' = t.thread_id::text AND o.data->>'itemId' = p.post_id::text
     WHEN 'com.rezics.content.thread.accepted-answer.changed.v1' THEN
-      :for_views::boolean AND o.subject = t.thread_id::text AND o.data->>'selectionId' = t.answer_selection_id::text
-        AND t.accepted_answer_post_id IS NOT NULL
+      :for_views::boolean AND o.subject = t.thread_id::text
     ELSE false END
 LIMIT 1;

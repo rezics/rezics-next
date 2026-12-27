@@ -160,6 +160,9 @@ change atomically. Erasure includes board tombstones and cascades to every enrol
 Retention includes board source progress. [Saved views](discussion-views.md#new-publication-alerts)
 share the opening's work row with an independent cursor. Later reply, approval and answer events
 can qualify a view. They have their own progress and never rerun the Board watch pass.
+A verified later event can reach a withdrawn source before it has any work row. Record
+that refusal under its event identity and the original opening's retention cutoff.
+A replay with a mismatched outbox record cannot create or close work.
 The finalizer's current native account point also fences suspension/authentication fencing committed after the
 released source Access checks. This is independent of the optional preference; required moderation remains on its
 existing mandatory path.

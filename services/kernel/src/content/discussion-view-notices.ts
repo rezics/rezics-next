@@ -22,7 +22,6 @@ import { storedSelection } from './discussion-view-store.ts';
 import { finalizeDiscussionViewNotice, NOTICE_RETENTION_MS, withWritableNoticeRoute } from './notices.ts';
 import { ContentNotFoundError, postReadableByAccount, snapshot } from './reads.ts';
 import start from './discussion-view-start.sql';
-import close from './discussion-view-close.sql';
 import progress from './discussion-view-progress.sql';
 import recipients from './discussion-view-recipients.sql';
 import candidates from './discussion-view-candidates.sql';
@@ -65,7 +64,7 @@ export type ViewOpening = {
   choices: string[];
   subjectIds: string[];
 };
-type ReadOpening = (terms?: string[], headline?: string) => Promise<ViewOpening | null>;
+type ReadOpening<T = ViewOpening> = (terms?: string[], headline?: string) => Promise<T | null>;
 type Enrollment = { viewId: string; revision: number };
 
 export function publicationLineage(value: unknown) {
@@ -262,26 +261,50 @@ async function qualifying(
 export async function dispatchDiscussionViewPage(
   deps: ContentCommandDependencies,
   input: Input,
-  readOpening: ReadOpening,
+  readSource: ReadOpening<ViewOpening & { active: boolean }>,
   deadline: number,
 ) {
   const { pool, clock } = deps;
   const { threadId } = input.source;
   const event = { route: input.route, event_id: input.eventId };
+  const keyFor = (postId: string) => ({
+    ...event,
+    post_id: postId,
+    epoch: input.epoch,
+    position: BigInt(input.position),
+  });
+  const original = (opening: ViewOpening) => ({
+    ...keyFor(opening.id),
+    board_id: opening.board_id,
+    thread_id: threadId,
+    published_at: opening.published_at,
+  });
+  let refused = false;
+  const readOpening: ReadOpening = async (...args) => {
+    if (refused) return null;
+    const source = await readSource(...args);
+    if (!source || Date.parse(source.published_at) < clock().getTime() - NOTICE_RETENTION_MS) return null;
+    if (source.active) return source;
+    // Only a verified event can close work. This includes a withdrawal observed during a recipient recheck.
+    await withWritableNoticeRoute(
+      pool,
+      input.route,
+      (client) => nativeSourceQuery(client, start, { ...original(source), refused: true }),
+      deadline,
+    );
+    refused = true;
+    return null;
+  };
   const opening = await readOpening();
-  if (!opening || Date.parse(opening.published_at) < clock().getTime() - NOTICE_RETENTION_MS) {
-    await withWritableNoticeRoute(pool, input.route, (client) => nativeSourceQuery(client, close, event), deadline);
-    return { done: true, scanned: 0 };
-  }
+  if (!opening) return { done: true, scanned: 0 };
   const { id: postId, authorId: actorId, choices, lineage, approvalLineage, subjectIds, signal } = opening;
   if (choices.length > 32 || subjectIds.length > 128 || choices.some((id) => !lineage.has(id)))
     throw new ProblemError('dependency_unavailable');
-  const key = { ...event, post_id: postId, epoch: input.epoch, position: BigInt(input.position) };
   const page = await withWritableNoticeRoute(
     pool,
     input.route,
     async (client) => {
-      const work = await nativeSourceQuery(client, progress, key);
+      const work = await nativeSourceQuery(client, progress, keyFor(postId));
       if (work ? !work.done || work.views_done || work.board_id !== opening.board_id : signal === 'opening')
         return null;
       const rows = await nativeSourceQuery(client, recipients, {
@@ -295,18 +318,16 @@ export async function dispatchDiscussionViewPage(
       });
       if (!work) {
         if (!rows.length) return null;
-        await nativeSourceQuery(client, start, {
-          ...key,
-          board_id: opening.board_id,
-          thread_id: threadId,
-          published_at: opening.published_at,
-        });
+        const started = await nativeSourceQuery(client, start, { ...original(opening), refused: false });
+        // A racing refusal or page won the insert. Read its durable state before touching any recipient.
+        if (!started) return 'retry' as const;
       }
       return { work, rows };
     },
     deadline,
   );
   if (!page) return { done: true, scanned: 0 };
+  if (page === 'retry') return { done: false, scanned: 0 };
   // One owner's matching views can straddle several raw pages. Fetch the full bounded set at first contact.
   const { work, rows } = page;
   const seen = new Set<string>();
