@@ -258,7 +258,7 @@ export function KnowledgeReferenceList({
   onRecheckReference,
   copyLocked = false,
   onInspecting,
-  factPassage,
+  sourcePassage,
   actions,
 }: {
   body: DocumentSnapshot;
@@ -274,8 +274,8 @@ export function KnowledgeReferenceList({
   /** An enclosing landmark already identifies this embedded reference preview. */
   embedded?: boolean;
   places?: ReadingPlaces;
-  factPassage?: (reference: KnowledgeReference) => string | undefined;
-  actions?: (reference: KnowledgeReference, passage?: string) => ReactNode;
+  sourcePassage?: (reference: KnowledgeReference) => string | undefined;
+  actions?: (reference: KnowledgeReference, description?: string, distinction?: string) => ReactNode;
 } & PublicReferenceReading) {
   const copy = referenceCopy(locale);
   const router = useRouter({ warn: false });
@@ -435,14 +435,14 @@ export function KnowledgeReferenceList({
     if (event.detail === 0) origin.control.focus();
     else origin.control.scrollIntoView?.({ block: 'center' });
   }
-  const selectingPublic = embedded && !privateTargets && !!actions;
+  const selectingSource = embedded && !!actions;
   const labels = useMemo(
-    () => places?.labels ?? (selectingPublic ? readingPlaces(body, references).labels : undefined),
-    [places, selectingPublic, body, references],
+    () => places?.labels ?? (selectingSource ? readingPlaces(body, references).labels : undefined),
+    [places, selectingSource, body, references],
   );
   if (!references.length) return null;
   const distinguish =
-    (onRecheckReference || selectingPublic) && labels ? sourceChoices(labels, references, copy.open) : undefined;
+    (onRecheckReference || selectingSource) && labels ? sourceChoices(labels, references, copy.open) : undefined;
   const evidenceHref =
     linkToPublicFact && openInNewTab && result?.state === 'fact'
       ? valueExplanationHref(
@@ -482,11 +482,12 @@ export function KnowledgeReferenceList({
                 ? labels.get(item.id)
                 : referenceLabel(body, item.id);
           const number = index + 1;
-          const distinction = item.target?.kind === 'revision' && distinguish?.(item.target);
+          const distinction = item.target?.kind === 'revision' ? distinguish?.(item.target) : undefined;
           const summary = onRecheckReference ? `${heading}-citation-${number}` : undefined;
           const description = summary && `${summary}-number ${summary}`;
           const documentTarget = item.target?.kind === 'revision' || item.target?.kind === 'document';
-          const passage = isFact && factPassage ? `${heading}-passage-${number}` : undefined;
+          const passage =
+            sourcePassage && (isFact || item.target?.kind === 'revision') ? `${heading}-passage-${number}` : undefined;
           const marker =
             places && item.sourceBlockId && places.markers.has(item.sourceBlockId)
               ? `${places.prefix}-source-${number}`
@@ -502,7 +503,7 @@ export function KnowledgeReferenceList({
             >
               <div id={passage} className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
                 <div id={marker && `${marker}-label`} className="flex items-baseline gap-2">
-                  {(places || privateTargets) && (
+                  {(places || privateTargets || (sourcePassage && item.target?.kind === 'revision')) && (
                     <span
                       id={summary && `${summary}-number`}
                       className="shrink-0 whitespace-nowrap text-sm tabular-nums text-muted-foreground"
@@ -558,7 +559,7 @@ export function KnowledgeReferenceList({
                     </>
                   )}
                 </p>
-                {passage && <PassagePreview text={factPassage?.(item)} />}
+                {passage && <PassagePreview text={sourcePassage?.(item)} />}
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-3">
                 {marker && (
@@ -590,6 +591,7 @@ export function KnowledgeReferenceList({
                     variant="outline"
                     className={referenceControl}
                     disabled={copyLocked}
+                    aria-describedby={passage}
                     onClick={(event) => openInspection(event, item, localNotebookId)}
                   >
                     {m.knowledge_outline_read({}, { locale: locale as never })}
@@ -613,7 +615,7 @@ export function KnowledgeReferenceList({
                         : copy.inspect}
                   </Button>
                 ) : null}
-                {actions?.(item, passage)}
+                {actions?.(item, passage, distinction)}
               </div>
               {item.target && !isFact && (
                 <KnowledgeDetails label={copy.details}>

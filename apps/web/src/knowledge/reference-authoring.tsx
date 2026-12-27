@@ -45,6 +45,7 @@ import { ConversationTurnPreview, KnowledgeReferenceList, referenceControl, refe
 import type { ReferenceInspector, ReferenceInspection } from './reference-read';
 
 type Entry = {
+  originalCode?: string | undefined;
   id: string;
   role: KnowledgeReference['role'];
   kind: NonNullable<KnowledgeReference['target']>['kind'] | 'unavailable';
@@ -165,26 +166,33 @@ export function KnowledgeReferenceAuthoring({
   const alreadyCited =
     incomingFact && draft.references.some(({ target }) => target?.kind === 'fact' && factCitation(target) === citation);
   const issues = referenceIssues(draft);
-  const adding = !!editing && !draft.references.some((item) => item.id === editing.id);
+  const editingIndex = editing ? draft.references.findIndex((item) => item.id === editing.id) : -1;
+  const adding = !!editing && editingIndex === -1;
   const addingSource = editing?.kind === 'revision' && adding;
   const chapter =
     addingSource && inspect && address && typeof window !== 'undefined'
       ? pastedChapter(address, publicPasteOrigin(address.trim()))
       : undefined;
   const blocks: { value: string; label: string; text: string }[] = [];
-  if (editing || draft.references.some((item) => item.target?.kind === 'fact' && item.sourceBlockId)) {
+  const attachments = new Map<string, string | undefined>();
+  for (const { target, sourceBlockId } of draft.references)
+    if (sourceBlockId && (target?.kind === 'fact' || target?.kind === 'revision'))
+      attachments.set(sourceBlockId, undefined);
+  if (editing || attachments.size) {
+    let position = 0;
     visitReferenceNodes(draft.body.doc, (node) => {
       if (!identifiableNodeNames.has(node.type) || referenceComponent(node)) return;
+      const value = node.attrs!.id as string;
+      position++;
+      if (!editing && !attachments.has(value)) return;
       let text = '';
       for (const child of node.content ?? []) {
         text += child.text && !child.marks?.some((mark) => mark.type === 'spoiler') ? child.text : ' ';
       }
       const excerpt = text.trim().replace(/\s+/g, ' ');
-      blocks.push({
-        value: node.attrs!.id as string,
-        text: excerpt,
-        label: `${blocks.length + 1}. ${passageLabel(excerpt) || '—'}`,
-      });
+      const label = `${position}. ${passageLabel(excerpt) || '—'}`;
+      if (editing) blocks.push({ value, text: excerpt, label });
+      if (attachments.has(value)) attachments.set(value, label);
     });
   }
   const cancelFocusRequest = useCallback(() => {
@@ -340,11 +348,11 @@ export function KnowledgeReferenceAuthoring({
     if (fact || event.detail === 0) orientEntry();
     else cancelFocusRequest();
   }
-  function beginEdit(event: MouseEvent<HTMLButtonElement>, reference: KnowledgeReference) {
+  function beginEdit(event: MouseEvent<HTMLButtonElement>, reference: KnowledgeReference, originalCode?: string) {
     originAction.current = event.currentTarget;
     onEditingChange(true);
     setInvalid(false);
-    setEditing(entry(reference, draft));
+    setEditing({ ...entry(reference, draft), originalCode });
     if (reference.target?.kind === 'fact') void checkFact(reference.target);
     if (event.detail === 0) orientEntry();
     else requestFocus(() => entryLegendRef.current);
@@ -546,6 +554,17 @@ export function KnowledgeReferenceAuthoring({
             <fieldset className="min-w-0 space-y-4 border-t border-border pt-4" disabled={disabled}>
               <legend ref={entryLegendRef} tabIndex={-1} className="px-1 font-medium">
                 {adding && editing.fact ? copy.factReview : copy.edit}
+                {editingIndex >= 0 && draft.references[editingIndex]?.target?.kind === 'revision' && (
+                  <>
+                    {' '}
+                    [{editingIndex + 1}]
+                    {editing.originalCode && (
+                      <bdi dir="ltr" className="ms-2 font-mono text-xs [overflow-wrap:anywhere]">
+                        {editing.originalCode}
+                      </bdi>
+                    )}
+                  </>
+                )}
               </legend>
               {editing.fact && (
                 <div
@@ -827,10 +846,10 @@ export function KnowledgeReferenceAuthoring({
             localNotebookId={localSource?.notebookId}
             embedded
             inspectable={editing?.kind !== 'fact'}
-            factPassage={({ sourceBlockId }) =>
-              sourceBlockId ? blocks.find((block) => block.value === sourceBlockId)?.label : copy.whole
+            sourcePassage={({ sourceBlockId, target }) =>
+              sourceBlockId ? attachments.get(sourceBlockId) : target?.kind === 'fact' ? copy.whole : undefined
             }
-            actions={(reference, passage) => (
+            actions={(reference, passage, distinction) => (
               <>
                 <Button
                   ref={(button) => {
@@ -842,7 +861,7 @@ export function KnowledgeReferenceAuthoring({
                   className={referenceControl}
                   disabled={disabled || !!editing}
                   aria-describedby={passage}
-                  onClick={(event) => beginEdit(event, reference)}
+                  onClick={(event) => beginEdit(event, reference, distinction)}
                 >
                   {copy.edit}
                 </Button>
