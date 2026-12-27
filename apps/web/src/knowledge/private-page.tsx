@@ -1,4 +1,5 @@
 import { ActionBar } from '@rezics/ui/toolbar';
+import { PasteConnectClips } from './connect-insert';
 import { ImportNotebookPage } from './notebook-page-import';
 import { InsertSavedMemo } from './memo-insert';
 import { useNotebookMemoReader, type NotebookMemoReader } from './memo-source';
@@ -2028,7 +2029,7 @@ function PrivateKnowledgeEditor({
       !documentReceipt &&
       canCreateDocument &&
       preparationState === 'ready';
-    function insertWriting(body: DocumentSnapshot, source: 'memo' | 'page', title = documentDraft.title) {
+    function insertWriting(body: DocumentSnapshot, source: 'memo' | 'page' | 'connect', title = documentDraft.title) {
       if (
         !canStartFromSource ||
         !saveLocation ||
@@ -2044,8 +2045,8 @@ function PrivateKnowledgeEditor({
       )
         return;
       inserted.current = true;
-      // The memo picker confirms its destination. A local file needs a separate review in the editor.
-      setReviewedLocation(source === 'memo' ? saveLocation : null);
+      // Memo and clip reviews confirm the destination. A local file needs a separate review in the editor.
+      setReviewedLocation(source === 'page' ? null : saveLocation);
       setRequireUnshared(true);
       setDocumentDraft({ ...documentDraft, body, title });
       setEditorGeneration((value) => value + 1);
@@ -2545,6 +2546,15 @@ function PrivateKnowledgeEditor({
                   insert={(body) => insertWriting(body, 'memo')}
                 />
               )}
+              <PasteConnectClips
+                locale={locale}
+                destination={saveLocation}
+                detail={selectedNotebook?.detail}
+                subjectIds={subjectIds}
+                title={documentDraft.title}
+                defaultTitle={copy.documentTitle}
+                insert={(body, title) => insertWriting(body, 'connect', title)}
+              />
               <ImportNotebookPage
                 locale={locale}
                 existingTitle={documentDraft.title === copy.documentTitle ? undefined : documentDraft.title}

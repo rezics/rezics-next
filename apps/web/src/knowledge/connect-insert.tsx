@@ -1,0 +1,290 @@
+import type { DocumentSnapshot } from '@rezics/document';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { ArrowLeft, ClipboardPaste } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { m } from '../paraglide/messages.js';
+import { KnowledgeDestinationReview } from './authoring-controls';
+import type { KnowledgeAuthoringDestination } from './authoring';
+import { addClips, clipDraft, type ClipReview, type ReviewedClip } from './connect-clips';
+import { knowledgeControl } from './workspace';
+
+type Props = {
+  locale: string;
+  destination: KnowledgeAuthoringDestination;
+  detail?: string | undefined;
+  subjectIds: readonly string[];
+  title: string;
+  defaultTitle: string;
+  insert: (body: DocumentSnapshot, title: string) => void;
+};
+
+export function PasteConnectClips(props: Props) {
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <Button
+        ref={opener}
+        type="button"
+        variant="outline"
+        className={knowledgeControl}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <ClipboardPaste aria-hidden />
+        {m.knowledge_clip_open()}
+      </Button>
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={m.knowledge_clip_open()}
+        description={<span className="sr-only">{m.knowledge_clip_hint()}</span>}
+        closeLabel={m.editor_workbench_close()}
+        className="sm:max-w-2xl"
+        finalFocus={() => opener.current ?? false}
+      >
+        {open && <Review {...props} />}
+      </ResponsiveDialog>
+    </>
+  );
+}
+
+function Option({
+  checked,
+  change,
+  children,
+}: {
+  checked: boolean;
+  change: (value: boolean) => void;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="flex items-start gap-3 ps-1">
+      <Checkbox id={id} className="mt-3.5" checked={checked} onCheckedChange={change} />
+      <label htmlFor={id} className="min-h-11 min-w-0 flex-1 cursor-pointer content-center py-2">
+        {children}
+      </label>
+    </div>
+  );
+}
+
+function Source({ clip, index, update }: { clip: ReviewedClip; index: number; update: (clip: ReviewedClip) => void }) {
+  return (
+    <fieldset className="min-w-0 space-y-1">
+      <legend className="w-full text-sm font-medium">
+        <span className="me-2 tabular-nums text-muted-foreground">{index + 1}.</span>
+        <bdi>{clip.citation}</bdi>
+      </legend>
+      {clip.matches && <p className="font-medium">{m.knowledge_clip_match({ index: clip.matches })}</p>}
+      {clip.passages.map((piece, number) => (
+        <div key={number}>
+          <Option
+            checked={clip.selected.has(piece)}
+            change={(on) => {
+              const selected = new Map(clip.selected);
+              if (on) selected.set(piece, false);
+              else selected.delete(piece);
+              update({ ...clip, selected, includeURL: !!selected.size && clip.includeURL });
+            }}
+          >
+            {piece.location && <span className="block text-xs text-muted-foreground">{piece.location}</span>}
+            <span
+              dir="auto"
+              className="block max-h-40 overflow-auto whitespace-break-spaces text-base leading-relaxed"
+              tabIndex={piece.text.length > 150 || piece.text.includes('\n') ? 0 : undefined}
+            >
+              {piece.text || m.knowledge_clip_only()}
+            </span>
+          </Option>
+          {piece.annotation && clip.selected.has(piece) && (
+            <div className="ms-7">
+              <Option
+                checked={!!clip.selected.get(piece)}
+                change={(on) => update({ ...clip, selected: new Map(clip.selected).set(piece, on) })}
+              >
+                {m.knowledge_clip_annotation()}
+                <span className="block whitespace-break-spaces text-muted-foreground" dir="auto">
+                  {piece.annotation}
+                </span>
+              </Option>
+            </div>
+          )}
+        </div>
+      ))}
+      {clip.url &&
+        (clip.selected.size ? (
+          <Option checked={clip.includeURL} change={(includeURL) => update({ ...clip, includeURL })}>
+            {m.knowledge_clip_url()}
+            <span dir="ltr" className="block text-muted-foreground">
+              {clip.url}
+            </span>
+          </Option>
+        ) : (
+          <p dir="ltr" className="ps-8 text-muted-foreground">
+            {clip.url}
+          </p>
+        ))}
+    </fieldset>
+  );
+}
+
+function Review({ locale, destination, detail, subjectIds, title, defaultTitle, insert }: Props) {
+  const [review, setReview] = useState<ClipReview>({ clips: [], bytes: 0, lines: 0 });
+  const [pasting, setPasting] = useState(true);
+  const [input, setInput] = useState('');
+  const [preview, setPreview] = useState<ReturnType<typeof clipDraft>>(null);
+  const [error, setError] = useState('');
+  const field = useRef<HTMLTextAreaElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const focus = useRef(0);
+  const { clips } = review;
+
+  useLayoutEffect(() => {
+    const target = pasting
+      ? field.current
+      : preview
+        ? back.current
+        : list.current?.querySelectorAll('fieldset')[focus.current]?.querySelector<HTMLElement>('[role=checkbox]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [pasting, preview]);
+
+  function choose() {
+    const next = addClips(review, input);
+    if (typeof next === 'string')
+      return setError(next === 'invalid' ? m.knowledge_clip_invalid() : m.knowledge_clip_limit());
+    focus.current = clips.length;
+    setReview(next);
+    setInput('');
+    setError('');
+    setPasting(false);
+  }
+
+  return (
+    <div className="min-w-0 space-y-3 text-sm [overflow-wrap:anywhere]">
+      {pasting ? (
+        <>
+          <label className="block space-y-2">
+            <span>{m.knowledge_clip_scope()}</span>
+            <Textarea
+              ref={field}
+              value={input}
+              spellCheck={false}
+              autoComplete="off"
+              dir="auto"
+              className="min-h-36 max-h-[32dvh] overflow-auto"
+              onChange={(event) => {
+                setInput(event.currentTarget.value);
+                setError('');
+              }}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {!!clips.length && (
+              <Button
+                type="button"
+                variant="outline"
+                className={knowledgeControl}
+                onClick={() => {
+                  setPasting(false);
+                  setInput('');
+                  setError('');
+                }}
+              >
+                <ArrowLeft aria-hidden />
+                {m.notes_transfer_back()}
+              </Button>
+            )}
+            <Button type="button" className={knowledgeControl} disabled={!input.trim()} onClick={choose}>
+              {m.knowledge_clip_choose()}
+            </Button>
+          </div>
+        </>
+      ) : preview ? (
+        <>
+          <Button
+            ref={back}
+            type="button"
+            variant="ghost"
+            className={knowledgeControl}
+            onClick={() => setPreview(null)}
+          >
+            <ArrowLeft aria-hidden />
+            {m.notes_week_edit()}
+          </Button>
+          <div tabIndex={0} className="max-h-[34dvh] space-y-2 overflow-auto border-s-2 border-primary ps-3 pe-2">
+            <h3 dir="auto" className="text-xl font-semibold">
+              {preview.title}
+            </h3>
+            <p dir="auto" className="whitespace-break-spaces text-base leading-relaxed">
+              {preview.text}
+            </p>
+          </div>
+          <KnowledgeDestinationReview
+            locale={locale}
+            destination={destination}
+            detail={detail}
+            subjectIds={subjectIds}
+            showSubject
+          />
+          <p>{m.knowledge_memo_insert_access()}</p>
+          <Button type="button" className={knowledgeControl} onClick={() => insert(preview.body, preview.title)}>
+            {m.knowledge_memo_insert_confirm()}
+          </Button>
+        </>
+      ) : (
+        <>
+          <p>{m.knowledge_clip_hint()}</p>
+          <div ref={list} className="max-h-[47dvh] space-y-3 divide-y divide-border overflow-auto px-1 py-1">
+            {clips.map((clip, index) => (
+              <Source
+                key={index}
+                clip={clip}
+                index={index}
+                update={(next) => {
+                  setError('');
+                  setReview({ ...review, clips: clips.map((item) => (item === clip ? next : item)) });
+                }}
+              />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              className={knowledgeControl}
+              disabled={!clips.some((clip) => clip.selected.size)}
+              onClick={() => {
+                const draft = clipDraft(clips, title, defaultTitle);
+                if (!draft) return setError(m.knowledge_memo_insert_large());
+                setPreview(draft);
+              }}
+            >
+              {m.notes_week_preview()}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className={knowledgeControl}
+              onClick={() => {
+                setError('');
+                setPasting(true);
+              }}
+            >
+              {m.knowledge_clip_more()}
+            </Button>
+          </div>
+        </>
+      )}
+      {error && (
+        <p role="alert" className="font-medium">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
