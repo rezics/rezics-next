@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { MessageCircle, Search, Users, X } from 'lucide-react';
+import { CircleAlert, Clock3, MessageCircle, PencilLine, Search, Users, X } from 'lucide-react';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRow, type ListRowLinkProps } from '@rezics/ui/list-row';
 import { ActivityTime } from '@rezics/ui/relative-time';
@@ -8,6 +8,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@rezics/ui/shadcn/input-group';
 import { m } from '../paraglide/messages.js';
 import { ConversationName, conversationLabel } from './identity';
+import type { ReplyStatus } from './composition';
 import type { Conversation } from './model';
 
 export function messagingDirectoryCopy() {
@@ -28,7 +29,7 @@ export function messagingDirectoryCopy() {
 
 export type DirectoryCopy = ReturnType<typeof messagingDirectoryCopy>;
 
-type DirectoryFilter = 'all' | 'unread' | 'incoming';
+type DirectoryFilter = 'all' | 'unread' | 'incoming' | 'unfinished';
 
 function searchTitle(value: string, locale: string) {
   return value.normalize('NFKC').toLocaleLowerCase(locale).trim().replace(/\s+/gu, ' ');
@@ -36,6 +37,7 @@ function searchTitle(value: string, locale: string) {
 
 export function MessagingDirectory({
   conversations,
+  replyStatus,
   selectedId,
   locale,
   copy = messagingDirectoryCopy(),
@@ -46,6 +48,7 @@ export function MessagingDirectory({
   loadError,
 }: {
   conversations: readonly Conversation[];
+  replyStatus: (conversation: Conversation) => ReplyStatus | undefined;
   selectedId?: string | undefined;
   locale: string;
   copy?: DirectoryCopy;
@@ -69,12 +72,16 @@ export function MessagingDirectory({
   const number = new Intl.NumberFormat(locale);
   const term = searchTitle(query, locale);
   const filtering = !!term || filter !== 'all';
-  const choices = [
+  const choices: [DirectoryFilter, string][] = [
     ['all', m.rw_messages_all()],
     ['unread', m.rw_messages_unread()],
     ['incoming', m.rwmessagefind_incoming()],
-  ] as const;
+  ];
+  if (filter === 'unfinished' || conversations.some(replyStatus)) {
+    choices.push(['unfinished', m.rwmessagefind_unfinished()]);
+  }
   const matches = conversations.filter((conversation) => {
+    if (filter === 'unfinished' && !replyStatus(conversation)) return false;
     if (filter === 'incoming' && conversation.membership !== 'invited') return false;
     if (filter === 'unread' && (conversation.membership !== 'active' || conversation.unreadCount <= 0)) return false;
     return (
@@ -112,6 +119,12 @@ export function MessagingDirectory({
     const selected = selectedId === conversation.id;
     const request = requestLabel(conversation, copy);
     const unread = conversation.unreadCount > 0 && !request ? number.format(conversation.unreadCount) : null;
+    const status = replyStatus(conversation);
+    // Leaving the reader aborts in-flight commands. Their outcome remains uncertain.
+    const sending = selected && status?.delivery === 'sending';
+    const delivery = status?.delivery ? (sending ? m.messaging_chat_sending() : m.messaging_chat_send_failed()) : null;
+    const StatusIcon = !delivery ? PencilLine : sending ? Clock3 : CircleAlert;
+    const unfinished = [delivery, status?.draft ? m.rwmessagefind_draft() : null].filter(Boolean).join(' · ');
     const labelSuffix = [request, unread ? copy.unread(unread) : null].filter(Boolean).join(' · ');
     const preview =
       request ??
@@ -150,6 +163,7 @@ export function MessagingDirectory({
               {conversation.kind === 'group' && !request ? ` · ${m.messaging_start_group_label()}` : null}
               {labelSuffix ? ` · ${labelSuffix}` : null}
               {description ? <bdi> · {description}</bdi> : null}
+              {unfinished ? ` · ${unfinished}` : null}
             </>
           ),
         })}
@@ -170,6 +184,12 @@ export function MessagingDirectory({
           {preview ? (
             <p className={`mt-0.5 text-sm text-muted-foreground ${request ? 'wrap-anywhere' : 'truncate'}`}>
               <bdi>{preview}</bdi>
+            </p>
+          ) : null}
+          {unfinished ? (
+            <p className="mt-1 flex items-center gap-1 text-xs font-medium text-foreground wrap-anywhere">
+              <StatusIcon className="size-3.5 shrink-0" />
+              {unfinished}
             </p>
           ) : null}
         </div>
@@ -256,14 +276,21 @@ export function MessagingDirectory({
           </div>
           <p
             id={scopeId}
-            className={filtering && (loadMore || !matches.length) ? 'px-2 text-xs text-muted-foreground' : 'sr-only'}
+            className={
+              filtering && filter !== 'unfinished' && (loadMore || !matches.length)
+                ? 'px-2 text-xs text-muted-foreground'
+                : 'sr-only'
+            }
           >
             {m.rwmessagefind_scope()}
           </p>
+          {filter === 'unfinished' && matches.length ? (
+            <p className="px-2 text-xs text-muted-foreground">{m.rwmessagefind_unfinished_hint()}</p>
+          ) : null}
           {!matches.length ? (
             <div className="space-y-2 px-2 py-3">
               <p role="status" className="text-sm text-muted-foreground">
-                {m.rwmessagefind_empty()}
+                {filter === 'unfinished' && !term ? m.rwmessagefind_unfinished_empty() : m.rwmessagefind_empty()}
               </p>
               {filtering ? (
                 <Button
