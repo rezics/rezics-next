@@ -2,7 +2,7 @@ import { literaryReaderType } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { BookOpen, NotebookPen } from 'lucide-react';
+import { BookOpen, ExternalLink } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
@@ -58,6 +58,9 @@ export function SessionPreparation({
       {contents && (
         <a
           href={contents}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={m.guide_new_tab()}
           className={buttonVariants({
             variant: 'outline',
             className: 'ui-control max-w-full h-auto whitespace-normal',
@@ -65,13 +68,12 @@ export function SessionPreparation({
         >
           <BookOpen aria-hidden />
           {m.collection_session_contents()}
+          <ExternalLink aria-hidden />
+          <span className="sr-only">{m.guide_new_tab()}</span>
         </a>
       )}
       <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <LibraryDisclosureSummary className="font-medium">
-          <NotebookPen aria-hidden className="size-4" />
-          {m.collection_session_prepare()}
-        </LibraryDisclosureSummary>
+        <LibraryDisclosureSummary className="font-medium">{m.collection_session_prepare()}</LibraryDisclosureSummary>
         {(open || dirty) && (
           <Preparation key={JSON.stringify(session)} session={session} open={open} setDirty={setDirty} />
         )}

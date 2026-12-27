@@ -92,11 +92,11 @@ const club = exactCollectionShareFixture({ readings });
 const weekly = exactCollectionShareFixture({ readings, paginated: true });
 
 export const ReadingClub: Story = {
-  render: () => <PageStory visitor="Signed Out" path={list} prepareFixture={club.prepare} />,
+  render: () => <PageStory visitor="Signed Out" path={list} previewNewTabs prepareFixture={club.prepare} />,
 };
 
 export const ClubByChapter: Story = {
-  render: () => <PageStory visitor="Signed Out" path={list} prepareFixture={weekly.prepare} />,
+  render: () => <PageStory visitor="Signed Out" path={list} previewNewTabs prepareFixture={weekly.prepare} />,
 };
 
 function programmeStory(calendar: CalendarCase): Story {
@@ -107,7 +107,9 @@ function programmeStory(calendar: CalendarCase): Story {
       readings[1].replace(']', ' 01a17a3b-09b4-77bf-a24b-1234ebeab5b2/01a17a3b-09b4-77c0-86c5-123438ddb82b]'),
     ],
   });
-  return { render: () => <PageStory visitor="Signed Out" path={list} prepareFixture={fixture.prepare} /> };
+  return {
+    render: () => <PageStory visitor="Signed Out" path={list} previewNewTabs prepareFixture={fixture.prepare} />,
+  };
 }
 
 export const ClubProgramme: Story = programmeStory('programme');
@@ -119,7 +121,7 @@ export const RepeatedChapter: Story = programmeStory('twins');
 export const InterruptedAgenda: Story = programmeStory('interrupted');
 
 export const OpenClubEntry: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/collections" prepareFixture={club.prepare} />,
+  render: () => <PageStory visitor="Signed Out" path="/collections" previewNewTabs prepareFixture={club.prepare} />,
 };
 
 export const RevealFirstChapter: Story = {
@@ -367,13 +369,27 @@ function prepareReading() {
     reset();
   };
 }
+function editionTab(url: URL) {
+  if (!deLocalizeUrl(url).pathname.startsWith('/subjects/' + longSerial.revised + '/')) return;
+  const preview = new URL('iframe.html', window.location.href);
+  preview.searchParams.set('viewMode', 'story');
+  preview.searchParams.set('id', 'pages-lists-product--read-together');
+  preview.searchParams.set('globals', 'locale:' + getLocale());
+  preview.searchParams.set('edition', url.pathname + url.search);
+  return preview;
+}
+function selectedEdition() {
+  const path = new URLSearchParams(window.location.search).get('edition');
+  if (path?.startsWith('/' + getLocale() + '/subjects/' + longSerial.revised + '/')) return path;
+  return list;
+}
 export const ReadTogether: Story = {
   render: () => (
     <PageStory
       visitor="Signed Out"
-      path={list}
+      path={selectedEdition()}
       prepareFixture={prepareReading}
-      previewNewTabs
+      previewNewTabs={editionTab}
       audienceFixture="classic"
       ratingsFixture="subject-ratings-global"
     />
