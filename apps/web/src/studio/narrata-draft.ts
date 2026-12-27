@@ -8,7 +8,12 @@ import {
   readHostedDraftBody,
   readHostedDraftLanguages,
 } from './hosted-actions';
-import { sameHostedTarget, type HostedOwnerViewer, type HostedTarget } from './hosted-contract';
+import {
+  sameHostedTarget,
+  type HostedOutlineWindowPage,
+  type HostedOwnerViewer,
+  type HostedTarget,
+} from './hosted-contract';
 import { manuscriptNative } from './manuscript-actions';
 import type { ChoiceOutline } from './narrata-choice';
 
@@ -38,7 +43,10 @@ export type DraftBinding = {
 };
 
 /** The current release supplies only the optional entry. Every body is read by exact private placement. */
-export function createDraftSource({ outline, viewer, current, locale }: DraftBinding) {
+export function createDraftSource(
+  { outline, viewer, current, locale }: DraftBinding,
+  onPage?: (cursor: string | null, page: HostedOutlineWindowPage) => void,
+) {
   const { catalogueId, revision: revisionId } = outline;
   const address = { catalogueId, revisionId, expectedViewer: viewer, locale };
   const native = 'native' in outline ? outline.native : hostedOutlineWindowNative;
@@ -99,6 +107,7 @@ export function createDraftSource({ outline, viewer, current, locale }: DraftBin
       });
     }
     if (result.nextCursor) positions.set(result.nextCursor, number);
+    onPage?.(cursor, result);
     return { items, nextCursor: result.nextCursor };
   }
 

@@ -19,9 +19,16 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
-import { choiceAnchors, choiceValue, newChoice, newOption } from './narrata-choice';
+import {
+  choiceAnchors,
+  choiceValue,
+  destinationLabel,
+  newChoice,
+  newOption,
+  type chapterDestinations,
+} from './narrata-choice';
 import { choiceCopy } from './narrata-choice-copy';
-import { ChapterDestination, label, useChoiceDestinations, type chapterDestinations } from './narrata-destination';
+import { ChapterDestination, ChapterTransition, useChoiceDestinations } from './narrata-destination';
 import { RuleVocabulary, OptionRules } from './narrata-rules';
 import { authorCopy } from './narrata-author-copy';
 import type { DraftSource } from './narrata-draft';
@@ -312,7 +319,7 @@ function ChoiceDialog({
                       <span className="min-w-0 text-start wrap-anywhere">
                         {copy[outcome.kind]}
                         {destination ? (
-                          <span className="font-normal text-muted-foreground"> · {label(destination)}</span>
+                          <span className="font-normal text-muted-foreground"> · {destinationLabel(destination)}</span>
                         ) : null}
                         {'occurrenceId' in outcome && !destination && !destinations.pending ? (
                           <span className="text-muted-foreground">
@@ -585,9 +592,11 @@ export function ChoiceInChapter({
       </div>
       <div className="grid gap-1 py-1">
         {choice.options.map(({ id, label, outcome }) => (
-          <div key={id} className="grid gap-x-2 wrap-anywhere sm:flex sm:items-baseline sm:justify-between">
+          <div key={id} className="grid min-w-0 gap-x-3 wrap-anywhere sm:grid-cols-2 sm:items-baseline">
             <span lang={host.language}>{label}</span>
-            <span className="text-xs text-muted-foreground">{copy[outcome.kind]}</span>
+            <span className="text-xs text-muted-foreground sm:text-end">
+              <ChapterTransition source={host.source} outcome={outcome} locale={host.locale} />
+            </span>
           </div>
         ))}
       </div>

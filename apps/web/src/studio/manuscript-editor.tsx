@@ -20,6 +20,7 @@ import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { atlasEditor } from './atlas-editor';
 import { chapterEditor } from './chapter-editor';
+import type { BookStructure } from './contract';
 import { translationAttachmentHelp } from './gamebook-release-copy';
 import { focusStoryBlock, sourceMarker } from './narrata-source-address';
 import { TrialActions, TrialHost } from './narrata-trial-entry';
@@ -69,6 +70,7 @@ type Props = {
   binding: ManuscriptBinding;
   bookHref?: string | undefined;
   owner: HostedOwnedBook | undefined;
+  structure?: BookStructure | null | undefined;
   selection: ManuscriptSelection;
   current: () => boolean;
   onBack: (refresh: boolean, revisionId?: string, documentId?: string) => void;
@@ -157,6 +159,7 @@ function Editor({
   visit,
   binding,
   selection,
+  structure,
   owner,
   bookHref,
   fromChapterList,
@@ -193,6 +196,7 @@ function Editor({
     if (selection.kind !== 'chapter' || !outlineRevision) return atlasEditor;
     return chapterEditor({
       outline: { catalogueId: selection.catalogueId, revision: outlineRevision, native: hostedOutlineWindowNative },
+      structure,
       locale,
       language,
       current: visit.isCurrent,
@@ -211,7 +215,7 @@ function Editor({
           : null;
       },
     });
-  }, [binding.csrfToken, binding.viewer, language, locale, selection, outlineRevision, visit]);
+  }, [binding.csrfToken, binding.viewer, language, locale, selection, outlineRevision, structure, visit]);
   const jumped = useRef(false);
   useEffect(() => {
     const address = placement?.sourceJump;

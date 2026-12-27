@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { Outcome } from '@rezics/narrata';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   Combobox,
@@ -11,37 +12,59 @@ import {
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import {
-  appendChapterPage,
   chapterIndex,
-  type ChapterIndex,
-  type ChoiceOutline,
+  destinationLabel,
+  listedDestinations,
+  type chapterDestinations,
   type Destination,
 } from './narrata-choice';
 import { choiceCopy } from './narrata-choice-copy';
 import { authorCopy } from './narrata-author-copy';
 
-/** Keep only the current chapter visit's explicitly requested title pages, including across edits. */
-export function chapterDestinations(outline: ChoiceOutline) {
-  let loaded: ChapterIndex | undefined;
-  let active = outline;
-  const additions: Destination[] = [];
-  return {
-    // Continuation tokens always belong to the originally reviewed snapshot.
-    original: outline,
-    get outline() {
-      return active;
-    },
-    additions,
-    append({ title, revisionId, occurrenceId }: { title: string; revisionId: string; occurrenceId: string }) {
-      if (!('native' in active)) return;
-      active = { ...active, revision: revisionId };
-      additions.push({ title, id: occurrenceId, path: '', number: 0 });
-    },
-    loaded: () => loaded,
-    remember: (index: ChapterIndex) => {
-      loaded = index;
-    },
+/** Reading a caption must never advance a paged outline or fetch another chapter. */
+export function ChapterTransition({
+  source,
+  outcome,
+  previous,
+  locale,
+}: {
+  source: ReturnType<typeof chapterDestinations>;
+  outcome: Outcome;
+  previous?: Outcome | undefined;
+  locale: Locale;
+}) {
+  const titles = useSyncExternalStore(source.subscribe, source.titles, source.titles);
+  const title = (step: Outcome) => {
+    if (!('occurrenceId' in step)) return null;
+    const name = titles.get(step.occurrenceId);
+    if (!name && source.loaded()?.next === null) return m.studio_book_history_chapter_unavailable({}, { locale });
+    return name ? (
+      <bdi className="inline-block max-w-full font-medium text-foreground wrap-anywhere">{name}</bdi>
+    ) : null;
   };
+  const to = title(outcome);
+  const from = previous && title(previous);
+  const sameKind = previous?.kind === outcome.kind && !!from && !!to;
+  const copy = choiceCopy[locale];
+  return (
+    <>
+      {previous && !sameKind && (
+        <>
+          {copy[previous.kind]}
+          {from && <> · {from}</>}
+          {' → '}
+        </>
+      )}
+      {copy[outcome.kind]}
+      {to && (
+        <>
+          {' · '}
+          {sameKind && <>{from} → </>}
+          {to}
+        </>
+      )}
+    </>
+  );
 }
 
 export function useChoiceDestinations(
@@ -71,10 +94,9 @@ export function useChoiceDestinations(
     async function read() {
       const result = await native.readOutlineWindow({ revision, cursor }, signal).catch(() => null);
       if (signal.aborted || !current()) return;
-      if (!result?.ok || (result.value.nextCursor && index.cursors.has(result.value.nextCursor))) setFailed(true);
+      const next = result?.ok && source.rememberPage(cursor, result.value);
+      if (!next) setFailed(true);
       else {
-        const next = appendChapterPage(index, result.value);
-        source.remember(next);
         setIndex(next);
         const term = request?.term;
         const pages = request?.pages ?? 0;
@@ -82,7 +104,7 @@ export function useChoiceDestinations(
           term &&
           next.next &&
           pages < 24 &&
-          !next.chapters.slice(index.chapters.length).some((c) => label(c).toLowerCase().includes(term))
+          !next.chapters.slice(index.chapters.length).some((c) => destinationLabel(c).toLowerCase().includes(term))
         ) {
           load({ cursor: next.next, term, pages: pages + 1 });
           return;
@@ -95,12 +117,7 @@ export function useChoiceDestinations(
   }, [current, index, needed, outline, request, source]);
 
   return {
-    chapters: index.chapters.concat(
-      source.additions.map((chapter, i) => ({
-        ...chapter,
-        number: index.next || request || failed ? 0 : index.count + i + 1,
-      })),
-    ),
+    chapters: listedDestinations(index, source.additions, !!request || failed),
     pending: request !== null,
     failed,
     more: index.next !== null,
@@ -109,10 +126,6 @@ export function useChoiceDestinations(
       load({ cursor: index.next, term: query?.trim().toLowerCase() ?? '' });
     },
   };
-}
-
-export function label(chapter: Destination) {
-  return (chapter.number ? chapter.number + '. ' : '') + chapter.title;
 }
 
 export function ChapterDestination({
@@ -160,8 +173,8 @@ export function ChapterDestination({
         items={chapters}
         onOpenChange={setOpen}
         value={selected}
-        inputValue={query ?? (selected ? label(selected) : '')}
-        itemToStringLabel={label}
+        inputValue={query ?? (selected ? destinationLabel(selected) : '')}
+        itemToStringLabel={destinationLabel}
         isItemEqualToValue={(a, b) => a.id === b.id}
         onValueChange={(item) => {
           setQuery(undefined);
@@ -189,7 +202,7 @@ export function ChapterDestination({
             {(chapter: Destination) => (
               <ComboboxItem key={chapter.id} value={chapter}>
                 <span className="grid min-w-0 gap-0.5 wrap-anywhere">
-                  <span>{label(chapter)}</span>
+                  <span>{destinationLabel(chapter)}</span>
                   {chapter.path ? <span className="text-xs text-muted-foreground">{chapter.path}</span> : null}
                 </span>
               </ComboboxItem>

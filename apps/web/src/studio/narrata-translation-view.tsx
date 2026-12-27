@@ -22,6 +22,7 @@ import {
   type StoryDraft,
 } from './narrata-book-picker';
 import { choiceCopy } from './narrata-choice-copy';
+import { ChapterTransition } from './narrata-destination';
 import type { ChoiceHost } from './narrata-choice-view';
 import type { DraftChapter, DraftSource } from './narrata-draft';
 import { applyTranslation, planTranslation, type TranslationField, type TranslationPlan } from './narrata-translation';
@@ -69,28 +70,34 @@ function details(
   vocabulary: ReturnType<typeof chapterRuleVocabulary>,
 ) {
   const words = authorCopy[locale];
-  const copy = choiceCopy[locale];
   const { passage, differences } = row;
   const changed = differences.get(field.id) ?? [];
   const [id] = field.id.split('/');
   const options = passage.kind === 'choice' ? passage.choice.options.find((o) => o.id === id) : null;
   const alternative = passage.kind === 'variant' ? passage.variant.alternatives.find((a) => a.id === id) : null;
   const rule = (r: Condition | Effect) => describeRule(locale, r, vocabulary);
-  const parts = changed.map((key) => {
-    if (key === 'outcome' && options) return copy[options.outcome.kind];
-    if (key === 'remember') return words.remember + ' · ' + (options?.remember ? words.yes : words.no);
-    if (key === 'when') return words.conditionsChanged;
-    if (key === 'visibleIf' || key === 'enabledIf' || key === 'effect') {
-      const group = key === 'effect' ? 'effects' : key;
-      const list = options?.[group];
-      const label = ruleLabel(locale, group);
-      return label + ' ' + (list?.length ? list.map(rule).join(', ') : '—');
-    }
-    return key === 'outcome' ? copy.outcome : words[key];
-  });
+  const outcome = field.kind === 'label' && options ? options.outcome : undefined;
+  const previous =
+    changed.includes('outcome') && row.previous?.kind === 'choice'
+      ? row.previous.choice.options.find((option) => option.id === id)?.outcome
+      : undefined;
+  const parts = changed
+    .filter((key) => key !== 'outcome')
+    .map((key) => {
+      if (key === 'remember') return words.remember + ' · ' + (options?.remember ? words.yes : words.no);
+      if (key === 'when') return words.conditionsChanged;
+      if (key === 'visibleIf' || key === 'enabledIf' || key === 'effect') {
+        const group = key === 'effect' ? 'effects' : key;
+        const list = options?.[group];
+        const label = ruleLabel(locale, group);
+        return label + ' ' + (list?.length ? list.map(rule).join(', ') : '—');
+      }
+      return words[key];
+    });
   return {
     changes: parts.join(' · '),
     when: alternative && words.when + ' ' + alternative.when.map(rule).join(', '),
+    transition: outcome && (previous || 'occurrenceId' in outcome) ? { previous, outcome } : null,
   };
 }
 
@@ -201,8 +208,8 @@ function Review({
       </div>
       <div key={current.marker} tabIndex={-1} ref={row} className="grid min-w-0 gap-4 outline-none">
         {current.fields.map((field, index) => {
-          const { changes, when } = details(current, field, locale, vocabulary);
-          const contextId = when ? description + index : undefined;
+          const { changes, when, transition } = details(current, field, locale, vocabulary);
+          const contextId = when || transition ? description + index : undefined;
           const heading =
             field.kind === 'fallback' || field.kind === 'alternative' ? copy[field.kind] : choice[field.kind];
           const update = (text: string) => {
@@ -213,7 +220,11 @@ function Review({
             <div className="grid min-w-0 gap-1" key={field.id}>
               <div className="flex items-center justify-between gap-2">
                 <span id={contextId} className="min-w-0 font-medium text-pretty wrap-anywhere">
-                  {when || heading}
+                  {transition ? (
+                    <ChapterTransition source={host.source} {...transition} locale={locale} />
+                  ) : (
+                    when || heading
+                  )}
                   {changes ? (
                     <span className="font-normal text-muted-foreground wrap-anywhere">
                       {' · '}

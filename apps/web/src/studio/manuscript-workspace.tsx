@@ -155,6 +155,7 @@ export function ManuscriptOutlineEditor({
       bookHref={bookHref}
       point={{
         selection,
+        structure,
         current,
         back: () => {
           if (!router) window.location.assign(bookHref);
@@ -239,7 +240,12 @@ export function ManuscriptChapterEditor({ owner, chapter, outline, onBack, ...pr
 type WorkspaceProps = ManuscriptBinding &
   BookEntry & {
     owner?: HostedOwnedBook;
-    point?: { selection: ManuscriptSelection; current: () => boolean; back: (refresh: boolean) => void };
+    point?: {
+      selection: ManuscriptSelection;
+      structure?: BookStructure | null;
+      current: () => boolean;
+      back: (refresh: boolean) => void;
+    };
   };
 
 function ManuscriptWorkspace(props: WorkspaceProps) {
@@ -301,6 +307,7 @@ function ManuscriptTools({ owner, point, initial, bookHref, observation, onOpeni
           binding={binding}
           owner={owner}
           selection={active}
+          structure={point?.structure}
           creation={active.kind === 'opening' ? creation : undefined}
           fromChapterList={Boolean(!point && (initial || listing?.returnTo))}
           bookHref={bookHref}
