@@ -264,6 +264,7 @@ async function search(request: Request) {
   const [position, start = '0'] = cursor?.split('-') ?? [];
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(selection)) params.set(name, value);
+  params.set('sort', selection.sort === 'oldest' ? 'oldest' : 'newest');
   if (position) params.set('cursor', position);
   const page = discussionPage(params);
   if (!('discussions' in page)) return page;

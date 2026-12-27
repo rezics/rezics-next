@@ -13,6 +13,9 @@ export function searchManagedDiscussions(
   directory: boolean,
 ) {
   const read = directory ? readPublicDiscussionClassifications : readDiscussionClassifications;
+  // A private draft can move a raw activity bound across a consumed rank. Keep the
+  // reader's sort in the search binding, but traverse a stable publication range.
+  const sort = selection.sort === 'oldest' ? 'oldest' : 'newest';
   return searchDiscussionSelection(
     deps,
     context,
@@ -21,6 +24,6 @@ export function searchManagedDiscussions(
       source: directory ? 'realm.public_discussion_search' : 'realm.discussion_search',
       selection: { realmId, ...selection },
     },
-    (cursor) => read(deps, realmId, context, cursor ? { ...selection, cursor } : selection),
+    (cursor) => read(deps, realmId, context, { ...selection, sort, ...(cursor ? { cursor } : {}) }),
   );
 }
