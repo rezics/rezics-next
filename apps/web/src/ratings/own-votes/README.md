@@ -87,8 +87,9 @@ describe the original with details of the destination.
 Show a Realm question's fixed [meaning](../question-presentation.ts) and the current source title from
 the [private row](../../../../../services/kernel/src/rating/docs/my-ratings.md). Fall back to the supplied
 Realm ID when the title is missing, and show the ID alongside shortened or matching titles. Compare
-only entries in this observation. Expand shortened text in the inline editor and include the exact
-Realm ID with the original Subject and question details. No point reads or membership guesses are needed.
+only entries in this observation. Keep normal edition notes and prompts intact. A middle excerpt can
+hide the difference between two translations or two questions. Expand long text in place on selection
+and in Clear, and include the exact Realm ID with the original Subject and question details. No point reads or membership guesses are needed.
 
 Keep the existing short references for coincident titles and captions. Reuse the row's visible identity
 for action descriptions and repeat it with the saved score and audience in Clear. Return focus to the
@@ -117,6 +118,31 @@ Convert it back to stored units only for comparison, validation and submission. 
 answer through the same command as Save. An invalid draft stays editable with an associated error and
 cannot dispatch. Closing the editor restores focus to Edit when the user has no other focused control.
 
+## Reconsider a confirmed change
+
+[Change a saved rating](../../../../../docs/products/community/reviews.md#change-a-saved-rating)
+starts from the original pair. After an acknowledged edit, offer the earlier score and visibility
+only when the exact read matches the submitted values at the [next vote revision](../../../../../services/kernel/src/rating/vote-update.sql).
+A skipped revision, uncertain replay, separate check or disappearance from the audience window
+cannot establish that comparison. Keep the previous values with the selected row's confirmation.
+Using them fills the ordinary draft. Cancel keeps the confirmed answer. Saving uses its current revision
+and a fresh command key. Switching rows or leaving retires the comparison with the selection.
+
+Three different rating models inform that choice.
+
+- [Letterboxd Help](https://support.letterboxd.com/hc/en-us/articles/15178802067855-When-I-rate-a-film-do-all-my-ratings-for-it-change)
+  distinguishes a film's current score from earlier diary and review scores. Editing an older review's
+  rating can update the film default. Keep a published quotation stable here and keep the reverse
+  direction independent too. Editing a review must never change a saved answer.
+- [BookWyrm](https://docs.joinbookwyrm.com/posting-statuses.html#star-ratings) allows a standalone
+  rating or one with a review. Its [review model](https://github.com/bookwyrm-social/bookwyrm/blob/99ffe50c970826ea2398139cfecfe9658477e847/bookwyrm/models/status.py#L453-L463)
+  inherits an [edition reference](https://github.com/bookwyrm-social/bookwyrm/blob/99ffe50c970826ea2398139cfecfe9658477e847/bookwyrm/models/status.py#L343-L348).
+  Preserve that specificity for translations while using each question’s scale, including zero.
+- [Open Library's rating write](https://github.com/internetarchive/openlibrary/blob/d9941d6191d7744524fb756f9760902a7eca2e6e/openlibrary/core/ratings.py#L177-L206)
+  accepts an edition but replaces a rating by user and work. It can also mark a book as read.
+  That replacement key would collapse distinct answers here. A correction changes one answer
+  and leaves reading status alone.
+
 ## Cost
 
 - **Touches**
@@ -127,7 +153,8 @@ cannot dispatch. Closing the editor restores focus to Edit when the user has no 
     original-pair readback. An explicit uncertain retry reuses the same intent; there is no polling.
 - **Bound**
   - Native page: N ≤ 20; cursor ≤ 4096 characters. Web retains one page, one selected pair and one bounded draft or
-    command intent. It never refills or accumulates pages.
+    command intent. One confirmed comparison adds a score and audience in memory, with no history
+    read or extra request to start a draft. It never refills or accumulates pages.
   - The in-memory visit path holds at most eight predecessor cursors plus current, each within the existing 4096-character cursor bound. A failed target leaves the accepted path unchanged for exact-cursor retry.
   - The inventory and command requests use private no-store handling. Query state has `gcTime: 0` and does not enter
     persistent storage, URL or browser history state.
