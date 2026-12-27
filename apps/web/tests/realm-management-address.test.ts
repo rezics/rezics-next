@@ -25,9 +25,10 @@ test('public destinations do not depend on management and private sections fail 
     'appearance',
     'lifecycle',
   ]);
+  expect(permittedSections({ ...noAccess, manage: true }, false, false, true)).toContain('classification');
   expect(permittedSections(noAccess, true, true)).toEqual([]);
   expect(permittedSections({ ...noAccess, reports: true }, true, true)).toEqual(['overview', 'moderation']);
-  expect(permittedSections({ ...noAccess, discussions: true }, true, true)).toEqual(['overview', 'moderation']);
+  expect(permittedSections({ ...noAccess, discussions: true }, true, true, true)).toEqual(['overview', 'moderation']);
   expect(permittedSections({ ...noAccess, bans: true }, true, true)).toEqual(['overview', 'bans']);
   expect(permittedSections({ ...noAccess, manage: true }, false, true)).toEqual([
     'overview',

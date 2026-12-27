@@ -71,6 +71,18 @@ mock.module('../src/community/realm-actions', () => ({
   }),
 }));
 mock.module('../src/session/query', () => ({ sessionQuery }));
+let classificationAdmission = 'denied';
+let policyReads = 0;
+mock.module('../src/kernel/exposure', () => ({ useOperationAdmission: () => classificationAdmission }));
+mock.module('../src/community/realm-management/discussion-fields/actions', () => ({
+  readDiscussionFields: async () => {
+    policyReads++;
+    return { kind: 'ready', policy: { policyRevision: 1, subjects: [], fields: [] } };
+  },
+  writeDiscussionFields: async () => {
+    throw new Error('The operation is closed');
+  },
+}));
 mock.module('../src/moderation/community/entry', () => ({
   useCommunityModerationAdvice: () => advice,
   CommunityQueueLinks: () => <a href="/reports">Realm reports</a>,
@@ -135,7 +147,12 @@ const router = createRouter({
 await router.load();
 const cache = new QueryClient();
 let root: ReturnType<typeof createRoot> | undefined;
-function read(manage: boolean, contextId: string | null = catalogueContext, appIds?: string[]) {
+function read(
+  manage: boolean,
+  contextId: string | null = catalogueContext,
+  appIds?: string[],
+  visibility: 'public' | 'protected' = 'public',
+) {
   cache.setQueryData(sessionQuery.queryKey, session);
   const page: RealmPageData = {
     realm: {
@@ -143,7 +160,7 @@ function read(manage: boolean, contextId: string | null = catalogueContext, appI
       continuity: realmContinuity(realmId, contextId),
       title: 'Reading circle',
       address: 'reading',
-      visibility: 'public',
+      visibility,
       boards: [],
       published: [],
       viewer: null,
@@ -203,6 +220,8 @@ afterEach(async () => {
   namedRealmId = realmId;
   advice = none;
   setupReads = appearanceVisits = 0;
+  policyReads = 0;
+  classificationAdmission = 'denied';
   appReads.length = appWrites.length = 0;
 });
 afterAll(async () => {
@@ -265,6 +284,33 @@ test('direct member and narrower visits never mount setup or appearance, includi
   await show(source, 'appearance');
   expect(setupReads).toBe(0);
   expect(appearanceVisits).toBe(0);
+});
+
+test('a catalogue-free manager reads the policy only on entry and loses a retained draft when its operation closes', async () => {
+  classificationAdmission = 'available';
+  await show(read(true, null, undefined, 'protected'), 'classification');
+  expect(workspaceLinks()).not.toContain('classification');
+  classificationAdmission = 'denied';
+  const source = read(true, null);
+  await show(source, 'classification');
+  expect(host.textContent).toContain(m.access_denied());
+  classificationAdmission = 'available';
+  await show(source, 'overview');
+  expect(workspaceLinks()).toContain('classification');
+  expect(policyReads).toBe(0);
+  await show(source, 'classification');
+  expect(policyReads).toBe(1);
+  const add = [...host.querySelectorAll('button')].find((button) => button.textContent === m.rfm_add_field());
+  await act(async () => {
+    add!.click();
+  });
+  const draft = host.querySelector('input')!;
+  await show(source, 'overview');
+  expect(draft.closest('[inert]')).not.toBeNull();
+  classificationAdmission = 'denied';
+  await show(source, 'classification');
+  expect(host.contains(draft)).toBe(false);
+  expect(host.textContent).toContain(m.access_denied());
 });
 
 test('only a manager can reach settings from an unconfigured publishing address', async () => {

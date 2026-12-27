@@ -275,6 +275,8 @@ Unknown and unauthorized sections stay closed, including on a direct visit.
   Publishing before configuration gets a Settings link. Roster, resource access, setup, publishing and
   lifecycle keep their own operation checks. Setup starts only inside an admitted Settings visit.
   Opening a menu starts no editor.
+- [Discussion classification](realm-management/discussion-fields/README.md) also checks the current
+  feature grant and public visibility. The editor uses the discussion policy revision and works without a catalogue.
 - The schedule editor retains up to twelve unsaved removals in the current form. Undo restores
   the meeting ID, date, selected Edition and reading text in place. Removed meetings do not count
   toward the twelve scheduled meetings. Sending the edit clears Undo, including when the delivery

@@ -1,0 +1,52 @@
+# Set discussion fields
+
+Open **Manage Realm → Discussion classification** in an existing public Realm. The editor requires
+Realm management, a writable Realm and access to the discussion classification feature.
+A discussion moderator may have different permissions. A catalogue is optional.
+
+1. Choose **Add field**. Give the field a unique name, choose its source and set the maximum
+   number of choices from one to eight.
+2. For **Direct selection**, add local labels such as “Reading notes” or look up exact public Subjects.
+   Search by name or paste a Subject link or ID. A required field needs at least one option
+   without direct or inherited restrictions.
+3. For **Manager approval**, add only exact Subjects. A manager can approve a reference on a
+   published discussion whose opening post links that Subject. Editing the opening ends approval.
+   Setting up the field leaves existing discussions unchanged.
+4. Choose **Done** after each option and field. Check **Review changes**, then **Confirm and save**.
+   Removing a saved field or option retires its existing decisions. Adding it again starts fresh.
+   To replace a saved Subject or change a saved field’s source, remove the old entry and add a new one.
+
+A Realm can have up to eight fields and 64 options in total. Each field needs at least one option.
+Names and local labels can be up to 80 characters. One discussion can use up to 32 choices.
+
+## Control who can change a choice
+
+Choose a **Parent option** in the same field to group related options. **Managers only** applies
+to that option and its descendants. A parent match does not assign an extra choice.
+
+Use **Manager-only combination** to add one to four conditions from other fields.
+For example, restrict “Bilingual workshop” together with “Translation notes”. A reader can choose
+either by itself. Only a manager can enter or leave the combination by changing either field.
+All listed conditions must apply together. A child counts toward its parent.
+
+If removing an option leaves a broken parent or condition, edit each affected choice before saving.
+An unavailable Subject keeps a removable slot. Reload to check access or explicitly remove it.
+Review distinguishes editions with the same name and shows the choices being removed.
+
+## Request ownership
+
+The management visit mounts the [editor](editor.tsx) on first entry. The account, Realm visit and
+operation admission own the draft. Changing sections keeps it and cancels unfinished reads.
+A replacement account or lost admission retires it. Both [server functions](actions.ts) check
+the supplied account against the prepared session. The write also uses the session CSRF header.
+
+One private `discussionClassifications?fieldsOnly=yes` read supplies the policy and visible Subject
+names. Opening the editor reads no discussions, catalogue or per-option records. Searching uses the
+shared bounded Subject picker. The [transport](transport.ts) sends the complete field selection and
+policy revision in one `discussionFields` PUT. Retry an uncertain write with the original body and key.
+After an accepted save, reread only the policy to obtain the assigned IDs. A failed refresh retries
+that read. A revision conflict requires discarding the reviewed draft and reloading current fields.
+
+[Classification contract](../../../../../../docs/realm-classification.md) ·
+[Management examples](../../../stories/realms/readers-across-languages/discussion-field-settings.stories.tsx) ·
+[Repair and transport cases](../../../../tests/realm-discussion-fields.test.ts)

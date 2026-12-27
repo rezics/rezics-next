@@ -1,0 +1,324 @@
+import { useId } from 'react';
+import { Trash2Icon } from 'lucide-react';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { ListRow } from '@rezics/ui/list-row';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Label } from '@rezics/ui/shadcn/label';
+import { m } from '../../../paraglide/messages.js';
+import type { CommunityVisitApplication } from '../../contract/visit';
+import { OptionEditor, OptionSummary, Toggle, optionNames, ruleOptions } from './options';
+import {
+  fieldIssue,
+  nameForSave,
+  put,
+  removedOptions,
+  unavailable,
+  type Editing,
+  type Field,
+  type Subject,
+} from './policy';
+
+function problem(field: Field, fields: Field[]) {
+  switch (fieldIssue(field, fields)) {
+    case 'required':
+      return m.rfm_open_choice();
+    case 'dependency':
+      return m.rfm_dependency();
+    case 'unavailable':
+      return m.rfm_hidden_help();
+    default:
+      return null;
+  }
+}
+
+function summary(field: Field) {
+  return [
+    field.source === 'approval' ? m.rfm_approval() : field.required ? m.rfm_required() : m.rfm_optional(),
+    field.maximum > field.options.length
+      ? m.rfm_maximum() + ' ' + field.maximum
+      : m.rfm_limit({ maximum: field.maximum, total: field.options.length }),
+  ].join(' · ');
+}
+
+function count(fields: Field[]) {
+  return fields.reduce((n, field) => n + field.options.length, 0);
+}
+
+function editButton(name: string, id: string, click: () => void) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className="ui-control-sm"
+      data-field-opener={id}
+      aria-label={m.rfm_edit_named({ name })}
+      onClick={click}
+    >
+      {m.rfm_edit()}
+    </Button>
+  );
+}
+
+function removeButton(name: string, click: () => void, compact = false) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      className={
+        compact
+          ? 'ui-control-sm min-w-11 text-muted-foreground hover:text-destructive'
+          : 'ui-control-sm text-destructive'
+      }
+      title={m.rfm_remove_named({ name })}
+      aria-label={m.rfm_remove_named({ name })}
+      onClick={click}
+    >
+      {compact ? <Trash2Icon aria-hidden /> : m.rfm_remove_named({ name })}
+    </Button>
+  );
+}
+
+export function FieldList({ fields, edit }: { fields: Field[]; edit: (field?: Field) => void }) {
+  const total = count(fields);
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          {fields.length ? m.rfm_usage({ fields: fields.length, options: total }) : m.rfm_empty()}
+        </p>
+        <Button
+          type="button"
+          variant={fields.length ? 'outline' : 'default'}
+          className="ui-control"
+          data-field-opener="new"
+          disabled={fields.length >= 8 || total >= 64}
+          onClick={() => edit()}
+        >
+          {m.rfm_add_field()}
+        </Button>
+      </div>
+      <ul className="space-y-1">
+        {fields.map((field) => {
+          const issue = problem(field, fields);
+          return (
+            <ListRow key={field.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
+              <div className="min-w-0 flex-1 basis-48">
+                <h3 className="font-medium">
+                  <bdi>{field.name}</bdi>
+                </h3>
+                <p className="text-sm text-muted-foreground">{summary(field)}</p>
+                {issue && <p className="text-sm text-destructive">{issue}</p>}
+              </div>
+              {editButton(field.name, field.id, () => edit(field))}
+            </ListRow>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+type FieldProps = {
+  editing: Editing;
+  fields: Field[];
+  subjects: Subject[];
+  active: boolean;
+  coverSrc: CommunityVisitApplication['coverSrc'];
+  update: (editing: Editing, subject?: Subject) => void;
+  finish: (field?: Field) => void;
+  remove: () => void;
+};
+
+export function FieldEditor({ editing, fields, subjects, active, coverSrc, update, finish, remove }: FieldProps) {
+  const input = useId();
+  const { field, option, original } = editing;
+  const all = put(fields, field);
+  const names = optionNames(subjects);
+  const others = ruleOptions(field, all, names);
+  const total = count(all);
+  const approval = field.source === 'approval';
+  const name = nameForSave(field.name);
+  const duplicate = fields.some((other) => other.id !== field.id && other.name === name);
+  const change = (next: Partial<Field>) => update({ ...editing, field: { ...field, ...next } });
+
+  if (option) {
+    const back = { ...editing };
+    delete back.option;
+    return (
+      <OptionEditor
+        active={active}
+        value={option}
+        field={field}
+        fields={all}
+        subjects={subjects}
+        coverSrc={coverSrc}
+        onChange={(value, subject) => update({ ...editing, option: value }, subject)}
+        cancel={() => update(back)}
+        apply={(value) => update({ ...back, field: { ...field, options: put(field.options, value) } })}
+      />
+    );
+  }
+
+  const issue = problem(field, all);
+  return (
+    <form
+      className="grid min-w-0 gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (name && !duplicate && field.options.length) finish({ ...field, name });
+      }}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid content-start gap-1.5">
+          <Label htmlFor={input}>{m.rfm_name()}</Label>
+          <Input
+            required
+            id={input}
+            value={field.name}
+            maxLength={80}
+            onChange={(event) => change({ name: event.target.value })}
+          />
+          {duplicate && (
+            <p role="alert" className="text-sm text-destructive">
+              {m.rfm_duplicate()}
+            </p>
+          )}
+        </div>
+        {original || field.options.length ? (
+          <div className="grid content-start gap-1.5 text-sm">
+            <span className="font-medium">{m.rfm_source()}</span>
+            {approval ? m.rfm_approval() : m.rfm_assignment()}
+          </div>
+        ) : (
+          <ChoiceField
+            label={m.rfm_source()}
+            value={field.source}
+            items={[
+              { value: 'assignment', label: m.rfm_assignment() },
+              { value: 'approval', label: m.rfm_approval() },
+            ]}
+            onValueChange={(value) =>
+              change({ source: value === 'approval' ? 'approval' : 'assignment', required: false })
+            }
+          />
+        )}
+        <ChoiceField
+          label={m.rfm_maximum()}
+          value={String(field.maximum)}
+          items={Array.from({ length: 8 }, (_, index) => ({ value: String(index + 1), label: index + 1 }))}
+          onValueChange={(value) => change({ maximum: Number(value) })}
+        />
+        {approval ? (
+          <p className="self-center text-sm text-muted-foreground">{m.rfm_approval_help()}</p>
+        ) : (
+          <div className="self-end">
+            <Toggle checked={field.required} onChange={(required) => change({ required })}>
+              {m.rfm_required()}
+            </Toggle>
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+        <div>
+          <h3 className="font-semibold">
+            {m.rfm_options()} · {field.options.length}
+          </h3>
+          {total >= 64 && (
+            <p className="text-sm text-muted-foreground">{m.rfm_usage({ fields: all.length, options: total })}</p>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control"
+          data-field-opener="option"
+          disabled={total >= 64}
+          onClick={() =>
+            update({
+              ...editing,
+              option: { id: crypto.randomUUID(), managerOnly: approval, ...(approval ? {} : { label: '' }) },
+            })
+          }
+        >
+          {m.rfm_add_option()}
+        </Button>
+      </div>
+      {issue && (
+        <p role="status" className="text-sm text-destructive">
+          {issue}
+        </p>
+      )}
+      <ul className="space-y-1">
+        {field.options.map((value) => (
+          <ListRow key={value.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+            <OptionSummary field={field} value={value} names={names} other={others} />
+            <div className="flex flex-wrap gap-1">
+              {!unavailable(value) && editButton(names(value), value.id, () => update({ ...editing, option: value }))}
+              {removeButton(
+                names(value),
+                () => change({ options: field.options.filter((item) => item.id !== value.id) }),
+                !unavailable(value),
+              )}
+            </div>
+          </ListRow>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" className="ui-control" disabled={!name || duplicate || !field.options.length}>
+          {m.rfm_done()}
+        </Button>
+        <Button type="button" variant="outline" className="ui-control" onClick={() => finish()}>
+          {m.action_cancel()}
+        </Button>
+        {original && <div className="ms-auto">{removeButton(original.name, remove)}</div>}
+      </div>
+    </form>
+  );
+}
+
+export function PolicyReview({ before, fields, subjects }: { before: Field[]; fields: Field[]; subjects: Subject[] }) {
+  const names = optionNames(subjects);
+  const removed = removedOptions(before, fields);
+  return (
+    <div className="space-y-4">
+      {removed.length > 0 && (
+        <div className="space-y-2">
+          <p className="font-medium text-destructive">{m.rfm_remove_warning()}</p>
+          <ul className="list-disc space-y-1 ps-5 text-sm">
+            {removed.map(({ field, value }) => (
+              <li key={value.id}>
+                <bdi>{field.name}</bdi> · <bdi>{names(value)}</bdi>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {fields.map((field) => {
+        const others = ruleOptions(field, fields, names);
+        const previous = before.find((item) => item.id === field.id);
+        if (JSON.stringify(previous) === JSON.stringify(field)) return null;
+        return (
+          <section key={field.id} className="space-y-1 border-t pt-3">
+            <h3 className="font-semibold">
+              {previous && previous.name !== field.name && (
+                <>
+                  <bdi>{previous.name}</bdi> →{' '}
+                </>
+              )}
+              <bdi>{field.name}</bdi>
+            </h3>
+            <p className="text-sm text-muted-foreground">{summary(field)}</p>
+            <ul className="grid gap-x-4 gap-y-2 pt-1 sm:grid-cols-2">
+              {field.options.map((value) => (
+                <li key={value.id}>
+                  <OptionSummary field={field} value={value} names={names} other={others} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
