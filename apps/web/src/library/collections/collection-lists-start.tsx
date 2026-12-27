@@ -8,6 +8,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { listReadingDestination } from './collection-list-link';
+import { SavedReadings } from './reader/collection-public-reading/saved-readings';
 
 function OpenReadingLink() {
   const router = useRouter();
@@ -121,6 +122,7 @@ export function ListsStart({
           <OpenReadingLink />
         </div>
       )}
+      <SavedReadings />
     </header>
   );
 }

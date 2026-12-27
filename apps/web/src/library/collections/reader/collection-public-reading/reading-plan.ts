@@ -5,20 +5,20 @@ import { readGuideCalendar, readGuideDeadline } from './guide-start-query';
 export const planLimit = 12;
 const day = v.pipe(v.string(), v.check(readingDay));
 const id = v.pipe(v.string(), v.uuid());
-const entry = v.strictObject({
+export const deadlineSchema = v.strictObject({
   id,
   day,
   title: v.pipe(v.string(), v.maxLength(4096)),
   chapter: v.pipe(v.string(), v.maxLength(1000)),
 });
 const snapshot = v.strictObject({
-  entries: v.pipe(v.array(entry), v.minLength(1), v.maxLength(planLimit)),
+  entries: v.pipe(v.array(deadlineSchema), v.minLength(1), v.maxLength(planLimit)),
   from: day,
   through: v.nullable(day),
   visible: v.pipe(v.array(id), v.maxLength(100)),
 });
 
-export type Deadline = v.InferOutput<typeof entry>;
+export type Deadline = v.InferOutput<typeof deadlineSchema>;
 export type SavedPlan = v.InferOutput<typeof snapshot>;
 
 function key(collectionId: string) {

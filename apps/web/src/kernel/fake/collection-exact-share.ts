@@ -50,6 +50,7 @@ type PointRead = {
 type Disposition = 'public' | 'withdrawn' | 'private';
 export type CalendarCase = 'programme' | 'changed' | 'withdrawn' | 'interrupted' | 'revised' | 'last-minute' | 'twins';
 type ShareState = {
+  publication: { id: string; label: string } | undefined;
   calendar: CalendarCase | undefined;
   calendarReads: number;
   changed: boolean;
@@ -68,15 +69,18 @@ let active: ShareState | undefined;
 
 export function exactCollectionShareFixture({
   paginated = false,
+  publication,
   calendar,
   readings,
 }: {
   calendar?: CalendarCase;
+  publication?: ShareState['publication'];
   paginated?: boolean | 'sparse';
   readings?: readonly [string, string];
 } = {}) {
   const state: ShareState = {
     calendar,
+    publication,
     calendarReads: 0,
     changed: false,
     readings,
@@ -152,8 +156,26 @@ function programme(readings: readonly [string, string], changed: boolean) {
   return sessions;
 }
 
-function admittedMembers({ disposition, reordered, readings, calendar, changed }: ShareState) {
+function admittedMembers({ disposition, reordered, readings, calendar, changed, publication }: ShareState) {
   if (disposition === 'private') return null;
+  if (publication && readings) {
+    return publicMembers.map((member, index) => ({
+      ...member,
+      note: readings[index]!,
+      id: '01a17a3b-6e78-73b5-9efd-f4cc070cc9f' + index,
+      subjectId: publication.id,
+      target: { family: 'subject', id: publication.id },
+      facts: {},
+      subject: {
+        ...member.subject,
+        id: publication.id,
+        type: 'bf:Instance',
+        types: ['bf:Instance'],
+        label: { value: publication.label, language: 'en' },
+        cover: null,
+      },
+    }));
+  }
   if (calendar === 'twins' && readings) {
     const sessions = programme(readings, false);
     sessions.push({
@@ -229,7 +251,11 @@ export const routes: FakeRoute[] = [
               ...publicCollection,
               ...sharedSummary(active),
               ...(active.readings
-                ? { description: 'We’re reading The Little Prince together, one chapter at a time.' }
+                ? {
+                    description: active.publication
+                      ? 'Read the expanded edition together.'
+                      : 'We’re reading The Little Prince together, one chapter at a time.',
+                  }
                 : {}),
               memberCount: members.length,
             },

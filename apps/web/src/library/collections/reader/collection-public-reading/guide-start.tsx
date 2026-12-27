@@ -11,6 +11,7 @@ import { readingTarget } from '../../reading-schedule';
 import { memberTitle } from '../../collection-resource';
 import { ReadingCalendar } from './reading-calendar';
 import { ReadingDownload } from './reading-download';
+import { SessionPreparation } from './session-preparation';
 import { usePublicCollectionRestore } from './document';
 
 export function CollectionGuideStart({
@@ -106,6 +107,7 @@ export function CollectionGuideStart({
       />
       {point && target && currentHref && (
         <div key={currentHref} className="space-y-3 border-t pt-3">
+          {'member' in page && <SessionPreparation page={page} target={target} href={currentHref} />}
           <ReadingDownload
             collectionId={page.collection.id}
             memberId={point.id}
