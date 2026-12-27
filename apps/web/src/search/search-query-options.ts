@@ -123,6 +123,9 @@ export async function readSearchResults(
       },
     });
     signal.throwIfAborted();
+    // Start the minimum delay here. The server's absolute clock can differ from this browser's.
+    if (page.recovery?.status === 'collection-preparing')
+      return { ...page, recovery: { ...page.recovery, retryAt: Date.now() + page.recovery.delay } };
     return page;
   } catch (error) {
     if (querySignal.aborted) throw error;
