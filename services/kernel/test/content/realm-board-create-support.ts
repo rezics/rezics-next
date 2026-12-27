@@ -10,12 +10,13 @@ import { openGrowthDatabase } from '../support/growth.ts';
 import { registerTestClient, testKernel, testRouteKey, type TestKernelOptions } from '../support/test-kernel.ts';
 
 /** One ordinary Auth/Access/Realm world; no semantic projection runner is started. */
-export async function realmBoardWorld() {
+export async function realmBoardWorld(features: { cursorNow?: () => number } = {}) {
   const db = await openGrowthDatabase();
   db.pool.options.max = 1;
   const auth = await nativeFixture(db.pool);
   const runtime: TestKernelOptions = {
     pool: db.pool,
+    ...(features.cursorNow ? { content: { cursorNow: features.cursorNow } } : {}),
     auth: { ...auth.host.service.verifier, fetch: (url, init) => auth.host.service.handler(new Request(url, init)) },
     writeRate: createWriteRateLimiter({
       secret: 'realm-board-reference-native-write-rate-secret',

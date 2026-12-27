@@ -19,6 +19,11 @@ export function discoveryText(text: string): string {
   return text.replace(/\s+/gu, ' ').trim();
 }
 
+// A discussion label fits 1,024 UTF-16 units even when all 512 code points are astral.
+export function discussionTitleLabel(title: string | null) {
+  return title && title.length > 512 ? [...title].slice(0, 512).join('') : title;
+}
+
 function matchesDocumentDigest(bytes: Buffer, digest: string) {
   return bytes.length <= MAX_DOCUMENT_BYTES && createHash('sha256').update(bytes).digest('hex') === digest;
 }

@@ -16,6 +16,7 @@ import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../t
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import { pg } from '../database/pg-fragment.ts';
 import { ContentNotFoundError, discloseThreads, type ThreadView } from './reads.ts';
+import { searchSourceInput, type SearchSourceInput } from './selection-search-start.ts';
 import { withSubjectDiscussionReadSnapshot } from './subject-discussion-read-connection.ts';
 import { prepareSubjectThreadEntry } from './subject-entry.ts';
 import { projectSubjectThreadCards, type SubjectThreadCardEntry } from './subject-threads-cards.ts';
@@ -254,9 +255,10 @@ export async function listSubjectCommunity(
   dependencies: SubjectThreadDependencies,
   subjectId: string,
   context: ReadContext,
-  input: SubjectCommunityRequest,
+  request: SearchSourceInput<SubjectCommunityRequest>,
   includeActivity = true,
 ) {
+  const { input, start } = searchSourceInput(request);
   const subjectRoute = routeOf(subjectId);
   if (subjectRoute === null) throw new ContentNotFoundError();
   if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 20) throw new ProblemError('invalid_request');
@@ -292,6 +294,15 @@ export async function listSubjectCommunity(
           input.cursor,
         )
       : null;
+  const { after } = selected;
+  if (start && after)
+    start.renew = () =>
+      encodeListCursor(
+        dependencies.tokens,
+        selected.scope,
+        { epoch: selected.anchor.epoch, after: [after.publishedAt, after.id, after.source] },
+        now,
+      );
   const quoteKeys =
     input.kind === 'all' || input.kind === 'quotation'
       ? await readSubjectCommunityQuotationKeys(

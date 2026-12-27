@@ -48,10 +48,15 @@ history, bookmarks and watches. Closing the search or leaving the visit discards
 The [read-only POSTs](routes.ts) under `/v1/realms/{realmId}` accept `selection`, `phrase`, an
 optional `cursor` and optional `includeOpenings`. Choose `publicDiscussionSearch` for the public
 directory or `discussionSearch` for the admitted directory. [Both](managed-search.ts) use the
-corresponding list reader with the actual visitor's credential, selection and order. A directory
-cursor, a field-only request or a single Thread cannot substitute for selection criteria.
+corresponding list reader with the actual visitor's credential and filters, including reply status.
+The search cursor binds the original sort. Scan by publication, oldest first for that explicit
+choice and newest first otherwise. A change to a raw activity rank cannot move an unread Thread
+past that publication boundary. The return keeps the selected list order. A directory cursor,
+a field-only request or a single Thread cannot substitute for selection criteria.
 [Composer discovery](../../../../apps/web/src/threads/authoring.md) also matches titles and
-opening Posts when the writer submits the editable search phrase.
+opening Posts when the writer submits the editable search phrase. Both title searches use the
+complete title from the retained opening. A result label shows at most 512 Unicode code points.
+The matched excerpt can show text beyond that label.
 
 The [executor](selection-search.ts) checks the current Post chain before reading canonical bytes.
 It matches a single literal run after NFKC normalization, whitespace collapse and lowercasing.
@@ -64,8 +69,10 @@ Each step reads one directory window, examines at most 24 raw Post keys and retu
 matches. After 2 MiB of input the step stops before starting another document. The final document
 can add at most another 2 MiB. The request deadline can shorten a step. A Thread's last key on
 entry bounds ongoing appends. An opaque cursor binds the visitor, source, selection, search mode
-and normalized phrase to the next directory or raw Post position. If the window changes while
-resuming inside it, restart. Continue past empty windows with a next cursor. Incomplete coverage
+and normalized phrase to the next directory or raw Post position. While scanning within a window,
+the source reader [renews its verified start](selection-search-start.ts) with the same binding,
+epoch and complete position. Each step still checks the ordinary expiry. If the window changes
+while resuming inside it, restart. Continue past empty windows with a next cursor. Incomplete coverage
 persists through continuation and cannot establish absence. Restart to refresh the selection.
 
 See the [route stories](../../../../apps/web/src/stories/realms/readers-across-languages/managed-classification.stories.tsx)

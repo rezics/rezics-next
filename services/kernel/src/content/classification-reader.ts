@@ -8,7 +8,7 @@ import { accessCheck } from './access-port.ts';
 import { discussionActivity, visibleReplies, type ReplyResume } from './discussion-activity.ts';
 import { orderedDiscussions } from './discussion-order.ts';
 import { readManagedAnswerStatus } from './board-question-status.ts';
-import { discoveryText } from './document.ts';
+import { discoveryText, discussionTitleLabel } from './document.ts';
 import {
   CLASSIFY_THREAD_ACTION,
   READ_CLASSIFICATIONS_ACTION,
@@ -38,6 +38,7 @@ import type {
   PublicDiscussionResponse,
   PublicDiscussionLabels,
 } from './classification-schemas.ts';
+import { searchSourceInput, type SearchSourceInput } from './selection-search-start.ts';
 import type { ReadContext } from './model.ts';
 import {
   ContentNotFoundError,
@@ -136,8 +137,7 @@ export async function currentOpening(
   if (!first || first.kind !== 'discussion' || first.documentKind !== 'opening' || !retain) return null;
   let row: Source | null = null;
   const current = await retain(async (client) => {
-    // Match only the title carried by this disclosure, including its length limit.
-    const headline = term && first.title ? discoveryText(first.title) : '';
+    const headline = term && first.fullTitle ? discoveryText(first.fullTitle) : '';
     row = (await source.run(client, { route, thread_id: threadId, term, headline })) ?? null;
   });
   const opening = current.value;
@@ -152,7 +152,7 @@ export async function currentOpening(
     assignment.first_post_id !== opening.id ||
     assignment.head_revision_id !== opening.revisionId ||
     opening.revisionId !== first.revisionId ||
-    (term && (opening.title !== first.title || !assignment.text_matches))
+    (term && (opening.fullTitle !== first.fullTitle || !assignment.text_matches))
   )
     return null;
   return { opening, assignment, publishedAt: assignment.published_at, anchor: current.anchor };
@@ -209,10 +209,11 @@ async function readClassificationWindow(
   deps: ClassificationDependencies,
   realmId: string,
   context: ReadContext,
-  query: DiscussionQuery,
+  request: SearchSourceInput<DiscussionQuery>,
   mode: 'private' | 'form' | 'public',
   expectedOpeningRevisionId?: string,
 ) {
+  const { input: query, start } = searchSourceInput(request);
   const { actor, deadline } = context;
   const directory = mode === 'public';
   const form = mode === 'form';
@@ -353,6 +354,7 @@ async function readClassificationWindow(
         throw new ProblemError('invalid_cursor');
       resume = { threadId, postId, at, source };
     }
+    if (start) start.renew = () => encodeListCursor(deps.tokens, binding, position, now);
   }
   // Capture native edits on both paths, including a traversal begun without census authority.
   const link =
@@ -442,7 +444,7 @@ async function readClassificationWindow(
       if (activity.replyStatus !== query.replyStatus) continue;
     }
     if (activity.replyStatus === 'unknown') incomplete = true;
-    const item = { id, boardId, title: opening.title, choices };
+    const item = { id, boardId, title: discussionTitleLabel(opening.fullTitle), choices };
     if (query.threadId && !directory && actor.kind === 'account') {
       let filingAs: NonNullable<DiscussionResponse['thread']>['filingAs'] = null;
       if (actor.scopes.includes(CLASSIFY_THREAD_ACTION) && current.length === choices.length) {
@@ -569,7 +571,7 @@ export async function readDiscussionClassifications(
   deps: ClassificationDependencies,
   realmId: string,
   context: ReadContext,
-  query: DiscussionQuery,
+  query: SearchSourceInput<DiscussionQuery>,
   form = false,
 ): Promise<DiscussionResponse> {
   const {
@@ -605,7 +607,7 @@ export async function readPublicDiscussionClassifications(
   deps: ClassificationDependencies,
   realmId: string,
   context: ReadContext,
-  query: PublicDiscussionQuery,
+  query: SearchSourceInput<PublicDiscussionQuery>,
 ): Promise<PublicDiscussionResponse> {
   const { fields, coverage, subjects, available, discussions, nextCursor, supportsAnswerStatus } =
     await readClassificationWindow(deps, realmId, context, query, 'public');

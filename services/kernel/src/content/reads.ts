@@ -256,8 +256,8 @@ export type NativeDraftMetadata = Readonly<{
   board: { id: string; title: string | null; realmId: string | null };
 }>;
 /** Exact Post identity under ordinary current disclosure, with no revision body selected.
- * The bounded opening-Post title shares this retained Thread observation; replies
- * never inherit the conversation title. This is internal metadata, not a Post DTO. */
+ * The full Thread title and its compact label share the retained opening observation.
+ * Replies inherit neither. This is internal metadata. */
 export type NativePostMetadata = Readonly<{
   id: string;
   threadId: string;
@@ -272,6 +272,7 @@ export type NativePostMetadata = Readonly<{
   kind: 'discussion' | 'review';
   documentKind: 'opening' | 'reply';
   title: string | null;
+  fullTitle: string | null;
   subjectIds: readonly string[];
 }>;
 export type NativeThreadSearchMetadata = Readonly<{
@@ -2370,6 +2371,7 @@ async function disclose(
       )
         return null;
       if (revision.sha256 === null) throw new Error('Live revision is missing its body digest');
+      const fullTitle = post.id === current.thread.first_post_id ? current.thread.title : null;
       return {
         id: post.id,
         threadId,
@@ -2383,7 +2385,9 @@ async function disclose(
         visibility: post.visibility,
         kind: current.thread.thread_kind!,
         documentKind: post.id === current.thread.first_post_id ? 'opening' : 'reply',
-        title: post.id === current.thread.first_post_id ? (current.thread.title?.slice(0, 512) ?? null) : null,
+        fullTitle,
+        // Chapter and linked-Subject labels are capped at 512 UTF-16 units.
+        title: fullTitle?.slice(0, 512).replace(/[\uD800-\uDBFF]$/u, '') ?? null,
         subjectIds: revision.subject_ids,
       };
     }

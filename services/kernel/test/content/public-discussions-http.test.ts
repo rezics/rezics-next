@@ -5,6 +5,7 @@ import type { SelectionSearchPage } from '../../src/content/selection-search-sch
 import { routeOf } from '../../src/route/route.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
+import { replayDiscussionEvents } from './support/discussion-place-seed.ts';
 
 test('public browsing requires an opening, keeps actual denials and reveals only currently readable paths', async () => {
   const w = await realmBoardWorld();
@@ -260,7 +261,8 @@ test('public browsing requires an opening, keeps actual denials and reveals only
 }, 120_000);
 
 test('a reader finds a late nested reply in the fifth discussion selected by section and model', async () => {
-  const w = await realmBoardWorld();
+  let cursorOffset = 0;
+  const w = await realmBoardWorld({ cursorNow: () => Date.now() + cursorOffset });
   try {
     const reader = await w.person();
     const viewer = { bearer: reader.bearer };
@@ -312,17 +314,20 @@ test('a reader finds a late nested reply in the fifth discussion selected by sec
     // A model reference in the reply cannot qualify its opening. A matching model alone cannot qualify Help.
     await reply((await publish('Other model', bugs.id, other)).id, request.phrase, { subjectIds: [model] });
     await reply((await publish('Setup', help.id)).id, request.phrase);
-    const first = await publish('Cache recovery');
+    // A 512-unit title preview cuts through the emoji before the searchable suffix.
+    const first = await publish('x'.repeat(511) + '🦊 Cache recovery');
     await reply(first.id, 'Try 42AXfix 甲 instead. >!42%_fix 甲!< Or 42%_fix >!never join!< 甲.');
     for (let index = 2; index <= 4; index++) await publish('Failure ' + index);
     const fifth = await publish('Resume after a crash');
-    const parent = await reply(fifth.id, 'Has anyone recovered a partial run?');
-    for (let index = 1; index <= 23; index++) await reply(fifth.id, 'Attempt ' + index);
+    const parent = await reply(fifth.id, 'Which attempt recovered a partial run?');
+    const attempts: string[] = [parent.id];
+    for (let index = 1; index <= 23; index++) attempts.push((await reply(fifth.id, 'Attempt ' + index)).id);
     const child = await reply(fifth.id, 'Still investigating.', { parentId: parent.id });
+    attempts.push(child.id);
     const { post } = await w.checked(
       'POST',
       '/v1/posts/' + child.id + '/revisions',
-      { body: fromMarkdown('Apply 42%_Fix 甲 before restarting. >!concealed detail!<') },
+      { body: fromMarkdown('Apply 42%_Fix 甲 before the next attempt. >!concealed detail!<') },
       200,
       { headers: { 'if-match': JSON.stringify(child.revisionId) } },
     );
@@ -349,9 +354,9 @@ test('a reader finds a late nested reply in the fifth discussion selected by sec
     expect((await w.checked('POST', search, next, 400, viewer)).code).toBe('invalid_cursor');
     // A short deadline can stop a page before the maximum number of posts. Even a
     // sparse step must advance across the 31 raw posts in these five discussions.
-    async function collect(cursor: string, read: (position: string) => Promise<SelectionSearchPage>) {
+    async function collect(cursor: string, read: (position: string) => Promise<SelectionSearchPage>, rawPosts = 31) {
       const matches: SelectionSearchPage['matches'] = [];
-      for (let step = 0; step < 31; step++) {
+      for (let step = 0; step < rawPosts; step++) {
         const result = await read(cursor);
         expect(result.coverage).toBe('current');
         matches.push(...result.matches);
@@ -392,7 +397,11 @@ test('a reader finds a late nested reply in the fifth discussion selected by sec
     const signed = await w.checked('POST', search, request, 200, viewer);
     expect(signed.nextCursor).toBeString();
     const resume = { ...request, cursor: signed.nextCursor };
-    for (const change of [{ phrase: 'another phrase' }, { selection: { ...selection, subjectId: other } }])
+    for (const change of [
+      { phrase: 'another phrase' },
+      { selection: { ...selection, subjectId: other } },
+      { selection: { ...selection, sort: 'newest' } },
+    ])
       expect((await w.checked('POST', search, { ...resume, ...change }, 400, viewer)).code).toBe('invalid_cursor');
     const read = async (cursor: string) =>
       (await w.checked('POST', search, { ...request, cursor }, 200, viewer)) as SelectionSearchPage;
@@ -412,6 +421,53 @@ test('a reader finds a late nested reply in the fifth discussion selected by sec
     expect(suggestions.matches).toMatchObject([
       { kind: 'opening', threadId: first.id, postId: first.firstPost.id, revisionId: first.firstPost.revisionId },
     ]);
+    expect(suggestions.matches[0].title).toBe('x'.repeat(511) + '🦊');
+    expect(suggestions.matches[0].excerpt).toContain('Cache recovery');
+    const byTitle = await w.checked('GET', realm + '/discussionClassifications?query=cache%20recovery', undefined, 200);
+    expect(byTitle.discussions.map((row: { id: string }) => row.id)).toEqual([first.id]);
+
+    // Twelve newer openings contain the phrase but have no replies. The selected
+    // discussion lies behind a signed publication boundary even in an active visit.
+    for (let index = 1; index <= 12; index++) await publish('Follow-up attempt ' + index);
+    const route = routeOf(fifth.id)!;
+    await replayDiscussionEvents(w.db.pool, route);
+    const managed = realm + '/discussionSearch';
+    const query = {
+      selection: { ...selection, sort: 'active', replyStatus: 'unaccepted' },
+      phrase: 'attempt',
+      includeOpenings: true,
+    };
+    const prefix = await w.checked('POST', managed, query, 200);
+    expect(prefix.matches).toEqual([]);
+    expect(prefix.nextCursor).toBeString();
+    // Newest and active share a traversal but never a search position.
+    const changed = { ...query, selection: { ...query.selection, sort: 'newest' }, cursor: prefix.nextCursor };
+    expect((await w.checked('POST', managed, changed, 400)).code).toBe('invalid_cursor');
+    await w.checked('POST', '/v1/threads/' + fifth.id + '/posts', {
+      body: fromMarkdown('Private attempt.'),
+      licence: 'MIT',
+      visibility: 'draft',
+    });
+    await replayDiscussionEvents(w.db.pool, route);
+    const pause = 9 * 60_000;
+    let expired: string | undefined;
+    const continued = await collect(
+      prefix.nextCursor,
+      async (cursor) => {
+        const result = (await w.checked('POST', managed, { ...query, cursor }, 200)) as SelectionSearchPage;
+        // Stop twice inside the same Thread. Each new step is timely but the original
+        // directory token is older than fifteen minutes when the last replies are read.
+        if (result.matches.length && cursorOffset < 2 * pause) {
+          expect(result.nextCursor).toBeString();
+          expired ??= result.nextCursor!;
+          cursorOffset += pause;
+        }
+        return result;
+      },
+      31 + 12 + 1,
+    );
+    expect(continued.matches.map((match) => match.postId)).toEqual(attempts);
+    expect((await w.checked('POST', managed, { ...query, cursor: expired }, 400)).code).toBe('invalid_cursor');
   } finally {
     await w.close();
   }

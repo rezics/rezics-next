@@ -300,6 +300,7 @@ async function search(request: Request) {
   const [position, start = '0'] = cursor?.split('-') ?? [];
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(selection)) params.set(name, value);
+  params.set('sort', selection.sort === 'oldest' ? 'oldest' : 'newest');
   if (position) params.set('cursor', position);
   const signedIn = request.headers.has('authorization');
   const page = discussionPage(params, signedIn);

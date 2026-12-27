@@ -6,7 +6,7 @@ import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import { contentNow } from './adapters/bind.ts';
 import tail from './reply-tail.sql';
-import { MAX_DOCUMENT_BYTES, readCanonicalBody } from './document.ts';
+import { discussionTitleLabel, MAX_DOCUMENT_BYTES, readCanonicalBody } from './document.ts';
 import type { ReadContext } from './model.ts';
 import { pagePostCandidates } from './post-pages.ts';
 import {
@@ -17,6 +17,7 @@ import {
   type NativePostMetadata,
   type RetainContentRead,
 } from './reads.ts';
+import type { SearchStart } from './selection-search-start.ts';
 import type { SelectionSearchPage } from './selection-search-schema.ts';
 import body from './selection-search-body.sql';
 
@@ -72,7 +73,7 @@ async function inspect(
   if (!post || !retain || (post.visibility !== 'published' && post.visibility !== 'protected')) return;
   const opening = post.documentKind === 'opening';
   if (opening && !includeOpenings) return;
-  let excerpt = opening && thread.title ? visibleTextExcerpt(thread.title, phrase) : undefined;
+  let excerpt = opening && post.fullTitle ? visibleTextExcerpt(post.fullTitle, phrase) : undefined;
   let bytes = 0;
   const current = await retain(async (client) => {
     if (excerpt) return;
@@ -109,7 +110,7 @@ async function inspect(
     retain: exact,
     match: {
       threadId: thread.id,
-      title: thread.title,
+      title: discussionTitleLabel(thread.title),
       postId,
       revisionId: post.revisionId,
       kind: post.documentKind,
@@ -150,10 +151,10 @@ async function postWindow(
  * including withheld rows. A visible hit limit must never skip the remainder of a Thread.
  */
 export async function searchDiscussionSelection(
-  deps: ContentReadDependencies,
+  deps: ContentReadDependencies & { cursorNow(): number },
   context: ReadContext,
   input: Search,
-  read: (cursor?: string) => Promise<Window>,
+  read: (cursor?: SearchStart) => Promise<Window>,
 ): Promise<SelectionSearchPage> {
   const { actor } = context;
   const phrase = normalizeReplyText(input.phrase).toLowerCase();
@@ -177,7 +178,7 @@ export async function searchDiscussionSelection(
       includeOpenings,
     },
   };
-  const now = deps.clock();
+  const now = new Date(deps.cursorNow());
   let cursor = '';
   let expected = '';
   let index = 0;
@@ -212,7 +213,8 @@ export async function searchDiscussionSelection(
 
   const wallTime = deps.deadlineNow ?? contentNow;
   const started = wallTime();
-  const page = await read(cursor || undefined);
+  const start: SearchStart | undefined = cursor ? { token: cursor } : undefined;
+  const page = await read(start);
   // Leave time to repeat the source read and close exact hits. A sparse step must advance.
   const scanUntil = context.deadline - Math.max((context.deadline - started) / 3, wallTime() - started);
   const fingerprint = identity(page);
@@ -250,14 +252,20 @@ export async function searchDiscussionSelection(
     through = null;
   }
 
+  const within = index < page.discussions.length;
+  // A long Thread can outlive the token that began this window. Keep its exact
+  // admitted boundary current for the recheck and every within-window step.
+  if (start && (within || matches.length)) {
+    if (!start.renew) unavailable();
+    cursor = await start.renew();
+  }
   if (matches.length) {
     // A changed choice, answer, reference or reader can make an otherwise readable hit ineligible.
-    const current = await read(cursor || undefined);
+    const current = await read(cursor ? { token: cursor } : undefined);
     if (identity(current) !== fingerprint) unavailable();
     incomplete ||= current.coverage === 'incomplete';
     for (const finish of retained) if (!(await finish()).value) unavailable();
   }
-  const within = index < page.discussions.length;
   const next = within ? cursor : page.nextCursor;
   if (next && next.length > 2560) unavailable();
   const nextCursor =

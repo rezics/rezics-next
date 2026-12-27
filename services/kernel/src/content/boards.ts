@@ -42,6 +42,7 @@ import {
   type ReplyFrontier,
 } from './board-question-status.ts';
 import { selectBoardPublicReplies, type PublicReplyObservation } from './board-public-replies.ts';
+import { searchSourceInput, type SearchSourceInput } from './selection-search-start.ts';
 
 // Keep an invalid position distinct from other content input errors at the HTTP boundary.
 export class InvalidPublicationCursorError extends TypeError {
@@ -146,7 +147,7 @@ export async function listBoardOpeningThreads(
   dependencies: ContentBoardDependencies,
   boardId: string,
   context: ReadContext,
-  input: BoardOpeningPageInput = {},
+  input: SearchSourceInput<BoardOpeningPageInput> = {},
   purpose: 'openings' | 'search' = 'openings',
 ): Promise<BoardThreadPage> {
   return listBoardThreadsFromSource(dependencies, boardId, context, { ...input, limit: 20 }, purpose);
@@ -240,9 +241,10 @@ async function listBoardThreadsFromSource(
   dependencies: ContentBoardDependencies,
   boardId: string,
   context: ReadContext,
-  input: PublicationPageInput,
+  request: SearchSourceInput<PublicationPageInput>,
   purpose: 'list' | 'openings' | 'search',
 ): Promise<BoardThreadPage> {
+  const { input, start } = searchSourceInput(request);
   const openingPage = purpose !== 'list';
   const limit = input.limit ?? 20;
   const sort = input.sort ?? 'newest';
@@ -289,7 +291,11 @@ async function listBoardThreadsFromSource(
         } else {
           const decoded = decodeBoardCursor(dependencies.tokens, binding, input.cursor, partition.epoch, now);
           if (!decoded.ok) invalidCursor = true;
-          else after = { kind: 'created', ...decoded.after };
+          else {
+            after = { kind: 'created', ...decoded.after };
+            if (start)
+              start.renew = () => encodeBoardCursor(dependencies.tokens, binding, decoded.epoch, decoded.after, now);
+          }
         }
       }
       const candidates: ListedBoardCandidate[] = [];
