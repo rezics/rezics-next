@@ -173,17 +173,29 @@ Cross-page snapshot consistency remains open.
 The active mixed relay used by Home can encounter a changed creator while
 the work home is still at position `p`. Only a foreign Semantic group can
 request a [new position](../discovery-credit-replay.ts). Require a settled
-positive copy and a complete search response with its exact index, key,
-version and canonical document. Both credit cuts must be complete, with
-names on the old winner. Only `credited_names` may differ. A complete empty
-replacement can remove names. Keep all other equal-version checks strict,
-including repair, candidates and retained retiring copies.
+positive copy or an existing pending positive Book attempt at `p`. Require
+a complete search response with the exact index, key, version and canonical
+document. Both credit cuts must be complete, with names on the old winner.
+Only `credited_names` may differ. A complete empty cut can remove names in
+the [fixture without statements](../../../test/search/discovery-type-change-projection.test.ts).
+Hiding a real author can also remove a [disclosed relation](../../semantic/search-relations.ts)
+and change `statements` and `facts`. Refuse that wider change. Keep repair,
+candidate and retained retiring writers strict.
+
+On the first pass [inspect an equal pending Book](../discovery-copy-intent.ts)
+before rotating its attempt. An identical winner, a proved older copy or
+a complete empty result permits ordinary strict dispatch with a new attempt.
+A delayed request can still win. A different winner on that dispatch leaves
+the origin pending for a later inspection. Never settle an ambiguous attempt
+from a changed body, absence or conflict alone.
 
 Finish the group's ordinary effects under physical custody and release
 the client. A [conditional command](../discovery-credit-position.sql)
 reacquires the home and generation keys and checks the active allocation,
-settled copy, work epoch and position. Advancing to `p + 1` consumes that
-opportunity once. Its empty Search maintenance event records only the
+work epoch and position. Recheck the triggering copy and every pending
+attempt skipped for a credit difference. Each such attempt must still be
+pending with the same identity. Advancing to `p + 1` consumes the opportunity
+once, leaving those copies pending. Its empty maintenance event records only the
 advance and nominates no work. Reopen the entire group once from Source
 at or above the new position in the same epoch. Require complete fresh
 credits for positives on this immediate retry. Use ordinary intents,
@@ -193,9 +205,13 @@ changed custody or failed retry leaves it pending for independent replay.
 
 For one live walk returning `D` hits allow `floor(D / 500) + 1` pages,
 plus any shared absence probe. For `D_h` unique foreign keys per home,
-budget `sum(ceil(D_h / 256))` groups. Each can add a single command
-attempt and one full fresh projection of at most 256 keys, including credit
-expansion, listing, sort preparation, copy intents, bulk and visibility recovery.
+budget `sum(ceil(D_h / 256))` groups. For `U` equal pending positive Books
+in one group, add at most `U` keyed winner reads and up to `U` additional
+intent statements for ordinary dispatch. The first inspection uses the
+existing intent statement. A group can add one command attempt checking
+at most `min(256, U + 1)` copies and one full fresh projection of at most
+256 keys, including credit expansion, listing, sort preparation, copy
+intents, bulk and visibility recovery.
 Each pass that reaches the additional physical checks adds one allocation
 read and two engine requests for the writer and serving alias.
 Under stable conditions the first advance covers subsequent groups on

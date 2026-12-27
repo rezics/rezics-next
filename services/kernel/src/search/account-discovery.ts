@@ -31,7 +31,7 @@ import { createBookIndexSourceAdmission, readCreditIndexSnapshot } from './credi
 import {
   advanceCreditPosition,
   completeDiscoveryCredits,
-  creditOnlyDifference,
+  requiresCreditAdvance,
   type CreditConflict,
 } from './discovery-credit-replay.ts';
 import { noEffect, runCommand } from '../command/command.ts';
@@ -1038,7 +1038,7 @@ export function createDiscoveryProjection(options: {
     // Both owner families use the same native ICU normalizer and normalized512/missing-last rule.
     return { actions: await prepareBoundedSortKeys(search, index, actions), epoch: undefined };
   }
-  type CreditReplay = { epoch: number; retry: boolean; conflict?: CreditConflict };
+  type CreditReplay = { epoch: number | undefined; retry: boolean; conflict?: CreditConflict };
   async function applyActions<Action extends AnyDiscoveryIndexAction, Key extends DiscoveryDocumentKey>(
     actions: readonly Action[],
     repair: boolean,
@@ -1078,6 +1078,7 @@ export function createDiscoveryProjection(options: {
     };
     const prepare = async (client: PoolClient, index: string, oneServingCopy: boolean, active = false) => {
       if (credit?.retry && !active) throw new DiscoveryPhysicalTargetChangedError();
+      const firstCreditPass = active && !repair && !credit?.retry ? credit : undefined;
       const pending: Pending[] = [];
       const withdrawals = new Map<Action, DiscoveryDocumentKey>();
       if (repair && ordinaryHome !== undefined) {
@@ -1125,7 +1126,7 @@ export function createDiscoveryProjection(options: {
         const revision =
           action.op === 'index' && action.document.owner === 'accounts' ? BigInt(action.document.revision) : 0n;
         live();
-        const copy = await retainDiscoveryCopyIntent(client, key, target, {
+        const intent = {
           position: action.version,
           revision,
           deleted: action.op === 'delete',
@@ -1138,8 +1139,49 @@ export function createDiscoveryProjection(options: {
               bookRankFilter: preparedRank.get(action) ?? discoveryBookRankFilter(action.document),
               ...(births?.has(key.id) && { bookBirth: true as const }),
             }),
-        });
+        };
+        // An UPDATE would rotate or clear the prior attempt before we can inspect its visible effect.
+        const inspect = firstCreditPass && key.kind === 'schema:Book' && action.op === 'index';
+        let copy = await retainDiscoveryCopyIntent(
+          client,
+          key,
+          target,
+          inspect ? { ...intent, creditReplay: 'inspect' } : intent,
+        );
         if (!copy) throw new SearchUnavailableError('Discovery copy intent is unavailable');
+        if (
+          firstCreditPass &&
+          !copy.retained &&
+          !copy.deleted &&
+          BigInt(copy.position) === action.version &&
+          key.owner === 'semantic' &&
+          action.op === 'index' &&
+          action.document.owner === 'semantic'
+        ) {
+          const { epoch } = firstCreditPass;
+          const attempt = copy.settled ? null : copy.bookWriteAttempt;
+          if (!copy.settled && (!inspect || !attempt || !epoch))
+            throw new SearchUnavailableError('Discovery pending Book intent is unavailable');
+          const body = await readDiscoveryWinner(transport, index, action);
+          if (requiresCreditAdvance(registry, index, body, action.document, !copy.settled)) {
+            if (!epoch) throw new SearchUnavailableError('Discovery credit home epoch is unavailable');
+            // Recheck the first conflict (settled or pending) and every other skipped pending attempt.
+            const conflict: CreditConflict = (firstCreditPass.conflict ??= {
+              copies: [],
+              position: action.version,
+              epoch,
+            });
+            if (attempt || !conflict.copies.length) conflict.copies.push({ key, attempt });
+            continue;
+          }
+          if (!attempt) continue;
+          // No advance. The ordinary writer must dispatch and prove its own newly retained attempt.
+          copy = await retainDiscoveryCopyIntent(client, key, target, {
+            ...intent,
+            creditReplay: { retry: attempt },
+          });
+          if (!copy?.retained) throw new SearchUnavailableError('Discovery pending Book attempt changed');
+        }
         if (copy.retained) {
           if (key.kind === 'schema:Book' && action.op === 'index' && !copy.bookWriteAttempt)
             throw new SearchUnavailableError('Discovery Book write attempt is unavailable');
@@ -1163,32 +1205,7 @@ export function createDiscoveryProjection(options: {
           if (copy.settled && !repair) {
             // Raw replay revisits unchanged keys. An exact visible winner makes that replay idempotent.
             if (birthOnly && oneServingCopy) await verifyDiscoveryBookBirthVisibility(transport, index, [action]);
-            else if (
-              active &&
-              credit &&
-              !credit.retry &&
-              key.owner === 'semantic' &&
-              action.op === 'index' &&
-              action.document.owner === 'semantic'
-            ) {
-              const body = await readDiscoveryWinner(transport, index, action);
-              const hit = discoveryWinnerHit(index, action, body);
-              if (
-                !hit ||
-                (typeof hit._version !== 'string' && !Number.isSafeInteger(hit._version)) ||
-                !record(body) ||
-                !record(body._shards) ||
-                body._shards.total === 0
-              )
-                throw new SearchUnavailableError('Discovery credit winner is unavailable');
-              if (!isDeepStrictEqual(hit._source, action.document)) {
-                if (!creditOnlyDifference(registry, hit._source, action.document))
-                  throw new Error('Native discovery repair winner changed or is not visible');
-                // Finish all other intents at this position before dropping custody. One home
-                // advance covers every proved difference in the chunk, never an unverified one.
-                credit.conflict ??= { key, position, epoch: credit.epoch };
-              }
-            } else await readDiscoveryRepairWinner(transport, index, action);
+            else await readDiscoveryRepairWinner(transport, index, action);
             if (bookDelete) withdrawals.set(action, key);
             continue;
           }
@@ -1446,8 +1463,11 @@ export function createDiscoveryProjection(options: {
           )
             throw new SearchUnavailableError('Discovery credit retry lost its home or credit observation');
           const credit: CreditReplay | undefined =
-            foreignCredits && owner === 'semantic' && epoch !== undefined && Number.isSafeInteger(epoch) && epoch > 0
-              ? { epoch, retry: retryEpoch !== undefined }
+            foreignCredits && owner === 'semantic'
+              ? {
+                  epoch: epoch !== undefined && Number.isSafeInteger(epoch) && epoch > 0 ? epoch : undefined,
+                  retry: retryEpoch !== undefined,
+                }
               : undefined;
           if (!actions.length) admission?.skip();
           if (

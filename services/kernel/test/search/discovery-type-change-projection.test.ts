@@ -21,6 +21,7 @@ import {
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import { DISCOVERY_CREDIT_POSITION_ADVANCED } from '../../src/search/query-events.ts';
 import type { IndexedSubject, SubjectSnapshot } from '../../src/search/source.ts';
+import { DiscoveryVersionCollision } from '../../src/search/write-actions.ts';
 import { createDiscoveryRepairWriter } from '../../src/search/writer-guard.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -328,6 +329,10 @@ test('active creator replay advances an idle Book home once and reopens the enti
   let competingCommand = false;
   let incomplete = false;
   let lost = false;
+  let delivery: 'hold' | 'release' | undefined;
+  let delayed = '';
+  let beforeAdvance: (() => Promise<void>) | undefined;
+  let observeSource: ((position: bigint) => Promise<void>) | undefined;
   let adverse: 'title' | 'missing' | 'credit' | 'timeout' | 'version' | undefined;
   async function point() {
     const { rows } = await admin.query<{ epoch: number; position: string }>(
@@ -366,6 +371,7 @@ test('active creator replay advances an idle Book home once and reopens the enti
         async readForIndex(partition, group): Promise<SubjectSnapshot> {
           expect(partition).toBe(home);
           const snapshot = await point();
+          await observeSource?.(snapshot.position);
           if (wrongEpoch) snapshot.epoch++;
           if (competingCommand) await tick();
           reads.push({ position: snapshot.position, group: [...group] });
@@ -409,6 +415,10 @@ test('active creator replay advances an idle Book home once and reopens the enti
     async request<T>(...args: Parameters<OpenSearch['request']>) {
       const request = args[2] as { size?: number; version?: boolean } | undefined;
       if (args[1].endsWith('/_search') && request?.size === 500) walks++;
+      if (beforeAdvance && args[1] === `/${discoveryAlias(prefix)}`) {
+        await beforeAdvance();
+        beforeAdvance = undefined;
+      }
       if (!adverse || !request?.version) return native.request<T>(...args);
       const reply = await native.request<{
         timed_out: boolean;
@@ -424,6 +434,14 @@ test('active creator replay advances an idle Book home once and reopens the enti
     },
     async bulkRaw<T>(body: string, options?: Parameters<NonNullable<OpenSearch['bulkRaw']>>[1]) {
       bulks.push(body);
+      if (delivery === 'hold') {
+        delayed = body;
+        throw new Error('Book request delayed');
+      }
+      if (delivery === 'release') {
+        delivery = undefined;
+        await native.bulkRaw!(delayed, options);
+      }
       const result = await native.bulkRaw!<T>(body, options);
       if (lost) throw new Error('lost advanced Book response');
       return result;
@@ -468,6 +486,14 @@ test('active creator replay advances an idle Book home once and reopens the enti
     );
     return rows[0]?.position;
   }
+  async function attempts() {
+    const { rows } = await admin.query<{ position: string; settled: boolean; attempt: string }>(
+      `SELECT position::text,settled,book_write_attempt::text AS attempt FROM search.discovery_copy
+       WHERE prefix=$1 AND kind='schema:Book' ORDER BY source_id`,
+      [prefix],
+    );
+    return rows;
+  }
   const tick = () =>
     runCommand(pool, { maintenance: true, partition: home }, async () => ({
       value: null,
@@ -489,7 +515,7 @@ test('active creator replay advances an idle Book home once and reopens the enti
       await expect(relay.run(origin)).rejects.toThrow();
     adverse = undefined;
     incomplete = true;
-    await expect(relay.run(origin)).rejects.toThrow('winner changed');
+    await expect(relay.run(origin)).rejects.toThrow('credit observation is incomplete');
     incomplete = false;
     expect((await point()).position).toBe(p);
     expect(await checkpoint()).not.toBe(String(first));
@@ -552,9 +578,103 @@ test('active creator replay advances an idle Book home once and reopens the enti
     expect(await relay.run(origin)).toMatchObject({ position: third });
     expect((await point()).position).toBe(q + 2n);
 
+    // The engine committed the old alias. A second edit arrives while every Book is still pending.
+    await changeCreator('Ambiguous');
+    lost = true;
+    await expect(relay.run(origin)).rejects.toThrow('lost advanced Book response');
+    lost = false;
+    const oldBody = bulks.at(-1)!;
+    const ambiguous = q + 3n;
+    const prior = await attempts();
+    expect(prior).toEqual(
+      ids.map(() => ({ position: String(ambiguous), settled: false, attempt: expect.any(String) })),
+    );
+    const next = await changeCreator('After loss');
+    bulks.length = 0;
+    for (adverse of ['title', 'credit', 'timeout', 'version'] as const)
+      await expect(relay.run(origin)).rejects.toThrow();
+    adverse = undefined;
+    expect(await attempts()).toEqual(prior);
+    expect((await point()).position).toBe(ambiguous);
+
+    // Simulate replacement of the last observed attempt before the conditional command.
+    beforeAdvance = async () => {
+      await admin.query(
+        'UPDATE search.discovery_copy SET book_write_attempt=gen_random_uuid() WHERE prefix=$1 AND source_id=$2',
+        [prefix, ids.at(-1)],
+      );
+    };
+    await expect(relay.run(origin)).rejects.toThrow('credit position changed');
+    const current = await attempts();
+    expect(current.slice(0, 2)).toEqual(prior.slice(0, 2));
+    expect(current[2]!.attempt).not.toBe(prior[2]!.attempt);
+    expect((await point()).position).toBe(ambiguous);
+    expect(await checkpoint()).toBe(String(third));
+    expect(bulks).toHaveLength(0);
+
+    reads.length = 0;
+    walks = 0;
+    const higher = ambiguous + 1n;
+    observeSource = async (position) => {
+      if (position === higher) expect(await attempts()).toEqual(current);
+    };
+    expect(await relay.run(origin)).toMatchObject({ position: next });
+    observeSource = undefined;
+    expect(walks).toBe(1);
+    expect(reads).toEqual([
+      { position: ambiguous, group: ids },
+      { position: higher, group: ids },
+    ]);
+    expect(bulks).toHaveLength(1);
+    expect(await attempts()).toEqual(
+      ids.map(() => ({ position: String(higher), settled: true, attempt: expect.any(String) })),
+    );
+    const late = await native.bulkRaw!<{ items: { index: { status: number } }[] }>(oldBody, {
+      query: { refresh: 'wait_for', require_alias: true },
+    });
+    expect(late.items.map(({ index }) => index.status)).toEqual(ids.map(() => 409));
+    const winners = await native.request<{ hits: { hits: unknown[] } }>('POST', `/${index}/_search`, {
+      version: true,
+      sort: [{ identity: 'asc' }],
+    });
+    expect(winners.body.hits.hits).toMatchObject(
+      ids.map((id) => ({
+        _version: Number(higher),
+        _source: { id, source_position: String(higher), credited_names: [{ nameRevision: 'After loss' }] },
+      })),
+    );
+
+    // No effect yet. The older visible copy permits strict re-dispatch. The delayed request
+    // wins the race, so this turn must stop at the collision without advancing or settling.
+    await changeCreator('In flight');
+    delivery = 'hold';
+    await expect(relay.run(origin)).rejects.toThrow('Book request delayed');
+    const latest = await changeCreator('After delay');
+    delivery = 'release';
+    await expect(relay.run(origin)).rejects.toThrow(DiscoveryVersionCollision);
+    expect((await point()).position).toBe(higher + 1n);
+    expect(await checkpoint()).toBe(String(next));
+    expect((await attempts()).every((row) => !row.settled)).toBe(true);
+    expect(await relay.run(origin)).toMatchObject({ position: latest });
+    expect((await point()).position).toBe(higher + 2n);
+
+    // Complete absence during keyed inspection cannot by itself settle or spend another position.
+    const unsent = await changeCreator('Unsent');
+    delivery = 'hold';
+    await expect(relay.run(origin)).rejects.toThrow('Book request delayed');
+    delivery = undefined;
+    adverse = 'missing';
+    bulks.length = 0;
+    expect(await relay.run(origin)).toMatchObject({ position: unsent });
+    adverse = undefined;
+    expect(bulks).toEqual([delayed]);
+    expect((await point()).position).toBe(higher + 3n);
+    expect((await attempts()).every((row) => row.settled)).toBe(true);
+
+    // This Source has no statements. A real author facet can also change facts on withdrawal.
     const hide = await changeCreator(null);
     expect(await relay.run(origin)).toMatchObject({ position: hide });
-    expect((await point()).position).toBe(q + 3n);
+    expect((await point()).position).toBe(higher + 4n);
     expect((await projection.creditDependents({ creators: [creator] })).length).toBe(0);
   } finally {
     await native.request('DELETE', `/${index}`).catch(() => undefined);
