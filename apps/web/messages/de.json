@@ -8722,6 +8722,7 @@
   "library_film_new": "Neue Sichtung",
   "library_film_planned": "Geplante Filme",
   "library_film_previous_versions": "Fassung aus diesen Sichtungen verwenden",
+  "library_film_publish": "Filmprotokoll öffentlich teilen",
   "library_film_reaction": "Privaten Eindruck bearbeiten",
   "library_film_scope": "Prüfe die Fassung vor dem Start. Die Verknüpfung ist fest und ungeprüft. Schließe die Sichtung separat ab und ergänze privat ein Datum oder einen Eindruck. Frühere Sichtungen und der Regalstatus bleiben erhalten.",
   "library_film_start": "Sichtung starten",

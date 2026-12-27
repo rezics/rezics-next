@@ -2162,6 +2162,21 @@ function SessionRow({
   const title = session.subject
     ? displayLibraryTitle(session.subject.label, getLocale())
     : { text: m.library_subject_unavailable(), lang: undefined };
+  const viewing =
+    sourcePage.subjectId === session.subjectId &&
+    session.subject?.type === 'schema:Movie' &&
+    session.subject.id === session.subjectId;
+  const cut =
+    viewing && session.versionSubject && session.versionSubject.id === session.versionSubjectId
+      ? displayLibraryTitle(session.versionSubject.label, getLocale())
+      : undefined;
+  const record = viewing
+    ? (cut ?? {
+        text: session.versionSubjectId ? m.library_diary_film_unavailable() : m.library_diary_film_none(),
+        lang: undefined,
+      })
+    : title;
+  const started = fullDateTime(session.startedAt, getLocale());
   const meaning =
     session.meaning === 'unknown'
       ? m.library_progress_discovery_meaning_unknown()
@@ -2182,19 +2197,32 @@ function SessionRow({
     <ContentItem
       data-progress-session-id={session.id}
       tabIndex={returnFocus ? -1 : undefined}
-      title={title.text}
-      {...(title.lang ? { titleLang: title.lang } : {})}
+      title={record.text}
+      {...(viewing && {
+        primaryLinkLabel: [record.text, title.text, m.library_diary_recorded_start(), started].join(' · '),
+      })}
+      {...(record.lang ? { titleLang: record.lang } : {})}
       headingLevel={3}
       className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       {...(readable && session.allowedActions?.open.allowed !== false
         ? { href: `/${getLocale()}/library/progress/${encodeURIComponent(session.id)}` }
         : {})}
       visual={
-        <div className="w-[72px] shrink-0 sm:w-24">
-          <SubjectCover subject={session.subject} ratio={ratio} size="fill" />
-        </div>
+        viewing ? null : (
+          <div className="w-[72px] shrink-0 sm:w-24">
+            <SubjectCover subject={session.subject} ratio={ratio} size="fill" />
+          </div>
+        )
       }
-      metadata={sessionIdentityMetadata(session)}
+      metadata={
+        viewing ? (
+          <span>
+            {m.library_diary_recorded_start()} · <time dateTime={session.startedAt}>{started}</time>
+          </span>
+        ) : (
+          sessionIdentityMetadata(session)
+        )
+      }
       state={<span className="text-sm font-medium">{stateLabel(session.state)}</span>}
       preview={
         <div className="space-y-2">
