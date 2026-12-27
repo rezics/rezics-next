@@ -1,23 +1,22 @@
 import * as v from 'valibot';
-import { hostedId } from '../../books/reader/native-api';
+import { comparisonKey } from './comparison-key';
 import { passageId } from './study-deck';
 
 export const noteLimit = 128;
 export const observationLimit = 240;
-const key = v.strictObject({ catalogueId: hostedId, publicationRevisionId: hostedId, id: hostedId });
 const note = v.strictObject({
   pair: v.pipe(
-    v.strictTuple([key, key]),
+    v.strictTuple([comparisonKey, comparisonKey]),
     v.check(([a, b]) => passageId(a) !== passageId(b)),
   ),
-  text: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(observationLimit)),
+  text: v.pipe(v.string(), v.trim(), v.maxLength(observationLimit)),
   version: v.pipe(v.string(), v.uuid()),
 });
 export type ComparisonNote = v.InferOutput<typeof note>;
 
 // Order matters when the reader writes about A or B.
 export function pairId([a, b]: ComparisonNote['pair']) {
-  return passageId(a) + '/' + passageId(b);
+  return JSON.stringify([passageId(a), a.blockId, passageId(b), b.blockId]);
 }
 
 const notes = v.pipe(

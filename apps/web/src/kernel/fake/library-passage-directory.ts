@@ -53,7 +53,7 @@ const groups = books.map((book, i) => {
           'Après le départ du dernier bateau, Mara compta les fenêtres.',
           'La marée montait déjà sur les marches de la gare.',
           'Sous la dernière marche, elle trouva la clé de laiton, encore chaude.',
-          'Une petite étiquette en papier pendait à l’anneau.',
+          'Une étiquette pendait à l’anneau. Mara essaya la clé sur la porte bleue. Derrière, des gens aux chaussures trempées attendaient en silence.',
         ]
       : i === 5
         ? lines

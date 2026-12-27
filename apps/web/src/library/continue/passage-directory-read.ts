@@ -2,7 +2,8 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
-import { studyPassage } from './study-passage';
+import { comparisonKey, passageKey as target } from './comparison-key';
+import { studyPassage, type PassageSteps } from './study-passage';
 import { passageAccess, resolvePassage } from '../../books/reader/passage-resolution';
 import { createHostedCatalogueApi, hostedId } from '../../books/reader/native-api';
 import { passageBookmarkName, type PassageBookmarkAddress } from '../../books/reader/passage-bookmarks';
@@ -35,14 +36,14 @@ const page = v.strictObject({
   ),
   nextCursor: v.nullable(cursor),
 });
-const target = v.strictObject({ ...release, id: hostedId });
 const requestSchema = v.strictObject({
   expectedReader: hostedId,
   expectedCredential: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
   locale: v.picklist(locales),
   action: v.variant('kind', [
     v.strictObject({ kind: v.literal('list'), cursor: v.exactOptional(cursor) }),
-    v.strictObject({ kind: v.picklist(['inspect', 'open', 'study']), target }),
+    v.strictObject({ kind: v.picklist(['inspect', 'study']), target }),
+    v.strictObject({ kind: v.picklist(['open', 'compare']), target: comparisonKey }),
   ]),
 });
 export type PassageKey = v.InferOutput<typeof target>;
@@ -51,7 +52,7 @@ export type PassageRead = v.InferOutput<typeof requestSchema>;
 export type PassageResult =
   | { state: 'listed'; page: PassagePage }
   | { state: 'inspected'; title: string; book?: string; language?: string }
-  | { state: 'answer'; excerpt: string; title: string; book?: string; language?: string }
+  | { state: 'answer'; excerpt: string; steps?: PassageSteps; title: string; book?: string; language?: string }
   | { state: 'open'; address: PassageBookmarkAddress }
   | { state: 'denied' | 'stale' | 'missing' | 'withheld' | 'unavailable' };
 
@@ -89,7 +90,7 @@ export const readPassageDirectory = createServerFn({ method: 'POST' })
       const admitted = await resolvePassage(action.target, id, access, current);
       if (admitted.state !== 'ready') return { state: admitted.state };
       const { row, publication: book, address } = admitted;
-      if (action.kind === 'open') return { state: 'open', address };
+      if (action.kind === 'open' && !action.target.blockId) return { state: 'open', address };
       const api = createHostedCatalogueApi(client, authorization, signal);
       const publication = { kind: 'publication', revisionId: publicationRevisionId } as const;
       // The title describes today's opening, even when this chapter is from an earlier publication.
@@ -111,9 +112,19 @@ export const readPassageDirectory = createServerFn({ method: 'POST' })
         ...(row.selectedLanguage && { language: row.selectedLanguage }),
       };
       if (action.kind === 'inspect') return { state: 'inspected', ...source };
-      const excerpt = await studyPassage(api, admitted);
+      const preview = await studyPassage(
+        api,
+        admitted,
+        action.kind === 'compare' || action.kind === 'open' ? action.target : undefined,
+      );
       if (!current()) return { state: 'denied' };
-      return excerpt ? { state: 'answer', excerpt, ...source } : { state: 'withheld' };
+      if (!preview) return { state: 'withheld' };
+      if (action.kind === 'open') {
+        const blockId = action.target.blockId;
+        if (!blockId) return { state: 'withheld' };
+        return { state: 'open', address: { ...address, documentPosition: { blockId, offset: 0 } } };
+      }
+      return { state: 'answer', ...preview, ...source };
     } catch {
       return { state: 'unavailable' };
     }

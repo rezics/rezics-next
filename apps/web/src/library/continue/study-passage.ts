@@ -7,24 +7,39 @@ import type { resolvePassage } from '../../books/reader/passage-resolution';
 type Admitted = Extract<Awaited<ReturnType<typeof resolvePassage>>, { state: 'ready' }>;
 
 // Do not turn a concealed ancestor, alternate story branch or media fallback into a study answer.
-function visibleBlock(node: DocumentNode, id: string): string | undefined {
-  if (node.attrs?.conceal || node.marks?.some((mark) => mark.type === 'spoiler')) return;
-  if (node.attrs?.id === id) {
-    if (!['paragraph', 'heading', 'codeBlock'].includes(node.type)) return;
+function* visibleBlocks(node: DocumentNode): Generator<{ id: string; text: string }> {
+  if (node.attrs?.conceal || node.marks?.some((mark) => mark.type === 'spoiler') || node.type === 'extensionBlock')
+    return;
+  if (['paragraph', 'heading', 'codeBlock'].includes(node.type)) {
+    const id = node.attrs?.id;
+    if (typeof id !== 'string' || !id || id.length > 128) return;
     const text = blockParagraphsWithoutSpoilers(node).join('\n').trim();
-    if (text.length <= 1200) return text;
-    const excerpt = Array.from(text.slice(0, 2401)).slice(0, 1200).join('');
-    return excerpt.length < text.length ? excerpt + '…' : excerpt;
+    if (text) yield { id, text };
+    return;
   }
-  if (node.type === 'extensionBlock') return;
-  for (const child of node.content ?? []) {
-    const found = visibleBlock(child, id);
-    if (found) return found;
-  }
+  for (const child of node.content ?? []) yield* visibleBlocks(child);
 }
 
+function shorten(text: string) {
+  if (text.length <= 1200) return text;
+  const excerpt = Array.from(text.slice(0, 2401)).slice(0, 1200).join('');
+  return excerpt.length < text.length ? excerpt + '…' : excerpt;
+}
+
+export type PassageSteps = {
+  previous: string | null;
+  next: string | null;
+  index: number;
+  total: number;
+  bookmark: string;
+};
+
 /** Only an explicit preview or reveal reads one exact chapter. Keep the bytes on the server. */
-export async function studyPassage(api: HostedCatalogueApi, { address, publication, row }: Admitted) {
+export async function studyPassage(
+  api: HostedCatalogueApi,
+  { address, publication, row }: Admitted,
+  comparison?: { blockId?: string },
+) {
   const { catalogueId, publicationRevisionId, occurrenceId, documentPosition } = address;
   const selection = bookSelectionFromNative(row, catalogueId);
   if (!selection || !api.body) return;
@@ -43,5 +58,25 @@ export async function studyPassage(api: HostedCatalogueApi, { address, publicati
   )
     return;
   const document = await decodeHostedBookDocument(exact, selection);
-  return document && visibleBlock(document.doc, documentPosition.blockId);
+  if (!document) return;
+  const bookmark = documentPosition.blockId;
+  const selected = comparison?.blockId ?? bookmark;
+  let foundBookmark = false;
+  let excerpt: string | undefined;
+  let previous: string | null = null;
+  let next: string | null = null;
+  let index = 0;
+  let total = 0;
+  for (const { id, text } of visibleBlocks(document.doc)) {
+    total++;
+    if (id === bookmark) foundBookmark = true;
+    if (id === selected) {
+      excerpt = shorten(text);
+      if (!comparison) return { excerpt };
+      index = total;
+    } else if (!index) previous = id;
+    else if (!next) next = id;
+  }
+  if (!foundBookmark || !excerpt) return;
+  return { excerpt, steps: { previous, next, index, total, bookmark } };
 }
