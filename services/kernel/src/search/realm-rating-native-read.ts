@@ -20,6 +20,8 @@ import { activeRelease, boundedActiveRelease } from './native-bindings.ts';
 import type { OpenSearch } from './opensearch.ts';
 import {
   normalizeRealmRatingHit,
+  type RealmCanonicalRequest,
+  type RealmCanonicalTail,
   type RealmRatingContext,
   type RealmRatingHit,
   type RealmRatingQuery,
@@ -271,6 +273,21 @@ function canonicalHit(
   return { ...hit, sort: [candidate.name, candidate.id], ratingPhase: 'unscored', figure: null, suppressed: true };
 }
 
+type CanonicalReader = {
+  native: RealmRankOrderSource;
+  observed: RealmRankOrderObservation;
+  query: RealmRatingQuery;
+  context: RealmRatingContext;
+  prefix: string;
+  budget: {
+    reserve(rows: number): void;
+    window(size: number): number;
+    consume(rows: number): void;
+    canProbe(homes: number): boolean;
+  };
+  disclose: (hits: RealmRatingHit[]) => Promise<RealmRatingHit[]>;
+};
+
 /**
  * Merge occupied canonical homes, retaining at most 16 rows per home plus the
  * requested raw window. Initial seeks cost P*min(16,B) rows; each refill follows
@@ -279,16 +296,8 @@ function canonicalHit(
  * O(P*(P+B)) frontier metadata work; the original deadline bounds that work too.
  * No short page proves EOF: only an empty native seek retires a home.
  */
-export async function readRealmRatingCanonical(input: {
-  native: RealmRankOrderSource;
-  observed: RealmRankOrderObservation;
-  query: RealmRatingQuery;
-  context: RealmRatingContext;
-  request: SearchFrontier & { size: number };
-  prefix: string;
-  reserve: (rows: number) => void;
-}): Promise<RealmRatingHit[]> {
-  const { native, observed, query, context, request } = input;
+async function canonicalWindow(input: CanonicalReader, request: RealmCanonicalRequest) {
+  const { native, observed, query, context } = input;
   const after = realmRatingNameAfter(request);
   const limit = Math.min(BATCH_SIZE, request.size);
   const index = subjectIndexName(input.prefix, context.searchGeneration);
@@ -301,7 +310,7 @@ export async function readRealmRatingCanonical(input: {
   };
   const frontiers: Frontier[] = [];
   const fill = async (frontier: Frontier) => {
-    input.reserve(limit);
+    input.budget.reserve(limit);
     const page = await native.readCanonicalPartition(
       query.authority!.actor,
       {
@@ -352,11 +361,41 @@ export async function readRealmRatingCanonical(input: {
       )
         selected = frontier;
     }
-    if (!selected) break;
+    if (!selected) return { hits, exhausted: true };
     hits.push(selected.hits[selected.offset++]!);
     if (hits.length < request.size && selected.offset === selected.hits.length) await fill(selected);
   }
-  return hits;
+  return { hits, exhausted: false };
+}
+
+/** Refills may hide intervening rejects. Only a consecutive raw window can authorize
+ * extra progress, and a probe must never refill past a different or denied head. */
+export async function readRealmRatingCanonical(
+  input: CanonicalReader,
+  request: RealmCanonicalRequest,
+): Promise<{ hits: RealmRatingHit[]; tail: RealmCanonicalTail }> {
+  const { budget } = input;
+  const hits: RealmRatingHit[] = [];
+  let frontier: SearchFrontier = request;
+  let contiguous = true;
+  if (request.repeatOnly) {
+    if (request.size !== 1 || !input.context.priorActive) throw notReady();
+    if (!budget.canProbe(input.observed.canonicalPopulation.homes.length)) return { hits, tail: 'blocked' };
+  }
+  while (hits.length < request.size) {
+    const raw = await canonicalWindow(input, { ...frontier, size: budget.window(request.size - hits.length) });
+    budget.consume(raw.hits.length);
+    if (request.repeatOnly && raw.hits.length && !raw.hits[0]!.suppressed) return { hits, tail: 'blocked' };
+    if (raw.hits.length) {
+      const disclosed = await input.disclose(raw.hits);
+      if (disclosed.length !== raw.hits.length) contiguous = false;
+      hits.push(...disclosed);
+      frontier = { ratingPhase: 'unscored', after: raw.hits.at(-1)!.sort };
+    }
+    if (raw.exhausted) return { hits, tail: contiguous ? 'exhausted' : 'blocked' };
+    if (request.repeatOnly) break;
+  }
+  return { hits, tail: contiguous ? 'open' : 'blocked' };
 }
 
 /**
@@ -375,6 +414,7 @@ export async function discloseRealmRatingWindow(input: {
   context: RealmRatingContext;
   observed: RealmRankOrderObservation;
   hits: RealmRatingHit[];
+  verifyRepeat?: boolean;
 }): Promise<RealmRatingHit[]> {
   const { pool, query, context, observed, hits } = input;
   if ((query.text !== undefined || query.filter !== undefined) && !input.source) throw notReady();
@@ -394,7 +434,10 @@ export async function discloseRealmRatingWindow(input: {
     });
   };
   const candidates: RealmRatingHit[] = [];
-  for (const hit of hits) if (!hit.suppressed && (await allowed(hit))) candidates.push(hit);
+  // Probe results can move a success cursor beyond the normal window. Require
+  // the same live disclosure as a scored hit before granting that extra step.
+  const suppressed = (hit: RealmRatingHit) => hit.suppressed && !input.verifyRepeat;
+  for (const hit of hits) if (!suppressed(hit) && (await allowed(hit))) candidates.push(hit);
   let accepted = new Set(candidates);
   if (input.source) {
     const nativeSource = input.source;
@@ -457,7 +500,7 @@ export async function discloseRealmRatingWindow(input: {
   }
   const result: RealmRatingHit[] = [];
   for (const hit of hits) {
-    if (hit.suppressed || (accepted.has(hit) && (await allowed(hit)))) result.push(hit);
+    if (suppressed(hit) || (accepted.has(hit) && (await allowed(hit)))) result.push(hit);
   }
   return result;
 }
