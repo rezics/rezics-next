@@ -149,7 +149,7 @@ export function HistoryParagraph({
               {state === 'checking'
                 ? m.knowledge_private_preparing({}, options)
                 : state === 'failed'
-                  ? m.knowledge_private_retry({}, options)
+                  ? m.exact_revision_retry({}, options)
                   : m.revisiondesk_apply({}, options)}
             </Button>
             <Button
