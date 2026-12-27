@@ -155,6 +155,10 @@ const initial: WatchState = {
 // One response deadline survives a Watch view controller remount under the same installed Settings owner.
 const watchWriteRetryAt = new WeakMap<object, number>();
 
+function withholdChoiceTargets(rows: readonly ManagedWatch[]) {
+  return rows.map((row) => (row.target?.scope ? { ...row, target: null } : row));
+}
+
 /** One bounded page and one original unresolved intent, scoped to the installed Settings observation. */
 export class WatchController {
   private state: WatchState = initial;
@@ -163,6 +167,9 @@ export class WatchController {
   private request: AbortController | undefined;
   private unsubscribe: (() => void) | undefined;
   private recovery: ReadRequest | undefined;
+  private choiceVersion = 0;
+  private choicesAllowed: boolean | undefined;
+  private waitingForChoices = false;
   private readonly ownerScope: object;
   constructor(
     private io: WatchManagementIO,
@@ -193,6 +200,24 @@ export class WatchController {
     else watchWriteRetryAt.delete(this.ownerScope);
     return deadline;
   }
+
+  // Removal belongs to the account. Only the display target depends on the private directory.
+  observeChoices = (admitted: boolean) => {
+    if (this.state.retired || admitted === this.choicesAllowed) return;
+    this.choicesAllowed = admitted;
+    if (!admitted) {
+      this.choiceVersion++;
+      this.waitingForChoices = false;
+      if (!this.state.rows.some((row) => row.target?.scope)) return;
+      this.update({
+        rows: withholdChoiceTargets(this.state.rows),
+        returnFocus: null,
+        returnOutcome: null,
+      });
+    } else if (this.waitingForChoices && this.state.read === 'ready' && !this.state.command) {
+      void this.refresh();
+    }
+  };
 
   snapshot = () => this.state;
   subscribe = (listener: () => void) => {
@@ -345,6 +370,8 @@ export class WatchController {
     )
       return;
     this.recovery = request;
+    const choiceVersion = this.choicesAllowed === false ? undefined : this.choiceVersion;
+    this.waitingForChoices = false;
     const generation = ++this.generation;
     this.request = new AbortController();
     const finished = !this.state.command && (this.state.batch || this.state.write.startsWith('removed'));
@@ -383,11 +410,16 @@ export class WatchController {
         this.validPage(result.page, request.kind) &&
         (next === null || (next !== request.cursor && !request.previousAfter.some((item) => item.cursor === next)))
       ) {
+        const withheld =
+          (!this.choicesAllowed || this.choiceVersion !== choiceVersion) &&
+          result.page.watches.some((row) => row.target?.scope);
+        this.waitingForChoices = withheld && this.choicesAllowed === undefined;
+        const rows = withheld ? withholdChoiceTargets(result.page.watches) : result.page.watches;
         let returnOutcome: WatchReturnOutcome | null = null;
         let returnFocus: (WatchReturnReceipt & { outcome: WatchReturnOutcome }) | null = null;
         if (request.returnReceipt) {
           const { identity } = request.returnReceipt;
-          const row = result.page.watches.find(
+          const row = rows.find(
             (candidate) => candidate.subscriptionId === identity.subscriptionId && candidate.kind === identity.kind,
           );
           returnOutcome = !row
@@ -402,7 +434,7 @@ export class WatchController {
         this.recovery = undefined;
         this.update({
           read: 'ready',
-          rows: result.page.watches,
+          rows,
           next: result.page.next,
           previous: request.previousAfter,
           // A returned locator can lack the start of the trail. Never infer an absolute page from its length alone.

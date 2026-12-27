@@ -1,3 +1,4 @@
+import { readDiscussionForm } from './helpers/discussion-form';
 import { deferReviewRatings } from './helpers/review-rating-reader';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
@@ -8,6 +9,7 @@ import * as start from '../.storybook/react-start';
 import type { startThread } from '../src/threads/actions';
 
 // Composed route regressions use the real fields, composer, session cache and deferred server seams.
+mock.module('../src/threads/discussion-form-transport', () => ({ readDiscussionForm }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));

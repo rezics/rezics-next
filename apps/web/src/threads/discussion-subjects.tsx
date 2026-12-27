@@ -4,43 +4,26 @@ import { useId, useState } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { searchContentSubjects } from './content-subject-search';
+import { discussionSubjectLimit } from './publication-scope';
 import { useThreadCreationVisit } from './thread-creation-lifetime';
 
-export function DiscussionSubjects({
-  ...props
-}: {
+type Selection = {
+  inputId: string;
   value: readonly EntityPickerSubject[];
   onValueChange: (items: EntityPickerSubject[]) => void;
-  searchScope: string;
   disabled?: boolean;
   requiredSubjectId?: string;
-}) {
-  return (
-    <DiscussionSubjectsVisit
-      key={props.searchScope}
-      value={props.value}
-      onValueChange={props.onValueChange}
-      {...(props.disabled === undefined ? {} : { disabled: props.disabled })}
-      {...(props.requiredSubjectId ? { requiredSubjectId: props.requiredSubjectId } : {})}
-    />
-  );
+};
+
+export function DiscussionSubjects({ searchScope, ...props }: Selection & { searchScope: string }) {
+  return <DiscussionSubjectsVisit key={searchScope} {...props} />;
 }
 
-function DiscussionSubjectsVisit({
-  value,
-  onValueChange,
-  disabled = false,
-  requiredSubjectId,
-}: {
-  value: readonly EntityPickerSubject[];
-  onValueChange: (items: EntityPickerSubject[]) => void;
-  disabled?: boolean;
-  requiredSubjectId?: string;
-}) {
+function DiscussionSubjectsVisit({ inputId, value, onValueChange, disabled = false, requiredSubjectId }: Selection) {
   const countId = useId();
   const [overLimit, setOverLimit] = useState(false);
   const visit = useThreadCreationVisit();
-  const limit = requiredSubjectId ? 127 : 128;
+  const limit = discussionSubjectLimit - (requiredSubjectId ? 1 : 0);
 
   function choose(items: EntityPickerSubject[]) {
     if (disabled || !visit.isEditable()) return;
@@ -54,11 +37,12 @@ function DiscussionSubjectsVisit({
 
   return (
     <section className="min-w-0 space-y-3" aria-label={m.thread_discussion_subjects()} aria-describedby={countId}>
-      <Label>{m.thread_discussion_subjects()}</Label>
+      <Label htmlFor={inputId}>{m.thread_discussion_subjects()}</Label>
       <p id={countId} role="status" className="text-sm text-muted-foreground empty:hidden">
         {value.length ? m.thread_discussion_subject_count({ count: value.length, limit }) : null}
       </p>
       <EntityPicker
+        inputId={inputId}
         multiple
         label={m.thread_discussion_subjects()}
         search={
@@ -72,7 +56,7 @@ function DiscussionSubjectsVisit({
         disabled={disabled}
         onValueChange={choose}
       />
-      {overLimit ? (
+      {overLimit && value.length === limit ? (
         <p role="alert" className="text-sm text-destructive">
           {m.thread_discussion_subject_limit({ limit })}
         </p>

@@ -1,6 +1,6 @@
 ---
 title: "REZICS Desktop"
-description: "Open a shared REZICS link in a desktop window, pin a public work or keep an eligible chapter offline."
+description: "Open a workspace in its own window, choose where to start, pin a public work or keep a chapter offline."
 ---
 
 Desktop is a development app for Linux, macOS and Windows. It opens the
@@ -9,14 +9,39 @@ and your local pins. Each window has its own Back and Forward history.
 
 ## Open a workspace
 
-In the window where you want to work, choose **Workspace → Knowledge** to start a note,
-**Studio** to resume writing or **Conversations** to work on a conversation draft.
-On Windows, press **Alt+W**, then **K**, **S** or **C**. Press **Escape** to cancel.
+While reading a chapter, choose **Workspace → Open in New Window → Studio**.
+Your chapter stays open. To review a conversation alongside your draft, repeat the
+command and choose **Conversations**. Choose **Knowledge** to start a note.
+You can close each workspace window independently.
 
-Desktop keeps the page’s language when available. Otherwise the website chooses the
-language. If you need to sign in, the website returns you to the selected workspace.
-Use **View → Back** to return to your previous page. Other windows stay where they are.
-Workspace addresses cannot be opened through **Open REZICS Link** or saved as pins.
+To replace the page in the focused window, choose **Workspace → Studio in This Window**
+or the corresponding command for Knowledge or Conversations. Use **View → Back** to return.
+
+On Windows, press **Alt+W**, then **K**, **S** or **C** for the current window.
+Press **Alt+W**, then **N**, then the same letter for a new window. **Escape** backs
+out of a menu. Desktop keeps the current website language when available. Otherwise
+the website chooses. If prompted, sign in to continue to the workspace. You can
+close a new window at the sign-in prompt and keep working in the original one.
+
+## Choose where to start
+
+Choose **Workspace → At Startup** and select a workspace. The menu marks your
+current choice. On Windows, press **Alt+W**, then **A**, then **K**, **S** or **C**.
+Open windows stay where they are. For this site, Desktop remembers the workspace
+and the page’s language when available. The choice contains no draft, item title
+or private address. Workspace addresses cannot be pasted as shared links or pinned.
+
+When you launch Desktop with a shared Subject or chapter link, that link opens first.
+Otherwise a selected workspace opens even if you were reading a chapter. If you
+cancel sign-in, Desktop waits until your next launch to try that workspace again.
+An unrecognized choice opens Home and resets to ordinary startup.
+
+To return to ordinary startup, choose **Workspace → At Startup → Resume Reading or
+Open Home** (**Alt+W**, then **A**, then **R** on Windows). Desktop can reopen
+the last Subject or exact public chapter from the main window, including one saved
+before you chose a workspace. It checks chapter access again. If the chapter was
+withdrawn, Desktop returns to the saved Subject or Home. A temporary check failure
+opens Home and leaves the chapter for a later attempt.
 
 ## Open a book from a message
 
@@ -27,10 +52,6 @@ Workspace addresses cannot be opened through **Open REZICS Link** or saved as pi
 3. On a public Subject overview, choose **File → Pin Current Subject**. Open or remove
    pins through **File → Pinned Subjects**. You can keep five on this device. A pin
    remembers the entry and language. Saving to [Library](../personal/library.md) is separate.
-
-On restart, Desktop can reopen the last Subject or exact public chapter. It checks
-access again. If the chapter was withdrawn, Desktop returns to the saved Subject or
-Home. A temporary check failure opens Home and leaves the chapter for a later attempt.
 
 ## Read offline
 

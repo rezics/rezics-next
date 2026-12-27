@@ -1,3 +1,4 @@
+import { InitialClassification } from './discussion-classification.ts';
 import { ReportTriageSchema, TriageNotesSchema } from './report-triage-schemas.ts';
 import { memoizedValue } from '../memoized.ts';
 import { CommunityPollInputSchema } from './community-poll-schemas.ts';
@@ -51,6 +52,7 @@ type ViewerReactionSlot = { readonly viewerReaction?: ViewerReactionKind | null 
 type ReactionCountMap = { readonly [kind in ViewerReactionKind]?: number };
 type ReactionCountsSlot = { readonly reactions?: ReactionCountMap };
 
+import { DiscussionChoices } from './discussion-classification.ts';
 import { strictContentSchema } from './schema-validation.ts';
 export { strictContentSchema } from './schema-validation.ts';
 
@@ -59,6 +61,32 @@ export { SourceFenceQuerySchema, SourceFenceResponseSchema } from './source-fenc
 export const ContentIdSchema = t.String({
   pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 });
+const WatchChoiceSchema = t.Object(
+  {
+    choiceId: DiscussionChoices.items,
+    fieldName: t.String({ minLength: 1, maxLength: 80 }),
+    name: t.String({ minLength: 1, maxLength: 512 }),
+  },
+  closed,
+);
+const watchPolicyRevision = t.Integer({ minimum: 0, maximum: 2147483647 });
+export const WatchSelectionSchema = t.Object(
+  {
+    choiceIds: t.Array(DiscussionChoices.items, { minItems: 1, maxItems: 32, uniqueItems: true }),
+    policyRevision: watchPolicyRevision,
+  },
+  closed,
+);
+export const WatchScopeSchema = t.Object(
+  {
+    choices: t.Array(WatchChoiceSchema, { minItems: 1, maxItems: 32 }),
+    policyRevision: watchPolicyRevision,
+    incomplete: t.Boolean(),
+  },
+  closed,
+);
+export type WatchScope = Static<typeof WatchScopeSchema>;
+export type WatchSelection = Static<typeof WatchSelectionSchema>;
 export const WatchManagementKindSchema = t.Union([t.Literal('thread'), t.Literal('publication')]);
 export const WatchManagementAdviceSchema = t.Union([t.Literal('available'), t.Literal('denied')]);
 export const WatchManagementViewerSchema = t.Object(
@@ -98,6 +126,7 @@ export const WatchManagementItemSchema = t.Union([
       ...watchManagementIdentity,
       kind: t.Literal('publication'),
       state: t.Literal('available'),
+      scope: t.Optional(WatchScopeSchema),
       resourceId: ContentIdSchema,
       title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
       place: t.Object({ placeId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) }, closed),
@@ -612,6 +641,7 @@ export function ThreadInputSchema() {
         publishingAs,
         kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
         question: t.Optional(t.Literal(true)),
+        classification: t.Optional(InitialClassification),
         subjectId: t.Optional(ContentIdSchema),
         subjectIds: t.Optional(subjects),
         title: t.String({ minLength: 1, maxLength: 1024 }),
@@ -650,6 +680,7 @@ export function RevisionInputSchema() {
     t.Object(
       {
         title: t.Optional(t.String({ minLength: 1, maxLength: 1024 })),
+        classification: t.Optional(InitialClassification),
         translation: t.Optional(
           t.Object({ sourceLanguage: postLanguage, language: postLanguage, title: translationTitle }, closed),
         ),

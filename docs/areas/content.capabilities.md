@@ -200,9 +200,12 @@ grants, protected non-member and guest.
 [Served Realms](../../apps/web/tests/native/native-realms-spaces.host.test.ts) ·
 [First protected reader](../../apps/web/tests/native/protected-realm-members.host.test.ts)
 
-For a [discussion classification](content/classification.md), distinguish opening references
-and independently governed assignments from those publication shelves. Keep the same Thread
-identity when it appears through multiple filters.
+For a [discussion classification](content/classification.md), file a report in a required
+section and trace it from both its opening Subject and the Realm's filters. Edit the opening.
+The revision-bound approval ends while the assignment survives. Move the Thread, keep its
+replies and check a second reader's view. A shared link cannot transfer the first reader's
+grants or page cursor. Verify [current authority and projection repair](../../services/kernel/src/content/realm-discussions-contract.md#file-and-change-a-discussion)
+independently of catalogue shelves.
 
 ## Home and discovery
 

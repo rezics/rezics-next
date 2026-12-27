@@ -37,7 +37,9 @@ owns what appears and what survives a change.
   the dedicated page's rating queries. A private author subset changes rows without changing the public score.
   Return focus only after the mounted reading becomes current. Keep the active control visible as the Post loads.
 - One `BookRatingProvider` owns the standard vote, pending state and recovery with the Subject actions,
-  including the Game lead. The section binds one `WriteReviewLink` to the Subject, place and reading.
+  including the Game lead. Match the exact Subject against the [rating grains](../../../../../services/kernel/src/rating/docs/votes.md#target-types).
+  A series can share the book layout without a work editor. Only the bound Book opens **My questions**.
+  The section binds one `WriteReviewLink` to the Subject, place and reading.
   An absent personal rating control leaves valid sign-in advice usable.
 
 A public Global read can supply sign-in advice for a signed-in visitor. The browser session determines
@@ -122,7 +124,10 @@ draft preservation and retirement.
 
 ## Rating presentation
 
-The shared Subject, Book and discovery controls offer public or private visibility for each score.
+The shared Subject, Book and discovery controls offer public or private visibility for each shared score.
+The Book dialog also opens [My questions](../../ratings/personal-questions/README.md) for private
+criteria. The [same owner commands](../../ratings/personal-questions/actions.ts) handle the book and
+the exact original clear in My ratings. Personal answers have no visibility selector.
 New ratings use the account preference, initially private. A current score uses its saved audience.
 The score editor saves the visibility and value together. Choosing a point or changing the audience on
 a Book stages the change until the reader saves. A script-free form offers explicit public and private choices, preserving

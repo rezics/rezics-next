@@ -1,6 +1,6 @@
 import { isRealmReadingScheduleHash, realmShelfSelection } from '../realm-reading-return';
 
-export const realmViews = ['home', 'categories', 'tags', 'polls', 'catalogue', 'publications', 'about'] as const;
+export const realmViews = ['home', 'categories', 'classification', 'polls', 'catalogue', 'publications', 'about'] as const;
 export type RealmView = (typeof realmViews)[number];
 
 export function isCatalogueView(view: RealmView) {

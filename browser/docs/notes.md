@@ -7,6 +7,22 @@ The newest edits appear first. When several notes match, open **Edited** to reve
 Title uses the name shown in the list, including the opening words of an untitled note. Sorting keeps the search
 and applies to the current list only. **Recent notes** on Home always follows edit time.
 
+## Take notes to another workspace
+
+1. Save any edits you want to keep. In **Knowledge → Export**, select up to 128 saved notes. Search by title or text and expand a row to read the whole note. The numbers stay with the same entries as you filter.
+2. Choose **Review selection**. Check the titles and text for private details. Both downloads are unencrypted and include exactly what you wrote, even a password or path you typed. Saved references, file access, connection settings and browsing history stay behind.
+3. Choose **Save text** for a readable `.txt` file or **Save backup** for an editable copy you can restore. You can download both from the same selection. Check Downloads before closing the browser. Move the `.json` backup to the other device yourself.
+4. Select or create the destination workspace. Choose **Knowledge → Import** and pick the backup. Opening a file only shows a preview. Check the workspace name, change the selection and choose **Review selection**. **Back** lets you revise the list. **Cancel** or Escape leaves it unsaved.
+5. Choose **Import** with the selected count. Check how many were added and skipped. Choose **Done**, then open any new note to edit it. Use **Add links** to attach sources from this workspace and save.
+
+Each restored entry gets its own identity, even when two entries have identical titles and text. An empty title stays empty. Nothing updates an existing note or draft. The browser treats URLs, commands and markup as text.
+
+### Retry an import
+
+Choose the same backup again. Entries already imported into this workspace start unchecked, even if you edited them here. Workspace remembers their positions in that backup until you delete the copies. Other notes with exactly the same title and body also start unchecked. Select a marked row to recover another copy. A matching title alone never removes a choice.
+
+Import accepts a complete UTF-8 Browser notes backup (`rezics-browser-notes-v1`) up to 2 MiB with 1–128 notes. The backup contains a format label and an ordered list of titles and bodies. A damaged entry, unsupported version or extra field stops the whole import. Choose the original JSON file or export smaller groups. If the destination changed, reopen **Import** in the intended workspace and check the list again.
+
 ## Collect references
 
 Choose **Add links** in a note. Search the saved sites, files, folders and servers in that workspace. Select the ones you need, choose **Add**, then save the note. The note stores a list of workspace link identifiers. It never reads a file, fetches a page or starts a connection when you add a reference.

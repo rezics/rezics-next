@@ -1,7 +1,9 @@
+import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { expect, test } from 'bun:test';
 import { documentText, fromPlainText } from '@rezics/document';
 import { createBoardEffect } from '../../src/content/board-projection.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
+import recipients from '../../src/content/board-watch-recipients.sql';
 import { processBoardWatchNoticePage } from '../../src/content/board-watch-notices.ts';
 import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
@@ -9,6 +11,31 @@ import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
+
+async function recordedEvents(world: Awaited<ReturnType<typeof realmBoardWorld>>, subject: string, ...types: string[]) {
+  const found = new Map<string, CloudEvent>();
+  const partition = partitionOf(routeOf(subject)!);
+  const consumer = `place_watch_${crypto.randomUUID().replaceAll('-', '')}`;
+  while (found.size < types.length) {
+    const batch = await readBatch(world.db.pool, {
+      consumer,
+      partition,
+      async apply(envelopes) {
+        for (const { events } of envelopes) {
+          for (const event of events) {
+            if (event?.subject === subject && types.includes(event.type)) found.set(event.type, event);
+          }
+        }
+      },
+    });
+    if (batch.status !== 'read' || batch.envelopes === 0) break;
+  }
+  return types.map((type) => {
+    const event = found.get(type);
+    if (!event) throw new Error(`Missing event: ${type}`);
+    return event;
+  });
+}
 
 test('a Realm owns its publication pins, slow mode and opening watches', async () => {
   const world = await realmBoardWorld();
@@ -40,31 +67,6 @@ test('a Realm owns its publication pins, slow mode and opening watches', async (
     await world.checked('GET', `${watch}&audienceId=${policyId}`, undefined, 400, readerOptions);
     await world.checked('GET', `${watch}&kind=review`, undefined, 400, readerOptions);
 
-    async function recordedEvents(subject: string, ...types: string[]) {
-      const found = new Map<string, CloudEvent>();
-      const partition = partitionOf(routeOf(subject)!);
-      const consumer = `place_watch_${crypto.randomUUID().replaceAll('-', '')}`;
-      while (found.size < types.length) {
-        const batch = await readBatch(world.db.pool, {
-          consumer,
-          partition,
-          async apply(envelopes) {
-            for (const { events } of envelopes) {
-              for (const event of events) {
-                if (event?.subject === subject && types.includes(event.type)) found.set(event.type, event);
-              }
-            }
-          },
-        });
-        if (batch.status !== 'read' || batch.envelopes === 0) break;
-      }
-      return types.map((type) => {
-        const event = found.get(type);
-        if (!event) throw new Error(`Missing event: ${type}`);
-        return event;
-      });
-    }
-
     const discussionIndex = createBoardEffect(world.db.pool);
     async function opening(text: string) {
       const { thread } = await world.checked('POST', '/v1/threads', {
@@ -78,12 +80,13 @@ test('a Realm owns its publication pins, slow mode and opening watches', async (
       });
       // The creation and first publication both name the opening Post as their subject.
       const [created, publication] = await recordedEvents(
+        world,
         thread.firstPost.id,
         'com.rezics.content.thread.created.v1',
         'com.rezics.content.post.published.v1',
       );
       await discussionIndex.run(created!);
-      await processBoardWatchNoticePage(world.db.pool, world.kernel.testAccess, publication!);
+      await processBoardWatchNoticePage(world.db.pool, world.kernel.testAccess, publication!, world.routeKey);
       return thread;
     }
 
@@ -127,7 +130,7 @@ test('a Realm owns its publication pins, slow mode and opening watches', async (
     await seedGovernanceAuthority(world.db.pool, routeOf(second.id)!, second.id, world.owner.accountId, [
       'moderation:read_reports',
     ]);
-    const [reported] = await recordedEvents(report.reportId, 'com.rezics.content.report.created.v1');
+    const [reported] = await recordedEvents(world, report.reportId, 'com.rezics.content.report.created.v1');
     await createReportEffect(world.db.pool).run(reported!);
     await world.checked('GET', `${base}/reports${selection}`, undefined, 404, readerOptions);
     const queue = await world.checked('GET', `${base}/reports${selection}`, undefined, 200);
@@ -227,5 +230,224 @@ test('a Realm owns its publication pins, slow mode and opening watches', async (
     });
   } finally {
     await world.close();
+  }
+}, 120_000);
+
+test('independent direct watch choices preserve continuous enrollment and deliver one opening', async () => {
+  const w = await realmBoardWorld();
+  try {
+    const reader = await w.person();
+    const viewer = { bearer: reader.bearer };
+    const placeId = w.realm.realmId;
+    const realm = '/v1/realms/' + placeId;
+    const directory = realm + '/discussionClassifications';
+    const watch = '/v1/publication-places/' + placeId + '/watch?kind=discussion';
+    const list = '/v1/accounts/' + reader.accountId + '/watches';
+    const grant = (id: string) =>
+      w.checked('POST', '/v1/grants', {
+        resource: PLATFORM_RESOURCE,
+        subject: { kind: 'account', id },
+        actions: ['gate:realm_discussion_classification'],
+        valid: '(,)',
+      });
+    await grant(w.owner.accountId);
+    const option = (label: string) => ({ id: crypto.randomUUID(), label, managerOnly: false });
+    const parent = option('Books');
+    const field = { source: 'assignment', required: false, maximum: 1 };
+    await w.checked(
+      'PUT',
+      realm + '/discussionFields',
+      {
+        policyRevision: 0,
+        fields: [
+          {
+            ...field,
+            id: crypto.randomUUID(),
+            name: 'Topic',
+            options: [parent, { ...option('Fiction'), parentId: parent.id }],
+          },
+          { ...field, id: crypto.randomUUID(), name: 'Status', options: [option('Open')] },
+          {
+            ...field,
+            id: crypto.randomUUID(),
+            name: 'Confirmed',
+            source: 'approval',
+            options: [{ id: crypto.randomUUID(), subjectId: w.conceptId, managerOnly: true }],
+          },
+        ],
+      },
+      200,
+    );
+    const { fields, policyRevision } = await w.checked('GET', directory + '?fieldsOnly=yes', undefined, 200);
+    const [books, fiction] = fields[0].options.map((item: { id: string }) => item.id);
+    const open = fields[1].options[0].id;
+    const start = { watching: true, expectedRevision: 0 };
+    const selected = (...choiceIds: string[]) => ({ choiceIds, policyRevision });
+    const selection = selected(books);
+    await w.checked('PUT', watch, { ...start, selection }, 403, viewer);
+    await grant(reader.accountId);
+    await w.checked('PUT', watch, { ...start, selection: selected(books, fields[2].options[0].id) }, 404, viewer);
+    for (const invalid of [
+      selected(),
+      selected(books, books),
+      selected(...Array.from({ length: 33 }, () => crypto.randomUUID())),
+    ])
+      await w.checked('PUT', watch, { ...start, selection: invalid }, 400, viewer);
+    await w.checked('PUT', watch, { ...start, selection: { ...selection, policyRevision: 0 } }, 409, viewer);
+    await w.checked('PUT', watch, start, 200, viewer);
+
+    async function publish(choices: string[]) {
+      const { thread } = await w.checked('POST', '/v1/threads', {
+        placeId,
+        title: 'Book discussion',
+        body: fromPlainText('New reading'),
+        licence: 'MIT',
+        visibility: 'published',
+        classification: { policyRevision, choices },
+      });
+      const [event] = await recordedEvents(w, thread.firstPost.id, 'com.rezics.content.post.published.v1');
+      return {
+        async change(next: string[]) {
+          const { thread: current } = await w.checked('GET', directory + '?threadId=' + thread.id, undefined, 200);
+          await w.checked(
+            'PUT',
+            directory + '/' + thread.id,
+            {
+              policyRevision,
+              revision: current.revision,
+              openingRevisionId: current.openingRevisionId,
+              choices: next,
+              asManager: true,
+            },
+            200,
+          );
+        },
+        async deliver() {
+          await processBoardWatchNoticePage(w.db.pool, w.kernel.testAccess, event!, w.routeKey);
+          const result = await w.db.admin.query(
+            "SELECT 1 FROM content.notice WHERE route=$1 AND recipient_id=$2 AND source_id=$3 AND kind='publication_activity'",
+            [routeOf(reader.accountId), reader.accountId, thread.firstPost.id],
+          );
+          return result.rowCount;
+        },
+      };
+    }
+
+    const pending = await publish([books]);
+    const before = await w.checked('GET', list + '?kind=publication', undefined, 200, viewer);
+    const request = { watching: true, expectedRevision: 1, selection, replace: true };
+    const retry = { ...viewer, key: crypto.randomUUID() };
+    expect(await w.checked('PUT', watch, request, 200, retry)).toEqual({ watching: true, revision: 2 });
+    await w.checked('PUT', watch, request, 200, retry);
+    await w.checked('PUT', watch, { ...request, selection: selected(fiction) }, 422, retry);
+    await w.checked('PUT', watch, { ...start, expectedRevision: 2 }, 409, viewer);
+    expect(await pending.deliver()).toBe(0);
+    const inventory = async () => (await w.checked('GET', list + '?kind=publication', undefined, 200, viewer)).items[0];
+    const active = await inventory();
+    expect(active.id).not.toBe(before.items[0].id);
+    const bookChoice = { choiceId: books, fieldName: 'Topic', name: 'Books' };
+    const openChoice = { choiceId: open, fieldName: 'Status', name: 'Open' };
+    expect(active.scope).toEqual({ choices: [bookChoice], policyRevision, incomplete: false });
+    expect(await (await publish([fiction])).deliver()).toBe(0);
+    const opened = await publish([]);
+    await opened.change([books]);
+    expect(await opened.deliver()).toBe(0);
+    const moved = await publish([books]);
+    await moved.change([fiction]);
+    await moved.change([books]);
+    expect(await moved.deliver()).toBe(0);
+    const retained = await publish([books]);
+    await retained.change([books, open]);
+    expect(await retained.deliver()).toBe(1);
+    expect(await retained.deliver()).toBe(1);
+
+    const keepBooks = await publish([books]);
+    const beforeOpen = await publish([open]);
+    const extend = { ...request, expectedRevision: 2, selection: selected(open, books) };
+    const again = { ...viewer, key: crypto.randomUUID() };
+    await w.checked('PUT', watch, { ...extend, replace: undefined }, 409, viewer);
+    expect((await w.checked('PUT', watch, extend, 200, again)).revision).toBe(3);
+    expect((await w.checked('PUT', watch, { ...extend, selection: selected(books, open) }, 200, again)).revision).toBe(
+      3,
+    );
+    const both = await inventory();
+    expect(both.id).toBe(active.id);
+    expect(both.scope).toEqual({ choices: [bookChoice, openChoice], policyRevision, incomplete: false });
+    // The two subscriptions have different start times. A page boundary between them
+    // must advance over the later match instead of writing a second recipient decision.
+    const frontier = {
+      board_id: active.resourceId,
+      choices: [books, open],
+      published_at: '2100-01-01T00:00:00Z',
+      cursor_time: null,
+      cursor_id: null,
+      limit: 1,
+    };
+    const [first] = await recipients.run(w.db.admin, frontier);
+    expect(first?.choice_ids).toEqual([books, open].sort());
+    expect(first?.duplicate).toBe(false);
+    const [late] = await recipients.run(w.db.admin, {
+      ...frontier,
+      cursor_time: first!.created_at,
+      cursor_id: first!.watch_id,
+    });
+    expect(late).toMatchObject({ watch_id: first!.watch_id, duplicate: true });
+    await w.checked('DELETE', list + '/' + active.id + '?kind=publication', { expectedRevision: 2 }, 409, viewer);
+    expect(await keepBooks.deliver()).toBe(1);
+    expect(await beforeOpen.deliver()).toBe(0);
+    const overlap = await publish([books, open]);
+    expect(await overlap.deliver()).toBe(1);
+    expect(await overlap.deliver()).toBe(1);
+    const dropped = await publish([books]);
+    const retainedStatus = await publish([books, open]);
+    await w.checked('PUT', watch, { ...extend, expectedRevision: 3, selection: selected(open) }, 200, viewer);
+    await w.checked('PUT', watch, { ...extend, expectedRevision: 4 }, 200, viewer);
+    expect(await dropped.deliver()).toBe(0);
+    expect(await dropped.deliver()).toBe(0);
+    expect(await retainedStatus.deliver()).toBe(1);
+
+    const revoked = await publish([books]);
+    const removed = await w.db.admin.query(
+      `DELETE FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND subject_kind='identity'
+        AND subject_id=$2 AND subject_role='' AND action='gate:realm_discussion_classification'`,
+      [GLOBAL_CONTEXT, reader.accountId],
+    );
+    expect(removed.rowCount).toBe(1);
+    expect(await revoked.deliver()).toBe(0);
+    expect(await inventory()).toMatchObject({ id: active.id, state: 'unavailable' });
+    await w.checked('PUT', watch, request, 403, retry);
+    await grant(reader.accountId);
+    expect(await revoked.deliver()).toBe(0);
+    expect((await inventory()).scope).toEqual(both.scope);
+
+    const remaining = await publish([books, open]);
+    const retired = await publish([books]);
+    await w.checked('PUT', realm + '/discussionFields', { policyRevision, fields: [fields[1]] }, 200);
+    expect((await inventory()).scope).toEqual({
+      choices: [openChoice],
+      policyRevision: policyRevision + 1,
+      incomplete: true,
+    });
+    expect(await remaining.deliver()).toBe(1);
+    expect(await retired.deliver()).toBe(0);
+    await w.checked('PUT', realm + '/discussionFields', { policyRevision: policyRevision + 1, fields: [] }, 200);
+    expect(await retired.deliver()).toBe(0);
+    expect((await w.checked('GET', watch, undefined, 200, viewer)).viewer).toEqual({
+      state: 'current',
+      watching: true,
+      revision: 5,
+      scope: null,
+    });
+    const unavailable = await inventory();
+    expect(unavailable).toMatchObject({ id: active.id, state: 'unavailable' });
+    expect(unavailable).not.toHaveProperty('scope');
+    await w.checked('DELETE', list + '/' + active.id + '?kind=publication', { expectedRevision: 5 }, 200, viewer);
+    const cleared = await w.db.admin.query(
+      'SELECT 1 FROM content.publication_watch_choice WHERE route=$1 AND watcher_account_id=$2',
+      [routeOf(reader.accountId), reader.accountId],
+    );
+    expect(cleared.rowCount).toBe(0);
+  } finally {
+    await w.close();
   }
 }, 120_000);

@@ -89,7 +89,7 @@ export async function openIdentityRepairNative(
   const originals: string[] = [];
   const foreign = new Set(options.foreignIndexes ?? []);
   for (let index = 0; index < count; index++) {
-    originals.push(await seedLegacyRoot(db, foreign.has(index) ? IDENTITY_REPAIR_FOREIGN_ROUTE : route));
+    originals.push(await seedLegacyRoot(db, foreign.has(index) ? IDENTITY_REPAIR_FOREIGN_ROUTE : route, 'schema:Book'));
   }
   const root = originals.find((id, index) => !foreign.has(index)) ?? originals[0]!;
   for (const index of options.redirectIndexes ?? []) {

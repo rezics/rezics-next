@@ -64,6 +64,25 @@ authoritative owner. Give a shared policy or editorial view its own identity if 
 selected, revised or withdrawn independently. A filter or audience used only for reading
 belongs to the read. A lone `contextId` would leave these choices ambiguous.
 
+## Put each distinction in the right place
+
+Take one novel, one translator and a reading group. To place a new connection, ask which rows
+must coexist and which action could remove just one of them.
+
+| Claim | Distinguishing information | Owner and change |
+| --- | --- | --- |
+| This translation credits this person | Original Subject, predicate, person and any identifying qualifiers from the definition | [Semantic](catalogue/relationships.md) keeps the statement and the readings that select it. |
+| A writer explicitly links the novel | Opening Post revision and original Subject | [Content](../services/kernel/src/content/realm-discussions-contract.md#linked-discussion-subjects) derives the discovery index. An optional link follows the current revision. |
+| The forum files the conversation under this novel | Thread, field and option. Its publication place fixes the Realm. | [Content](realm-classification.md#choose-the-source) records an assignment or binds an approval to an exact opening. |
+| Our club adopts a genre for the novel | Realm, Book, property and Concept | [Community](../services/kernel/src/community/docs/book-labels.md) records the club's own decision. The operator can change without creating another decision. |
+| I give characterization a 6 | Voter, original work and the exact personal question ID | [Rating](../services/kernel/src/rating/docs/personal-questions.md) keeps one private answer, even if another question has the same caption. |
+| The club's average overall score is 8 | Shared question, counted target, eligible population and observation | [Rating](catalogue/scores.md#which-book-rating-changes) computes a figure. A membership change can change the figure without editing a vote. |
+
+A direct typed link is enough when the question is simply “which discussions reference this
+person?” Use an index on the original IDs. Give a separate decision its own record only when
+somebody can act on it independently. Use the narrowest owner that can enforce the operation,
+including correction, visibility, replay, withdrawal and rebuilding a reverse list.
+
 ## Who speaks for a group?
 
 A reader marks a novel as hard science fiction. Before presenting a group label, identify
@@ -76,13 +95,18 @@ the strongest claim the available evidence supports.
 | “Shown in the club's catalogue” | The club's publication and the [effective reading](catalogue/context.md#realm-context). An inherited value can appear without a local vote or choice. |
 | “Selected by these editors” | An explicit selection of the candidate in that editorial Context. Two clubs can use the same reading. |
 | “Supported by these voters” | Eligible ballots on the exact association, with the counted population, participation, threshold and observation time. Silence carries no verdict. |
-| “Adopted by the club” | A decision by an authorized representative or a recorded decision procedure for that club and purpose. An editor's choice can speak for the club only under that delegation. |
+| “Adopted by the club” | An authorized Realm manager explicitly adopted this association. The decision establishes the club's position. It makes no claim about how many members agree. |
 
 If a club adopts a rule by vote, retain its electorate, cutoff, rule and decision separately
 from a live tally. A member leaving tomorrow can change a current average without rewriting
 a closed decision. The installed [classification assessments](../services/kernel/src/rating/docs/assessments.md#what-a-ballot-establishes)
 cover eligible Global associations. A club ballot and a binding referendum would require
 additional product rules.
+
+In the installed club flow, open **Categories → Realm labels** on a Book. A manager can
+add or withdraw a topic independently of the genre for the same Concept. Another club using
+the identical editorial Context can disagree. Read the [pair in either direction](../services/kernel/src/community/docs/book-labels.md#review-the-current-pair)
+under current access. A shared catalogue entry supplies no implied endorsement.
 
 A Realm can supply several inputs to one visit. It can publish the discussion, select a
 catalogue, define a question, supply the population for a figure and govern a classification.

@@ -1,5 +1,6 @@
+import { discussionForm, readDiscussionForm, realmWithForm, optionId } from './helpers/discussion-form';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { fromMarkdown, fromPlainText } from '@rezics/document';
 import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
@@ -8,6 +9,8 @@ import { admittedOwnDraftAction, type OwnDraftReader, type OwnDraftWriteInput } 
 import type { RevisedPost } from '../src/threads/actions';
 import { accountId, footnoteDocument, identity, mountOwnDrafts, row, selected } from './own-drafts-fixture';
 
+const loadForm = mock(readDiscussionForm);
+mock.module('../src/threads/discussion-form-transport', () => ({ readDiscussionForm: loadForm }));
 test('native command advice belongs to the selected author, resource and revision', () => {
   const entry = row();
   for (const action of ['edit', 'publish', 'erase'] as const) {
@@ -94,7 +97,13 @@ test('erase review retries the same uncertain intent and readback does not claim
 test('server and browser footnotes survive explicit source submission and later current readback', async () => {
   const mediaId = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
   const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000012';
-  const entry = row({ mediaIds: [mediaId], subjectIds: [subjectId], language: 'ja', licence: 'CC-BY-4.0' });
+  const entry = row({
+    board: { ...row().board, realmId: realmWithForm },
+    mediaIds: [mediaId],
+    subjectIds: [subjectId],
+    language: 'ja',
+    licence: 'CC-BY-4.0',
+  });
   const body = fromMarkdown(
     '## Published current body\n\n> Current quotation\n\n- Current list item\n\nBefore >!Current secret!< after.\n\n```ts\nconst current = true;\n```\n\nSee [^Current-1].\n\n[^Current-1]: Current citation',
     'blocks',
@@ -142,6 +151,8 @@ test('server and browser footnotes survive explicit source submission and later 
             firstPublish = false;
             return { ok: false, reason: 'unavailable' };
           }
+          if (input.action === 'publish' && writes.length === 3)
+            return { ok: false, reason: 'forbidden', recheckClassification: true };
           if (input.action === 'publish') visibility = 'published';
           return { ok: true, post: {} as unknown as RevisedPost };
         },
@@ -170,6 +181,7 @@ test('server and browser footnotes survive explicit source submission and later 
     expect(fixture.host.textContent).toContain(shortenIdentifier(subjectId));
     expect(fixture.host.textContent).toContain('ja');
     await fixture.click('Save changes');
+    expect(writes[0]).not.toHaveProperty('classification');
     expect(writes[0]).toMatchObject({
       action: 'save',
       postId: entry.id,
@@ -198,10 +210,15 @@ test('server and browser footnotes survive explicit source submission and later 
     await fixture.click('Inspect draft privately');
     expect(fixture.host.textContent).toContain('Footnote Browser-1');
     await fixture.click('Use browser-saved body in editor');
+    const send = fixture.host.querySelector<HTMLButtonElement>('button[value="publish"]')!;
+    expect(send.disabled).toBe(true);
+    await act(async () => fixture.host.querySelector<HTMLElement>('label[for$="' + optionId + '"]')!.click());
+    expect(send.disabled).toBe(false);
     await fixture.click('Publish');
     expect(writes).toHaveLength(2);
     expect(writes[1]).toMatchObject({
       action: 'publish',
+      classification: { policyRevision: 7, choices: [optionId] },
       postId: entry.id,
       threadId: entry.threadId,
       revisionId: entry.revisionId,
@@ -221,6 +238,12 @@ test('server and browser footnotes survive explicit source submission and later 
     await fixture.click(m.thread_recovery_retry_original());
     expect(writes).toHaveLength(3);
     expect(writes[2]).toEqual(writes[1]);
+    expect(fixture.host.textContent).toContain(m.thread_recovery_retry_original());
+    expect(send.disabled).toBe(true);
+    await fixture.click('Read current post');
+    expect(fixture.host.textContent).toContain(m.thread_recovery_retry_original());
+    await fixture.click(m.thread_recovery_retry_original());
+    expect(writes[3]).toEqual(writes[1]);
     expect(fixture.host.textContent).toContain(m.own_drafts_ack_publish());
     expect(fixture.host.textContent).not.toContain(m.own_drafts_readback_published({ revision: 'published-revision' }));
     await fixture.click('Read current post');
@@ -290,6 +313,66 @@ test('a changed native credential epoch retires private command readback', async
     expect(fixture.host.querySelector('[role="status"]')?.textContent).toBe(m.own_drafts_denied({}, { locale: 'en' }));
     expect(fixture.host.textContent).not.toContain('Private readback from the old credential');
   } finally {
+    await fixture.close();
+  }
+});
+
+test('promotion clears a newly restricted choice and keeps the saved revision through a new confirmation', async () => {
+  const entry = row({ board: { ...row().board, realmId: realmWithForm } });
+  const fixture = await mountOwnDrafts();
+  const writes: OwnDraftWriteInput[] = [];
+  const replacement = '0192f3a0-6c1e-7b2a-9d4e-000000000090';
+  const page = discussionForm(realmWithForm);
+  page.policyRevision++;
+  page.fields[0]!.options[0]!.managerOnly = true;
+  page.fields[0]!.options.push({ id: replacement, label: 'Notes', managerOnly: false });
+  try {
+    await fixture.render({
+      identity,
+      active: true,
+      reader: {
+        list: async () => ({ state: 'ready', viewer: { accountId, authnEpoch: 2 }, drafts: [entry], next: null }),
+        resume: async () => selected(entry),
+      },
+      commands: {
+        async write(input) {
+          writes.push(structuredClone(input));
+          loadForm.mockImplementation(async () => ({ kind: 'ready', page, typeLabels: {} }));
+          return writes.length === 1
+            ? { ok: false, reason: 'conflict', recheckClassification: true }
+            : { ok: true, post: {} as RevisedPost };
+        },
+        async erase() {
+          throw new Error('Unexpected erase');
+        },
+        async readback() {
+          throw new Error('Unexpected readback');
+        },
+      },
+    });
+    await fixture.click('Inspect draft privately');
+    await fixture.click('Use server-saved body in editor');
+    const choice = (id: string) => fixture.host.querySelector<HTMLElement>('label[for$="' + id + '"]')!;
+    await act(async () => choice(optionId).click());
+    await fixture.click('Publish');
+    expect(fixture.host.textContent).toContain(m.rfc_changed());
+    expect(fixture.host.querySelector('[role="checkbox"][id$="' + optionId + '"]')?.getAttribute('aria-checked')).toBe(
+      'false',
+    );
+    await act(async () => choice(replacement).click());
+    await fixture.click('Publish');
+    expect(writes).toHaveLength(1);
+    const confirmation = [...fixture.host.querySelectorAll('label')].find(
+      (label) => label.textContent?.trim() === m.rfc_confirm(),
+    )!;
+    await act(async () => confirmation.click());
+    await fixture.click('Publish');
+    expect(writes[1]?.classification).toEqual({ policyRevision: 8, choices: [replacement] });
+    expect(writes[1]?.revisionId).toBe(entry.revisionId);
+    expect(writes[1]?.body).toEqual(writes[0]?.body);
+    expect(writes[1]?.idempotencyKey).not.toBe(writes[0]?.idempotencyKey);
+  } finally {
+    loadForm.mockImplementation(readDiscussionForm);
     await fixture.close();
   }
 });

@@ -1,14 +1,160 @@
 import { expect, test } from 'bun:test';
-import { createKernelClient } from '@rezics/client';
+import { createKernelClient, type DiscussionClassificationsPage } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import { realmDiscussionSearch, realmDiscussionsHref } from '../src/community/realm-community/discussion-address';
 import { readRealmDiscussions } from '../src/community/realm-community/discussion-reader';
+import { fieldDirectory, type ManagedPage } from '../src/community/realm-community/classification-labels';
+import { initialDiscussionChoices } from '../src/community/realm-community/discussion-choices';
+import {
+  classificationDestination,
+  fieldsHref,
+  managedAddress,
+  managedHref,
+  sharedManagedHref,
+} from '../src/community/realm-community/managed-address';
+import { admittedPublicationReturn } from '../src/threads/publication-return';
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const realmId = id(50);
 const boardId = id(60);
 const signal = new AbortController().signal;
+
+test('a field directory is shareable on either Realm path and cannot become a choice or a result predicate', () => {
+  const home = '/en/realms/' + realmId;
+  const field = id(34);
+  const href = fieldsHref(home, field);
+  for (const path of [home, '/en/realms/by-address/readers']) {
+    for (const address of [fieldsHref(path), fieldsHref(path, field)]) {
+      const params = new URL(address, 'https://rezics.invalid').searchParams;
+      expect(classificationDestination(path, params, true)).toBe(address);
+      expect(managedAddress(params)).toBeUndefined();
+    }
+  }
+  expect(admittedPublicationReturn(href)).toBe(href);
+  expect(initialDiscussionChoices(privateFields(), fieldsHref(home, id(3)), 'en')).toEqual([]);
+  for (const invalid of [
+    href + '&field=' + field,
+    href + '&source=managed',
+    href + '&view=classification',
+    href + '&cursor=later',
+    href + '&subject=' + id(4),
+    href + '&filters=' + field,
+    href + '&query=one',
+    href + '&emptyFieldId=' + field,
+    fieldsHref(home) + '&field=',
+    fieldsHref(home) + '&field=retired',
+    managedHref(home) + '&field=' + field,
+  ])
+    expect(admittedPublicationReturn(invalid)).toBeUndefined();
+});
+
+function privateFields(): DiscussionClassificationsPage {
+  return {
+    realmId,
+    policyRevision: 1,
+    coverage: 'current',
+    supportsAnswerStatus: false,
+    subjects: [],
+    thread: null,
+    discussions: [],
+    nextCursor: null,
+    canManage: true,
+    fields: [
+      {
+        id: id(34),
+        name: 'Section',
+        source: 'assignment',
+        maximum: 1,
+        required: false,
+        options: [
+          { id: id(1), managerOnly: true },
+          { id: id(2), parentId: id(1), label: 'Child', description: 'Hidden instructions', managerOnly: false },
+          { id: id(3), label: 'Reading notes', managerOnly: false },
+        ],
+      },
+    ],
+  };
+}
+
+test('invisible ancestors retire their paths and prevent guessing absence from a visible subset', () => {
+  const page = privateFields();
+  const field = page.fields[0]!;
+  const visible = fieldDirectory(page, field.id)?.selected;
+  expect(visible?.choices.map((item) => item.value)).toEqual(['Reading notes']);
+  expect(visible?.parents.size).toBe(0);
+  expect(visible?.empty).toBe(false);
+  expect(fieldDirectory(page, field.options[2]!.id)).toBeUndefined();
+  field.options.pop();
+  expect(fieldDirectory(page, field.id)).toBeUndefined();
+  expect(fieldDirectory(page)?.fields).toEqual([]);
+  field.options[0]!.label = 'Notes';
+  const restored = fieldDirectory(page, field.id)?.selected;
+  expect(restored?.empty).toBe(true);
+  expect(restored?.parents.has(id(1))).toBe(true);
+  expect(restored?.choices[1]?.path).toEqual(['Notes', 'Child']);
+});
+
+test('a public projection needs its own empty permission and retains distinct same-name Subject targets', () => {
+  const page = {
+    realmId,
+    coverage: 'current',
+    supportsAnswerStatus: false,
+    discussions: [],
+    nextCursor: null,
+    fields: [
+      {
+        id: id(34),
+        name: 'Verified model',
+        source: 'approval',
+        canFilterEmpty: false,
+        options: [
+          { id: id(11), subjectId: id(1) },
+          { id: id(12), subjectId: id(2) },
+        ],
+      },
+    ],
+    subjects: [1, 2].map((key) => ({ id: id(key), type: 'rezics:AIModel', name: 'Atlas' })),
+  } satisfies ManagedPage;
+  const directory = fieldDirectory(page, id(34))!.selected!;
+  expect(directory.empty).toBe(false);
+  expect(directory.choices.map((row) => row.id)).toEqual([id(11), id(12)]);
+  expect(directory.choices[0]!.value).not.toBe(directory.choices[1]!.value);
+  expect(directory.choices.every((item) => item.value.startsWith('Atlas'))).toBe(true);
+  expect(
+    fieldDirectory({ ...page, fields: [{ ...page.fields[0]!, canFilterEmpty: true }] }, id(34))?.selected?.empty,
+  ).toBe(true);
+});
+
+test('a managed search keeps every selection on a Thread return and shares only the first page', () => {
+  const path = '/zh-Hans/realms/' + realmId;
+  const selection = {
+    query: '甲'.repeat(256),
+    filters: Array.from({ length: 32 }, (_, n) => id(n + 100)).join(','),
+    subjectId: id(1),
+    emptyFieldId: id(2),
+    match: 'any',
+    descendants: 'yes',
+    questionsOnly: 'yes',
+    answerStatus: 'no-accepted-answer',
+    sort: 'oldest',
+  } as const;
+  const visit = { ...selection, cursor: 'x'.repeat(4096) };
+  const href = managedHref(path, visit);
+  expect(admittedPublicationReturn(href)).toBe(href);
+  expect(sharedManagedHref(path, visit)).toBe(managedHref(path, selection));
+  const params = new URL(href, 'https://rezics.invalid').searchParams;
+  expect(managedAddress(params)).toEqual(visit);
+  for (const term of ['', '  ', '\u0085', '😀'.repeat(129)]) {
+    params.set('query', term);
+    expect(managedAddress(params)).toBeUndefined();
+  }
+  params.set('query', '  model   42%_fix  ');
+  expect(managedAddress(params)).toEqual({ ...visit, query: 'model 42%_fix' });
+  params.append('query', 'other');
+  expect(managedAddress(params)).toBeUndefined();
+});
+
 const thread = (n: number) => ({
   id: id(n),
   placeId: realmId,

@@ -7,6 +7,6 @@ JOIN LATERAL (
   FROM rating.question q
   LEFT JOIN rating.question_label_head h ON h.question_id = q.id
   LEFT JOIN rating.question_lifecycle l ON l.question_id = q.id
-  WHERE q.id = k.id
+  WHERE NOT q.personal AND q.id = k.id
   LIMIT 1
 ) own ON true;

@@ -33,6 +33,7 @@ function renderAuthoring(
   entry?: CommunityEntry,
   placeId = GLOBAL,
   communityReader = session === 'signed-in' ? reader : null,
+  subjectType = 'schema:Book',
 ) {
   const query = new QueryClient();
   const community: SubjectCommunity = {
@@ -67,17 +68,38 @@ function renderAuthoring(
   try {
     return renderToStaticMarkup(
       <QueryClientProvider client={query}>
-        <RatingControlContext.Provider value={{ locale: 'en', subjectId, returnTo, session, own: undefined }}>
+        <RatingControlContext.Provider
+          value={{
+            locale: 'en',
+            subjectId,
+            returnTo,
+            session,
+            own: session === 'signed-in' ? { reader, kind: 'ready', units: null } : undefined,
+            ...(session === 'signed-in' && {
+              binding: {
+                key: reader,
+                reader,
+                subjectId,
+                locale: 'en',
+                view: 'overview',
+                scope: { reader, admission: 1, view: 'overview', cacheEpoch: 0 },
+                isCurrent: () => true,
+                retire: () => {},
+                beginRatingWrite: () => null,
+              },
+            }),
+          }}
+        >
           <RatingsContext.Provider
             value={{
               question: { kind: 'ready', value: question },
               figure: { kind: 'absent' },
               global: { kind: 'absent' },
-              statistics: [],
+              statistics: { kind: 'ready', value: [] },
             }}
           >
             <SubjectCommunityContext.Provider value={community}>
-              <BookRatingProvider subjectId={subjectId} locale="en">
+              <BookRatingProvider subjectId={subjectId} subjectType={subjectType} locale="en">
                 <ReadingDomainContext value="book">
                   <BookPersonalRating />
                   <ReviewSection
@@ -102,6 +124,16 @@ function renderAuthoring(
     query.clear();
   }
 }
+
+test('an absent vote in the book layout opens a work editor only on an actual Book', () => {
+  const entry = { state: 'current', policy: { title: 'Reviews', revision: '1' }, action: 'allowed' } as const;
+  for (const type of ['schema:Book', 'schema:BookSeries', 'schema:ComicSeries', 'schema:PublicationVolume']) {
+    const document = renderedDocument(renderAuthoring('signed-in', entry, GLOBAL, reader, type));
+    const triggers = document.querySelectorAll('[data-slot=personal-rating-trigger]');
+    expect(triggers).toHaveLength(type === 'schema:Book' ? 1 : 0);
+    expect(document.querySelector('[data-slot=book-write-review]')).not.toBeNull();
+  }
+});
 
 test('guests can sign in to rate or review the displayed Book', () => {
   const html = renderAuthoring('signed-out', {

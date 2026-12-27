@@ -1,3 +1,4 @@
+import { testRouteKey } from '../support/test-kernel.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { normalizeDocument, serializeDocument } from '@rezics/document';
@@ -22,6 +23,7 @@ function registeredMentionEffect() {
   const effects = contentNoticeEffects(
     fixture.pool,
     createContentWorkAccess(() => new Date(), fixture.pool),
+    testRouteKey(),
   );
   expect(effects.map((effect) => effect.name)).toEqual([
     'content_mention_notice',

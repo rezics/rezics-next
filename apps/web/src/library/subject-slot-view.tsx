@@ -148,7 +148,7 @@ const buttonClass = buttonVariants({ variant: 'outline', className: 'ui-control'
 const primaryClass = buttonVariants({ variant: 'default', className: 'ui-control' });
 const personalLinkClass = cn(
   buttonVariants({ variant: 'outline', size: 'sm' }),
-  'ui-control-sm h-auto min-w-0 flex-1 py-1 text-center text-balance whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
+  'ui-control-sm h-auto min-w-0 flex-[1_1_7rem] py-1 text-center text-balance whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
 );
 const labelButtonClass = 'ui-control min-w-0';
 const subscribe = () => () => {};

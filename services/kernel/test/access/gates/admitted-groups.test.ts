@@ -302,6 +302,34 @@ test('Knowledge collaboration distinguishes the platform grant from the exact re
   }
 });
 
+test('private Realm controls require the exact operation, its full scope set and the matching gate', async () => {
+  const account = newId(0x1234);
+  await fixture.account(account);
+  const discussion = 'realm_discussion_classification';
+  const books = 'realm_book_labels';
+  const readDiscussion = 'realm:read_discussion_classifications';
+  const readBooks = 'realm:read_book_labels';
+  const markers = async (scopes: string[], expected: string[] = []) =>
+    read(await bearer(account, undefined, ['exposure:read', ...scopes]), expected);
+
+  await grant(account, `gate:${discussion}`);
+  const oneGrant = await markers(
+    ['realm:read', readDiscussion, readBooks],
+    ['realm.discussion_subjects', 'realm.discussion_classifications'],
+  );
+  expect(oneGrant).toContain(discussion);
+  expect(oneGrant).not.toContain(books);
+
+  await grant(account, `gate:${books}`);
+  const incomplete = await markers([readDiscussion, readBooks, 'thread:classify', 'realm:manage']);
+  expect(incomplete).not.toContain(discussion);
+  expect(incomplete).not.toContain(books);
+  await markers(['realm:read']);
+  await markers(['realm:read', readBooks], ['realm.book_labels']);
+  await markers(['realm:read', 'thread:classify'], ['realm.discussion_classifications_set']);
+  await markers(['realm:read', 'realm:manage'], ['realm.discussion_fields_set', 'realm.decide_book_label']);
+});
+
 test('An open Library advertises only the exact control operations covered by each credential', async () => {
   const readOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'library_entry:read', 'library_entry:list']);
   const writeOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'library_entry:update']);
@@ -344,6 +372,16 @@ test('An open Library advertises only the exact control operations covered by ea
     await read(readOnly, readOperations);
     await read(deleteOnly, ['library_entry.delete']);
     await read(writeOnly, writeOperations);
+    // An ordinary Library credential cannot open the question editor and needs no rating scope.
+    const questions = await bearer(ordinaryId, undefined, ['exposure:read', 'rating:vote']);
+    await read(questions, [
+      'rating.personal_directory',
+      'rating.personal_answers',
+      'rating.personal_questions',
+      'rating.personal_question_create',
+      'rating.personal_question_lifecycle',
+      'rating.personal_answer_set',
+    ]);
     const all = await bearer(ordinaryId, undefined, [
       'exposure:read',
       'library_entry:list',

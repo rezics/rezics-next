@@ -28,7 +28,7 @@ import { withConnection } from '../database/pool.ts';
 
 import { ProblemError } from '../http/problem-error.ts';
 
-import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 
 import { routeOf } from '../route/route.ts';
 
@@ -73,6 +73,21 @@ import {
   ClassificationBallotOwnPageSchema,
 } from './classification-ballot-own-page-schemas.ts';
 import { readAggregateFigure, readRatingPopulationPage } from './aggregate-read.ts';
+import { personalInventory } from './personal-inventory.ts';
+import { personalQuestions } from './personal-questions.ts';
+import {
+  PersonalDirectoryInput,
+  PersonalDirectoryPage,
+  PersonalAnswersInput,
+  PersonalAnswersPage,
+  PersonalQuestionTransition,
+  PersonalQuestionInput,
+  PersonalQuestionCreated,
+  PersonalQuestionQuery,
+  PersonalAnswerInput,
+  PersonalAnswerSaved,
+  PersonalQuestionPage,
+} from './personal-question-schemas.ts';
 import { createOwnVotesReader } from './own-votes-page.ts';
 import {
   OwnVotesPageQuerySchema,
@@ -287,6 +302,74 @@ function voteView(vote: Vote) {
 /** HTTP registrations are data; composition inspects these before mounting handlers. */
 export function ratingRouteDeclarations() {
   return {
+    personalDirectory: {
+      method: 'POST' as const,
+      path: customMethod('/v1/me/rating-questions', 'directory'),
+      options: {
+        body: PersonalDirectoryInput,
+        response: { 200: PersonalDirectoryPage, ...aggregateFailures() },
+        detail: { ...detail('rating.personal_directory'), 'x-read-only': true, 'x-private-response': true },
+      },
+    },
+    personalAnswers: {
+      method: 'POST' as const,
+      path: customMethod('/v1/me/rating-questions', 'answers'),
+      options: {
+        body: PersonalAnswersInput,
+        response: { 200: PersonalAnswersPage, ...aggregateFailures() },
+        detail: { ...detail('rating.personal_answers'), 'x-read-only': true, 'x-private-response': true },
+      },
+    },
+    personalQuestions: {
+      method: 'GET' as const,
+      path: '/v1/me/rating-questions' as const,
+      options: {
+        query: PersonalQuestionQuery,
+        response: { 200: PersonalQuestionPage, ...aggregateFailures() },
+        detail: detail('rating.personal_questions'),
+      },
+    },
+    createPersonalQuestion: {
+      method: 'POST' as const,
+      path: '/v1/me/rating-questions' as const,
+      options: {
+        headers: headers(),
+        body: PersonalQuestionInput,
+        response: {
+          201: withHeaders(PersonalQuestionCreated, { [SESSION_HEADER]: t.Optional(t.String()) }),
+          ...failures(),
+        },
+        detail: detail('rating.personal_question_create', true),
+      },
+    },
+    personalLifecycle: {
+      method: 'PUT' as const,
+      path: '/v1/me/rating-questions/:questionId/lifecycle' as const,
+      options: {
+        params: t.Object({ questionId: id }, closed),
+        headers: headers(),
+        body: PersonalQuestionTransition,
+        response: {
+          200: withHeaders(RatingQuestionLifecycleResultSchema(), { [SESSION_HEADER]: t.Optional(t.String()) }),
+          ...failures(),
+        },
+        detail: detail('rating.personal_question_lifecycle', true),
+      },
+    },
+    personalAnswer: {
+      method: 'PUT' as const,
+      path: '/v1/me/rating-questions/:questionId/answers/:targetId' as const,
+      options: {
+        params: t.Object({ questionId: id, targetId: id }, closed),
+        headers: headers(),
+        body: PersonalAnswerInput,
+        response: {
+          200: withHeaders(PersonalAnswerSaved, { [SESSION_HEADER]: t.Optional(t.String()) }),
+          ...failures(),
+        },
+        detail: detail('rating.personal_answer_set', true),
+      },
+    },
     route1: {
       method: 'GET' as const,
       path: '/v1/me/rating-votes' as const,
@@ -631,6 +714,86 @@ export function ratingRoutes(
   const classificationBallots = () => createClassificationBallotCommands(config());
   return sourceClassificationRoutes(app, dependencies, sourceDeclarations)
     .model('PublicFigure', PublicFigureSchema)
+    .post(
+      declarations.personalDirectory.path,
+      declarations.personalDirectory.options,
+      async ({ actor, body, admission, job, set }) => {
+        requirePersonalScope(actor);
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          command(() => personalInventory(config()).directory(actor, body, job.deadline)),
+        );
+      },
+    )
+    .post(
+      declarations.personalAnswers.path,
+      declarations.personalAnswers.options,
+      async ({ actor, body, admission, job, set }) => {
+        requirePersonalScope(actor, body.questionId);
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          command(() => personalInventory(config()).answers(actor, body, job.deadline)),
+        );
+      },
+    )
+    .get(
+      declarations.personalQuestions.path,
+      declarations.personalQuestions.options,
+      async ({ actor, query, admission, job, set }) => {
+        requirePersonalScope(actor, query.targetId);
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          command(() => personalQuestions(config()).page(actor, query, job.deadline)),
+        );
+      },
+    )
+    .post(
+      declarations.createPersonalQuestion.path,
+      declarations.createPersonalQuestion.options,
+      async ({ actor, body, headers, admission, job, session, set }) => {
+        requirePersonalScope(actor);
+        set.headers['cache-control'] = 'private, no-store';
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const result = await admission.run('normal', job, () =>
+          command(() => personalQuestions(config()).create(actor, body, { key, deadline: job.deadline })),
+        );
+        session.record({ partition: result.partition, epoch: result.epoch, position: result.position });
+        set.status = 201;
+        return result.value;
+      },
+    )
+    .put(
+      declarations.personalLifecycle.path,
+      declarations.personalLifecycle.options,
+      async ({ actor, params, body, headers, admission, job, session, set }) => {
+        requirePersonalScope(actor, params.questionId);
+        set.headers['cache-control'] = 'private, no-store';
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const result = await admission.run('normal', job, () =>
+          command(() =>
+            personalQuestions(config()).lifecycle(actor, { ...params, ...body }, { key, deadline: job.deadline }),
+          ),
+        );
+        session.record({ partition: result.partition, epoch: result.epoch, position: result.position });
+        return result.value;
+      },
+    )
+    .put(
+      declarations.personalAnswer.path,
+      declarations.personalAnswer.options,
+      async ({ actor, params, body, headers, admission, job, session, set }) => {
+        requirePersonalScope(actor, params.targetId, params.questionId);
+        set.headers['cache-control'] = 'private, no-store';
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const result = await admission.run('normal', job, () =>
+          command(() =>
+            personalQuestions(config()).answer(actor, { ...params, ...body }, { key, deadline: job.deadline }),
+          ),
+        );
+        session.record({ partition: result.partition, epoch: result.epoch, position: result.position });
+        return result.value;
+      },
+    )
     .get(declarations.route1.path, declarations.route1.options, async ({ actor, query, admission, job, set }) => {
       requirePersonalScope(actor);
       set.headers['cache-control'] = 'no-store';

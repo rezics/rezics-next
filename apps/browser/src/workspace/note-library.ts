@@ -8,14 +8,33 @@ export type ResearchNote = {
   body: string;
   references: string[];
   updated: number;
+  // Local receipt for one position in a notes file. Never follows a copy or an export.
+  restoredFrom?: string;
 };
 
 export const noteTitleLimit = 160;
 const graphemes = new Intl.Segmenter();
-type NoteText = Pick<ResearchNote, 'name' | 'body'>;
+export type NoteText = Pick<ResearchNote, 'name' | 'body'>;
 
 export function hasNoteContent({ name, body }: NoteText) {
   return /\S/.test(name) || /\S/.test(body);
+}
+
+export function validateNoteText(note: NoteText) {
+  if (!hasNoteContent(note)) throw new Error('Write a note or enter a title.');
+  if (note.name.length > noteTitleLimit) throw new Error('Use a title of up to ' + noteTitleLimit + ' characters.');
+}
+
+export function noteRecord({ name, body }: NoteText, now: number, original?: ResearchNote): ResearchNote {
+  validateNoteText({ name, body });
+  return {
+    id: original?.id ?? crypto.randomUUID(),
+    name,
+    body,
+    references: [],
+    updated: Math.max(now, (original?.updated ?? 0) + 1),
+    ...(original?.restoredFrom && { restoredFrom: original.restoredFrom }),
+  };
 }
 
 // Keep the excerpt out of the title field. Use the next text as context when openings repeat.
@@ -73,10 +92,10 @@ export async function saveNote(
 ) {
   const name = draft.name.trim();
   if (review && !name) throw new Error('Enter a note title.');
-  if (!hasNoteContent(draft)) throw new Error('Write a note or enter a title.');
-  if (name.length > noteTitleLimit) throw new Error('Use a title of up to ' + noteTitleLimit + ' characters.');
-  const id = original?.id ?? crypto.randomUUID();
+  let id: string;
   await edit((data) => {
+    const note = noteRecord({ name, body: draft.body }, Date.now(), original);
+    id = note.id;
     const space = workspace(data, spaceId);
     // Answer reviews refer to the exact saved sites shown in the dialog.
     // A different tab can edit the URL without changing the saved link ID.
@@ -102,15 +121,9 @@ export async function saveNote(
     const known = new Set([...space.items.map((item) => item.id), ...(original?.references ?? [])]);
     if (draft.references.some((id) => !known.has(id)))
       throw new Error('A link was removed. Detach the missing reference before saving.');
-    notes[index] = {
-      id,
-      name,
-      body: draft.body,
-      references: draft.references,
-      updated: Math.max(Date.now(), (original?.updated ?? 0) + 1),
-    };
+    notes[index] = { ...note, references: draft.references };
   });
-  return id;
+  return id!;
 }
 
 export function removeNote(spaceId: string, original: ResearchNote) {

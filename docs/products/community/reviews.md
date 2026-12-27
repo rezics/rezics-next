@@ -26,6 +26,27 @@ title or question to tell them apart. Choose **Manage answer** and open the info
 button to copy the original references. Two older answers may now open the same work
 after a merge. The original answers stay separate.
 
+## Compare books on your own question
+
+If **My questions** is available in a book's rating dialog, choose **Add a question**.
+Give it a name such as *Characterization*. Describe what you mean, for example whether
+you can tell who is speaking without a dialogue tag. Save a whole number from 0 to 10.
+Choose that same question on another book to compare the two.
+
+Two questions named *Characterization* can ask different things. Check the description
+and short reference. Create another question to change the meaning. **Retire question**
+moves it out of the active list across all books and keeps your answers. You can restore
+it from **Retired questions**. To remove a score, clear the answer. Zero counts as an answer.
+
+In **My ratings**, open **My questions · Only you**. Search by the start of the name
+and choose a question to see your scores from highest to lowest. Each page shows its
+own count. Keep going if a page is empty and offers **Next page**. After a merge, clearing
+an original answer leaves any answer on the destination intact.
+
+Only you can see these questions and scores. They stay out of group averages and review
+quotes. The **Private** filter under **Shared questions** refers to a different choice,
+the audience for an answer to a shared question.
+
 ## Whose ratings count?
 
 Read the question and group name beside each average. Your overall rating can count
@@ -35,7 +56,7 @@ recount. You keep your answer, though you may lose access to a protected questio
 If two Realms have the same name, match their short references before removing one
 from a comparison.
 
-Private and public answers both count anonymously in eligible averages. Clear an
+For a shared question, private and public answers both count anonymously in eligible averages. Clear an
 answer to withdraw it. Zero is a valid overall rating. Each work or release average
 needs five eligible votes for that question and group.
 

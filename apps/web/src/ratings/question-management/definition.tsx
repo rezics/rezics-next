@@ -35,11 +35,13 @@ export function QuestionPublication({ realmId }: { realmId: string }) {
 
 export function DefinitionTextField({
   field,
+  personal = false,
   value,
   disabled,
   onChange,
 }: {
   field: 'meaning' | 'label';
+  personal?: boolean;
   value: string;
   disabled: boolean;
   onChange: (text: string) => void;
@@ -62,7 +64,13 @@ export function DefinitionTextField({
     <Field className="min-w-0 gap-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <FieldLabel htmlFor={id}>
-          {caption ? m.rw_governance_caption() : m.realm_question_management_meaning()}
+          {personal
+            ? caption
+              ? m.rating_personal_label()
+              : m.rating_personal_meaning()
+            : caption
+              ? m.rw_governance_caption()
+              : m.realm_question_management_meaning()}
         </FieldLabel>
         <span
           id={`${id}-count`}
@@ -77,7 +85,11 @@ export function DefinitionTextField({
         <Textarea {...props} rows={4} className="max-h-64" onChange={(event) => onChange(event.currentTarget.value)} />
       )}
       <p id={`${id}-hint`} className="text-sm text-muted-foreground">
-        {caption ? m.realm_question_caption_display() : m.realm_question_meaning_hint()}
+        {caption
+          ? personal
+            ? m.rating_personal_reuse()
+            : m.realm_question_caption_display()
+          : m.realm_question_meaning_hint()}
       </p>
     </Field>
   );

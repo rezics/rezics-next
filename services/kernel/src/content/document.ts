@@ -14,6 +14,11 @@ import { MAX_DOCUMENT_BYTES } from './document-limits.ts';
 
 export { MAX_DOCUMENT_BYTES } from './document-limits.ts';
 
+/** Compact discovery text without expanding stored prose or changing the canonical document. */
+export function discoveryText(text: string): string {
+  return text.replace(/\s+/gu, ' ').trim();
+}
+
 function matchesDocumentDigest(bytes: Buffer, digest: string) {
   return bytes.length <= MAX_DOCUMENT_BYTES && createHash('sha256').update(bytes).digest('hex') === digest;
 }

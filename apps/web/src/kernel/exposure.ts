@@ -3,7 +3,12 @@ import { queryOptions, useQuery, QueryClient, QueryClientContext } from '@tansta
 import { createIsomorphicFn, createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { Fragment, createElement, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { useSession } from '../session/query';
-import { viewerExposureLifetime, viewerExposureQuery, type ExposureReadState } from './viewer-exposure';
+import {
+  viewerExposureLifetime,
+  viewerExposureQuery,
+  type ExposureReadState,
+  type ViewerExposure,
+} from './viewer-exposure';
 
 const libraryMarkers = Object.fromEntries(LIBRARY_OPERATION_MARKERS.map((id) => [id, id])) as {
   [Id in (typeof LIBRARY_OPERATION_MARKERS)[number]]: Id;
@@ -46,7 +51,15 @@ export const operationGroups = {
   'knowledge_document.select_publication': 'knowledge_document.select_publication',
   'subject.create': 'subject.create',
   'realm.create': 'realm.create',
-  'realm.thread_tags': 'realm_thread_tags',
+  'realm.discussion_classifications': 'realm.discussion_classifications',
+  'realm.discussion_classifications_set': 'realm.discussion_classifications_set',
+  'realm.discussion_fields_set': 'realm.discussion_fields_set',
+  'realm.discussion_subjects': 'realm.discussion_subjects',
+  'realm.public_discussion_classifications': 'realm_discussion_directory',
+  'realm.public_discussion_subjects': 'realm_discussion_directory',
+  'realm.public_discussion_labels': 'realm_discussion_directory',
+  'realm.book_labels': 'realm.book_labels',
+  'realm.decide_book_label': 'realm.decide_book_label',
   'thread.list_polls': 'community_poll_directory',
   'provider_review.list': 'provider_review.list',
   'messaging.list': 'messaging',
@@ -200,6 +213,56 @@ export const prepareExposure = createIsomorphicFn()
 const subscribe = () => () => {};
 // Standalone server-rendered previews have no query provider and remain closed.
 const previewClient = new QueryClient();
+const discussionDirectory = 'realm.public_discussion_classifications';
+export const publicDiscussionExposureKey = anonymousQuery.queryKey;
+
+/** A staff gate grant cannot stand in for a current public opening. */
+export function publicDiscussionOpen(client: QueryClient): boolean {
+  const reader = viewerExposureLifetime(client).getSnapshot();
+  if (reader.state === 'signed-in') {
+    const personal = client.getQueryState<ViewerExposure>(viewerExposureQuery(reader.observation).queryKey);
+    if (
+      !personal ||
+      personal.isInvalidated ||
+      personal.status !== 'success' ||
+      personal.fetchStatus !== 'idle' ||
+      personal.data?.subject !== reader.observation.subject ||
+      personal.data.state === 'denied' ||
+      personal.data.state === 'unavailable' ||
+      !operationIsAdmitted(discussionDirectory, personal.data.admitted)
+    )
+      return false;
+  } else if (reader.state !== 'signed-out') return false;
+  const current = client.getQueryState<ExposureResult>(publicDiscussionExposureKey);
+  return (
+    current?.status === 'success' &&
+    current.fetchStatus === 'idle' &&
+    !current.isInvalidated &&
+    current.data?.state === 'ready' &&
+    operationIsAdmitted(discussionDirectory, current.data.admitted)
+  );
+}
+
+export function usePublicDiscussionAdmission(enabled: boolean): OperationAdmission {
+  const client = useContext(QueryClientContext) ?? previewClient;
+  const lifetime = viewerExposureLifetime(client);
+  const reader = useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
+  const active = enabled && (reader.state === 'signed-in' || reader.state === 'signed-out');
+  const viewer = reader.state === 'signed-in' ? reader.observation : undefined;
+  const refresh = { refetchOnWindowFocus: 'always', refetchOnReconnect: 'always' } as const;
+  const opening = useQuery({ ...anonymousQuery, ...refresh, enabled: active }, client);
+  const account = useQuery({ ...viewerExposureQuery(viewer), ...refresh, enabled: active && !!viewer }, client);
+  if (!active || opening.isPending || opening.isFetching || (viewer && (account.isPending || account.isFetching)))
+    return 'unknown';
+  if (
+    opening.isError ||
+    opening.data?.state === 'unavailable' ||
+    (viewer && (account.isError || account.data?.state === 'unavailable'))
+  )
+    return 'unavailable';
+  return publicDiscussionOpen(client) ? 'available' : 'denied';
+}
+
 export function useOperationAdmission(
   operation: GatedOperation,
   documentAdmitted?: readonly string[],

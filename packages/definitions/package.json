@@ -20,6 +20,7 @@
     "./reviewed-vocabulary": "./src/reviewed-vocabulary.ts",
     "./validate": "./src/validate.ts",
     "./bulk": "./src/bulk.ts",
+    "./rating-target": "./src/rating-target.ts",
     "./source-classification": "./src/source-classification.ts",
     "./source-statistic-observation": "./src/source-statistic-observation.ts",
     "./vndb-work-tag-snapshot": "./src/vndb-work-tag-snapshot.ts",

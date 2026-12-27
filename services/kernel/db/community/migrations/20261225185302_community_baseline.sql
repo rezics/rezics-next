@@ -295,6 +295,14 @@ BEGIN
 END;
 $$;
 
+CREATE FUNCTION community.keep_book_label_decision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Realm book label decisions are append-only' USING ERRCODE = '23514';
+END;
+$$;
+
 CREATE FUNCTION community.lock_realm_member_count() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -1011,6 +1019,38 @@ CREATE TABLE community.realm_ban (
     CONSTRAINT realm_ban_pkey PRIMARY KEY (route, realm_id, account_id, valid WITHOUT OVERLAPS)
 );
 
+-- A Realm can speak about any readable Book and Concept without hosting a catalogue.
+-- The native write basis owns the operator identity. Never copy it into the assertion.
+CREATE TABLE community.realm_book_label_decision (
+    route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
+    realm_id uuid NOT NULL,
+    book_id uuid NOT NULL,
+    property text NOT NULL CHECK (property IN ('schema:genre', 'schema:keywords')),
+    concept_id uuid NOT NULL,
+    decision_id uuid NOT NULL,
+    endorsed boolean NOT NULL,
+    predecessor uuid,
+    recorded_transaction_id uuid NOT NULL,
+    decided_at timestamptz NOT NULL CHECK (isfinite(decided_at)),
+    PRIMARY KEY (route, decision_id),
+    CHECK (route = get_byte(uuid_send(decision_id), 10) * 256 + get_byte(uuid_send(decision_id), 11)),
+    CHECK (book_id <> concept_id AND decision_id <> predecessor),
+    CHECK (endorsed OR predecessor IS NOT NULL),
+    UNIQUE (route, realm_id, book_id, property, concept_id, decision_id, endorsed)
+);
+
+-- Keep the withdrawal head for compare-and-swap, outside both active list indexes.
+CREATE TABLE community.realm_book_label_head (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    book_id uuid NOT NULL,
+    property text NOT NULL,
+    concept_id uuid NOT NULL,
+    decision_id uuid NOT NULL,
+    endorsed boolean NOT NULL,
+    PRIMARY KEY (route, realm_id, book_id, property, concept_id)
+);
+
 CREATE TABLE community.realm_category (
     route integer NOT NULL,
     category_id uuid NOT NULL,
@@ -1545,6 +1585,11 @@ CREATE UNIQUE INDEX realm_ban_current ON community.realm_ban (route, realm_id, a
 
 CREATE INDEX realm_ban_expiry ON community.realm_ban (route, realm_id, upper(valid), account_id) INCLUDE (valid) WHERE (NOT upper_inf(valid));
 
+CREATE INDEX realm_book_label_by_book ON community.realm_book_label_head
+    (route, realm_id, book_id, property, concept_id) WHERE endorsed;
+CREATE INDEX realm_book_label_by_concept ON community.realm_book_label_head
+    (route, realm_id, concept_id, property, book_id) WHERE endorsed;
+
 CREATE INDEX realm_claim_request_pending_review ON community.realm_claim_request (route, realm_id, orphaned_at, request_id) INCLUDE (account_id, requested_at) WHERE (state = 'pending'::text);
 
 CREATE INDEX realm_directory_public_page ON community.realm (route, realm_id) WHERE ((state = 'active'::text) AND (visibility = 'public'::text));
@@ -1623,6 +1668,9 @@ CREATE TRIGGER publication_subject_handoff_dispatch AFTER INSERT OR UPDATE OF di
 
 CREATE TRIGGER realm_ban_publication_authority AFTER INSERT OR DELETE OR UPDATE ON community.realm_ban
     FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+CREATE TRIGGER realm_book_label_immutable BEFORE UPDATE OR DELETE ON community.realm_book_label_decision
+    FOR EACH ROW EXECUTE FUNCTION community.keep_book_label_decision();
 
 CREATE CONSTRAINT TRIGGER realm_discovery_board_log AFTER INSERT OR UPDATE ON community.realm_discovery_board DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION community.log_realm_discovery_board();
@@ -1744,6 +1792,14 @@ ALTER TABLE community.publication_subject_handoff
     ADD CONSTRAINT publication_subject_handoff_route_subject_id_intent_id_fkey
     FOREIGN KEY (route, subject_id, intent_id)
     REFERENCES community.publication_subject_reservation(route, subject_id, intent_id);
+
+ALTER TABLE community.realm_book_label_decision
+    ADD FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm (route, realm_id);
+
+ALTER TABLE community.realm_book_label_head
+    ADD FOREIGN KEY (route, realm_id, book_id, property, concept_id, decision_id, endorsed)
+    REFERENCES community.realm_book_label_decision (route, realm_id, book_id, property, concept_id, decision_id, endorsed);
 
 ALTER TABLE community.realm_category
     ADD CONSTRAINT realm_category_route_realm_id_fkey

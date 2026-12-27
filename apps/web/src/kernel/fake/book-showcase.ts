@@ -59,6 +59,7 @@ import { authorAvatar, authorBanner, profileArtwork } from '../fixtures/profile-
 import { atlasAuthorFollowerCount, atlasRelatedBooks } from '../fixtures/book-overview-atlas';
 import type { FakeRoute } from '../fake-modules';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
+import { bookPersonalQuestions, bookPersonalQuestionRoutes } from './book-personal-questions';
 import { bookFollowRoutes } from './book-follows';
 import {
   communityCurrentEntry,
@@ -200,6 +201,7 @@ function createBookVisit(scenario: BookScenario) {
     failed: false,
     follows: new Set<string>(),
     votes,
+    personalQuestions: bookPersonalQuestions(),
     clearedRevisions: new Map<string, number>(),
     ratingTrace: null as { pair: string; writes: { key: string | null; revision: number | null | undefined }[] } | null,
     narration: scenario === 'narration' || scenario === 'narration-uncertain',
@@ -227,6 +229,12 @@ export function prepareBookShowcase(next: BookScenario = 'rich'): () => void {
 }
 export function bookStoryEntry(id: string) {
   return selected.libraryEntries.get(id);
+}
+
+export function mergeBookWhileRating() {
+  const visit = selected.personalQuestions;
+  visit.merged = true;
+  return () => visit.questions.length;
 }
 
 /** A second tab advances only this answer after the first tab has opened its editor. */
@@ -1264,6 +1272,7 @@ export const routes: FakeRoute[] = [
     path: `/v1/threads/${articleThread.id}/reading-page`,
     story: () => ({ status: 200, __responseBody: authoredReadingPage(articleThread) }),
   },
+  ...bookPersonalQuestionRoutes(() => selected.personalQuestions),
   ...bookFollowRoutes(isBookShowcase, () => selected.follows),
   {
     method: 'GET',

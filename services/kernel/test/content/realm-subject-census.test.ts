@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { createThread, createPost } from '../../src/content/commands.ts';
 import { createRealmParticipationCheck } from '../../src/community/participation.ts';
+import linkedProof from '../../src/content/classification-linked.sql';
 import { createRealmSubjectCensus } from '../../src/content/realm-subject-census.ts';
 import {
   createRealmSubjectCandidates,
@@ -111,6 +112,14 @@ test.serial(
     const store = createRealmSubjectCandidates(world.db.pool);
     const actual = await store.thread(world.realm.realmId, discussion.threadId, null, deadline());
     expect(actual).toHaveLength(2);
+    const creation = await world.db.admin.query<{ at: string; published: string }>(
+      `SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at,
+              to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published
+       FROM content.thread WHERE route=$1 AND thread_id=$2`,
+      [routeOf(discussion.threadId), discussion.threadId],
+    );
+    expect(actual.every((candidate) => candidate.createdAt === creation.rows[0]!.at)).toBe(true);
+    expect(actual.every((candidate) => candidate.publishedAt === creation.rows[0]!.published)).toBe(true);
     expect(actual.every((c) => c.opening === rows.find((r) => r.thread_id === c.thread)!.opening_id)).toBe(true);
     // A completed structural cut cannot fabricate the separately owned capabilities.
     const reader = {
@@ -141,6 +150,8 @@ test.serial(
       thread,
       original,
       terminal: original,
+      createdAt: '2026-12-27T14:30:45.731829Z',
+      publishedAt: null,
       identityEpoch: '9007199254740993',
       opening: newId(0x1234),
       revision: newId(0x1234),
@@ -169,3 +180,60 @@ test.serial(
     expect(row.position).toBe(version.position);
   },
 );
+
+test.serial('a structural draft joins the linked order once at its exact first publication', async () => {
+  const store = createRealmSubjectCandidates(world.db.pool);
+  const realm = world.realm.realmId as string;
+  const route = routeOf(realm)!;
+  const original = newId(0x2345);
+  const board = newId(route);
+  const source: RealmSubjectCandidate = {
+    realm,
+    board,
+    original,
+    terminal: original,
+    identityEpoch: '1',
+    thread: newId(0x1234),
+    opening: newId(0x1234),
+    revision: newId(0x1234),
+    kind: 'discussion',
+    active: true,
+    createdAt: '2026-12-20T12:00:00.000001Z',
+    publishedAt: '2026-12-26T12:00:00.000001Z',
+  };
+  const draft = {
+    ...source,
+    thread: newId(0x1234),
+    opening: newId(0x1234),
+    revision: newId(0x1234),
+    createdAt: '2026-12-19T00:00:00.000001Z',
+    publishedAt: null,
+  };
+  const cut = { epoch: 1, position: '1' };
+  await store.write(source, cut, 'baseline', deadline());
+  const prefix = async (through: string) =>
+    (
+      await linkedProof.run(world.db.pool, {
+        route,
+        board_id: board,
+        realm_id: realm,
+        subject_id: original,
+        through_time: through,
+        through_id: source.thread,
+      })
+    )?.revision;
+  const prior = await prefix('infinity');
+  expect(prior).toContain(source.thread);
+  await store.write(draft, cut, 'baseline', deadline());
+  expect(await prefix('infinity')).toBe(prior);
+  const version = { epoch: 1, position: '2' };
+  const published = { ...draft, revision: newId(0x1234), publishedAt: '2026-12-26T12:00:00.000002Z' };
+  await store.fence(realm, draft.thread, version, deadline());
+  await store.write(published, version, 'live', deadline());
+  expect(await prefix(source.publishedAt!)).toBe(prior);
+  expect(await prefix('infinity')).toContain(published.thread);
+  expect((await store.thread(realm, draft.thread, null, deadline()))[0]).toEqual(published);
+  await expect(
+    store.write({ ...published, publishedAt: published.createdAt }, version, 'live', deadline()),
+  ).rejects.toThrow('Thread first publication time changed');
+});

@@ -1,3 +1,4 @@
+import { admittedPublicationReturn } from './publication-return';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import {
   createElement,
@@ -53,17 +54,26 @@ export function threadCreationSubjectRealm(
   if (area === 'subjects' && id === subject && view === 'discussion' && realm) return realm;
 }
 
-/** Changing a meeting, preset or required root leaves the current editor. */
+export function classificationReturn(value: unknown) {
+  const href = admittedPublicationReturn(value);
+  return href && new URL(href, 'https://rezics.invalid').searchParams.get('view') === 'classification'
+    ? href
+    : undefined;
+}
+
+/** A filtered Realm visit owns its initial choices and its private return. */
 export function threadCreationNavigationContext({ pathname, search }: AuthoringLocation): string {
   const { subject, returnTo } = threadCreationPreset(search);
   const realm = threadCreationSubjectRealm(subject, returnTo);
   const meeting = search.meeting;
   const step = stepAt(returnTo);
+  const classification = classificationReturn(search.returnTo);
   return JSON.stringify([
     pathname,
     subject ?? null,
     realm ?? null,
     ...(meeting === undefined ? [] : [meeting]),
+    ...(classification ? [{ classification }] : []),
     ...(step ? [{ step }] : []),
   ]);
 }
@@ -75,12 +85,14 @@ export function threadCreationEditorKey(
   subjectRoot?: string,
   meetingId?: string,
   step?: string,
+  classification?: string,
 ): string {
   return JSON.stringify([
     boardId,
     presetSubject ?? null,
     subjectRoot ?? null,
     ...(meetingId ? [meetingId] : []),
+    ...(classification ? [{ classification }] : []),
     ...(step ? [{ step }] : []),
   ]);
 }

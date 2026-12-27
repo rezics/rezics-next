@@ -56,6 +56,76 @@ with the current publication place selected for writing. The list still covers t
 authoring advice determines whether the reader can ask. Answer status filters remain specific to places
 that supply those statuses.
 
+## Classify a Realm discussion
+
+Start on a filtered Realm visit to keep that selection on return. Use the localized Realm ID even when
+the reader arrived by address. Keep cursors only within the signed-in visit. A different classification
+return starts a new [composer lifetime](thread-creation-lifetime.md) after the departure decision.
+
+When the filter names an opening Subject, [Link subject](filtered-discussion-subject.tsx) offers
+that original beside the title. Inspect the name and type, then check it to add the reference.
+Clear it there or in **Subjects** below the body. For example, a report about a model under
+**Bugs** needs both the model reference and the section choice. A Subject-backed field alone
+supplies no suggestion. A question filter stays on the return even when the author writes an
+ordinary discussion.
+
+Offer this only to the personal author of a new public Realm discussion. Read the directory
+with the same viewer and filter, omitting all cursors. The linked view needs a readable opening
+for the exact ID and type. The managed view verifies the explicit Subject even if no opening
+matches every condition. Check again on selection. Discard a late result after a change of
+reader, role, draft mode, filing or selected Subjects. A refusal or redirect offers a jump to the
+ordinary subject search. Never substitute a same-name match or infer manager approval.
+
+A confirmed link joins the ordinary ordered list of up to 128 unique opening Subjects.
+It remains removable when the author changes the filing or saves a private draft. It never
+fixes the primary Subject. Publication checks the original again.
+
+The signed-in writer reads [discussionForm](discussion-form-transport.ts) for that public Realm.
+It supplies the current policy and permitted labels under posting authority, independently of access
+to the discussion directory. The [picker](../community/realm-community/discussion-choice-picker.tsx)
+shows at most eight fields and 64 options. Before the title, summarize direct selections and call
+out each unmet requirement. Expand the summary to inspect or change choices. A Subject choice
+retains its original type and identity even when its localized type name is unavailable.
+A local choice retains its option ID. Neither creates an opening reference. Classification does not
+apply to Global, reviews, replies or private draft saves. If the writer has choices when
+switching to a private draft, explain beside the switch that saving the draft omits them.
+Switching back before saving restores those choices. Publishing a saved draft requires
+a fresh decision under the current policy.
+
+A direct managed intersection can propose an editable set of assignments. Treat a union, descendant
+match, unassigned filter, unreadable option, incomplete observation or prohibited combination as
+insufficient to choose. Manager privileges require an explicit choice, even when a manager follows
+a filtered link. Never infer an approval from an opening being written. Review the destination
+and selected values before publishing. Refresh after a policy conflict without replacing the text.
+A failed form read blocks publication and leaves draft saving available.
+
+The [choice rules](../community/realm-community/discussion-choices.ts) check required fields,
+per-field maxima and the 32-choice total. For a published Thread compare the original and proposed
+paths, including ancestors. A non-manager must preserve protected choices and cannot enter or leave
+a combination containing all its restricted values. Managers can approve only a reference the
+current opening supplies. When new limits are lower, permit intermediate reductions and require
+every limit at submission.
+
+Submit the reviewed public policy revision and exact option IDs, including an empty list for a
+Realm with no fields. Omit classification for a protected Realm. The Kernel rechecks current grants
+and policy on direct publication and the first publication of a saved opening.
+
+On a fresh classified write, [decode the native problem](opening-classification.ts). A confirmed
+`not_applied` conflict, missing resource or denial can have several causes. Read the same
+[author’s form](discussion-form.tsx) once. When the revision changed or the assignments are no
+longer permitted, keep the title, body, references and other controls. Clear an inadmissible set
+as a whole. If a fresh member read confirms a protected Realm, clear every choice. Explain the
+change and require confirmation for the replacement before publishing. Apply the same review
+when **Refresh choices** or a fresh Realm Home reveals the change. A matching form leaves
+the original refusal in place. A failed read blocks publication until the author refreshes.
+Keep a revision precondition failure and an idempotency conflict separate from a policy change.
+
+An uncertain delivery retains the original command and key. A later refusal can precede receipt
+lookup and cannot establish the first attempt’s outcome. Keep the exact retry available and
+prevent a replacement. [My contributions](../community/my-realms-lifetime.md#my-contributions)
+can help locate a discussion. Only a successful receipt confirms the request.
+[Server drafts](own-drafts/README.md) and [Studio](../studio/drafts.md) apply the same rule.
+
 ## Writing a work review
 
 [ReviewSection](../features/pages/review-section.tsx) links to the
@@ -78,8 +148,10 @@ on arrival, show any browser preview before the fields, and wait for Restore. Ke
 return address across the change.
 
 [ReviewRating](./review-rating.tsx) lets the author save a ten-point rating above the title without leaving the
-[editor](../stories/book/works/review-composer.stories.tsx). The personal rating dialog uses the work
-question, reader lease, audience preference and revision-checked save. Publication waits for a pending save.
+[editor](../stories/book/works/review-composer.stories.tsx). Offer the editor only when the existing
+Subject read identifies an exact [work target](../../../../services/kernel/src/rating/docs/votes.md#target-types).
+A missing type or a different grain leaves the review writer and independently admitted citations available.
+The rating dialog uses the standard work question, reader lease, audience preference and revision-checked save. Publication waits for a pending save.
 Only **Show in review** includes the confirmed answer and its revision. Before selection, a screen reader
 can announce the score and explain that the review will show it even if the rating is private.
 A changed rating needs fresh consent.

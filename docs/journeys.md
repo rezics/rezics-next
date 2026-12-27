@@ -25,8 +25,8 @@ explains the boundaries. [Release scope](scope.md) determines which parts are pu
   who can participate and who moderates it. A post can refer to several Subjects or none at all.
 - **How did I find it?** A **Zone** can bring works and communities together for a particular audience.
   A Realm with an encyclopedia groups its selected Subjects under [Characters, Works and Concepts](../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories).
-  A discussion tag points to a Concept referenced by the opening post. A Realm can host that discussion
-  even if its editors have never selected the Concept for the encyclopedia.
+  **Discussion filters** combines [opening links and Realm choices](realm-classification.md).
+  A reader can find a group's confirmed reports about a model even without an encyclopedia.
   Finding a discussion through a different path leaves its home and access rules intact.
 - **Which copy can I sell?** [Inventory](inventory.md) shows the assets an account actually
   holds, including restricted items. Market checks the exact copy again before reserving it.

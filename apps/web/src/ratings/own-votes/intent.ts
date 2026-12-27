@@ -29,8 +29,14 @@ export function isAdmittedVoteAction(entry: OwnVoteEntry, action: unknown, metho
   const expected = ownVotePath(entry.targetId, entry.questionId);
   if (method === 'PUT') return action.state === 'editable' && action.put === expected;
   if (method === 'DELETE')
-    return (action.state === 'editable' || action.state === 'retired') && action.clear === expected;
-  return (action.state === 'editable' || action.state === 'retired') && action.readback === expected;
+    return (
+      (action.state === 'editable' || action.state === 'retired' || action.state === 'clear_only') &&
+      action.clear === expected
+    );
+  return (
+    (action.state === 'editable' || action.state === 'retired' || action.state === 'clear_only') &&
+    action.readback === expected
+  );
 }
 
 /** Describe only commands the editor can pair with an exact readback. */
@@ -81,7 +87,7 @@ export function createOwnVoteIntent(
       throw new Error('Choose a value on this question’s scale.');
     change = { method, body: Object.freeze({ units, audience, expectedRevision }) };
   } else if (
-    (entry.actions.state !== 'editable' && entry.actions.state !== 'retired') ||
+    entry.actions.state === 'unavailable' ||
     !isAdmittedVoteAction(entry, entry.actions, 'DELETE') ||
     !isAdmittedVoteAction(entry, entry.actions, 'GET')
   ) {
@@ -131,9 +137,7 @@ export function parseOwnVoteIntent(input: unknown): OwnVoteIntent | null {
   if (
     method === 'PUT'
       ? actions.state !== 'editable' || actions.put !== path || actions.readback !== path
-      : (actions.state !== 'editable' && actions.state !== 'retired') ||
-        actions.clear !== path ||
-        actions.readback !== path
+      : actions.state === 'unavailable' || actions.clear !== path || actions.readback !== path
   )
     return null;
   const common = {
@@ -161,6 +165,13 @@ function parseActions(value: unknown): OwnVoteActions | null {
     if (typeof value.put === 'string' && typeof value.clear === 'string' && typeof value.readback === 'string')
       return { state: 'editable', put: value.put, clear: value.clear, readback: value.readback };
   }
+  if (
+    value.state === 'clear_only' &&
+    value.reason === 'target_changed' &&
+    typeof value.clear === 'string' &&
+    typeof value.readback === 'string'
+  )
+    return { state: 'clear_only', reason: 'target_changed', clear: value.clear, readback: value.readback };
   if (value.state === 'retired' && value.reason === 'question_retired' && 'clear' in value && 'readback' in value) {
     if (typeof value.clear === 'string' && typeof value.readback === 'string')
       return { state: 'retired', reason: 'question_retired', clear: value.clear, readback: value.readback };

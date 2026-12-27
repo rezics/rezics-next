@@ -61,6 +61,59 @@ function setup(io: WatchManagementIO) {
   return { client, owner, controller };
 }
 
+test('a lost and restored directory grant cannot revive an earlier watch window or erase a pending stop', async () => {
+  const choice = '01900000-0000-7000-8000-000000000007';
+  const selected = managed({
+    subscriptionId: 'classified',
+    kind: 'publication',
+    revision: 3,
+    createdAt: readable.createdAt,
+    target: {
+      title: 'Private editions',
+      href: `/en/realms/01900000-0000-7000-8000-000000000008?view=classification&source=managed&filters=${choice}`,
+      scope: { names: ['Private editions'], incomplete: false },
+    },
+  });
+  const whole = managed({
+    subscriptionId: 'whole',
+    kind: 'publication',
+    revision: 1,
+    createdAt: inaccessible.createdAt,
+    target: { title: 'All discussions', href: '/en/discussions' },
+  });
+  const late = deferred<WatchRead>();
+  let reads = 0;
+  const commands: StopWatch[] = [];
+  const { controller } = setup({
+    read: async () => (++reads === 2 ? late.promise : page([selected, whole])),
+    stop: async (input) => {
+      commands.push(input);
+      return commands.length === 1 ? { kind: 'uncertain', problem: { status: 503, code: null } } : { kind: 'removed' };
+    },
+  });
+  controller.observeChoices(true);
+  await controller.selectKind('publication');
+  expect(controller.snapshot().rows[0]?.target).toEqual(selected.target);
+  const refresh = controller.refresh();
+  controller.observeChoices(false);
+  controller.observeChoices(true);
+  late.resolve(page([selected, whole]));
+  await refresh;
+  expect(controller.snapshot().rows[0]?.target).toBeNull();
+  expect(controller.captureReturn('classified', true)).toBeNull();
+  await controller.refresh();
+  expect(controller.snapshot().rows[0]?.target).toEqual(selected.target);
+  await controller.stop('classified');
+  controller.observeChoices(false);
+  expect(JSON.stringify(controller.snapshot())).not.toContain(choice);
+  expect(JSON.stringify(controller.snapshot())).not.toContain('Private editions');
+  expect(controller.snapshot().rows[1]).toEqual(whole);
+  await controller.retryOriginal();
+  expect(commands).toHaveLength(2);
+  expect(commands[1]).toBe(commands[0]);
+  expect(controller.snapshot().rows).toEqual([whole]);
+});
+
 test('unavailable management stays distinct from an actual empty page', async () => {
   const { controller } = setup(unavailableWatchManagement);
   await controller.first();

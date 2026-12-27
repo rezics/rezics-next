@@ -1,3 +1,4 @@
+import { classifiedOpeningFailure, type OpeningClassification } from './opening-classification';
 import type { KernelClient, PublishingAs } from '@rezics/client';
 import { serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
@@ -6,12 +7,11 @@ import { prepareSession, sessionSubject, viewerCredential } from '../session/req
 import { readDraftMediaStates } from './media-state';
 import type { EditFailure, RevisedPost, WriteFailure } from './actions';
 import type { CommunityPollInput } from './community-poll-draft';
-import type { PublicationScope } from './publication-scope';
+import { discussionSubjectLimit, isPublicationScopeId, type PublicationScope } from './publication-scope';
 
 type Refusal = (status: number, headers: HeadersInit | undefined, body?: unknown) => WriteFailure;
 export type StartedThread = NonNullable<Awaited<ReturnType<KernelClient['threads']['post']>>['data']>['thread'];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const nativeSubjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 type StartThreadBase = {
   title: string;
@@ -31,6 +31,7 @@ type ReviewFields = {
   voteCitations?: VoteCitation[];
 };
 type DiscussionFields = {
+  classification?: OpeningClassification;
   kind?: undefined;
   publishingAs?: PublishingAs;
   question?: true;
@@ -48,11 +49,10 @@ export function discussionSubjectIds(input: object): string[] {
   if ('subjectId' in input && !('placeId' in input)) throw new Error('Invalid discussion subject');
   if (!('subjectIds' in input)) return [];
   const ids = input.subjectIds;
-  if (!Array.isArray(ids) || ids.length > 128) throw new Error('Invalid discussion subjects');
+  if (!Array.isArray(ids) || ids.length > discussionSubjectLimit) throw new Error('Invalid discussion subjects');
   const seen = new Set<string>();
   for (const id of ids) {
-    if (typeof id !== 'string' || !nativeSubjectId.test(id) || seen.has(id))
-      throw new Error('Invalid discussion subjects');
+    if (!isPublicationScopeId(id) || seen.has(id)) throw new Error('Invalid discussion subjects');
     seen.add(id);
   }
   return [...ids];
@@ -94,6 +94,7 @@ export async function startThreadRequest(
         ...(input.subjectId === undefined ? {} : { subjectId: input.subjectId }),
         ...(citations ?? (subjectIds?.length ? { subjectIds } : {})),
         ...poll,
+        ...(input.kind === undefined && input.classification ? { classification: input.classification } : {}),
         ...(input.kind === undefined && input.publishingAs ? { publishingAs: input.publishingAs } : {}),
         ...(input.question ? { question: true as const } : {}),
         title: input.title,
@@ -109,6 +110,10 @@ export async function startThreadRequest(
       },
     );
     if (result.error) {
+      if (input.kind === undefined && input.classification) {
+        const classified = classifiedOpeningFailure(result);
+        if (classified) return classified;
+      }
       const failure = refusal(result.status, result.headers, result.error.value);
       if (failure.reason === 'media-unavailable') {
         failure.media = await readDraftMediaStates(client, authorization, input.mediaIds ?? []);
@@ -144,6 +149,7 @@ export type RevisePostInput = {
   boardId?: string;
   title?: string;
   visibility?: 'draft' | 'published';
+  classification?: OpeningClassification;
   readCurrentOpeningTitle?: 'review' | 'discussion';
 };
 
@@ -202,6 +208,7 @@ export async function revisePostRequest(
         ...(input.boardId === undefined ? {} : { boardId: input.boardId }),
         ...(input.title === undefined ? {} : { title: input.title }),
         ...(input.visibility === undefined ? {} : { visibility: input.visibility }),
+        ...(input.classification ? { classification: input.classification } : {}),
       },
       {
         headers: {
@@ -212,6 +219,10 @@ export async function revisePostRequest(
       },
     );
     if (result.error) {
+      if (input.classification) {
+        const classified = classifiedOpeningFailure(result);
+        if (classified) return classified;
+      }
       if (result.status === 412) {
         const current = await client.posts({ id: input.postId }).get({ headers: { authorization } });
         if (!current.error && current.data) {

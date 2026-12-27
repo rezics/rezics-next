@@ -1,0 +1,265 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import {
+  comparingEditions,
+  featured,
+  prepareManagedDiscussions,
+  readingSection,
+} from '../../../kernel/fake/managed-classification';
+import { linkedModel } from '../../../kernel/fake/realm-discovery';
+import { interfaceRealmId, interfaceRealmDiscussionThreads } from '../../../kernel/fake/realm-home-interface';
+import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
+import { m } from '../../../paraglide/messages.js';
+import { managedHref, type ManagedFilters } from '../../../community/realm-community/managed-address';
+import { threadHref } from '../../../threads/thread-href';
+import { PageStory, pageReady } from '../../page';
+
+const first = interfaceRealmDiscussionThreads[0]!;
+const comparison = interfaceRealmDiscussionThreads[4]!;
+function render(
+  query: ManagedFilters | 'thread',
+  scenario: Parameters<typeof prepareManagedDiscussions>[0] = 'current',
+  accountId: string | null = realmSettingsOwnerId,
+) {
+  const path = query === 'thread' ? threadHref(first) : managedHref('/realms/' + interfaceRealmId, query);
+  const prepareFixture = () => {
+    const requests = prepareStoryServerRequests();
+    const release = prepareManagedDiscussions(scenario);
+    return () => {
+      release();
+      requests();
+    };
+  };
+  return () => (
+    <PageStory
+      visitor={accountId ? 'Signed In' : 'Signed Out'}
+      credentialMode={accountId ? 'session' : 'anonymous'}
+      {...(accountId ? { accountId } : {})}
+      path={path}
+      prepareFixture={prepareFixture}
+    />
+  );
+}
+const meta = {
+  title: 'Realms/Realm - Readers Across Languages/Realm classifications',
+  id: 'realms-readers-across-languages-managed',
+  parameters: {
+    layout: 'fullscreen',
+    admitted: [
+      'realm.discussion_subjects',
+      'realm.discussion_classifications',
+      'realm.discussion_classifications_set',
+      'realm.discussion_fields_set',
+    ],
+  },
+  render: render({}),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await waitFor(
+      () => {
+        const ready =
+          context.canvasElement.querySelector(
+            '[data-discovery-heading="results"], [data-slot="thread-classification"]',
+          ) ?? view.queryByRole('link', { name: m.rcm_sign_in() });
+        expect(ready).toBeVisible();
+      },
+      { timeout: 8000 },
+    );
+  },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Directory: Story = {};
+export const ReadOnlyManager: Story = {
+  parameters: {
+    admitted: ['realm_discussion_classification', 'realm.discussion_subjects', 'realm.discussion_classifications'],
+  },
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await expect(await view.findByRole('navigation', { name: m.rcm_browse() })).toBeVisible();
+    await expect(view.queryByRole('link', { name: m.rcm_configure() })).toBeNull();
+  },
+};
+const publicDirectory = { admitted: ['realm_discussion_directory'] };
+const combined = { filters: comparingEditions + ',' + featured, subjectId: linkedModel.id };
+export const Guest: Story = { parameters: publicDirectory, render: render(combined, 'current', null) };
+export const RefineModel: Story = {
+  tags: ['interaction', '!dev'],
+  parameters: publicDirectory,
+  render: render({ subjectId: linkedModel.id }, 'current', null),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const directory = () => view.findByRole('navigation', { name: m.rcm_browse() });
+    await expect(await view.findByRole('link', { name: first.title! })).toBeVisible();
+    const status = within(await directory()).getByRole('link', { name: /Featured/ });
+    await expect(status.getAttribute('href')).toContain('subject=' + linkedModel.id);
+    await userEvent.click(status);
+    const result = await view.findByRole('link', { name: comparison.title! });
+    await expect(result).toBeVisible();
+    await expect(view.queryByRole('link', { name: interfaceRealmDiscussionThreads[1]!.title! })).toBeNull();
+    const section = within(await directory()).getByRole('link', { name: /Comparing editions/ });
+    await expect(section).toHaveAccessibleDescription('Compare passages, translations or printings side by side.');
+    const query = new URL(section.getAttribute('href')!, 'https://rezics.invalid').searchParams;
+    await expect(query.get('subject')).toBe(linkedModel.id);
+    await expect(query.get('filters')?.split(',')).toEqual([featured, comparingEditions]);
+    await userEvent.click(section);
+    await expect(await view.findByRole('link', { name: comparison.title! })).toBeVisible();
+    const other = within(await directory()).getByRole('link', { name: /Book club/ });
+    const move = new URL(other.getAttribute('href')!, 'https://rezics.invalid').searchParams;
+    await expect(move.get('subject')).toBe(linkedModel.id);
+    await expect(move.get('filters')?.split(',')).toHaveLength(2);
+    await expect(move.get('filters')).toContain(featured);
+    await expect(move.get('filters')).not.toContain(comparingEditions);
+  },
+};
+export const MissingStarter: Story = { parameters: publicDirectory, render: render(combined, 'missing-starter', null) };
+export const GuestClosed: Story = { parameters: { admitted: [] }, render: render(combined, 'current', null) };
+export const PublicForMember: Story = {
+  parameters: publicDirectory,
+  render: render(combined, 'current', first.authorId),
+};
+export const Section: Story = { render: render({ filters: comparingEditions }) };
+export const Combined: Story = {
+  render: render({ filters: comparingEditions + ',' + featured, subjectId: linkedModel.id }),
+};
+export const FindInOpenings: Story = {
+  parameters: publicDirectory,
+  render: render({ ...combined, query: 'side by side' }, 'current', null),
+};
+export const FindInReplies: Story = { render: render({ filters: comparingEditions, query: 'fox' }) };
+export const NoAcceptedAnswer: Story = {
+  render: render({ filters: featured, questionsOnly: 'yes', answerStatus: 'no-accepted-answer' }),
+};
+export const Parent: Story = { render: render({ filters: readingSection, descendants: 'yes' }) };
+export const Sparse: Story = { render: render({ filters: readingSection, descendants: 'yes' }, 'sparse') };
+export const Empty: Story = { render: render({}, 'none') };
+export const Incomplete: Story = { render: render({}, 'incomplete') };
+export const Assignment: Story = { render: render('thread') };
+export const Author: Story = { render: render('thread', 'current', first.authorId) };
+export const ManagerOnly: Story = {
+  render: render('thread', 'manager-only', first.authorId),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await expect(await view.findByRole('link', { name: /Status.*Featured/ })).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.rcm_edit() })).toBeNull();
+  },
+};
+export const Conflict: Story = { render: render('thread', 'conflict') };
+export const LostSave: Story = { render: render('thread', 'lost') };
+export const ManagerToAuthor: Story = { render: render('thread', 'manager-to-author', first.authorId) };
+export const RefileAsAuthor: Story = {
+  ...ManagerToAuthor,
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const edit = () => view.findByRole('button', { name: m.rcm_edit() });
+    const save = () => view.getByRole('button', { name: m.rcm_save() });
+    await userEvent.click(await edit());
+    const topic = await view.findByRole('checkbox', { name: /Translation/ });
+    const model = view.getByRole('checkbox', { name: /NLLB-200/ });
+    await expect(topic).toHaveAccessibleName(/Translation · .+/);
+    await expect(topic).not.toHaveAccessibleName(/skos:Concept/);
+    await expect(model).toHaveAccessibleName(/NLLB-200 · .+/);
+    await expect(model).not.toHaveAccessibleName(/rezics:AIModel/);
+    await userEvent.click(await view.findByRole('checkbox', { name: /Featured/ }));
+    await userEvent.click(save());
+    await expect(await view.findByText(m.rcm_change_denied())).toBeVisible();
+    await userEvent.click(await edit());
+    const protectedStatus = await view.findByRole('checkbox', { name: /Featured/ });
+    await expect(protectedStatus).toHaveAttribute('aria-disabled', 'true');
+    await expect(protectedStatus).not.toBeChecked();
+    await userEvent.click(view.getByRole('checkbox', { name: /Open for suggestions/ }));
+    await userEvent.click(save());
+    await expect(await view.findByText(m.rcm_saved())).toBeVisible();
+    await expect(await view.findByRole('link', { name: /Status.*Open for suggestions/ })).toBeVisible();
+  },
+};
+
+export const SearchWithinSection: Story = {
+  tags: ['interaction', '!dev'],
+  render: render({ filters: comparingEditions, subjectId: linkedModel.id, cursor: 'past_hidden_rows' }, 'sparse'),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const field = await view.findByRole('searchbox', { name: m.rcm_search() });
+    await userEvent.type(field, 'side  by side');
+    await expect(view.getByRole('link', { name: first.title! })).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByText(m.board_discussion_search_sparse())).toBeVisible();
+    await userEvent.click(view.getByRole('link', { name: m.threads_next_page() }));
+    const result = await view.findByRole('link', { name: comparison.title! });
+    await expect(view.queryByRole('link', { name: first.title! })).toBeNull();
+    const destination = new URL(result.getAttribute('href')!, 'https://rezics.invalid');
+    const origin = new URL(destination.searchParams.get('placeReturn')!, destination);
+    await expect(origin.searchParams.get('query')).toBe('side by side');
+    await expect(origin.searchParams.get('filters')).toBe(comparingEditions);
+    await expect(origin.searchParams.get('subject')).toBe(linkedModel.id);
+    await expect(origin.searchParams.get('cursor')).toBe('past_hidden_rows');
+    const row = within(result.closest('li')!);
+    await expect(row.getByRole('link', { name: (name) => name.includes(m.rcm_approved_link()) })).toBeVisible();
+    const refine = row.getByRole('link', { name: /Status · Featured/ });
+    const selection = new URL(refine.getAttribute('href')!, destination).searchParams;
+    await expect(selection.get('filters')).toBe(comparingEditions + ',' + featured);
+    await expect(selection.get('query')).toBe('side by side');
+    await expect(selection.get('subject')).toBe(linkedModel.id);
+    await expect(selection.has('cursor')).toBe(false);
+  },
+};
+
+export const ChooseRepliesInSection: Story = {
+  ...FindInReplies,
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.board_discussion_search_replies_choose() }));
+    const picker = within(await view.findByRole('search', { name: m.discussion_reply_search_title() }));
+    await expect(picker.getByRole('searchbox', { name: m.gapreplysearch_field() })).toHaveValue('fox');
+    const choices = picker.getAllByRole('checkbox');
+    await expect(choices).toHaveLength(2);
+    for (const choice of choices) await expect(choice).not.toBeChecked();
+    await userEvent.click(picker.getByRole('checkbox', { name: /Which translation stayed with you/ }));
+    await userEvent.click(picker.getByRole('button', { name: m.search_submit() }));
+    const matches = await view.findByRole('list', { name: /Which translation stayed with you/ });
+    await expect(within(matches).getByText(/fox’s lines short/)).toBeVisible();
+  },
+};
+
+export const CombineAndReturn: Story = {
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.collection_filters() }));
+    const body = within(context.canvasElement.ownerDocument.body);
+    const panel = within(await body.findByRole('dialog', { name: m.collection_filters() }));
+    for (const name of [/Comparing editions/, /Featured/]) {
+      await userEvent.click(await panel.findByRole('checkbox', { name }));
+    }
+    await userEvent.click(panel.getByRole('link', { name: m.footprint_filter() }));
+    await waitFor(() => expect(view.getByRole('heading', { name: m.rcm_managed() })).toHaveFocus());
+    const result = await view.findByRole('link', { name: comparison.title! });
+    await expect(result.getAttribute('href')).toContain('placeReturn=');
+    await expect(view.queryByRole('link', { name: first.title! })).toBeNull();
+    await userEvent.click(result);
+    await expect(await view.findByRole('button', { name: m.rcm_edit() })).toBeVisible();
+    const breadcrumb = (await view.findAllByRole('link', { name: /Readers Across Languages/ })).find((link) =>
+      link.getAttribute('href')?.includes('source=managed'),
+    );
+    await expect(breadcrumb).toBeDefined();
+    await userEvent.click(breadcrumb!);
+    await expect(await view.findByRole('link', { name: comparison.title! })).toBeVisible();
+    await expect(view.queryByRole('link', { name: first.title! })).toBeNull();
+    const restored = view.getByRole('link', { name: comparison.title! });
+    await expect(decodeURIComponent(restored.getAttribute('href')!)).toContain(
+      'filters=' + comparingEditions + '%2C' + featured,
+    );
+  },
+};

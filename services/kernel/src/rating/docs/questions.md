@@ -26,10 +26,9 @@ in `owner_id` and the club in `realm_id`. The former identifies who acted. The l
 the definition's directory and read authority. Neither establishes that the creator is a counted
 member. [Population selection](votes.md#audience-and-population) is a separate operation.
 
-**Personal question authoring is a proposal.** The current creation route supports Realm definitions
-only. A private answer to an existing question can still count in an aggregate. A personal definition
-would need its own rules for who may read or reuse it and when answers may be pooled. Matching a
-caption cannot establish consent to share an answer.
+To keep a criterion for one reader across books, create a [personal question](personal-questions.md).
+Only its owner can read it and its scores never enter an aggregate. A private answer to a shared
+question still counts in eligible populations. Matching captions cannot combine answers.
 
 ## Create and read a definition
 

@@ -1,6 +1,7 @@
 # New thread caller lifetime
 
-A new-thread page owns one caller for its original board, purpose, loader key, validated preset subject and locale. The caller
+A new-thread page owns one caller for its original board, purpose, loader key, validated preset subject,
+[classification return](authoring.md#classify-a-realm-discussion) and locale. The caller
 also captures the existing session `QueryClient`, its observed session-cache revision, signed-in account and CSRF
 token. It retires permanently when any of those inputs changes, when readiness is lost, or when its mounted
 connection ends. Successful replacement of the existing session cache advances the revision even when the

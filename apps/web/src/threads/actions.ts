@@ -1,3 +1,4 @@
+import { openingClassification } from './opening-classification';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { REVIEW_TAG_LIMIT } from '@rezics/composition';
 import { checkDocument, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
@@ -49,6 +50,8 @@ export type WriteFailure = {
   reason: FailureReason;
   retryAfter?: number;
   existingReviewId?: string;
+  recheckClassification?: true;
+  idempotencyConflict?: true;
   media?: DraftMediaState[];
 };
 export type ThreadResource = ReturnType<KernelClient['threads']>;
@@ -192,6 +195,7 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   };
   if ('kind' in input && input.kind === 'review') {
     if (
+      'classification' in input ||
       author.publishingAs ||
       typeof subjectId !== 'string' ||
       question ||
@@ -225,6 +229,7 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   return {
     ...base,
     ...author,
+    ...openingClassification(input, visibility !== 'draft'),
     ...(typeof subjectId === 'string' ? { subjectId } : {}),
     ...(subjectIds.length ? { subjectIds } : {}),
     ...(question ? { question: true as const } : {}),
@@ -397,6 +402,7 @@ function validateEdit(input: unknown): RevisePostInput {
     ...draft,
     postId,
     revisionId: input.revisionId,
+    ...openingClassification(input, visibility === 'published' && !translation),
     ...reviewThemeSelection(input),
     ...(translation ? { translation } : {}),
     ...reviewCitationSelection(input),

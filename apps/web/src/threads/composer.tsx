@@ -1,4 +1,6 @@
 import { ActionBar } from '@rezics/ui/toolbar';
+import type { OpeningClassification } from './opening-classification';
+import { realmAuthorHref } from '../search/realm-author';
 import { ResourceIdentifier } from '../resource-identifier';
 import { replyParentExcerpt } from './reply-parent-read';
 import { DraftDetails } from './own-drafts/details';
@@ -95,6 +97,7 @@ type WriteResult<T> = { ok: true; value: T } | WriteFailure;
 type WritingAction = 'create' | 'create-draft' | 'reply' | 'save' | 'publish';
 type WritingRequest<Result, Value> = {
   send: () => Promise<Result>;
+  recheckClassification?: (() => Promise<boolean>) | undefined;
   finish: (value: Value) => void;
   workingRevision: number;
   credential: string | null;
@@ -139,7 +142,10 @@ function WritingRequestRecovery({
   onKeepEditing,
 }: {
   command: ReplyCommand<unknown>;
-  request: Pick<WritingRequest<unknown, unknown>, 'action' | 'target' | 'destination' | 'revisionId' | 'publisher'>;
+  request: Pick<
+    WritingRequest<unknown, unknown>,
+    'action' | 'target' | 'destination' | 'revisionId' | 'publisher' | 'recheckClassification'
+  >;
   changed: boolean;
   submitting: boolean;
   acknowledged: boolean;
@@ -178,6 +184,23 @@ function WritingRequestRecovery({
       <p role="status" aria-live="polite">
         {acknowledged ? m.thread_recovery_acknowledged() : m.thread_recovery_unknown()}
       </p>
+      {!acknowledged && request.action === 'create' && request.recheckClassification && request.target ? (
+        <p className="text-sm">
+          {m.rfc_verify()}{' '}
+          <a
+            className="font-medium underline underline-offset-4"
+            href={
+              command.publishingAs
+                ? `/${getLocale()}/realms/${encodeURIComponent(request.target)}`
+                : realmAuthorHref(getLocale(), { realm: request.target, scope: 'self' })
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {command.publishingAs ? m.my_realms_open() : m.my_realms_contributions()}
+          </a>
+        </p>
+      ) : null}
       {changed || acknowledged ? <p>{m.thread_write_uncertain_changed()}</p> : null}
       <p className="text-sm text-muted-foreground">
         {request.destination ? (
@@ -788,6 +811,9 @@ type PostComposerProps<T, Context> = {
     reviewReminder?: ReactNode;
     reviewScope?: SubjectPublicationScope | undefined;
     options: ReactNode;
+    subjectSuggestion?: ReactNode;
+    classificationChanged?: boolean;
+    recheckClassification?: () => Promise<boolean>;
     draftChoice?: ReactNode;
     delivery: string;
     context: string;
@@ -882,7 +908,11 @@ function PostComposerContent<T, Context = undefined>({
   const [title, setTitle] = useState('');
   const [body, setBody] = useState(() => initialBody ?? fromPlainText('', 'blocks'));
   const initialBodyRef = useRef(body);
-  const initialSubmissionContext = useRef(JSON.stringify(submissionContext));
+  // Loading the Realm policy and proposing a URL selection are not edits.
+  const workingContext = JSON.stringify(submissionContext, (key, value) =>
+    opening && key === 'classification' ? undefined : value,
+  );
+  const initialSubmissionContext = useRef(workingContext);
   const initialReplyTarget = useRef(replyTargetId ?? null);
   const bodyRef = useRef(body);
   const latestWorking = useRef({ title, submissionContext, replyTargetId, accountDraft: opening?.accountDraft });
@@ -983,7 +1013,8 @@ function PostComposerContent<T, Context = undefined>({
       (title !== '' ||
         (opening && (opening.hasPollDraft || snapshotPhase !== 'ready')) ||
         JSON.stringify(bodyRef.current) !== JSON.stringify(initialBodyRef.current) ||
-        JSON.stringify(submissionContext) !== initialSubmissionContext.current ||
+        opening?.classificationChanged ||
+        workingContext !== initialSubmissionContext.current ||
         (replyTargetId ?? null) !== initialReplyTarget.current ||
         pendingRef.current > 0 ||
         submittingRef.current ||
@@ -1442,6 +1473,7 @@ function PostComposerContent<T, Context = undefined>({
       const command = replyIntent.current.prepare(draft, replyTargetId ?? null, commandContext);
       delivery = {
         send: () => onSubmit(command),
+        recheckClassification: opening?.recheckClassification,
         finish: onSuccess,
         settleWriting: (outcome) => localWriting.draft?.settle(outcome),
         workingRevision: writingRevision.current,
@@ -1483,9 +1515,17 @@ function PostComposerContent<T, Context = undefined>({
       }
       if (!current()) return;
       if (!result.ok) {
+        // A refused replay can fail authorization before receipt lookup. Only success settles the original.
+        if (retryOriginal && original.recheckClassification) {
+          original.settleWriting?.('unknown');
+          setFailure({ ok: false, reason: 'unavailable' });
+          return;
+        }
         replyIntent.current.settle(result.reason !== 'unavailable');
         original.settleWriting?.(result.reason === 'unavailable' ? 'unknown' : 'refused');
         if (result.reason !== 'unavailable') request.current = null;
+        if (result.recheckClassification && (await original.recheckClassification?.())) return;
+        if (!current()) return;
         setFailure({
           ...result,
           ...(result.reason === 'media-unavailable'
@@ -1693,6 +1733,7 @@ function PostComposerContent<T, Context = undefined>({
       {replyContext}
       {isReply && publishing.control}
       {hasPreview && <div className="mb-4">{recovery}</div>}
+      {!publishing.author.publishingAs && opening?.subjectSuggestion}
       <form
         id={formId}
         className={titleRequired ? 'mb-3 min-w-0 wrap-anywhere' : 'min-w-0 wrap-anywhere'}
@@ -1903,6 +1944,8 @@ function PostComposerContent<T, Context = undefined>({
                       : refusalText(failure)}
               </p>
               {!retryPosting &&
+              !failure.recheckClassification &&
+              !failure.idempotencyConflict &&
               failure.reason !== 'media-unavailable' &&
               failure.reason !== 'thread-locked' &&
               !replyIntent.current.unresolved &&
@@ -2023,6 +2066,13 @@ type InlinePostEditorProps = {
   initialMediaIds?: readonly string[];
   allowPublish?: boolean;
   ownDraftContext?: Readonly<{
+    publication?: {
+      control: ReactNode;
+      ready: boolean;
+      changed: boolean;
+      classification: OpeningClassification | undefined;
+      recheck: () => Promise<boolean>;
+    };
     previewContext?: string;
     postId: string;
     threadId: string;
@@ -2142,6 +2192,9 @@ function InlinePostEditorContent({
       session?.csrfToken,
       action,
       ...(reviewSelectionKey !== undefined ? [reviewSelectionKey] : []),
+      ...(action === 'publish' && ownDraftContext?.publication?.classification
+        ? [ownDraftContext.publication.classification]
+        : []),
     ]);
   const uncertainChanged = !editIntent.current.canPrepare(
     { title: title ?? '', body, mediaIds: mediaIdsFromSources(imageSources(body)) },
@@ -2190,6 +2243,7 @@ function InlinePostEditorContent({
     const host = liveEditorHost();
     if (host && hostText(host) !== initialHostText()) liveHostDirtyRef.current = true;
     if (
+      ownDraftContext?.publication?.changed ||
       reviewSelectionKey !== undefined ||
       titleRef.current !== initialTitleRef.current ||
       liveHostDirtyRef.current ||
@@ -2205,6 +2259,7 @@ function InlinePostEditorContent({
     title,
     bodyRef.current,
     reviewSelectionKey,
+    ownDraftContext?.publication?.classification,
     revisionId,
     pendingRef.current,
     submitting,
@@ -2442,6 +2497,7 @@ function InlinePostEditorContent({
       const draft = { title: titleRef.current ?? '', body: bodyRef.current, mediaIds: mediaIdsFromSources(sources) };
       const submitter = (event?.nativeEvent as SubmitEvent | undefined)?.submitter;
       const action = submitter instanceof HTMLButtonElement && submitter.value === 'publish' ? 'publish' : 'save';
+      if (action === 'publish' && (!allowPublish || ownDraftContext?.publication?.ready === false)) return;
       const sender = action === 'publish' ? onPublish : onSubmit;
       if (!sender || !editIntent.current.canPrepare(draft, null, commandContext(action))) return;
       const command = editIntent.current.prepare(draft, null, commandContext(action));
@@ -2455,6 +2511,10 @@ function InlinePostEditorContent({
       };
       delivery = {
         send: () => sender(input),
+        recheckClassification:
+          action === 'publish' && ownDraftContext?.publication?.classification
+            ? ownDraftContext.publication.recheck
+            : undefined,
         finish: submittedTitle === undefined ? onSuccess : (post) => onSuccess(post, submittedTitle),
         workingRevision: writingRevision.current,
         credential: sessionCsrfToken(),
@@ -2490,6 +2550,9 @@ function InlinePostEditorContent({
       if (!result.ok) {
         editIntent.current.settle(result.reason !== 'unavailable');
         if (result.reason !== 'unavailable') request.current = null;
+        if (result.reason !== 'stale' && result.recheckClassification && (await original.recheckClassification?.()))
+          return;
+        if (!current()) return;
         setFailure({
           ...result,
           ...(result.reason === 'media-unavailable'
@@ -2698,6 +2761,11 @@ function InlinePostEditorContent({
           )}
         </div>
         {snapshotPhase !== 'failed' && renderBodyPreview?.(body)}
+        {allowPublish && ownDraftContext?.publication?.control ? (
+          <fieldset className="min-w-0" disabled={citationLocked} inert={citationLocked}>
+            {ownDraftContext.publication.control}
+          </fieldset>
+        ) : null}
         <RichTextEditor
           key={JSON.stringify([revisionId, editorGeneration])}
           appendBlocksRef={appendBlocks}
@@ -2742,7 +2810,7 @@ function InlinePostEditorContent({
                   name="own-draft-action"
                   value="publish"
                   className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
-                  disabled={!ready || submitting || pendingUploads > 0}
+                  disabled={!ready || submitting || pendingUploads > 0 || ownDraftContext?.publication?.ready === false}
                 >
                   {m.own_drafts_publish()}
                 </Button>

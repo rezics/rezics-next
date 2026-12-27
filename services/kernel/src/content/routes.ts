@@ -37,10 +37,36 @@ import {
 import { listOwnDrafts, resumeOwnDraft } from './own-drafts.ts';
 import { InvalidPublicationCursorError, listBoardThreads, type ContentBoardDependencies } from './boards.ts';
 import { BoardPinLimitError } from './board-pin.ts';
+import { classifyDiscussion, setDiscussionFields } from './classification-commands.ts';
+import {
+  readDiscussionClassifications,
+  readPublicDiscussionClassifications,
+  readPublicDiscussionLabels,
+} from './classification-reader.ts';
+import {
+  CLASSIFY_THREAD_ACTION,
+  DISCUSSION_DIRECTORY_GROUP,
+  READ_CLASSIFICATIONS_ACTION,
+} from './classification-evidence.ts';
+import {
+  ClassificationChanged,
+  DiscussionAssignmentInput,
+  DiscussionClassificationsQuery,
+  DiscussionClassificationsResponse,
+  PublicDiscussionClassificationsQuery,
+  PublicDiscussionClassificationsResponse,
+  PublicDiscussionLabelsQuery,
+  PublicDiscussionLabelsResponse,
+  DiscussionFieldsInput,
+} from './classification-schemas.ts';
 import { publicationPlaceControlRoutes } from './publication-place-controls.ts';
 import { readPublicationPolicy } from './publication-policy.ts';
-import { readRealmThreadTags } from './realm-thread-tags.ts';
-import { RealmThreadTagsQuerySchema, RealmThreadTagsResponseSchema } from './realm-thread-tag-schemas.ts';
+import { readPublicDiscussionSubjects, readRealmDiscussionSubjects } from './realm-discussion-subjects.ts';
+import {
+  PublicDiscussionSubjectsResponseSchema,
+  RealmDiscussionSubjectsQuerySchema,
+  RealmDiscussionSubjectsResponseSchema,
+} from './realm-discussion-subject-schemas.ts';
 import { listSubjectThreads, type SubjectThreadDependencies } from './subject-threads.ts';
 import { listSubjectCommunity } from './subject-community-feed.ts';
 import { InvalidSitemapCursorError, listSitemapThreads } from './sitemap.ts';
@@ -70,10 +96,12 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { readPartition } from '../partition/partition.ts';
 import readSubjectVisibility from '../semantic/read-visibility.sql';
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import readSubjectRedirect from '../semantic/read-redirect.sql';
 import readContainingThread from './read-containing-post-thread.sql';
 import readLiveReview from './live-review-read.sql';
 import { applyBoardCandidate } from './board-projection.ts';
+import { projectDiscussionClassification } from './classification-maintenance.ts';
 import { documentRoutes } from './document-routes.ts';
 import { readContributedPost } from './contribution-present.ts';
 import { sourceFenceRoutes } from './source-fence-routes.ts';
@@ -265,6 +293,19 @@ function reviseHeaders() {
   );
 }
 const readSecurity = [{ bearerAuth: [] }, {}];
+const directoryRead = {
+  'x-exposure': `gate:${DISCUSSION_DIRECTORY_GROUP}`,
+  'x-action': 'realm:read',
+  'x-private-response': true,
+  'x-resource-types': ['community.realm'],
+  security: readSecurity,
+};
+function directoryFailures() {
+  return {
+    ...readFailures(),
+    403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+  };
+}
 const writeSecurity = [{ bearerAuth: [] }];
 function writeRate() {
   return memoizedValue(writeRate, () => defineRateLimit({ family: 'write', units: 1 }));
@@ -438,6 +479,12 @@ async function parseContentBody(
   } catch {
     throw new ProblemError('invalid_request');
   }
+}
+
+/** A collapsed or repeated search must never broaden a managed selection. */
+function requireSingleOpeningQuery(request: Request, term?: string) {
+  const values = new URL(request.url).searchParams.getAll('query');
+  if (values.length !== (term === undefined ? 0 : 1) || values[0] !== term) throw new ProblemError('invalid_request');
 }
 
 async function contentOperation<T>(operation: (applied: () => void) => Promise<T>): Promise<T> {
@@ -651,31 +698,268 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
       },
     )
     .get(
-      '/v1/realms/:realmId/threadTags',
+      '/v1/realms/:realmId/publicDiscussionSubjects',
       {
-        params: t.Object({ realmId: t.String() }, { additionalProperties: false }),
-        query: RealmThreadTagsQuerySchema,
+        params: t.Object({ realmId: ContentIdSchema }, { additionalProperties: false }),
+        query: strictContentSchema(RealmDiscussionSubjectsQuerySchema),
         response: {
-          ...readFailures(),
-          200: RealmThreadTagsResponseSchema,
+          ...directoryFailures(),
+          200: strictContentSchema(PublicDiscussionSubjectsResponseSchema),
           400: problemSchema('invalid_request', 'invalid_cursor'),
-          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
         },
         detail: {
-          operationId: 'realm.thread_tags',
-          'x-exposure': 'gate:realm_thread_tags',
-          'x-action': 'realm:read',
-          'x-private-response': true,
-          'x-resource-types': ['community.realm'],
-          security: readSecurity,
+          ...directoryRead,
+          operationId: 'realm.public_discussion_subjects',
+          description: 'Browse current opening references while the public discussion directory is open.',
         },
       },
       async ({ params: { realmId }, query, actor, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         return contentOperation(() =>
           admission.run('normal', job, () =>
-            readRealmThreadTags(dependencies, realmId, { actor, deadline: job.deadline }, query),
+            readPublicDiscussionSubjects(dependencies, realmId, { actor, deadline: job.deadline }, query),
           ),
+        );
+      },
+    )
+    .get(
+      '/v1/realms/:realmId/publicDiscussionClassifications',
+      {
+        params: t.Object({ realmId: ContentIdSchema }, { additionalProperties: false }),
+        query: strictContentSchema(PublicDiscussionClassificationsQuery),
+        response: {
+          ...directoryFailures(),
+          200: strictContentSchema(PublicDiscussionClassificationsResponse),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+        },
+        detail: {
+          ...directoryRead,
+          operationId: 'realm.public_discussion_classifications',
+          description: 'Browse eligible fields and current discussions while the public discussion directory is open.',
+        },
+      },
+      async ({ params: { realmId }, query, request, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        requireSingleOpeningQuery(request, query.query);
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            readPublicDiscussionClassifications(dependencies, realmId, { actor, deadline: job.deadline }, query),
+          ),
+        );
+      },
+    )
+    .get(
+      '/v1/realms/:realmId/publicDiscussionLabels/:threadId',
+      {
+        params: t.Object({ realmId: ContentIdSchema, threadId: ContentIdSchema }, { additionalProperties: false }),
+        query: strictContentSchema(PublicDiscussionLabelsQuery),
+        response: {
+          ...directoryFailures(),
+          200: strictContentSchema(PublicDiscussionLabelsResponse),
+        },
+        detail: {
+          ...directoryRead,
+          operationId: 'realm.public_discussion_labels',
+          description:
+            'Read current labels for the displayed opening revision while the public discussion directory is open.',
+        },
+      },
+      async ({ params: { realmId, threadId }, query, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            readPublicDiscussionLabels(
+              dependencies,
+              realmId,
+              { actor, deadline: job.deadline },
+              threadId,
+              query.openingRevisionId,
+            ),
+          ),
+        );
+      },
+    )
+    .get(
+      '/v1/realms/:realmId/discussionSubjects',
+      {
+        params: t.Object({ realmId: t.String() }, { additionalProperties: false }),
+        query: RealmDiscussionSubjectsQuerySchema,
+        response: {
+          ...readFailures(),
+          200: RealmDiscussionSubjectsResponseSchema,
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'realm.discussion_subjects',
+          'x-exposure': 'gate:realm_discussion_classification',
+          'x-action': READ_CLASSIFICATIONS_ACTION,
+          'x-required-actions': [READ_CLASSIFICATIONS_ACTION, 'realm:read'],
+          'x-private-response': true,
+          'x-authority-resource-types': ['community.realm'],
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { realmId }, query, actor, admission, job, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            readRealmDiscussionSubjects(dependencies, realmId, { actor, deadline: job.deadline }, query),
+          ),
+        );
+      },
+    )
+    .get(
+      '/v1/realms/:realmId/discussionClassifications',
+      {
+        params: t.Object({ realmId: ContentIdSchema }, { additionalProperties: false }),
+        query: DiscussionClassificationsQuery,
+        response: {
+          ...readFailures(),
+          200: DiscussionClassificationsResponse,
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'realm.discussion_classifications',
+          'x-exposure': 'gate:realm_discussion_classification',
+          'x-action': READ_CLASSIFICATIONS_ACTION,
+          'x-required-actions': [READ_CLASSIFICATIONS_ACTION, 'realm:read'],
+          'x-private-response': true,
+          'x-authority-resource-types': ['community.realm'],
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { realmId }, query, request, actor, admission, job, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        requireSingleOpeningQuery(request, query.query);
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            readDiscussionClassifications(dependencies, realmId, { actor, deadline: job.deadline }, query),
+          ),
+        );
+      },
+    )
+    .get(
+      '/v1/realms/:realmId/discussionForm',
+      {
+        params: t.Object({ realmId: ContentIdSchema }, { additionalProperties: false }),
+        response: {
+          ...readFailures(),
+          200: DiscussionClassificationsResponse,
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'realm.discussion_form',
+          description:
+            'Read the choices required for a new discussion. Requires posting authority and returns no threads.',
+          'x-authority-resource-types': ['community.realm'],
+          'x-exposure': 'public',
+          'x-action': 'thread:create',
+          'x-required-actions': ['thread:create', 'realm:read', 'realm:participate'],
+          'x-private-response': true,
+          'x-resource-types': ['community.realm'],
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { realmId }, request, actor, admission, job, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        requireSingleOpeningQuery(request);
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            readDiscussionClassifications(
+              dependencies,
+              realmId,
+              { actor, deadline: job.deadline },
+              { fieldsOnly: 'yes' },
+              true,
+            ),
+          ),
+        );
+      },
+    )
+    .put(
+      '/v1/realms/:realmId/discussionFields',
+      {
+        params: t.Object({ realmId: ContentIdSchema }, { additionalProperties: false }),
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        headers: commandHeaders(),
+        body: DiscussionFieldsInput,
+        response: {
+          200: withHeaders(ClassificationChanged, sessionHeader()),
+          ...writeFailures(),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+          409: problemSchema('conflict'),
+        },
+        detail: {
+          operationId: 'realm.discussion_fields_set',
+          'x-exposure': 'gate:realm_discussion_classification',
+          'x-action': 'realm:manage',
+          'x-required-actions': ['realm:manage', 'realm:read'],
+          'x-private-response': true,
+          'x-resource-types': ['community.realm'],
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ actor, params: { realmId }, body, request, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const context = requestContext(request, job.deadline, dependencies);
+        return contentOperation((applied) =>
+          admission.run('normal', job, async () => {
+            const result = await setDiscussionFields(dependencies, actor, realmId, body, context);
+            applied();
+            session.record(result);
+            return result.value;
+          }),
+        );
+      },
+    )
+    .put(
+      '/v1/realms/:realmId/discussionClassifications/:threadId',
+      {
+        params: t.Object({ realmId: ContentIdSchema, threadId: ContentIdSchema }, { additionalProperties: false }),
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        headers: commandHeaders(),
+        body: DiscussionAssignmentInput,
+        response: {
+          200: withHeaders(ClassificationChanged, sessionHeader()),
+          ...writeFailures(),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+          409: problemSchema('conflict'),
+        },
+        detail: {
+          operationId: 'realm.discussion_classifications_set',
+          description: 'Change filing as the opening author with participation, or with current Realm management.',
+          'x-exposure': 'gate:realm_discussion_classification',
+          'x-action': CLASSIFY_THREAD_ACTION,
+          'x-required-actions': [CLASSIFY_THREAD_ACTION, 'realm:read'],
+          'x-private-response': true,
+          'x-authority-resource-types': ['community.realm', 'content.thread'],
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ actor, params: { realmId, threadId }, body, request, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const context = requestContext(request, job.deadline, dependencies);
+        return contentOperation((applied) =>
+          admission.run('normal', job, async () => {
+            const result = await classifyDiscussion(dependencies, actor, realmId, threadId, body, context);
+            applied();
+            session.record(result);
+            const { boardId, revision, changed } = result.value;
+            if (!result.replayed && changed)
+              await projectDiscussionClassification(dependencies.pool, boardId, threadId, job.deadline);
+            return { revision };
+          }),
         );
       },
     )
@@ -745,6 +1029,17 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
                 epoch: thread.anchor.epoch,
                 position: thread.anchor.position,
               });
+              if (
+                thread.value.kind === 'discussion' &&
+                thread.value.placeId !== GLOBAL_CONTEXT &&
+                thread.value.visibility === 'published'
+              )
+                await projectDiscussionClassification(
+                  dependencies.pool,
+                  thread.value.boardId,
+                  thread.value.id,
+                  job.deadline,
+                );
             }
             const post = await exactPost(
               result.value.threadId,
@@ -1252,7 +1547,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         response: {
           200: withHeaders(postResponse().wire, sessionHeader()),
           ...postingFailures(),
-          409: problemSchema('media_unavailable', 'thread_locked'),
+          409: problemSchema('media_unavailable', 'thread_locked', 'conflict'),
           412: problemSchema('precondition_failed'),
         },
         detail: {

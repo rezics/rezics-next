@@ -169,10 +169,19 @@ interface WorkspaceProps {
 // to a single workspace so a switch can never retarget a confirmation.
 export function Workspace(props: WorkspaceProps) {
   const [sections] = useState(() => new Map<string, Section>());
+  const [noteReview, setNoteReview] = useState<string>();
   useEffect(() => {
     for (const id of sections.keys()) if (!props.spaces.some((space) => space.id === id)) sections.delete(id);
   }, [props.spaces, sections]);
-  return <SpaceView key={props.space.id} {...props} visited={sections} />;
+  return (
+    <SpaceView
+      key={props.space.id}
+      {...props}
+      visited={sections}
+      noteReview={noteReview}
+      onNoteReview={setNoteReview}
+    />
+  );
 }
 
 function SpaceView({
@@ -180,7 +189,9 @@ function SpaceView({
   spaces,
   openUpdates = false,
   visited,
-}: WorkspaceProps & { visited: Map<string, Section> }) {
+  noteReview,
+  onNoteReview,
+}: WorkspaceProps & { visited: Map<string, Section>; noteReview?: string; onNoteReview: (id?: string) => void }) {
   const mobile = useIsMobile();
   const [view, setSection] = useState<Section | { question: string; source?: chrome.tabs.Tab }>(
     visited.get(space.id) ??
@@ -196,7 +207,12 @@ function SpaceView({
   const [picker, setPicker] = useState(false);
   const [updates, setUpdates] = useState(openUpdates);
   const [transfer, setTransfer] = useState<Direction>();
-  const [error, setError] = useState('');
+  // The old view releases its review on unmount. Explain the interruption in the new view.
+  const [error, setError] = useState(
+    noteReview && noteReview !== space.id
+      ? 'The workspace changed and closed the note review. Check Knowledge before trying again.'
+      : '',
+  );
   const tabs = useTabs(space, spaces);
   const [split, setSplit] = useState<chrome.tabs.Tab | 'choose'>();
   const [layout, restoreLayout] = useState<Layout>();
@@ -485,7 +501,7 @@ function SpaceView({
           />
         )}
         {layout && <RestoreLayout space={space} layout={layout} close={() => restoreLayout(undefined)} />}
-        {section === 'Knowledge' && <Notes space={space} run={run} />}
+        {section === 'Knowledge' && <Notes space={space} run={run} onReview={onNoteReview} />}
 
         {section === 'Files' && (
           <section>

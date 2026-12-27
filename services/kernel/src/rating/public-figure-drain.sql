@@ -39,7 +39,7 @@ WITH input AS (
               ELSE NULL END AS score,
          max(component.applied_at) AS as_of
   FROM candidates
-  JOIN rating.question AS question ON question.id = candidates.question_id
+  JOIN rating.question AS question ON NOT question.personal AND question.id = candidates.question_id
   LEFT JOIN rating.aggregate_component AS component
     ON component.route = candidates.route
    AND component.question_id = candidates.question_id
@@ -86,6 +86,6 @@ SELECT updated.*,
        CASE WHEN question.realm_id IS NULL THEN NULL ELSE COALESCE(lifecycle.state, 'active') END AS "lifecycleState",
        CASE WHEN question.realm_id IS NULL THEN NULL ELSE COALESCE(lifecycle.revision, 1) END AS "lifecycleRevision"
 FROM updated
-JOIN rating.question AS question ON question.id = updated."questionId"::uuid
+JOIN rating.question AS question ON NOT question.personal AND question.id = updated."questionId"::uuid
 LEFT JOIN rating.question_lifecycle AS lifecycle ON lifecycle.question_id = question.id
 ORDER BY updated."subjectId", updated."populationId";

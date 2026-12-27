@@ -1,3 +1,4 @@
+import { testRouteKey } from '../support/test-kernel.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createContentWorkAccess } from '../../src/content/register.ts';
 import { contentNoticeEffects } from '../../src/content/relays.ts';
@@ -13,6 +14,7 @@ beforeAll(async () => {
   const effect = contentNoticeEffects(
     native.db.pool,
     createContentWorkAccess(() => new Date(), native.db.pool),
+    testRouteKey(),
   ).find((candidate) => candidate.name === 'content_reply_notice')!;
   for (let i = 0; i < 3; i++) {
     const post = await native.post(thread.id);

@@ -12,6 +12,9 @@ import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS, type ContentEventData } from './events.ts';
 import { finalizeOptionalNotice, NOTICE_RETENTION_MS, withWritableNoticeRoute } from './notices.ts';
 import { postReadableByAccount } from './reads.ts';
+import { storedWatchChoices, watchScope } from './board-watch-choice.ts';
+import recipients from './board-watch-recipients.sql';
+import openingSource from './board-watch-source.sql';
 
 const published = 'com.rezics.content.post.published.v1';
 // Match the native Inbox's default presentation page; larger fanouts continue durably.
@@ -36,8 +39,16 @@ function boundedReadOptions(deadline: number) {
 
 type Source = ContentEventData<typeof published>;
 type Input = { source: Source; route: number; epoch: number; position: string; eventId: string; time: Date };
-type Opening = { board_id: string; active: boolean; published_at: string };
-type Recipient = { route: number; watch_id: string; watcher_account_id: string; created_at: string };
+type Opening = { board_id: string; active: boolean; published_at: string; realm_id: string; choices: string[] };
+type Recipient = {
+  scoped: boolean;
+  choice_ids: (string | null)[] | null;
+  duplicate: boolean | null;
+  route: number;
+  watch_id: string;
+  watcher_account_id: string;
+  created_at: string;
+};
 type Work = {
   board_id: string;
   source_epoch: number;
@@ -82,33 +93,26 @@ async function readOpening(pool: Pool, input: Input, deadline: number): Promise<
     async (client) => {
       const partition = await readPartition(client, partitionOf(input.route));
       if (!partition || partition.writeState === 'moved') throw new Error('Content partition is unavailable');
-      const result = await client.query<Opening>(
-        `SELECT t.board_id::text,o.recorded_at::text AS published_at,
-          (t.visibility IN ('published','protected') AND t.availability='available'
-           AND p.visibility='published' AND p.availability='available' AND r.availability='available') AS active
-       FROM core.outbox o
-       JOIN content.thread t ON t.route=$1 AND t.thread_id=$2 AND t.first_post_id=$3
-       JOIN content.post p ON p.route=t.route AND p.thread_id=t.thread_id AND p.post_id=t.first_post_id
-       JOIN content.revision r ON r.route=p.route AND r.thread_id=p.thread_id AND r.post_id=p.post_id AND r.revision_id=$4
-       WHERE o.partition_no=$5 AND o.epoch=$6 AND o.position=$7::bigint AND o.id=$8
-         AND o.type='com.rezics.content.post.published.v1' AND o.payload_state='present'
-         AND o.data->>'threadId'=$2::text AND o.data->>'itemId'=$3::text AND o.data->>'revisionId'=$4::text
-         AND o.data->>'actorId'=$9::text AND p.author_account_id=$9::uuid
-         AND date_trunc('milliseconds',o.recorded_at)=$10::timestamptz`,
-        [
-          input.route,
-          input.source.threadId,
-          input.source.itemId,
-          input.source.revisionId,
-          partitionOf(input.route),
-          input.epoch,
-          input.position,
-          input.eventId,
-          input.source.actorId,
-          input.time.toISOString(),
-        ],
-      );
-      return result.rows[0] ?? null;
+      const row = await openingSource.run(client, {
+        route: input.route,
+        thread_id: input.source.threadId,
+        post_id: input.source.itemId,
+        revision_id: input.source.revisionId,
+        partition_no: partitionOf(input.route),
+        epoch: input.epoch,
+        position: BigInt(input.position),
+        event_id: input.eventId,
+        actor_id: input.source.actorId,
+        occurred_at: input.time.toISOString(),
+      });
+      if (!row?.board_id || !row.realm_id || !row.published_at) return null;
+      return {
+        board_id: row.board_id,
+        realm_id: row.realm_id,
+        published_at: row.published_at,
+        choices: (row.choices ?? []).filter((id): id is string => id !== null),
+        active: row.active === true,
+      };
     },
     boundedReadOptions(deadline),
   );
@@ -158,35 +162,22 @@ async function loadPage(pool: Pool, input: Input, opening: Opening, deadline: nu
         ]);
         return { done: true, rows: [] as Recipient[] };
       }
-      const rows =
-        work.cursor_created_at === null
-          ? await client.query<Recipient>(
-              `SELECT route,watch_id::text,watcher_account_id::text,created_at::text FROM content.publication_watch
-           WHERE board_id=$1 AND watching AND created_at<$2::timestamptz
-           ORDER BY created_at,watch_id LIMIT $3`,
-              [opening.board_id, opening.published_at, BOARD_WATCH_RECIPIENT_BUDGET],
-            )
-          : await client.query<Recipient>(
-              `SELECT route,watch_id::text,watcher_account_id::text,created_at::text FROM content.publication_watch
-           WHERE board_id=$1 AND watching AND created_at<$2::timestamptz
-             AND (created_at,watch_id)>($3::timestamptz,$4::uuid)
-           ORDER BY created_at,watch_id LIMIT $5`,
-              [
-                opening.board_id,
-                opening.published_at,
-                work.cursor_created_at,
-                work.cursor_watch_id,
-                BOARD_WATCH_RECIPIENT_BUDGET,
-              ],
-            );
-      return { done: false, rows: rows.rows };
+      const rows = await recipients.run(client, {
+        board_id: opening.board_id,
+        published_at: opening.published_at,
+        choices: opening.choices,
+        cursor_time: work.cursor_created_at,
+        cursor_id: work.cursor_watch_id,
+        limit: BOARD_WATCH_RECIPIENT_BUDGET,
+      });
+      return { done: false, rows };
     },
     deadline,
   );
 }
 
 /** One finite native page; its range checkout is released before any recipient Access. */
-export async function processBoardWatchNoticePage(pool: Pool, access: Access, event: CloudEvent) {
+export async function processBoardWatchNoticePage(pool: Pool, access: Access, event: CloudEvent, routeKey: Uint8Array) {
   const input = sourceInput(event);
   const clock = accessClock(access);
   const deadline = deadlineFor(BOARD_WATCH_STEP_DEADLINE_MS);
@@ -198,10 +189,10 @@ export async function processBoardWatchNoticePage(pool: Pool, access: Access, ev
   for (const row of page.rows) {
     if (row.route !== routeOf(row.watcher_account_id) || row.route !== routeOf(row.watch_id))
       throw new TypeError('Board-watch recipient route mismatch');
-    const current = await readOpening(pool, input, deadline);
-    const readable =
-      !!current?.active &&
-      current.board_id === opening.board_id &&
+    if (row.duplicate) continue;
+    if (typeof row.scoped !== 'boolean' || (row.scoped && !row.choice_ids?.length))
+      throw new TypeError('Missing publication watch scope');
+    const allowed =
       row.watcher_account_id !== input.source.actorId &&
       (await postReadableByAccount(
         { pool, access },
@@ -210,6 +201,26 @@ export async function processBoardWatchNoticePage(pool: Pool, access: Access, ev
         input.source.itemId,
         { deadline },
       ));
+    const scope =
+      allowed && row.scoped
+        ? await watchScope(
+            { pool, access, routeKey, clock },
+            { recipientId: row.watcher_account_id },
+            { realmId: opening.realm_id, boardId: opening.board_id, choiceIds: storedWatchChoices(row.choice_ids!) },
+            deadline,
+          )
+        : null;
+    // Only the same direct IDs may survive recipient, current source and enrollment checks.
+    const current = allowed && (!row.scoped || scope) ? await readOpening(pool, input, deadline) : null;
+    const choiceIds = row.scoped
+      ? (scope?.choices ?? []).flatMap(({ choiceId }) => (current?.choices.includes(choiceId) ? [choiceId] : []))
+      : null;
+    const readable =
+      !!current &&
+      current.active &&
+      current.board_id === opening.board_id &&
+      current.realm_id === opening.realm_id &&
+      (choiceIds === null || choiceIds.length > 0);
     await finalizeOptionalNotice(
       pool,
       {
@@ -227,7 +238,7 @@ export async function processBoardWatchNoticePage(pool: Pool, access: Access, ev
       readable,
       deadline,
       clock,
-      { watchId: row.watch_id, boardId: opening.board_id, publishedAt: opening.published_at },
+      { watchId: row.watch_id, boardId: opening.board_id, publishedAt: opening.published_at, choiceIds },
     );
   }
   const last = page.rows.at(-1);
@@ -256,12 +267,12 @@ export async function processBoardWatchNoticePage(pool: Pool, access: Access, ev
 }
 
 /** The existing default effects worker durably retries the original event until native progress is complete. */
-export function createBoardWatchNoticeEffect(pool: Pool, access: Access): Effect {
+export function createBoardWatchNoticeEffect(pool: Pool, access: Access, routeKey: Uint8Array): Effect {
   return {
     name: 'content_board_watch_notice',
     types: [published],
     async run(event) {
-      while (!(await processBoardWatchNoticePage(pool, access, event)).done) {
+      while (!(await processBoardWatchNoticePage(pool, access, event, routeKey)).done) {
         /* native committed keyset continuation */
       }
     },

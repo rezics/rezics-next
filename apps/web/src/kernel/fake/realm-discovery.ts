@@ -1,7 +1,8 @@
 import { publicPostText } from '../../features/pages/document-excerpt';
-import type { PublicationThreadsResponse, RealmThreadTagPage } from '@rezics/client';
+import type { PublicationThreadsResponse, RealmDiscussionSubjectsPage } from '@rezics/client';
 import { fakeAdmitted } from '../fake-admissions';
 import type { FakeRoute } from '../fake-modules';
+import { classicBooks } from '../fixtures/classic-books';
 import { peopleReadingId } from './people-reading';
 import { interfaceRealmDiscussionThreads, interfaceRealmId, newestRealmDiscussions } from './realm-home-interface';
 
@@ -17,14 +18,45 @@ const concepts = [
 ].map(({ name, indexes }, index) => ({
   id: `01a1a800-0000-7000-8000-00000000010${index}`,
   name,
+  type: 'skos:Concept',
   discussions: indexes.map((position) => {
     const { id, title, boardId } = interfaceRealmDiscussionThreads[position]!;
     return { id, title, boardId };
   }),
 }));
-export const translationTag = concepts[4]!;
+export const translationConcept = concepts[4]!;
+const book = classicBooks[0]!;
+export const linkedModel = {
+  id: peopleReadingId(42),
+  type: 'rezics:AIModel',
+  name: 'NLLB-200',
+  discussions: translationConcept.discussions,
+};
+const byType = new Map([
+  ['rezics:AIModel', [linkedModel]],
+  ['schema:Book', [{ id: book.id, name: book.title.en!, type: 'schema:Book', discussions: concepts[3]!.discussions }]],
+  [
+    'schema:Person',
+    [{ id: book.author.id, name: book.author.label.en!, type: 'schema:Person', discussions: concepts[2]!.discussions }],
+  ],
+  ['skos:Concept', concepts],
+]);
+const empty: RealmDiscussionSubjectsPage = {
+  realmId: interfaceRealmId,
+  types: [],
+  subjects: [],
+  selection: null,
+  discussions: [],
+  nextDirectoryCursor: null,
+  nextThreadCursor: null,
+  coverage: 'current',
+};
+function directoryRows(rows: typeof concepts) {
+  return rows.map(({ id, name, type, discussions }) => ({ id, name, type, minimumTopicCount: discussions.length }));
+}
+
 export const japaneseConcept = { id: peopleReadingId(41), name: 'Japanese' };
-// The existing release-fidelity edition is a catalogue hit, but cannot identify a tag.
+// The existing release-fidelity edition is a catalogue hit, but does not match the Concept type.
 const japaneseEdition = {
   id: '00000000-0000-4000-8000-00000000a101',
   type: 'bf:Instance',
@@ -33,10 +65,10 @@ const japaneseEdition = {
 };
 const expired = { status: 400, code: 'invalid_cursor' };
 
-// Only the mounted discovery story supplies these global hits. The Realm's threadTags
+// Only the mounted discovery story supplies these global hits. The Realm's discussionSubjects
 // read still decides whether a selected Concept has any matching discussions.
 let lookups: string[] | undefined;
-export function prepareTagSuggestions() {
+export function prepareSubjectSuggestions() {
   const visit: string[] = [];
   lookups = visit;
   return () => {
@@ -44,7 +76,7 @@ export function prepareTagSuggestions() {
   };
 }
 
-export function tagSuggestionQueries() {
+export function subjectSuggestionQueries() {
   return lookups?.slice();
 }
 
@@ -52,49 +84,52 @@ export function tagSuggestionQueries() {
 const notes = concepts[1]!;
 export const pagingNotes = {
   ...notes,
-  discussions: [notes.discussions[0]!, translationTag.discussions[1]!, notes.discussions[1]!],
+  discussions: [notes.discussions[0]!, translationConcept.discussions[1]!, notes.discussions[1]!],
 };
 const pagingConcepts = concepts.map((concept) => (concept.id === pagingNotes.id ? pagingNotes : concept));
-const tagWindows = [
+const subjectWindows = [
   { cursor: null, rows: pagingConcepts.slice(0, 3) },
-  { cursor: 'more_tags', rows: pagingConcepts.slice(3, 5) },
-  { cursor: 'last_tags', rows: pagingConcepts.slice(5) },
+  { cursor: 'more_subjects', rows: pagingConcepts.slice(3, 5) },
+  { cursor: 'last_subjects', rows: pagingConcepts.slice(5) },
 ];
 const threadCursors = [null, 'more_topics', 'last_topics'];
-let pagingVisit: symbol | undefined;
+let subjectVisit: { state: 'paging' | 'unavailable' } | undefined;
 
-export function prepareTagPaging() {
-  const visit = Symbol();
-  pagingVisit = visit;
+export function prepareSubjectVisit(state: 'paging' | 'unavailable') {
+  const visit = { state };
+  subjectVisit = visit;
   return () => {
-    if (pagingVisit === visit) pagingVisit = undefined;
+    if (subjectVisit === visit) subjectVisit = undefined;
   };
 }
 
-function pagedTags(params: URLSearchParams) {
-  const directory = tagWindows.findIndex(({ cursor }) => cursor === params.get('tagCursor'));
-  const selected = pagingConcepts.find(({ id }) => id === params.get('tag'));
-  const result = threadCursors.indexOf(params.get('threadCursor'));
-  if (directory < 0 || result < 0 || (result > 0 && selected !== pagingNotes)) return expired;
-  const page = {
-    realmId: interfaceRealmId,
-    tags: tagWindows[directory]!.rows.map(({ id, name, discussions }) => ({
-      id,
-      name,
-      minimumTopicCount: discussions.length,
-    })),
-    nextTagCursor: tagWindows[directory + 1]?.cursor ?? null,
-    selection:
-      selected === pagingNotes
-        ? {
-            ...pagingNotes,
-            discussions: pagingNotes.discussions.slice(result, result + 1),
-            nextThreadCursor: threadCursors[result + 1] ?? null,
-          }
-        : selected
-          ? { ...selected, nextThreadCursor: null }
-          : null,
-  } satisfies RealmThreadTagPage;
+function discussionSubjects(params: URLSearchParams) {
+  if (subjectVisit?.state === 'unavailable') return { status: 503, code: 'dependency_unavailable' };
+  const type = params.get('subjectType');
+  if (!type) return { status: 200, ...empty, types: [...byType.keys()] };
+  const directoryCursor = params.get('directoryCursor');
+  const threadCursor = params.get('threadCursor');
+  const rows = byType.get(type) ?? [];
+  const selected = rows.find(({ id }) => id === params.get('subjectId'));
+  const paging = subjectVisit?.state === 'paging' && type === 'skos:Concept';
+  const windows = paging
+    ? subjectWindows
+    : [
+        { cursor: null, rows: rows.slice(0, 6) },
+        ...(rows.length > 6 ? [{ cursor: 'more_subjects', rows: rows.slice(6) }] : []),
+      ];
+  const index = windows.findIndex((window) => window.cursor === directoryCursor);
+  const topic = threadCursors.indexOf(threadCursor);
+  const paged = paging && selected?.id === pagingNotes.id;
+  if (index < 0 || topic < 0 || (topic > 0 && !paged)) return expired;
+  const page: RealmDiscussionSubjectsPage = {
+    ...empty,
+    subjects: directoryRows(windows[index]!.rows),
+    nextDirectoryCursor: windows[index + 1]?.cursor ?? null,
+    selection: selected ? { id: selected.id, name: selected.name, type } : null,
+    discussions: paged ? pagingNotes.discussions.slice(topic, topic + 1) : (selected?.discussions ?? []),
+    nextThreadCursor: paged ? (threadCursors[topic + 1] ?? null) : null,
+  };
   return { status: 200, ...page };
 }
 
@@ -103,11 +138,11 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/subjects:suggest',
     story: ({ request }) => {
-      if (!lookups || !fakeAdmitted.includes('realm_thread_tags')) return;
+      if (!lookups || !fakeAdmitted.includes('realm.discussion_subjects')) return;
       const params = new URL(request.url).searchParams;
       const query = params.get('q')?.trim() ?? '';
       lookups.push(query);
-      const concept = [translationTag, japaneseConcept].find(({ name }) => name === query);
+      const concept = [translationConcept, japaneseConcept].find(({ name }) => name === query);
       if (!concept) return;
       const limit = Number(params.get('limit'));
       if (!Number.isInteger(limit) || limit < 1 || limit > 10 || params.has('filter')) return;
@@ -172,25 +207,22 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: `/v1/realms/${interfaceRealmId}/threadTags`,
+    path: `/v1/realms/${interfaceRealmId}/publicDiscussionSubjects`,
     story: ({ request }) => {
-      if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm_thread_tags')) return { status: 403 };
+      if (!fakeAdmitted.includes('realm_discussion_directory')) return { status: 403 };
+      const page = discussionSubjects(new URL(request.url).searchParams);
+      if (!('discussions' in page)) return page;
+      return { ...page, discussions: page.discussions.map(({ id, title }) => ({ id, title })) };
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/realms/${interfaceRealmId}/discussionSubjects`,
+    story: ({ request }) => {
+      if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm.discussion_subjects'))
+        return { status: 403 };
       const params = new URL(request.url).searchParams;
-      if (pagingVisit) return pagedTags(params);
-      const tagCursor = params.get('tagCursor');
-      if ((tagCursor && tagCursor !== 'more_tags') || params.has('threadCursor')) return expired;
-      const selected = concepts.find(({ id }) => id === params.get('tag'));
-      const page = {
-        realmId: interfaceRealmId,
-        tags: (tagCursor ? concepts.slice(6) : concepts.slice(0, 6)).map(({ id, name, discussions }) => ({
-          id,
-          name,
-          minimumTopicCount: discussions.length,
-        })),
-        nextTagCursor: tagCursor ? null : 'more_tags',
-        selection: selected ? { ...selected, nextThreadCursor: null } : null,
-      } satisfies RealmThreadTagPage;
-      return { status: 200, ...page };
+      return discussionSubjects(params);
     },
   },
 ];

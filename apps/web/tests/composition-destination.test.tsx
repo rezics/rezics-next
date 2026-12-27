@@ -1,3 +1,4 @@
+import { readDiscussionForm } from './helpers/discussion-form';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import {
@@ -18,6 +19,7 @@ import {
   type CompositionDestinationProjection,
 } from '../src/threads/composition-destination';
 
+mock.module('../src/threads/discussion-form-transport', () => ({ readDiscussionForm }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));

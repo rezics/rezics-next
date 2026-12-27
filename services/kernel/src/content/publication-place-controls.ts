@@ -31,6 +31,8 @@ import {
   BoardThreadPinInputSchema,
   BoardThreadPinResponseSchema,
   ContentIdSchema,
+  WatchSelectionSchema,
+  WatchScopeSchema,
   strictContentSchema,
 } from './schemas.ts';
 import { readReviewSummary, setReviewSummary } from './review-summary.ts';
@@ -178,8 +180,15 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>,
     {
       placeId: ContentIdSchema,
       accountId: ContentIdSchema,
-      viewer: t.Object({ state: t.Literal('current'), ...watchState.properties }, closed),
-      actions: t.Object({ watch: watchAdvice, unwatch: watchAdvice }, closed),
+      viewer: t.Object(
+        {
+          state: t.Literal('current'),
+          ...watchState.properties,
+          scope: t.Optional(t.Union([WatchScopeSchema, t.Null()])),
+        },
+        closed,
+      ),
+      actions: t.Object({ watch: watchAdvice, unwatch: watchAdvice, replace: watchAdvice }, closed),
       source: t.Object({ epoch: t.Integer(), position: t.String() }, closed),
     },
     closed,
@@ -411,7 +420,17 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>,
         params,
         query,
         headers: commandHeaders(),
-        body: strictContentSchema(t.Object({ watching: t.Boolean(), expectedRevision: watchRevision }, closed)),
+        body: strictContentSchema(
+          t.Object(
+            {
+              watching: t.Boolean(),
+              expectedRevision: watchRevision,
+              replace: t.Optional(t.Literal(true)),
+              selection: t.Optional(WatchSelectionSchema),
+            },
+            closed,
+          ),
+        ),
         response: { 200: withHeaders(watchState, sessionHeader()), ...failures() },
         detail: {
           ...privateOperation,
@@ -431,6 +450,8 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>,
               actor,
               deadline: job.deadline,
             });
+            if (body.selection && (query.kind !== 'discussion' || placeId === GLOBAL_CONTEXT))
+              throw new ProblemError('invalid_request');
             const result = await setBoardWatch(
               dependencies,
               actor,

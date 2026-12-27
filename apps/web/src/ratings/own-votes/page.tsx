@@ -1,3 +1,5 @@
+import { LockKeyhole } from 'lucide-react';
+import { useOperation } from '../../session/reader';
 import { PageContent } from '../../shell/page-content';
 import { voteDisplayScale } from '../question-contract';
 import type { RecordAudience } from '../../library/record-audience';
@@ -55,6 +57,7 @@ export function CurrentViewerOwnVotesPage({
   responseVersion?: number;
 }) {
   const router = useRouter({ warn: false });
+  const personal = useOperation('rating.personal_directory');
   const historyKey = useRouterState({ select: (state) => state.location.state.key ?? '' });
   const locale = getLocale();
   const receipt = useOwnVotesReturnReceipt(historyKey, cursor, locale);
@@ -199,6 +202,7 @@ export function CurrentViewerOwnVotesPage({
   return (
     <OwnVotesWorkspace
       key={origin.viewKey}
+      personal={personal && !!origin.subject}
       state={state}
       audience={audience}
       page={page}
@@ -233,6 +237,7 @@ export function OwnVotesWorkspace({
   state,
   audience,
   embedded = false,
+  personal = false,
   page,
   cursor,
   locale,
@@ -257,6 +262,7 @@ export function OwnVotesWorkspace({
   state: OwnVotesRead['state'];
   audience?: RecordAudience | undefined;
   embedded?: boolean;
+  personal?: boolean;
   page: OwnVotesPage | null;
   cursor: string | null;
   locale: string;
@@ -648,31 +654,40 @@ export function OwnVotesWorkspace({
       }
     >
       {!embedded && (
-        <>
-          <PageHeading ref={headingRef} tabIndex={-1}>
-            {m.library_my_ratings_heading()}
-          </PageHeading>
-          <nav aria-label={m.rating_visibility()} className="flex flex-wrap gap-1">
-            {([undefined, 'public', 'private'] as const).map((filter) => (
-              <Link
-                key={filter ?? 'all'}
-                className={buttonVariants({
-                  variant: filter === audience ? 'secondary' : 'ghost',
-                  className: 'ui-control',
-                })}
-                to="/library/ratings"
-                search={filter ? { audience: filter } : {}}
-                aria-current={filter === audience ? 'page' : undefined}
-              >
-                {filter === 'public'
-                  ? m.library_visibility_public()
-                  : filter === 'private'
-                    ? m.library_visibility_private()
-                    : m.library_state_all()}
-              </Link>
-            ))}
-          </nav>
-        </>
+        <PageHeading ref={headingRef} tabIndex={-1}>
+          {m.library_my_ratings_heading()}
+        </PageHeading>
+      )}
+      {personal && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h2 className="font-medium">{m.rating_personal_shared()}</h2>
+          <Link to="/library/ratings/questions" className={windowLink}>
+            <LockKeyhole aria-hidden className="me-2 size-4 shrink-0" />
+            {m.rating_personal_title()} · {m.rating_personal_only()}
+          </Link>
+        </div>
+      )}
+      {!embedded && (
+        <nav aria-label={m.rating_visibility()} className="flex flex-wrap gap-1">
+          {([undefined, 'public', 'private'] as const).map((filter) => (
+            <Link
+              key={filter ?? 'all'}
+              className={buttonVariants({
+                variant: filter === audience ? 'secondary' : 'ghost',
+                className: 'ui-control',
+              })}
+              to="/library/ratings"
+              search={filter ? { audience: filter } : {}}
+              aria-current={filter === audience ? 'page' : undefined}
+            >
+              {filter === 'public'
+                ? m.library_visibility_public()
+                : filter === 'private'
+                  ? m.library_visibility_private()
+                  : m.library_state_all()}
+            </Link>
+          ))}
+        </nav>
       )}
       {message ? (
         <section

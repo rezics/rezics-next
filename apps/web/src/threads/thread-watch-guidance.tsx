@@ -4,7 +4,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ConversationInspection } from './conversation-presentation';
 
-type WatchActionProps = { scope: 'thread' | 'publication' } & (
+type WatchActionProps = { scope: 'thread' | 'publication'; secondary?: boolean } & (
   | { watching: boolean; begin: () => void }
   | { returnTo: string; target: string; current?: (() => boolean) | undefined }
 );
@@ -16,7 +16,7 @@ export function WatchAction(props: WatchActionProps) {
     <Button
       type="button"
       size="sm"
-      variant={thread ? 'outline' : 'default'}
+      variant={thread || props.secondary ? 'outline' : 'default'}
       className="ui-control-sm shrink text-start leading-snug"
       onClickCapture={(event) => {
         if ('returnTo' in props && props.current?.() === false) event.preventDefault();

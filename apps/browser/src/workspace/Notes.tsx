@@ -5,10 +5,11 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { ArrowUpRight, NotebookPen, Paperclip, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowUpRight, Download, NotebookPen, Paperclip, Plus, Trash2, Upload } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Dialog, field } from './common';
 import { describeLink, type Item, type Run, type Workspace } from './library';
+import { NoteFiles } from './NoteFiles';
 import {
   noteDisplay,
   noteMatch,
@@ -34,12 +35,20 @@ function preview(note: ResearchNote, needle: string, links: Map<string, Item>) {
   }
 }
 
-export function Notes({ space, run }: { space: Workspace; run: Run }) {
+export function Notes({ space, run, onReview }: { space: Workspace; run: Run; onReview?: (id?: string) => void }) {
   const [query, search] = useState('');
   const [sort, setSort] = useState<'updated' | 'title'>('updated');
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
-  const [dialog, show] = useState<'new' | { note: ResearchNote; title: string; detail: string }>();
+  const [dialog, show] = useState<
+    'new' | 'export' | 'import' | { note: ResearchNote; title: string; detail: string }
+  >();
   const close = () => show(undefined);
+  const reviewing = dialog === 'export' || dialog === 'import';
+  useEffect(() => {
+    if (!reviewing) return;
+    onReview?.(space.id);
+    return () => onReview?.();
+  }, [reviewing, space.id, onReview]);
   const notes = space.notes ?? [];
   const needle = query.trim().toLowerCase();
   const links = new Map(space.items.map((item) => [item.id, item]));
@@ -56,9 +65,19 @@ export function Notes({ space, run }: { space: Workspace; run: Run }) {
     <section>
       <div className="section-head">
         <h2>Research notes</h2>
-        <Button className="ui-control" onClick={() => show('new')}>
-          <Plus /> New note
-        </Button>
+        <div className="actions grow justify-end max-sm:gap-1">
+          <Button variant="ghost" className="ui-control max-sm:px-2" onClick={() => show('import')}>
+            <Upload /> Import
+          </Button>
+          {notes.length > 0 && (
+            <Button variant="ghost" className="ui-control max-sm:px-2" onClick={() => show('export')}>
+              <Download /> Export
+            </Button>
+          )}
+          <Button className="ui-control" onClick={() => show('new')}>
+            <Plus /> New note
+          </Button>
+        </div>
       </div>
       {notes.length > 0 || query ? (
         <ListToolbar
@@ -186,7 +205,10 @@ export function Notes({ space, run }: { space: Workspace; run: Run }) {
           </p>
         </Dialog>
       )}
-      {dialog && dialog !== 'new' && (
+      {reviewing && (
+        <NoteFiles space={space} importing={dialog === 'import'} close={close} onImport={() => search('')} />
+      )}
+      {typeof dialog === 'object' && (
         <Dialog title="Delete note?" close={close} label="Delete" danger save={() => removeNote(space.id, dialog.note)}>
           <bdi className="line-clamp-3">{dialog.detail}</bdi>
           <p>

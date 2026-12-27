@@ -1,5 +1,6 @@
 import { catalogueLinks } from '../../../scripts/storybook/overview-links';
 import { toolbar, viewport } from '../../../scripts/storybook/toolbar';
+import { PERSONAL_QUESTION_OPERATION_MARKERS } from '@rezics/operations/protocol';
 import { LocaleProvider } from '@rezics/ui/locale';
 import type { Preview } from '@storybook/react-vite';
 import { useEffect, type ReactNode } from 'react';
@@ -69,6 +70,7 @@ const preview: Preview = {
           'purchases',
           'agent_verification',
           'personal_library',
+          ...PERSONAL_QUESTION_OPERATION_MARKERS,
           'library_entry.restore',
           'reading_progress',
           'library_continue.list',

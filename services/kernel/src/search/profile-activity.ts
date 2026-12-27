@@ -1,16 +1,11 @@
 import { readPublicAccountActivity } from '../access/public-identity.ts';
 import { allowRealmRead } from '../community/realm.ts';
-import {
-  matchAuthorContributionText,
-  matchVisibleContributionText,
-  type ContributionTextMatch,
-} from '../content/author-contribution-text.ts';
+import { matchAuthorContributionText, type ContributionTextMatch } from '../content/author-contribution-text.ts';
 import { readAuthorItemCandidates, type AuthorItemCandidate } from '../content/author-item-candidates.ts';
 import { withAuthorReadConnection } from '../content/author-read-connection.ts';
 import { prepareRealmRead } from '../content/boards.ts';
 import type { ReadContext } from '../content/model.ts';
 import {
-  readPost,
   readPostMetadata,
   readThreadSearchMetadata,
   type ContentReadDependencies,
@@ -62,7 +57,6 @@ async function discloseMatch(
   match: ContributionTextMatch,
   accountId: string,
   view: ProfileActivityView,
-  query: string,
 ): Promise<Disclosed | null> {
   const retained: { thread?: Recheck<NativeThreadSearchMetadata>; post?: Recheck<NativePostMetadata> } = {};
   const thread = (
@@ -94,18 +88,6 @@ async function discloseMatch(
     )
       return null;
   }
-  if (match.verifySpoilers) {
-    const { value: post } = await readPost(dependencies, candidate.threadId, match.postId, context);
-    if (
-      post?.availability !== 'available' ||
-      post.revisionId !== match.revisionId ||
-      !(await withAuthorReadConnection(dependencies.pool, context.deadline, (client) =>
-        matchVisibleContributionText(client, post.body, match.opening ? thread.title : null, query),
-      ))
-    )
-      return null;
-  }
-
   return {
     hit: {
       id: view === 'discussion' ? candidate.threadId : match.postId,
@@ -215,7 +197,7 @@ export async function searchProfileActivity(
   for (const candidate of candidates) {
     const match = matches.get(candidate.itemId);
     if (!match) continue;
-    const disclosed = await discloseMatch(dependencies, context, candidate, match, input.accountId, input.view, query);
+    const disclosed = await discloseMatch(dependencies, context, candidate, match, input.accountId, input.view);
     if (!disclosed) continue;
     if (selected.length === limit) {
       // Stop before the visible lookahead so the next request can reauthorize it.

@@ -86,6 +86,8 @@ export function admittedGroupsRoutes(
           actor.kind === 'account' &&
           (requiredActions ?? [action]).every((scope) => actor.scopes.includes(scope)) &&
           (scopedKnowledgeOperation ||
+            exposure === 'gate:realm_discussion_classification' ||
+            exposure === 'gate:realm_book_labels' ||
             scopedLibraryOperations.has(operationId) ||
             operationId.startsWith('payment_method.'));
         if (

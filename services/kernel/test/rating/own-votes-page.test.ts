@@ -12,7 +12,7 @@ import { createOwnCountedVoteReader } from '../../src/rating/own-votes-counted.t
 import type { OwnCountedVoteReader, OwnCountedVoteRequest } from '../../src/rating/own-votes-counted.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import type { AccountActor } from '../../src/request/access.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import { communityFixtureRuntime } from '../community/community-driver.ts';
@@ -243,6 +243,51 @@ test('only a live, disclosed public rating can be read through the public accoun
   }
 });
 
+test('retired personal scores survive a merge as two clearable originals even after leaving the book', async () => {
+  const original = await fixture.createSubject({ type: 'schema:Book', labels: { en: 'Earlier title' } });
+  const survivor = await fixture.createSubject({ type: 'schema:Book', labels: { en: 'Current title' } });
+  const path = '/v1/me/rating-questions';
+  const wording = { label: 'Characterization', meaning: 'Are the character changes believable?' };
+  const { id } = await body(await fixture.request('POST', path, { body: wording }), 201);
+  const overall = await body(await fixture.request('PUT', votePath(survivor), { body: { units: 17 } }));
+  const slot = (targetId: string) => path + '/' + id + '/answers/' + targetId;
+  for (const [target, units] of [[original, 0], [survivor, 8]] as const)
+    await body(await fixture.request('PUT', slot(target), {
+      body: { units, expectedRevision: null, expectedLifecycleRevision: 1 },
+    }));
+  await body(await fixture.request('PUT', path + '/' + id + '/lifecycle', {
+    body: { state: 'retired', expectedLifecycleRevision: 1 },
+  }));
+  await fixture.merge(original, survivor);
+  await fixture.nativeFigures!.drain();
+  expect((await fixture.request('GET', path + '?targetId=' + original)).status).toBe(404);
+  const directory = await body(await fixture.request('POST', path + ':directory', {
+    body: { state: 'retired', prefix: 'char' },
+  }));
+  const found = directory.questions.find((q: { meaning: string }) => q.meaning === wording.meaning);
+  expect(found).toMatchObject({ id, lifecycle: { state: 'retired', revision: 2 } });
+  const address = { questionId: found.id };
+  const compare = () => fixture.request('POST', path + ':answers', { body: address });
+  expect((await fixture.request('POST', path + ':answers', { body: address, bearer: fixture.readerBearer })).status).toBe(403);
+  const page = await body(await compare());
+  expect(page.answers).toMatchObject([
+    { units: 8, targetId: survivor, targetState: 'current', subject: { id: survivor } },
+    { units: 0, targetId: original, targetState: 'merged', subject: { id: survivor } },
+  ]);
+  expect(page.canClear).toBe(true);
+  const source = page.answers[1];
+  const command = {
+    body: { units: null, expectedRevision: source.revision, expectedLifecycleRevision: found.lifecycle.revision },
+    key: crypto.randomUUID(),
+  };
+  await body(await fixture.request('PUT', slot(source.targetId), command));
+  expect(await body(await fixture.request('PUT', slot(source.targetId), command))).toEqual({ revision: 2 });
+  const exact = await body(await fixture.request('GET', path + '?targetId=' + original + '&questionId=' + id));
+  expect(exact.questions[0].answer).toEqual({ units: null, revision: 2 });
+  expect((await body(await compare())).answers).toEqual([page.answers[0]]);
+  expect(await body(await fixture.request('GET', votePath(survivor)))).toEqual(overall);
+});
+
 test('signed out and denied are different from an empty inventory; selection is closed', async () => {
   expect((await fixture.request('GET', pagePath, { anonymous: true })).status).toBe(401);
   expect((await fixture.request('GET', pagePath, { bearer: fixture.readerBearer })).status).toBe(403);
@@ -328,6 +373,35 @@ test('a suppressed raw page keeps continuation; dependency failure retries the s
   expect(await body(await native.request(`${pagePath}?cursor=${encodeURIComponent(sparse.next)}`, viewer))).toEqual(
     resumed,
   );
+  // The first twenty personal scores tie. The same hidden Subjects cannot disclose their IDs or
+  // titles through this independent inventory, and a cleared score consumes no page capacity.
+  const personal = '/v1/me/rating-questions';
+  const bearer = await fixture.bearerForScopes(['rating:vote', 'subject:read'], viewer.id);
+  const { id: questionId } = await body(
+    await fixture.request('POST', personal, {
+      bearer,
+      body: { label: 'Sparse scores', meaning: 'Comparison after moderation' },
+    }),
+    201,
+  );
+  const targets = [...first.votes, ...resumed.votes].map((row) => row.targetId);
+  await fixture.database.admin.query(
+    `INSERT INTO rating.vote (route,voter_id,question_id,target_id,personal,units,revision,changed_at,transaction_id)
+     SELECT $1,$2,$3,id,true,CASE WHEN pos <= 20 THEN 10 WHEN pos <= 22 THEN 0 ELSE NULL END,1,now(),$5
+     FROM unnest($4::uuid[]) WITH ORDINALITY AS t(id,pos)`,
+    [routeOf(viewer.id), viewer.id, questionId, [...targets, newId(0)], crypto.randomUUID()],
+  );
+  const privatePage = (cursor?: string) =>
+    fixture.request('POST', personal + ':answers', {
+      bearer,
+      body: { questionId, ...(cursor && { cursor }) },
+    });
+  const withheld = await body(await privatePage());
+  expect(withheld.answers).toEqual([]);
+  expect(withheld.next).toBeString();
+  const continued = await body(await privatePage(withheld.next));
+  expect(continued.answers.map((row: { targetId: string }) => row.targetId)).toEqual(targets.slice(20).sort().reverse());
+  expect(continued.next).toBeNull();
   const unavailable = spyOn(identityEpochStore(), 'readMappings').mockImplementationOnce(async () => {
     throw new AccessUnavailableError('overloaded');
   });
@@ -340,6 +414,35 @@ test('a suppressed raw page keeps continuation; dependency failure retries the s
   await moderate(first.votes[0].targetId, 'restore');
   const restored = await body(await native.request(pagePath, viewer));
   expect(restored.votes.map((row: { targetId: string }) => row.targetId)).toEqual([first.votes[0].targetId]);
+});
+
+test('a withdrawn work score on a reclassified target permits only its exact clear', async () => {
+  const target = await fixture.createSubject({ type: 'bf:Instance', labels: { en: 'Reclassified as an edition' } });
+  const path = votePath(target);
+  await fixture.database.admin.query(
+    `INSERT INTO rating.vote(route,voter_id,question_id,target_id,units,revision,changed_at,transaction_id)
+      VALUES ($1,$2,$3,$4,0,1,now(),$5)`,
+    [routeOf(fixture.actorId), fixture.actorId, STANDARD_QUESTION_ID, target, crypto.randomUUID()],
+  );
+  const replace = () => fixture.request('PUT', path, { body: { units: 0 } });
+  expect((await replace()).status).toBe(400);
+  await fixture.database.admin.query(
+    'UPDATE rating.vote SET counted_target=NULL, counted_revision=2 WHERE voter_id=$1 AND question_id=$2 AND target_id=$3',
+    [fixture.actorId, STANDARD_QUESTION_ID, target],
+  );
+  const page = await body(await fixture.request('GET', pagePath));
+  expect(page.votes.find((vote: { targetId: string }) => vote.targetId === target)?.actions).toEqual({
+    state: 'clear_only',
+    reason: 'target_changed',
+    clear: path,
+    readback: path,
+  });
+  expect((await replace()).status).toBe(400);
+  expect((await fixture.request('DELETE', path + '?expectedRevision=2')).status).toBe(409);
+  const key = crypto.randomUUID();
+  for (let attempt = 0; attempt < 2; attempt++)
+    expect((await fixture.request('DELETE', path + '?expectedRevision=1', { key })).status).toBe(204);
+  expect((await fixture.request('GET', path)).status).toBe(404);
 });
 
 test('a label change after summary selection requires the same-frontier retry and returns the new label', async () => {
@@ -398,7 +501,7 @@ test('Realm questions keep their exact scale and retirement permits withdrawal w
     }),
     201,
   );
-  const target = await fixture.createSubject();
+  const target = await fixture.createSubject({ type: 'bf:Instance', labels: { en: 'Translated edition' } });
   const path = `/v1/subjects/${target}/ratings/${question.id}/vote`;
   await body(await call('PUT', path, { units: 0 }));
   await body(

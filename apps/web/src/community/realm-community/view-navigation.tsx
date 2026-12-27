@@ -10,7 +10,7 @@ import {
   ChevronDownIcon,
   LayoutGridIcon,
   LibraryIcon,
-  TagsIcon,
+  ListTreeIcon,
 } from 'lucide-react';
 import { useContext, useId, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -23,6 +23,7 @@ export type RealmPageNavigation = {
   view: RealmView;
   path: string;
   current: () => boolean;
+  publicRealm: boolean;
   polls: boolean;
   hasCatalogue: boolean;
 };
@@ -47,6 +48,7 @@ export function RealmPageLink({
   const navigate = useNavigate();
   const client = useContext(QueryClientContext);
   const pollViewer = to === 'polls' && navigation.polls ? currentPollDirectoryViewer(client) : undefined;
+  if (to === 'classification' && !navigation.publicRealm) return null;
   if (!navigation.hasCatalogue && isCatalogueView(to)) return null;
   if (to === 'polls' && !pollViewer) return null;
   const href =
@@ -85,7 +87,7 @@ export function RealmPageLink({
 
 const discussionPages = [
   ['categories', LayoutGridIcon, () => m.realm_view_categories()],
-  ['tags', TagsIcon, () => m.realm_view_tags()],
+  ['classification', ListTreeIcon, () => m.realm_view_classification()],
   ['polls', ChartColumnIcon, () => m.realm_view_polls()],
 ] as const;
 const readingPages = [
@@ -132,6 +134,7 @@ function PageLinks({
 
 /** Home places each group with its content. Interior pages keep the other group one menu away. */
 export function RealmViewNavigation({ navigation }: { navigation: RealmPageNavigation }) {
+  if (!navigation.publicRealm && !navigation.hasCatalogue && !navigation.polls) return null;
   const reading = navigation.hasCatalogue && (navigation.view === 'catalogue' || navigation.view === 'publications');
   const otherGroup = reading ? m.board_threads_heading() : m.rw_realm_public_reading();
   return (

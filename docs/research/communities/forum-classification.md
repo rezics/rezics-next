@@ -1,6 +1,6 @@
 # Can a community use one index for sections and tags?
 
-[Current contract](../../realm-classification.md)
+[Current contract](../../realm-classification.md) · [Replacement assessment](forum-replacement.md)
 
 One list can present both choices if the query keeps their meanings separate. Equating
 a section and a similarly named tag loses discussions in both directions. A complete
@@ -74,9 +74,13 @@ without measuring frequency or latency.
 
 ## Replacement boundary
 
-A reading group can use one place, ordinary discussion, moderation and direct Subject
-references. A forum that depends on combined filtering, section-level access, moves,
-filtered notifications or public tag discovery still needs those exact journeys
-demonstrated. Neither a visual resemblance nor a successful import of a few rows proves
-migration fidelity. Email, plugins, inbound link preservation and historical moderation
+The installed [linked reader](../../../services/kernel/src/content/realm-discussions-contract.md#linked-discussion-subjects)
+now tracks both the Subject directory and remaining witnesses. The
+[managed reader](../../../services/kernel/src/content/realm-discussions-contract.md#combine-filters)
+can intersect Realm choices with one original opening Subject before paging. Public browsing
+has a separate, initially closed exposure. The examples above describe the earlier failure
+and retain the decisive cases for the new readers.
+
+Read the [workflow comparison](forum-replacement.md) before proposing a forum rollout. Email,
+plugins, inbound link preservation and historical moderation
 records require separate review for a specific migration.

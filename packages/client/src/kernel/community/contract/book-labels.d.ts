@@ -1,0 +1,3 @@
+export type RealmBookLabelChange = { bookId: string; property: 'schema:genre' | 'schema:keywords'; conceptId: string; expectedRealmHead: string; expectedDecisionId: string | null; action: 'endorse' | 'withdraw'; };
+export type RealmBookLabelPage = { realm: { id: string; title: string; address: string | null; visibility: 'protected' | 'public'; head: string; }; canManage: boolean; property: 'schema:genre' | 'schema:keywords'; anchor: { id: string; label: string | null; }; direction: 'books' | 'concepts'; items: { target: { id: string; label: string | null; }; endorsed: boolean; decisionId: string | null; }[]; next: string | null; };
+export type RealmBookLabelQuery = { property: 'schema:genre' | 'schema:keywords'; bookId?: string; conceptId?: string; cursor?: string; };

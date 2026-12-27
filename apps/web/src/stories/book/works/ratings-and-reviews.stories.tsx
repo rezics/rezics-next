@@ -6,6 +6,7 @@ import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures
 import {
   bookReviewTitles,
   changeBookRatingElsewhere,
+  mergeBookWhileRating,
   narrationQuestion,
   replaceNarrationScale,
 } from '../../../kernel/fake/book-showcase';
@@ -201,6 +202,109 @@ export const MemberReadback: Story = {
         m.library_visibility_private(),
       ),
     );
+  },
+};
+
+export const QuestionCreatedAfterMerge: Story = {
+  name: 'Question saved after the book merges',
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const { editor } = await openRating(context);
+    const click = async (name: string) => userEvent.click(await editor.findByRole('button', { name }));
+    await click(m.rating_personal_title());
+    await click(m.rating_personal_add());
+    const meaning = 'Does the story keep its pace?';
+    await userEvent.type(editor.getByRole('textbox', { name: m.rating_personal_label() }), 'Pacing');
+    await userEvent.type(editor.getByRole('textbox', { name: m.rating_personal_meaning() }), meaning);
+    const count = mergeBookWhileRating();
+    const before = count();
+    await click(m.rating_personal_add());
+    const saved = await editor.findByRole('heading', { name: m.rating_personal_saved_no_access() });
+    await expect(saved).toHaveFocus();
+    await expect(count()).toBe(before + 1);
+    await expect(editor.queryByText(meaning)).toBeNull();
+    await expect(editor.queryByRole('button', { name: m.rating_personal_add() })).toBeNull();
+    await expect(await editor.findByRole('link', { name: m.rating_personal_title() })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/library\/ratings\/questions$/),
+    );
+  },
+};
+
+export const PersonalCriterion: Story = {
+  name: 'Interaction · score characterization separately from the overall rating',
+  tags: ['!dev', 'interaction'],
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const { editor, trigger } = await openRating(context);
+    const click = async (name: string | RegExp) => {
+      const button = await editor.findByRole('button', { name });
+      await waitFor(() => expect(button).toBeEnabled());
+      await userEvent.click(button);
+    };
+    const overall = await editor.findByRole('slider');
+    overall.focus();
+    await userEvent.keyboard('{End}');
+    await click(m.rating_personal_title());
+    await click(m.rating_personal_add());
+    await userEvent.type(editor.getByRole('textbox', { name: m.rating_personal_label() }), 'Characterization');
+    const meaning = 'Can I understand the reasons for each decision?';
+    await userEvent.type(editor.getByRole('textbox', { name: m.rating_personal_meaning() }), meaning);
+    await click(m.rating_personal_add());
+    await expect(await editor.findByText(meaning)).toBeVisible();
+    await expect(editor.queryByRole('combobox')).toBeNull();
+    const choose = async (value: number) => {
+      const radio = await editor.findByRole('radio', { name: new Intl.NumberFormat(getLocale()).format(value) });
+      await userEvent.click(radio);
+      await click(m.library_my_ratings_save());
+      await expect(await editor.findByText(m.library_my_ratings_saved())).toBeVisible();
+    };
+    await choose(0);
+    await click(m.rating_personal_title());
+    await click(/Characterization.*Can I understand/);
+    await expect(editor.getByRole('radio', { checked: true })).toHaveAttribute('value', '0');
+    await choose(6);
+    await click(m.realm_question_retire());
+    await expect(editor.getByText(m.rating_personal_retire_detail())).toBeVisible();
+    await click(m.action_cancel());
+    await expect(editor.getByRole('radio', { checked: true })).toHaveAttribute('value', '6');
+    const retire = async () => {
+      await click(m.realm_question_retire());
+      await click(m.realm_question_retire());
+      await expect(await editor.findByText(m.rating_personal_retired_detail())).toBeVisible();
+      await expect(editor.queryByRole('radio')).toBeNull();
+    };
+    await retire();
+    await click(m.rw_personal_undo());
+    await expect(await editor.findByText(m.rating_personal_restored())).toBeVisible();
+    await retire();
+    await click(m.rating_personal_title());
+    await expect(await editor.findByRole('button', { name: /Characterization.*Do their choices/ })).toBeVisible();
+    await expect(editor.queryByRole('button', { name: /Characterization.*Can I understand/ })).toBeNull();
+    await click(m.rating_personal_retired());
+    await click(/Characterization.*Can I understand/);
+    await expect(editor.getByText(/6 \/ 10/)).toBeVisible();
+    await click(m.realm_question_restore());
+    await expect(await editor.findByText(m.rating_personal_restored())).toBeVisible();
+    await expect(editor.getByRole('radio', { checked: true })).toHaveAttribute('value', '6');
+    await click(m.library_my_ratings_clear());
+    await click(m.action_cancel());
+    await expect(editor.getByRole('radio', { checked: true })).toHaveAttribute('value', '6');
+    await click(m.library_my_ratings_clear());
+    await click(m.library_my_ratings_confirm_clear());
+    await expect(await editor.findByText(m.library_my_ratings_cleared())).toBeVisible();
+    await expect(editor.queryByRole('radio', { checked: true })).toBeNull();
+    await click(m.rating_personal_title());
+    await click(/Characterization.*Do their choices/);
+    await expect(editor.getByRole('radio', { checked: true })).toHaveAttribute('value', '8');
+    await click(m.rating_personal_title());
+    await click(m.rating_personal_back());
+    await expect(editor.getByRole('slider')).toHaveAttribute('aria-valuenow', '20');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(trigger).toHaveTextContent(bookRatingText(8.5, getLocale()));
   },
 };
 

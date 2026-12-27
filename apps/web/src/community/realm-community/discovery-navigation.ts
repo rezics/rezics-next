@@ -4,17 +4,22 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../she
 
 type PendingFocus = { owner: string; href: string; target: string; entry?: string; dispose: () => void };
 
-// A tag query can replace the entire Realm host. Only a single activation crosses that remount.
-const tagArrivals = new WeakMap<AnyRouter, PendingFocus>();
+// A classification query can replace the entire Realm host. Only a single activation crosses that remount.
+const subjectArrivals = new WeakMap<AnyRouter, PendingFocus>();
 
 // The shell owns Back for this exact history entry. A Thread breadcrumb has its own validated return.
-export function useDiscoveryNavigation(owner: string, current: () => boolean, settled = true, transfer?: 'tags') {
+export function useDiscoveryNavigation(
+  owner: string,
+  current: () => boolean,
+  settled = true,
+  transfer?: 'classification',
+) {
   const router = useRouter({ warn: false });
   const root = useRef<HTMLDivElement>(null);
   const pending = useRef<PendingFocus | null>(null);
   useLayoutEffect(() => () => pending.current?.dispose(), []);
   useLayoutEffect(() => {
-    const intent = transfer && router ? tagArrivals.get(router) : pending.current;
+    const intent = transfer && router ? subjectArrivals.get(router) : pending.current;
     if (intent && intent.owner !== owner) {
       intent.dispose();
       return;
@@ -29,7 +34,7 @@ export function useDiscoveryNavigation(owner: string, current: () => boolean, se
       page,
       owner,
       (key) =>
-        Array.from(page.querySelectorAll<HTMLAnchorElement>('a[href]')).find(
+        Array.from(page.querySelectorAll<HTMLElement>('a[href],button[data-history-return-key]')).find(
           (link) => (link.dataset.historyReturnKey ?? link.dataset.contentItemLink) === key,
         ) ??
         heading ??
@@ -46,7 +51,10 @@ export function useDiscoveryNavigation(owner: string, current: () => boolean, se
     const target = page.querySelector<HTMLElement>(`[data-discovery-heading="${intent.target}"]`);
     const destination = target ?? heading;
     destination?.focus();
-    if (transfer) destination?.scrollIntoView?.({ block: 'nearest' });
+    if (transfer)
+      destination?.scrollIntoView?.({
+        block: intent.target === 'results' || intent.target === 'fields' ? 'start' : 'nearest',
+      });
   });
 
   function guard(event: MouseEvent<HTMLElement>) {
@@ -60,29 +68,31 @@ export function useDiscoveryNavigation(owner: string, current: () => boolean, se
     if (!link || !key || !router || !rememberHistoryReturnFocus(router, 'realm-discovery', event, owner, { link, key }))
       return;
     event.preventDefault();
-    const href = link.getAttribute('href')!;
-    const target = link.dataset.discoveryFocus;
+    navigate(link.getAttribute('href')!, link.dataset.discoveryFocus, link.ownerDocument);
+  }
+
+  function navigate(href: string, target: string | undefined, document: Document) {
+    if (!router || !current()) return;
     pending.current?.dispose();
-    if (transfer) tagArrivals.get(router)?.dispose();
+    if (transfer) subjectArrivals.get(router)?.dispose();
     if (target) {
       // Only the initiating activation may move focus when an asynchronous list replaces its controls.
-      const document = link.ownerDocument;
       const intent: PendingFocus = { owner, href, target, dispose };
       const stop = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
         if (toLocation.publicHref !== href) return dispose();
         const entry = toLocation.state.__TSR_key;
-        // Realm readback can invalidate the route while its tag query is pending.
+        // Realm readback can invalidate the route while its classification query is pending.
         // Only a refresh of that same history entry belongs to this activation.
         if (intent.entry && intent.entry !== entry) return dispose();
         if (transfer && entry && !intent.entry) {
           intent.entry = entry;
-          tagArrivals.set(router, intent);
+          subjectArrivals.set(router, intent);
           pending.current = null;
         }
       });
       function dispose() {
         if (pending.current === intent) pending.current = null;
-        if (tagArrivals.get(router) === intent) tagArrivals.delete(router);
+        if (subjectArrivals.get(router) === intent) subjectArrivals.delete(router);
         stop();
         document.defaultView?.removeEventListener('pagehide', dispose);
         document.removeEventListener('pointerdown', dispose, true);
@@ -98,5 +108,5 @@ export function useDiscoveryNavigation(owner: string, current: () => boolean, se
     void router.navigate({ href, resetScroll: !target });
   }
 
-  return { root, guard, visit };
+  return { root, guard, visit, submit: (href: string, document: Document) => navigate(href, 'results', document) };
 }

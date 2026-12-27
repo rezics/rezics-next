@@ -105,8 +105,9 @@ can leave delivery unknown. Retry the same input and key and read again for curr
 package ships the same closed value validators as Kernel.
 
 Use the mounted methods for Knowledge collaboration and restoration, Zone subject lists, Launcher publishing,
-payment methods, Realm polls and tags, and personal VNDB imports. The generated `libraryImports.vndb` review
-method includes Progress selection and conditional vote results. `ImportedPreview` is the 200 response of
+payment methods, Realm polls, linked Subjects, discussion classifications and personal VNDB imports.
+The generated `libraryImports.vndb` review method includes Progress selection and conditional vote results.
+`ImportedPreview` is the 200 response of
 `definitions.imports.post`. When a mounted method is missing, fix its Kernel declaration and regenerate the client.
 
 Conversation routes share the Document snapshot schema for message bodies. Create, append and read

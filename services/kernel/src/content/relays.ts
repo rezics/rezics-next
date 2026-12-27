@@ -298,11 +298,11 @@ export function contentEffects(
 }
 
 /** Default registration supplies the same fully mounted worker Access as Content work. */
-export function contentNoticeEffects(pool: Pool, access: Access): Effect[] {
+export function contentNoticeEffects(pool: Pool, access: Access, routeKey: Uint8Array): Effect[] {
   return [
     createMentionNoticeEffect(pool, access),
     createReplyNoticeEffect(pool, access),
     createThreadWatchNoticeEffect(pool, access),
-    createBoardWatchNoticeEffect(pool, access),
+    createBoardWatchNoticeEffect(pool, access, routeKey),
   ];
 }
