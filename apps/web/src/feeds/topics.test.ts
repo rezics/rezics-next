@@ -1,14 +1,19 @@
 import { expect, test } from 'bun:test';
+import { createKernelClient } from '@rezics/client';
 import { parseBookSelection, typeListFilter } from '@rezics/composition';
+import { classicBook, classicSummary } from '../kernel/fixtures/classic-books';
 import { appliesBookFilters } from '../zones/visit';
 import { bookPreview, type PreviewPosition } from './book-directions';
 import { topicFeedName } from './interest-label';
+import { readCataloguePreview } from './topic-read';
 import {
   bookSearch,
   bookPlans,
+  cataloguePreviewQuery,
   catalogueQuery,
   changePlans,
   selectPlans,
+  textPlan,
   topicKey,
   topicQuery,
   topicSelection,
@@ -117,10 +122,45 @@ test('the initial browse has three reads at most, with no invented scheme or lab
   expect(first.map(({ kind }) => kind)).toEqual(['facet', 'facet', 'all']);
   const plan = first[0]!;
   if (plan.kind !== 'facet') throw new Error('Expected a facet');
-  expect(catalogueQuery(plan)).toEqual({ kind: 'facet', facet: { property: tag.property, concept } });
+  expect(cataloguePreviewQuery(plan, 0)).toEqual({ kind: 'facet', facet: { property: tag.property, concept } });
   const shuffled = selectPlans(choices, changePlans(choices, first));
   expect(shuffled.map(({ kind }) => kind)).toEqual(['facet', 'facet', 'facet']);
   expect(selectPlans(choices)).toEqual(first);
+});
+
+test('All books keeps the visit day across its cursor and literal searches omit it', async () => {
+  const sent: unknown[] = [];
+  const nextBook = classicBook('war-and-peace');
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      sent.push(await new Request(input, init).json());
+      const opening = sent.length === 1;
+      const book = opening ? classicBook('dream-of-the-red-chamber') : nextBook;
+      const summary = classicSummary(book.id);
+      return Response.json({
+        subjects: [{ id: book.id, type: summary.type, labels: book.title, summary }],
+        next: opening ? 'next+/=' : null,
+        as_of: '2026-12-01T00:00:00.000Z',
+      });
+    }) as typeof fetch,
+  });
+  const reader = { client, locale: 'ja', signal: new AbortController().signal };
+  const all = { kind: 'all', key: 'all' } as const;
+  const day = 20_788;
+  const read = (cursor?: string) => readCataloguePreview(reader, cataloguePreviewQuery(all, day), 'en', cursor);
+  const first = await read();
+  if (first.state !== 'ready') throw new Error('Expected an opening sample');
+  const next = bookPreview(first.books, first.next, undefined, day).more;
+  expect(await read(next?.cursor)).toMatchObject({ state: 'ready', books: [{ id: nextBook.id }] });
+  const text = textPlan('War and Peace', 'en');
+  await readCataloguePreview(reader, cataloguePreviewQuery(text, day), 'en');
+  const base = { filter: { type: { in: ['schema:Book'] } }, languages: ['en'], descriptions: true, limit: 20 };
+  expect(sent).toEqual([
+    { ...base, bookPreviewDay: day },
+    { ...base, bookPreviewDay: day, cursor: 'next+/=' },
+    { ...base, text: text.query },
+  ]);
+  expect(catalogueQuery(all)).toEqual({ kind: 'all' });
 });
 
 test('All books rotates across a page while literal searches use every result in rank order', () => {

@@ -6,8 +6,8 @@ export function bulkOperationUndoHref(locale: string, id: string) {
   return `/${encodeURIComponent(locale)}/library/operations/${encodeURIComponent(id)}/undo`;
 }
 
-/** Only the dedicated authorized result route can supply this subject-bound receipt. */
-export function undoOperand(operation: BulkOperation, outcome: BulkUndoOutcome, now = Date.now()) {
+/** Starting here needs both a readable result and a live receipt. Never shorten the receipt itself. */
+export function undoOffer(operation: BulkOperation, outcome: BulkUndoOutcome, now = Date.now()) {
   const receipt = outcome.deletion;
   if (
     operation.action !== 'remove_from_library' ||
@@ -17,12 +17,21 @@ export function undoOperand(operation: BulkOperation, outcome: BulkUndoOutcome, 
     !receipt ||
     !receipt.deletionId ||
     !Number.isSafeInteger(receipt.revision) ||
-    receipt.revision < 1 ||
-    !Number.isFinite(Date.parse(receipt.restoreUntil)) ||
-    Date.parse(receipt.restoreUntil) <= now
+    receipt.revision < 1
   )
     return;
-  return { subjectId: outcome.subjectId, ...receipt };
+  const item = Date.parse(receipt.restoreUntil);
+  const results = Date.parse(operation.resultsExpireAt);
+  if (!(item > now && results > now)) return;
+  return {
+    startBefore: results < item ? operation.resultsExpireAt : receipt.restoreUntil,
+    operand: { subjectId: outcome.subjectId, ...receipt },
+  };
+}
+
+/** Only the dedicated authorized result route can supply this subject-bound receipt. */
+export function undoOperand(operation: BulkOperation, outcome: BulkUndoOutcome, now = Date.now()) {
+  return undoOffer(operation, outcome, now)?.operand;
 }
 
 export type UndoTarget = OperationAddress & { ordinal: string; subjectId: string; csrf: string };
@@ -213,8 +222,11 @@ export class BulkOperationUndo {
         }
         // The preparation response is bound to this exact native target; reads cannot substitute operands.
         const original = undoOperand(operation, row);
+        if (!original) {
+          this.state = { ...this.state, failure: 'expired' };
+          return;
+        }
         if (
-          !original ||
           prepared.undo.subjectId !== original.subjectId ||
           prepared.undo.deletionId !== original.deletionId ||
           prepared.undo.revision !== original.revision ||

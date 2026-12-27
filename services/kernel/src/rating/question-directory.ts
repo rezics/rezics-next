@@ -101,18 +101,19 @@ export async function requireGlobalQuestionRead(deps: Dependencies, actor: Actor
 }
 
 /** Native Realm readability includes protected grants, host state and current bans.
- * Failure/unavailability propagates; it must never become an empty selection. */
+ * Return only the admitted title so the private inventory can reuse this observation. */
 export async function requireRealmQuestionRead(
   deps: Dependencies,
   actor: Actor,
   realmId: string,
   deadline: number,
-): Promise<void> {
+): Promise<string> {
   requireAccessDeadline(deadline);
   if (routeOf(realmId) === null || realmId === GLOBAL_CONTEXT.id) throw new ProblemError('not_found');
   const realm = await readRealm(deps, actor, realmId, { deadline });
   requireAccessDeadline(deadline);
   if (!realm) throw new ProblemError('not_found');
+  return realm.title;
 }
 
 /** Exactly one question-home observation followed by one current authority check.
