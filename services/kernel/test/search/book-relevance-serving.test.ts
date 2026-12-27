@@ -1,5 +1,13 @@
 import { expect, test } from 'bun:test';
-import { bookRelevanceBound } from '../../src/search/book-relevance-bound.ts';
+import {
+  bookRelevanceBound,
+  confirmBookRelevance,
+  offerBookRelevance,
+  withinBookRelevance,
+  type PostingBound,
+} from '../../src/search/book-relevance-bound.ts';
+import { prepareTerminalSubjectWindow } from '../../src/search/terminal-subject-window.ts';
+import type { PublicFilterConsumerCaptureInput } from '../../src/search/public-filter-consumer-contract.ts';
 import { bookBindingStep } from '../../src/request/book-binding-steps.ts';
 import { createBookCaptureReads, createBookRelevanceReads } from '../../src/search/book-relevance-reads.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
@@ -33,6 +41,102 @@ test('direct relevance requires one complete small shard including deleted docum
   shard.seq_no.local_checkpoint = 6;
   stats._shards.total = 2;
   expect(await bound()).toBeNull();
+});
+
+test('43 title matches bypass terminal scoring only with complete posting and PIT evidence', async () => {
+  const shard = {
+    routing: { primary: true, state: 'STARTED', relocating_node: null, node: 'node' },
+    commit: { user_data: { history_uuid: 'history' } },
+    seq_no: { max_seq_no: 5000, local_checkpoint: 5000, global_checkpoint: 5000 },
+    refresh: { external_total: 3 },
+    retention_leases: { primary_term: 2 },
+    docs: { count: 5000, deleted: 0 },
+  };
+  const shards = { total: 1, successful: 1, failed: 0, skipped: 0 };
+  const stats = { _shards: shards, indices: { books: { uuid: 'physical', shards: { '0': [shard] } } } };
+  const breakdown = { next_doc_count: 44, advance_count: 0 };
+  const proof = {
+    _shards: shards,
+    timed_out: false,
+    terminated_early: false,
+    hits: { total: { relation: 'eq', value: 43 }, hits: [] },
+    profile: { shards: [{ id: 'node', searches: [{ query: [{ breakdown }] }] }] },
+  };
+  for (const [type, value, words] of [
+    ['schema:Book', 'almanac', ['almanac']],
+    ['bf:Instance', '北海渡口', ['北海', '海渡', '渡口']],
+    ['schema:BookSeries', '渡口', ['渡口']],
+  ] as const) {
+    const plan: PublicFilterConsumerCaptureInput = {
+      text: { kind: 'term', value },
+      filterDocument: { type: { in: [type] } },
+      sort: 'relevance',
+      size: 41,
+      pageSize: 20,
+    };
+    const terms = Object.fromEntries(words.map((word, position) => [word, { doc_freq: 43, tokens: [{ position }] }]));
+    const probes: unknown[] = [];
+    const search = {
+      async request(_method: string, path: string, body: unknown) {
+        if (path === '/books/_stats/docs,refresh') return { status: 200, body: stats };
+        if (path === '/books/_mapping/field/search_text') {
+          const mapping = { search_text: { type: 'text', analyzer: 'cjk_bigram_v2' } };
+          return { status: 200, body: { books: { mappings: { search_text: { mapping } } } } };
+        }
+        if (path === '/books/_mtermvectors') {
+          const doc = { _index: 'books', found: true, term_vectors: { search_text: { terms } } };
+          return { status: 200, body: { docs: [doc] } };
+        }
+        if (path !== '/books/_search') throw new Error(path);
+        probes.push(body);
+        return { status: 200, body: proof };
+      },
+    } as unknown as OpenSearch;
+    async function choose(input = plan) {
+      const bounds: PostingBound[] = [];
+      offerBookRelevance(search, 'books', input, (bound) => bounds.push(bound));
+      const terminal = await prepareTerminalSubjectWindow(search, '', 'books', input, Date.now() + 5_000);
+      return { terminal, bound: bounds[0] };
+    }
+    const { terminal, bound } = await choose();
+    expect(terminal).toBeUndefined();
+    expect(probes).toEqual([
+      expect.objectContaining({ size: 0, query: { match: { search_text: { query: value, operator: 'or' } } } }),
+    ]);
+    if (!bound) throw new Error('Missing posting proof');
+    expect(await confirmBookRelevance(search, bound, 'physical')).toBe(true);
+    expect(await confirmBookRelevance(search, bound, 'replacement')).toBe(false);
+    shard.refresh.external_total++;
+    expect(await confirmBookRelevance(search, bound, 'physical')).toBe(false);
+    shard.refresh.external_total--;
+    shard.seq_no.max_seq_no++;
+    expect(await confirmBookRelevance(search, bound, 'physical')).toBe(false);
+    shard.seq_no.max_seq_no--;
+    const actual = {
+      result: { total: { relation: 'exact' as const, value: 43 } },
+      window: { examined: 41 },
+      cost: { engineSearches: 1, engineIteratorSteps: 91 },
+    };
+    expect(withinBookRelevance(actual, bound.count, 20)).toBe(true);
+    actual.cost.engineIteratorSteps = 100_000;
+    expect(withinBookRelevance(actual, bound.count, 20)).toBe(false);
+    actual.cost.engineIteratorSteps = 91;
+    actual.result.total.value++;
+    expect(withinBookRelevance(actual, bound.count, 20)).toBe(false);
+    proof.hits.total.relation = 'gte';
+    expect((await choose()).terminal).toBeDefined();
+    proof.hits.total.relation = 'eq';
+    proof.terminated_early = true;
+    expect((await choose()).bound).toBeUndefined();
+    proof.terminated_early = false;
+    proof.hits.total.value = 61;
+    expect((await choose()).bound).toBeUndefined();
+    proof.hits.total.value = 43;
+    expect((await choose({ ...plan, text: { kind: 'phrase', value } })).bound).toBeUndefined();
+    const pair = { type: { in: ['schema:Book', 'bf:Instance'] } };
+    expect((await choose({ ...plan, filterDocument: pair })).bound).toBeUndefined();
+    expect(probes).toHaveLength(4);
+  }
 });
 
 const page = (): PublicSearchPage => ({

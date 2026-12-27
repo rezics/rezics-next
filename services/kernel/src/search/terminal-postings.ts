@@ -106,8 +106,22 @@ export async function readTerminalPhysicalCut(
 ) {
   const reader = await readTerminalReader(search, target, work, opening);
   if (!reader) return;
+  return physicalCut(reader, target);
+}
+
+function physicalCut(reader: NonNullable<Awaited<ReturnType<typeof readTerminalReader>>>, target: string) {
   const history = physicalPitWitness(reader.stats, target, reader.primary.uuid);
   if (history) return { ...reader.primary, history, refresh: reader.refresh };
+}
+
+export type TerminalPhysicalCut = NonNullable<ReturnType<typeof physicalCut>>;
+type PostingChoice = (count: number, cut: TerminalPhysicalCut, work: () => SearchRequestWork) => Promise<boolean>;
+const choices = new WeakMap<OpenSearch, PostingChoice>();
+
+/** Only a request-local reader can opt out of terminal scoring. Consume its choice once,
+ * after the native mapping and token checks, before START or any ranked dispatch. */
+export function offerTerminalPosting(reader: OpenSearch, choose: PostingChoice) {
+  choices.set(reader, choose);
 }
 
 export const terminalProfileQuery = {
@@ -190,6 +204,8 @@ export async function prepareTerminalPostings(
   ) => Promise<unknown> = readPhysicalTextField,
   allowAbsent = false,
 ): Promise<TerminalPostings | undefined> {
+  const choose = choices.get(search);
+  choices.delete(search);
   const operands = mandatoryOperands(ast).slice(0, 8);
   if (!operands.length) return;
   let bytes = 0;
@@ -244,6 +260,10 @@ export async function prepareTerminalPostings(
     allowAbsent,
   );
   if (!bound) return;
+  if (choose && ast.kind === 'term') {
+    const cut = physicalCut(reader, target);
+    if (cut && (await choose(bound.count, cut, work))) return;
+  }
   const operand = operands[bound.input]!;
   // Only the outer anchor is evidence. Named operands would repeat their
   // membership checks in the engine's fetch phase for every examined hit.
