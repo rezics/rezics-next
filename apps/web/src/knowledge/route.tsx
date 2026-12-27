@@ -1,7 +1,8 @@
 import { KnowledgeSubjectNoteAction } from './note-action';
 import { KnowledgePublicationReturnLink } from './publication-return';
+import type { PrivateTransferState } from './transfer-panel';
 import { KnowledgeTransferCaller } from './transfer-caller';
-import { useLayoutEffect, useReducer, useRef, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import type { QueryClient } from '@tanstack/react-query';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,6 +16,7 @@ import {
   readKnowledgeDocument,
   sameKnowledgeRequest,
   type KnowledgeReadRequest,
+  type KnowledgeExactCitation,
   type KnowledgeReadState,
 } from './public-read';
 import { KnowledgeDiscoveryReturnLink } from './discovery-panel';
@@ -32,7 +34,21 @@ export type KnowledgeDocumentVisit = {
   request: KnowledgeReadRequest;
   sessionRevision: number;
   page: KnowledgeReadState;
+  returnReference?: string;
 };
+
+type PinnedAnalysis = KnowledgeReadRequest & { revisionId: string; citation: KnowledgeExactCitation };
+
+// The route loader can replace the whole reader when switching from a live to an exact address.
+// Keep only the local occurrence for this one load, never a target locator or a preview.
+const returning = new WeakMap<
+  QueryClient,
+  {
+    request: KnowledgeReadRequest;
+    sessionRevision: number;
+    referenceId: string;
+  }
+>();
 
 const retiredVisits = new WeakSet<KnowledgeDocumentVisit>();
 
@@ -53,9 +69,15 @@ export async function loadKnowledgeDocumentVisit(
   queryClient: QueryClient,
   request: KnowledgeReadRequest,
 ): Promise<KnowledgeDocumentVisit> {
-  return openKnowledgeDocumentVisit(readerSessionSource(queryClient).publicReadSnapshot(), request, (current) =>
+  const sessionRevision = readerSessionSource(queryClient).publicReadSnapshot();
+  const origin = returning.get(queryClient);
+  returning.delete(queryClient);
+  const visit = await openKnowledgeDocumentVisit(sessionRevision, request, (current) =>
     readKnowledgeDocument({ data: current }),
   );
+  if (origin?.sessionRevision === sessionRevision && sameKnowledgeRequest(origin.request, request))
+    visit.returnReference = origin.referenceId;
+  return visit;
 }
 
 function displayedPage(
@@ -88,8 +110,20 @@ export function KnowledgeDocumentRoute() {
       request={request}
       loading={loading}
       returnTo={parseKnowledgeDiscoveryReturnPath(search.returnTo, locale)}
-      onRetry={() => {
-        void router.invalidate();
+      onRetry={() => router.invalidate()}
+      onRecheck={(target, subjectReturn) => {
+        if (sameKnowledgeRequest(request, target)) return router.invalidate({ sync: true });
+        return router.navigate({
+          to: '/knowledge/documents/$id',
+          params: { id: target.documentId },
+          search: {
+            revisionId: target.revisionId,
+            ...target.citation,
+            ...(subjectReturn ? { returnTo: subjectReturn } : {}),
+          },
+          replace: true,
+          resetScroll: false,
+        });
       }}
     />
   );
@@ -112,12 +146,14 @@ export function KnowledgeDocumentCaller({
   request,
   loading,
   onRetry,
+  onRecheck,
   returnTo = null,
 }: {
   visit: KnowledgeDocumentVisit;
   request: KnowledgeReadRequest;
   loading: boolean;
-  onRetry: () => void;
+  onRetry: () => void | Promise<void>;
+  onRecheck?: (target: PinnedAnalysis, subjectReturn: string | undefined) => Promise<void>;
   returnTo?: string | null;
 }) {
   const queryClient = useQueryClient();
@@ -165,8 +201,20 @@ export function KnowledgeDocumentCaller({
     };
   }, [visit, source]);
 
-  const page = displayedPage(visit, request, sessionRevision, loading);
-  const retry = () => {
+  // Retire the old content immediately, including before the router enters its pending state.
+  const [refreshing, setRefreshing] = useState<KnowledgeDocumentVisit | null>(null);
+  const page = displayedPage(visit, request, sessionRevision, loading || refreshing === visit);
+  const returnReference =
+    visit.sessionRevision === sessionRevision && sameKnowledgeRequest(visit.request, request)
+      ? visit.returnReference
+      : undefined;
+  const [transferState, setTransferState] = useState<PrivateTransferState>('unavailable');
+  const copyLocked = transferState === 'command' || transferState === 'readback';
+  async function reload(
+    target: KnowledgeReadRequest,
+    referenceId: string | undefined,
+    load: () => void | Promise<void>,
+  ) {
     const current = active.current;
     if (
       current?.visit !== visit ||
@@ -175,9 +223,17 @@ export function KnowledgeDocumentCaller({
       source.publicReadSnapshot() !== sessionRevision
     )
       return;
+    const origin = referenceId === undefined ? null : { request: target, sessionRevision, referenceId };
+    if (origin) returning.set(queryClient, origin);
     retireVisit(visit);
-    onRetry();
-  };
+    setRefreshing(visit);
+    try {
+      await load();
+    } finally {
+      setRefreshing((current) => (current === visit ? null : current));
+      if (returning.get(queryClient) === origin) returning.delete(queryClient);
+    }
+  }
   const discovery = knowledgeDiscoveryVisit(
     returnTo,
     request.locale,
@@ -200,7 +256,25 @@ export function KnowledgeDocumentCaller({
             citation={citation}
           />
         )}
-        onRetry={retry}
+        onRetry={() => void reload(request, returnReference, onRetry)}
+        returnReference={returnReference}
+        copyLocked={copyLocked}
+        onRecheckReference={
+          onRecheck && page.state === 'ready'
+            ? (referenceId) => {
+                if (visit.page !== page || retiredVisits.has(visit) || getLocale() !== request.locale || copyLocked)
+                  return;
+                const { documentId, revisionId, publicationId, sourceSha256 } = page.document;
+                const target = {
+                  documentId,
+                  revisionId,
+                  locale: request.locale,
+                  citation: { ...request.citation, sha256: sourceSha256, publicationId },
+                };
+                void reload(target, referenceId, () => onRecheck(target, subjectReturn));
+              }
+            : undefined
+        }
         onSourceLost={() => {
           if (active.current?.visit === visit && visit.page === page) retireVisit(visit);
         }}
@@ -235,6 +309,7 @@ export function KnowledgeDocumentCaller({
               locale={request.locale}
               signInReturn={knowledgeVisitHref(exactAddress, subjectReturn)}
               onSourceLost={onSourceLost}
+              onPrivateStateChange={setTransferState}
             />
           );
         }}

@@ -71,6 +71,7 @@ async function mount(
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
   await router.load();
   const retries: KnowledgeReadRequest[] = [];
+  const rechecks: KnowledgeReadRequest[] = [];
   const host = dom.window.document.createElement('main') as unknown as HTMLElement;
   dom.window.document.body.append(host);
   const root = createRoot(host);
@@ -89,6 +90,9 @@ async function mount(
               request={nextRequest}
               loading={nextLoading}
               returnTo={returnTo}
+              onRecheck={async (target) => {
+                rechecks.push(target);
+              }}
               onRetry={() => {
                 retries.push({ ...nextRequest });
               }}
@@ -106,6 +110,7 @@ async function mount(
     client,
     host,
     retries,
+    rechecks,
     async show(nextVisit: KnowledgeDocumentVisit, nextRequest = request, nextLoading = false) {
       await act(async () => {
         root.render(render(nextVisit, nextRequest, nextLoading) as ReactElement);
@@ -337,6 +342,8 @@ test('keyboard inspection enters its result and Close returns to the exact citin
     [...region.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)!;
   try {
     const selected = mounted.host.querySelector<HTMLElement>('[data-reference-id="selected-citation"]')!;
+    expect(mounted.host.querySelector('[data-reference-id="first-citation"]')?.textContent).toContain(copy.whole);
+    expect(selected.textContent).toContain(copy.passage);
     const opener = button(copy.inspect, selected);
     await act(async () => {
       opener.focus();
@@ -345,6 +352,7 @@ test('keyboard inspection enters its result and Close returns to the exact citin
     expect(inspect.mock.calls[0]?.[0]).toMatchObject({ data: { target: { blockId: 'statement' } } });
     const result = mounted.host.querySelector<HTMLElement>(`[aria-label="${copy.inspect}"]`)!;
     expect(document.activeElement === result).toBe(true);
+    expect(mounted.rechecks).toEqual([]);
 
     const close = button(copy.close, result);
     await act(async () => {
@@ -354,6 +362,66 @@ test('keyboard inspection enters its result and Close returns to the exact citin
     expect(result.isConnected).toBe(false);
     expect(document.activeElement === opener).toBe(true);
   } finally {
+    inspect.mockRestore();
+    await mounted.dispose();
+  }
+});
+
+test('late source refusal cannot move another publication, and a current refusal pins the displayed live analysis', async () => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const inspect = spyOn(referenceServer, 'inspectKnowledgePublicReferenceRequest')
+    .mockImplementationOnce(async () => {
+      await pending;
+      return { state: 'not-found' as const };
+    })
+    .mockResolvedValue({ state: 'denied' });
+  const target = {
+    kind: 'revision' as const,
+    documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000082',
+    revisionId: knowledgeOtherRevisionId,
+    sha256: 'a'.repeat(64),
+    blockId: 'errata',
+  };
+  const analysis = {
+    ...knowledgeReadyDocument,
+    references: [
+      { id: 'report', role: 'cites' as const, target },
+      {
+        id: 'correction',
+        role: 'cites' as const,
+        target: { ...target, revisionId: '0192f3a0-6c1e-7b2a-9d4e-100000000012' },
+      },
+    ],
+  };
+  const first = visitOf(knowledgeLiveRequest, { state: 'ready', document: analysis });
+  const replacement = { ...analysis, publicationId: '0192f3a0-6c1e-7b2a-9d4e-000000000095' };
+  const mounted = await mount(first, knowledgeLiveRequest);
+  try {
+    const details = [...mounted.host.querySelectorAll('[data-reference-id] p[id]')];
+    expect(details).toHaveLength(2);
+    expect(details[0]!.querySelector('bdi')!.textContent).not.toBe(details[1]!.querySelector('bdi')!.textContent);
+    expect(inspect).not.toHaveBeenCalled();
+    await mounted.click(m.knowledge_reference_inspect());
+    await mounted.show(visitOf(knowledgeLiveRequest, { state: 'ready', document: replacement }));
+    await act(async () => release());
+    expect(mounted.rechecks).toEqual([]);
+    expect(mounted.host.querySelector('[data-reference-inspection]')).toBeNull();
+
+    await mounted.click(m.knowledge_reference_inspect());
+    expect(mounted.rechecks).toEqual([
+      {
+        ...knowledgeExactRequest,
+        citation: { sha256: replacement.sourceSha256, publicationId: replacement.publicationId },
+      },
+    ]);
+    expect(mounted.host.innerHTML).not.toContain(target.documentId);
+    expect(mounted.host.textContent).not.toContain(knowledgePublicationText);
+    expect(mounted.retries).toEqual([]);
+  } finally {
+    release();
     inspect.mockRestore();
     await mounted.dispose();
   }
