@@ -16,6 +16,7 @@ import {
   readKnowledgeCollaboratorsVisit,
   restoreKnowledgeFileRequest,
 } from './private-server';
+import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { manualSource } from './manual-file';
 
 export type ManualOperations = {
@@ -24,6 +25,7 @@ export type ManualOperations = {
   grants: (cursor: string | null) => Promise<KnowledgeCollaboratorsRead>;
   download: () => Promise<KnowledgeExportResult>;
   restore: KnowledgeRestoreOperations;
+  destinationBinding: string;
   destination: Pick<KnowledgePrivateOperations, 'read' | 'revise' | 'readOutline'>;
 };
 
@@ -81,6 +83,13 @@ export function useManualOperations(
   return {
     current,
     destination,
+    destinationBinding: knowledgeNavigationBinding(
+      head.accountId,
+      csrfToken,
+      sessionRevision,
+      knowledgeOwnerExposureRevision(exposure.observation, client.getQueryState(key)),
+      locale,
+    ),
     async role() {
       const result = await readKnowledgeCollaborationVisit({ data: { notebookId, expected }, headers });
       if (result.state === 'unavailable') return false;

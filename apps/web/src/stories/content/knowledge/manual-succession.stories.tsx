@@ -141,6 +141,7 @@ function example(receiving: boolean) {
       listNotebooks: unavailable,
       ...(head && {
         manual: {
+          destinationBinding: binding,
           destination,
           current: () => true,
           role: async () => true,
@@ -278,6 +279,8 @@ function example(receiving: boolean) {
           revise: 'available',
           readOutline: 'available',
           publication: 'denied',
+          history: 'denied',
+          compare: 'denied',
           createNotebook: 'denied',
           listNotebooks: 'denied',
           createDocument: 'denied',
