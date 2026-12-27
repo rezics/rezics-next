@@ -18,3 +18,9 @@ export async function readCurrentPublicZone(client: KernelClient, id: string, si
   const zone = receiveZonePublic(result.data.zone);
   return zone?.id === id && zone.visibility === 'public' ? zone : undefined;
 }
+
+/** A public shell can still have its Home withheld. */
+export async function readPublicZoneHome(client: KernelClient, id: string, signal?: AbortSignal) {
+  const zone = await readCurrentPublicZone(client, id, signal);
+  return zone?.navigation.some(({ route }) => route === '') ? zone : undefined;
+}

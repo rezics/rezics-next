@@ -5,7 +5,8 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
-import { loadRealmDirectoryZoneId } from '../../zones/directory/server';
+import { SiteZoneUnavailable } from '../../zones/directory/unavailable';
+import { loadSiteZone } from '../../zones/directory/server';
 
 export const Route = createFileRoute('/realms/directory')({
   validateSearch: realmBrowseSearch,
@@ -16,16 +17,17 @@ export const Route = createFileRoute('/realms/directory')({
   loader: {
     staleReloadMode: 'blocking',
     handler: async ({ deps, location }) => {
-      const id = await loadRealmDirectoryZoneId();
-      if (id)
+      const host = await loadSiteZone({ data: 'realms' });
+      if (host.kind === 'zone')
         throw redirect({
           to: '/zones/$id',
-          params: { id },
+          params: { id: host.id },
           search: deps,
           hash: location.hash,
           headers: { 'cache-control': 'private, no-store' },
           replace: true,
         });
+      return host;
     },
   },
   head: ({ match }) =>
@@ -39,6 +41,8 @@ export const Route = createFileRoute('/realms/directory')({
 function RealmDirectoryRoute() {
   const { view, sort = 'all' } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const host = Route.useLoaderData();
+  if (host.kind === 'unavailable') return <SiteZoneUnavailable />;
   return (
     <RealmDirectory
       locale={getLocale()}

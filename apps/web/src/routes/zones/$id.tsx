@@ -79,14 +79,14 @@ function ZoneHomeRoute() {
         ...(primaryLanguage ? { directoryPrimaryLanguage: primaryLanguage } : {}),
       }}
     >
-      {({ page, directory, cursorRestarted }) => {
+      {({ page, siteHome, cursorRestarted }) => {
         const location = zoneVisitSearch(search, cursorRestarted);
         const { cursor } = location;
-        if (!directory || directory.kind === 'books')
+        if (!siteHome || siteHome.kind === 'authored')
           return (
             <ZoneComposedPage
               page={page}
-              booksHome={directory?.kind === 'books' && !location.cursor && !location.selection?.filters?.length}
+              siteHome={siteHome?.kind === 'authored'}
               visit={{
                 locale,
                 zoneId: id,
@@ -102,9 +102,9 @@ function ZoneHomeRoute() {
           <ZoneShell zone={page.zone} locale={locale}>
             <ZonePageSurface zone={page.zone} document={page.document}>
               {() => {
-                if (directory.kind === 'catalogue')
-                  return <BrowseByType heading={heading} occupations={directory.occupations} />;
-                if (directory.kind === 'realms')
+                if (siteHome.kind === 'catalogue')
+                  return <BrowseByType heading={heading} occupations={siteHome.occupations} />;
+                if (siteHome.kind === 'realms')
                   return (
                     <RealmDirectory
                       locale={locale}
@@ -117,11 +117,11 @@ function ZoneHomeRoute() {
                       }
                     />
                   );
-                if (directory.listing.kind === 'ready')
+                if (siteHome.listing.kind === 'ready')
                   return (
                     <ZoneDirectoryPage
                       locale={locale}
-                      page={directory.listing.page}
+                      page={siteHome.listing.page}
                       catalogue={search.view === 'all'}
                       zoneId={id}
                       {...(cursor ? { compositionCursor: cursor } : {})}
@@ -138,7 +138,7 @@ function ZoneHomeRoute() {
                       }
                     />
                   );
-                const { code, status, retryAfter } = directory.listing.failure;
+                const { code, status, retryAfter } = siteHome.listing.failure;
                 return (
                   <ZoneDirectoryError
                     error={new PageReadError(code, status, retryAfter)}

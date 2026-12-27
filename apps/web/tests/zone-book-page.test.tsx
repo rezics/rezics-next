@@ -8,6 +8,7 @@ import { Window } from 'happy-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { previewSources } from '../src/features/zones/editor/preview-sources';
 import { m } from '../src/paraglide/messages.js';
+import { projectZoneSlots } from '../src/zones/slots';
 import { receiveZonePage } from '../src/zones/receive';
 import { disclosedZoneListReturn, parseZoneVisit, zoneVisitHref, type ZoneVisit } from '../src/zones/visit';
 
@@ -61,6 +62,21 @@ function render(input: unknown, current = visit) {
   window.document.body.innerHTML = renderToStaticMarkup(<ZoneComposedPage page={received} visit={current} />);
   return window.document;
 }
+
+test('only a displayed, admitted Work list can offer reading controls on a configured Home', () => {
+  const opening: ZoneVisit = { locale, zoneId, target: { kind: 'route', route: '' } };
+  function showsNavigation(input: unknown, current = opening) {
+    const received = receiveZonePage(input)!;
+    return bookPageContext(received, current, projectZoneSlots(received, current))?.showNavigation ?? false;
+  }
+  expect(showsNavigation(page)).toBe(true);
+  expect(showsNavigation(page, visit)).toBe(false);
+  expect(showsNavigation({ ...page, reads: {} })).toBe(false);
+  const personal = { type: 'Slot', props: { id: 'private', name: 'personal', children: page.document.content } };
+  expect(showsNavigation({ ...page, document: { ...page.document, content: [personal] } })).toBe(false);
+  const text = { type: 'Text', props: { id: 'intro', text: 'Reading group notes' } };
+  expect(showsNavigation({ ...page, document: { ...page.document, content: [text] } })).toBe(false);
+});
 
 test('sharing a filtered list keeps only its disclosed choices and the active tab, starting on page one', () => {
   const current = {
