@@ -121,6 +121,8 @@ type SourceSubject = {
   selection_ready: boolean;
 };
 type RelationObservations = Map<string, SourceSubject | string | null>;
+const bookTopicProperties = ['schema:keywords', 'schema:genre'] as const;
+type BookTopicSamples = Partial<Record<(typeof bookTopicProperties)[number], number>>;
 type Prepared = {
   complete: boolean;
   deadline: number;
@@ -128,13 +130,14 @@ type Prepared = {
   rows: SelectedStatement[];
   releases: Map<string, Release | null>;
   subjects: { subject: SourceSubject; properties: string[] }[];
-  keywordSamples: ReadonlyMap<string, number>;
+  bookSamples: ReadonlyMap<string, BookTopicSamples>;
   saturated?: true;
 };
 export type SearchSourceRelations = {
   statements: IndexedStatement[];
   overflow: string[];
   completeBookKeywords?: true;
+  completeBookGenres?: true;
 };
 type NativeRelationSnapshot = {
   tx: CommandTransaction;
@@ -1768,7 +1771,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     ): Promise<Prepared> {
       const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
       const runtime = original?.runtime ?? (await activeRelease(client));
-      const keywordSamples = new Map<string, number>();
+      const bookSamples = new Map<string, BookTopicSamples>();
       const prepared: Prepared = {
         complete: true,
         deadline,
@@ -1776,7 +1779,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         rows: [],
         releases: new Map(releases),
         subjects: [],
-        keywordSamples,
+        bookSamples,
       };
       const requests: { route: number; subject_id: string; properties: string[] }[] = [];
       let remaining = 1000;
@@ -1787,23 +1790,22 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           : [];
         prepared.subjects.push({ subject, properties });
         if (!routeKey || !subject.selection_ready || subject.visibility !== 'visible' || subject.redirect) continue;
-        const bookKeywords =
-          subject.type === 'schema:Book' &&
-          subject.current_revision !== null &&
-          release?.properties['schema:keywords']?.datatype === 'wikibase-item';
-        if (noActiveStatements) {
-          if (bookKeywords && properties.includes('schema:keywords')) keywordSamples.set(subject.id, 0);
-          continue;
+        // A cohort has one original per home. Only admitted properties can
+        // witness completeness. A proved empty active set covers every facet.
+        const admitted = noActiveStatements ? properties : properties.slice(0, partition === null ? 1000 : remaining);
+        if (subject.type === 'schema:Book' && subject.current_revision !== null) {
+          const sample: BookTopicSamples = {};
+          for (const property of bookTopicProperties)
+            if (admitted.includes(property) && release?.properties[property]?.datatype === 'wikibase-item')
+              sample[property] = 0;
+          if (Object.keys(sample).length) bookSamples.set(subject.id, sample);
         }
-        // A cohort has one original per home. Admit the actual selected keys
-        // under each home's limits even when the release names many facets.
-        const admitted = properties.slice(0, partition === null ? 1000 : remaining);
+        if (noActiveStatements) continue;
         if (indexing && subjects.length > 1 && admitted.length < properties.length)
           return { ...prepared, saturated: true };
         if (!admitted.length) continue;
         if (partition !== null) remaining -= admitted.length;
         requests.push({ route: subject.route, subject_id: subject.id, properties: admitted });
-        if (bookKeywords && admitted.includes('schema:keywords')) keywordSamples.set(subject.id, 0);
       }
       if (requests.length) {
         const inputLimit = partition === null ? subjects.length * 1000 : 1000;
@@ -1841,20 +1843,21 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           for (const row of prepared.rows) {
             const count = (counts.get(row.subject_id) ?? 0) + 1;
             counts.set(row.subject_id, count);
-            if (count >= 1000) keywordSamples.delete(row.subject_id);
+            if (count >= 1000) bookSamples.delete(row.subject_id);
           }
         } else if (prepared.rows.length >= inputLimit) {
           if (indexing && subjects.length > 1) return { ...prepared, saturated: true };
-          keywordSamples.clear();
+          bookSamples.clear();
         }
         for (const row of prepared.rows) {
           if (!prepared.releases.has(row.release))
             prepared.releases.set(row.release, await readRelease(client, row.release));
-          if (row.property !== 'schema:keywords') continue;
-          const count = keywordSamples.get(row.subject_id);
-          if (count === undefined) continue;
-          if (count + 1 < MAX_RELATION_FACET_VALUES) keywordSamples.set(row.subject_id, count + 1);
-          else keywordSamples.delete(row.subject_id);
+          if (row.property !== 'schema:keywords' && row.property !== 'schema:genre') continue;
+          const sample = bookSamples.get(row.subject_id);
+          const count = sample?.[row.property];
+          if (!sample || count === undefined) continue;
+          if (count + 1 < MAX_RELATION_FACET_VALUES) sample[row.property] = count + 1;
+          else delete sample[row.property];
         }
       }
       return prepared;
@@ -1878,20 +1881,25 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             isUncertainSettledQueryError: () => true,
           },
         );
-      if (!prepared.complete || (!prepared.rows.length && !prepared.keywordSamples.size)) return results;
+      if (!prepared.complete || (!prepared.rows.length && !prepared.bookSamples.size)) return results;
       const expected = new Map(prepared.subjects.map(({ subject }) => [subject.id, subject]));
       const disclosedStatements = prepared.rows.length
         ? await disclosed(prepared.rows, prepared.releases, expected, prepared.runtime)
         : [];
       if (!(await runtimeIsCurrent(prepared.runtime))) return results;
       for (const { subject, statement } of disclosedStatements) results.get(subject)!.statements.push(statement);
-      for (const [subject, rawCount] of prepared.keywordSamples) {
+      for (const [subject, sample] of prepared.bookSamples) {
         const result = results.get(subject);
         if (!result) continue;
-        const disclosed = result.statements.filter(
-          ({ property, value }) => property === 'schema:keywords' && routeOf(value) !== null,
-        );
-        if (disclosed.length === rawCount) result.completeBookKeywords = true;
+        // A hidden, omitted or malformed target withholds only its own marker.
+        for (const property of bookTopicProperties) {
+          const rawCount = sample[property];
+          if (rawCount === undefined) continue;
+          const values = result.statements.filter((row) => row.property === property && routeOf(row.value) !== null);
+          if (values.length !== rawCount) continue;
+          if (property === 'schema:keywords') result.completeBookKeywords = true;
+          else result.completeBookGenres = true;
+        }
       }
       return results;
     },
