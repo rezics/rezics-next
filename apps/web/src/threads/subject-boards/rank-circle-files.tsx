@@ -98,7 +98,7 @@ export function CircleFiles({ sources, update, name }: Props) {
                 <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 px-1 py-2">
                   <Checkbox
                     checked={source.included}
-                    disabled={busy}
+                    disabled={busy || (!id && sources.some((file) => file.id && file.signature === source.signature))}
                     onCheckedChange={(included) => {
                       update(sources.map((row) => (row === source ? { ...row, included } : row)));
                     }}
