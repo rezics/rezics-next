@@ -20,6 +20,8 @@ import { PersonalRanking } from './participation';
 import { Preview } from './preview';
 import { PreviewScope, usePreviews } from './preview-scope';
 import { BoardFile, SavedBoards, SaveBoard } from './rank-files';
+import { RankChallenge } from './rank-challenge';
+import { challengeFormat } from './challenge-model';
 import { rankTransfer } from './rank-invitation';
 import type { SavedBoard } from './rank-storage';
 import { BoardFields, useBoardEditor, useRankDeparture } from './workshop';
@@ -180,6 +182,15 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
             <FolderOpen aria-hidden />
             {m.rank_saved_boards()}
           </Button>
+          {valid && board.items.length >= 2 && challengeFormat(board) ? (
+            <RankChallenge
+              board={board}
+              apply={(answer) => {
+                change(answer);
+                editor.select([]);
+              }}
+            />
+          ) : null}
           <BoardFile compact onOpen={(value) => open({ board: value })} />
         </div>
       </header>

@@ -22,6 +22,25 @@ You can update a saved board or save a separately named copy. Browser data can b
 For a backup, choose **Review board** and **Download editable board**. Open the file in Rank
 to continue with its notes and placements. A PNG is for viewing. None of these choices rates a Subject.
 
+### Rank independently with a friend
+
+1. Add at least two entries to a ranking or tier list. Choose **Challenge** and
+   **Create blank challenge**. To allow ties on a numbered list, select **Use tiers for ties**.
+   Review the shuffled names and tier labels. Remove hints from the board and distinguish
+   repeated appearances before downloading. The file includes linked Subject IDs.
+2. Choose **Download challenge**. Each person can open this file in Rank and choose
+   **Challenge** → **Rank unplaced items**. Pick which entry ranks higher or choose
+   a tier. Use **Undo choice** or **Leave unplaced**. Items in one tier tie.
+3. Review **Your answer**. To pause, choose **Use this order** and save the board.
+   Reopen it to finish the remaining entries. Only completed placements carry over.
+4. Once both people finish, choose **Download answer**. This file reveals your order
+   and unplaced entries. Neither file includes the original title, notes or styling.
+   Rank leaves exchanging files to you.
+5. On your board, choose **Challenge** → **Compare with a friend’s file**. Expand an
+   entry’s differences to see which pairs reversed or tied on one side. Only matching
+   names and Subject IDs ranked by both people count. Missing and unplaced entries
+   stay visible. Return to **Your answer** to compare another file.
+
 ### Find a place in a long ranking
 
 Select one entry, including one in **Unplaced**, then choose **Find rank**. You need at
