@@ -1,6 +1,6 @@
 # Can a bookseller use a plain save link?
 
-[Publisher guide](../../../apps/auth/developers.md#offer-a-save-link)
+[Current contract](../../../apps/auth/developers.md#offer-a-save-link)
 
 **Yes for a known public edition.** A shop can offer an action that opens the reader’s Library
 review without registering an app. Keep that route visible before client setup in the

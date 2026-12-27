@@ -1,70 +1,56 @@
 # Feature design
 
-[Discuss open outcomes](delivery.md#before-assigning-work) before briefing an interface. Map the
-user's task to the graph, definitions and shared capabilities. Review relevant products and standards.
-Identify the choice a pattern helps users make and where the analogy stops. A launcher can manage creative tools
-alongside games while still opening on Games. Separate [release scope](../scope.md#what-a-release-promises)
-from future uses. Adopt behaviour and acceptance in the owner document.
+[Discuss open outcomes](delivery.md#before-assigning-work). Map the task to the graph,
+definitions and shared capabilities. Compare products and standards with the
+[design guide](reference-audit.md) and [reference library](../../ref/README.md).
+Explain which choice a pattern helps and where the comparison ends. A launcher can manage creative
+tools and still open on Games. Record behavior and acceptance with the owner.
+Distinguish [release scope](../scope.md#what-a-release-promises) from future uses.
 
-For a complete product structure, use the [reference-led design guide](reference-audit.md) and the
-[reference library](../../ref/README.md).
-
-For work and catalogue journeys, apply the [work check](../overview.md#a-simple-check-for-every-work)
-before choosing the first action. Walk through the empty-content case, a later publication, and loss
-of access. Verify where the reader can still contribute and where earlier references lead.
-Select a real title from the ordinary page. Follow it in both directions, including a second appearance
-of the same work, then return to that exact entry. Check that a contributor can create a missing target
-from there with a source in hand and no external URL. Separate access actions from the title. If the
-identity is unknown, preserve the clue with its evidence and avoid asserting an equivalence.
+Apply the [work check](../overview.md#a-simple-check-for-every-work) before choosing a
+work or catalogue action. Trace a real title both ways, including a second appearance and return
+to the exact entry. Check contributions and old references with no content, a later
+publication and lost access. Allow sourced creation of a missing target there without
+an external URL. Keep access actions separate. Retain clues and evidence for uncertain identities.
 
 ## Advanced customization
 
-Every REZICS product should work well on first use and give people full control over recurring
-choices. Some readers set a few preferences themselves. Others describe the result to an agent
-that can combine many options. Complexity alone is a poor reason to remove a useful choice.
+Give people useful defaults and full control over recurring choices, directly or through an
+agent combining many options. Keep useful complex choices. Model each once with a scope,
+type, default, inspection, preview, edit and undo. Show common choices in context, with detailed
+conditions and formulas behind the same action. Let people inspect and adjust agent changes.
 
-Represent each choice once. Give it an explicit scope, a useful default, a typed value and a way to
-inspect, preview, change and undo the result. Show common decisions at the point of use. Put detailed
-conditions and formulas behind the same action. Expose the same operations to authorized agents.
-Enforce the same permission, resource bounds, conflict handling and data disclosure on every path.
-Someone should be able to review what an agent changed and adjust it in the ordinary interface.
-
-For example, [Feeds](../feeds.md) uses the same selection to open a source directory, read activity
-and arrange a sidebar group. Removing the group should preserve the underlying relationships.
+[Feeds](../feeds.md) uses one selection for a directory, activity and sidebar groups.
+Removing a group preserves the underlying relationships.
 
 ## Complete a capability
 
-What should still be true on the next visit? Start at the ordinary entry point. Follow the operation to
-the stored result and the next read. Check the [release scope](../scope.md#public-systems) and
-[reuse prior decisions](delivery.md#reuse-a-decision). Prioritize lost work, unintended disclosure and
-tasks people cannot finish or correct. Distinguish a missing capability from an unreachable one or a
-deliberate restriction.
+Check [scope](../scope.md#public-systems) and [prior decisions](delivery.md#reuse-a-decision).
+Follow the ordinary entry and the [supported agent call](../architecture/agent-native.md#design-a-complete-operation)
+with the same authority to the stored result and next read. Identify required consent or native interaction.
+Prioritize lost work, disclosure and tasks people cannot finish or correct. Distinguish
+missing behavior, inaccessible controls and deliberate restrictions.
 
-A reader can save a book privately, update progress and remove it from a curated Collection without losing
-that progress. A visitor to the Collection must never see the private status. The work needs a way into
-these choices. Library owns ongoing management. Home needs no extra controls for this outcome.
+A reader can save a book privately, record progress and remove it from a curated Collection
+without losing progress or disclosing status to visitors. Offer these choices on the work.
+Library owns ongoing management. Home needs no extra controls.
 
 ## Decide what the user needs to choose
 
-Start with a decision that changes the outcome. Carry the selected work, account, application or saved
-record into the next step. When several records look alike, show the difference that matters before the
-action and keep it through confirmation and return. A reader editing one occurrence in a list needs its position or curator note.
-The title can be the same for several occurrences.
+Carry the selected work, account, application or record through action, confirmation and
+return. Distinguish similar records before acting. Repeated titles in a list may need a
+position or curator note.
 
-Infer reversible defaults from the current task. Keep the ordinary way to inspect or change them available
-alongside shortcuts. Opening a page can supply a search scope. Only a deliberate search belongs in history.
-Preserve an existing record's audience when editing it. Ask when a choice changes who can see something,
-which source is published or who can change it later.
+Keep inferred defaults reversible and editable alongside shortcuts. Opening a page can
+scope search. Only deliberate searches enter history. Preserve the audience during edits.
+Ask before changing visibility, published source or future editing rights.
 
-Keep decisions with the resource that owns them. A reader's language choice can apply wherever the same
-Post appears. A publication that promises particular words must preserve the chosen revision. Before adding
-a setting to each placement, check whether another placement needs the same behavior and whether the shared
-resource can supply it.
+Place a choice with its owner. A Post language preference can follow every placement.
+A promised quotation needs its exact revision. Check other placements before adding a local setting.
 
-For a shared control, describe what changes and what stays in place. Try a case where the groups diverge.
-A Realm member can rate a work and publish a review elsewhere. A reader who filters reviews by author should
-still know whose votes the score counts. Label each population and keep independently available sections
-usable when another is missing.
+For shared controls, explain what changes and what stays. A Realm voter may publish a
+review elsewhere. Label whose votes count when filtering reviews by author. Keep each
+independent section usable when another is missing.
 
 ## Shared interface components
 
@@ -95,10 +81,10 @@ Start with the audience and the decision each region supports. A reader scans a 
 A hero identifies the destination and offers the main next action. In Library, the same reader compares progress
 and organizes works. A fact worth a column in Library may distract from the title in a feed.
 
-For each visible element, ask what a person would miss if it disappeared here. Keep what helps them understand,
-choose, act or avoid a consequential mistake. Weigh the cost of repetition across a full list and the space it
-takes from primary content on a phone. Review the populated page alongside the destination. Available data,
-component slots and existing assertions carry no display requirement of their own.
+Before adding an element, name the decision, its owner component, when it matters and what a
+reader would miss without it. Keep what helps people understand, choose, act or avoid a serious
+mistake. Weigh repetition across a full list and the space it takes on a phone. Review the
+populated page beside its destination. Data, slots and tests alone never require display.
 
 Check the action against its destination. An explicit **Continue reading** opens the saved text.
 A preferred default applies to an unlabelled book open. Describe an alternative honestly when a
@@ -109,11 +95,10 @@ Keep a date with the event it describes. A reply belongs to its parent even in a
 For elapsed activity use a compact age and make the exact time available. Preserve precise dates
 where the time determines a decision, such as a deadline or a publication schedule.
 
-Before adding a visible element, identify the decision it supports, what disappears if it is removed,
-the installed component that owns that decision and when the reader needs it. Compare the resting view
-with the activated view. Put editing tools behind the writing entry and occasional commands in the resource
-menu. Keep the entry and its expanded editor in one interaction. A feature with its own request or permission
-check can still contribute one item to another component. Avoid a second section for the same task.
+Compare the resting and active views. Keep editing tools behind the writing entry and expand
+the editor in the same interaction. Put occasional commands in the resource menu. Even a feature
+with its own request or permission check can use one item in an existing component. Avoid
+a second section for the same task.
 
 Group facts with the content they describe. Place a count or state beside an action when it describes that
 action, such as a reply count on a discussion link. Keep progress with the work. Distinguish personal judgments
