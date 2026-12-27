@@ -330,3 +330,43 @@ export function recipeExample(): RecipeItem {
   };
 }
 export const routes: FakeRoute[] = [];
+
+export function recipeCookingExample(fixture: ReturnType<typeof recipeFixture>, kind: 'measured' | 'wording') {
+  const item = recipeExample();
+  const fields = item.statements;
+  if (kind === 'wording') {
+    delete fields['wdt:P186'];
+    delete fields['schema:recipeYield'];
+    fields['schema:recipeIngredient']!.push({
+      ...structuredClone(fields['schema:recipeIngredient']![0]!),
+      value: { type: 'value', content: { language: 'en', text: 'Salt to taste' } },
+    });
+    return item;
+  }
+  delete fields['schema:recipeIngredient'];
+  const gram = 'http://www.wikidata.org/entity/Q41803';
+  fields['schema:recipeYield']![0]!.value = { type: 'value', content: { amount: '+3', unit: '1' } };
+  const material = fields['wdt:P186']![0]!;
+  const part = (id: string, content: unknown) => ({ property: { id }, value: { type: 'value' as const, content } });
+  const ingredients = [
+    ['Lentils', { amount: '+200', unit: gram }, 'Rinsed'],
+    ['Onions', { amount: '+1.5', unit: '1' }, 'Finely chopped'],
+    ['Carrots', { amount: '+90', lowerBound: '+75', upperBound: '+105', unit: gram }, 'Diced'],
+    ['Vegetable stock', { amount: '+3', unit: 'urn:unit:ladle' }, ''],
+    ['Parsley', undefined, 'To taste'],
+  ] as const;
+  fields['wdt:P186'] = ingredients.map(([name, amount, note], index) => {
+    const id = index ? crypto.randomUUID() : ingredientId;
+    fixture.publicRead.related[id] = { labels: { en: name }, type: 'wd:Q2095' };
+    return {
+      ...structuredClone(material),
+      value: { type: 'value', content: id },
+      qualifiers: [
+        part('schema:position', String(index + 1)),
+        ...(amount ? [part('wdt:P1114', amount)] : []),
+        ...(note ? [part('rezics:note', { language: 'en', text: note })] : []),
+      ],
+    };
+  });
+  return item;
+}
