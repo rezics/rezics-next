@@ -51,6 +51,10 @@ import {
 } from '../../src/semantic/public-filter-discovery-book-withdrawals.ts';
 import { retainDiscoveryCopyIntent, settleDiscoveryBookWithdrawal } from '../../src/search/discovery-copy-intent.ts';
 
+const keyedAssetCoverage = readFileSync(
+  new URL('../../src/semantic/public-filter-asset-coverage.sql-fragment', import.meta.url),
+  'utf8',
+);
 const mixedReconciliation = readFileSync(
   new URL('../../src/semantic/public-filter-mixed-reconcile.sql-fragment', import.meta.url),
   'utf8',
@@ -687,6 +691,23 @@ async function exerciseMixedCoverage(
         root,
       );
     }
+    // Use this settled mixed fixture to exercise the two-key selector independently of Search admission.
+    const keyedParent = async (
+      ids: (string | null)[],
+      requestedId = childId,
+      consumerGeneration: string = configuration,
+    ) =>
+      (
+        await q(
+          keyedAssetCoverage,
+          physicalTarget,
+          target.uuid,
+          requestedId,
+          encode({ ...consumer(requestedId), consumerGeneration }),
+          ids,
+        )
+      ).rows;
+    if (shelves) assert.deepEqual(await keyedParent([registration, childId]), []);
     await q('SAVEPOINT clean_book_registration');
     await q(
       `UPDATE search.public_filter_coverage_home
@@ -708,6 +729,13 @@ async function exerciseMixedCoverage(
     assert.equal(originalParent.length, 1);
     assert.equal(originalParent[0]?.bootstrap, parent);
     assert.equal(originalParent[0]?.registration, registration);
+    if (shelves) {
+      assert.deepEqual(await keyedParent([registration, childId]), originalParent);
+      assert.deepEqual(await keyedParent([registration], namedId), originalParent);
+      assert.deepEqual(await keyedParent([null, registration], namedId), originalParent);
+      assert.deepEqual(await keyedParent([null, childId, registration]), []);
+      assert.deepEqual(await keyedParent([registration, childId], childId, 'other-' + configuration), []);
+    }
     assert.deepEqual(await readMixedParent(null), originalParent);
     assert.deepEqual(await readMixedParent(uid()), []);
     if (shelves) {

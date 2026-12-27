@@ -1,3 +1,4 @@
+import { bindSqlOperands } from '../database/pg-parameters.ts';
 import { beginTerminalSubjectPopulation } from './public-filter-terminal-population.ts';
 import { beginTerminalDiscoveryPopulation } from './public-filter-terminal-discovery.ts';
 import { readFileSync } from 'node:fs';
@@ -807,6 +808,8 @@ type NativePreparationInput =
         inputLimit?: number;
         usePublishedCoverage?: PublishedCoverageMode;
         definition?: PublicFilterSourceDefinition;
+        /** A missing fixed asset registration still permits the visitor's own original. */
+        assetRegistration?: string | null;
         bookRegistrationReplay?: SourceBindingBookRegistrationReplay;
         rankedBookWorkParts?: RankedBookWorkParts;
       }>)
@@ -1263,6 +1266,8 @@ const mixedReconciliation = readFileSync(
   new URL('./public-filter-mixed-reconcile.sql-fragment', import.meta.url),
   'utf8',
 );
+const assetCoverage = readFileSync(new URL('./public-filter-asset-coverage.sql-fragment', import.meta.url), 'utf8');
+const assetAttachment = bindSqlOperands(assetCoverage, ['$1', '$2', '$3', '$12', '$13']);
 const mixedPendingOriginal = readFileSync(
   new URL('./public-filter-mixed-pending-original.sql-fragment', import.meta.url),
   'utf8',
@@ -4199,6 +4204,8 @@ export function createNativePublicFilterSourceBinding(
   async function beginRetained(
     request: Parameters<PublicFilterSourceBootstrapBinding['begin']>[0] &
       Readonly<{
+        /** A missing fixed asset registration still permits the visitor's own original. */
+        assetRegistration?: string | null;
         bookRegistrationReplay?: SourceBindingBookRegistrationReplay;
         rankedBookWorkParts?: RankedBookWorkParts;
       }>,
@@ -4290,7 +4297,14 @@ export function createNativePublicFilterSourceBinding(
         throw new BindingError('binding_mismatch');
       if (usePublishedCoverage && !existing) {
         const mixed = 'representation' in capture;
-        if (mixed && usePublishedCoverage === 'reconcile') {
+        const assets = request.assetRegistration !== undefined;
+        const assetEnrollment = assets && usePublishedCoverage === 'reconcile';
+        if (
+          assets &&
+          (!mixed || snapshot !== 'pit' || (!assetEnrollment && usePublishedCoverage !== 'independent-pit'))
+        )
+          throw new BindingError('binding_mismatch');
+        if (mixed && !assets && usePublishedCoverage === 'reconcile') {
           // A settled Home baseline cannot acknowledge a newer Account enqueue.
           // The exact-scope fallback can still find that original through home zero.
           // Keep published Book custody and let pending originals finish their own ACKs.
@@ -4309,11 +4323,14 @@ export function createNativePublicFilterSourceBinding(
           !bookList &&
           (!mixed || registration.registeredDefinition !== undefined);
         if (discoveryBook && !independent) throw new BindingError('owner_unavailable');
-        const coverage = mixed
-          ? independent
-            ? 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$12)'
-            : 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$10)'
-          : 'semantic.public_filter_published_coverage($1,$2,$3,NULL,$4::text[])';
+        if (assets && !assetEnrollment && !independent) throw new BindingError('owner_unavailable');
+        const coverage = assets
+          ? `(${assetAttachment}) asset`
+          : mixed
+            ? independent
+              ? 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$12)'
+              : 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$10)'
+            : 'semantic.public_filter_published_coverage($1,$2,$3,NULL,$4::text[])';
         const withdrawals = bookList
           ? `(SELECT proof.book_withdrawals FROM (
                 SELECT cut.book_withdrawals FROM semantic.public_filter_bootstrap cut
@@ -4718,7 +4735,19 @@ export function createNativePublicFilterSourceBinding(
           text_keys: [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
           owner_epoch: resolved.definition.source.epoch,
         };
-        if (collect && bookList) {
+        if (assetEnrollment) {
+          // A worker can only renew its own original. It never attaches a visitor's registration.
+          if (request.assetRegistration !== registration.registration.id) throw new BindingError('binding_mismatch');
+          if (inputLimit - cost.inputKeys < 48) throw new BindingError('owner_unavailable');
+          const current = await db.query(`/* semantic.native-keyed:24:48 */\n${assetCoverage}`, [
+            consumer.physicalTarget,
+            consumer.incarnation,
+            resolved.definition.readDefinition,
+            ports.search.encodeConsumer(consumer),
+            [registration.registration.id],
+          ]);
+          if (current.rowCount) throw new BindingError('owner_unavailable');
+        } else if (collect && bookList) {
           // The group can spend the full bounded withdrawal proof. A failed
           // or missing attachment remains charged and proceeds to ordinary recovery.
           if (inputLimit - cost.inputKeys < 210 + 2) throw new BookWithdrawalRefused('withdrawal_input_budget');
@@ -4819,6 +4848,8 @@ export function createNativePublicFilterSourceBinding(
                 workParts,
               )
             : undefined;
+          // Reserve two keyed proofs, including the full 16-key pending set and the independent claim.
+          if (assets && inputLimit - cost.inputKeys < 96) throw new BindingError('owner_unavailable');
           const statement = {
             name: workParts
               ? 'semantic_attach_ranked_discovery_book_pit_v2'
@@ -4826,7 +4857,9 @@ export function createNativePublicFilterSourceBinding(
                 ? 'semantic_attach_discovery_book_request_pit_v4'
                 : independent
                   ? mixed
-                    ? 'semantic_attach_mixed_request_pit_v1'
+                    ? assets
+                      ? 'semantic_attach_asset_request_pit_v1'
+                      : 'semantic_attach_mixed_request_pit_v1'
                     : 'semantic_attach_request_pit_v3'
                   : mixed
                     ? 'semantic_attach_mixed_coverage_v1'
@@ -4835,7 +4868,7 @@ export function createNativePublicFilterSourceBinding(
                       : 'semantic_attach_subject_coverage_v1',
             text: attachment
               ? `/* semantic.native-keyed:${workParts ? `${bookAttachPoints + scopedBookRankClaimPoints}:${bookAttachKeys + scopedBookRankClaimKeys}:3` : `${bookAttachPoints}:${bookAttachKeys}:2`} */\n${attachment.text}`
-              : `/* semantic.native-keyed:${independent ? '21:30:2' : bookList ? '36:52:1' : '18:24:1'} */
+              : `/* semantic.native-keyed:${assets ? '48:96:2' : independent ? '21:30:2' : bookList ? '36:52:1' : '18:24:1'} */
            WITH parent AS MATERIALIZED (
              SELECT * FROM ${coverage}
            ), cut AS MATERIALIZED (SELECT parent.*, ${withdrawals} AS withdrawals FROM parent)${independent ? ', attached AS (' : ''}
@@ -4879,6 +4912,7 @@ export function createNativePublicFilterSourceBinding(
               resolved.definition.source.epoch,
               ...(independent ? [registration.registration.id, deadline] : []),
               ...(mixed ? [ports.search.encodeConsumer(consumer)] : []),
+              ...(assets ? [[request.assetRegistration, registration.registration.id]] : []),
             ],
           };
           if (independent) {

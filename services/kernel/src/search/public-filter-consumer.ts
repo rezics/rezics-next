@@ -10,6 +10,7 @@ import {
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
+import { assetCoveragePlan } from './asset-population.ts';
 import { isBookViewRequest } from './discovery-request.ts';
 import { createRequiredBookTerms } from './book-rank-terms.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta } from './discovery-book-rank-delta.ts';
@@ -821,6 +822,7 @@ import {
 } from './public-filter-preparation-segment.ts';
 import {
   createPublicFilterCustody,
+  publicFilterRegistrationIdentity,
   closeFencedBookLease,
   stepRetainedObservationErasure,
   retireServingPitClaim,
@@ -2267,14 +2269,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       isDeepStrictEqual([...kinds].sort(), config.registry.entries.map((entry) => entry.kind).sort())
     );
   }
-  async function mixedGeneration(m: Meter): Promise<void> {
+  async function mixedGeneration(m: Meter) {
     if (!config.registry) throw new ConsumerFailure('dependency_unavailable');
     const match = /^(.*)discovery-g([1-9][0-9]*)$/.exec(target);
     if (!match) throw new ConsumerFailure('dependency_unavailable');
     const [, prefix, generation] = match;
     const row = (
-      await m.sql<{ kinds: string[]; index_uuid: string | null; incarnation: string }>(
-        `SELECT kinds,index_uuid,incarnation::text FROM search.discovery_generation
+      await m.sql<{ kinds: string[]; index_uuid: string | null; incarnation: string; state: string }>(
+        `SELECT kinds,index_uuid,incarnation::text,state FROM search.discovery_generation
        WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND
          (state IN ('ready','active','retiring') OR ($3 AND state IN ('populating','replaying','reconciling')))`,
         [prefix, generation, Boolean(config.discoveryPreparation)],
@@ -2289,6 +2291,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       ))
     )
       throw new ConsumerFailure('incarnation_changed');
+    return row.state;
   }
   async function readBookTargetBinding(
     scope: NonNullable<typeof config.discoveryTarget>,
@@ -4541,6 +4544,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       )
         return m.unavailable('registration_missing');
       let bookScope: Parameters<PublicFilterCustody['register']>[0]['bookScope'];
+      let activeDiscovery = false;
       if ('representation' in canonical) {
         if (!config.registry) return m.unavailable('dependency_unavailable');
         const scope = config.discoveryTarget;
@@ -4555,15 +4559,31 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             incarnation,
             kinds: config.registry.entries.map((entry) => entry.kind),
           };
-        } else await mixedGeneration(m);
+        } else activeDiscovery = (await mixedGeneration(m)) === 'active';
       }
+      const assetEnrollment = config.discoveryPreparation === 'enrollment';
+      const assetPlan =
+        activeDiscovery &&
+        mixedPage &&
+        snapshot === 'pit' &&
+        !publication &&
+        config.discoveryTarget &&
+        config.registry &&
+        (assetEnrollment || !config.discoveryPreparation) &&
+        'representation' in canonical
+          ? assetCoveragePlan(canonical, config.registry, meaning.release, assetEnrollment)
+          : undefined;
+      // Keep the worker and numeric readers in the same consumer generation.
+      // Unrelated Book, Home and type-only reads cannot borrow this broader proof.
+      const configuration = resolved.definition.source.configuration;
+      const consumerGeneration = assetPlan ? 'asset-numbers-v1:' + configuration : configuration;
       if (mixedPage) mixedPage.captureWitness = { stage: 'registration' };
       const registered = m.take(
         await custody.register(
           {
             definition: { ...resolved.definition, meaning },
             physicalTarget: target,
-            consumerGeneration: publication?.consumer.consumerGeneration ?? resolved.definition.source.configuration,
+            consumerGeneration: publication?.consumer.consumerGeneration ?? consumerGeneration,
             projectionGeneration: resolved.definition.readDefinition,
             catalogue: null,
             ...(bookScope ? { bookScope } : {}),
@@ -4804,6 +4824,28 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       if (!bootstrapBinding(binding)) return m.unavailable('source_pending');
       if (mixedPage) mixedPage.captureWitness = { stage: 'begin' };
+      let assetRegistration: string | null | undefined;
+      if (assetPlan && assetEnrollment) assetRegistration = registration.id;
+      else if (assetPlan) {
+        // Resolve only the worker's exact released definition. A visitor never creates it.
+        const parent = m.takePreparation(
+          await binding.resolve({ source: config.source, meaning, capture: assetPlan, readOnly: true }, context),
+        );
+        if (parent.status === 'resolved') {
+          const definition = parent.definition;
+          if (
+            !isDeepStrictEqual(definition.source, resolved.definition.source) ||
+            !isDeepStrictEqual(definition.capture, assetPlan) ||
+            !isDeepStrictEqual(definition.meaning, meaning)
+          )
+            return m.unavailable('registration_missing');
+          assetRegistration = publicFilterRegistrationIdentity(
+            { definition, physicalTarget: target, consumerGeneration, projectionGeneration: definition.readDefinition },
+            registered.consumer.incarnation,
+          ).identity.id;
+        } else if (parent.reason === 'definition_missing') assetRegistration = null;
+        else return m.unavailable(parent.reason === 'deadline' ? 'deadline' : 'source_pending');
+      }
       const inputLimit = availablePreparationInputs();
       const group =
         page && !publication && snapshot === 'pit' && 'bookTypeList' in canonical && canonical.bookTypeList
@@ -4825,6 +4867,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             definition: resolved.definition,
             ...(bookRegistrationReplay && { bookRegistrationReplay }),
             ...(rankedOpening && { rankedBookWorkParts: rankedOpening }),
+            ...(assetRegistration !== undefined && { assetRegistration }),
             ...(!publication &&
             ('representation' in canonical
               ? Boolean(config.discoveryTarget)
