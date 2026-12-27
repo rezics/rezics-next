@@ -155,7 +155,7 @@ export function DirectoryLink({
     >
       ←{' '}
       {visit?.scope === 'benchmark-comparison'
-        ? m.benchmark_compare_reports()
+        ? m.benchmark_back_to_comparison()
         : reports
           ? m.benchmark_reports()
           : m.benchmark_title()}

@@ -83,6 +83,36 @@ export const PastedPackageKind: Story = {
   },
 };
 
+const prepareWithoutOptions = () => prepareAssetSearch({ firstFacetStatus: 503 });
+const preparePendingOptions = () => prepareAssetSearch({ firstFacetStatus: 202 });
+const assetSearch = '/search?f.type=rezics%3ACreativeAsset&f.type=rezics%3AAssetVersion&f.rezics%3AassetKind=';
+
+export const ModelWithoutOptions: Story = {
+  name: 'Set a triangle limit when format choices are unavailable',
+  render: () => browse(prepareWithoutOptions, assetSearch + 'model'),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_models() }));
+    const limits = await page.findByRole('group', { name: m.asset_search_triangles() });
+    await userEvent.type(within(limits).getByRole('textbox', { name: m.refinement_upper() }), '35000');
+    await expect(page.getByRole('button', { name: m.search_facet_retry() })).toBeVisible();
+    await expect(page.getByRole('button', { name: m.search_book_switch() })).toBeVisible();
+    await expect(assetSearchRequest()?.filter).toEqual({ and: [types, code('rezics:assetKind', 'model')] });
+  },
+};
+
+export const SheetWhilePreparing: Story = {
+  name: 'Choose a grid while format choices are being prepared',
+  render: () => browse(preparePendingOptions, assetSearch + 'sprite'),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_grid() }));
+    await userEvent.click(await page.findByRole('checkbox', { name: m.asset_search_packed() }));
+    await expect(page.getByLabelText(m.asset_search_edge())).toBeVisible();
+    await expect(page.getByRole('button', { name: m.search_facet_retry() })).toBeVisible();
+  },
+};
+
 const prepareInspection = () => prepareAssetSearch({ inspect: true });
 const preparePartialSheet = () => prepareAssetSearch({ inspect: true, partialSheet: true });
 const prepareInterrupted = () => prepareAssetSearch({ inspect: true, interrupted: true });

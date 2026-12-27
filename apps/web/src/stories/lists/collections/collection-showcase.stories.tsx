@@ -1,3 +1,4 @@
+import { memberPageLabel } from '../../../library/collection-page-trail';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { collectionReviewCursor } from '../../../kernel/fake/a-collection-review';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -53,7 +54,7 @@ export const GameReturn: Story = {
     await waitFor(() => expect(root.querySelector(`#collection-member-${reviewId(505)}`)).toHaveFocus());
     await expect(games()).toHaveAttribute('aria-pressed', 'true');
     await expect(rows()).toHaveLength(2);
-    await userEvent.click(canvas.getByRole('link', { name: m.library_next_page() }));
+    await userEvent.click(canvas.getByRole('link', { name: memberPageLabel(m.library_next_page()) }));
     await waitFor(() => expect(root.querySelector(`#collection-member-${reviewId(513)}`)).toBeVisible());
     await expect(games()).toHaveAttribute('aria-pressed', 'false');
     await expect(rows()).toHaveLength(8);
@@ -83,13 +84,13 @@ export const BrowseSparseWindow: Story = {
     const empty = () => canvas.findByRole('heading', { name: m.library_dynamic_page_reader_empty() });
     await expect(await empty()).toBeVisible();
     await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
-    const more = canvas.getByRole('link', { name: m.library_next_page() });
+    const more = canvas.getByRole('link', { name: memberPageLabel(m.library_next_page()) });
     const address = new URL(more.getAttribute('href')!, window.location.origin);
     await expect(address.searchParams.get('cursor')).toBe(collectionReviewCursor);
     await expect(address.searchParams.get('layout')).toBe('grid');
     await userEvent.click(more);
     await expect(await canvas.findByRole('link', { name: reviewBooks[0]!.labels.en! })).toBeVisible();
-    const first = canvas.getByRole('link', { name: m.library_dynamic_page_reader_first_page() });
+    const first = canvas.getByRole('link', { name: memberPageLabel(m.library_dynamic_page_reader_first_page()) });
     const firstAddress = new URL(first.getAttribute('href')!, window.location.origin);
     await expect(firstAddress.searchParams.get('cursor')).toBeNull();
     await expect(firstAddress.searchParams.get('layout')).toBe('grid');
@@ -108,7 +109,9 @@ export const RetryLaterPage: Story = {
     const canvas = within(context.canvasElement);
     const retry = () => canvas.findByRole('button', { name: m.library_collection_reload() });
     await userEvent.click(await retry());
-    await userEvent.click(await canvas.findByRole('link', { name: m.subject_connections_page_status({ page: 2 }) }));
+    await userEvent.click(
+      await canvas.findByRole('link', { name: memberPageLabel(m.subject_connections_page_status({ page: 2 })) }),
+    );
     await userEvent.click(await retry());
     await waitFor(() =>
       expect(context.canvasElement.querySelector('[data-collection-pager] [aria-current="page"]')).toHaveTextContent(

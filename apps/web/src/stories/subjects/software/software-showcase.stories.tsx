@@ -1,10 +1,13 @@
 import { chooseSelectOptionByName } from '../../support/select-option';
+import { pickText } from '@rezics/composition';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useCallback } from 'react';
 import {
   fieldnotes,
   fieldnotesCurrent,
+  fieldnotesPreview,
   fieldnotesCursor,
   fieldnotesFile,
   fileActivity,
@@ -17,6 +20,7 @@ import {
   withdrawFieldnotesCurrent,
 } from '../../../kernel/fake/software-showcase';
 import { SoftwareDemoContext } from '../../../features/catalogue/software-overview/demo-presentation';
+import { currentSoftwareRelease } from '../../../features/catalogue/software-releases/model';
 import { fieldnotesPresentation } from './software-presentation-fixture';
 import { anonymousReadMode } from '../../../reader/lifetime/contract';
 import accounts from '../../../kernel/recorded/accounts.json';
@@ -34,8 +38,10 @@ function SoftwareShowcase({
   release = false,
   fileChoices = false,
   pagedFiles = false,
+  paperClockTerms,
   onReady,
   pagedHistory = false,
+  winterHistory = false,
   longAbout = false,
   presentation = false,
 }: {
@@ -47,8 +53,10 @@ function SoftwareShowcase({
   release?: boolean;
   fileChoices?: boolean;
   pagedFiles?: boolean;
+  paperClockTerms?: 'allowed' | 'denied';
   onReady?: (visit: PageStoryContext) => void;
   pagedHistory?: boolean;
+  winterHistory?: boolean;
   longAbout?: boolean;
   presentation?: boolean;
 }) {
@@ -61,12 +69,14 @@ function SoftwareShowcase({
         artworkRetry,
         fileChoices,
         pagedFiles,
+        paperClockTerms,
         longAbout,
         pagedHistory,
+        winterHistory,
         current,
         ...(member ? { suitability: 'show' } : {}),
       }),
-    [artworkRetry, fileChoices, pagedFiles, longAbout, pagedHistory, current, member],
+    [artworkRetry, fileChoices, pagedFiles, paperClockTerms, longAbout, pagedHistory, winterHistory, current, member],
   );
   const target = { id: item.id, label };
   return (
@@ -279,6 +289,35 @@ const pagedHistory = { view: 'releases', pagedHistory: true, member: false } as 
 
 export const ExtendedHistory: Story = { args: pagedHistory };
 
+export const WinterNotesHistory: Story = {
+  args: { view: 'releases', member: false, winterHistory: true },
+  tags: ['interaction'],
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = scope(context);
+    const history = within(await canvas.findByRole('region', { name: m.subject_releases() }));
+    const rows = await history.findAllByRole('link', { name: (name) => name.includes(fieldnotesCurrent.label) });
+    await expect(rows).toHaveLength(2);
+    const current = pickText(bundledRelease.properties[currentSoftwareRelease]!.labels, getLocale());
+    await expect(history.queryByText(current.text)).toBeNull();
+    for (const [index, release] of [fieldnotesCurrent, fieldnotesPreview].entries()) {
+      const row = rows[index]!;
+      await expect(within(row).getByText(release.version)).toBeVisible();
+      await expect(row.querySelector(`time[datetime="${release.date}"]`)).toBeVisible();
+      const destination = new URL(row.getAttribute('href')!, document.baseURI);
+      await expect(destination.pathname).toBe(subjectHref(release, getLocale()).href);
+    }
+    const preview = () => canvas.getByRole('link', { name: (name) => name.includes(fieldnotesPreview.version) });
+    preview().focus();
+    await userEvent.keyboard('{Enter}');
+    const back = await canvas.findByRole('link', { name: m.software_history_return() });
+    await expect(within(slot(context, 'software-release-facts')).getByText(fieldnotesPreview.version)).toBeVisible();
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(preview()).toHaveFocus());
+  },
+};
+
 async function openSecondPageRelease(context: { canvasElement: HTMLElement }) {
   const canvas = scope(context);
   await userEvent.click(await canvas.findByRole('link', { name: /Page 2/ }));
@@ -412,6 +451,18 @@ export const Sparse: Story = {
     await expect(slot(context, 'view-tabs').querySelector('[data-view="credits"]')).toBeNull();
     const gallery = (await subjectViews(context)).getByRole('link', { name: m.subject_gallery() });
     await expect(gallery).toHaveAttribute('href', subjectViewHref(paperClock, getLocale(), 'gallery'));
+  },
+};
+
+export const FirstSummary: Story = {
+  args: { rich: false, member: true, paperClockTerms: 'allowed' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Add the first summary to Paper Clock and return to the same entry. Choose denied for paperClockTerms to inspect a read-only visit.',
+      },
+    },
   },
 };
 

@@ -31,6 +31,7 @@ import {
 } from './statement-disclosure.ts';
 import { currentRelationFacts, currentRelationKey } from './current-relations.ts';
 import { readWorkReleaseCards, workReleaseCardLimit, type WorkReleaseCards } from './work-release-cards.ts';
+import { readSoftwareReleaseHistory, type SoftwareReleaseInfo } from './software-release-history.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { releaseDigest, type Release } from '@rezics/definitions';
@@ -1932,6 +1933,7 @@ export type SubjectLink = {
   type?: string;
   label?: string;
   date?: string;
+  softwareRelease?: SoftwareReleaseInfo;
   summary?: SubjectSummary | null;
 };
 export type SubjectLinksPage = {
@@ -2354,6 +2356,17 @@ export async function listSubjectLinks(
   const relatedIds = related?.ids ?? summaryKeys(page, statements, summaryRelease);
   const survivors = related?.survivors ?? (await relatedSurvivors(pool, relatedIds, deadline));
   const summaryIds = [...new Set(relatedIds.map((id) => survivors.get(id) ?? id))];
+  const history =
+    options.authorizeSummary &&
+    includeLabels &&
+    context === GLOBAL_CONTEXT &&
+    page.freshness.caught_up &&
+    options.property === 'rezics:releaseOfSoftware' &&
+    options.type === 'rezics:SoftwareRelease' &&
+    options.limit <= 12 &&
+    !options.qualifier &&
+    !options.filter;
+  let software: Map<string, SoftwareReleaseInfo> | undefined;
   const summaries = summaryRelease
     ? await readSubjectSummaries(
         {
@@ -2367,6 +2380,25 @@ export async function listSubjectLinks(
         summaryIds,
         {
           languages,
+          ...(history
+            ? {
+                async observeReleaseHolders(client: PoolClient, admitted: ReadonlyMap<string, SubjectSummary | null>) {
+                  try {
+                    software = await readSoftwareReleaseHistory(client, admitted, {
+                      application: options.subject,
+                      links: page.links,
+                      statements,
+                      routeKey: options.routeKey,
+                      release: summaryRelease,
+                      definitions: options.releasePin ?? releaseDigest(summaryRelease),
+                    });
+                  } catch {
+                    // Optional details cannot justify removing independently admitted links.
+                    software = undefined;
+                  }
+                },
+              }
+            : {}),
           ...(options.authorizeSummary && relationDateEligible(summaryRelease, options.property, context)
             ? { publicationDateFor: new Set(page.links.map(({ subject }) => survivors.get(subject) ?? subject)) }
             : {}),
@@ -2441,6 +2473,15 @@ export async function listSubjectLinks(
       },
     ];
   });
+  const details = software;
+  if (details?.size) {
+    const enriched = links.map((link) => {
+      const softwareRelease = details.get(`${link.subject}/${link.statement}`);
+      return softwareRelease ? { ...link, softwareRelease } : link;
+    });
+    const body = { ...page, component: undefined, links: enriched };
+    if (new TextEncoder().encode(JSON.stringify(body)).byteLength <= 1024 * 1024) return { ...page, links: enriched };
+  }
   const workReleaseCards =
     options.property === 'schema:exampleOfWork'
       ? options.limit <= workReleaseCardLimit && summaryRelease

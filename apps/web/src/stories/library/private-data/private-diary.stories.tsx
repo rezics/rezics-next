@@ -259,7 +259,7 @@ export const ExactFailedSaveRecovery: Story = {
   ...diaryRoute(
     'failed-save',
     occurrencePath,
-    'Edit the reflection, Review and Save. The constructed producer saves once and loses the response. Read current values to see revision 4 separately; the retained original comparison still shows revision 3. Continue editing the fields without changing that sealed request. Try leaving: the dialog distinguishes the uncertain save from your unsent edits. Stay retains both; deliberate Leave discards only local edits and cannot undo the dispatched save. Retry sends exactly the original body, credential, key and revision, returning its recorded outcome without applying the edit twice. Any edits made after dispatch remain a draft after Retry succeeds.',
+    'Edit the reflection, Review and Save. The fixture saves once and loses the response. Read the current journal to see revision 4 alongside the original review at revision 3. Change the score and clear the finish date. Stay when prompted on departure. Retry sends the original request unchanged. The receipt names both unsaved fields. Open Discard unsaved changes and press Escape to keep them. Continue editing returns to the finish date. Review the two changes separately at revision 4. Confirming discard instead keeps the saved reflection.',
   ),
   name: 'Journal · lost response and exact original retry',
 };

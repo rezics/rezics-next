@@ -1,5 +1,7 @@
 import { currentShelfWorkContext } from '../shelf-work-context/context';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useAuthoringDeparture } from '../../threads/authoring-departure';
+import { visibleSelectionLauncher } from '../selection-review-view';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { m } from '../../paraglide/messages.js';
 import { readSubjectLabelPage } from '../labels-actions';
@@ -58,6 +60,11 @@ export function ConsolidationWorkspace({
   const [busy, setBusy] = useState(false);
   const [, render] = useState(0);
   const launcher = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const showPanel = (button: HTMLButtonElement) => {
+    opener.current = button;
+    setOpen(true);
+  };
   const alive = useRef(true);
   const locking = useRef(false);
   const sequence = useRef(0);
@@ -107,15 +114,22 @@ export function ConsolidationWorkspace({
         : values.filter((item) => item.selected.assignmentId !== entry.id),
     );
   };
-  const reset = () => {
-    if (!current() || locking.current) return;
+  const endReview = () => {
     sequence.current++;
     visitRef.current?.retire();
     visitRef.current = null;
     setVisit(null);
+    setOutcome(null);
+  };
+  const reset = () => {
+    if (!current() || locking.current) return;
+    endReview();
     setPicked([]);
     setTarget(null);
-    setOutcome(null);
+    setQuery('');
+    setCataloguePage(null);
+    setCatalogueRequest(null);
+    setActive(false);
     setOpen(false);
     launcher.current?.focus();
   };
@@ -202,6 +216,38 @@ export function ConsolidationWorkspace({
     );
   const controls = current() && !!envelope.capture('review');
   const result = visit?.result;
+  const finished = !!result && result.status !== 'active';
+  const reviewLocked = !!visit?.confirmation || !!visit?.hasRetainedCommand;
+  const discardLabel = finished
+    ? m.library_consolidation_discard()
+    : reviewLocked
+      ? m.library_consolidation_discard_review()
+      : m.library_selection_clear();
+  const selectionLoss = m.library_consolidation_selection_loss();
+  const reviewLoss = m.library_consolidation_review_loss();
+  const { requestDiscard } = useAuthoringDeparture(
+    () => controls && !finished && (picked.length > 0 || !!target),
+    reviewLocked,
+    JSON.stringify([page.label.id, picked.length, target?.id, reviewLocked, finished]),
+    reset,
+    undefined,
+    undefined,
+    {
+      title: m.library_consolidation_leave_title(),
+      unsaved: selectionLoss,
+      pending: reviewLoss,
+      discardTitle: reviewLocked
+        ? m.library_consolidation_discard_review_title()
+        : m.library_consolidation_clear_title(),
+      discardUnsaved: selectionLoss,
+      discardPending: reviewLoss,
+      discardAction: discardLabel,
+    },
+  );
+  const discard = () => {
+    if (finished) reset();
+    else requestDiscard(reset);
+  };
   const restore = result && open ? envelope.capture('restore') : null;
   const openLabel = result ? m.library_archive_results_step() : m.library_consolidation_open();
   const move =
@@ -213,13 +259,18 @@ export function ConsolidationWorkspace({
           variant="outline"
           disabled={busy}
           aria-pressed={picked.length || visit ? undefined : active}
-          onClick={() => {
+          onClick={(event) => {
             if (!current()) return;
-            if (picked.length || visit) setOpen(true);
-            else setActive((value) => !value);
+            if (picked.length || visit) showPanel(event.currentTarget);
+            else if (active) discard();
+            else setActive(true);
           }}
         >
-          {picked.length || visit ? openLabel : active ? m.action_cancel() : m.library_consolidation_select()}
+          {picked.length || visit
+            ? openLabel
+            : active
+              ? m.library_consolidation_exit()
+              : m.library_consolidation_select()}
         </Button>
         {active && !visit ? (
           <p role="status" className="text-sm text-muted-foreground">
@@ -250,24 +301,45 @@ export function ConsolidationWorkspace({
           </>
         )}
       </div>
-      {active && picked.length > 0 && !open && controls ? (
-        <SelectionBar
-          count={picked.length}
-          label={(count) => (result ? consolidationState(result.status) : m.library_consolidation_limit({ count }))}
-          actions={null}
-          primaryAction={
-            <Button className="ui-control" onClick={() => setOpen(true)}>
-              {openLabel}
-            </Button>
-          }
-          onCancel={() => {
-            reset();
-            setActive(false);
-          }}
-          cancelLabel={result ? m.library_consolidation_discard() : m.library_selection_review_close()}
-          moreLabel={m.library_entry_actions({ title: page.label.name })}
-          ariaLabel={m.library_consolidation_heading()}
-        />
+      {/* Keep both launchers measurable so focus follows the visible layout if the viewport changes. */}
+      {active && picked.length > 0 && controls ? (
+        <div className={open ? 'invisible' : undefined}>
+          <SelectionBar
+            count={picked.length}
+            label={(count) =>
+              result ? (
+                consolidationState(result.status)
+              ) : visit?.confirmation ? (
+                m.library_consolidation_active()
+              ) : (
+                <>
+                  {m.library_consolidation_limit({ count })}
+                  {target ? (
+                    <span className="line-clamp-1 text-sm text-muted-foreground">
+                      {m.library_consolidation_destination({
+                        name: visit?.review.evidence[0]?.targetLabel.name ?? target.name,
+                      })}
+                    </span>
+                  ) : null}
+                </>
+              )
+            }
+            actions={null}
+            primaryAction={
+              <Button
+                className="ui-control"
+                data-selection-review-opener
+                onClick={(event) => showPanel(event.currentTarget)}
+              >
+                {openLabel}
+              </Button>
+            }
+            onCancel={discard}
+            cancelLabel={discardLabel}
+            moreLabel={m.library_entry_actions({ title: page.label.name })}
+            ariaLabel={m.library_consolidation_heading()}
+          />
+        </div>
       ) : null}
       {open && controls ? (
         <ConsolidationPanel
@@ -290,7 +362,7 @@ export function ConsolidationWorkspace({
           locale={locale}
           restoreToken={restore?.headers['x-csrf-token']}
           isCurrent={current}
-          finalFocus={() => (current() ? launcher.current : false)}
+          finalFocus={() => (current() ? (visibleSelectionLauncher(opener.current) ?? launcher.current) : false)}
           stateLabel={consolidationState}
           onOpenChange={(value) => {
             if (!locking.current && current()) setOpen(value);
@@ -331,6 +403,11 @@ export function ConsolidationWorkspace({
           }}
           onRetryItem={(item) => {
             if (visit) void perform(() => visit.retry(item));
+          }}
+          onEdit={() => {
+            if (!current() || locking.current || !visit || visit.confirmation || visit.hasRetainedCommand) return;
+            endReview();
+            setOpen(false);
           }}
           onReset={reset}
           onRestore={(index) => {

@@ -125,8 +125,33 @@ test('a current native curator creates, replays, selects and votes on an immutab
       scale: { min: 0, max: 20, displayStep: 1 },
     });
     const vote = `/v1/subjects/${fixture.subject.id}/ratings/${created.id}/vote`;
-    await json(await call('PUT', vote, fixture.member, { units: 10 }));
+    const clear = (revision: number, key = randomUUID()) =>
+      call('DELETE', `${vote}?expectedRevision=${revision}`, fixture.member, undefined, key);
+    const read = async () => json(await call('GET', vote, fixture.member));
+    const original = await json(await call('PUT', vote, fixture.member, { units: 10 }));
     expect((await call('PUT', vote, fixture.member, { units: 11 })).status).toBe(400);
+    for (const malformed of [0, 1.5, 2_147_483_648]) expect((await clear(malformed)).status).toBe(400);
+    const zero = await json(await call('PUT', vote, fixture.member, { units: 0 }));
+    expect((await clear(original.revision)).status).toBe(409);
+    expect(await read()).toEqual(zero);
+    const published = await json(await call('PUT', vote, fixture.member, { units: 0, audience: 'public' }));
+    expect(published).toMatchObject({ units: 0, audience: 'public', at: zero.at, revision: zero.revision + 1 });
+    expect((await clear(zero.revision)).status).toBe(409);
+    expect(await read()).toEqual(published);
+    const clearKey = randomUUID();
+    expect((await clear(published.revision, clearKey)).status).toBe(204);
+    expect((await call('GET', vote, fixture.member)).status).toBe(404);
+    expect((await clear(published.revision)).status).toBe(409);
+    // The replacement can look identical. Only the original clear's receipt can still return success.
+    const replacement = await json(await call('PUT', vote, fixture.member, { units: 0, audience: 'public' }));
+    expect(replacement.revision).toBe(published.revision + 2);
+    expect((await clear(published.revision)).status).toBe(409);
+    expect((await clear(published.revision, clearKey)).status).toBe(204);
+    expect((await clear(replacement.revision, clearKey)).status).toBe(422);
+    expect((await call('DELETE', `${vote}?expectedRevision=${replacement.revision}`, fixture.outsider)).status).toBe(
+      404,
+    );
+    expect(await read()).toEqual(replacement);
     for (const principal of [fixture.outsider, null]) {
       expect((await call('GET', point, principal)).status).toBe(404);
       expect((await call('GET', selection, principal)).status).toBe(404);

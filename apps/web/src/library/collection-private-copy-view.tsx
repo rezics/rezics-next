@@ -6,6 +6,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { memberLabel, memberTarget } from './collection-resource';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { collectionItemCount } from '../shell/collection-item-count';
 import { useCollectionOwnerCurrent } from './collection-owner-current';
 import {
   COLLECTION_PRIVATE_COPY_LIMIT,
@@ -52,7 +53,11 @@ type Review = {
 };
 type CommandEpisode =
   | { state: 'sending' | 'uncertain'; command: CollectionCopyCommand }
-  | { state: 'created'; id: string };
+  | { state: 'created'; id: string; title: string; count: number };
+
+function copyDestination({ data }: CollectionCopyCommand) {
+  return { title: data.title, count: data.memberIds.length };
+}
 
 function PrivateCopyVisit({
   owner,
@@ -69,7 +74,8 @@ function PrivateCopyVisit({
   const titleId = useId();
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const previewTrigger = useRef<HTMLButtonElement | null>(null);
+  const choices = useRef<HTMLFieldSetElement>(null);
+  const reviewTrigger = useRef<HTMLButtonElement | null>(null);
   const sourceWindow = useMemo(() => ({ windowKey, members, sourceReady }), [windowKey, members, sourceReady]);
   const latest = useRef({ owner, sourceWindow, isSourceCurrent });
   latest.current = { owner, sourceWindow, isSourceCurrent };
@@ -115,13 +121,19 @@ function PrivateCopyVisit({
   const currentReview =
     sourceVisible && review?.window === sourceWindow && review.csrfToken === owner.csrfToken ? review : undefined;
   useLayoutEffect(() => {
-    const trigger = previewTrigger.current;
-    if (!currentReview || !trigger) return;
-    previewTrigger.current = null;
+    const trigger = reviewTrigger.current;
+    if (!trigger) return;
+    reviewTrigger.current = null;
     const document = trigger.ownerDocument;
-    if (document.activeElement === trigger || (!trigger.isConnected && document.activeElement === document.body))
-      heading.current?.focus();
+    if (document.activeElement === trigger || (!trigger.isConnected && document.activeElement === document.body)) {
+      if (currentReview) heading.current?.focus();
+      else choices.current?.querySelector<HTMLInputElement>('input:checked')?.focus();
+    }
   }, [currentReview]);
+  useLayoutEffect(() => {
+    const target = heading.current;
+    if (episode && target && target.ownerDocument.activeElement === target.ownerDocument.body) target.focus();
+  }, [episode]);
 
   async function preview(trigger: HTMLButtonElement) {
     const viewer = owner.subject;
@@ -145,7 +157,7 @@ function PrivateCopyVisit({
     busy.current = true;
     setPreviewing(true);
     setIssue(undefined);
-    previewTrigger.current = trigger;
+    reviewTrigger.current = trigger;
     const readCurrent = () =>
       sourceCurrent(sourceWindow) &&
       latest.current.owner.subject === viewer &&
@@ -210,7 +222,7 @@ function PrivateCopyVisit({
       retainedCommand.current = 'completed';
       setReview(undefined);
       setSelection(undefined);
-      setEpisode(result);
+      setEpisode({ ...result, ...copyDestination(command) });
     } else if (retry || result.state === 'unavailable') {
       setEpisode({ state: 'uncertain', command });
     } else {
@@ -241,10 +253,19 @@ function PrivateCopyVisit({
   const allowed = owner.operationCurrent('collection.create', true);
   if (!owner.isCurrent() || (!episode && (!allowed || !sourceVisible || rows.length === 0))) return null;
   const count = selected?.size ?? 0;
+  const destination = episode && (episode.state === 'created' ? episode : copyDestination(episode.command));
   const titleField = { field: 'title' as const, id: titleId, value: title, submitted };
   return (
     <NativeDisclosure label={labels.action} className="mb-4" data-collection-private-copy>
       <div className="space-y-4">
+        {destination ? (
+          <h4 ref={heading} tabIndex={-1} className="grid min-w-0 gap-1">
+            <bdi className="font-semibold whitespace-pre-wrap wrap-anywhere">{destination.title}</bdi>
+            <span className="text-muted-foreground">
+              {labels.destination} · {collectionItemCount(destination.count)}
+            </span>
+          </h4>
+        ) : null}
         {episode?.state === 'created' ? (
           <p role="status">
             <a
@@ -256,14 +277,14 @@ function PrivateCopyVisit({
           </p>
         ) : episode?.state === 'uncertain' ? (
           <>
-            <p role="alert">{labels.unknown}</p>
+            <p role="alert">{m.library_collection_create_unknown()}</p>
             <Button
               className="ui-control"
               type="button"
               disabled={!allowed || owner.csrfToken !== episode.command.headers['X-CSRF-Token']}
               onClick={() => void dispatch(episode.command, true)}
             >
-              {m.library_archive_recovery_retry_original()}
+              {m.library_collection_create_retry()}
             </Button>
           </>
         ) : episode?.state === 'sending' ? (
@@ -296,12 +317,18 @@ function PrivateCopyVisit({
                   {labels.preview}
                 </h4>
                 <p>{labels.previewHelp}</p>
-                <ol className="list-decimal space-y-1 ps-5">
+                <ol className="list-decimal space-y-2 ps-5 sm:space-y-1">
                   {currentReview.preview.members.map(({ id }) => {
-                    const row = rows.find((row) => row.id === id);
+                    // Preview matching binds every occurrence to this exact source window.
+                    const row = rows.find((row) => row.id === id)!;
                     return (
-                      <li key={id} lang={row?.title.lang ?? undefined} className="[overflow-wrap:anywhere]">
-                        {row?.title.text || m.subject_value_unlabelled()}
+                      <li key={id} className="wrap-anywhere">
+                        <bdi lang={row.title.lang ?? undefined} className="font-medium">
+                          {row.title.text || m.subject_value_unlabelled()}
+                        </bdi>{' '}
+                        <span className="block text-muted-foreground sm:ms-2 sm:inline-block">
+                          {labels.sourceItem(row.position)}
+                        </span>
                       </li>
                     );
                   })}
@@ -324,7 +351,8 @@ function PrivateCopyVisit({
                     className="ui-control"
                     type="button"
                     variant="outline"
-                    onClick={() => {
+                    onClick={(event) => {
+                      reviewTrigger.current = event.currentTarget;
                       setIssue(undefined);
                       setReview(undefined);
                     }}
@@ -335,7 +363,7 @@ function PrivateCopyVisit({
               </form>
             ) : (
               <>
-                <fieldset className="min-w-0" disabled={previewing}>
+                <fieldset ref={choices} className="min-w-0" disabled={previewing}>
                   <legend>{labels.selectionHelp}</legend>
                   <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
                     {rows.map((row) => (

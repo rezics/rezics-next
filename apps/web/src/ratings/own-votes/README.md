@@ -31,8 +31,10 @@ terminal pages and concealed empty pages with continuation have separate outcome
 An admitted editable question uses its integer minimum, maximum and step. Retired questions allow only the delivered
 Clear action. Merged-source, identity-pending and read-only rows explain the current limitation without command or readback
 controls. Read-only answers retain their original pair, scale, zero or nonzero units, change time and admitted Subject
-navigation. Read-only advice is separate from retired-question Clear. Commands carry the exact original
-key and one idempotency intent; uncertain retry reuses the frozen method, path, body and key. Acknowledgement is
+navigation. Read-only advice is separate from retired-question Clear. Clear sends the displayed answer's
+revision as [the DELETE query](../../../../../services/kernel/src/rating/docs/votes.md#http). On conflict,
+check the exact answer before confirming a new clear. A missing answer after a refusal reports absence.
+An uncertain retry reuses the frozen method, path, query, body and key. Acknowledgement is
 reported separately from exact readback. An explicit exact read after an uncertain command reports the current
 answer without confirming the original command, even if the value matches; the original intent remains available for
 explicit same-intent replay while currently admitted. A clear is confirmed by readback 404. No public aggregate can restore a
