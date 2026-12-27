@@ -25,10 +25,27 @@ export const studyCards = v.pipe(
   v.maxLength(cardLimit),
   v.check((cards) => new Set(cards.map(({ target }) => passageId(target))).size === cards.length),
 );
-const deck = v.strictObject({
-  version: v.nullable(v.pipe(v.string(), v.uuid())),
-  cards: studyCards,
+export const logLimit = 256;
+const grades = ['again', 'good', 'easy'] as const;
+const decision = v.strictObject({
+  key: v.string(),
+  at: v.pipe(count, v.maxValue(8_640_000_000_000_000)),
+  grade: v.picklist(grades),
 });
+export type Decision = v.InferOutput<typeof decision>;
+const deck = v.pipe(
+  v.strictObject({
+    version: v.nullable(v.pipe(v.string(), v.uuid())),
+    cards: studyCards,
+    // Absent until this reader opts in. An empty array means recording is on.
+    log: v.exactOptional(v.pipe(v.array(decision), v.maxLength(logLimit))),
+  }),
+  v.check(({ cards, log }) => {
+    if (!log) return true;
+    const keys = new Set(cards.map(({ target }) => passageId(target)));
+    return log.every(({ key }) => keys.has(key));
+  }),
+);
 export type Deck = v.InferOutput<typeof deck>;
 
 export function newCard(target: PassageKey, prompt: string): StudyCard {
@@ -37,18 +54,27 @@ export function newCard(target: PassageKey, prompt: string): StudyCard {
 
 /** Preview and commit share the interval. A miss restarts the sequence. */
 export function schedule(card: StudyCard) {
-  return [0, Math.min(180, card.days * 2 || 1), Math.min(365, card.days * 3 || 3)].map((days) => {
+  const intervals = { again: 0, good: Math.min(180, card.days * 2 || 1), easy: Math.min(365, card.days * 3 || 3) };
+  return grades.map((grade) => {
+    const days = intervals[grade];
     const delay = days ? days * day : retryMinutes * minute;
     return {
+      grade,
       days,
       delay,
-      apply: (): StudyCard => ({
-        ...card,
-        days,
-        due: Date.now() + delay,
-        reviews: card.reviews + 1,
-        misses: card.misses + Number(!days),
-      }),
+      apply() {
+        const at = Date.now();
+        return {
+          rated: {
+            ...card,
+            days,
+            due: at + delay,
+            reviews: card.reviews + 1,
+            misses: card.misses + Number(grade === 'again'),
+          },
+          decision: { key: passageId(card.target), grade, at },
+        };
+      },
     };
   });
 }
@@ -107,7 +133,7 @@ export async function studyDeck(reader: string, signal: AbortSignal, change?: De
             result = { state: 'conflict' };
             return;
           }
-          const next = v.safeParse(deck, { version: crypto.randomUUID(), cards: change.cards });
+          const next = v.safeParse(deck, { ...change, version: crypto.randomUUID() });
           if (!next.success) return;
           store.put(next.output, reader);
           result = { state: 'ready', deck: next.output };

@@ -4,7 +4,7 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { languageName } from '../../subject/language';
 import type { PassageKey, PassageResult } from './passage-directory-read';
-import { schedule, type StudyCard } from './study-deck';
+import { schedule, type Decision, type StudyCard } from './study-deck';
 
 export function studyReference(target: PassageKey, cards: StudyCard[]) {
   const peers = cards.filter(({ target: other }) => target.publicationRevisionId === other.publicationRevisionId);
@@ -101,6 +101,10 @@ export function StudySource({
   ) : null;
 }
 
+export function gradeLabel(grade: Decision['grade']) {
+  return grade === 'again' ? m.study_again() : grade === 'good' ? m.study_good() : m.study_easy();
+}
+
 export function StudyRatings({
   current,
   locale,
@@ -110,19 +114,18 @@ export function StudyRatings({
   current: StudyCard;
   locale: Locale;
   disabled: boolean;
-  grade: (rated: StudyCard) => void;
+  grade: (result: { rated: StudyCard; decision: Decision }) => void;
 }) {
-  const labels = [m.study_again(), m.study_good(), m.study_easy()];
   return (
     <>
-      {schedule(current).map((choice, index) => (
+      {schedule(current).map((choice) => (
         <Button
-          key={index}
-          variant={index === 1 ? 'default' : 'outline'}
+          key={choice.grade}
+          variant={choice.grade === 'good' ? 'default' : 'outline'}
           disabled={disabled}
           onClick={() => grade(choice.apply())}
         >
-          {labels[index]} ·{' '}
+          {gradeLabel(choice.grade)} ·{' '}
           {new Intl.NumberFormat(locale, {
             style: 'unit',
             unit: choice.days ? 'day' : 'minute',
