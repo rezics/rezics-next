@@ -1,0 +1,228 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { useRouter } from '@tanstack/react-router';
+import { ArrowRight, ListFilter, LockKeyhole, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { listImportFormats } from '../library/personal-list-import/formats';
+import { m } from '../paraglide/messages.js';
+import { localizeHref, type Locale } from '../paraglide/runtime.js';
+import { isSignedInPath } from '../session/guard';
+import { websiteSignInHref } from '../session/return-target';
+import { rememberHistoryReturnFocus } from '../shell/history-return-focus';
+import { ShellPathLink } from '../shell/path-link';
+import { productName, productPaths } from '../shell/product-navigation';
+import { directoryCopy } from './copy';
+
+type Source = {
+  id: string;
+  name: string;
+  format: string;
+  next: string;
+  path: `/${string}`;
+  search?: Record<string, string>;
+  privateAction?: boolean;
+  terms?: string;
+};
+
+// A path leads to the tool that checks access and receives the file. Never inspect a file in this directory.
+function sources(locale: Locale): Source[] {
+  const o = { locale };
+  const copy = directoryCopy[locale];
+  const notes = productName('notes', locale);
+  const cite = productName('cite', locale);
+  const memo = {
+    path: productPaths.notes,
+    next: notes + ' · ' + m.notes_transfer_title({}, o),
+    privateAction: true,
+  } as const;
+  return [
+    { ...memo, id: 'memos', name: 'Memos', format: 'ZIP', terms: 'usememos' },
+    { ...memo, id: 'text', name: 'Markdown · ' + notes, format: 'MD, TXT, JSON', terms: 'Markdown text Notes REZICS' },
+    {
+      id: 'folder',
+      name: copy.folder,
+      path: productPaths.notes,
+      search: { view: 'notebooks' },
+      next: m.rw_knowledge_notebooks({}, o) + ' · ' + m.knowledge_folder_open({}, o),
+      format: 'ZIP, MD',
+      terms: 'Obsidian Markdown folder',
+      privateAction: true,
+    },
+    {
+      id: 'dialogue',
+      name: 'ChatGPT · Claude',
+      path: productPaths.dialogue,
+      next: productName('dialogue', locale) + ' · ' + m.conversation_import({}, o),
+      format: 'JSON',
+      terms: 'conversations.json OpenAI',
+    },
+    {
+      id: 'zotero',
+      name: 'Zotero',
+      path: productPaths.cite,
+      next: cite + ' · ' + m.cite_intake_open({}, o),
+      format: 'CSL-JSON',
+    },
+    {
+      id: 'project',
+      name: copy.project,
+      path: productPaths.cite,
+      next: cite + ' · ' + m.cite_open({}, o),
+      format: 'JSON',
+      terms: 'Cite REZICS',
+    },
+    {
+      id: 'table',
+      name: copy.table,
+      path: productPaths.notes,
+      search: { view: 'table' },
+      next: notes,
+      format: 'JSON',
+      terms: 'research-table REZICS',
+    },
+    {
+      id: 'rank',
+      name: productName('rank', locale),
+      path: productPaths.rank,
+      next: m.rank_open_file({}, o),
+      format: 'JSON',
+      terms: 'Rank rezics-board',
+    },
+    {
+      id: 'study',
+      name: m.study_title({}, o),
+      path: '/library/continue',
+      search: { section: 'bookmarks' },
+      next: m.book_reader_bookmarks({}, o) + ' · ' + m.study_transfer_title({}, o),
+      format: 'JSON',
+      terms: 'Study cards REZICS',
+    },
+    {
+      id: 'letterboxd',
+      name: 'Letterboxd',
+      path: '/library/history',
+      next: m.library_activity_history({}, o) + ' · ' + m.library_diary_transfer_title({}, o),
+      format: 'diary.csv',
+    },
+    ...listImportFormats.map(({ id, name, format }) => ({
+      id,
+      name,
+      format,
+      path: `/library/import-${id}` as const,
+      next: m.library_heading({}, o),
+      terms: id === 'goodreads' ? 'goodreads_library_export' : id,
+    })),
+  ];
+}
+
+function words(text: string) {
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .split(/[\s.,·/_-]+/u)
+    .filter(Boolean);
+}
+
+export function ImportLinks({ locale, guest }: { locale: Locale; guest: boolean }) {
+  const router = useRouter();
+  const copy = directoryCopy[locale];
+  const search = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState('');
+  const tokens = words(query);
+  const results = sources(locale).filter((source) => {
+    const text = words([source.name, source.format, source.next, source.terms].join(' ')).join(' ');
+    return tokens.every((word) => text.includes(word));
+  });
+  return (
+    <section aria-labelledby="imports" className="min-w-0 border-t pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2
+          id="imports"
+          tabIndex={-1}
+          className="scroll-mt-[calc(var(--shell-header-height)+1rem)] text-xl font-semibold tracking-tight"
+        >
+          {copy.openFile}
+        </h2>
+        <div className="relative min-w-0 grow basis-full @min-[40rem]:max-w-80 @min-[40rem]:basis-72">
+          <ListFilter
+            aria-hidden
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            ref={search}
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label={copy.filter}
+            placeholder={copy.filter}
+            maxLength={80}
+            value={query}
+            className="ps-9 pe-11"
+            onChange={(event) => setQuery(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && query && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.stopPropagation();
+                setQuery('');
+              }
+            }}
+          />
+          {query && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute end-0 top-1/2 -translate-y-1/2"
+              aria-label={m.library_clear_state({}, { locale })}
+              onClick={() => {
+                setQuery('');
+                search.current?.focus();
+              }}
+            >
+              <X aria-hidden />
+            </Button>
+          )}
+        </div>
+      </div>
+      <p className="my-3 text-sm/6 text-muted-foreground">{copy.pickSource}</p>
+      <p role="status" className={results.length ? 'sr-only' : 'py-3 text-sm'}>
+        {results.length ? copy.imports + ' (' + results.length + ')' : copy.noSource}
+      </p>
+      <ul className="grid gap-x-8 @min-[42rem]:grid-cols-2">
+        {results.map(({ id, name, format, path, search, next, privateAction }) => {
+          const href = search ? path + '?' + new URLSearchParams(search) : path;
+          const destination = localizeHref(href, { locale });
+          const needsSignIn = guest && (privateAction || (id !== 'dialogue' && isSignedInPath(path)));
+          return (
+            <li key={id} className="min-w-0 border-t">
+              <ShellPathLink
+                path={needsSignIn ? undefined : path}
+                search={needsSignIn ? undefined : search}
+                href={needsSignIn ? websiteSignInHref(destination) : destination}
+                data-history-return-key={'import-' + id}
+                onClick={(event) => rememberHistoryReturnFocus(router, 'products', event)}
+                className="group flex min-h-11 items-center gap-3 rounded-lg px-1.5 py-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-foreground"
+              >
+                <span className="min-w-0 grow">
+                  <span className="flex flex-wrap items-center gap-x-2 font-medium">
+                    <span className="underline-offset-4 group-hover:underline">{name}</span>
+                    {needsSignIn && (
+                      <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                        <LockKeyhole aria-hidden className="size-3.5 shrink-0" />
+                        {copy.signIn}
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-1 block text-muted-foreground">{next}</span>
+                </span>
+                <bdi dir="ltr" className="shrink-0 font-mono text-xs text-muted-foreground">
+                  {format}
+                </bdi>
+                <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              </ShellPathLink>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

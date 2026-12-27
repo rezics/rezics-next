@@ -10,6 +10,18 @@ check a loan. **Community** includes public discussions and Realms, personal fee
 follows, drafts and published logs. The shortcuts move focus to the section without an
 extra stop in Back history. A lock marks a destination that needs sign-in.
 
+## Open an export
+
+Choose **Imports** and type the source or format. **Escape** clears the filter.
+Open the matching tool and use the action named under the source. For a Markdown
+folder, choose your notebook first. The destination handles sign-in, access,
+file review and any save. Back from a tool returns focus to its source link.
+
+[Import choices](imports.tsx) share [Library formats](../library/personal-list-import/formats.ts)
+with the list picker. Keep the text filter on the page. Link only to a fixed
+entry or section. A private action inside a public product, such as importing
+memos, needs its own sign-in decision. See the [source comparison](../../../../docs/research/product-visits/openfile.md).
+
 ## Choose an address
 
 The product name opens its start on the main REZICS site. For a link to that start, open
