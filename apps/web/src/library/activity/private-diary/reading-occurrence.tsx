@@ -335,7 +335,11 @@ function ReadingOccurrence({
           </ContentItemHeading>
           {versionAttached || film ? (
             <p className="text-sm text-muted-foreground">
-              {film ? (versionAttached ? m.library_diary_film_edition() : null) : m.library_diary_version_subject()}{' '}
+              {film
+                ? versionAttached && occurrence.versionSubject?.label
+                  ? m.library_diary_film_edition() + ' · '
+                  : null
+                : m.library_diary_version_subject() + ' '}
               <bdi lang={occurrence.versionSubject?.language ?? undefined}>{versionLabel}</bdi>
             </p>
           ) : null}

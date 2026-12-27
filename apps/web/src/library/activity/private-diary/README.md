@@ -56,7 +56,8 @@ completed session. Show the UTC recording time separately so backdated entries r
 The comparison opens the exact session with read permission, like the timeline title. Return
 focus to its timeline row. From a film journal with list permission, **All completed viewings
 of this film** opens the existing Progress search with the work ID and completed state.
-This explicit search crosses diary pages and periods with its own continuation. Editing a completed viewing starts on its finish date, with the same
+This explicit search crosses diary pages and periods with its own continuation.
+Editing a completed viewing starts with its finish date beside the linked version, with the same
 private revision, review, recovery and saved-period navigation as other entries. For a repeat,
 use **Start another session** in Progress. The version is fixed on creation. For a mistaken
 attachment, record the right one separately and verify its journal before choosing whether to

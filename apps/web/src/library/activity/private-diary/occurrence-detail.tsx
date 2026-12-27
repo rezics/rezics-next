@@ -295,7 +295,8 @@ function OccurrenceControls({
   const [draft, setDraft] = useState<JournalDraft>(() =>
     retained ? draftFromPatch(retained.body) : emptyJournalDraft(),
   );
-  const selected = selectedJournalFields(draft);
+  const fields = journalEditorFields(viewing);
+  const selected = selectedJournalFields(draft, viewing);
   // Reference equality identifies only the selections actually sent. Later edits get new selections.
   const submittedDraft = useRef<JournalDraft | null>(retained ? draft : null);
   const [review, setReview] = useState<JournalCommand | null>(retained);
@@ -313,7 +314,7 @@ function OccurrenceControls({
   function focusJournalField(field: JournalField) {
     const group = journalForm.current?.querySelector<HTMLElement>(`[data-journal-field="${field}"]`);
     group?.querySelector<HTMLElement>('textarea, input')?.focus({ preventScroll: true });
-    (field === 'reflection' ? editorHeading.current : group)?.scrollIntoView?.({ block: 'start' });
+    (field === fields[0] ? editorHeading.current : group)?.scrollIntoView?.({ block: 'start' });
   }
   useEffect(() => {
     if (!editing || retained) return;
@@ -860,7 +861,7 @@ function OccurrenceControls({
           onClick={() => {
             if (!enabled || !isCurrent() || rejected) return;
             setConflictRevision(null);
-            editField.current = viewing ? 'finishDate' : 'reflection';
+            editField.current = fields[0];
             setEditing(true);
           }}
         >
@@ -875,7 +876,7 @@ function OccurrenceControls({
           <JournalTarget session={session} />
           <p className="text-sm text-muted-foreground">{m.library_journal_selection_help()}</p>
           <div className="grid gap-4 @min-[32rem]/journal:grid-cols-2">
-            {journalEditorFields.map((field) => (
+            {fields.map((field) => (
               <div
                 key={field}
                 data-journal-field={field}
@@ -935,7 +936,7 @@ function OccurrenceControls({
                   disabled={busy}
                   onClick={() => {
                     if (isCurrent() && !custody.command) {
-                      editField.current = selected[0] ?? 'reflection';
+                      editField.current = selected[0] ?? fields[0];
                       setReview(null);
                     }
                   }}
@@ -1250,7 +1251,9 @@ function JournalTarget({ session }: { session: ProgressSessionView }) {
         </p>
         {session.versionSubjectId !== null ? (
           <p>
-            {film ? <span className="text-muted-foreground">{m.library_diary_film_edition()} · </span> : null}
+            {film && session.versionSubject ? (
+              <span className="text-muted-foreground">{m.library_diary_film_edition()} · </span>
+            ) : null}
             {session.versionSubject ? (
               <LibraryTitle label={session.versionSubject.label} locale={locale} />
             ) : film ? (
