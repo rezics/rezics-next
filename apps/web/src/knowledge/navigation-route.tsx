@@ -286,7 +286,7 @@ export function KnowledgeNavigationRoute({
   ) : null;
   const navigation = (
     <KnowledgeNavigationEntry
-      key={outlineVisit}
+      outlineVisit={outlineVisit}
       address={address}
       locale={locale}
       binding={binding}
@@ -308,6 +308,7 @@ export function KnowledgeNavigationRoute({
             </Link>
           )}
           {canStartDocument &&
+            documentLifecycle === 'available' &&
             notebookId &&
             viewer &&
             csrfToken &&

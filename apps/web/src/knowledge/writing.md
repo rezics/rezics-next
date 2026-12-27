@@ -148,6 +148,14 @@ change must be resolved first. Rename, trash, backup and restore live under Mana
 history remain a separate disclosure. Move review names the note, old and new paths and position.
 Placement identifiers remain in details for checking duplicate titles. A confirmed move offers a fresh outline read.
 
+### Import a linked folder
+
+Offer [folder review](folder-import.tsx) on the owner outline with metadata, lifecycle access,
+document creation and private reading. Read a fresh destination and use the
+unshared condition on every creation. A pause keeps only the current visit.
+Keep [folder limits and link decisions](../../../../docs/research/product-visits/vaultimport.md)
+separate from [backup restore](../../../../docs/knowledge/references.md#restore-authoring-files).
+
 ### Write from a saved memo
 
 Start a new note in an owned notebook. Choose the destination first, then **Use a saved memo**

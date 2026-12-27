@@ -3,6 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Link } from '@tanstack/react-router';
 import { Check, Folder, FileText, Link2 } from 'lucide-react';
+import { portableWritingLimits } from '../threads/portable-writing';
 import { m } from '../paraglide/messages.js';
 import { knowledgeControl, KnowledgeDetails, knowledgeSummary, knowledgeActionLink } from './workspace';
 import type { FolderSource } from './folder-source';
@@ -22,7 +23,7 @@ export function FolderReview({
   const issues = {
     unsupported: m.knowledge_folder_unsupported(),
     empty: m.notes_import_empty(),
-    size: m.thread_portable_error_size({ bytes: 1048576 }),
+    size: m.thread_portable_error_size({ bytes: portableWritingLimits.fileBytes }),
     expanded: m.notes_import_limit(),
     invalid: m.knowledge_page_import_invalid(),
   };
@@ -52,7 +53,7 @@ export function FolderReview({
           </ul>
         </KnowledgeDetails>
       )}
-      <ul className="divide-y divide-border border-y border-border">
+      <ul className="divide-y divide-border border-t border-border">
         {source.notes.map(({ path, source, links }) => (
           <li key={path} className="py-1">
             <label className="flex min-h-11 cursor-pointer items-center gap-3 ps-1 font-medium">
