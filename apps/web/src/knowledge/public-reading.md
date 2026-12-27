@@ -106,8 +106,28 @@ private document title is inserted into the writing. A change of reader retires 
 ## Research a claim
 
 Open [Research](../routes/knowledge/research.tsx) at `/knowledge/research` or choose **Compare sources**
-in a published note. Add a link from the public reader or select a published contribution by Subject.
-A live address becomes an exact citation on its first successful public read. Use **Add a cited source** for a direct addition.
+in a published note. Paste a REZICS public link or a document ID and optional revision ID.
+**Inspect source** also opens from each published contribution found by Subject. Close to return
+to the same field or list. Inspecting a document uses no comparison slot.
+**Add source** checks the chosen exact citation again. **Add a cited source** still
+works directly from an admitted reading.
+
+A live address becomes an exact citation on its first successful public read. For a revision,
+[inspection](research/paper-inspection.tsx) checks that selection first and only then asks
+which publication is current. Compare the two readings by date, revision and passage.
+A supplied block stays with its revision even without visible text. Only a matching visible
+text block can suggest the corresponding passage in another revision. If it is absent, choose
+the whole version or a new passage there. A failed exact read offers no substitute. A failed
+current check leaves the verified exact reading available with version status unknown.
+
+For a [DOI or arXiv identifier](../../../../docs/research/product-visits/paperlookup.md),
+review the external address before opening it in a separate tab. The
+[recognizer](research/paper-address.ts) accepts one common DOI spelling or modern numeric
+arXiv identifier, including a version suffix, with optional provider prefix or supported URL.
+It rejects query strings and fragments. Only the identifier enters the fixed HTTPS address.
+The link sends no referrer. REZICS makes no provider request and proposes no match.
+Search by Subject separately. This input stays out of the comparison, note and share link.
+
 Two sources with the same title can have different revisions or passages.
 Choose a passage to compare its text in context, or follow the title to open the exact reader in a new tab.
 Whole-document previews show the first three visible text blocks. The reader handles images and other
@@ -184,8 +204,14 @@ the exact selection. Four different superseded sources cost at most eight reads 
 passages of one current version can share one read. A fifth selection needs a separate comparison.
 Review keeps only the checked readings and the corresponding visible passage previews and locators
 from other versions. No scan of historical revisions, unrelated papers or incoming citations.
-A single add or retry costs one read plus at most three citing reads on refusal. A Subject lookup retains
-one discovery page. Text choices use a single scan per admitted document and display 40 options at a
+A single add or retry costs one read plus at most three citing reads on refusal.
+Previously the first same-title candidate could occupy a slot before the reader saw its text.
+[Paper lookup](../stories/content/knowledge/paper-lookup.stories.tsx) retains one
+[discovery page](../../../../services/kernel/src/search/docs/documents.md#current-public-knowledge-by-subject)
+of up to 20. Continue to record 21 with the service cursor. Opening one candidate costs one
+anonymous read by document ID, or one exact read and at most one current read for a pinned
+candidate. Inspection holds at most two 2 MiB bodies. Closing releases both. Recognition
+of an external identifier uses at most 320 characters and no reads. Text choices use a single scan per admitted document and display 40 options at a
 time plus the selected passage. Each input is limited to 4,096 characters and the encoded sharing query
 to 6,400. Oversized sets must be split explicitly for a combined link. Building the list uses
 only the reviewed set of at most four citations. Before selection, sending two of three meant removing
