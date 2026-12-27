@@ -43,6 +43,7 @@ const key = (address: TrialAddress) => address.occurrenceId + '/' + (address.cho
 // A hidden or disabled answer needs the exact failed row in the state we replay.
 function observations(report: TrialReport, programs: Map<string, TrialProgram>, findings: Findings) {
   const paths = new Map<string, TrialRoute>();
+  const selected = new Map<string, TrialRoute>();
   const unseen = new Map(
     report.coverage.filter((item) => !item.available).map((item) => [item.occurrenceId + '/' + item.optionId, item]),
   );
@@ -61,6 +62,12 @@ function observations(report: TrialReport, programs: Map<string, TrialProgram>, 
         stop: { kind: 'decision', choicePointId },
       };
       if (!paths.has(key(address))) paths.set(key(address), prefix);
+      // Prefer the state that actually took this option. Another arrival at the
+      // same decision might hide it or leave it disabled.
+      for (const id of route.steps[i]?.optionIds ?? []) {
+        const option = occurrenceId + '/' + id;
+        if (!selected.has(option)) selected.set(option, prefix);
+      }
       if (
         problem &&
         i === problem.step &&
@@ -96,23 +103,25 @@ function observations(report: TrialReport, programs: Map<string, TrialProgram>, 
       }
     }
   }
-  return paths;
+  return { paths, selected };
 }
 
 function summarize(audit: DraftAudit, report: TrialReport, programs: Map<string, TrialProgram>): AuditResult {
   const { graph, first, book, issues } = audit;
   const findings = groups();
-  findings.broken.push(...issues);
-  const paths = observations(report, programs, findings);
+  for (const issue of issues) findings.broken.push(issue);
+  const { paths, selected } = observations(report, programs, findings);
   const incomplete = !!book.skipped || issues.length > 0 || !graph.has(first);
   const reached = reachable(graph, first);
   for (const chapter of graph.values()) {
     for (const point of chapter) {
       const { address, options, next } = point;
       const route = paths.get(key(address));
-      const replay = route ? { route } : {};
+
       for (const { id, outcome } of options) {
         const source = { ...address, optionId: id };
+        const witness = selected.get(address.occurrenceId + '/' + id) ?? route;
+        const replay = witness ? { route: witness } : {};
         if ('occurrenceId' in outcome && !book.directory.has(outcome.occurrenceId))
           findings.broken.push({ kind: 'missing', reason: 'missing', address: source, ...replay });
         if (reached.has(point) && next?.blank && outcome.kind === 'continue')
@@ -181,7 +190,16 @@ export class DraftAudit {
       progress();
     }
     const { read, seen } = book.programs(signal);
-    const report = await sampleTrials(async (id) => (this.graph.has(id) ? read(id) : null), this.first, []);
+    const report = await sampleTrials(
+      async (id) => {
+        if (!this.graph.has(id)) return null;
+        const program = await read(id);
+        if (!program) throw new DraftIssue('unavailable');
+        return program;
+      },
+      this.first,
+      [],
+    );
     signal.throwIfAborted();
     this.result = summarize(this, report, seen);
     progress();
