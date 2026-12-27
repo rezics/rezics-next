@@ -47,6 +47,7 @@ export function realmDiscussionRow({
   const compact = context === undefined;
   const shareAllowed = origin.publicRealm && publicBoard && thread.engagement?.actions.share === 'available';
   const canonicalHref = shareAllowed ? threadLocation(locale, thread) : undefined;
+  const waitingForReader = origin.signedIn && !origin.reader;
   const card = { threadId: thread.id, title, href, origin, reader: origin.reader };
   const guardLink = (event: MouseEvent<HTMLLIElement>) => {
     if (event.target instanceof Element && event.target.closest('a') && !origin.isCurrent()) event.preventDefault();
@@ -80,6 +81,7 @@ export function realmDiscussionRow({
         origin={origin}
         layout="engagement"
         allowGuestOverflow
+        overflowPending={waitingForReader}
         overflow={
           <>
             {pinControl}
@@ -95,7 +97,7 @@ export function realmDiscussionRow({
         reply={{ href: threadCommentsHref(href), public: true }}
         replyCount={thread.comments.state === 'current' ? thread.comments : undefined}
       >
-        <ThreadCardSave {...card} />
+        {!waitingForReader && <ThreadCardSave {...card} />}
       </FeedActionBar>
     ),
   } satisfies FeedItemPresentation & { 'data-thread-id': string };
