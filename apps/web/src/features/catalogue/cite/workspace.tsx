@@ -222,7 +222,7 @@ export function CiteWorkspace({
       <div
         className={`grid min-w-0 items-start gap-8 ${populated ? 'lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-10' : ''}`}
       >
-        <div ref={main} tabIndex={-1} className="min-w-0 scroll-mt-24 space-y-4 outline-none">
+        <div ref={main} tabIndex={-1} className="min-w-0 scroll-mt-36 space-y-4 outline-none lg:scroll-mt-24">
           {notice && (
             <p role="status" className="text-sm font-medium">
               {notice}
