@@ -87,10 +87,8 @@ export function BookReadActionProvider({
   let action: ReadAction | null = null;
   if (resolved) {
     if (resolved.chapter) {
-      action = {
-        kind: resolved.resume ? 'resume' : 'read',
-        href: readingHref(resolved.chapter, subjectId, locale as Locale, workReturn),
-      };
+      const href = readingHref(resolved.chapter, subjectId, locale as Locale, workReturn);
+      action = resolved.resume ? { kind: 'resume', href, saved: resolved.saved } : { kind: 'read', href };
     } else {
       action = {
         href: contents,
