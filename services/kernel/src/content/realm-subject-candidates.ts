@@ -14,6 +14,7 @@ export type RealmSubjectCandidate = Readonly<{
   identityEpoch: string | null;
   thread: string;
   createdAt: string;
+  publishedAt: string | null;
   opening: string;
   revision: string;
   board: string;
@@ -80,6 +81,7 @@ export async function realmSubjectHome<T>(
 const columns = `realm_id AS realm, original_id AS original, terminal_id AS terminal,
  identity_epoch::text AS "identityEpoch", thread_id AS thread, opening_id AS opening,
  to_char(thread_created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
+ to_char(thread_published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "publishedAt",
  revision_id AS revision, board_id AS board, kind, active`;
 const versionEqual = (a: CandidateVersion, b: CandidateVersion) => a.epoch === b.epoch && a.position === b.position;
 
@@ -201,6 +203,9 @@ export function createRealmSubjectCandidates(pool: Pool) {
         ).rows[0];
         if (mode === 'baseline' && old) return false;
         if (old && old.createdAt !== candidate.createdAt) throw new TypeError('Thread creation time changed');
+        // A census may have seen a draft. Only its first publication can fill the empty key.
+        if (old && old.publishedAt !== null && old.publishedAt !== candidate.publishedAt)
+          throw new TypeError('Thread first publication time changed');
         if (
           old?.live &&
           versionEqual(old, version) &&
@@ -209,11 +214,11 @@ export function createRealmSubjectCandidates(pool: Pool) {
           return false;
         await client.query(
           `INSERT INTO content.realm_subject_candidate
-          (route,realm_id,original_id,thread_id,opening_id,revision_id,board_id,kind,terminal_id,identity_epoch,active,live,source_epoch,source_position,discussion_type,thread_created_at)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+          (route,realm_id,original_id,thread_id,opening_id,revision_id,board_id,kind,terminal_id,identity_epoch,active,live,source_epoch,source_position,discussion_type,thread_created_at,thread_published_at)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
           ON CONFLICT(route,realm_id,original_id,thread_id) DO UPDATE SET
           opening_id=$5,revision_id=$6,board_id=$7,kind=$8,terminal_id=$9,identity_epoch=$10,
-          active=$11,live=$12,source_epoch=$13,source_position=$14,discussion_type=$15`,
+          active=$11,live=$12,source_epoch=$13,source_position=$14,discussion_type=$15,thread_published_at=$17`,
           [
             ...key,
             candidate.opening,
@@ -228,6 +233,7 @@ export function createRealmSubjectCandidates(pool: Pool) {
             version.position,
             candidate.discussionType ?? null,
             candidate.createdAt,
+            candidate.publishedAt,
           ],
         );
         await bump(

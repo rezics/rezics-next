@@ -30,9 +30,9 @@ test('a rare linked original or managed group reaches the oldest bug in one boun
         ...(id === child ? { parentId: model } : {}),
       })),
     };
-    // Tie consecutive creation times and put all 1,201 within a millisecond.
+    // Tie consecutive publication times and put all 1,201 within a millisecond.
     await db.admin.query(
-      `INSERT INTO content.publication_policy_choice (route,board_id,choice_id,thread_id,created_at)
+      `INSERT INTO content.publication_policy_choice (route,board_id,choice_id,thread_id,published_at)
        SELECT $1,$2,$3,id,timestamptz '2026-12-01 00:00:00Z' + ((ordinal - 1) / 2) * interval '1 microsecond'
        FROM unnest($4::uuid[]) WITH ORDINALITY AS input(id,ordinal)`,
       [route, board, bugs, ids],
@@ -40,17 +40,17 @@ test('a rare linked original or managed group reaches the oldest bug in one boun
     const link = (assigned: string[]) =>
       db.admin.query(
         `INSERT INTO content.realm_subject_candidate
-         (route,realm_id,board_id,original_id,terminal_id,identity_epoch,thread_id,thread_created_at,
+         (route,realm_id,board_id,original_id,terminal_id,identity_epoch,thread_id,thread_created_at,thread_published_at,
           opening_id,revision_id,kind,active,live,source_epoch,source_position)
-       SELECT route,$4,board_id,$5,$5,1,thread_id,created_at,gen_random_uuid(),gen_random_uuid(),'discussion',true,true,1,1
+       SELECT route,$4,board_id,$5,$5,1,thread_id,published_at - interval '1 day',published_at,gen_random_uuid(),gen_random_uuid(),'discussion',true,true,1,1
        FROM content.publication_policy_choice WHERE route=$1 AND board_id=$2
-         AND thread_id=ANY($3::uuid[]) AND choice_id=$6 ORDER BY created_at, thread_id`,
+         AND thread_id=ANY($3::uuid[]) AND choice_id=$6 ORDER BY published_at, thread_id`,
         [route, board, assigned, realm, subject, bugs],
       );
     const mark = (choice: string, assigned: string[]) =>
       db.admin.query(
-        `INSERT INTO content.publication_policy_choice (route,board_id,choice_id,thread_id,created_at)
-       SELECT route,board_id,$4,thread_id,created_at FROM content.publication_policy_choice
+        `INSERT INTO content.publication_policy_choice (route,board_id,choice_id,thread_id,published_at)
+       SELECT route,board_id,$4,thread_id,published_at FROM content.publication_policy_choice
        WHERE route=$1 AND board_id=$2 AND choice_id=$3 AND thread_id=ANY($5::uuid[])`,
         [route, board, bugs, choice, assigned],
       );
@@ -86,7 +86,7 @@ test('a rare linked original or managed group reaches the oldest bug in one boun
         through_time: through?.cursor_time ?? 'infinity',
         through_id: through?.thread_id ?? ids[0]!,
         thread_id: after?.thread_id ?? ids[0]!,
-        created_at: after?.cursor_time ?? (ascending ? '-infinity' : 'infinity'),
+        published_at: after?.cursor_time ?? (ascending ? '-infinity' : 'infinity'),
         limit: 13,
       });
     };
@@ -120,7 +120,7 @@ test('a rare linked original or managed group reaches the oldest bug in one boun
     const sparse = [...Array.from({ length: 12 }, (_, i) => ids[i * 100]!), ids[1101]!, ids[1200]!];
     await link(sparse.slice(1));
     // Advancing the Realm fence and appending even to the same original beyond
-    // the sealed ceiling leave the selected creation prefix unchanged.
+    // the sealed ceiling leave the selected publication prefix unchanged.
     await db.admin.query(
       'UPDATE content.realm_subject_generation SET revision=revision+1 WHERE route=$1 AND realm_id=$2',
       [route, realm],

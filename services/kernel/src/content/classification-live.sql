@@ -1,6 +1,6 @@
 -- Retain only locators. Opening, exact approval and audience eligibility are reader decisions.
 SELECT classification_revision, classification_choices,
-       to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
+       to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at
 FROM content.thread
 WHERE route = :route::integer AND thread_id = :thread_id::uuid
   AND kind = 'discussion' AND board_id = :board_id::uuid AND publication_place_id = :realm_id::uuid

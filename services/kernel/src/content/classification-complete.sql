@@ -6,16 +6,16 @@ WITH closed AS (
   RETURNING route, board_id, thread_id, dirty
 )
 INSERT INTO content.classification_generation AS prior
-  (route, board_id, high_created_at, high_thread_id, continuation)
-SELECT route, board_id, :created_at::timestamptz, thread_id,
+  (route, board_id, high_published_at, high_thread_id, continuation)
+SELECT route, board_id, :published_at::timestamptz, thread_id,
        CASE WHEN :fresh::boolean THEN '00000000-0000-0000-0000-000000000000'::uuid ELSE gen_random_uuid() END
 FROM closed WHERE dirty
 ON CONFLICT (route, board_id) DO UPDATE SET
   generation = EXCLUDED.generation,
   continuation = CASE WHEN :fresh::boolean AND
-    (EXCLUDED.high_created_at, EXCLUDED.high_thread_id) > (prior.high_created_at, prior.high_thread_id)
+    (EXCLUDED.high_published_at, EXCLUDED.high_thread_id) > (prior.high_published_at, prior.high_thread_id)
     THEN prior.continuation ELSE gen_random_uuid() END,
-  high_created_at = greatest(prior.high_created_at, EXCLUDED.high_created_at),
+  high_published_at = greatest(prior.high_published_at, EXCLUDED.high_published_at),
   high_thread_id = CASE WHEN
-    (EXCLUDED.high_created_at, EXCLUDED.high_thread_id) > (prior.high_created_at, prior.high_thread_id)
+    (EXCLUDED.high_published_at, EXCLUDED.high_thread_id) > (prior.high_published_at, prior.high_thread_id)
     THEN EXCLUDED.high_thread_id ELSE prior.high_thread_id END;
