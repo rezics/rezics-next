@@ -190,6 +190,10 @@ outer and selected-leaf refusals, never to that admission error.
 
 ## Return focus to the right occurrence
 
+When keyboard removal moves focus from a filter to Results, keep the start of Results clear of
+the header and phone navigation as rows and labels load. Stop adjusting the view when the
+reader interacts, focus leaves Results or navigation resumes.
+
 [Activated navigation](search-window/focus.ts) can hand focus once to the surviving navigation
 or recovery action, otherwise to the named results region. Leave room for controls when focusing
 results. [Keyboard Retry](search-retry-focus.ts) follows the committed request, locale, browser
@@ -205,6 +209,11 @@ title and visible when personal rows appear. For linked facts combine the result
 destination. For a Collection member combine the Collection, occurrence and Subject. A missing
 or ambiguous match falls back to Results. A different interaction, reader, request or visit
 cancels restoration.
+
+When the opened Series leads to an ordered Work, retain the Search position across that one
+membership link. **Back to the series** uses the original Series entry only for the matching Work
+visit. Back from that Series restores the ranked title in the filtered results. A direct Work link
+still carries its own volume address.
 
 ## Release child windows
 

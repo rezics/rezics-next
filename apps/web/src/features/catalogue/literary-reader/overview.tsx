@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject, type MouseEvent } from 're
 import { useRouter } from '@tanstack/react-router';
 import type { Item, OverviewValue } from '../../pages/overview';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
+import { captureSeriesVolume } from '../../../search/search-window/result-return';
 import { cn } from '@rezics/ui/utils';
 import { useLiteraryVisitLocation } from '../literary-visit/location';
 import { literaryFocusId } from '../literary-visit/navigation';
@@ -21,7 +22,8 @@ export function useRelatedBookOpen(
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
     const key = link?.closest('[role="listitem"],li,[data-slot="book-related-works"] h2')?.id;
     if (!router || !link || !key) return;
-    rememberHistoryReturnFocus(router, scope, event, reader ?? undefined, { link, key });
+    const remembered = rememberHistoryReturnFocus(router, scope, event, reader ?? undefined, { link, key });
+    if (remembered && scope === 'series-overview') captureSeriesVolume(router, link);
   };
 }
 

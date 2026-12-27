@@ -1,7 +1,15 @@
-import { searchPageAction } from './search-results-story';
+import { searchPageAction, searchStoryField, searchStoryResults } from './search-results-story';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { AppShell } from '../../../shell/shell';
+import {
+  collectionReviewCard,
+  selectBookListReview,
+  type CollectionSearchOutcome,
+} from '../../../kernel/fake/a-collection-review';
+import { prepareSearchHistory, searchHistoryAccount } from '../../../kernel/fake/search-history';
+import { bookReviewMembers, reviewBooks, reviewCreators } from '../../../kernel/fixtures/collection-showcase';
+import { sessionQuery } from '../../../session/query';
 import { discoveryExample } from '../../../kernel/fake/search-discovery';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -9,7 +17,7 @@ import { SearchPage } from '../../../search/search';
 import { searchUnavailablePage } from '../../../search/search-recovery';
 import { discoverySearchHref, searchLoaderDeps } from '../../../search/search-params';
 import type { RealmRatingReadiness } from '../../../search/rating-population';
-import { PageStory, pageReady, PatternStory } from '../../page';
+import { PageStory, pageReady, PatternStory, type PageStoryContext } from '../../page';
 
 const realmId = '5a522c45-d94f-4d36-8b2a-3af80d988cff';
 const collectionId = '438cb7b1-e7a2-4a40-831e-a90b1b143264';
@@ -35,7 +43,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Page wiring stories use the existing recorded public Search response. The scoped rows and typed Realm rating outcomes are constructed examples, not native authorization or complete-order evidence. The selected Realm order remains unavailable in the running route until its Content adapter is installed.',
+          'The Collection examples use constructed responses on the Web route. Search for Nao Mizuno in “Stories for a slower afternoon”, retry and return from the second book. Production Discovery lacks Collection membership and does not accept this Global rating order. The Realm order example stays unavailable.',
       },
     },
   },
@@ -43,19 +51,166 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+// Only these two Works by Nao Mizuno are in the collection. The illustrated edition is outside it.
+const collection = collectionReviewCard('books', bookReviewMembers());
+const query = reviewCreators[0].label;
+const membership = JSON.stringify({ collection: { id: collection.id } });
+const address = '/search?' + new URLSearchParams({ q: query, sort: 'rating', filter: membership });
+const atlas = reviewBooks[0]!;
+const islands = reviewBooks[4]!;
+const prepareHistory = prepareSearchHistory({ collection });
+
+function selectCollection(outcome: CollectionSearchOutcome) {
+  selectBookListReview({ collection: 'books', accountId: searchHistoryAccount, query, outcome });
+}
+
+function collectionFixture(outcome: CollectionSearchOutcome) {
+  return () => {
+    const release = prepareHistory();
+    selectCollection(outcome);
+    return () => {
+      selectBookListReview(undefined, false);
+      release();
+    };
+  };
+}
+
+const complete = collectionFixture('ready');
+const interrupted = collectionFixture('interrupted');
+const denied = collectionFixture('denied');
+let visit: PageStoryContext | undefined;
+function enter(context: PageStoryContext) {
+  visit = context;
+  return () => {
+    if (visit === context) visit = undefined;
+  };
+}
+
+function collectionPage(prepareFixture: typeof complete) {
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={searchHistoryAccount}
+      credentialMode="session"
+      path={address}
+      prepareFixture={prepareFixture}
+      onReady={enter}
+    />
+  );
+}
+
+async function collectionRows(canvasElement: HTMLElement) {
+  const page = within(await searchStoryResults(canvasElement));
+  const results = await page.findByRole('region', { name: m.search_results() });
+  return waitFor(() => {
+    const links = [...results.querySelectorAll<HTMLAnchorElement>('a[data-slot="list-row-link"]')];
+    expect(links).toHaveLength(2);
+    for (const [index, work] of [atlas, islands].entries()) {
+      const link = links[index]!;
+      expect(link.href).toContain('/subjects/' + work.id + '/');
+      expect(link).toBeVisible();
+      const row = link.closest('[data-slot="list-row"]');
+      expect(row).toHaveTextContent(query);
+      expect(row).toHaveTextContent(m.search_population_global());
+    }
+    expect(page.queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
+    return links[1]!;
+  });
+}
+
 export const CollectionMembershipWithGlobalRating: Story = {
-  name: 'Signed-in Collection results and native Global rating',
-  render: () => (
-    <PageStory visitor="Signed In" path={`/search?q=Mira&sort=rating&filter=${encodeURIComponent(collectionFilter)}`} />
-  ),
+  name: 'Constructed Collection results with Global ratings',
+  render: () => collectionPage(complete),
   play: async ({ canvasElement }) => {
+    await collectionRows(canvasElement);
+  },
+};
+
+async function interruptedSearch(canvasElement: HTMLElement) {
+  const page = within(await searchStoryResults(canvasElement));
+  await expect(await page.findByText(m.search_reader_results_unavailable())).toBeVisible();
+  const retry = page.getByRole('button', { name: m.search_facet_retry() });
+  await expect(retry).toBeEnabled();
+  await expect(canvasElement.querySelector('[data-search-results] a[data-slot="list-row-link"]')).toBeNull();
+  // Reader admission may replace an in-flight request. End the outage only after the member sees it.
+  selectCollection('ready');
+  return retry;
+}
+
+export const CollectionSearchInterrupted: Story = {
+  name: 'Retry a constructed Collection search',
+  render: () => collectionPage(interrupted),
+  play: async ({ canvasElement }) => {
+    await interruptedSearch(canvasElement);
+  },
+};
+
+export const CollectionRetryAndReturn: Story = {
+  tags: ['!dev', '!autodocs', 'interaction'],
+  render: () => collectionPage(interrupted),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
     await pageReady({ canvasElement });
-    await expect(await within(canvasElement).findByRole('heading', { name: 'Mira Reading Room' })).toBeVisible();
-    const more = within(canvasElement).queryByRole('link', searchPageAction(m.search_window_next()));
-    if (more)
-      await expect(new URL(more.getAttribute('href')!, 'https://example.test').searchParams.get('filter')).toBe(
-        collectionFilter,
+    const { router, queryClient } = visit!;
+    const origin = router.state.location.publicHref;
+    const retained = () => {
+      expect(queryClient.getQueryData(sessionQuery.queryKey)).toMatchObject({
+        state: 'signed-in',
+        subject: searchHistoryAccount,
+      });
+      const current = router.state.location.publicHref;
+      expect(current).toBe(origin);
+      const params = new URL(current, location.origin).searchParams;
+      expect(params.get('filter')).toBe(membership);
+      expect(params.get('q')).toBe(query);
+      expect(params.get('sort')).toBe('rating');
+      expect(params.has('ratingPopulation')).toBe(false);
+      expect(searchStoryField(canvasElement)).toHaveValue(query);
+      expect(canvasElement.querySelector('[data-header-search]')).toHaveTextContent(collection.title);
+      expect(canvasElement.querySelector('[data-search-order] summary')).toHaveTextContent(m.search_sort_rating());
+    };
+
+    await step('Retry the same collection and Global order', async () => {
+      const retry = await interruptedSearch(canvasElement);
+      await waitFor(retained);
+      await userEvent.click(retry);
+      await collectionRows(canvasElement);
+      await waitFor(retained);
+      const order = canvasElement.querySelector<HTMLElement>('[data-search-order] summary')!;
+      await userEvent.click(order);
+      await expect(await canvas.findByRole('combobox', { name: m.search_population_label() })).toHaveTextContent(
+        m.search_population_global(),
       );
+      await userEvent.click(order);
+    });
+
+    await step('Open Islands Written in Blue and return to its ranked row', async () => {
+      const hit = await collectionRows(canvasElement);
+      const href = hit.getAttribute('href');
+      hit.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => {
+        expect(router.state.location.publicHref).toBe(href);
+        expect(canvas.getByRole('heading', { level: 1, name: islands.labels.en })).toBeVisible();
+        expect(canvasElement).toHaveTextContent(query);
+      });
+      router.history.back();
+      const restored = await collectionRows(canvasElement);
+      await waitFor(() => {
+        retained();
+        expect(restored).toHaveAttribute('href', href);
+        expect(restored).toHaveFocus();
+      });
+    });
+  },
+};
+
+export const CollectionAccessDenied: Story = {
+  name: 'Constructed Collection refusal',
+  render: () => collectionPage(denied),
+  play: async ({ canvas, canvasElement }) => {
+    await expect(await canvas.findByText(m.discovery_denied())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.search_facet_retry() })).toBeNull();
+    await expect(canvasElement.querySelector('[data-search-results] a[data-slot="list-row-link"]')).toBeNull();
   },
 };
 
