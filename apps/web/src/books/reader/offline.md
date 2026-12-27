@@ -54,6 +54,31 @@ once on entry. Inside a chapter, opening Downloaded chapters requests the list. 
 chapter and publication and **More actions** reveals removal for that row. A failed removal leaves the
 link available. The exact address remains the sole selection and removal key.
 
+## Share one download reference
+
+Use [`exportDownloadedChapterInfo`](download-selection.ts) when the reader wants to pass a
+selected reference to another tool. Bind [Desktop](../../../../desktop/README.md#share-one-download-reference)
+or [Android](../../../../mobile/README.md#preview-and-export-one-download) to the current visit.
+The same function accepts a trusted host's port without a window or router.
+
+```ts
+import { exportDownloadedChapterInfo } from './download-selection';
+
+const result = await exportDownloadedChapterInfo(bridge, selectedHref, approveReference, signal);
+if (result.state === 'exported') await shareApprovedReference(result.chapter);
+```
+
+The host supplies the exact canonical address. Its `approveReference(chapter, signal)` sees only
+`href`, `publicationTitle` and `chapterTitle`. Require permission for the intended recipient.
+Only a true return from that callback requests delivery. Keep the preview ID out of agent input.
+The adapter calls `previewExactChapter`, then `exportExactChapterInfo` on approval. It requests
+`cancelExactChapterPreview` on refusal or interruption. A preview lasts at most one minute.
+
+On `changed` or `expired`, select and review the current copy again. On `unavailable`, check the
+admitted reader and the download. On `cancelled`, stop. No failure includes a copy. To read
+the chapter, reopen the exact address with normal Website or offline admission. Retention
+does not grant access to another device's library or authorize sending the body to a model.
+
 ## Check the installed host
 
 Use the [offer cases](../../../tests/hosted-book-offline-offer.test.ts),

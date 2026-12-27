@@ -7,7 +7,8 @@ import { isBookChapterCheckpoint } from './protocol';
 export type OfflineBookOwner = { origin: string; account: string };
 
 type ChapterEntry = { href: string; publicationTitle: string; chapterTitle: string };
-type StoredChapter = { entry: ChapterEntry; manifest: unknown; modified: number };
+type ChapterRecord = { entry: ChapterEntry; manifest: unknown; checksum: string };
+type StoredChapter = ChapterRecord & { modified: number; instance: string };
 type Scope = { directory: string; owner: OfflineBookOwner };
 
 const maximumChapters = 8;
@@ -26,12 +27,25 @@ export class OfflineBookStore {
   }
 
   async read(owner: OfflineBookOwner, href: string): Promise<unknown | null> {
+    return (await this.find(this.scope(owner), href))?.manifest ?? null;
+  }
+
+  /** Keep the last authority check and the selected record in the same queue as replacement and removal. */
+  async inspect(owner: OfflineBookOwner, href: string, current: () => Promise<boolean>) {
     const scope = this.scope(owner);
+    return inOrder(scope, async () => {
+      const copy = await this.find(scope, href);
+      if (!(await current())) return;
+      return copy ? { chapter: copy.entry, instance: copy.instance } : null;
+    });
+  }
+
+  private async find(scope: Scope, href: string) {
     requireExactHref(href);
     if (!(await this.available(scope))) return null;
     for (const path of slots(scope)) {
       const chapter = await readSlot(scope, path);
-      if (chapter?.entry.href === href) return chapter.manifest;
+      if (chapter?.entry.href === href) return chapter;
     }
     return null;
   }
@@ -62,7 +76,7 @@ export class OfflineBookStore {
     if (Buffer.byteLength(record) > maximumFileBytes || !decodeRecord(scope, record))
       throw new TypeError('Invalid offline chapter.');
 
-    await mutate(scope, async () => {
+    await inOrder(scope, async () => {
       await mkdir(this.root, { recursive: true, mode: 0o700 });
       if (!(await fileInfo(this.root))?.isDirectory()) throw new Error('The offline chapter store is unavailable.');
       await mkdir(scope.directory, { recursive: true, mode: 0o700 });
@@ -88,7 +102,7 @@ export class OfflineBookStore {
   async remove(owner: OfflineBookOwner, href: string, beforeCommit?: () => Promise<void>): Promise<void> {
     const scope = this.scope(owner);
     requireExactHref(href);
-    await mutate(scope, async () => {
+    await inOrder(scope, async () => {
       if (!(await this.available(scope))) return;
       for (const path of slots(scope)) {
         if ((await readSlot(scope, path))?.entry.href === href) {
@@ -127,9 +141,12 @@ function slots({ directory }: Scope): string[] {
   return Array.from({ length: maximumChapters }, (_, slot) => join(directory, `chapter-${slot}.json`));
 }
 
-function mutate({ directory }: Scope, operation: () => Promise<void>): Promise<void> {
+function inOrder<T>({ directory }: Scope, operation: () => Promise<T>): Promise<T> {
   const result = (pendingWrites.get(directory) ?? Promise.resolve()).then(operation);
-  const settled = result.catch(() => {});
+  const settled = result.then(
+    () => {},
+    () => {},
+  );
   pendingWrites.set(directory, settled);
   return result.finally(() => {
     if (pendingWrites.get(directory) === settled) pendingWrites.delete(directory);
@@ -182,7 +199,10 @@ async function readRegularSlot(scope: Scope, path: string): Promise<StoredChapte
     try {
       const content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, length));
       const chapter = decodeRecord(scope, content);
-      return chapter && { ...chapter, modified: info.mtimeMs };
+      if (!chapter) return null;
+      // Atomic replacement can install the same bytes. Keep native file identity private.
+      const instance = JSON.stringify([info.dev, info.ino, info.birthtimeMs, info.ctimeMs, chapter.checksum]);
+      return { ...chapter, modified: info.mtimeMs, instance };
     } catch {
       return null;
     }
@@ -214,14 +234,15 @@ async function replaceFile(
   }
 }
 
-function decodeRecord(scope: Scope, text: string): Omit<StoredChapter, 'modified'> | null {
+function decodeRecord(scope: Scope, text: string): ChapterRecord | null {
   const envelope: unknown = JSON.parse(text);
   if (!exactObject(envelope, ['version', 'checksum', 'payload']) || envelope.version !== 1) return null;
-  const { checksum, payload } = envelope;
+  const { payload } = envelope;
+  const checksum = sha256(JSON.stringify(payload));
   if (
     !exactObject(payload, ['owner', 'href', 'manifest']) ||
     JSON.stringify(envelope) !== text ||
-    checksum !== sha256(JSON.stringify(payload))
+    checksum !== envelope.checksum
   )
     return null;
   const { owner, href, manifest } = payload;
@@ -234,7 +255,7 @@ function decodeRecord(scope: Scope, text: string): Omit<StoredChapter, 'modified
   )
     return null;
   const entry = chapterEntry(href, manifest);
-  return entry && { entry, manifest };
+  return entry && { entry, manifest, checksum };
 }
 
 function chapterEntry(href: string, manifest: unknown): ChapterEntry | null {

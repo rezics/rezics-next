@@ -1,9 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import {
+  offlineBookCancelPreviewChannel,
   offlineBookDownloadChannel,
+  offlineBookExportInfoChannel,
   offlineBookFrame,
   offlineBookListChannel,
   offlineBookOriginArgument,
+  offlineBookPreviewChannel,
   offlineBookReadChannel,
   offlineBookRemoveChannel,
   offlineBookRetryChannel,
@@ -35,6 +38,11 @@ if (process.isMainFrame) {
   if (packaged || hosted) {
     contextBridge.exposeInMainWorld('RezicsDesktopOfflineBook', {
       readExactChapter: ({ href }: { href: string }) => ipcRenderer.invoke(offlineBookReadChannel, { href }),
+      previewExactChapter: ({ href }: { href: string }) => ipcRenderer.invoke(offlineBookPreviewChannel, { href }),
+      exportExactChapterInfo: ({ previewId }: { previewId: string }) =>
+        ipcRenderer.invoke(offlineBookExportInfoChannel, previewId),
+      cancelExactChapterPreview: ({ previewId }: { previewId: string }) =>
+        ipcRenderer.invoke(offlineBookCancelPreviewChannel, previewId),
       listExactChapters: () => ipcRenderer.invoke(offlineBookListChannel),
       removeExactChapter: ({ href }: { href: string }) => ipcRenderer.invoke(offlineBookRemoveChannel, { href }),
       onScopeChanged: (listener: () => void) => {

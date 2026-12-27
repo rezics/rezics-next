@@ -148,6 +148,21 @@ view. Online chapter refusals stay with the Website. The library omits invalid r
 The packaged reader runs in a separate sandboxed session and uses the shared Web reader, document
 renderer and download format.
 
+### Share one download reference
+
+Use [`exportDownloadedChapterInfo`](../web/src/books/reader/offline.md#share-one-download-reference)
+with `RezicsDesktopOfflineBook` on the current exact chapter. The trusted host reviews the
+publication title, chapter title and canonical address. Only these three values can leave the reader.
+The one-minute preview ends on use, cancellation, replacement by another preview, navigation,
+reader close or a change of Website session. A fresh viewer observation and a second read
+inside the store's write queue precede delivery. A removed or replaced record needs a new review.
+
+A trusted TypeScript host with an admitted Website session can also call
+[`selectOfflineChapter`](src/offline-book-selection.ts) without Electron. Pass the host's existing
+`store`, `authority`, verified `scope`, selected `href` and an `active` predicate that becomes
+permanently false on withdrawal or departure. Use the returned port in place of the native
+bridge. Keep these host inputs private. Do not let a caller name a profile, account or directory.
+
 ## Preview the shell
 
 In Web Storybook, open **Site Shell → Desktop → Shared Link → Open and Recover**. The story mounts

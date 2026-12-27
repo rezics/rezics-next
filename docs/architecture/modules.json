@@ -2367,6 +2367,7 @@
         "apps/web/src/books/reader/chapter-number.ts",
         "apps/web/src/books/reader/checkpoint-api.ts",
         "apps/web/src/books/reader/current-placement.ts",
+        "apps/web/src/books/reader/download-selection.ts",
         "apps/web/src/books/reader/languages.ts",
         "apps/web/src/books/reader/native-api.ts",
         "apps/web/src/books/reader/native-mapper.ts",
