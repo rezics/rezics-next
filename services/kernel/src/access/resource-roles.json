@@ -7,6 +7,7 @@
       "realm:restore",
       "realm:ban",
       "realm:publish",
+      "thread:classify",
       "access:grant",
       "moderation:takedown"
     ],

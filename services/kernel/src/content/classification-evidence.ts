@@ -108,17 +108,25 @@ export async function prepareClassificationRead(
 export async function prepareClassificationRealm(
   deps: ContentCommandDependencies,
   realm: Resource,
-  context: ReadContext,
+  context: ReadContext & { checkDelegation?: boolean },
   attempt?: CommandAttempt,
 ) {
   const verify = await prepareClassificationRead(deps, realm, context, 'private', attempt);
   const scope = { pool: deps.pool, deadline: context.deadline };
   const request = attempt ? commandAccessContext(scope, attempt) : scope;
   const manage = await accessCheck(deps.access, context.actor, 'realm:manage', realm, request);
+  // The client scope alone cannot authorize filing someone else's discussion.
+  // Only the private Thread editor and a delegated write need this exact Realm grant.
+  const filing =
+    context.checkDelegation && context.actor.kind === 'account' && context.actor.scopes.includes(CLASSIFY_THREAD_ACTION)
+      ? await accessCheck(deps.access, context.actor, CLASSIFY_THREAD_ACTION, realm, request)
+      : undefined;
   return async (client: AccessClient) => {
     const row = await verify(client);
-    const canManage = row.ownership_state === 'owned' && (await manage(client, attempt?.time));
-    return { canManage, visibility: row.visibility };
+    const owned = row.ownership_state === 'owned';
+    const canManage = owned && (await manage(client, attempt?.time));
+    const canFileForOthers = owned && !!(await filing?.(client, attempt?.time));
+    return { canManage, canFileForOthers, visibility: row.visibility };
   };
 }
 

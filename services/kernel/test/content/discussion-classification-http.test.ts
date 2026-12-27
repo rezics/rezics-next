@@ -135,7 +135,7 @@ test('Realm filing is atomic at publication, remains independent of references a
     const request = {
       revision: 1,
       policyRevision: 1,
-      asManager: true,
+      filingAs: 'manager',
       openingRevisionId: before.openingRevisionId,
       choices: [specific, assigned, approved],
     };
@@ -146,9 +146,9 @@ test('Realm filing is atomic at publication, remains independent of references a
     expect((await w.call('PUT', configure, { ...definition, policyRevision: 1 }, credentials)).response.status).toBe(
       403,
     );
-    for (const asManager of [false, true]) {
+    for (const filingAs of ['author', 'delegate', 'manager']) {
       expect(
-        (await w.call('PUT', decision, { ...request, asManager, revision: 2, choices: [specific] }, credentials))
+        (await w.call('PUT', decision, { ...request, filingAs, revision: 2, choices: [specific] }, credentials))
           .response.status,
       ).toBe(403);
     }
@@ -300,7 +300,7 @@ test('only current local management can change protected choices, replay receipt
       policyRevision: 1,
       revision: 1,
       openingRevisionId,
-      asManager: true,
+      filingAs: 'manager',
       choices: [notes, ...protectedIds],
     };
     const assignKey = { ...writer, key: key() };
@@ -311,10 +311,10 @@ test('only current local management can change protected choices, replay receipt
     expect((await policy(realmId, author.bearer)).canManage).toBe(false);
     await w.checked('PUT', configure, definition, 403, configureKey);
     await w.checked('PUT', decision, assign, 403, assignKey);
-    expect((await w.checked('PUT', decision, { ...assign, asManager: false }, 422, assignKey)).code).toBe(
+    expect((await w.checked('PUT', decision, { ...assign, filingAs: 'author' }, 422, assignKey)).code).toBe(
       'idempotency_conflict',
     );
-    const move = { ...assign, revision: 2, asManager: false, choices: [questions, ...protectedIds] };
+    const move = { ...assign, revision: 2, filingAs: 'author', choices: [questions, ...protectedIds] };
     const reduce = { policyRevision: 1, fields: [section, { ...reviews, maximum: 1 }] };
     for (const { bearer } of [moderator, elsewhere]) {
       expect((await policy(realmId, bearer)).canManage).toBe(false);
@@ -351,7 +351,7 @@ test('only current local management can change protected choices, replay receipt
       openingRevisionId: edited.openingRevisionId,
       choices: [questions, keep],
     };
-    await w.checked('PUT', decision, { ...repair, asManager: false }, 403, writer);
+    await w.checked('PUT', decision, { ...repair, filingAs: 'author' }, 403, writer);
     await w.checked('PUT', decision, { ...repair, choices: [questions, ...protectedIds.slice(1)] }, 400);
     const repairKey = { key: key() };
     expect(await w.checked('PUT', decision, repair, 200, repairKey)).toEqual({ revision: 4 });
@@ -367,6 +367,31 @@ test('only current local management can change protected choices, replay receipt
     await w.checked('PUT', decision, { ...repair, revision: 4 }, 409);
     expect(await w.checked('PUT', decision, repair, 200, repairKey)).toEqual({ revision: 4 });
     expect(await read()).toMatchObject({ revision: 4, choices: [questions] });
+
+    // An unrelated manager has the client scope and the product grant. Only a local
+    // filing grant lets them change this opening, with the same restrictions as its author.
+    const operator = { bearer: elsewhere.bearer };
+    const advice = async () =>
+      (await w.checked('GET', directory + '?threadId=' + thread.id, undefined, 200, operator)).thread.filingAs;
+    const ordinary = { ...repair, policyRevision: 4, revision: 4, choices: [notes], filingAs: 'delegate' };
+    expect(await advice()).toBeNull();
+    await w.checked('PUT', decision, ordinary, 403, operator);
+    const filing = { ...management(realmId, elsewhere.accountId), actions: ['thread:classify'] };
+    await w.checked('POST', '/v1/grants', filing);
+    expect(await advice()).toBe('delegate');
+    expect((await policy(realmId, elsewhere.bearer)).canManage).toBe(false);
+    await w.checked('PUT', configure, { ...reduce, policyRevision: 4 }, 403, operator);
+    await w.checked('PUT', decision, { ...ordinary, filingAs: 'manager' }, 403, operator);
+    await w.checked('PUT', decision, { ...ordinary, filingAs: 'author' }, 403, operator);
+    await w.checked('PUT', decision, { ...ordinary, choices: [notes, restored.options[1]!.id] }, 403, operator);
+    const filed = { ...operator, key: key() };
+    expect(await w.checked('PUT', decision, ordinary, 200, filed)).toEqual({ revision: 5 });
+    await w.checked('POST', '/v1/grants:revoke', filing, 200);
+    expect(await advice()).toBeNull();
+    await w.checked('PUT', decision, ordinary, 403, filed);
+    expect(await read()).toMatchObject({ revision: 5, choices: [notes], filingAs: 'manager' });
+    const authorRead = await w.checked('GET', directory + '?threadId=' + thread.id, undefined, 200, writer);
+    expect(authorRead.thread.filingAs).toBe('author');
   } finally {
     await w.close();
   }

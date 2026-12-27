@@ -24,9 +24,12 @@ const moderator = 'community.realm.moderator';
 const actions = [
   'realm:read',
   'realm:manage',
+  'realm:restore',
   'realm:ban',
   'realm:publish',
-  'board:create',
+  'thread:classify',
+  'thread:create',
+  'report:create',
   'moderation:takedown',
   'realm:participate',
   'realm:join',
