@@ -40,7 +40,7 @@ export function TemplateReview({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <Button ref={start} variant="ghost" className={knowledgeControl} onClick={back}>
+        <Button ref={start} variant="ghost" className={knowledgeControl + ' scroll-mt-40'} onClick={back}>
           <ArrowLeft aria-hidden />
           {m.knowledge_memo_insert_back()}
         </Button>
