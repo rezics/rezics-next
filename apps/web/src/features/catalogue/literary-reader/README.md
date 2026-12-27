@@ -51,6 +51,8 @@ scopes both discovery and the reader’s checkpoint. The Work's own action and o
 own addresses. A saved release can remain readable after its outline changes. **Online contents** opens the
 chosen Edition's current publication choices. A print listing or failed lookup leaves the bibliographic
 link available without promising text. Opening a row never saves a position.
+**Check next edition** moves focus to the next visible Edition on this page and expands its own
+reading options. Each activation checks one printing. The last one ends the sequence.
 
 Check the [translator and ISBN](edition-identity.tsx) beside the action. Only a fresh Edition
 overview confirming this exact Work statement, reader, Context and release supplies those facts.
@@ -85,10 +87,20 @@ Normal Search admission and availability apply. Back restores the original Work 
 A Realm visit keeps its own scope and offers only the local controls below.
 
 The Editions page shows a cover and the exact edition title with disclosed languages, distribution formats,
-publication years and publishers. Generic inverse work edition lists also show platform when supplied. Search by
-title and combine the dimensions available on **this page**. Omit an option group that cannot narrow the list.
-Filtering retains the native order and exact membership, clears any comparison and never advances the cursor.
-Zero matches leaves the filters, reset, Previous and Next available. Changing the source page starts unfiltered.
+publication years and publishers. Generic inverse work edition lists also show platform when supplied.
+Search **this page** by title or the short edition name from its description, then combine the available
+dimensions. Filtering keeps the native order and exact membership, clears any comparison and leaves
+the cursor alone. Omit option groups that cannot narrow the list unless they hold a carried choice.
+
+**More** opens the next page unfiltered. **Apply filters to next page** advances one native cursor and
+tries the same criteria there. With zero matches, clear the filters or continue where available. A
+publisher or format absent from this page keeps its selected ID without repeating an earlier label.
+
+The [same-tab handoff](edition-filter-visit.ts) also lets **Change editions** restore the filter on an
+exact statement return. The new page must still match the Work, stream, cursor, reader, preferences,
+Context, locale and release. Drop the filter if it would hide the returned row. The router keeps one
+pending choice in memory. Reloading or sharing a link carries only the literary address. See
+[choosing among identical titles](../../../../../../docs/research/product-visits/editionfind.md).
 
 [Release cards](../work-release-cards.ts) verify every optional comparison against its ordered membership,
 Subject, Type, work and field evidence. The [filter](../edition-filters.tsx) only offers disclosed non-deprecated
