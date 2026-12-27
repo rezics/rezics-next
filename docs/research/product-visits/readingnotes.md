@@ -45,11 +45,12 @@ Another edition is never evidence that the original passage is still readable.
 In the [local example](../../../apps/web/src/kernel/fake/library-passage-directory.ts),
 two bookmarks on page two have the name *The key*. Inspect the second one, from
 *The last boat*, and compare it with *La clé*. A numbers the stair. B refers to the
-last one and drops a hint about the previous owner. Write “B loses the number and
+last one and omits the hint about the previous owner. Choose **Save both places**
+and write “B loses the number and
 a clue to who held it first.” A later reader needs the A and B order to make sense
 of that sentence. Swapping the display must leave that record with its original pair.
 
-Return to Account bookmarks on the first page. Search **Find a note** for “clue”.
+Return to Account bookmarks on the first page. Search **Find a pair or note** for “clue”.
 Selecting it restores both references without walking the publication directory.
 On a phone the chapters follow each other, on a larger screen they share a row.
 Each has its own source action. Open the translation and return to the pair.

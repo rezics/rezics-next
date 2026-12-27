@@ -266,7 +266,7 @@ export const ComparePassages: Story = {
     await userEvent.click(await button(m.library_passage_parallel_add()));
     const side = () => within(comparison().getByRole('article', { name: 'B' }));
     await expect(await side().findByText(markedParagraph)).toBeVisible();
-    await userEvent.click(side().getByRole('button', { name: m.library_passage_open() }));
+    await userEvent.click(side().getByRole('button', { name: m.library_pair_open() }));
     await waitFor(() => expect(context.canvasElement.ownerDocument.activeElement).toHaveTextContent(markedParagraph));
     fixture.removed = true;
     await userEvent.click(await canvas.findByRole('link', { name: m.library_passage_back() }));

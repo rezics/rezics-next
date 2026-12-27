@@ -6,6 +6,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   Columns2Icon,
+  Undo2Icon,
   XIcon,
 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -228,7 +229,7 @@ function ReadingSide({
         <Button
           variant="outline"
           size="icon-sm"
-          className="max-sm:min-w-11"
+          className="aria-disabled:opacity-40 max-sm:min-w-11"
           aria-label={previous}
           title={previous}
           disabled={opening || !steps?.previous}
@@ -238,17 +239,19 @@ function ReadingSide({
           <ChevronLeftIcon aria-hidden className="rtl:rotate-180" />
         </Button>
         <span role="status" className="min-w-12 text-center text-sm tabular-nums">
-          {steps && (
+          {steps ? (
             <>
               <span className="sr-only">{m.library_pair_position()} </span>
               {steps.index} / {steps.total}
             </>
+          ) : (
+            '—'
           )}
         </span>
         <Button
           variant="outline"
           size="icon-sm"
-          className="max-sm:min-w-11"
+          className="aria-disabled:opacity-40 max-sm:min-w-11"
           aria-label={next}
           title={next}
           disabled={opening || !steps?.next}
@@ -260,7 +263,7 @@ function ReadingSide({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="max-sm:min-w-11"
+          className="aria-disabled:opacity-40 max-sm:min-w-11"
           aria-label={reset}
           title={reset}
           disabled={opening || !target.blockId || !source}
@@ -270,13 +273,17 @@ function ReadingSide({
             move({ catalogueId, publicationRevisionId, id });
           }}
         >
-          <BookmarkIcon aria-hidden className={!target.blockId ? 'fill-current' : undefined} />
+          {target.blockId ? (
+            <Undo2Icon aria-hidden className="rtl:rotate-180" />
+          ) : (
+            <BookmarkIcon aria-hidden className="fill-current" />
+          )}
         </Button>
         {answer && (
           <Button
             variant="ghost"
             size="sm"
-            className="ms-auto aria-disabled:opacity-50"
+            className="ms-auto aria-disabled:opacity-50 max-sm:px-2"
             aria-disabled={opening}
             onClick={() =>
               !opening &&
@@ -287,7 +294,7 @@ function ReadingSide({
             }
           >
             <BookOpenIcon aria-hidden />
-            {target.blockId ? m.library_pair_open() : m.library_passage_open()}
+            {m.library_pair_open()}
           </Button>
         )}
       </div>
