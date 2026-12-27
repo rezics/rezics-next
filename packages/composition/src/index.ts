@@ -17,7 +17,7 @@ export type {
 } from './registry.ts';
 export {
   APPEARANCE,
-  MAX_BOOK_TABS,
+  MAX_LIST_TABS,
   MAX_COMPOSITION_BYTES,
   MAX_COMPOSITION_DEPTH,
   MAX_COMPOSITION_NODES,
@@ -140,16 +140,18 @@ export {
 export { bookFeedFilter, validateBookFeedSources, type BookFeedProps, type BookFeedRead } from './book-feed.ts';
 export {
   MAX_BOOK_FILTERS,
-  MAX_BOOK_GROUPS,
-  BookSelectionError,
-  parseBookSelection,
-  selectBookPage,
+  MAX_LIST_GROUPS,
+  ListSelectionError,
+  isBookList,
+  isListTab,
+  parseListSelection,
+  selectListPage,
   type BookFilter,
-  type BookSelection,
-  type BookTab,
-  type BookTabsProps,
+  type ListSelection,
+  type ListTab,
+  type ListTabsProps,
   type BookTypeList,
-} from './book-selection.ts';
+} from './list-selection.ts';
 export { typeListFilter, parsePublicPageFilter, validateDocumentFilters } from './filter.ts';
 export { typeListGeoMatch, typeListSearchOptions, type TypeListGeoMatch } from './geo-type-list.ts';
 

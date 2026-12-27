@@ -82,7 +82,7 @@ export function* walkNodes(registry: CompositionRegistry, document: CompositionD
   function* visit(nodes: CompositionNode[]): Generator<CompositionNode> {
     for (const node of nodes) {
       yield node;
-      if (node.type === 'BookTabs') {
+      if (node.type === 'ListTabs') {
         const children = node.props.children as CompositionNode[];
         yield children.find((child) => child.props.id === node.props.active)!;
         continue;
@@ -162,7 +162,7 @@ export function allPlansFit(registry: CompositionRegistry, document: Composition
   const groups = new Map<string, string>();
   const candidates = new Map<string, Candidate>();
   for (const node of walkStructuralContent(registry, document.content)) {
-    if (node.type === 'BookTabs') {
+    if (node.type === 'ListTabs') {
       for (const child of node.props.children as CompositionNode[]) groups.set(child.props.id, node.props.id);
       continue;
     }

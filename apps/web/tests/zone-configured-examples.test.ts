@@ -16,6 +16,8 @@ import {
 } from '../src/kernel/fixtures/zone-catalogue';
 import { exampleSubjectPage } from '../src/kernel/fixtures/zone-catalogue-read';
 import { receiveZonePage } from '../src/zones/receive';
+import { zoneLists } from '../src/feeds/zone-lists';
+import { zoneListSelection } from '../src/feeds/topics';
 import type { ZonePageRequest } from '../src/zones/appearance';
 import { catalogueIndexZoneConfiguration } from '../src/zones/examples/catalogue-index';
 import { seriesSpecialZoneConfiguration } from '../src/zones/examples/series-special';
@@ -91,7 +93,7 @@ test('the series can be saved before and after binding its public links, without
   }
 });
 
-test('configured sites reference released scopes and admit every list, including inactive book tabs', () => {
+test('configured sites reference released scopes and admit every list, including inactive tabs', () => {
   const filters = new Set(Object.keys(bundledRelease.filters!));
   for (const { configuration } of examples.values()) {
     expect(validateZoneConfiguration(platformRegistry, configuration, { filters })).toEqual([]);
@@ -107,6 +109,24 @@ function rows(zone: string, route = '', selection?: ZonePageRequest['selection']
     (body as { subjects: { id: string }[] }).subjects.map((entry) => entry.id),
   );
 }
+
+test('a saved Game feed reopens only its selected native list while a character switch keeps sibling lists', () => {
+  const route = 'titles';
+  const selection = { tabs: { order: 'popular' } };
+  const ranked = receiveZonePage(readExample(platformZoneId, { target: { route }, selection }))!;
+  const sources = zoneLists(ranked);
+  expect([...sources.keys()]).toEqual(['popular']);
+  const saved = sources.get('popular')!.zone;
+  expect(saved).toEqual({ id: platformZoneId, route, group: 'order', node: 'popular' });
+  const titles = rows(saved.id, saved.route, zoneListSelection(saved));
+  expect(titles[0]).toBe(dualStoreGame.id);
+  expect(titles).not.toContain(otherStoreGame.id);
+  expect(ranked.classifications).toBeUndefined();
+  const characters = rows(encyclopediaZoneId, '', { tabs: { roles: 'guides' } });
+  expect(characters).toEqual(expect.arrayContaining([seriesCharacters[1]!.id, courierId, dreamLine.id]));
+  expect(characters).not.toContain(pilot.id);
+  expect(characters).not.toContain(seriesCharacters[0]!.id);
+});
 
 test('book form, release windows and refinements remain independent of shop, volume membership and title words', () => {
   const all = rows(novelZoneId, '', { tabs: { shelves: 'all' } });

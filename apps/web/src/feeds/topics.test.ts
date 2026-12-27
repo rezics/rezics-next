@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { parseBookSelection, typeListFilter } from '@rezics/composition';
+import { parseListSelection, typeListFilter } from '@rezics/composition';
 import { classicBook, classicSummary } from '../kernel/fixtures/classic-books';
 import { appliesBookFilters } from '../zones/visit';
 import { bookPreview, type PreviewPosition } from './book-directions';
@@ -57,7 +57,7 @@ test('similar Zone terms can be explored without being presented as an exact mat
 
 test('a selected tab must retain both exact predicates after the fixed list restrictions', () => {
   const [, , pair] = zoneChoices([tag, genre]);
-  const { tabs, filters } = parseBookSelection(topicSelection(zone, pair!.terms));
+  const { tabs, filters } = parseListSelection(topicSelection(zone, pair!.terms));
   expect(tabs).toEqual({ shelves: 'latest' });
   expect(filters!.map(({ node }) => node)).toEqual(['latest', 'latest']);
   const terms = [genre, tag];
@@ -170,9 +170,7 @@ test('All books rotates across a page while literal searches use every result in
     summary: null,
   }));
   const distinct = books.map((book) => ({ ...book, title: book.id }));
-  const visits = [18, 19, 20, 21].map((day) =>
-    bookPreview(distinct, 'next', undefined, day).books.map(({ id }) => id),
-  );
+  const visits = [18, 19, 20, 21].map((day) => bookPreview(distinct, 'next', undefined, day).books.map(({ id }) => id));
   expect(new Set(visits.slice(0, 3).flat()).size).toBe(18);
   expect(new Set(visits.flat()).size).toBe(20);
 

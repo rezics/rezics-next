@@ -37,7 +37,8 @@ discloses Home.
 Send `POST /v1/zones/{id}:readPage` with either `{"target":{"route":"guide/start"}}`
 or a `target` containing `subject` and optional `view`. Home uses an empty route.
 Optional `languages` supplies an ordered reader preference of one to eight unique tags.
-Book tab and filter `selection` requires a route and excludes `geoClusters`. Check the
+[List tab and Work filter](../../packages/composition/reads.md#list-tabs-and-work-filters) `selection`
+requires a route and excludes `geoClusters`. Check the
 [closed schema](../../services/kernel/src/zones/contract.ts). Invalid targets, extra keys
 and reserved configured routes fail with 400. An undefined valid Subject view returns 404.
 

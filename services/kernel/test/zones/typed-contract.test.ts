@@ -15,8 +15,9 @@ test('Zone page request is a closed route-or-subject target with the shared view
   expect(check.Check({ target: { route: '' }, ownerId: id })).toBe(false);
 });
 
-test('Book selection is a bounded route-only input with exact Concept and scheme identities', () => {
+test('list selection is a bounded route-only input with exact Work Concept and scheme identities', () => {
   const check = Compile(ZonePageRequestSchema());
+  expect(check.Check({ target: { route: 'games' }, selection: { tabs: { order: 'popular' } } })).toBe(true);
   const target = { route: 'works' };
   const keyword = { node: 'all', property: 'schema:keywords', scheme: id, concept: id };
   const genre = { ...keyword, property: 'schema:genre' };

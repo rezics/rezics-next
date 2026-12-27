@@ -2,7 +2,7 @@ import { expect } from 'bun:test';
 import { Pool } from 'pg';
 import { expect as browserExpect } from 'playwright/test';
 import type { Locator, Page } from 'playwright';
-import { planReads, platformRegistry, walkStructuralContent, type BookSelection } from '@rezics/composition';
+import { planReads, platformRegistry, walkStructuralContent, type ListSelection } from '@rezics/composition';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import { slug } from '@rezics/definitions/slug';
 import { fromPlainText } from '@rezics/document';
@@ -60,7 +60,7 @@ function readPage(
   target: { route: string } | { subject: string },
   viewer?: 'alice' | 'bob',
   cursor?: string,
-  selection?: BookSelection,
+  selection?: ListSelection,
 ) {
   const url = cursor === undefined ? readPath : `${readPath}?${new URLSearchParams({ cursor })}`;
   return stack.kernel(
@@ -122,7 +122,7 @@ async function waitForBookPublication(
 async function browseBooks(
   readPath: string,
   route: string,
-  selection?: BookSelection,
+  selection?: ListSelection,
   viewer: 'alice' | 'bob' = 'alice',
   cursor?: string,
 ): Promise<ZonePageResponse> {

@@ -198,7 +198,7 @@
           "$ref": "#/$defs/BookFeed"
         },
         {
-          "$ref": "#/$defs/BookTabs"
+          "$ref": "#/$defs/ListTabs"
         },
         {
           "$ref": "#/$defs/TypeList"
@@ -1811,14 +1811,14 @@
         }
       }
     },
-    "BookTabs": {
+    "ListTabs": {
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "props"],
       "properties": {
         "type": {
           "type": "string",
-          "const": "BookTabs"
+          "const": "ListTabs"
         },
         "props": {
           "type": "object",
@@ -1875,8 +1875,9 @@
                     "properties": {
                       "props": {
                         "properties": {
-                          "types": {
-                            "const": ["schema:Book"]
+                          "geo": false,
+                          "sort": {
+                            "enum": ["name", "collections"]
                           }
                         }
                       }

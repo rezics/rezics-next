@@ -43,7 +43,7 @@ export function lightNovelZoneConfiguration({
   const popular = copy('Most collected', '人気の本', '收藏排行');
   const worlds = copy('Crossing into another world', '異界への扉', '穿越異界');
   const selection: CompositionNode = {
-    type: 'BookTabs',
+    type: 'ListTabs',
     props: {
       id: 'shelves',
       title: books,

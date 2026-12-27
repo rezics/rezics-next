@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { parseBookSelection, pickText, planReads, platformRegistry } from '@rezics/composition';
+import { isBookList, parseListSelection, pickText, planReads, platformRegistry } from '@rezics/composition';
 import { zoneLists, zoneListName } from './zone-lists';
 import { nativeTypeListPage } from '../features/pages/type-list-page-admission';
 import { isCatalogueHit, readDiscovery, type CatalogueSearchPage } from '../search/discovery';
@@ -54,14 +54,7 @@ export function zoneTopicPage(
     return { state: 'denied' };
   const { list } = sourceList;
   const primaryRoute = sourceList.zone.route;
-  if (
-    terms &&
-    (list.props.paged !== true ||
-      !Array.isArray(list.props.types) ||
-      list.props.types.length !== 1 ||
-      list.props.types[0] !== 'schema:Book')
-  )
-    return unavailable;
+  if (terms && (list.props.paged !== true || !isBookList(list))) return unavailable;
   // The page may have several lists and some may share a read. Only the requested node can supply this window.
   const plan = planReads(platformRegistry, page.document, { subject: null });
   const key = plan.nodes[zone.node];
@@ -71,7 +64,7 @@ export function zoneTopicPage(
   if (read?.kind !== 'search') return unavailable;
   if (terms) {
     if (!terms.length) return unavailable;
-    const selected = parseBookSelection(topicSelection(zone, terms)).filters;
+    const selected = parseListSelection(topicSelection(zone, terms)).filters;
     if (!selected || !appliesBookFilters(read.body.filter, selected)) return unavailable;
   }
   if (slot?.status === 401 || slot?.status === 403 || slot?.status === 404 || slot?.status === 204)

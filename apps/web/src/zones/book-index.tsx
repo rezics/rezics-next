@@ -19,7 +19,7 @@ export function bookIndexEntries(root: HTMLElement, nodes: ReadonlyMap<string, C
     const node = nodes.get(id);
     if (!node || section.closest('[hidden]') || section.querySelector('[data-page-read-state]')) continue;
     // The tab group is a single destination. Its active list must also be present in this response.
-    if (node.type === 'BookTabs' && !section.querySelector('[data-book-section]')) continue;
+    if (node.type === 'ListTabs' && !section.querySelector('[data-book-section]')) continue;
     const label = node.type === 'BookEditorial' ? section.getAttribute('aria-label') : node.props.title;
     const title = pageText(label, locale);
     if (title.text.trim()) entries.push({ id, ...title });

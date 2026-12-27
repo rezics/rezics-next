@@ -21,7 +21,7 @@ import { editorConfig, fromComposition, publishErrors, toComposition, type PageE
 import { PageLocaleProvider } from './data';
 import { m } from '../../paraglide/messages.js';
 import { withBookEditorialEditor } from '../../zones/book-editorial-editor';
-import { BookFeedDraft, BookListDraft, BookTabDraft } from './book-canvas';
+import { BookFeedDraft, TypeListDraft, ListTabDraft } from './book-canvas';
 import { presentationEditorDictionary, presentationMessageOptions } from './curate-view-editor-messages';
 import type { CorrectionTarget } from './curate-view-editor-state';
 
@@ -215,12 +215,12 @@ function editorConfiguration(
     const baseComponent = (base.components as Record<string, Record<string, unknown>>)[definition.type]!;
     const layout = (layoutComponents as Record<string, ComponentType<RenderProps>>)[definition.type];
     // Keep insertion-time defaults live when installing the canvas renderer.
-    if (definition.type === 'BookTabs') {
+    if (definition.type === 'ListTabs') {
       const slots = layoutRenderer(layoutComponents.Stack, definition.slots);
       baseComponent.render = (input: RenderProps) => (
-        <BookTabDraft locale={locale} input={input}>
+        <ListTabDraft locale={locale} input={input}>
           {slots(input)}
-        </BookTabDraft>
+        </ListTabDraft>
       );
     } else if (definition.type === 'BookFeed') {
       baseComponent.render = (input: RenderProps) => (
@@ -229,7 +229,7 @@ function editorConfiguration(
     } else if (definition.type === 'TypeList') {
       const placeholder = dataPlaceholder(definition.type, locale);
       baseComponent.render = (input: RenderProps) => (
-        <BookListDraft locale={locale} input={input} fallback={placeholder()} />
+        <TypeListDraft locale={locale} input={input} fallback={placeholder()} />
       );
     } else {
       baseComponent.render = layout
@@ -341,7 +341,11 @@ export function PageEditor({
         dictionary={presentationEditorDictionary(locale)}
         onPublish={(edited) => handlePublish(edited as PageEditorData)}
         renderHeaderActions={({ state }) => (
-          <Button className="ui-control" disabled={publishDisabled} onClick={() => handlePublish(state.data as PageEditorData)}>
+          <Button
+            className="ui-control"
+            disabled={publishDisabled}
+            onClick={() => handlePublish(state.data as PageEditorData)}
+          >
             {m.curation_publish({}, options)}
           </Button>
         )}

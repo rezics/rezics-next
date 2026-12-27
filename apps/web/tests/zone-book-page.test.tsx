@@ -1,7 +1,7 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { MAX_BOOK_FILTERS, parseBookSelection, selectBookPage } from '@rezics/composition';
+import { MAX_BOOK_FILTERS, parseListSelection, selectListPage } from '@rezics/composition';
 import { act } from 'react';
 import { createPortal } from 'react-dom';
 import { Window } from 'happy-dom';
@@ -85,7 +85,7 @@ test('sharing a filtered list keeps only its disclosed choices and the active ta
     selection: { tabs: { shelf: 'works', another: 'other' }, filters: [tag, genre, { ...tag, node: 'other' }] },
   };
   const shelf = {
-    type: 'BookTabs',
+    type: 'ListTabs',
     props: { id: 'shelf', title: 'Shelf', active: 'works', children: [list('first', 'First'), list('works', 'Books')] },
   };
   const received = receiveZonePage({ ...page, document: { ...page.document, content: [shelf] } })!;
@@ -99,6 +99,9 @@ test('sharing a filtered list keeps only its disclosed choices and the active ta
     selection: { tabs: { shelf: 'works' }, filters: [genre, tag] },
   });
   expect(bookFilterShareHref({ ...context, page: { ...received, classifications: [] } }, 'works')).toBeUndefined();
+  const inactive = { ...shelf, props: { ...shelf.props, active: 'first' } };
+  const switched = { ...received, document: { ...received.document, content: [inactive] } };
+  expect(bookFilterShareHref({ ...context, page: switched }, 'works')).toBeUndefined();
   for (const visibility of ['private', 'unlisted'] as const) {
     const zone = { ...received.zone, visibility };
     expect(bookFilterShareHref({ ...context, page: { ...received, zone } }, 'works')).toBeUndefined();
@@ -307,17 +310,17 @@ test('at the page limit, unselected lists lead to admitted filters and exact rem
     concept: concept.slice(0, -2) + String(50 + i),
   }));
   const second = { ...tag, scheme: genre.scheme };
-  const selection = parseBookSelection({ tabs, filters: [tag, second, genre, ...other] });
+  const selection = parseListSelection({ tabs, filters: [tag, second, genre, ...other] });
   const current = { ...visit, selection, focus: 'browse' };
   const group = {
-    type: 'BookTabs',
+    type: 'ListTabs',
     props: { id: 'shelf', title: 'Shelf', active: 'first', children: [list('first', 'First'), list('works', 'Books')] },
   };
   const configured = { ...page.document, content: [group, list('other', 'Other'), list('browse', 'Browse')] };
   const empty = { status: 200, body: { subjects: [], next: null } };
   const input = {
     ...page,
-    document: selectBookPage(configured, selection),
+    document: selectListPage(configured, selection),
     classifications: [...page.classifications, { ...tag, node: 'browse', label: '旅行' }],
     reads: { r0: empty, r1: empty, r2: empty },
   };
@@ -337,10 +340,10 @@ test('at the page limit, unselected lists lead to admitted filters and exact rem
     locale: visit.locale,
     zoneId,
     target: visit.target,
-    selection: parseBookSelection({ tabs, filters: [second, genre, ...other] }),
+    selection: parseListSelection({ tabs, filters: [second, genre, ...other] }),
     focus: 'works',
   });
-  const next = render({ ...input, document: selectBookPage(configured, target.selection) }, target);
+  const next = render({ ...input, document: selectListPage(configured, target.selection) }, target);
   expect(next.querySelector('#book-filters-browse [aria-disabled]')).toBeNull();
   expect(next.querySelector('#book-filters-browse a')?.textContent).toBe('旅行');
 
@@ -376,7 +379,7 @@ test('denied and unusable continuations disclose no terms, rows or onward links'
 
 test('only the admitted tab list renders, preserving the other tab selection on activation', () => {
   const group = (id: string, active: string) => ({
-    type: 'BookTabs',
+    type: 'ListTabs',
     props: { id, title: { en: id }, active, children: [list(active, active), list(id + '-other', 'Next ' + id)] },
   });
   const current: ZoneVisit = { ...visit, selection: { tabs: { shelf: 'works', second: 'other' } } };
@@ -437,7 +440,7 @@ test('saved preview identifies active feed and editorial blocks without copying 
       content: [
         list('works', 'Works'),
         {
-          type: 'BookTabs',
+          type: 'ListTabs',
           props: { id: 'tabs', title: 'Chapters', active: 'latest', children: [list('hidden', 'Other'), feed] },
         },
         {
@@ -627,7 +630,7 @@ test('an empty feed points to its own filters and clearing them returns to that 
     props: { id: 'updates', title: 'Updates', order: 'latestChapters', limit: 3, source: 'works' },
   };
   const group = {
-    type: 'BookTabs',
+    type: 'ListTabs',
     props: { id: 'activity', title: 'Activity', active: 'more', children: [list('more', 'More'), feed] },
   };
   const tabs = { activity: 'updates' };
@@ -637,7 +640,7 @@ test('an empty feed points to its own filters and clearing them returns to that 
   const empty = { status: 200, body: { subjects: [], next: null } };
   const input = {
     ...page,
-    document: selectBookPage(configured, current.selection),
+    document: selectListPage(configured, current.selection),
     classifications: [],
     reads: { r0: { status: 200, body: { entries: [] } }, r1: empty, r2: empty },
   };
@@ -658,7 +661,7 @@ test('an empty feed points to its own filters and clearing them returns to that 
     selection: { tabs, filters: [other] },
     focus: 'updates',
   });
-  const next = render({ ...input, document: selectBookPage(configured, cleared.selection) }, cleared);
+  const next = render({ ...input, document: selectListPage(configured, cleared.selection) }, cleared);
   expect(restoreBookFocus(next.body as unknown as HTMLElement, cleared)).toBe(false);
   expect(next.activeElement?.getAttribute('data-book-section')).toBe('updates');
   expect(next.querySelector('[data-book-section="updates"] a')).toBeNull();
@@ -670,7 +673,7 @@ test('a stale visit, unavailable list or invalid feed row cannot claim a filtere
     props: { id: 'chart', title: 'Chart', order: 'new', limit: 3, source: 'works' },
   };
   const configured = { ...page.document, content: [...page.document.content, feed] };
-  const document = selectBookPage(configured, visit.selection);
+  const document = selectListPage(configured, visit.selection);
   const reads = { ...page.reads, r1: { status: 200, body: { entries: [] } } };
   for (const input of [
     { document: configured, reads },
@@ -688,7 +691,7 @@ test('a BookFeed tab renders the exact review alongside its independent scoped W
     props: { id: 'reviews', title: { en: 'Reviews' }, order: 'recentReviews', limit: 3, source: 'works' },
   };
   const group = {
-    type: 'BookTabs',
+    type: 'ListTabs',
     props: { id: 'activity', title: { en: 'Activity' }, active: 'reviews', children: [feed, list('more', 'More')] },
   };
   const entry = {
@@ -701,7 +704,7 @@ test('a BookFeed tab renders the exact review alongside its independent scoped W
   };
   const document = render({
     ...page,
-    document: selectBookPage({ ...page.document, content: [...page.document.content, group] }, visit.selection),
+    document: selectListPage({ ...page.document, content: [...page.document.content, group] }, visit.selection),
     reads: { ...page.reads, r1: { status: 200, body: { entries: [entry] } } },
   });
   expect(document.querySelector('[data-book-section="reviews"] a[href="#book-filters-works"]')).not.toBeNull();

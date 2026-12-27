@@ -154,6 +154,13 @@ and other expressions remain in the advanced filter. A malformed expression must
 before adding a condition. Each choice is one undoable field edit. Save the configuration before
 previewing it. Under **Saved lists and filters**, Edit returns to that block’s list conditions.
 
+Add **List tabs** to offer [two to eight choices](../../packages/composition/reads.md#list-tabs-and-work-filters)
+in one place. The initial pair copies the types and conditions of the first standalone list without
+a location filter and orders them by name and public Collection count. With no such list, the editor
+starts with the first type shortcut. Edit each child independently, name the group and choose its
+default. Readers load one child at a time. Keep geographic lists outside tabs. A book feed still
+needs a separate Work-only source on this page.
+
 The complete saved definition contains at most 16 pages including Home, 16 saved scopes and
 16 distinct Collection mounts. Each document admits 65,536 canonical UTF-8 bytes, 256 nodes,
 depth 8, 16 distinct reads and cost 128. Use the [shared composition registry](../../packages/composition/README.md)

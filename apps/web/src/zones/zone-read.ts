@@ -18,7 +18,7 @@ import type { ZonePageQuery, ZonePageReadProgress, ZonePageRequest, ZonePageResp
 import { isolatePublicZonePage, receiveZonePage, receiveZonePublic, type ReceivedZonePage } from './receive.ts';
 import { nextKernelSession, zoneKernelHeaders } from './session.ts';
 import { applyZoneTransport, zoneRequestTransport, zoneTransportHeaders } from './transport.ts';
-import { readBookSelection, validZoneCursor, zoneConfiguredRoute } from './visit.ts';
+import { readListSelection, validZoneCursor, zoneConfiguredRoute } from './visit.ts';
 import { validDirectoryCursor, validDirectoryLanguage } from './directory/role';
 import { admittedSiteHome, type SiteZoneEnvironment } from './site-entry';
 
@@ -117,7 +117,7 @@ function validTarget(value: unknown): value is ZonePageRequest['target'] {
 }
 
 export function validateZonePageInput(input: unknown): ZonePageInput {
-  const selection = isRecord(input) && input.selection !== undefined ? readBookSelection(input.selection) : undefined;
+  const selection = isRecord(input) && input.selection !== undefined ? readListSelection(input.selection) : undefined;
   const allowedKeys = new Set([
     'id',
     'locale',

@@ -6,12 +6,13 @@ import { presentationMessageOptions } from './curate-view-editor-messages';
 import {
   bookOrderLabels,
   bookSources,
-  bookTabChoices,
+  listTabChoices,
   listOrderLabels,
   toComposition,
   type PageEditorData,
 } from './editor-config';
 import { isRecord, pageText } from './shared';
+import { typeListItems } from './type-list-field';
 
 const useCanvas = createUsePuck();
 type DraftBlock = { input: Record<string, unknown>; locale: string };
@@ -77,14 +78,14 @@ export function BookFeedSummary({ input, locale, sources }: DraftBlock & { sourc
   );
 }
 
-export function BookTabDraft({ input, locale, children }: DraftBlock & { children: ReactNode }) {
+export function ListTabDraft({ input, locale, children }: DraftBlock & { children: ReactNode }) {
   const options = presentationMessageOptions(locale);
   // Puck replaces the children prop with a drop zone in the canvas. Read the actual children from the editor.
   const items = useCanvas((state) => {
     const id = String(input.id);
     return state.getSelectorForId(id) ? state.getItemById(id)?.props.children : undefined;
   });
-  const tabs = bookTabChoices(items, locale);
+  const tabs = listTabChoices(items, locale);
   const active = tabs.find(({ value }) => value === input.active);
   return (
     <div className="min-w-0 space-y-3">
@@ -102,20 +103,16 @@ export function BookTabDraft({ input, locale, children }: DraftBlock & { childre
   );
 }
 
-export function BookListDraft({ input, locale, fallback }: DraftBlock & { fallback: ReactNode }) {
+export function TypeListDraft({ input, locale, fallback }: DraftBlock & { fallback: ReactNode }) {
   const options = presentationMessageOptions(locale);
-  const row = Array.isArray(input.types) && input.types.length === 1 ? input.types[0] : undefined;
-  const type = isRecord(row) ? row.value : row;
-  if (type !== 'schema:Book' && type !== 'bf:Instance') return fallback;
+  if (!Array.isArray(input.types) || !input.types.length) return fallback;
+  const { getItemSummary } = typeListItems(locale);
+  const types = input.types.map((row) => getItemSummary({ value: isRecord(row) ? row.value : row }));
   const sort = listOrderLabels(locale);
   const paged = input.paged === true;
   const limit = paged && typeof input.limit === 'number' ? Math.min(12, input.limit) : input.limit;
   return (
-    <Summary
-      input={input}
-      locale={locale}
-      kind={type === 'schema:Book' ? m.bd_list_book({}, options) : m.bd_list_edition({}, options)}
-    >
+    <Summary input={input} locale={locale} kind={new Intl.ListFormat(locale).format(types)}>
       <Setting label={m.bd_order_sort({}, options)} value={sort[input.sort as keyof typeof sort]} />
       <Setting
         label={paged ? m.bd_canvas_page({}, options) : m.bd_order_limit({}, options)}
