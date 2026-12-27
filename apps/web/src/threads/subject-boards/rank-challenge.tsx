@@ -1,7 +1,7 @@
 import type { BoardItem, SubjectBoard } from '@rezics/document';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, Download, Shuffle, Undo2 } from 'lucide-react';
+import { ArrowLeft, Download, Shuffle, Undo2, Users } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../authoring-departure';
@@ -11,6 +11,7 @@ import { createBoard } from './layout';
 import { destinationName } from './layout-labels';
 import { boardNames, downloadBoardFile } from './model';
 import { usePreviews } from './preview-scope';
+import { RankCircle } from './rank-circle';
 import { BoardFile } from './rank-files';
 
 type Props = { board: SubjectBoard; apply: (answer: SubjectBoard) => void };
@@ -44,7 +45,8 @@ function ChallengeVisit({
 }: Props & { opener: RefObject<HTMLButtonElement | null>; close: () => void }) {
   const [open, setOpen] = useState(true);
   const [history, setHistory] = useState(() => [begin(board)]);
-  const [view, setView] = useState<'guide' | 'review' | 'blank' | 'compare'>('review');
+  const [view, setView] = useState<'guide' | 'review' | 'blank' | 'compare' | 'circle'>('review');
+  const [circleStarted, startCircle] = useState(false);
   const [blank, setBlank] = useState<SubjectBoard>();
   const [other, setOther] = useState<{ board: SubjectBoard; filename: string }>();
   const round = history.at(-1)!;
@@ -100,6 +102,7 @@ function ChallengeVisit({
     review: m.rank_challenge_answer(),
     blank: m.rank_challenge_blank(),
     compare: m.board_compare_title(),
+    circle: m.rank_circle_action(),
   };
   const progress = m.rank_challenge_progress({ placed, total: draft.items.length, remaining: pool.length });
   const option =
@@ -231,6 +234,7 @@ function ChallengeVisit({
             <ChallengeComparison board={draft} other={other.board} name={name} />
           </>
         ) : null}
+        {circleStarted ? <RankCircle active={view === 'circle'} board={draft} name={name} /> : null}
         {reviewing || creating ? (
           <>
             {reviewing ? (
@@ -345,13 +349,28 @@ function ChallengeVisit({
                 </Button>
               ) : null}
             </div>
-            {reviewing && placed > 0 ? (
+            {reviewing ? (
               <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-                <BoardFile
-                  label={m.rank_challenge_compare()}
-                  onOpen={compare}
-                  validate={(value) => (challengeFormat(value) ? undefined : m.rank_challenge_format())}
-                />
+                {placed > 0 ? (
+                  <BoardFile
+                    label={m.rank_challenge_compare()}
+                    onOpen={compare}
+                    validate={(value) => (challengeFormat(value) ? undefined : m.rank_challenge_format())}
+                  />
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control"
+                  disabled={duplicate}
+                  onClick={() => {
+                    startCircle(true);
+                    setView('circle');
+                  }}
+                >
+                  <Users aria-hidden />
+                  {m.rank_circle_action()}
+                </Button>
               </div>
             ) : null}
           </>

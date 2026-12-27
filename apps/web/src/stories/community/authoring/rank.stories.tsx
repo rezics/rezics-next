@@ -309,3 +309,20 @@ export const ChallengeDisagreements: Story = {
     await ctx.userEvent.click(await visit.findByRole('button', { name: new RegExp('Cove') }));
   },
 };
+
+export const ChallengeGroup: Story = {
+  play: async (ctx) => {
+    const visit = await challenge(ctx, crewFile('ranking', [-1, -1, -1, -1, -1]));
+    await ctx.userEvent.click(await visit.findByRole('button', { name: m.rank_circle_action() }));
+    const dialog = await within(ctx.canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.rank_challenge_action(),
+    });
+    await ctx.userEvent.upload(dialog.querySelector<HTMLInputElement>('input[multiple]')!, [
+      crewFile('ranking', [0, 0, 0, 0, -1]),
+      crewFile('tier', [1, 0, 0, 2, -1], ['Cove', 'Rowan', 'Tarn', 'Kestrel', 'Gale']),
+      crewFile('tier', [0, 0, 1], ['Cove', 'Rowan', 'Tarn']),
+    ]);
+    await visit.findByText(m.rank_circle_count({ count: 3 }));
+    await ctx.userEvent.click(visit.getByRole('button', { name: m.rank_circle_results() }));
+  },
+};

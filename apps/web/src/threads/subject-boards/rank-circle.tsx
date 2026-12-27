@@ -1,0 +1,250 @@
+import type { BoardItem, SubjectBoard } from '@rezics/document';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@rezics/ui/shadcn/table';
+import { ArrowLeft, ChevronRight, Files } from 'lucide-react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+import { position } from './challenge-comparison';
+import { CircleFiles, sourceName } from './rank-circle-files';
+import { contribution, pairTotals, summarize, type Contribution } from './rank-circle-model';
+
+type Props = { active: boolean; board: SubjectBoard; name: (item: BoardItem) => string };
+const cell = 'px-1 py-2 text-start whitespace-normal wrap-anywhere sm:px-3';
+
+function place(source: Contribution, key: string) {
+  const entry = source.positions.get(key);
+  return entry === null ? m.rank_challenge_ambiguous() : position(source.board, entry);
+}
+
+function Evidence({
+  sources,
+  labels,
+  first,
+  second,
+}: {
+  sources: Contribution[];
+  labels: Map<string, string>;
+  first: string;
+  second: string;
+}) {
+  const totals = pairTotals(sources, first, second);
+  return (
+    <>
+      <div className="grid gap-1 rounded-xl bg-muted p-3 tabular-nums" role="status">
+        <p className="flex justify-between gap-2">
+          <bdi>{labels.get(first)}</bdi>
+          <strong>{m.rank_circle_first({ count: totals.higher })}</strong>
+        </p>
+        <p className="flex justify-between gap-2">
+          <bdi>{labels.get(second)}</bdi>
+          <strong>{m.rank_circle_first({ count: totals.lower })}</strong>
+        </p>
+        <p className="text-muted-foreground">{m.rank_circle_ties(totals)}</p>
+      </div>
+      <Table className="table-fixed tabular-nums" aria-label={m.rank_circle_action()}>
+        <TableHeader>
+          <TableRow>
+            <TableHead className={cell + ' w-[40%]'}>{m.rank_circle_sources()}</TableHead>
+            <TableHead className={cell}>{labels.get(first)}</TableHead>
+            <TableHead className={cell}>{labels.get(second)}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sources.map((source) => (
+            <TableRow key={source.id}>
+              <TableCell className={cell}>
+                <bdi>{sourceName(source)}</bdi>
+              </TableCell>
+              <TableCell className={cell}>{place(source, first)}</TableCell>
+              <TableCell className={cell}>{place(source, second)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </>
+  );
+}
+
+export function RankCircle({ active, board, name }: Props) {
+  const [files, setFiles] = useState<Contribution[]>([]);
+  const [includeOwn, setIncludeOwn] = useState(false);
+  const [managing, manage] = useState(true);
+  const [withdrawn, setWithdrawn] = useState(new Set<string>());
+  const [first, select] = useState<string>();
+  const [second, compare] = useState<string>();
+  const [query, search] = useState('');
+  const [peerQuery, searchPeers] = useState('');
+  const [different, filter] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const own = useMemo(() => contribution(board, '', 0), [board]);
+  const sources = useMemo(
+    () => [{ ...own, included: includeOwn && !files.some((file) => file.signature === own.signature) }, ...files],
+    [own, includeOwn, files],
+  );
+  const selected = useMemo(() => sources.filter((row) => row.included), [sources]);
+  const summary = useMemo(() => {
+    if (!active || managing || first) return;
+    const keys = [...own.positions].filter(([key, entry]) => entry && !withdrawn.has(key)).map(([key]) => key);
+    return summarize(keys, selected);
+  }, [active, managing, first, own, withdrawn, selected]);
+  useLayoutEffect(() => {
+    if (active) heading.current?.focus();
+  }, [active, managing, first, second]);
+  if (!active) return null;
+
+  const labels = new Map([...own.positions].map(([key, entry]) => [key, entry ? name(entry.item) : '']));
+  const needle = (first ? peerQuery : query).trim().normalize('NFC').toLowerCase();
+  const rows = [...labels]
+    .filter(
+      ([key, label]) =>
+        key !== first && (!first || !withdrawn.has(key)) && label.normalize('NFC').toLowerCase().includes(needle),
+    )
+    .sort((a, b) => a[1].localeCompare(b[1], getLocale()))
+    .flatMap(([key, label]) => {
+      const row = summary?.get(key);
+      const pair = first ? pairTotals(selected, first, key) : undefined;
+      if (different && !(pair?.divided || row?.divided)) return [];
+      return [{ key, label, row, pair }];
+    });
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 ref={heading} tabIndex={-1} className="font-semibold outline-none" role="status">
+          {m.rank_circle_count({ count: selected.length })}
+        </h4>
+        <Button
+          type="button"
+          variant={managing && selected.length ? 'default' : 'outline'}
+          className="ui-control"
+          onClick={() => manage(!managing)}
+        >
+          {managing ? <ChevronRight aria-hidden /> : <Files aria-hidden />}
+          {managing ? m.rank_circle_results() : m.rank_circle_sources()}
+        </Button>
+      </div>
+      {managing ? (
+        <CircleFiles
+          sources={sources}
+          name={name}
+          update={(next) => {
+            setIncludeOwn(next[0]!.included);
+            setFiles(next.slice(1));
+          }}
+        />
+      ) : (
+        <>
+          {first ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                className="ui-control-sm"
+                variant="outline"
+                onClick={() => {
+                  if (second) compare(undefined);
+                  else select(undefined);
+                }}
+              >
+                <ArrowLeft aria-hidden />
+                {second ? m.rank_circle_pairs() : m.rank_challenge_back()}
+              </Button>
+              {!second ? (
+                <strong>
+                  <bdi>{labels.get(first)}</bdi>
+                </strong>
+              ) : null}
+            </div>
+          ) : null}
+          {!selected.length ? <p role="status">{m.rank_circle_empty()}</p> : null}
+          {first && second ? (
+            <Evidence first={first} second={second} sources={selected} labels={labels} />
+          ) : (
+            <>
+              <p className="text-muted-foreground">{first ? m.rank_circle_detail() : m.rank_circle_method()}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  type="search"
+                  className="min-w-24 flex-1"
+                  aria-label={m.board_compare_search()}
+                  placeholder={m.board_compare_search()}
+                  value={first ? peerQuery : query}
+                  onChange={(event) => (first ? searchPeers : search)(event.currentTarget.value)}
+                />
+                <Button
+                  type="button"
+                  className="ui-control-sm"
+                  aria-pressed={different}
+                  variant={different ? 'secondary' : 'outline'}
+                  onClick={() => filter(!different)}
+                >
+                  {m.board_compare_differences()}
+                </Button>
+              </div>
+              <ul key={first} className="max-h-[43dvh] divide-y overflow-auto overscroll-contain border-y">
+                {rows.map(({ key, label, row, pair }) => (
+                  <li key={key} className="flex items-center gap-2 py-1">
+                    {row || pair ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="h-auto min-h-12 min-w-0 flex-1 justify-between rounded-lg px-2 py-2 text-start whitespace-normal wrap-anywhere"
+                        onClick={() => {
+                          if (first) compare(key);
+                          else {
+                            searchPeers('');
+                            select(key);
+                          }
+                        }}
+                      >
+                        <span className="grid min-w-0 gap-0.5">
+                          <span>
+                            <bdi className="font-semibold">{label}</bdi>
+                            {row ? (
+                              <span className="ms-2 text-muted-foreground">
+                                {m.rank_circle_placed({ count: row.placed, total: selected.length })}
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="font-normal text-muted-foreground tabular-nums">
+                            {row ? m.rank_circle_score(row) : m.rank_circle_pair(pair!)}
+                          </span>
+                          {row?.divided || pair?.divided ? (
+                            <span>{row ? m.rank_circle_divided({ count: row.divided }) : m.rank_circle_split()}</span>
+                          ) : null}
+                        </span>
+                        <ChevronRight aria-hidden />
+                      </Button>
+                    ) : (
+                      <span className="min-w-0 flex-1 px-2 text-muted-foreground">
+                        {label} · {m.rank_circle_withdrawn()}
+                      </span>
+                    )}
+                    {!first ? (
+                      <Button
+                        type="button"
+                        className="ui-control-sm"
+                        variant={row ? 'ghost' : 'outline'}
+                        onClick={() => {
+                          const next = new Set(withdrawn);
+                          if (row) next.add(key);
+                          else next.delete(key);
+                          setWithdrawn(next);
+                        }}
+                      >
+                        {row ? m.rank_circle_withdraw() : m.rank_circle_restore()}
+                        <span className="sr-only">{label}</span>
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+              {!rows.length ? <p role="status">{m.rank_challenge_empty()}</p> : null}
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+}
