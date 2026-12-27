@@ -172688,6 +172688,43 @@
             },
             "description": "Response for status 200"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "preparing": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "preparing"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Continue needs another bounded pass before it can return a page.",
+            "headers": {
+              "Retry-After": {
+                "description": "Wait at least this many seconds before continuing.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "X-Rezics-Continue-Cursor": {
+                "description": "Repeat the same private read with this opaque position as cursor.",
+                "schema": {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              }
+            }
+          },
           "400": {
             "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
           },
