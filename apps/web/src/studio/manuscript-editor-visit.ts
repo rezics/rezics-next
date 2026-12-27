@@ -422,6 +422,41 @@ export class ManuscriptEditorVisit {
     }
   };
 
+  /** Revalidate this open draft only. A returned file never chooses a read or write address. */
+  confirmChapter = async (state: EditorState, signal: AbortSignal) => {
+    const active = () => this.isCurrent() && !signal.aborted && this.state === state;
+    const { saved } = state;
+    if (
+      !active() ||
+      this.selection.kind !== 'chapter' ||
+      !saved ||
+      state.phase !== 'editing' ||
+      state.snapshot !== 'ready' ||
+      state.uploading ||
+      state.copiedFrom ||
+      state.error
+    )
+      return false;
+    const result = await this.head(saved.catalogueId, saved.documentId, AbortSignal.any([signal, this.signal]));
+    if (!active()) return false;
+    if (result.ok && sameHostedTarget(saved, result.value)) return true;
+    if (result.ok || result.error.kind === 'stale') this.fail(stale);
+    else if (result.error.kind === 'denied' || result.error.kind === 'withdrawn') this.dispose();
+    return false;
+  };
+
+  stageChapter = (state: EditorState, body: ManuscriptInput['body']) => {
+    if (!this.isCurrent() || this.state !== state || state.phase !== 'editing') return;
+    this.edit({ body }, 'ready');
+    const staged = this.state;
+    return {
+      staged,
+      undo: () => {
+        if (this.isCurrent() && this.state === staged) this.update(state);
+      },
+    };
+  };
+
   /** A failed conditional save never changes its baseline until the author reviews the new one. */
   compareLatest = async (snapshot: EditorState, signal: AbortSignal) => {
     const { saved } = snapshot;
