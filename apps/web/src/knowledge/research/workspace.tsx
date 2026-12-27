@@ -18,6 +18,7 @@ import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { ReferenceTrail } from './reference-trail';
 import { knowledgePublicDisclosure, type KnowledgeReadRequest } from '../public-read';
 import { sharedSourceLimit } from '../public-reference';
+import { usePublicSelectionDeparture } from '../public-selection';
 import {
   checkSource,
   checkVersions,
@@ -73,8 +74,8 @@ export function ResearchWorkspace({ evidence }: Entry) {
     <AuthoringDepartureBoundary
       navigationContext={({ pathname, search }) => JSON.stringify([pathname, search.evidence])}
       navigationMessages={{
-        title: m.knowledge_note_leave_title(),
-        unsaved: m.knowledge_note_leave_unsaved(),
+        title: m.research_leave_title(),
+        unsaved: m.research_leave_unsaved(),
         pending: m.knowledge_note_leave_pending(),
       }}
     >
@@ -96,6 +97,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const writable = session.state === 'signed-in' && !!session.subject && !!session.csrfToken && admitted;
   const initial = useMemo(() => sharedSources(evidence, locale), [evidence, locale]);
   const [sources, setSources] = useState<Source[]>(initial ?? []);
+  const keepSources = usePublicSelectionDeparture(sources, initial);
   const [removed, setRemoved] = useState<{ source: Source; index: number } | null>(null);
   const [busy, setBusy] = useState(!!initial?.length);
   const [notice, setNotice] = useState(initial === null ? m.research_broken() : '');
@@ -461,7 +463,14 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
       )}
       {!review && !full && <SourceLookup onAdd={add} busy={busy} comparison={sources} />}
       {notice && <p role="alert">{notice}</p>}
-      {review && citations.length > 0 && <CitationList rows={citations} selected={selected} onSelect={setSelection} />}
+      {review && citations.length > 0 && (
+        <CitationList
+          rows={citations}
+          selected={selected}
+          onSelect={setSelection}
+          onCopied={selected.length === sources.length ? keepSources : undefined}
+        />
+      )}
       {writable && !!sources.length && (
         <section className="space-y-2 border-t border-border pt-5">
           {review && <h2 className="font-semibold">{m.research_private()}</h2>}

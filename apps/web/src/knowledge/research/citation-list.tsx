@@ -45,7 +45,15 @@ function portableList(rows: Citation[], href: string | null) {
   return lines.join('\n\n') + '\n';
 }
 
-function Delivery({ rows, href }: { rows: Citation[]; href: string | null }) {
+function Delivery({
+  rows,
+  href,
+  onCopied,
+}: {
+  rows: Citation[];
+  href: string | null;
+  onCopied: (() => void) | undefined;
+}) {
   const [status, setStatus] = useState('');
   const text = portableList(rows, href);
   function download() {
@@ -65,7 +73,7 @@ function Delivery({ rows, href }: { rows: Citation[]; href: string | null }) {
   return (
     <div className="min-w-0 space-y-2">
       {href ? (
-        <KnowledgeCitation href={href} selection noteAction={() => action} />
+        <KnowledgeCitation href={href} selection noteAction={() => action} onCopied={onCopied} />
       ) : (
         <>
           <p role="status" className="text-sm">
@@ -98,10 +106,12 @@ export function CitationList({
   rows,
   selected,
   onSelect,
+  onCopied,
 }: {
   rows: Citation[];
   selected: Citation[];
   onSelect: (paths: string[]) => void;
+  onCopied: (() => void) | undefined;
 }) {
   const href = researchHref(
     getLocale(),
@@ -147,7 +157,12 @@ export function CitationList({
         ))}
       </fieldset>
       {selected.length ? (
-        <Delivery key={JSON.stringify(selected.map((item) => item.path))} rows={selected} href={href} />
+        <Delivery
+          key={JSON.stringify(selected.map((item) => item.path))}
+          rows={selected}
+          href={href}
+          onCopied={onCopied}
+        />
       ) : (
         <p role="status" className="text-sm">
           {m.research_list_empty()}

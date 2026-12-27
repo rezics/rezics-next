@@ -15501,6 +15501,8 @@
   "research_incomplete": "Certaines sources n’ont pas pu être vérifiées. Réessayez ou examinez les références disponibles. Une note privée exige la vérification de toutes les sources.",
   "research_intro": "Comparez jusqu’à quatre articles, notes ou passages publiés sur REZICS. Vérifiez si la version a changé avant de partager les sources ou de rédiger une note privée.",
   "research_invalid": "Dans le lecteur, copiez le lien vers une note publiée ou un passage.",
+  "research_leave_title": "Quitter Recherche ?",
+  "research_leave_unsaved": "Vous perdrez les modifications non enregistrées. Le lien copié contient uniquement les sources choisies. Enregistrez vos textes privés séparément.",
   "research_link": "Sources publiques uniquement",
   "research_list_add": "Ajouter un autre passage",
   "research_list_empty": "Sélectionnez au moins une référence disponible.",

@@ -15501,6 +15501,8 @@
   "research_incomplete": "部分来源未能核实。请重试或查看可用引文。创建私密笔记前须核实所有来源。",
   "research_intro": "最多可比较四篇在 REZICS 上发布的论文、笔记或其中的段落。分享来源或撰写私密笔记前，请核对公开版本是否有变。",
   "research_invalid": "请在阅读页面复制公开笔记或段落的链接。",
+  "research_leave_title": "要离开研究页面吗？",
+  "research_leave_unsaved": "离开后，未保存的改动会丢失。复制的链接只包含所选来源。请另行保存私人笔记。",
   "research_link": "仅公开来源",
   "research_list_add": "添加另一段",
   "research_list_empty": "请至少选择一条可用引文。",
