@@ -35,6 +35,7 @@ import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { discoveryFilterApplicability, discoveryKindDirectory, discoveryRegistryDigest } from './discovery-registry.ts';
 import {
   admitDiscoveryRequest,
+  bookShelfSelection,
   discoveryCandidateScanBound,
   isBookViewRequest,
   ownDiscoveryRequest,
@@ -669,6 +670,7 @@ function executeDiscoverySearch(
       if (homeCursor && !home) throw new ProblemError('search_restart_required');
       const ownerRead = <T>(keys: number, read: () => Promise<T>) => (home ? home.owner(keys, read) : read());
       let homeAfter = home?.after ?? feedAfter;
+      const shelf = bookShelfSelection(request, context, admitted.filter);
       const bookView = !introductions && !context.feedWindow && isBookViewRequest(request);
       const terminalBook =
         bookView &&
@@ -1064,7 +1066,7 @@ function executeDiscoverySearch(
             round === 0 &&
             coverage.queryBookFirstWindow
               ? coverage.queryBookFirstWindow(queried)
-              : coverage.queryDiscovery(queried, refill));
+              : coverage.queryDiscovery(queried, refill, shelf));
             if (batch.status !== 'queried') {
               retained = batch.status === 'preparing';
               if (retained && repair) await config.prepare?.(repair);
