@@ -129,14 +129,14 @@ export async function listWatches(
       const statement =
         after === null
           ? `SELECT watch_id::text,${source.resource}::text AS resource_id,created_at::text,${source.revision} AS revision,${source.choices} AS choice_ids
-             FROM ${source.table}
+             FROM ${source.table} AS w
              WHERE route=$1 AND watcher_account_id=$2${source.active}
-             ORDER BY created_at,watch_id LIMIT $3`
+             ORDER BY w.created_at,w.watch_id LIMIT $3`
           : `SELECT watch_id::text,${source.resource}::text AS resource_id,created_at::text,${source.revision} AS revision,${source.choices} AS choice_ids
-             FROM ${source.table}
+             FROM ${source.table} AS w
              WHERE route=$1 AND watcher_account_id=$2${source.active}
                AND (created_at,watch_id)>($3::timestamptz,$4::uuid)
-             ORDER BY created_at,watch_id LIMIT $5`;
+             ORDER BY w.created_at,w.watch_id LIMIT $5`;
       const values =
         after === null
           ? [owner.route, owner.id, WATCH_MANAGEMENT_RAW_BUDGET]
