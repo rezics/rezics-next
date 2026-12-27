@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import type { BookFacetProperty } from './facet-discovery-native.ts';
 import type { StockBookRankExpiry } from './stock-book-rank-window.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -37,6 +38,8 @@ export type PreparationLocator =
       kind: 'repair';
       key: string;
       job: PublicFilterConsumerJob;
+      /** Same native job after enrollment. No page, predicate or disclosure authority is stored. */
+      bookFacet?: BookFacetProperty;
       bookView?: { target: DiscoveryTarget; settlement?: BookViewSettlement; retryUntil: number };
     });
 
@@ -444,7 +447,12 @@ export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefi
       const kind = schedule(locator);
       // Consumer JSON key order changes on a database round trip. The native
       // bootstrap or observation locator is stable across the read and worker.
-      if (locator.kind === 'repair' && kind === 'discovery')
+      if (
+        locator.kind === 'repair' &&
+        (kind === 'discovery' ||
+          (locator.job.consumer.physicalTarget.startsWith(`${prefix}subjects-g`) &&
+            locator.job.job.startsWith('0:bootstrap:')))
+      )
         locator = { ...locator, key: JSON.stringify([locator.job.consumer.physicalTarget, locator.job.job]) };
       if (locator.kind === 'repair') {
         // Repeated pending pages can observe the same committed delivery. The write path owns
@@ -459,7 +467,7 @@ export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefi
                JOIN ${DBOS_SCHEMA}.workflow_status w ON w.workflow_uuid=format($5,p.id,p.revision)
                JOIN ${DBOS_SCHEMA}.workflow_input i USING(workflow_uuid)
                WHERE (p.partition_no,p.prefix,p.kind,p.locator->>'key')=(0,$1,'repair',$2)
-                 AND (p.locator - 'retry')=$3::jsonb AND p.lease_until=0 AND p.due_at<=$4 AND p.expires_at>$4
+                 AND (p.locator - 'retry' - 'bookFacet')=$3::jsonb AND p.lease_until=0 AND p.due_at<=$4 AND p.expires_at>$4
                  AND w.name=$6 AND w.application_name=$7 AND w.queue_name=$8 AND w.status IN ('ENQUEUED','PENDING')
                  AND i.inputs::jsonb #>> '{json,0,id}'=p.id::text
                  AND i.inputs::jsonb #>> '{json,0,prefix}'=p.prefix
@@ -515,6 +523,7 @@ export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefi
                     AND stored.locator ->> 'publication' IS NULL
                     AND (stored.locator ->> 'meaning') IS DISTINCT FROM (EXCLUDED.locator ->> 'meaning')
                   THEN EXCLUDED.due_at
+                  WHEN stored.kind='repair' AND stored.locator ? 'bookFacet' THEN stored.due_at
                   ELSE LEAST(stored.due_at, EXCLUDED.due_at)
                 END
           RETURNING id, revision::text, lease_until::text`,

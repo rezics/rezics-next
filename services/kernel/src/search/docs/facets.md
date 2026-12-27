@@ -101,7 +101,15 @@ captures keep the admitted text/filter and add the requested property to `overfl
 item labels) so Source coverage includes value membership without a second facet protocol. A preparing capture
 hands its exact native repair locator to the same durable Search worker used by Subject pages. Subsequent
 visits retain that delivery. A host without a preparation worker can attempt one inline repair step.
-Neither delivery nor repair success supplies values. A new read must validate the completed preparation.
+
+For the public Book catalogue, the worker also builds keyword and genre values after enrollment settles.
+This applies only to the unscoped, text-free Book type filter with the single matching property in
+name order. The same durable locator records the property. It carries no viewer, text, cursor or result.
+Each batch reopens the original adopted observation, verifies the active generation and release, and
+starts a current execution. The worker resumes the stored frontier, even after the reader leaves or a
+process restarts. A stale job cannot open a replacement observation. Other facet plans retain the
+request-driven builder. A fresh read still checks the complete generation and every START and FINAL
+condition before supplying any values.
 The selected resolver is Source's `PublicFilterSourceBinding.resolve/join`, never another reader. The sole Semantic finite
 population factory is `createFacetPopulationSource(config: Parameters<PublicFilterSourceFactory>[0])`, with
 `readFacetPopulationPage({population,frontier,inputLimit,subjectLimit,capture})` and types in `facet-population-contract.ts`.

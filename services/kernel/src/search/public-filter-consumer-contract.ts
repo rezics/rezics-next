@@ -154,6 +154,8 @@ export type PublicFilterConsumerRepair =
   | Readonly<{
       status: 'progress' | 'settled';
       job: PublicFilterConsumerJob;
+      /** An operational hint. The builder independently verifies the exact adopted Book capture. */
+      bookFacet?: import('./facet-discovery-native.ts').BookFacetProperty;
       /** The original background Book settlement can wake publication. */
       bookView?: { target: import('./account-discovery.ts').DiscoveryTarget; settlement: BookViewSettlement };
       cost: PublicFilterCost;

@@ -489,7 +489,8 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
               const mixed = record.locator.job.consumer.physicalTarget.startsWith(`${options.prefix}discovery-g`);
               const outcome = await options.runtime.repair(
                 record.locator.job,
-                mixed ? { deadline: context.deadline - preparationHandoffMs } : context,
+                mixed || record.locator.bookFacet ? { deadline: context.deadline - preparationHandoffMs } : context,
+                record.locator.bookFacet,
               );
               if (!mixed && 'reason' in outcome && outcome.reason !== 'deadline') {
                 const expired = await readExpiredPreparedRepair(options.pool, record.locator.job, context.deadline);
@@ -500,7 +501,14 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                 }
               }
               const bookView = outcome.status === 'settled' ? outcome.bookView : undefined;
-              const inline = (outcome.status === 'progress' || bookView !== undefined) && mayContinue(mixed);
+              const bookFacet =
+                outcome.status === 'settled' && !record.locator.bookFacet ? outcome.bookFacet : undefined;
+              // One revision hands enrollment to the original value builder.
+              // A value batch already spends the full finite step allowance.
+              const inline =
+                !record.locator.bookFacet &&
+                (outcome.status === 'progress' || bookView !== undefined || bookFacet !== undefined) &&
+                mayContinue(mixed);
               // Mixed repair commits its own verified frontier under this fixed job.
               // While it is making progress the scheduler locator does not change.
               // A crash leaves the same lease to expire and resume that frontier.
@@ -519,9 +527,11 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                       ...locator,
                       bookView: { ...bookView, retryUntil: Number(record.expires_at) },
                     }
-                  : completed
-                    ? null
-                    : { ...locator, ...(retry && { retry }) },
+                  : bookFacet
+                    ? { ...locator, bookFacet }
+                    : completed
+                      ? null
+                      : { ...locator, ...(retry && { retry }) },
                 retry?.delayMs ?? 0,
                 context.deadline,
                 inline,
