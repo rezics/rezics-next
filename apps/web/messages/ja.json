@@ -11480,6 +11480,7 @@
   "music_location_refresh": "現在の対象を更新",
   "music_location_refresh_failed": "現在の対象を更新できませんでした。もう一度更新してください。",
   "music_location_refreshing": "現在の対象を更新しています…",
+  "music_location_restored": "このページだけが復元されました。前の結果を探すには、最初のページからご覧ください。",
   "music_location_retained": "最後に受け入れた結果",
   "music_location_retained_help": "前回の結果を表示しています。",
   "music_location_retry": "再試行",

@@ -11480,6 +11480,7 @@
   "music_location_refresh": "重新整理目前條目",
   "music_location_refresh_failed": "無法重新整理目前條目，請再次重新整理。",
   "music_location_refreshing": "正在重新整理目前條目…",
+  "music_location_restored": "只還原了本頁。要看先前的結果，請回到第一頁。",
   "music_location_retained": "上次接受的結果",
   "music_location_retained_help": "目前顯示上一次的結果。",
   "music_location_retry": "重試",

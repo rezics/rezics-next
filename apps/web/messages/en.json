@@ -11480,6 +11480,7 @@
   "music_location_refresh": "Refresh current Subject",
   "music_location_refresh_failed": "The current Subject could not be refreshed. Try refreshing again.",
   "music_location_refreshing": "Refreshing the current Subject…",
+  "music_location_restored": "Only this page was restored. Start at the first page to find earlier results.",
   "music_location_retained": "Last accepted results",
   "music_location_retained_help": "Showing the previous results.",
   "music_location_retry": "Retry",

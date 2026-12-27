@@ -11480,6 +11480,7 @@
   "music_location_refresh": "현재 Subject 새로고침",
   "music_location_refresh_failed": "현재 Subject를 새로고침하지 못했습니다. 다시 새로고침하세요.",
   "music_location_refreshing": "현재 Subject를 새로고침하는 중…",
+  "music_location_restored": "이 페이지만 복원되었습니다. 앞선 결과는 첫 페이지부터 찾아보세요.",
   "music_location_retained": "마지막으로 수락된 결과",
   "music_location_retained_help": "이전 결과를 표시하고 있습니다.",
   "music_location_retry": "다시 시도",

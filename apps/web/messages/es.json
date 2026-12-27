@@ -11480,6 +11480,7 @@
   "music_location_refresh": "Actualizar el sujeto actual",
   "music_location_refresh_failed": "No se pudo actualizar el sujeto actual. Intenta actualizarlo de nuevo.",
   "music_location_refreshing": "Actualizando el sujeto actual…",
+  "music_location_restored": "Solo se restauró esta página. Empieza en la primera página para buscar resultados anteriores.",
   "music_location_retained": "Últimos resultados aceptados",
   "music_location_retained_help": "Se muestran los resultados anteriores.",
   "music_location_retry": "Reintentar",
