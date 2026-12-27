@@ -116,9 +116,9 @@ function ExportVisit({ owner, title, binding, current }: Props) {
 
   async function run(
     attempt: ManuscriptExportJob,
-    ready?: ManuscriptPreview,
-    output?: (() => void) | EpubProof,
-    selection?: Blob | (() => void),
+    action?:
+      | { ready: ManuscriptPreview; output: (() => void) | EpubProof | undefined }
+      | { selection: Blob | (() => void) },
   ) {
     if (!current() || request.current) return;
     const operation = new AbortController();
@@ -129,7 +129,8 @@ function ExportVisit({ owner, title, binding, current }: Props) {
     setIssue(undefined);
     setDelivery(undefined);
     try {
-      if (ready) {
+      if (action && 'ready' in action) {
+        const { ready, output } = action;
         let epub;
         if (typeof output === 'object') {
           try {
@@ -155,9 +156,11 @@ function ExportVisit({ owner, title, binding, current }: Props) {
         const result = await attempt.prepare(signal, setProgress);
         if (!signal.aborted && current() && result) {
           setReview(result);
+          const selection = action?.selection;
           if (typeof selection === 'function') selection();
           else if (selection) {
             try {
+              if (!('download' in HTMLAnchorElement.prototype)) throw new Error();
               downloadLocalBlob(selection, 'Studio-selection-' + result.outline.slice(-8) + '.json');
               setDelivery('requested');
             } catch {
@@ -333,8 +336,8 @@ function ExportVisit({ owner, title, binding, current }: Props) {
             setIssue(undefined);
             setDelivery(undefined);
           }}
-          onSelection={(action) => void run(job, undefined, undefined, action)}
-          onDeliver={(file, output) => void run(job, file, output)}
+          onSelection={(selection) => void run(job, { selection })}
+          onDeliver={(ready, output) => void run(job, { ready, output })}
         >
           {delivery === 'epubFailed' ? (
             <p role="alert">{epubCopy[locale].failed}</p>

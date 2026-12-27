@@ -22,6 +22,7 @@ type Props = {
   busy: boolean;
   onSelection(action: Blob | (() => void)): void;
   onReturn(): void;
+  onClear(): void;
   onOrder(numbers?: number[]): void;
   onApply(numbers: number[], flat: boolean): void;
   children: ReactNode;
@@ -38,6 +39,7 @@ export function SelectionOrder({
   busy,
   onSelection,
   onReturn,
+  onClear,
   onOrder,
   onApply,
   children,
@@ -57,7 +59,7 @@ export function SelectionOrder({
   const [target, setTarget] = useState('');
   const disabled = busy || loading;
   const numbers = order ?? Array.from(index.byNumber.keys()).filter((number) => !excluded.has(number));
-  const blocked = numbers.length !== review.chapters - excluded.size;
+  const blocked = numbers.length !== review.chapters - excluded.size || numbers.some((n) => !index.byNumber.has(n));
   const matches = proposal?.matches ?? [];
   const changed = matches.filter((match) => match.changed);
   const missing = matches.filter((match) => !match.row).length;
@@ -83,6 +85,7 @@ export function SelectionOrder({
 
   async function load(file: File) {
     reset();
+    onClear();
     setLoading(true);
     const result = await compareSelection(file, index);
     setLoading(false);
@@ -142,6 +145,7 @@ export function SelectionOrder({
               disabled={busy}
               onClick={() => {
                 reset();
+                onClear();
                 setProposal(undefined);
               }}
             >
@@ -305,7 +309,9 @@ export function SelectionOrder({
                   return (
                     <li key={number} className="grid min-w-0">
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="font-medium tabular-nums">{position}</span>
+                        <span className="min-w-8 border-e pe-2 text-center font-medium text-muted-foreground tabular-nums">
+                          {position}
+                        </span>
                         <SectionText row={row} locale={locale} format={format} />
                         {count > 1 && (
                           <Button

@@ -135,6 +135,7 @@ export function ManuscriptSelection({
         excluded={excluded}
         busy={busy}
         onSelection={onSelection}
+        onClear={onReturn}
         onReturn={() => {
           onReturn();
           setOrdering(false);
@@ -153,7 +154,8 @@ export function ManuscriptSelection({
           );
           setOrder(flat ? numbers : undefined);
           setProblem(undefined);
-          setPage(1);
+          const first = rows.findIndex((row) => 'number' in row && row.number === numbers[0]);
+          setPage(Math.floor(first / size) + 1);
           setQuery('');
           setShortest(false);
           setOrdering(false);
@@ -199,6 +201,11 @@ export function ManuscriptSelection({
               value={outline}
               locale={locale}
             />
+            {chapters > 0 && (
+              <Button type="button" className="ui-control ms-auto" variant="outline" onClick={() => setOrdering(true)}>
+                {selectionCopy[locale].action}
+              </Button>
+            )}
           </div>
         )}
         {order && <p>{selectionCopy[locale].flat}</p>}
@@ -313,11 +320,6 @@ export function ManuscriptSelection({
                 >
                   <BookOpen aria-hidden />
                   {epubCopy[locale].proof}
-                </Button>
-              )}
-              {chapters > 0 && (
-                <Button type="button" className="ui-control" variant="outline" onClick={() => setOrdering(true)}>
-                  {selectionCopy[locale].action}
                 </Button>
               )}
               <Button type="button" className="ui-control" variant="ghost" onClick={onSettings}>
