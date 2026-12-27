@@ -27,6 +27,10 @@ type SourceTargets = {
   scripts: BlockMarkdownTarget | null;
 };
 
+function requiresScripts(targets: SourceTargets | null) {
+  return targets?.commonmark === null && targets.scripts !== null;
+}
+
 function SourceForm({
   editor,
   targets,
@@ -42,7 +46,7 @@ function SourceForm({
   const field = useId();
   const source = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
-  const [scriptsEnabled, setScriptsEnabled] = useState(false);
+  const [scriptsEnabled, setScriptsEnabled] = useState(requiresScripts(targets));
   const [editedSource, setEditedSource] = useState<string>();
   const [failure, setFailure] = useState<'stale' | 'invalid' | null>(null);
   const target = scriptsEnabled ? targets.scripts : targets.commonmark;
@@ -159,7 +163,7 @@ export function EditorBlockSourceControl({
           if (!open) close();
         }}
         title={labels.editBlockSource}
-        description={labels.sourceDescription}
+        description={requiresScripts(panel) ? labels.sourceScriptsRequired : labels.sourceDescription}
         closeLabel={cancel}
         finalFocus={() => (current() ? editor.view.dom : false)}
       >

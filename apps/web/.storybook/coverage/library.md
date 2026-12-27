@@ -97,10 +97,10 @@ for a page error heading. The current list handles query failures inline. SameCu
 
 ## VNDB import
 
-CatalogueReview and LargeLibrary open the owner’s retained upload through the route. The other examples
-supply the import region directly. OtherViewer passes a null visit without an upload address. The illustrative
-XML download belongs to the example. A [different member’s lookup](../../../../services/kernel/src/library/list-import-vndb.ts)
-of a retained upload should return 404.
+CatalogueReview and LargeLibrary open retained reviews through the route. ImportDeadline, ResumeRemaining
+and DifferentMember use the same retained address and synthetic HTTP responses. The [Kernel lookup](../../../../services/kernel/src/library/list-import-vndb.ts)
+scopes the upload to its owner. OtherViewer opens the import region signed out without an upload address.
+The illustrative XML download belongs to the regional examples.
 
 | Route | Outcome | Viewer | Story |
 | --- | --- | --- | --- |
@@ -114,13 +114,14 @@ of a retained upload should return 404.
 | apps/web/src/routes/library/import-vndb.tsx | Retry an unacknowledged apply, then distinguish saved status from an unavailable score | owner | apps/web/src/stories/library/imports/vndb-import.stories.tsx#Results |
 | apps/web/src/routes/library/import-vndb.tsx | Refresh the current Library view and retire an old inspection | owner | apps/web/src/stories/library/imports/vndb-import.stories.tsx#LibraryReturn |
 | apps/web/src/routes/library/import-vndb.tsx | Signed-out message in the import region without an upload | signed out | apps/web/src/stories/library/imports/vndb-import.stories.tsx#OtherViewer |
-| apps/web/src/routes/library/import-vndb.tsx | Open the owner’s retained upload address without exposing rows or actions | different member | missing |
+| apps/web/src/routes/library/import-vndb.tsx | Open the same address as another member and get a fresh upload form after a 404 | different member | apps/web/src/stories/library/imports/vndb-import.stories.tsx#DifferentMember |
+| apps/web/src/routes/library/import-vndb.tsx | Choose whether to resume or review two changes after the server deadline leaves one saved | owner | apps/web/src/stories/library/imports/vndb-import.stories.tsx#ImportDeadline |
+| apps/web/src/routes/library/import-vndb.tsx | Resume only the remaining Library state and separate vote and see all three receipts | owner | apps/web/src/stories/library/imports/vndb-import.stories.tsx#ResumeRemaining |
 | apps/web/src/routes/library/import-vndb.tsx | Save choices, leave and reopen the unchanged upload with those choices intact | owner | missing |
-| apps/web/src/routes/library/import-vndb.tsx | Resume a batch stopped by the server after one recorded effect | owner | missing |
 
 apps/web/src/stories/library/imports/vndb-import.stories.tsx#UnchangedReopen supplies the same preview as Review.
-Results retries an uncertain command. The [lifecycle fixture](../../src/library/personal-list-import/lifecycle.ts) always returns `stopped: null` on success.
-[Resuming a stopped batch](../../src/library/personal-list-import/results.tsx) requires a partial receipt.
+Results retries an uncertain command. ImportDeadline receives a [partial acknowledgement](../../src/kernel/fake/vndb-import.ts).
+ResumeRemaining is the hidden interaction that checks the resumed requests against the original review IDs.
 
 ## Library overview
 

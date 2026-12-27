@@ -309,7 +309,8 @@ export async function readVerificationTitle(
     return await withVerificationDeadline(
       async (signal) => {
         const subject = await client.subjects({ id: subjectId }).get({ headers: { authorization }, fetch: { signal } });
-        const labels = subject.error ? undefined : subject.data?.subject?.labels;
+        if (subject.status !== 200 || subject.error || subject.data?.subject?.id !== subjectId) return null;
+        const labels = subject.data.subject.labels;
         return labels
           ? (languages.map((language) => labels[language]).find((label) => label !== undefined) ??
               Object.values(labels)[0] ??

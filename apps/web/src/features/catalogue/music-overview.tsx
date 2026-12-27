@@ -1,4 +1,4 @@
-import { useContext, type ComponentProps, type ReactNode } from 'react';
+import { useContext, useId, useRef, type ComponentProps, type ReactNode } from 'react';
 import { creditQualifierLabels } from '../../subject/qualified-relations';
 import { m } from '../../paraglide/messages.js';
 import { OverviewContext } from '../pages/overview-context';
@@ -6,6 +6,7 @@ import { CandidateValue } from '../pages/scalar-value';
 import { pageText, spoilerLevel, type Stmt } from '../pages/shared';
 import { SubjectListPreview } from '../pages/subject-list-preview';
 import { SpoilerBlur } from '../pages/values';
+import type { PartStream } from './work-parts';
 
 /** Preview one already loaded window. Only its owner can request a different page. */
 export function MusicList<T>({
@@ -13,6 +14,7 @@ export function MusicList<T>({
   label,
   locale,
   limit = 5,
+  stream,
   selected,
   children,
 }: {
@@ -20,21 +22,41 @@ export function MusicList<T>({
   label: string;
   locale: string;
   limit?: number;
+  stream?: PartStream;
   selected?: T | undefined;
   children: (row: T, index: number) => ReactNode;
 }) {
+  const listId = useId();
+  const list = useRef<HTMLUListElement>(null);
   if (!rows.length) return null;
+  const o = { locale: locale as never };
+  const disclosure =
+    stream?.direction === 'forward' && stream.property === 'schema:track' && rows.length > limit
+      ? {
+          controls: listId,
+          moreLabel: m.music_listing_expand({ count: rows.length }, o),
+          lessLabel: m.music_listing_collapse({ count: limit }, o),
+          onKeyboardExpand() {
+            const first = list.current?.children.item(limit);
+            if (!(first instanceof HTMLElement)) return;
+            const target = first.querySelector<HTMLElement>('a[href], button:enabled') ?? first;
+            target.focus({ preventScroll: true });
+            target.scrollIntoView?.({ block: 'center' });
+          },
+        }
+      : undefined;
   return (
     <SubjectListPreview
       locale={locale}
       label={label}
       count={rows.length}
+      disclosure={disclosure}
       limit={limit}
       initiallyExpanded={selected !== undefined && rows.indexOf(selected) >= limit}
       fullHref={undefined}
     >
       {(visible) => (
-        <ul aria-label={label} className="min-w-0 divide-y divide-border/70">
+        <ul ref={list} id={disclosure?.controls} aria-label={label} className="min-w-0 divide-y divide-border/70">
           {rows.slice(0, visible).map(children)}
         </ul>
       )}
