@@ -17844,6 +17844,7 @@
   "subject_compare_change": "Ändern",
   "subject_compare_change_first": "Ersten Eintrag ändern",
   "subject_compare_change_second": "Zweiten Eintrag ändern",
+  "subject_compare_chapter_scope": "Eine Zeile zeigt Einträge für denselben Kapiteldatensatz. Eine Lücke kann am unvollständigen Katalog liegen.",
   "subject_compare_choose": "„{title}“ vergleichen mit",
   "subject_compare_different": "Unterschiedliche Werte",
   "subject_compare_empty": "In diesen Einträgen sind keine vergleichbaren Angaben sichtbar.",

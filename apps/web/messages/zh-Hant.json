@@ -17844,6 +17844,7 @@
   "subject_compare_change": "更換",
   "subject_compare_change_first": "更換第一個條目",
   "subject_compare_change_second": "更換第二個條目",
+  "subject_compare_chapter_scope": "同一列的項目指向同一筆章節紀錄。缺漏可能是因為目錄尚未收錄完整。",
   "subject_compare_choose": "選擇與「{title}」比較的條目",
   "subject_compare_different": "不同的值",
   "subject_compare_empty": "這兩個條目暫無可供比較的資料。",

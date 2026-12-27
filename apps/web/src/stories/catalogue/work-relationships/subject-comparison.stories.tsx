@@ -15,6 +15,9 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { GREGORIAN_CALENDAR } from '../../../subject/time-presentation';
 import { classifySubjectInput } from '../../../subject/pasted-reference';
+import { interruptEditionContents } from '../../../kernel/fake/chapter-search';
+import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
+import { longSerial, prepareLongSerial } from '../../../kernel/fixtures/classic-books';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
 import { bookEditions } from '../../../kernel/fixtures/book-showcase';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
@@ -373,6 +376,73 @@ function observeVisit(context: PageStoryContext) {
     if (comparisonVisit === context) comparisonVisit = undefined;
   };
 }
+
+function editionContents(prepare: () => () => void) {
+  prepareLongSerial();
+  return (
+    <PageStory
+      visitor="Signed Out"
+      onReady={observeVisit}
+      prepareFixture={prepare}
+      audienceFixture="classic"
+      ratingsFixture="subject-ratings-global"
+      path={comparisonHref(getLocale(), {
+        left: longSerial.edition,
+        right: longSerial.revised,
+        needs: 'translator-language',
+      })}
+    />
+  );
+}
+
+function interruptedContents() {
+  const close = prepareClassicBookFixture();
+  const release = interruptEditionContents(longSerial.revised);
+  return () => {
+    release();
+    close();
+  };
+}
+
+export const EditionContents: Story = {
+  name: 'Translations · selected and expanded editions',
+  render: () => editionContents(prepareClassicBookFixture),
+};
+
+export const InterruptedEdition: Story = {
+  name: 'Translations · retry the expanded edition in Chapters',
+  render: () => editionContents(interruptedContents),
+};
+
+export const ChapterReturn: Story = {
+  ...EditionContents,
+  name: 'Interaction · find a late match and return to the translator comparison',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const placement = (n: number) =>
+      canvasElement.querySelector<HTMLAnchorElement>(`a[data-placement="${longSerial.membership(n)}"]`);
+    const chapters = await canvas.findByRole('tab', { name: m.book_contents_chapters() }, { timeout: 12000 });
+    const visit = comparisonVisit;
+    if (!visit) throw new Error('Comparison route did not mount.');
+    const href = visit.router.state.location.publicHref;
+    await userEvent.click(chapters);
+    const more = await canvas.findByRole('button', { name: m.disclosure_show_more() });
+    await waitFor(() =>
+      expect(placement(2001)?.closest('tr')).toHaveTextContent(m.literary_edition_chapters_unmatched()),
+    );
+    await userEvent.click(more);
+    await waitFor(() => expect(placement(2018)).toHaveFocus());
+    await expect(placement(2018)?.closest('tr')).toBe(placement(2001)?.closest('tr'));
+    await userEvent.click(placement(2018)!);
+    await canvas.findByRole('navigation', { name: m.subject_contents() });
+    visit.router.history.back();
+    await waitFor(() => expect(placement(2018)).toHaveFocus(), { timeout: 8000 });
+    await userEvent.click(canvas.getByRole('tab', { name: m.subject_details() }));
+    await expect(visit.router.state.location.publicHref).toBe(href);
+    await expect(canvas.getByRole('table')).toHaveTextContent('Elena Park');
+  },
+};
 
 /** Replacing an edition must not silently move the request to the next visible option. */
 export const RequestedEdition: Story = {

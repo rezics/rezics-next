@@ -91,6 +91,14 @@ async function records(id: string, query: ChapterQuery, request: Request) {
   return matches;
 }
 
+let interrupted: string | undefined;
+export function interruptEditionContents(id: string) {
+  interrupted = id;
+  return () => {
+    interrupted = undefined;
+  };
+}
+
 export const routes: FakeRoute[] = [
   {
     method: 'POST',
@@ -98,6 +106,10 @@ export const routes: FakeRoute[] = [
     story: async ({ request, match }) => {
       const id = match![1]!;
       const query = (await request.json()) as ChapterQuery | ChapterFacetQuery;
+      if (id === interrupted && query.scope.kind === 'catalogue' && !('facets' in query)) {
+        interrupted = undefined;
+        return { status: 503, code: 'index_not_ready' };
+      }
       // Sparse tag searches exercise the same explicit continuation as native index preparation.
       if (!('facets' in query) && id === longSerial.id && query.filter) {
         const cursors = [undefined, 'checking:1', 'checking:2', 'chapters:0'];

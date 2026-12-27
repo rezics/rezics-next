@@ -28,6 +28,7 @@ export type ComparisonRecord = {
   type: Text;
   facts: Fact[];
   fields?: Record<string, Text>;
+  edition?: { release: string; chapters: boolean };
   software?: boolean;
 };
 export type Pair = { left: ComparisonRecord; right: ComparisonRecord };

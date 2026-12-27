@@ -17844,6 +17844,7 @@
   "subject_compare_change": "Cambiar",
   "subject_compare_change_first": "Cambiar la primera entrada",
   "subject_compare_change_second": "Cambiar la segunda entrada",
+  "subject_compare_chapter_scope": "Cada fila agrupa las entradas vinculadas al mismo registro de capítulo. Puede haber huecos si el catálogo está incompleto.",
   "subject_compare_choose": "Comparar «{title}» con",
   "subject_compare_different": "Valores diferentes",
   "subject_compare_empty": "Estas entradas no muestran datos comparables.",

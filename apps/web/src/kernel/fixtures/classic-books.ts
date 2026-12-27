@@ -299,6 +299,10 @@ export function prepareLongSerial() {
     add(holder, statement(longSerial.membership(3030 + i), 'schema:exampleOfWork', book.id, source));
     add(holder, statement(longSerial.membership(3040 + i), 'schema:inLanguage', 'en', source));
   }
+  for (const [i, holder] of [edition, revised].entries()) {
+    const translator = node(longSerial.chapter(3050 + i), 'schema:Person', { en: i ? 'Elena Park' : 'Jon Reed' });
+    add(holder, statement(longSerial.membership(3050 + i), 'schema:translator', translator.id, source));
+  }
   const series = node(longSerial.series, 'schema:BookSeries', { en: 'The Lantern Fleet', 'zh-Hant': '燈船系列' });
   const companion = node(longSerial.companion, 'schema:Book', { en: 'The Winter Crossing', 'zh-Hant': '冬渡' });
   const keeper = node(longSerial.keeper, 'wd:Q95074', { en: 'Mira Vale', 'zh-Hant': '米拉', 'zh-Hans': '米拉' });
