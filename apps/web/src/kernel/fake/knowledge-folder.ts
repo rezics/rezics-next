@@ -24,9 +24,11 @@ type Fixture = {
   structureRevisionId: string;
   scenario: 'lost' | 'shared' | 'normal';
 };
+// The private editor and its media selections require routed document and revision IDs.
+const exampleId = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(300 + n).padStart(12, '0');
 let active: Fixture | undefined;
 export function prepareFolderExample(scenario: Fixture['scenario']) {
-  const fixture = { saved: [], structureRevisionId: crypto.randomUUID(), scenario };
+  const fixture = { saved: [], structureRevisionId: exampleId(0), scenario };
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
@@ -117,13 +119,14 @@ export const routes: FakeRoute[] = [
         )
       )
         return invalid;
-      fixture.structureRevisionId = crypto.randomUUID();
+      const base = 4 * fixture.saved.length;
+      fixture.structureRevisionId = exampleId(base + 1);
       const receipt = {
         notebookId: folderNotebook,
-        documentId: crypto.randomUUID(),
-        revisionId: crypto.randomUUID(),
+        documentId: exampleId(base + 2),
+        revisionId: exampleId(base + 3),
         structureRevisionId: fixture.structureRevisionId,
-        placementId: crypto.randomUUID(),
+        placementId: exampleId(base + 4),
       };
       fixture.saved.push({
         receipt,
