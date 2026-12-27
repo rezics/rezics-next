@@ -517,7 +517,9 @@ export function LiteraryReaderEntry({
                     <LiteraryNativeWindow
                       key={`${native.node}:${native.property}:${native.direction}`}
                       comparison={comparison}
-                      editionVisit={editionDigest ? { digest: editionDigest, viewer } : undefined}
+                      editionVisit={
+                        editionDigest ? { digest: editionDigest, viewer, cursor: rowContinuation?.cursor } : undefined
+                      }
                       searchEditions={
                         !!editionDigest &&
                         !visit.invalid &&

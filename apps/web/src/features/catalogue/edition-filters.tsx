@@ -25,7 +25,10 @@ type Attribute = { value: string; label: string; lang?: string; date?: string };
 type Attributes = Partial<Record<Property, Attribute[]>>;
 type Filters = Partial<Record<Property, string>>;
 
+export type EditionSelection = { title: string; filters: Filters };
+
 type Edition = {
+  printing?: string | undefined;
   id: string;
   statement?: string | { id: string } | undefined;
   label: { text: string };
@@ -114,12 +117,17 @@ function EditionFilter({
   );
 }
 
-type Source = { work: string; software?: boolean; rows: readonly unknown[]; cards: unknown; items: readonly Edition[] };
+type Source = {
+  work: string;
+  software?: boolean;
+  rows: readonly unknown[];
+  cards: unknown;
+  items: readonly Edition[];
+  book?: { initial: EditionSelection | undefined; focused: Edition | undefined };
+};
 
 /** Mounted within one authorized stream window. Filtering never advances a cursor or requests another page. */
 export function useEditionFilters(source: Source | undefined, locale: string, level: number) {
-  const [filters, setFilters] = useState<Filters>({});
-  const [title, setTitle] = useState('');
   const languageTrigger = useRef<HTMLButtonElement>(null);
   const o = { locale: locale as never };
   const cards = useMemo(() => {
@@ -155,23 +163,35 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
     languages: lines(item, ['schema:inLanguage']),
     publication: lines(item, ['schema:datePublished', 'wdt:P437', 'schema:publisher']),
   });
-  const query = title.trim().toLocaleLowerCase(locale);
-  const active = properties.filter((property) => !!filters[property]);
-  const filtered = !!query || active.length > 0;
-  const matches = (item: Edition) => matchesSelection(item, filters);
-  function matchesSelection(item: Edition, selection: Filters) {
+  const items = source?.items ?? [];
+  const normalize = (text: string) => text.trim().toLocaleLowerCase(locale);
+  function matchesSelection(item: Edition, selection: Filters, query: string) {
     return (
-      !filtered ||
-      (!item.gated &&
-        (!query || item.label.text.toLocaleLowerCase(locale).includes(query)) &&
-        active.every(
-          (property) =>
-            !selection[property] || values(item, property)?.some(({ value }) => value === selection[property]),
-        ))
+      !item.gated &&
+      (!query ||
+        normalize(item.label.text).includes(query) ||
+        (!!item.printing && normalize(item.printing).includes(query))) &&
+      properties.every(
+        (property) =>
+          !selection[property] || values(item, property)?.some(({ value }) => value === selection[property]),
+      )
     );
   }
-  const items = source?.items ?? [];
-  if (items.length < 2) return { controls: null, matches: () => true, notes, release, selectionKey: '' };
+  const [initial] = useState(() => {
+    const book = source?.book;
+    if (!book?.initial) return;
+    const { focused, initial } = book;
+    // A changed card must never hide the statement the chapter has returned to.
+    if (focused && !matchesSelection(focused, initial.filters, normalize(initial.title))) return;
+    return initial;
+  });
+  const [filters, setFilters] = useState<Filters>(initial?.filters ?? {});
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const query = normalize(title);
+  const filtered = !!query || properties.some((property) => !!filters[property]);
+  const selection = source?.book && filtered ? { title, filters } : undefined;
+  const matches = (item: Edition) => !filtered || matchesSelection(item, filters, query);
+  if (items.length < 2 && !initial) return { controls: null, matches: () => true, notes, release, selectionKey: '' };
 
   const shown = items.filter(matches).length;
   const showUnspecified = { ...filters, 'schema:inLanguage': missingLanguage };
@@ -179,7 +199,7 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
     source?.software &&
     !shown &&
     filters['schema:inLanguage'] &&
-    items.some((item) => matchesSelection(item, showUnspecified));
+    items.some((item) => matchesSelection(item, showUnspecified, query));
   const allLanguages = { ...filters, 'schema:inLanguage': '' };
   const canCheckPackages =
     source?.software &&
@@ -187,7 +207,7 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
     items.some(
       (item) =>
         !matches(item) &&
-        matchesSelection(item, allLanguages) &&
+        matchesSelection(item, allLanguages, query) &&
         values(item, 'schema:inLanguage')?.some((option) => option.value !== missingLanguage),
     );
   const labels: Record<Property, string> = {
@@ -200,7 +220,11 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
   const selectors = ordered.flatMap((property) => {
     const distinct = new Map<string, Attribute>();
     for (const item of items) for (const option of values(item, property) ?? []) distinct.set(option.value, option);
-    if (!distinct.size || (distinct.size === 1 && items.every((item) => values(item, property)?.length))) return [];
+    const carried = initial?.filters[property];
+    if (carried && !distinct.has(carried))
+      distinct.set(carried, { value: carried, label: m.literary_edition_absent({}, o) });
+    if (!carried && (!distinct.size || (distinct.size === 1 && items.every((item) => values(item, property)?.length))))
+      return [];
     const options = [...distinct.values()].sort((left, right) =>
       property === 'schema:datePublished'
         ? Number(right.value) - Number(left.value)
@@ -229,10 +253,12 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
   const extra = selectors.filter((row) => !primary.includes(row));
   const compact = !!source?.software && !!primary.length && (items.length > 4 || extra.length > 1);
   const selectorGrid = 'grid min-w-0 grid-cols-2 gap-3 empty:hidden sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]';
+  const searchLabel = source?.book ? m.literary_edition_find({}, o) : m.thread_saved_discussions_search({}, o);
   const find = (!source?.software || items.length > 4) && (
     <Input
-      aria-label={m.thread_saved_discussions_search({}, o)}
-      placeholder={m.thread_saved_discussions_search({}, o)}
+      aria-label={searchLabel}
+      maxLength={source?.book ? 256 : undefined}
+      placeholder={searchLabel}
       type="search"
       value={title}
       onChange={(event) => setTitle(event.currentTarget.value)}
@@ -289,5 +315,13 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
       {canRecover && languageChoice(m.game_reader_missing_language({}, o), showUnspecified)}
     </fieldset>
   );
-  return { controls, matches, notes, release, selectionKey: JSON.stringify([query, filters]) };
+  return {
+    controls,
+    matches,
+    notes,
+    release,
+    selection,
+    restored: !!initial,
+    selectionKey: JSON.stringify([query, filters]),
+  };
 }

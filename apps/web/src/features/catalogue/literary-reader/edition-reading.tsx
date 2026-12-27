@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { BookOpen, ChevronDown } from 'lucide-react';
@@ -20,6 +20,7 @@ export function EditionReadingOptions({
   infoId,
   open,
   toggle,
+  next,
   ...reading
 }: Omit<Reading, 'edition'> & {
   identity: EditionIdentityScope;
@@ -27,8 +28,16 @@ export function EditionReadingOptions({
   infoId: string;
   open: boolean;
   toggle(): void;
+  next: (() => void) | undefined;
 }) {
   const [attempt, retry] = useState(0);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    if (!open || !button || document.activeElement === button) return;
+    button.focus({ preventScroll: true });
+    button.scrollIntoView({ block: 'center' });
+  }, [open]);
   const panel = titleId + '-reading';
   const row = titleId + ' ' + infoId;
   const details = panel + '-identity';
@@ -38,6 +47,7 @@ export function EditionReadingOptions({
         type="button"
         variant="secondary"
         className="ui-control-sm max-w-full justify-self-start whitespace-normal"
+        ref={trigger}
         aria-expanded={open}
         aria-controls={panel}
         aria-describedby={row}
@@ -57,6 +67,16 @@ export function EditionReadingOptions({
               row={row + ' ' + details}
               retry={() => retry(attempt + 1)}
             />
+            {next && (
+              <Button
+                type="button"
+                variant="link"
+                className="ui-control px-0 max-w-full whitespace-normal underline"
+                onClick={next}
+              >
+                {m.literary_edition_check_next({}, { locale: reading.locale })}
+              </Button>
+            )}
           </>
         )}
       </div>
