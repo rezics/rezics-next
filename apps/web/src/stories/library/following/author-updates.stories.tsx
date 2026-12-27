@@ -20,6 +20,8 @@ const owner = id(1);
 const writers = [
   communityAuthor,
   { ...communityAuthor, id: id(2), handle: 'mira-west' },
+  { ...communityAuthor, id: id(6), handle: 'mira-north' },
+  { ...communityAuthor, id: id(7), handle: 'lightship', displayName: 'Lian Wu' },
   { ...communityAuthor, id: id(3), handle: 'river', displayName: 'River Lee' },
 ];
 const letters = [
@@ -68,7 +70,41 @@ const rows = letters.map(([title, text], index) => {
   };
 });
 
-function prepare(empty = false) {
+const logs = [
+  [
+    'The afternoon crossing',
+    'A headwind at the point cost us twenty minutes. We still made the last lock before dusk.',
+  ],
+  [
+    'The keeper’s garden',
+    'From the harbour you can only see the top of the wall. This spring a pear tree rose above it.',
+  ],
+  [
+    'The bell at low tide',
+    'On the north shore the old bell is barely audible. We used a flag to help the boats find us.',
+  ],
+].map(([title, text], index) => {
+  const threadId = id(40 + index);
+  const createdAt = rows[index + 1]!.createdAt;
+  return {
+    ...rows[0]!,
+    id: threadId,
+    title: 'Harbour log · ' + title,
+    authorId: id(6),
+    createdAt,
+    firstPost: {
+      ...rows[0]!.firstPost,
+      id: id(50 + index),
+      threadId,
+      authorId: id(6),
+      revisionId: id(60 + index),
+      createdAt,
+      body: fromPlainText(text!, 'blocks'),
+    },
+  };
+});
+
+function prepare(empty = false, inbox = false) {
   const requests = prepareStoryServerRequests();
   const settings = prepareRoutedReadingFixture(
     owner,
@@ -77,7 +113,16 @@ function prepare(empty = false) {
         ...defaultSidebar,
         authorUpdates: empty
           ? []
-          : [{ accountId: communityAuthor.id, threadId: rows[5]!.id }, { accountId: id(2) }, { accountId: id(4) }],
+          : inbox
+            ? [
+                { accountId: communityAuthor.id, threadId: rows[5]!.id },
+                { accountId: id(6), threadId: logs[2]!.id },
+                { accountId: id(2) },
+                { accountId: id(4) },
+                { accountId: id(3) },
+                { accountId: id(7), threadId: rows[4]!.id },
+              ]
+            : [{ accountId: communityAuthor.id, threadId: rows[5]!.id }, { accountId: id(2) }, { accountId: id(4) }],
       },
     }),
   );
@@ -113,21 +158,32 @@ function prepare(empty = false) {
       const writer = writers.find((author) => pathname === '/v1/accounts/' + author.id + '/threads');
       if (writer) {
         if (writer.id === id(2)) return Response.json({ code: 'not_found' }, { status: 404 });
-        const source = writer.id === communityAuthor.id ? rows : [];
+        const source = writer.id === communityAuthor.id ? rows : writer.id === id(6) ? logs : [];
+        // Two empty pages separate the neighbour from the marker, including across requests.
+        if (inbox && source === rows && query.get('order') === 'newest') {
+          const cursor = query.get('cursor');
+          if (cursor === '5' || cursor === 'gap') {
+            return Response.json({ threads: [], next: cursor === '5' ? 'gap' : 'resume' });
+          }
+        }
         const ordered = query.get('order') === 'oldest' ? [...source].reverse() : source;
         const size = Number(query.get('limit'));
-        const offset = Number(query.get('cursor') ?? 0);
+        const offset = query.get('cursor') === 'resume' ? 5 : Number(query.get('cursor') ?? 0);
         return Response.json({
           threads: ordered.slice(offset, offset + size),
           next: offset + size < ordered.length ? String(offset + size) : null,
         });
       }
-      const row = rows.find(
+      const row = [...rows, ...logs].find(
         (item) => pathname === '/v1/threads/' + item.id || pathname === '/v1/threads/' + item.id + '/reading-page',
       );
       if (row) {
         if (!pathname.endsWith('/reading-page')) return Response.json({ thread: row });
-        const page = authoredReadingPage(row, [], [{ ...communityAuthor, avatar: null }]);
+        const page = authoredReadingPage(
+          row,
+          [],
+          [{ ...writers.find((author) => author.id === row.authorId)!, avatar: null }],
+        );
         page.viewer = { kind: 'account', id: owner };
         page.watch = { state: 'unavailable', retryable: true };
         page.currentness.watch = 'unavailable';
@@ -151,4 +207,10 @@ export const IslandLetters: StoryObj<typeof meta> = {
 };
 export const FirstSubscription: StoryObj<typeof meta> = {
   render: () => <PageStory visitor="Signed In" accountId={owner} path="/feeds" prepareFixture={() => prepare(true)} />,
+};
+
+export const HarbourInbox: StoryObj<typeof meta> = {
+  render: () => (
+    <PageStory visitor="Signed In" accountId={owner} path="/feeds" prepareFixture={() => prepare(false, true)} />
+  ),
 };
