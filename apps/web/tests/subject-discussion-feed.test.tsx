@@ -27,7 +27,7 @@ const publicationDate = '2026-10-24T00:00:00.000Z';
 const entry = communityCurrentEntry('discussion', subject, PAGE_GLOBAL_CONTEXT);
 const direct = communityThread('discussion');
 const review = communityThread('review');
-const question = { ...communityThread('discussion', true), question: true };
+const question = { ...communityThread('discussion', true), question: true as const };
 
 const resultRow = (kind: 'discussion' | 'review' | 'question', thread: typeof direct) => ({
   kind,
@@ -118,9 +118,67 @@ test('mixed Subject community deduplicates cards, carries independent continuati
   expect(html).toContain('communityCursor=current-feed&amp;realmsCursor=next-realm#subject-community-realms');
 });
 
+test('active Discussion keeps the visible reply and both windows without carrying public activity', async () => {
+  const latestReply = { postId: '01900000-0000-7000-8000-000000000007', at: '2026-10-24T09:15:00.000Z' };
+  const { client, requests } = feedClient({
+    feed: {
+      entries: [
+        resultRow('question', question),
+        {
+          ...resultRow('discussion', direct),
+          activity: { replyStatus: 'unaccepted', latestReply },
+        },
+      ],
+      next: 'older',
+      entry,
+    },
+    realms: { realms: [realm], next: null },
+  });
+  const read = await readSubjectDiscussion(
+    client,
+    {
+      id: subject.id,
+      locale: 'en',
+      view: 'discussion',
+      sort: 'active',
+      communityCursor: 'seen',
+      realmsCursor: 'clubs',
+    },
+    'Bearer permitted-reader',
+  );
+  const query = requests.find((url) => url.pathname.endsWith('/community'))!.searchParams;
+  expect(Object.fromEntries(query)).toMatchObject({ kind: 'discussion', sort: 'active', cursor: 'seen' });
+  expect(read.feed).toMatchObject({
+    state: 'ready',
+    items: [{ kind: 'discussion', activity: { replyStatus: 'unaccepted', latestReply } }],
+  });
+  expect(JSON.stringify(read)).not.toContain('2026-10-24T11:25:00.000Z');
+  const visitHref = `${address}/discussion?sort=active&communityCursor=seen&realmsCursor=clubs`;
+  const html = renderToStaticMarkup(
+    <SubjectDiscussionView
+      read={read}
+      view="discussion"
+      base={address}
+      visitHref={visitHref}
+      subjectId={subject.id}
+      locale="en"
+    />,
+  );
+  expect(html).not.toContain('data-feed-kind="question"');
+  expect(html).toContain(`post=${latestReply.postId}`);
+  const back = `${visitHref}#subject-replies-${direct.id}`;
+  expect(html).toContain(`subjectReturn=${encodeURIComponent(back)}`);
+  expect(subjectPublicationReturn(back, [subject.id], 'en', direct.id)).toBe(back);
+  expect(html).toContain('sort=active&amp;communityCursor=older&amp;realmsCursor=clubs#subject-community-feed');
+});
+
 test('Questions asks only for directly related questions and preserves the selected Realm on publishing return', async () => {
   const { client, requests } = feedClient({
-    feed: { entries: [resultRow('discussion', direct), resultRow('question', question)], entry, next: null },
+    feed: {
+      entries: [resultRow('discussion', direct), resultRow('question', direct), resultRow('question', question)],
+      entry,
+      next: null,
+    },
     realmAuthoring: true,
   });
   const read = await readSubjectDiscussion(client, {
@@ -184,18 +242,36 @@ test('Questions carries only a listing in the selected Realm and locale', () => 
   expect(questionListReturn(results, realm.id, 'fr')).toBeUndefined();
 });
 
-test('Questions keeps the current filter window without assuming permission to ask', async () => {
-  const { client } = feedClient({
-    feed: { entries: [resultRow('question', question)], next: 'later' },
+test('Questions keeps the active window without assuming permission to ask', async () => {
+  const acceptedAnswer = {
+    postId: '01900000-0000-7000-8000-000000000007',
+    revisionId: '01900000-0000-7000-8000-000000000008',
+    excerpt: null,
+  };
+  const latestReply = { postId: '01900000-0000-7000-8000-000000000009', at: '2026-10-25T10:10:00.000Z' };
+  const { client, requests } = feedClient({
+    feed: {
+      entries: [
+        {
+          ...resultRow('question', question),
+          thread: { ...question, card: { ...question.card, acceptedAnswer } },
+          activity: { replyStatus: 'answered', latestReply },
+        },
+      ],
+      next: 'later',
+    },
   });
   const read = await readSubjectDiscussion(client, {
     id: subject.id,
     locale: 'en',
     view: 'questions',
+    sort: 'active',
     communityCursor: 'second',
     realm: realm.id,
   });
-  const visitHref = `${address}/questions?realm=${realm.id}&communityCursor=second`;
+  const query = requests.find((url) => url.pathname.endsWith('/community'))!.searchParams;
+  expect(Object.fromEntries(query)).toMatchObject({ kind: 'question', sort: 'active', cursor: 'second' });
+  const visitHref = `${address}/questions?sort=active&realm=${realm.id}&communityCursor=second`;
   const html = renderToStaticMarkup(
     <SubjectDiscussionView
       read={read}
@@ -208,17 +284,23 @@ test('Questions keeps the current filter window without assuming permission to a
     />,
   );
   expect(html).not.toContain('/publish/');
-  expect(html).toContain(`href="${address}/questions?communityCursor=second"`);
+  expect(html).toContain(`href="/en/posts/${acceptedAnswer.postId}/revisions/${acceptedAnswer.revisionId}"`);
+  expect(html).toContain(`post=${latestReply.postId}`);
+  expect(html).toContain(`href="${address}/questions?sort=active&amp;communityCursor=second"`);
   expect(html).not.toContain(`href="${visitHref.replaceAll('&', '&amp;')}"`);
   expect(html).toContain(
-    `href="${address}/questions?realm=${realm.id}&amp;communityCursor=later#subject-community-feed"`,
+    `href="${address}/questions?sort=active&amp;realm=${realm.id}&amp;communityCursor=later#subject-community-feed"`,
   );
   expect(html).toContain(`subjectReturn=${encodeURIComponent(`${visitHref}#subject-question-${question.id}`)}`);
 });
 
 test('Questions restores only the originating link in a continued Realm window', async () => {
   const { client } = feedClient({
-    feed: { entries: [resultRow('question', direct), resultRow('question', question)], entry, next: null },
+    feed: {
+      entries: [resultRow('question', { ...direct, question: true }), resultRow('question', question)],
+      entry,
+      next: null,
+    },
   });
   const communityCursor = 'window/+?=&';
   const visitHref = `${address}/questions?${new URLSearchParams({ realm: realm.id, communityCursor })}`;
@@ -302,6 +384,38 @@ test('the mixed feed uses protected cards only for the admitted reader', async (
     state: 'ready',
     items: [{ kind: 'discussion', thread: { id: protectedThread.id } }],
   });
+});
+
+test('an empty activity window can continue or restart independently of the Realm directory', async () => {
+  const visitHref = `${address}/discussion?sort=active&communityCursor=seen&realmsCursor=clubs`;
+  for (const next of ['more', null]) {
+    const { client } = feedClient({
+      feed: { entries: [], entry, next },
+      realms: { realms: [realm], next: null },
+    });
+    const read = await readSubjectDiscussion(client, {
+      id: subject.id,
+      locale: 'en',
+      view: 'discussion',
+      sort: 'active',
+      communityCursor: 'seen',
+      realmsCursor: 'clubs',
+    });
+    const html = renderToStaticMarkup(
+      <SubjectDiscussionView
+        read={read}
+        view="discussion"
+        base={address}
+        visitHref={visitHref}
+        subjectId={subject.id}
+        locale="en"
+      />,
+    );
+    expect(html).toContain('sort=active&amp;realmsCursor=clubs#subject-community-feed');
+    if (next)
+      expect(html).toContain('sort=active&amp;communityCursor=more&amp;realmsCursor=clubs#subject-community-feed');
+    else expect(html).not.toContain('rel="next"');
+  }
 });
 
 test('restarting an expired feed preserves the open Realm directory window', async () => {

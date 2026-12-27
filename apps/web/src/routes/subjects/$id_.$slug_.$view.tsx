@@ -226,7 +226,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       )
         throw notFound();
       const locale = getLocale();
-      const sort = validateSubjectThreadSort(deps.sort, 'discussion');
+      const sort = deps.sort === 'active' ? 'active' : validateSubjectThreadSort(deps.sort, 'discussion');
       const search = new URLSearchParams({
         ...(sort ? { sort } : {}),
         ...(deps.realm ? { realm: deps.realm } : {}),

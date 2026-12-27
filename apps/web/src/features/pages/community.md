@@ -7,6 +7,21 @@ question behind a recorded score is unavailable. Keep the public card, recorded
 facts and current action advice separate. See [community entry](subject-community-entry/README.md)
 for the publication destination.
 
+## General Discussion and Questions
+
+The [general reader](subject-discussion-read.ts) requests one native [community window](../../../../../services/kernel/src/content/discussions-contract.md#subject-community-feed).
+Publication order keeps the mixed feed. Choosing recent activity on Discussion selects discussion openings only.
+Questions always uses the separate question selection. Changing order starts a fresh feed while retaining the
+directory cursor and publication choice. An empty window with a continuation still offers More.
+
+For discussion openings and questions, the reader’s current reply status and latest visible reply replace public
+card activity. A public count or time could include a reply withheld from this reader. Missing evidence leaves
+status unknown. An accepted answer links to its selected post and revision independently of the latest reply.
+Opening the latest reply or checking an [explicit unread marker](../../threads/actions.md#unread-markers)
+keeps the admitted Subject window and reply link for return. Neither the feed nor the marker check advances
+that boundary. Compare the same book with [two readers](../../stories/subjects/community/composed-discussion-review.stories.tsx)
+when one can see a later reply that moves an older discussion above a newer opening.
+
 ## Current thread projection
 
 Subject templates place review and discussion regions through the shared community reader. The native page owns

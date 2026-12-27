@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { discussionReaderId } from '../../../kernel/fake/board-conversation';
+import { limitedFoxReader } from '../../../kernel/fake/subject-community';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, pagePaths, pageReady } from '../../page';
 
@@ -65,6 +66,30 @@ export const CursorRefused: Story = {
   },
 };
 
+const foxTitle = 'What does the fox teach the prince?';
+
+function activeDiscussion(accountId: string) {
+  return (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={accountId}
+      prepareSessionOnEntry
+      path={`${pagePaths.subject}/discussion?sort=active#subject-community-feed`}
+    />
+  );
+}
+
+export const Active: Story = {
+  name: 'Recent activity · an older discussion receives a reply',
+  render: () => activeDiscussion(discussionReaderId),
+};
+
+export const Withheld: Story = {
+  name: 'Recent activity · the latest reply is hidden from this reader',
+  render: () => activeDiscussion(limitedFoxReader),
+};
+
 export const ReadAndReply: Story = {
   render: () => (
     <PageStory
@@ -78,7 +103,12 @@ export const ReadAndReply: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    const replies = await canvas.findByRole('link', { name: m.board_thread_replies({ count: '2' }) });
+    const replyLink = () =>
+      within(canvas.getByRole('link', { name: foxTitle }).closest('li')!).getByRole('link', {
+        name: m.thread_posts_heading(),
+      });
+    await canvas.findByRole('link', { name: foxTitle });
+    const replies = replyLink();
     const origin = new URL(replies.getAttribute('href')!, document.baseURI).searchParams.get('subjectReturn');
     replies.focus();
     await userEvent.keyboard('{Enter}');
@@ -98,8 +128,6 @@ export const ReadAndReply: Story = {
     const back = canvas.getByRole('link', { name: m.subject_discussion() });
     await expect(back).toHaveAttribute('href', origin!);
     await userEvent.click(back);
-    await waitFor(() =>
-      expect(canvas.getByRole('link', { name: m.board_thread_replies({ count: '2' }) })).toHaveFocus(),
-    );
+    await waitFor(() => expect(replyLink()).toHaveFocus());
   },
 };

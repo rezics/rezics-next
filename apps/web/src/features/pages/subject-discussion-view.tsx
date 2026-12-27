@@ -12,6 +12,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CircleHelp, Quote, UsersRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { subjectCompanionHref } from '../../subject/subject-href';
+import { DiscussionActivity } from '../../threads/discussion-activity';
+import { DiscussionUnread } from '../../threads/discussion-unread';
 import { DiscussionReplySearch } from '../../threads/discussion-reply-search';
 import { DiscussionRowActions } from '../../threads/discussion-row-actions';
 import type { VerificationConfig } from '../../report/turnstile';
@@ -51,22 +53,27 @@ function communityWindowHref(address: string, key: SubjectCommunityCursor, curso
   return `${url.pathname}${url.search}#${anchor}`;
 }
 
-function CommunityOrder({ address, locale }: { address: string; locale: string }) {
+function CommunityOrder({ address, locale, questions }: { address: string; locale: string; questions: boolean }) {
   const options = { locale: locale as never };
-  const labels = { newest: m.library_sort_newest({}, options), oldest: m.library_sort_oldest({}, options) };
+  const labels = {
+    newest: m.library_sort_newest({}, options),
+    oldest: m.library_sort_oldest({}, options),
+    active: questions ? m.discussion_sort_active({}, options) : m.discussion_sort_active_discussions({}, options),
+  };
   const url = new URL(address, 'https://rezics.invalid');
-  const current = url.searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest';
-  function href(order: 'newest' | 'oldest') {
+  const sort = url.searchParams.get('sort');
+  const current = sort === 'oldest' || sort === 'active' ? sort : 'newest';
+  function href(order: keyof typeof labels) {
     if (order === current) return address;
     const next = new URL(url);
     next.searchParams.delete('communityCursor');
-    if (order === 'oldest') next.searchParams.set('sort', order);
+    if (order !== 'newest') next.searchParams.set('sort', order);
     else next.searchParams.delete('sort');
     return next.pathname + next.search;
   }
   return (
     <SortSelector label={m.library_sort_by({}, options)} current={labels[current]}>
-      {(['newest', 'oldest'] as const).map((order) => (
+      {(['newest', 'oldest', 'active'] as const).map((order) => (
         <SortOption key={order} selected={current === order} link={<a href={href(order)} />}>
           {labels[order]}
         </SortOption>
@@ -188,12 +195,22 @@ function WindowStatus({
       </p>
     );
   }
+  const continued = new URL(address, 'https://rezics.invalid').searchParams.has(cursorKey);
   return (
     <>
       {window.items.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          {window.next ? m.subject_discussion_sparse({}, options) : empty}
+        <p role="status" className="text-sm text-muted-foreground">
+          {window.next
+            ? m.subject_discussion_sparse({}, options)
+            : continued
+              ? m.search_recovery_exhausted({}, options)
+              : empty}
         </p>
+      )}
+      {continued && window.items.length === 0 && (
+        <a className={destinationClass} href={communityWindowHref(address, cursorKey, null, anchor)}>
+          {m.subject_discussion_first_page({}, options)}
+        </a>
       )}
       {window.next && (
         <a href={communityWindowHref(address, cursorKey, window.next, anchor)} rel="next" className={actionClass}>
@@ -249,6 +266,7 @@ function DiscussionRow({
   const { kind, thread, place } = item;
   const href = threadLocation(locale, thread, undefined, undefined, undefined, undefined, undefined, returnHref);
   const repliesId = subjectRepliesAnchor(thread.id);
+  const replyReturn = repliesReturn(returnHref, thread.id);
   const repliesHref = threadLocation(
     locale,
     thread,
@@ -257,7 +275,7 @@ function DiscussionRow({
     undefined,
     undefined,
     undefined,
-    repliesReturn(returnHref, thread.id),
+    replyReturn,
   );
   const author = thread.nativeCard?.author === null ? undefined : authors?.[thread.authorId];
   const watch = thread.actions?.watch;
@@ -271,9 +289,17 @@ function DiscussionRow({
       href={href}
       origin={rowActions?.origin}
       signedIn={!!rowActions?.reader}
-      replyCount={subjectReplyCount(thread)}
+      replyCount={kind === 'review' ? subjectReplyCount(thread) : undefined}
       reply={{ href: threadCommentsHref(repliesHref), public: true, id: repliesId }}
     >
+      {rowActions && kind !== 'review' && (
+        <DiscussionUnread
+          thread={thread}
+          reader={rowActions.reader}
+          origin={rowActions.origin}
+          subjectReturn={replyReturn}
+        />
+      )}
       {rowActions && (
         <DiscussionRowActions
           key={actionScope}
@@ -343,6 +369,12 @@ function DiscussionRow({
       metadata={
         <>
           {source}
+          <DiscussionActivity
+            activity={item.activity}
+            acceptedAnswer={item.acceptedAnswer}
+            thread={thread}
+            subjectReturn={replyReturn}
+          />
           <CommunityByline
             author={author}
             peers={authors}
@@ -355,7 +387,14 @@ function DiscussionRow({
       }
       preview={
         <>
-          <CommunityPostPreview thread={thread} locale={locale} now={now} key={actionScope} href={href} />
+          <CommunityPostPreview
+            thread={thread}
+            locale={locale}
+            now={now}
+            key={actionScope}
+            href={href}
+            hasDiscussionActivity={!!item.activity}
+          />
           <SubjectCommunityPreview kind="discussion" thread={thread} locale={locale} />
         </>
       }
@@ -534,7 +573,7 @@ export function SubjectDiscussionView({
         <ViewHeadingActions
           label={title}
           headingClassName="text-2xl sm:text-4xl"
-          order={<CommunityOrder address={visitHref} locale={locale} />}
+          order={<CommunityOrder address={visitHref} locale={locale} questions={questions} />}
           actions={
             (publishHref || selectedRealm) && (
               <>
@@ -599,7 +638,9 @@ export function SubjectDiscussionView({
           onClickCapture={(event) => {
             const link =
               event.target instanceof Element
-                ? event.target.closest<HTMLAnchorElement>('a[data-slot="community-activity"][href]')
+                ? event.target.closest<HTMLAnchorElement>(
+                    'a[data-slot="community-activity"][href], a[data-history-return-key][href]',
+                  )
                 : null;
             if (router && link)
               rememberHistoryReturnFocus(router, 'subject-conversation', event, rowActions?.reader ?? undefined, {
@@ -667,7 +708,13 @@ export function SubjectDiscussionView({
             address={visitHref}
             cursorKey="communityCursor"
             anchor={feedAnchor}
-            empty={questions ? m.subject_questions_empty({}, options) : m.subject_discussion_empty({}, options)}
+            empty={
+              questions
+                ? m.subject_questions_empty({}, options)
+                : order === 'active'
+                  ? m.board_discussion_search_empty({}, options)
+                  : m.subject_discussion_empty({}, options)
+            }
             more={questions ? m.subject_questions_more({}, options) : m.subject_community_more({}, options)}
             unavailable={m.subject_discussion_unavailable({}, options)}
             onRetry={onRetry}
