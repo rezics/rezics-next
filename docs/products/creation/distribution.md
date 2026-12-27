@@ -59,9 +59,11 @@ fingerprint. A change to one licence can require a fresh sheet even when all fil
 2. **Save credit sheet** downloads the checked lines for that exact snapshot.
    Keep the sheet and its project JSON together. Save before closing or leaving the page.
    Unchecked text stays out of both downloads.
-3. **Download text draft** gives you a private working copy. It includes English reminders
-   to check missing terms and attribution. Check external software separately. Verify your
-   sources, permissions and wording before publishing.
+3. **Preview text draft** shows the same private copy as **Download text draft**. The
+   instructions and reminders in brackets use your interface language. Source names,
+   licence details and checked credit lines keep their original wording. Resolve the
+   reminders and check external software separately. Verify your sources, permissions
+   and wording before publishing credits.
 
 ## Prepare a catalogue draft
 

@@ -69,7 +69,15 @@ export function ProjectCreditReview({
     return value?.included ? [{ ref, line: value.line }] : [];
   });
   const sheet = { project: project.sha256, credits };
-  const draft = open ? projectCredits(project, sheet) : '';
+  const incomplete = catalogue.partial || catalogue.omissions.length > 0;
+  const draft = open
+    ? projectCredits(project, sheet, {
+        title: m.package_credit_draft_title({}, o),
+        warning: m.package_credit_draft_warning({}, o) + (incomplete ? '\n' + m.package_project_incomplete({}, o) : ''),
+        missingTerms: m.package_credit_draft_terms({}, o),
+        missingCredit: m.package_credit_draft_attribution({}, o),
+      })
+    : '';
 
   function close() {
     generation.current++;
@@ -250,7 +258,7 @@ export function ProjectCreditReview({
                 </div>
               </div>
             )}
-            {(catalogue.partial || !!catalogue.omissions.length) && (
+            {incomplete && (
               <p>
                 {m.package_project_incomplete({}, o)}{' '}
                 {catalogue.omissions.map((id) => (
@@ -313,7 +321,7 @@ export function ProjectCreditReview({
               </p>
               {lines.size > credits.length && <p>{m.package_credit_pending({}, o)}</p>}
               <NativeDisclosure label={m.package_credit_preview({}, o)}>
-                <pre className="whitespace-pre-wrap font-sans" lang="en" translate="no">
+                <pre className="whitespace-pre-wrap font-sans" lang={locale} translate="no">
                   {draft}
                 </pre>
               </NativeDisclosure>

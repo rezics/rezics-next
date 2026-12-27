@@ -100,6 +100,10 @@ export type BookScenario =
   | 'branching-sequels'
   | 'edition-reading'
   | 'edition-bookmark-retry'
+  | 'editions-denied'
+  | 'relations-retry'
+  | 'bibliography-gap'
+  | 'bibliography-restart'
   | 'edition-coverage'
   | 'isbn-comparison'
   | 'rich'
@@ -465,14 +469,14 @@ function editionCards(rows: ReturnType<typeof relationRows>, locale: string) {
   };
 }
 
-function windowOf<T>(rows: T[], limit: number, node: string, cursor?: string, scope = node) {
+function windowOf<T>(rows: T[], limit: number, node: string, cursor?: string, scope = node, maximum = 24) {
   const address = cursor ? addressByCursor.get(cursor) : undefined;
   const offset = cursor
     ? address?.scope === scope && address.node === node
       ? Math.min(address.offset, rows.length)
       : rows.length
     : 0;
-  const boundedLimit = Number.isSafeInteger(limit) ? Math.min(24, Math.max(1, limit)) : 12;
+  const boundedLimit = Number.isSafeInteger(limit) ? Math.min(maximum, Math.max(1, limit)) : 12;
   const page = rows.slice(offset, offset + boundedLimit);
   return {
     rows: page,
@@ -493,6 +497,7 @@ export function bookShowcasePage(
     member?: boolean;
     limited?: boolean;
     failEditions?: boolean;
+    denyEditions?: boolean;
     failRelated?: boolean;
     withholdFirstAuthor?: boolean;
     withdrawEditionWork?: boolean;
@@ -577,6 +582,10 @@ export function bookShowcasePage(
     }
     if (options.failEditions && node === 'editions') {
       reads[key] = { status: 503, body: { code: 'dependency_unavailable' } };
+      continue;
+    }
+    if (options.denyEditions && node === 'editions' && read.kind === 'links') {
+      reads[key] = { status: 403, body: { code: 'forbidden' } };
       continue;
     }
     if (read.kind === 'relatedWorks') {
@@ -726,10 +735,9 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   if (!isBookShowcase(input.target.subject)) return;
   const target = input.target;
   if (
-    visit.scenario === 'edition-bookmark-retry' &&
     target.subject === book.id &&
-    target.realm === bookRealm &&
-    target.view === 'editions' &&
+    ((visit.scenario === 'edition-bookmark-retry' && target.realm === bookRealm && target.view === 'editions') ||
+      (visit.scenario === 'relations-retry' && target.view === 'relations' && input.stream === 'side-stories')) &&
     !visit.failed
   ) {
     visit.failed = true;
@@ -750,6 +758,10 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
         readingEditions: visit.scenario,
       }),
       failEditions,
+      denyEditions:
+        visit.scenario === 'editions-denied' &&
+        target.subject === book.id &&
+        (target.view ?? 'overview') === 'overview',
       failRelated: visit.scenario === 'related-unavailable',
       withholdFirstAuthor: visit.scenario === 'withheld-author',
       withdrawEditionWork: visit.scenario === 'stale-edition-work' && target.subject === staleComparisonEdition.id,
@@ -1495,6 +1507,17 @@ export const routes: FakeRoute[] = [
       const property = query.get('property')!;
       const inverse = match![2] === 'links';
       const type = query.get('type');
+      const scope = `${match?.[1]}:relations:${property}:${inverse ? 'inverse' : 'forward'}`;
+      const bibliography = inverse && match?.[1] === bookAuthor.id && property === 'schema:author' && !type;
+      if (bibliography && (selected.scenario === 'bibliography-gap' || selected.scenario === 'bibliography-restart')) {
+        // One scanned window holds no publishable rows. Its cursor precedes the first disclosed book.
+        const next = opaqueCursor(scope, property, 0);
+        if (!query.has('cursor') && !selected.failed) return { status: 200, links: [], next, freshness };
+        if (query.get('cursor') === next && selected.scenario === 'bibliography-restart') {
+          selected.failed = true;
+          return { status: 503, code: 'dependency_unavailable' };
+        }
+      }
       const page = windowOf(
         relationRows(match![1]!, property, inverse, language(request)).filter(
           (row) => !type || row.summary.types.includes(type),
@@ -1502,7 +1525,8 @@ export const routes: FakeRoute[] = [
         Number(query.get('limit') ?? 12),
         property,
         query.get('cursor') ?? undefined,
-        `${match?.[1]}:relations:${property}:${inverse ? 'inverse' : 'forward'}`,
+        scope,
+        bibliography ? 100 : 24,
       );
       return {
         status: 200,

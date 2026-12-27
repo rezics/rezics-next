@@ -103,10 +103,11 @@ export function CurrentPublishedLog({ loaded, id }: { loaded: PublishedLogCurren
   const queryKey = ['published-log-owner', signature, remove?.id, restore?.id] as const;
   const needsRemove = currentAdmission(remove, 0) && boundary.remove?.lease !== remove;
   const needsRestore = currentAdmission(restore, 1) && boundary.restore?.lease !== restore;
+  const needsOwnerRead = personalRead.enabled && browser && !!viewer && (needsRemove || needsRestore);
   const query = useQuery({
     ...personalRead,
     queryKey,
-    enabled: personalRead.enabled && browser && !!viewer && (needsRemove || needsRestore),
+    enabled: needsOwnerRead,
     initialData:
       boundary.seed?.removeId === remove?.id && boundary.seed?.restoreId === restore?.id ? boundary.seed : undefined,
     staleTime: Infinity,
@@ -228,6 +229,18 @@ export function CurrentPublishedLog({ loaded, id }: { loaded: PublishedLogCurren
   // Retain the owner editor's custody during an authority pause. The operands alone
   // admit actions; this flag never grants either operation.
   const owner = boundary.remove?.owner ?? boundary.restore?.owner;
+  // Only a failed point read is retried here. Never replay a command or reuse the loader's authority.
+  const retryOwnerRead = () => {
+    if (
+      !mounted.current ||
+      !owns() ||
+      client.getQueryState(queryKey)?.status !== 'error' ||
+      !((needsRemove && currentAdmission(remove, 0)) || (needsRestore && currentAdmission(restore, 1)))
+    )
+      return;
+    void query.refetch({ cancelRefetch: false });
+  };
+  const showRetry = !owner && needsOwnerRead && (query.isLoadingError || (query.isFetched && query.isPending));
   const publicSnapshot = useRef<{ id: string; log: PublishedLogCurrentRead['log'] }>({ id, log: loaded.log });
   if (publicSnapshot.current.id !== id) publicSnapshot.current = { id, log: loaded.log };
   if (query.data?.value.requestedId === id && query.data.value.log.id === id)
@@ -240,6 +253,7 @@ export function CurrentPublishedLog({ loaded, id }: { loaded: PublishedLogCurren
       log={log}
       isOwner={!!owner}
       {...(owner ? { revision: owner.revision } : {})}
+      {...(showRetry ? { ownerRead: { retry: retryOwnerRead, pending: query.isFetching } } : {})}
       originating={originating}
       sessionSubject={viewer}
     />

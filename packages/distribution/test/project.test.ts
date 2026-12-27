@@ -148,6 +148,17 @@ test('replaying a package pin still exposes a file and licence change on the sam
     updates: [{ ref: 'subject:file', fields: ['files', 'terms'] }],
   });
   expect(auditProject(next).issues).toContainEqual({ ref: 'subject:file', code: 'review-terms' });
+  // A reviewed line can itself contain a prompt. Only missing fields get the host's wording.
+  const line = '  North Quay · [Check terms]  ';
+  const sheet = { project: next.sha256, credits: [{ ref: 'subject:file', line }] };
+  const draft = projectCredits(next, sheet, {
+    title: 'Private draft',
+    warning: 'Review each entry.',
+    missingTerms: '[Verify licence]',
+    missingCredit: '[Verify credit]',
+  });
+  expect(draft).toContain('file\nStudio\n' + line + '\n');
+  expect(draft).toContain('kit-2\n[Verify licence]\n[Verify credit]');
   expect(JSON.stringify(before)).not.toContain('token=hidden');
   expect(await readProject(JSON.parse(JSON.stringify(before)))).toEqual(before);
 });
