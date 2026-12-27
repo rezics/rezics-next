@@ -80,6 +80,27 @@ Choose **Your notebooks** to browse by Subject. You can also start on a
 character’s page. When you come from a chapter, choose the Subject and
 destination, then decide whether to insert the chapter link.
 
+### Bring a Markdown page into a notebook
+
+In a new note with an empty body, choose **Import Markdown**. Select up to ten
+UTF-8 `.md` or `.markdown` files of up to 1 MiB and 10,000 lines each. Check the
+file number and opening words when two pages have the same name. Open one page
+and review it on your device. **Back** returns to the same selection.
+
+**Formatted text** keeps ordinary headings, emphasis, lists, quotes and code.
+The first plain level-one heading can become the title. Otherwise the file name
+supplies it. A title you already typed stays in place. Link labels and image
+descriptions can remain, but link destinations and image files are left out.
+Check **View original Markdown** for paths you may need later.
+
+**Markdown as text** keeps the source, including private addresses and file paths.
+This is the fallback for pages over 128 KiB and unsupported formats such as
+reference links or pipe tables. Split the page if it exceeds the editor limit.
+
+Choose **Insert into draft**, edit the note, then **Confirm location** and **Save**.
+If someone shared the notebook, choose **Change location** to keep writing in
+another unshared notebook. Anyone granted access later can read the saved note.
+
 ## Follow the evidence
 
 Organize documents under one another and cite a particular passage or [Conversation](conversations.md)
