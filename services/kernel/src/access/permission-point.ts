@@ -51,7 +51,11 @@ export async function readPermissionPoint(
   const query = input.anonymous ? anonymous : permission;
   let consumed = false;
   const result: { observation?: Observation } = {};
-  const read: ReadEligibilityPoint = async <Row>(text: string, operands: readonly unknown[]) => {
+  const read: ReadEligibilityPoint = async <Row>(
+    text: string,
+    operands: readonly unknown[],
+    projection?: 'identity',
+  ) => {
     if (consumed) throw new Error('Repeated eligibility point');
     consumed = true;
     let formula = plans.get(query);
@@ -67,8 +71,8 @@ export async function readPermissionPoint(
     // Materialize the owner observation first. A missing anchor or a veto
     // cannot turn into a grant. Keep the original formula's wire projection.
     const { rows } = await client.query<(string | null)[]>({
-      // One fixed owner statement per admitted action, with two ACL projections.
-      name: `access_${input.action}_${input.anonymous ? 'anonymous' : 'direct'}_point_v1`,
+      // A connection may serve both the full head and the narrow identity.
+      name: `access_${input.action}_${input.anonymous ? 'anonymous' : 'direct'}_${projection ? 'identity_' : ''}point_v1`,
       text: `WITH eligible AS MATERIALIZED (${owner})
         SELECT row_to_json(owner_point)::text, decision.*
         FROM eligible owner_point

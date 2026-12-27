@@ -276,6 +276,10 @@ For the installed [native point checks](../access/permission-costs-contract.md#f
 the combined preparation gives `A_R = 2, A_Q = 1` for anonymous readers and `A_R = 3, A_Q = 2` for
 direct humans with complete empty inverse coverage. This costs **12 or 16 statements** respectively for
 two nonempty proofs. Separate preparation adds one statement per selection at the same access costs.
+Each authorized selection keeps its earlier Realm binding. Its [current identity](../community/realm-read-identity.sql)
+reads one Realm and its exact revision. The lifecycle comparison uses that same Realm row, saving one
+Realm key per selection. The protected ban and ACL probes remain. Private windows use the same six
+identity fields on their snapshot. The title, summary, presentation and votes stay out of these reads.
 
 Separately calling `observeFigureScope` and two standalone `proveFigureBatch` operations performs five
 selections, costing `12 + 5(A_R + A_Q)` statements when nonempty and `10 + 5(A_R + A_Q)` when empty.

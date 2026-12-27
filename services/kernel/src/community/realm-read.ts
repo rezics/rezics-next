@@ -4,7 +4,7 @@ import {
   accessCheck,
   isDiscussionReadSnapshot,
 } from './domain-ports.ts';
-import { preparedStatementClient } from '../database/native-source-query.ts';
+import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import { correlateSql } from '../database/pg-parameters.ts';
 import { memoizedValue } from '../memoized.ts';
 import type { ResourceEligibility } from '../access/index.ts';
@@ -22,6 +22,7 @@ import {
 import { realmRecord as record } from './realm-record.ts';
 import type { RealmDependencies, RealmView } from './realm.ts';
 import read from './realm-read.sql';
+import readIdentity from './realm-read-identity.sql';
 import discussionPolicy from './realm-discussion-policy.sql';
 import bindingRead from './container-lifecycle-binding.sql';
 import currentReadBan from './read-ban-current.sql';
@@ -50,10 +51,63 @@ export async function readRealm(
   realmId: string,
   context: { deadline: number },
 ): Promise<RealmView | null> {
-  return readVisibleRealm(deps, actor, realmId, context, ({ row }) => record(row));
+  return readVisibleRealm(deps, actor, realmId, context, (point) => record(fullHead(point).row));
 }
 
 type ObservedRealm = { row: RealmRow; version: string };
+type Identity = NonNullable<Awaited<ReturnType<typeof readIdentity.run>>>;
+type Observation = ObservedRealm | Identity;
+type Projection = 'head' | 'identity';
+
+function fullHead(point: Observation) {
+  if (!('row' in point)) throw realmReadDeniedError();
+  return point;
+}
+
+function realmIdentity(realmId: string, row: Identity | null) {
+  if (
+    !row ||
+    row.realm_id !== realmId ||
+    row.state !== 'active' ||
+    (row.visibility !== 'public' && row.visibility !== 'protected') ||
+    !row.head_revision_id ||
+    row.context_id === undefined ||
+    typeof row.realm_version !== 'string' ||
+    !/^(0|[1-9]\d{0,18})$/.test(row.realm_version)
+  )
+    return null;
+  return {
+    headRevisionId: row.head_revision_id,
+    contextId: row.context_id,
+    realmVersion: row.realm_version,
+    state: row.state,
+    visibility: row.visibility,
+  };
+}
+
+/** The same identity is compared by the authorized reader and the private
+ * window. Only the former can grant access to a Realm. */
+export function readRealmIdentity(
+  deps: Pick<RealmDependencies, 'pool' | 'access'> & Partial<CommunityAmbient>,
+  actor: Actor,
+  realmId: string,
+  context: { deadline: number },
+) {
+  return readVisibleRealm(
+    deps,
+    actor,
+    realmId,
+    context,
+    (point) => ('row' in point ? null : realmIdentity(realmId, point)),
+    'identity',
+  );
+}
+
+export async function readRealmIdentityAt(client: AccessClient, realmId: string, at: string) {
+  const route = routeOf(realmId);
+  if (route === null) return null;
+  return realmIdentity(realmId, await nativeSourceQuery(client, readIdentity, { route, id: realmId, at }));
+}
 
 /** The selected reader needs only the authorized identity and its lifecycle.
  * The publication owner supplies the final authorized title after its own fence. */
@@ -63,15 +117,16 @@ export function readRealmAnchor(
   realmId: string,
   context: { deadline: number },
 ) {
-  return readVisibleRealm(deps, actor, realmId, context, ({ row, version }) =>
-    Object.freeze({
+  return readVisibleRealm(deps, actor, realmId, context, (point) => {
+    const { row, version } = fullHead(point);
+    return Object.freeze({
       realmId: row.realm_id,
       contextId: row.context_id,
       headRevisionId: row.head_revision_id,
       realmVersion: version,
       address: row.address,
-    }),
-  );
+    });
+  });
 }
 
 async function readVisibleRealm<T>(
@@ -79,13 +134,14 @@ async function readVisibleRealm<T>(
   actor: Actor,
   realmId: string,
   context: { deadline: number },
-  project: (point: ObservedRealm) => T,
+  project: (point: Observation) => T,
+  mode: Projection = 'head',
 ): Promise<T | null> {
   const route = routeOf(realmId);
   const now = deps.deadlineNow ?? systemCommunityAmbient.deadlineNow;
   if (route === null || !Number.isFinite(context.deadline) || now() >= context.deadline) return null;
   try {
-    const readHead = await prepareObservedRealm(deps, actor, { route, id: realmId }, context.deadline, true);
+    const readHead = await prepareObservedRealm(deps, actor, { route, id: realmId }, context.deadline, mode);
     return await withBoundedReadConnection(
       deps.pool,
       context.deadline,
@@ -134,28 +190,37 @@ type BindingRow = Awaited<ReturnType<typeof bindingRead.run>>;
 
 // These projections use the same Realm anchor. A false public floor leaves the
 // private grant branch available. A changed lifecycle or a protected ban vetoes both.
-function currentHead() {
+function currentHead(projection: Projection) {
   const headOperands = { route: '$1', id: '$2', at: '$3' };
-  return `SELECT head.*, b.realm_version, head.visibility = 'public' AS public_floor
+  const binding = projection === 'identity' ? 'head' : 'b';
+  const source =
+    projection === 'identity'
+      ? `SELECT head.*, head.visibility = 'public' AS public_floor
+  FROM (${correlateSql(readIdentity, headOperands)}) head`
+      : `SELECT head.*, b.realm_version, head.visibility = 'public' AS public_floor
   FROM (${correlateSql(read, headOperands)}) head
-  JOIN (${correlateSql(bindingRead, { ...headOperands, subject: 'NULL' })}) b ON b.realm_id = head.realm_id
-  WHERE b.context_id IS NOT DISTINCT FROM $4::uuid AND b.realm_version = $5::text
+  JOIN (${correlateSql(bindingRead, { ...headOperands, subject: 'NULL' })}) b ON b.realm_id = head.realm_id`;
+  return `${source}
+  WHERE ${binding}.context_id IS NOT DISTINCT FROM $4::uuid AND ${binding}.realm_version = $5::text
     AND CASE WHEN head.visibility = 'protected' AND cardinality($6::uuid[]) > 0 THEN
       NOT EXISTS (${correlateSql(currentReadBan, { route: '$1', realm_id: '$2', at: '$3', account_ids: '$6' })})
       ELSE true END`;
 }
 
+const currentIdentity = () => currentHead('identity');
+const currentRecord = () => currentHead('head');
+
 function readEligibility(
   identity: Resource,
-  observe?: (point: ObservedRealm) => void,
-  point = false,
+  observe?: (point: Observation) => void,
+  projection?: Projection,
 ): ResourceEligibility {
   const resource = Object.freeze({ route: identity.route, id: identity.id });
   const native = realmEligibilityAccessWork<{ binding: BindingRow; unmetered: boolean }>(resource);
   return createResourcePublicEligibility({
     resource,
     action: 'realm:read',
-    point,
+    point: projection !== undefined,
     work: native.work,
     async prepare(context) {
       const parameters = { ...resource, at: 'infinity', subject: null };
@@ -185,9 +250,33 @@ function readEligibility(
       if (context.readPoint) {
         const previous = evidence.binding;
         if (!previous || previous.realm_id !== resource.id) throw realmReadDeniedError();
+        const parameters = [
+          resource.route,
+          resource.id,
+          at,
+          previous.context_id,
+          previous.realm_version,
+          realmReadBanAccounts(actor),
+        ];
+        if (projection === 'identity') {
+          const row = await context.readPoint<Identity>(
+            memoizedValue(currentIdentity, currentIdentity),
+            parameters,
+            'identity',
+          );
+          if (
+            !row ||
+            row.realm_id !== previous.realm_id ||
+            row.context_id !== previous.context_id ||
+            row.realm_version !== previous.realm_version
+          )
+            throw realmReadDeniedError();
+          observe?.(row);
+          return row.visibility === 'public';
+        }
         const row = await context.readPoint<RealmRow & { realm_version: string }>(
-          memoizedValue(currentHead, currentHead),
-          [resource.route, resource.id, at, previous.context_id, previous.realm_version, realmReadBanAccounts(actor)],
+          memoizedValue(currentRecord, currentRecord),
+          parameters,
         );
         if (!row) throw realmReadDeniedError();
         observe?.({ row, version: row.realm_version });
@@ -205,19 +294,31 @@ function readEligibility(
           actor.kind === 'account' &&
           actor.requestedBy === null &&
           isDiscussionReadSnapshot(client);
-        const row = compact ? undefined : await dispatch(native.realmPlan, parameters, () => read.run(client, parameters));
+        const identityOnly = projection === 'identity';
+        const row =
+          compact || identityOnly
+            ? undefined
+            : await dispatch(native.realmPlan, parameters, () => read.run(client, parameters));
+        const narrow = identityOnly
+          ? await dispatch(native.realmPlan, parameters, () => nativeSourceQuery(client, readIdentity, parameters))
+          : undefined;
         const policy = compact
           ? await dispatch(native.discussionPlan, binding, () =>
               discussionPolicy.run(
-                preparedStatementClient(client, discussionPolicy['~standard'].query.text, 'community_discussion_policy_v1'),
+                preparedStatementClient(
+                  client,
+                  discussionPolicy['~standard'].query.text,
+                  'community_discussion_policy_v1',
+                ),
                 binding,
               ),
             )
           : undefined;
-        const current = compact
-          ? policy
-          : await dispatch(native.bindingPlan, binding, () => bindingRead.run(client, binding));
-        const visibility = compact ? policy?.visibility : row?.visibility;
+        const current =
+          identityOnly || compact
+            ? (narrow ?? policy)
+            : await dispatch(native.bindingPlan, binding, () => bindingRead.run(client, binding));
+        const visibility = (narrow ?? policy ?? row)?.visibility;
         if (
           !visibility ||
           !current ||
@@ -238,6 +339,7 @@ function readEligibility(
             throw realmReadDeniedError();
         }
         if (row) observe?.({ row, version: current.realm_version });
+        if (narrow) observe?.(narrow);
         return visibility === 'public';
       });
     },
@@ -258,8 +360,10 @@ export async function prepareRealmHeadRead(
   deadline: number,
 ) {
   const readPoint = await prepareObservedRealm(deps, actor, resource, deadline);
-  return async (client: AccessClient, at?: AuthoritativeTime): Promise<RealmRow | null> =>
-    (await readPoint(client, at))?.row ?? null;
+  return async (client: AccessClient, at?: AuthoritativeTime): Promise<RealmRow | null> => {
+    const point = await readPoint(client, at);
+    return point && fullHead(point).row;
+  };
 }
 
 async function prepareObservedRealm(
@@ -267,15 +371,15 @@ async function prepareObservedRealm(
   actor: Actor,
   resource: { route: number; id: string },
   deadline: number,
-  point = false,
+  projection?: Projection,
 ) {
-  let current: ObservedRealm | null = null;
+  let current: Observation | null = null;
   const eligibility = readEligibility(
     resource,
     (observed) => {
       current = observed;
     },
-    point,
+    projection,
   );
   const check = await accessCheck(
     deps.access,
@@ -287,7 +391,7 @@ async function prepareObservedRealm(
       deadline,
     },
   );
-  return async (client: AccessClient, at?: AuthoritativeTime): Promise<ObservedRealm | null> => {
+  return async (client: AccessClient, at?: AuthoritativeTime): Promise<Observation | null> => {
     current = null;
     return (await allowRealmRead(check, client, at)) ? current : null;
   };

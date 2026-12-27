@@ -4,7 +4,8 @@ import { createCipheriv, createDecipheriv, createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import {
   readRealm,
-  readRealmSettingsHead,
+  readRealmIdentity,
+  readRealmIdentityAt,
   snapshotReadActor,
   accessCheck,
   type Access,
@@ -648,7 +649,7 @@ type RankSelection = { realmId: string; questionId: string };
 async function selectedEvidence(
   actor: Actor,
   input: RankSelection,
-  realm: NonNullable<Awaited<ReturnType<typeof readRealm>>>,
+  realm: NonNullable<Awaited<ReturnType<typeof readRealmIdentity>>>,
   standard: Awaited<ReturnType<typeof standardAt>> | undefined,
   question: QuestionMetadata | null,
   readPrior: () => Promise<PriorObservation>,
@@ -685,7 +686,12 @@ async function selectedEvidence(
     priorActive,
     priorUpdating: prior.updating,
     realmAuthority: authorityDigest(actor),
-    realmRevision: `${realm.headRevisionId}:${realm.state}:${realm.visibility}`,
+    // Restoration can preserve both the publication head and its visibility.
+    realmRevision: createHash('sha256')
+      .update(
+        JSON.stringify([realm.headRevisionId, realm.state, realm.visibility, realm.contextId, realm.realmVersion]),
+      )
+      .digest('hex'),
   };
   return { live, standard, prior };
 }
@@ -693,7 +699,7 @@ async function selectedEvidence(
 async function rankSelection(deps: Dependencies, actor: Actor, input: RankSelection, deadline: number) {
   if (routeOf(input.realmId) === null || input.realmId === GLOBAL_CONTEXT.id || routeOf(input.questionId) === null)
     throw new ProblemError('invalid_request');
-  const realm = await readRealm(deps, actor, input.realmId, { deadline });
+  const realm = await readRealmIdentity(deps, actor, input.realmId, { deadline });
   if (!realm) throw new ProblemError('not_found');
   const standard =
     input.questionId === STANDARD_QUESTION_ID ? await standardRankQuestion(deps, actor, deadline) : undefined;
@@ -739,7 +745,7 @@ export function withRealmRankPage<T>(
     {
       ...catalogueIO(deps),
       async current(client, authority, input) {
-        const realm = await readRealmSettingsHead(client, input.realmId, clock().toISOString());
+        const realm = await readRealmIdentityAt(client, input.realmId, clock().toISOString());
         if (!realm) throw new ProblemError('not_found');
         const standard = await standardAt(client);
         const { live } = await selectedEvidence(authority, input, realm, standard, standard.question, () =>

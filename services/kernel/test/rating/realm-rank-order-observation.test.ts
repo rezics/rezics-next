@@ -88,6 +88,23 @@ test('native rank primitives reobserve selected publication, prior and authority
     );
     await expect(batch()).rejects.toMatchObject({ code: 'index_not_ready' });
 
+    // Removal and restoration each advance lifecycle while preserving the head.
+    // An empty finite set isolates selection evidence from the invalid figure above.
+    const capture = () =>
+      source.withFigureScope(actor, input, context(), async ({ read, basis, durableBasis }) => {
+        await read([]);
+        await read([]);
+        return { basis, durableBasis };
+      });
+    const before = await capture();
+    await fixture.database.admin.query(
+      `UPDATE community.realm SET lifecycle_version=lifecycle_version+2 WHERE route=$1 AND realm_id=$2`,
+      [routeOf(input.realmId), input.realmId],
+    );
+    const restored = await capture();
+    expect(restored.basis).not.toBe(before.basis);
+    expect(restored.durableBasis).not.toBe(before.durableBasis);
+
     const questionId = newId(routeOf(input.realmId)!);
     await fixture.database.admin.query(
       `INSERT INTO rating.question(id,owner_id,revision,label,grain,minimum_units,maximum_units,step_units,realm_id,meaning)
