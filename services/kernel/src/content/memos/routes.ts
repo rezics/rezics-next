@@ -2,7 +2,7 @@ import { withHeaders } from '@elysia/openapi';
 import { TextSnapshotSchema, type DocumentSnapshot } from '@rezics/document';
 import { t } from 'elysia';
 import type { TSchema } from 'typebox';
-import { customMethod, defineRateLimit, type createApp } from '../../http/route-metadata.ts';
+import { customMethod, type createApp } from '../../http/route-metadata.ts';
 import { MAX_DOCUMENT_BYTES } from '../document-limits.ts';
 import { KNOWLEDGE_PAGE_LIMIT, type KnowledgeDependencies } from '../knowledge-model.ts';
 import {
@@ -165,7 +165,6 @@ export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDep
         detail: {
           ...metadata('search'),
           'x-read-only': true,
-          'x-rate-limit': defineRateLimit({ family: 'search', units: 1 }),
           'x-body-limit': 8192,
         },
       },
