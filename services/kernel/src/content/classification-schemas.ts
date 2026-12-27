@@ -15,6 +15,8 @@ export const DiscussionClassificationsQuery = t.Object(
     match: t.Optional(t.Literal('any')),
     emptyFieldId: t.Optional(id),
     subjectId: t.Optional(id),
+    questionsOnly: yes,
+    answerStatus: t.Optional(t.Union([t.Literal('accepted'), t.Literal('no-accepted-answer')])),
     sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
     cursor: t.Optional(cursor),
   },
@@ -30,6 +32,7 @@ export const DiscussionClassificationsResponse = t.Object(
   {
     realmId: id,
     canManage: t.Boolean(),
+    supportsAnswerStatus: t.Boolean(),
     coverage: t.Union([t.Literal('current'), t.Literal('incomplete')]),
     policyRevision: ClassificationRevision,
     fields: ClassificationFields,

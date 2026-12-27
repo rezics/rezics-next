@@ -1,4 +1,4 @@
-SELECT t.board_id, t.publication_place_id, t.author_account_id, t.first_post_id,
+SELECT t.board_id, t.publication_place_id, t.author_account_id, t.first_post_id, t.question,
        t.classification_revision, t.classification_choices, t.classification_opening,
        p.head_revision_id, r.subject_ids,
        to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
