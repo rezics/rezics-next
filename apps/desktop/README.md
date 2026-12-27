@@ -5,6 +5,18 @@ request a new window open a separate Web view in the same profile. Sign-in and s
 Website client and the same Auth issuer and callbacks as Web. The desktop window has its own
 persistent Chromium profile for these sessions.
 
+## Open a workspace
+
+The [Workspace menu](../../docs/products/applications/desktop.md#open-a-workspace) offers
+Knowledge, Studio and Conversations in the focused window or an independent one. New workspace
+windows use the same guarded Web session as Website popups and can outlive their source.
+Only a supported language from the configured Website carries over. Web owns sign-in and return.
+
+On cold launch, an explicit shared link takes priority over **Workspace → At Startup**.
+The optional choice stores only a key from the workspace table and an optional locale in the
+site profile. It takes priority over reading recovery and leaves that checkpoint available.
+An invalid choice opens Home once. Reactivating the app never reapplies the startup preference.
+
 ## Open a shared link
 
 Use **File → Open REZICS Link…** (Ctrl+L or Command+L) to paste a Subject or complete Book chapter
@@ -24,20 +36,20 @@ rezics-desktop://open/en/subjects/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01/kokoro
 
 The locale and slug may be omitted. The UUID identifies the Subject. The Web router resolves its
 current address and controls what the signed-in account can see. A valid external activation
-targets the same window if the app is already running.
+targets the main window, reopening it if only independent workspace windows remain.
 
 Right-click an external web link and choose **Open link in browser…** to review its host and open
 it in the system browser. **File → Open Collection Export…** selects one local Web Collection
 JSON-LD export up to 4 MB and opens it in the system's associated app.
 The Web app's Collection and private Library exports use the system Save dialog.
 
-On restart, Desktop restores its window bounds and reopens its most recent Subject by ID and
-locale. The Web app loads current data and permissions. The desktop workspace file holds these
+On restart, Desktop restores its window bounds. Ordinary startup can reopen the most recent
+Subject by ID and locale. Web loads current data and permissions. The desktop workspace file holds these
 coordinates and the maximized state. Auth credentials and page contents stay in their existing
 Web and Auth paths. If a monitor moves or disconnects, Desktop fits the window on an available display.
 
 Use **File → Pin Current Subject** from a public Subject overview in the main window or a second Web window.
-The command uses the window where you invoked it. Both windows share the list. **File → Pinned Subjects** opens or removes
+The command uses the window where you invoked it. All windows share the list. **File → Pinned Subjects** opens or removes
 up to five pins. Each pin shows the publicly verified title and language. A short reference distinguishes matching
 titles or identifies a pin awaiting verification. Desktop saves only the exact Subject ID and language locally.
 The existing anonymous check may supply a localized public title when you pin or reopen a Subject. That title
@@ -49,7 +61,7 @@ available for another attempt.
 
 Desktop accepts a complete localized Web chapter URL when it is passed to the app. The registered
 `rezics-desktop://open/` protocol uses the same path and query. A running instance opens it in the
-existing Web view. The hosted Book reader resolves the frozen publication and occurrence, checks
+main window. The hosted Book reader resolves the frozen publication and occurrence, checks
 the selected body and its language, and applies the current viewer's authority.
 
 A chapter link pins one source. An original uses `bodyDocument` for a chapter of the catalogue in
