@@ -14,6 +14,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -193,14 +194,36 @@ final class OfflineChapterStore {
         }
     }
 
+    // A failed exact load can offer other copies, but only Android sees their identities.
+    record Recovery(boolean available, List<CopyInfo> alternatives) {}
+
+    Recovery recovery(Chapter requested) {
+        synchronized (FILE_LOCK) {
+            List<CopyInfo> choices = new ArrayList<>(MAX_CHAPTERS);
+            for (AtomicFile file : filesByRecentUpdate()) {
+                try {
+                    Download download = readDownload(file);
+                    if (download == null) continue;
+                    if (requested.equals(download.chapter())) return new Recovery(true, Collections.emptyList());
+                    choices.add(copyInfo(file, download));
+                } catch (IOException unreadable) {
+                    // An unreadable slot cannot supply a choice or hide a readable sibling.
+                }
+            }
+            return new Recovery(false, choices);
+        }
+    }
+
+    private CopyInfo copyInfo(AtomicFile file, Download download) {
+        int slot = files.indexOf(file);
+        String sourceRevision = text(download.manifest().optJSONObject("resolution"), "sourceRevisionId");
+        return new CopyInfo(download.chapter(), download.entry(), sourceRevision, slot, COPY_REVISIONS.get(slot));
+    }
+
     CopyInfo inspect(Chapter chapter) throws IOException {
         synchronized (FILE_LOCK) {
             StoredDownload stored = find(chapter);
-            if (stored == null) return null;
-            int slot = files.indexOf(stored.file());
-            Download download = stored.download();
-            String sourceRevision = text(download.manifest().optJSONObject("resolution"), "sourceRevisionId");
-            return new CopyInfo(chapter, download.entry(), sourceRevision, slot, COPY_REVISIONS.get(slot));
+            return stored == null ? null : copyInfo(stored.file(), stored.download());
         }
     }
 
@@ -300,10 +323,16 @@ final class OfflineChapterStore {
     }
 
     private StoredDownload find(Chapter chapter) throws IOException {
+        IOException failure = null;
         for (AtomicFile file : files) {
-            Download download = readDownload(file);
-            if (download != null && chapter.equals(download.chapter())) return new StoredDownload(file, download);
+            try {
+                Download download = readDownload(file);
+                if (download != null && chapter.equals(download.chapter())) return new StoredDownload(file, download);
+            } catch (IOException unreadable) {
+                failure = unreadable;
+            }
         }
+        if (failure != null) throw failure;
         return null;
     }
 

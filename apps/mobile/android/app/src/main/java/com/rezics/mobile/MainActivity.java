@@ -10,7 +10,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
+import androidx.appcompat.app.AlertDialog;
 import androidx.browser.customtabs.CustomTabsIntent;
+import androidx.lifecycle.Lifecycle;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
@@ -22,6 +24,7 @@ public final class MainActivity extends BridgeActivity {
     private static final String READER_STATE = "readerPath";
     private static final String LAUNCH_CHAPTER = "launchChapter";
     private static final String RETRY_QUERY = "?retry=1";
+    private static final String DOWNLOADS_QUERY = "?downloads=1";
     private static final long GRANT_WAIT_MS = 60_000;
     private static final Uri BROWSER_SELECTOR_URI = Uri.parse("https://rezics.invalid/");
     private static final String SUBMIT_HANDOFF_FORM = """
@@ -50,6 +53,8 @@ public final class MainActivity extends BridgeActivity {
     private Intent launchIntent;
     private String readerPathToRetry;
     private long readerVisit;
+    private DownloadPicker downloads;
+    private AlertDialog downloadDialog;
     private volatile OfflineReaderBootstrap offlineReader;
     private PendingSignInStore handoff;
     private boolean leftForBrowser;
@@ -135,9 +140,15 @@ public final class MainActivity extends BridgeActivity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
                 String href = request.getUrl().toString();
-                if (request.hasGesture() && isErrorPage(view.getUrl()) && href.equals(bridge.getErrorUrl() + RETRY_QUERY)) {
-                    retryHostedDocument(view);
-                    return true;
+                if (isErrorPage(view.getUrl())) {
+                    if (href.equals(bridge.getErrorUrl() + DOWNLOADS_QUERY)) {
+                        if (request.hasGesture()) chooseDownload(view);
+                        return true;
+                    }
+                    if (href.equals(bridge.getErrorUrl() + RETRY_QUERY)) {
+                        if (request.hasGesture()) retryHostedDocument(view);
+                        return true;
+                    }
                 }
                 if (NativeSignIn.isSignInUrl(links, href)) {
                     openSignIn(href);
@@ -155,6 +166,7 @@ public final class MainActivity extends BridgeActivity {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 readerVisit++;
+                clearDownloads();
                 super.onPageStarted(view, url, favicon);
                 if (isErrorPage(url)) return;
                 String path = retryPath(url);
@@ -217,7 +229,12 @@ public final class MainActivity extends BridgeActivity {
         }
         handoff.clear();
         clearCompletion();
+        clearDownloads();
         setIntent(intent);
+        openPath(view, path);
+    }
+
+    private void openPath(WebView view, String path) {
         OfflineChapterStore.Chapter chapter = OfflineChapterStore.readerChapter(webOrigin, path);
         readerPathToRetry = path;
         String destination = webOrigin + prepareChapter(path, chapter);
@@ -240,6 +257,7 @@ public final class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         readerVisit++;
+        if (downloadDialog != null) downloadDialog.dismiss();
         pausedForBrowser = leftForBrowser;
         super.onPause();
     }
@@ -250,6 +268,9 @@ public final class MainActivity extends BridgeActivity {
         if (bridge != null && offlineReader != null && offlineReader.isServing()
             && RezicsOfflineBookPlugin.isNetworkValidated(this)) {
             bridge.getWebView().reload();
+        }
+        if (bridge != null && isErrorPage(bridge.getWebView().getUrl()) && downloads == null) {
+            showChapterRecovery(bridge.getWebView());
         }
         if (pausedForBrowser) {
             // Android delivers onNewIntent before onResume when the browser returns by App Link.
@@ -296,6 +317,7 @@ public final class MainActivity extends BridgeActivity {
         leftForBrowser = false;
         pausedForBrowser = false;
         resumeFromReturnIntent = false;
+        clearDownloads();
         signInCompletion = completion;
         readerPathToRetry = completion.readerPath();
 
@@ -395,21 +417,55 @@ public final class MainActivity extends BridgeActivity {
         OfflineChapterStore.Chapter chapter = OfflineChapterStore.readerChapter(webOrigin, path);
         if (chapter == null) return;
 
-        // Verify the copy off the UI thread. The local error document gets no URL, title or position.
+        // Verify copies off the UI thread. The local error document gets no URL, title or position.
+        long visit = readerVisit;
         bridge.execute(() -> {
             OfflineReaderBootstrap reader = OfflineReaderBootstrap.prepare(this, webOrigin, chapter.href());
             if (reader == null) return;
-            boolean available = reader.isRetainedReaderUrl(webOrigin + chapter.href());
+            OfflineChapterStore.Recovery recovery = reader.recovery(chapter);
             bridge.executeOnMainThread(() -> {
-                if (isDestroyed() || signInCompletion != null || !path.equals(readerPathToRetry)
+                if (isDestroyed() || visit != readerVisit || signInCompletion != null || !path.equals(readerPathToRetry)
                     || !isErrorPage(view.getUrl()) || RezicsOfflineBookPlugin.isNetworkValidated(this)) return;
+                downloads = recovery.alternatives().isEmpty() ? null
+                    : new DownloadPicker(path, DownloadPicker.titleFor(chapter.locale()), recovery.alternatives());
+                String label = downloads == null ? "" : downloads.title();
                 view.evaluateJavascript("if (location.href === " + JSONObject.quote(bridge.getErrorUrl())
-                    + ") window.showChapterRecovery?.(" + JSONObject.quote(chapter.locale()) + "," + available + ")", null);
+                    + ") window.showChapterRecovery?.(" + JSONObject.quote(chapter.locale()) + ","
+                    + recovery.available() + "," + JSONObject.quote(label) + ")", null);
             });
         });
     }
 
+    private void clearDownloads() {
+        downloads = null;
+        if (downloadDialog != null) downloadDialog.dismiss();
+    }
+
+    private void chooseDownload(WebView view) {
+        DownloadPicker picker = downloads;
+        if (picker == null || !picker.path().equals(readerPathToRetry) || signInCompletion != null
+            || downloadDialog != null || isFinishing()
+            || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) return;
+        long visit = readerVisit;
+        downloadDialog = picker.show(this, copy -> {
+            if (downloads != picker || readerVisit != visit || !isErrorPage(view.getUrl())
+                || !picker.path().equals(readerPathToRetry) || signInCompletion != null) return;
+            clearDownloads();
+            if (!copy.current()) {
+                // Discard the stale controls and read again, even if connectivity has since changed.
+                view.reload();
+                return;
+            }
+            // This explicit choice starts a new visit. Never attach the failed link's return coordinates.
+            openPath(view, copy.chapter().href());
+        });
+        downloadDialog.setOnDismissListener(dialog -> {
+            if (downloadDialog == dialog) downloadDialog = null;
+        });
+    }
+
     private void retryHostedDocument(WebView view) {
+        clearDownloads();
         String path = readerPathToRetry == null ? "/" : readerPathToRetry;
         // Connectivity can change between the original request, the error page and this gesture.
         if (signInCompletion == null) {

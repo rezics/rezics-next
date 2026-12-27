@@ -30,6 +30,13 @@ even if the chapter titles match.
 If you see **Try again**, reconnect and tap it to reopen the original link.
 The website checks access again. Retrying leaves your saved positions unchanged.
 
+While offline, choose **Downloaded chapters** if another chapter is available.
+Check the book, chapter and language. For matching names, compare the version
+details. **Back** closes the list and keeps the original link ready to retry.
+Choosing a chapter opens that copy as a separate visit. **Back** then skips
+the error page and returns to earlier browsing, or leaves the app if you
+started from the link.
+
 ## Take a chapter with you
 
 On a build with the offline reader, choose **Download chapter** when offered for a
