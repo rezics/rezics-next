@@ -8,6 +8,7 @@ import { m } from '../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
+import { RowNote } from './note-dialog';
 import { AnswerFields } from './answers';
 import { lengths, stages, type Study, type Property } from './records';
 
@@ -27,6 +28,7 @@ export function useTableDeparture(dirty: boolean, copy: TableCopy) {
 export function RecordEditor({
   copy,
   initial,
+  rows,
   properties,
   creating,
   cancel,
@@ -35,6 +37,7 @@ export function RecordEditor({
 }: {
   copy: TableCopy;
   initial: Study;
+  rows: Study[];
   properties: Property[];
   creating: boolean;
   cancel: () => void;
@@ -47,6 +50,7 @@ export function RecordEditor({
   const title = useRef<HTMLInputElement>(null);
   const dirty =
     properties.some(({ key }) => row.answers?.[key] !== initial.answers?.[key]) ||
+    row.reference !== initial.reference ||
     row.title !== initial.title ||
     row.source !== initial.source ||
     row.finding !== initial.finding ||
@@ -87,16 +91,19 @@ export function RecordEditor({
           onChange={(event) => setRow({ ...row, title: event.target.value })}
         />
       </label>
-      <label>
-        {copy.source}
-        <Input
-          className="ui-control"
-          dir="auto"
-          value={row.source}
-          maxLength={lengths.source}
-          onChange={(event) => setRow({ ...row, source: event.target.value })}
-        />
-      </label>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="min-w-0 flex-[1_1_15rem]">
+          {copy.source}
+          <Input
+            className="ui-control"
+            dir="auto"
+            value={row.source}
+            maxLength={lengths.source}
+            onChange={(event) => setRow({ ...row, source: event.target.value })}
+          />
+        </label>
+        <RowNote row={row} rows={rows} copy={copy} change={(reference) => setRow({ ...row, reference })} />
+      </div>
       <div className="grid grid-cols-[minmax(5rem,1fr)_minmax(0,2fr)] items-end gap-3">
         <label>
           {copy.year}

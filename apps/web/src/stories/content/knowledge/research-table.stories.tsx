@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { knowledgeCreateAccount } from '../../../kernel/fake/knowledge-create-entry';
+import { tableNotes } from '../../../kernel/fake/knowledge-table-notes';
 import { tableCopy } from '../../../knowledge/table/copy';
 import { defaultView, emptyTable, type ResearchTable } from '../../../knowledge/table/records';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -159,4 +162,63 @@ export const ReopenedBoard: Story = {
 
 export const Start: Story = {
   render: () => <PageStory visitor="Signed Out" path="/knowledge?view=table" />,
+};
+
+function prepareNotes(renamed: boolean) {
+  return () => {
+    const releaseRequests = prepareStoryServerRequests();
+    const release = tableNotes(renamed);
+    return () => {
+      release();
+      releaseRequests();
+    };
+  };
+}
+const original = prepareNotes(false);
+const renamed = prepareNotes(true);
+const admitted = ['knowledge_document.private_read', 'knowledge_notebook.owned_list', 'knowledge_notebook.outline'];
+
+export const NotebookSources: Story = {
+  parameters: {
+    admitted,
+    docs: {
+      description: {
+        story:
+          'On record #2 choose the second Crossing in Island crossings. Cite passage seven. Link another record to the live note. Keep the file with private IDs and reopen it in Renamed Source.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      prepareSessionOnEntry
+      credentialMode="session"
+      path="/knowledge?view=table"
+      prepareFixture={original}
+    />
+  ),
+  play: ReopenedBoard.play,
+};
+
+export const RenamedSource: Story = {
+  parameters: {
+    admitted,
+    docs: {
+      description: {
+        story:
+          'Open a file from Notebook Sources. Check the same passage against the renamed note and compare it with the live reference.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      prepareSessionOnEntry
+      credentialMode="session"
+      path="/knowledge?view=table"
+      prepareFixture={renamed}
+    />
+  ),
 };

@@ -34,7 +34,7 @@ import { StudyViews } from './views';
 
 const pageSize = 12;
 
-// A file visit holds no account data. Retire the entire visit at the same boundary as a visitor note.
+// A file can hold private references. Retire the entire visit at the same boundary as a visitor note.
 export function ResearchTablePage() {
   const session = useSession();
   const source = readerSessionSource(useQueryClient());
@@ -196,6 +196,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
         <RecordEditor
           copy={copy}
           initial={editing}
+          rows={table.rows}
           properties={properties}
           creating={editing.id === table.nextId}
           cancel={() => {
