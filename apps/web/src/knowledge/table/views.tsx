@@ -1,4 +1,5 @@
 import { NotebookPen } from 'lucide-react';
+import { RecordCheck, type Selection } from './batch';
 import { noteKind } from './note-review';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { knowledgeActionLink } from '../workspace';
@@ -8,6 +9,8 @@ import type { TableCopy } from './copy';
 
 type Actions = {
   copy: TableCopy;
+  selected: Selection;
+  select: (next: Selection) => void;
   edit: (row: Study) => void;
   move: (row: Study) => void;
 };
@@ -22,28 +25,31 @@ export function StudyViews({
   const { copy, edit, move } = actions;
   function identity(row: Study) {
     return (
-      <>
-        <button
-          type="button"
-          className={`${knowledgeActionLink} gap-1.5 text-start font-medium no-underline hover:underline`}
-          data-study={row.id}
-          onClick={() => edit(row)}
-        >
-          <span className="text-xs font-normal text-muted-foreground">#{row.id}</span>
-          <bdi className="min-w-0">{row.title}</bdi>
-        </button>
-        {row.reference && (
-          <p className="flex items-center gap-1 text-xs font-medium">
-            <NotebookPen aria-hidden className="size-3.5" />
-            {noteKind(row.reference)}
-          </p>
-        )}
-        {row.source && (
-          <p dir="auto" className="text-sm font-normal text-muted-foreground">
-            {row.source}
-          </p>
-        )}
-      </>
+      <div className="flex items-start">
+        <RecordCheck row={row} selected={actions.selected} change={actions.select} />
+        <div className="min-w-0">
+          <button
+            type="button"
+            className={`${knowledgeActionLink} gap-1.5 text-start font-medium no-underline hover:underline`}
+            data-study={row.id}
+            onClick={() => edit(row)}
+          >
+            <span className="text-xs font-normal text-muted-foreground">#{row.id}</span>
+            <bdi className="min-w-0">{row.title}</bdi>
+          </button>
+          {row.reference && (
+            <p className="flex items-center gap-1 text-xs font-medium">
+              <NotebookPen aria-hidden className="size-3.5" />
+              {noteKind(row.reference)}
+            </p>
+          )}
+          {row.source && (
+            <p dir="auto" className="text-sm font-normal text-muted-foreground">
+              {row.source}
+            </p>
+          )}
+        </div>
+      </div>
     );
   }
   const status = (row: Study) => (
@@ -99,7 +105,7 @@ export function StudyViews({
               {group.map((row) => (
                 <article
                   key={row.id}
-                  className="scroll-mt-32 scroll-mb-8 space-y-2 rounded-xl border border-border bg-card p-3 text-sm"
+                  className={`scroll-mt-32 scroll-mb-32 space-y-2 rounded-xl border p-3 text-sm ${actions.selected.has(row.id) ? 'border-primary bg-muted' : 'border-border bg-card'}`}
                 >
                   <div>{identity(row)}</div>
                   {row.finding && (
@@ -139,7 +145,7 @@ export function StudyViews({
     <table className="block w-full table-fixed text-start text-sm @2xl:table">
       <thead className="sr-only @2xl:not-sr-only">
         <tr className="text-muted-foreground [&_th]:py-2 [&_th]:text-start [&_th]:font-medium">
-          <th scope="col" className="w-[34%]">
+          <th scope="col" className="w-[34%] ps-11">
             {copy.title} · {copy.source}
           </th>
           <th scope="col" className="w-[10%]">
@@ -158,7 +164,7 @@ export function StudyViews({
         {rows.map((row) => (
           <tr
             key={row.id}
-            className="grid min-w-0 grid-cols-[1fr_minmax(8rem,44%)] items-center gap-2 border-t border-border py-3 @2xl:table-row [&>*]:min-w-0 @2xl:[&>*]:py-2"
+            className={`grid min-w-0 grid-cols-[1fr_minmax(8rem,44%)] items-center gap-2 border-t border-border py-3 @2xl:table-row [&>*]:min-w-0 @2xl:[&>*]:py-2 ${actions.selected.has(row.id) ? 'bg-muted' : ''}`}
           >
             <th scope="row" className="col-span-2 text-start @2xl:pe-4">
               {identity(row)}
