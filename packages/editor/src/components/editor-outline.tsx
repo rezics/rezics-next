@@ -30,14 +30,16 @@ export function editorOutline(doc: DocumentNode, locale?: string) {
   const headings: Heading[] = [];
   const issues: HeadingIssue[] = [];
   let totalHeadings = 0;
+  let hasSections = false;
   let totalIssues = 0;
   let previousLevel: number | null = null;
   let words = 0;
   let characters = 0;
   const segmenter = wordSegmenter(locale);
-  doc.descendants((node, position) => {
+  doc.descendants((node, position, parent) => {
     if (node.type.name === 'heading') {
       totalHeadings += 1;
+      if (parent === doc) hasSections = true;
       const level = Number(node.attrs.level);
       const precedingLevel = previousLevel;
       const skipped = precedingLevel === null ? level > 2 : level > precedingLevel + 1;
@@ -72,7 +74,16 @@ export function editorOutline(doc: DocumentNode, locale?: string) {
     }
     return false;
   });
-  return { headings, totalHeadings, issues, totalIssues, words, characters, minutes: Math.ceil(words / 220) };
+  return {
+    headings,
+    hasSections,
+    totalHeadings,
+    issues,
+    totalIssues,
+    words,
+    characters,
+    minutes: Math.ceil(words / 220),
+  };
 }
 
 function groupHeadings(headings: readonly Heading[]): HeadingBranch[] {
@@ -92,10 +103,12 @@ function LocalOutline({
   labels,
   isCurrent,
   wordTarget,
+  actions,
 }: {
   editor: Editor;
   labels: EditorWorkbenchLabels;
   isCurrent: () => boolean;
+  actions?: ReactNode;
   wordTarget?: EditorOutlineWordTarget | undefined;
 }) {
   const doc = useEditorState({ editor, selector: ({ editor: current }) => current.state.doc });
@@ -195,6 +208,7 @@ function LocalOutline({
         />
       ) : null}
       {wordTarget?.settings}
+      {outline.hasSections ? actions : null}
       {outline.issues.length ? (
         <div className="min-w-0 space-y-1 border-t border-border pt-2">
           <h3 className="text-sm font-medium">{labels.outlineIssues}</h3>
@@ -242,12 +256,14 @@ export function EditorOutline({
   onClose,
   children,
   wordTarget,
+  actions,
 }: {
   editor: Editor;
   labels: EditorWorkbenchLabels;
   isCurrent: () => boolean;
   onClose?: () => void;
   children?: ReactNode;
+  actions?: ReactNode;
   wordTarget?: EditorOutlineWordTarget | undefined;
 }) {
   const close = () => {
@@ -261,7 +277,13 @@ export function EditorOutline({
       aria-label={labels.outline}
       className="flex min-w-0 flex-col gap-2 rounded-lg bg-popover p-3 text-popover-foreground"
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || event.nativeEvent.isComposing || !onClose) return;
+        if (
+          event.key !== 'Escape' ||
+          event.nativeEvent.isComposing ||
+          !onClose ||
+          !event.currentTarget.contains(event.target as Node)
+        )
+          return;
         event.preventDefault();
         close();
       }}
@@ -274,7 +296,9 @@ export function EditorOutline({
           </Button>
         ) : null}
       </div>
-      {children ?? <LocalOutline editor={editor} labels={labels} isCurrent={isCurrent} wordTarget={wordTarget} />}
+      {children ?? (
+        <LocalOutline editor={editor} labels={labels} isCurrent={isCurrent} actions={actions} wordTarget={wordTarget} />
+      )}
     </section>
   );
 }

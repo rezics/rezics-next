@@ -1,3 +1,4 @@
+import { normalizeDocument, withDocumentIds } from '@rezics/document';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { targetSize } from './knowledge-target';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -61,8 +62,44 @@ let uncertainReplay: Parameters<KnowledgePrivateOperations['revise']>[0] | undef
 let uncertainReplayMatches = false;
 let uncertainAttempt = 0;
 
+function riverJournal(): KnowledgePrivateHead {
+  const heading = (level: number, text: string) => ({
+    type: 'heading',
+    attrs: { level },
+    content: [{ type: 'text', text }],
+  });
+  const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+  return {
+    ...head,
+    title: 'River survey',
+    body: normalizeDocument({
+      version: 'rezics-document-v1',
+      profile: 'blocks',
+      doc: withDocumentIds({
+        type: 'doc',
+        content: [
+          heading(1, 'Field journal'),
+          heading(2, 'Crossing'),
+          paragraph('The bridge is closed.'),
+          heading(2, 'Crossing'),
+          paragraph('Ferry runs on Sundays.'),
+          heading(3, 'Timing'),
+          paragraph('First sailing at six.'),
+          heading(2, 'Departure'),
+          paragraph('Pack provisions.'),
+          heading(1, 'Survey stations'),
+          ...Array.from({ length: 24 }, (_, i) => [
+            heading(2, 'Station ' + (i + 1)),
+            paragraph('Collect a water sample ' + (i + 1) * 50 + ' metres downstream.'),
+          ]).flat(),
+        ],
+      }),
+    }),
+  };
+}
+
 function scenarioOperations(scenario: string): KnowledgePrivateOperations {
-  let currentHead = head;
+  let currentHead = scenario === 'sections' ? riverJournal() : head;
   let failNextRead = scenario === 'create';
   let wrongDocument = false;
   return {
@@ -100,6 +137,9 @@ function scenarioOperations(scenario: string): KnowledgePrivateOperations {
             },
           },
     revise: async (intent) => {
+      if (scenario === 'sections') {
+        currentHead = { ...currentHead, revisionId: nextRevisionId, title: intent.title, body: intent.body };
+      }
       if (scenario === 'conflict') {
         currentHead = { ...head, revisionId: nextRevisionId, title: 'Updated field note' };
         wrongDocument = true;
@@ -134,7 +174,7 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
   const operations = useMemo(() => scenarioOperations(scenario), [scenario]);
   const address = useMemo(
     () =>
-      ['resume', 'conflict', 'uncertain', 'readback', 'retired'].includes(scenario)
+      ['resume', 'sections', 'conflict', 'uncertain', 'readback', 'retired'].includes(scenario)
         ? { kind: 'resume' as const, notebookId, documentId: knowledgeDocumentId }
         : { kind: 'create' as const, subjectId: knowledgeSubjectId },
     [scenario],
@@ -271,6 +311,11 @@ export const ResumedEditor: Story = {
     await expect(await revealExact(canvasElement, knowledgeRevisionId)).toBeVisible();
     await expect(canvas.getByText('A private note prepared for this Subject.', { selector: 'p' })).toBeVisible();
   },
+};
+
+export const JournalSections: Story = {
+  name: 'Arrange field journal sections (illustrative)',
+  args: { scenario: 'sections' },
 };
 
 export const ConflictRetainsDraft: Story = {
