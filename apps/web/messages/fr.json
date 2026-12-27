@@ -7670,6 +7670,7 @@
   "library_backlog_long": "Temps insuffisant",
   "library_backlog_fits": "Convient à votre programme",
   "library_backlog_time_unknown": "Durée à confirmer",
+  "library_backlog_left": "Il reste {count} min",
   "library_backlog_recent": "Sessions récentes",
   "library_backlog_details": "Vérifier la version",
   "library_backlog_all": "Journal complet",

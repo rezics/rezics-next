@@ -87,7 +87,7 @@ function ReleasePlan({
       </div>
     );
   const { id, title, description } = pick;
-  const fit = Number(estimate) > 0 && Number(budget) > 0;
+  const left = budget !== '' && Number(estimate) > 0 ? Number(budget) - Number(estimate) : null;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
   return (
     <section
@@ -131,7 +131,7 @@ function ReleasePlan({
           )}
         </div>
       </div>
-      <div className="grid min-w-0 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_7rem]">
+      <div className="grid min-w-0 items-end gap-2 min-[23rem]:grid-cols-[minmax(0,1fr)_7rem]">
         <ChoiceField
           label={m.library_backlog_access()}
           value={access}
@@ -147,15 +147,16 @@ function ReleasePlan({
         <Minutes label={m.library_backlog_plan()} value={estimate} change={estimateTime} />
       </div>
       <p role="status" className="font-medium">
-        {access === 'no'
-          ? m.library_backlog_no()
-          : fit && Number(estimate) > Number(budget)
-            ? m.library_backlog_long()
-            : !access
-              ? m.library_backlog_unknown()
-              : fit
-                ? m.library_backlog_fits()
-                : m.library_backlog_time_unknown()}
+        {left === null ? (
+          m.library_backlog_time_unknown()
+        ) : left < 0 ? (
+          m.library_backlog_long()
+        ) : (
+          <>
+            {access === 'yes' && m.library_backlog_fits() + ' · '}
+            {m.library_backlog_left({ count: left })}
+          </>
+        )}
       </p>
       <h4 className="border-t pt-3 font-medium">{m.library_backlog_recent()}</h4>
       {!history.recent.length && (
@@ -221,39 +222,41 @@ export function NextSession({ locale }: { locale: string }) {
         <DialogTrigger render={<Button className="ui-control" />}>
           {m.library_backlog_title()} ({picks.length}/2)
         </DialogTrigger>
-        <DialogContent className="max-h-[90dvh] gap-4 overflow-y-auto p-4 sm:max-w-3xl sm:p-6">
+        <DialogContent className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)] gap-4 p-4 sm:max-w-3xl sm:p-6">
           <DialogTitle className="pe-10 text-lg font-semibold">{m.library_backlog_title()}</DialogTitle>
-          <DialogDescription>{m.library_backlog_hint()}</DialogDescription>
-          <div className="grid min-w-0 grid-cols-2 items-end gap-3">
-            <label className="grid min-w-0 gap-1 font-medium">
-              {m.library_backlog_device()}
-              <Input
-                value={platform}
-                maxLength={80}
-                autoComplete="off"
-                onChange={(event) => setPlatform(event.target.value)}
-              />
-            </label>
-            <Minutes label={m.library_backlog_budget()} value={budget} change={setBudget} />
-          </div>
-          <div
-            className={
-              picks.length > 1
-                ? 'grid min-w-0 gap-5 divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0 [&>section]:first:pb-3 sm:[&>section]:first:pe-5'
-                : 'grid min-w-0'
-            }
-          >
-            {picks.map((pick) => (
-              <ReleasePlan
-                key={pick.id}
-                pick={pick}
-                locale={locale}
-                origin={origin}
-                platform={platform.trim()}
-                budget={budget}
-                peers={picks.map((item) => item.id)}
-              />
-            ))}
+          <div className="grid min-w-0 gap-4 overflow-y-auto p-1">
+            <DialogDescription>{m.library_backlog_hint()}</DialogDescription>
+            <div className="grid min-w-0 grid-cols-2 items-end gap-3">
+              <label className="grid min-w-0 gap-1 font-medium">
+                {m.library_backlog_device()}
+                <Input
+                  value={platform}
+                  maxLength={80}
+                  autoComplete="off"
+                  onChange={(event) => setPlatform(event.target.value)}
+                />
+              </label>
+              <Minutes label={m.library_backlog_budget()} value={budget} change={setBudget} />
+            </div>
+            <div
+              className={
+                picks.length > 1
+                  ? 'grid min-w-0 gap-5 divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0 [&>section]:first:pb-3 sm:[&>section]:first:pe-5'
+                  : 'grid min-w-0'
+              }
+            >
+              {picks.map((pick) => (
+                <ReleasePlan
+                  key={pick.id}
+                  pick={pick}
+                  locale={locale}
+                  origin={origin}
+                  platform={platform.trim()}
+                  budget={budget}
+                  peers={picks.map((item) => item.id)}
+                />
+              ))}
+            </div>
           </div>
         </DialogContent>
       </Dialog>
