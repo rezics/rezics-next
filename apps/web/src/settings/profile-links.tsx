@@ -26,6 +26,7 @@ function moveLink<T>(items: T[], from: number, to: number) {
 
 export function ProfileLinks({
   links,
+  drafts,
   showcase,
   disabled,
   onChange,
@@ -34,6 +35,7 @@ export function ProfileLinks({
   fieldError,
 }: {
   links: ProfileLink[];
+  drafts?: ReactNode;
   showcase?: ReturnType<typeof useProfileShowcase>;
   disabled: boolean;
   onChange: (links: ProfileLink[]) => void;
@@ -63,6 +65,12 @@ export function ProfileLinks({
   return (
     <div className="min-w-0 space-y-3">
       <p className="max-w-prose text-sm text-muted-foreground">{m.profile_showcase_help()}</p>
+      {drafts && (
+        <div className="flex flex-wrap items-center gap-3">
+          {drafts}
+          <span className="text-sm tabular-nums text-muted-foreground">{links.length}/5</span>
+        </div>
+      )}
       {links.map((link, index) => {
         const key = identity.keys[index]!;
         const heading = `${ids}-link-row-${key}`;
@@ -110,6 +118,7 @@ export function ProfileLinks({
                   }}
                   className="min-w-0"
                   value={link.label}
+                  autoComplete="off"
                   required
                   pattern={String.raw`.*\S.*`}
                   disabled={disabled}
@@ -128,6 +137,7 @@ export function ProfileLinks({
                   className="min-w-0"
                   type="url"
                   value={link.url}
+                  autoComplete="off"
                   required
                   disabled={disabled}
                   aria-invalid={!!errors[`url-${index}`]}
