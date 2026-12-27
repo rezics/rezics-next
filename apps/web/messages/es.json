@@ -12725,6 +12725,7 @@
   "rating_personal_state_changed": "Se guardó el cambio. La pregunta volvió a cambiar y se muestra su estado actual.",
   "rating_personal_reuse": "Usa la misma pregunta en varios libros. Para cambiar su significado, crea otra.",
   "rating_personal_saved": "Guardado. Comprueba la respuesta actual para continuar.",
+  "rating_personal_saved_no_access": "Se guardó el cambio. No puedes ver el resultado aquí.",
   "rating_personal_title": "Mis preguntas",
   "rating_population_absent": "Esta fuente de valoraciones no tiene resultados.",
   "rating_population_as_of": "A fecha de {date}",

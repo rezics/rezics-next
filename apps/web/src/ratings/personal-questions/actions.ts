@@ -25,7 +25,7 @@ type Request = ExpectedReader & { targetId: string; action: QuestionAction };
 export type QuestionResult =
   | { kind: 'page'; page: PersonalQuestionPage }
   | { kind: 'saved'; questionId: string; current: PersonalQuestion | null }
-  | { kind: 'unavailable' | 'denied' | 'conflict' | 'uncertain' | 'rejected' };
+  | { kind: 'unavailable' | 'denied' | 'saved-denied' | 'conflict' | 'uncertain' | 'rejected' };
 
 function id(value: unknown): value is string {
   return (
@@ -136,7 +136,9 @@ export async function resolvePersonalQuestions(
       : { targetId, questionId: selected! };
   try {
     const { status, data } = await questions.get({ query, headers: { authorization }, fetch });
-    if (status === 401 || status === 403 || status === 404) return { kind: 'denied' };
+    // A newly merged Book can lose this exact read after the account already accepted the change.
+    if (status === 401 || status === 403 || status === 404)
+      return { kind: selected ? 'saved-denied' : 'denied' };
     if (
       status === 200 &&
       data &&

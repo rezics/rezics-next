@@ -6,6 +6,7 @@ import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures
 import {
   bookReviewTitles,
   changeBookRatingElsewhere,
+  mergeBookWhileRating,
   narrationQuestion,
   replaceNarrationScale,
 } from '../../../kernel/fake/book-showcase';
@@ -200,6 +201,33 @@ export const MemberReadback: Story = {
       expect(editor.getByRole('combobox', { name: m.rating_visibility() })).toHaveTextContent(
         m.library_visibility_private(),
       ),
+    );
+  },
+};
+
+export const QuestionCreatedAfterMerge: Story = {
+  name: 'Question saved after the book merges',
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const { editor } = await openRating(context);
+    const click = async (name: string) => userEvent.click(await editor.findByRole('button', { name }));
+    await click(m.rating_personal_title());
+    await click(m.rating_personal_add());
+    const meaning = 'Does the story keep its pace?';
+    await userEvent.type(editor.getByRole('textbox', { name: m.rating_personal_label() }), 'Pacing');
+    await userEvent.type(editor.getByRole('textbox', { name: m.rating_personal_meaning() }), meaning);
+    const count = mergeBookWhileRating();
+    const before = count();
+    await click(m.rating_personal_add());
+    const saved = await editor.findByRole('heading', { name: m.rating_personal_saved_no_access() });
+    await expect(saved).toHaveFocus();
+    await expect(count()).toBe(before + 1);
+    await expect(editor.queryByText(meaning)).toBeNull();
+    await expect(editor.queryByRole('button', { name: m.rating_personal_add() })).toBeNull();
+    await expect(await editor.findByRole('link', { name: m.rating_personal_title() })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/library\/ratings\/questions$/),
     );
   },
 };

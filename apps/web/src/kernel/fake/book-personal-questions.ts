@@ -1,11 +1,14 @@
 import type { KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules';
 import { ratingTargetGrain } from '@rezics/definitions/rating-target';
-import { book, bookId, bookSubjectMap } from '../fixtures/book-showcase';
+import { book, bookId, bookLong, bookSubjectMap, bookSummary } from '../fixtures/book-showcase';
+import accounts from '../recorded/accounts.json';
+import { storyAccountId } from './identities';
 
 export function bookPersonalQuestions() {
   const id = bookId(9740);
   return {
+    merged: false,
     questions: [
       {
         id,
@@ -23,7 +26,50 @@ export function bookPersonalQuestionRoutes(current: () => ReturnType<typeof book
   const path = '/v1/me/rating-questions';
   const denied = { status: 401, code: 'unauthorized' };
   const missing = { status: 404, code: 'not_found' };
+  const definition = (question: ReturnType<typeof bookPersonalQuestions>['questions'][number]) => ({
+    ...question,
+    grain: 'work',
+    scale: { min: 0, max: 10, displayStep: 1 },
+  });
+  const viewer = { accountId: accounts.accounts[0]!.id };
   return [
+    // The merged-book visit continues in the owner's directory, independently of the old Book.
+    {
+      method: 'POST',
+      path: path + ':directory',
+      story: async ({ request }) => {
+        const { merged, questions } = current();
+        if (!merged) return;
+        if (!request.headers.has('authorization') || storyAccountId() !== viewer.accountId) return denied;
+        const { state, prefix = '' } = (await request.json()) as { state: string; prefix?: string };
+        const start = prefix.normalize('NFKC').toLowerCase();
+        const page = questions.filter((q) => q.lifecycle.state === state && q.label.toLowerCase().startsWith(start));
+        return { status: 200, viewer, questions: page.map(definition), next: null };
+      },
+    },
+    {
+      method: 'POST',
+      path: path + ':answers',
+      story: async ({ request }) => {
+        const { merged, questions, answers } = current();
+        if (!merged) return;
+        if (!request.headers.has('authorization') || storyAccountId() !== viewer.accountId) return denied;
+        const { questionId } = (await request.json()) as { questionId: string };
+        const question = questions.find((q) => q.id === questionId);
+        if (!question) return missing;
+        const score = answers.get(question.id + book.id);
+        const rows = [];
+        if (score?.units != null)
+          rows.push({
+            ...score,
+            targetId: book.id,
+            targetState: 'merged',
+            subject: bookSummary(bookLong.id),
+            at: '2026-10-01T12:00:00.000Z',
+          });
+        return { status: 200, viewer, question: definition(question), answers: rows, canClear: true, next: null };
+      },
+    },
     {
       method: 'GET',
       path,
@@ -32,8 +78,9 @@ export function bookPersonalQuestionRoutes(current: () => ReturnType<typeof book
         const query = new URL(request.url).searchParams;
         const targetId = query.get('targetId')!;
         const id = query.get('questionId');
-        const { questions, answers } = current();
-        const targetChanged = ratingTargetGrain(bookSubjectMap.get(targetId)?.type) !== 'work';
+        const { questions, answers, merged } = current();
+        const targetChanged =
+          (merged && targetId === book.id) || ratingTargetGrain(bookSubjectMap.get(targetId)?.type) !== 'work';
         if (targetChanged && (!id || !answers.has(id + targetId))) return missing;
         const state = query.get('state') ?? 'active';
         const page = questions.filter((q) => (id ? q.id === id : q.lifecycle.state === state));
@@ -43,10 +90,8 @@ export function bookPersonalQuestionRoutes(current: () => ReturnType<typeof book
           targetId,
           next: null,
           questions: page.map((q) => ({
-            ...q,
-            grain: 'work',
+            ...definition(q),
             targetChanged,
-            scale: { min: 0, max: 10, displayStep: 1 },
             answer: answers.get(q.id + targetId) ?? null,
           })),
         };
@@ -106,6 +151,7 @@ export function bookPersonalQuestionRoutes(current: () => ReturnType<typeof book
           units: number | null;
           expectedRevision: number | null;
         };
+        if (units !== null && current().merged && match![2] === book.id) return { status: 409, code: 'conflict' };
         if (units !== null && ratingTargetGrain(bookSubjectMap.get(match![2]!)?.type) !== 'work')
           return { status: 400, code: 'invalid_request' };
         if (

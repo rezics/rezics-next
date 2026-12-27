@@ -22,7 +22,7 @@ type Props = {
   locale: string;
   lock: (locked: boolean) => void;
   reload: () => void;
-  deny: () => void;
+  deny: (acknowledged: boolean) => void;
 };
 
 function title(row: PersonalAnswer) {
@@ -97,9 +97,9 @@ export function AnswerList({ page, port, locale, lock, reload, deny }: Props) {
       setDecision({ ...original, state: 'uncertain' });
       return;
     }
-    if (result.kind === 'denied') {
+    if (result.kind === 'denied' || result.kind === 'saved-denied') {
       lock(false);
-      deny();
+      deny(review || result.kind === 'saved-denied');
       return;
     }
     const current = result.kind === 'saved' ? result.current : result.kind === 'page' ? result.page.questions[0] : null;

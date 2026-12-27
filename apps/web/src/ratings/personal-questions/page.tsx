@@ -107,7 +107,7 @@ function Window({
   position: Position;
 }) {
   const { directory, answers } = visit;
-  const [result, setResult] = useState<Inventory | null>(null);
+  const [result, setResult] = useState<Inventory | { kind: 'saved-denied' } | null>(null);
   const region = useRef<HTMLElement>(null);
   const selected = useRef<HTMLButtonElement>(null);
   // Changing account observation, address or input replaces this window and its private response.
@@ -154,8 +154,10 @@ function Window({
           locale={locale}
           lock={lock}
           reload={() => move(visit)}
-          deny={() => setResult({ kind: 'denied' })}
+          deny={(saved) => setResult({ kind: saved ? 'saved-denied' : 'denied' })}
         />
+      ) : result.kind === 'saved-denied' ? (
+        <p role="status">{m.rating_personal_saved_no_access()}</p>
       ) : result.kind === 'denied' ? (
         <p role="alert">{m.library_my_ratings_denied()}</p>
       ) : (

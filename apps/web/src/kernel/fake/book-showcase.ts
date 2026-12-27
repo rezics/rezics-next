@@ -231,6 +231,12 @@ export function bookStoryEntry(id: string) {
   return selected.libraryEntries.get(id);
 }
 
+export function mergeBookWhileRating() {
+  const visit = selected.personalQuestions;
+  visit.merged = true;
+  return () => visit.questions.length;
+}
+
 /** A second tab advances only this answer after the first tab has opened its editor. */
 export function changeBookRatingElsewhere(questionId: string, units: number) {
   const visit = selected;

@@ -12725,6 +12725,7 @@
   "rating_personal_state_changed": "Saved. The question has changed again. Its current state is shown.",
   "rating_personal_reuse": "Use the same question across books. To change its meaning, create another question.",
   "rating_personal_saved": "Saved. Check the current answer to continue.",
+  "rating_personal_saved_no_access": "Saved. The result isn’t available here.",
   "rating_personal_title": "My questions",
   "rating_population_absent": "This rating source has no result.",
   "rating_population_as_of": "As of {date}",

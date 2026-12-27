@@ -12725,6 +12725,7 @@
   "rating_personal_state_changed": "Gespeichert. Die Frage wurde erneut geändert. Du siehst den aktuellen Stand.",
   "rating_personal_reuse": "Verwende dieselbe Frage für mehrere Bücher. Erstelle für eine andere Bedeutung eine neue Frage.",
   "rating_personal_saved": "Gespeichert. Prüfe die aktuelle Antwort, um fortzufahren.",
+  "rating_personal_saved_no_access": "Deine Änderung wurde gespeichert. Das Ergebnis ist hier nicht verfügbar.",
   "rating_personal_title": "Meine Fragen",
   "rating_population_absent": "Für diese Bewertungsquelle liegt kein Ergebnis vor.",
   "rating_population_as_of": "Stand: {date}",

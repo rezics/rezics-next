@@ -12725,6 +12725,7 @@
   "rating_personal_state_changed": "保存後に質問が再び変更されました。現在の状態を表示しています。",
   "rating_personal_reuse": "複数の本に同じ質問を使えます。意味を変える場合は別の質問を作成してください。",
   "rating_personal_saved": "保存しました。現在の回答を確認してください。",
+  "rating_personal_saved_no_access": "変更を保存しました。ここでは結果を確認できません。",
   "rating_personal_title": "自分の質問",
   "rating_population_absent": "この評価の情報源には結果がありません。",
   "rating_population_as_of": "{date} 時点",

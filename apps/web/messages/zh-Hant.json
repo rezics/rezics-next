@@ -12725,6 +12725,7 @@
   "rating_personal_state_changed": "已儲存。問題之後又有變更，目前顯示最新狀態。",
   "rating_personal_reuse": "同一個問題可以用於多本書。如需改變含義，請建立新問題。",
   "rating_personal_saved": "已儲存。請查看目前的回答後繼續。",
+  "rating_personal_saved_no_access": "變更已儲存。你無法在這裡查看結果。",
   "rating_personal_title": "我的問題",
   "rating_population_absent": "此評分來源尚無結果。",
   "rating_population_as_of": "截至 {date}",
