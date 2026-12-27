@@ -1,5 +1,5 @@
 import { Open, Reference } from './choice';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { citation, markdown } from '@rezics/web-clipper';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -20,7 +20,9 @@ import { Check } from '../controls';
 import { useConversations } from '../conversation-services';
 import { useCapture } from './services';
 import type { SavedClip } from './saved';
-import { Subjects } from './subjects';
+import { NewKnowledgeNote, Subjects } from './subjects';
+
+type CopyKind = 'Markdown' | 'citation';
 
 export function Editor({
   initial,
@@ -37,26 +39,38 @@ export function Editor({
   const [value, set] = useState(initial);
   const dirty = !value.revision || value !== saved;
   const backButton = useRef<HTMLButtonElement>(null);
+  const preview = useRef<HTMLTextAreaElement>(null);
+  const [includeUrl, setIncludeUrl] = useState(!/[?#]/.test(initial.url));
   const [include, includeNote] = useState(false);
   const [confirm, ask] = useState<'discard' | 'delete'>();
   const [busy, setBusy] = useState(false);
   const [status, report] = useState('');
+  const [manual, selectManually] = useState<CopyKind>();
   const [error, fail] = useState('');
   const trigger = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (manual && !busy) preview.current?.focus();
+  }, [manual, busy]);
+
+  function clearResult() {
+    report('');
+    selectManually(undefined);
+  }
   function cancel() {
     ask(undefined);
     trigger.current?.focus();
   }
   function change(fields: Partial<SavedClip>) {
     ask(undefined);
+    if (fields.note !== undefined && !fields.note.trim()) includeNote(false);
     set({ ...value, ...fields });
-    report('');
+    clearResult();
   }
   async function run(task: () => Promise<string>) {
     ask(undefined);
     setBusy(true);
     fail('');
-    report('');
+    clearResult();
     try {
       report(await task());
     } catch (error) {
@@ -74,21 +88,38 @@ export function Editor({
     return '';
   }
 
-  function copy(text: string) {
+  // A query can identify a different page. Keep just the citation text when withholding the URL.
+  const source = includeUrl ? value : { ...value, url: '' };
+  const output = markdown(source, include ? value.note : '');
+  function selectPreview(field: HTMLTextAreaElement) {
+    if (manual !== 'citation') return field.select();
+    const text = citation(source);
+    const start = field.value.indexOf(text);
+    field.setSelectionRange(start, start + text.length);
+  }
+  function copy(kind: CopyKind) {
+    const text = kind === 'Markdown' ? output : citation(source);
     void run(async () => {
       try {
         await copyText(text);
       } catch {
-        throw Error('Clipboard unavailable. Select the Markdown preview to copy it.');
+        selectManually(kind);
+        return '';
       }
-      return 'Copied to clipboard.';
+      return kind === 'Markdown' ? 'Markdown copied.' : 'Citation copied.';
     });
   }
 
-  const output = markdown(value, include ? value.note : '');
   function back() {
     close(value.revision ? value : undefined);
   }
+
+  const subject = value.subjectId && (
+    <>
+      {value.subjectHint || 'Subject'}{' '}
+      {(!value.subjectHint || value.subjectTie) && <Reference id={value.subjectId} label="Subject" />}
+    </>
+  );
 
   return (
     <div className="stack clip-editor">
@@ -160,6 +191,7 @@ export function Editor({
         )}
         {!value.title.trim() && !confirm && <p role="alert">Enter a title in Edit citation to save this clip.</p>}
         {error && !confirm && <div role="alert">{error}</div>}
+        {manual && !confirm && <div role="alert">Clipboard unavailable. Copy the selected {manual} manually.</div>}
         {status && !confirm && <p role="status">{status}</p>}
       </header>
       <fieldset disabled={busy} className="stack">
@@ -244,51 +276,52 @@ export function Editor({
               setId={(subjectId, subjectHint, subjectTie) => change({ subjectId, subjectHint, subjectTie })}
             />
           </NativeDisclosure>
-          {value.subjectId && (
-            <small dir="auto">
-              {value.subjectHint || 'Subject'}{' '}
-              {(!value.subjectHint || value.subjectTie) && <Reference id={value.subjectId} label="Subject" />}
-            </small>
-          )}
-        </div>
-        <label className="field">
-          Private annotation
-          <Textarea
-            rows={3}
-            maxLength={32_768}
-            value={value.note}
-            placeholder="Add a thought or question…"
-            onChange={(e) => change({ note: e.currentTarget.value })}
-          />
-        </label>
-        <label className="field">
-          Tags
-          <Input
-            maxLength={256}
-            value={value.tags}
-            placeholder="Research, books"
-            onChange={(e) => change({ tags: e.currentTarget.value })}
-          />
-        </label>
-
-        <small>Anyone using this browser profile can read saved clips, annotations and surrounding text.</small>
-        <div className="clip-sections">
-          <NativeDisclosure label="Copy, share or download">
+          {subject && <small dir="auto">{subject}</small>}
+          <NativeDisclosure
+            label="Copy for Knowledge, share or download"
+            onToggle={(event) => {
+              if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'nearest' });
+            }}
+          >
             <div className="stack">
-              <p>Only Markdown can include your annotation. Tags and surrounding text stay on this device.</p>
-              {value.note.trim() && (
-                <Check checked={include} set={includeNote}>
-                  Include my annotation in Markdown
+              <div onChange={clearResult}>
+                <Check checked={includeUrl} set={setIncludeUrl}>
+                  Include the source URL in the citation
                 </Check>
+                {value.note.trim() && (
+                  <Check checked={include} set={includeNote}>
+                    Include my annotation in Markdown
+                  </Check>
+                )}
+                <small>Tags and surrounding text stay on this device.</small>
+              </div>
+              <label className="field">
+                Markdown preview
+                <Textarea
+                  ref={preview}
+                  className="max-h-64"
+                  readOnly
+                  value={output}
+                  onFocus={(e) => selectPreview(e.currentTarget)}
+                />
+              </label>
+              {subject && (
+                <p>
+                  Note for <bdi>{subject}</bdi>
+                </p>
               )}
               <div className="row">
-                <Button variant="outline" size="sm" onClick={() => copy(citation(value))}>
-                  <Copy aria-hidden />
-                  Copy citation
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => copy(output)}>
+                <Button size="sm" onClick={() => copy('Markdown')}>
                   <Copy aria-hidden />
                   Copy Markdown
+                </Button>
+                <NewKnowledgeNote origin={webOrigin} id={value.subjectId} />
+              </div>
+              <p>Opening a note sends no clip. Sign in if needed, then paste and save on the website.</p>
+              <div className="row">
+                <Button variant="outline" size="sm" onClick={() => copy('citation')}>
+                  <Copy aria-hidden />
+                  Copy citation
                 </Button>
                 {share && (
                   <Button
@@ -324,18 +357,30 @@ export function Editor({
                   Save .md
                 </Button>
               </div>
-
-              <Textarea
-                className="max-h-64"
-                aria-label="Markdown preview"
-                readOnly
-                value={output}
-                onFocus={(e) => e.currentTarget.select()}
-              />
-              {!value.subjectId && <Open href={webOrigin + '/en/knowledge/new'}>New Knowledge note</Open>}
             </div>
           </NativeDisclosure>
         </div>
+        <label className="field">
+          Private annotation
+          <Textarea
+            rows={3}
+            maxLength={32_768}
+            value={value.note}
+            placeholder="Add a thought or question…"
+            onChange={(e) => change({ note: e.currentTarget.value })}
+          />
+        </label>
+        <label className="field">
+          Tags
+          <Input
+            maxLength={256}
+            value={value.tags}
+            placeholder="Research, books"
+            onChange={(e) => change({ tags: e.currentTarget.value })}
+          />
+        </label>
+
+        <small>Anyone using this browser profile can read saved clips, annotations and surrounding text.</small>
         {!!value.revision && (
           <Button
             variant="destructive"
