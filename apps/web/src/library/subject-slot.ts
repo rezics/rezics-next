@@ -3,7 +3,7 @@ import type { KernelClient } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
 import { isPlatformClosedError } from '../session/reading-policy';
 import { configured, type SessionEnv } from '../session/client';
-import { cookie, SESSION_COOKIE, validId } from '../session/cookies';
+import { cookie, SESSION_COOKIE, sessionStoreName, validId } from '../session/cookies';
 import { type LibraryEntryStateWrite } from './entries-read';
 import {
   libraryStateLabel,
@@ -141,7 +141,8 @@ export async function readSubjectSlotSession(
   const id = cookie(request, SESSION_COOKIE);
   if (!validId(id)) return { state: 'signed-out', csrfToken: null };
   try {
-    const credential = await sessionEnv.SESSIONS.get(sessionEnv.SESSIONS.idFromName(id)).credential();
+    const name = sessionStoreName(request, id, sessionEnv);
+    const credential = await sessionEnv.SESSIONS.get(sessionEnv.SESSIONS.idFromName(name)).credential();
     if (credential.status === 'absent') return { state: 'signed-out', csrfToken: null };
     if (credential.status !== 'active') return { state: 'unavailable', csrfToken: null, sessionUnavailable: true };
     return {

@@ -13,7 +13,8 @@ export function isUnsafeRequest(request: Request): boolean {
 }
 
 export function isAllowedSiteOrigin(request: Request, origin: string | null, configured: string | undefined): boolean {
-  if (origin === null) return false;
+  // Registration lets a site serve its own browser. It never authorizes writes on a sibling.
+  if (origin === null || origin !== new URL(request.url).origin) return false;
   const value = configured ?? '';
   const allowed = value.trim() === '' ? developmentOrigin(request) : configuredOrigins(value);
   return allowed.includes(origin);
@@ -24,14 +25,10 @@ function developmentOrigin(request: Request): string[] {
 }
 
 function configuredOrigins(value: string): string[] {
-  return [
-    ...new Set(
-      value
-        .split(',')
-        .map((item) => item.trim())
-        .filter(isExactOrigin),
-    ),
-  ];
+  if (value.length > 2304) return [];
+  const sites = value.split(',').map((item) => item.trim());
+  if (sites.length > 8 || new Set(sites).size !== sites.length || !sites.every(isExactOrigin)) return [];
+  return sites;
 }
 
 function isExactOrigin(value: string): boolean {
@@ -40,6 +37,8 @@ function isExactOrigin(value: string): boolean {
     const url = new URL(value);
     return (
       url.origin === value &&
+      url.hostname.length <= 253 &&
+      !url.hostname.includes('*') &&
       (url.protocol === 'http:' || url.protocol === 'https:') &&
       url.username === '' &&
       url.password === ''

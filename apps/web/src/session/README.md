@@ -45,6 +45,18 @@ publish React notifications through this same observer without changing speciali
 
 ## Website sign-in
 
+Each [registered site](../../docs/auth.md#register-the-website-client) starts its own Website transaction.
+Account receives the exact callback for that origin. The return path stays on Web. Sign-in and account
+selection check the product's path both when starting and when consuming the callback. A successful switch
+preserves the language and local destination. A destination outside the product falls back to its localized
+root. A callback on another origin cannot consume the login.
+
+Signing out ends the current site's session, clears its pending login selector, attempts revocation at Account
+and returns to the registered site root. Cookies on other hosts stay there. Account determines which native
+sessions and grants remain valid. Studio, Dialogue and Library offer sign-in, account creation and a way
+back to Main on their signed-out starts. This avoids immediately returning to Account after cancellation
+or sign-out. Direct work links keep their guard.
+
 An [interactive Book](../narrata/README.md#trial-and-library) can open while signed out. Its
 sign-in link returns to the selected public edition. The tab offers its trial separately after
 sign-in. Only an explicit transfer can add those visits to the account. No private cursor,
@@ -61,8 +73,9 @@ Outage and password recovery use only a bounded local path without query or frag
 can recover that path only when the request state matches the fingerprint in the selected HttpOnly hint.
 After the login selector expires, the same check applies to the longer-lived Website recovery hint.
 An invalid callback document keeps its refusal status and offers a fresh account choice. With no match,
-it offers only a localized home destination. A password reset deliberately starts a new request from the
-same browser’s ordinary recovery hint. Switching accounts or starting a device handoff drops that hint.
+it offers only a localized home destination. [Password reset](../../../auth/registration.md#recovery) starts a
+fresh transaction on Main. Only Main can use its own browser recovery hint. Switching accounts or starting
+a device handoff drops the current site's hint.
 Neither path replays credentials or grants private access.
 
 On a cold Settings document visit, the signed-out guard redirect becomes a private sign-in document at the

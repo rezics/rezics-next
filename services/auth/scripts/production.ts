@@ -12,6 +12,7 @@ import {
 } from '@rezics/auth-contract';
 import type { AuthService, AuthServiceOptions, PublicJwks } from '../src/index.ts';
 import { issuerOrigin } from '../src/issuer.ts';
+import { websiteEndpoints } from '../src/website-origins.ts';
 import { withAuthTransport } from '../src/rate-limit.ts';
 import { sanitizedClientIp } from '../src/turnstile.ts';
 import { mountedWebsiteConfiguration } from './website-composition.ts';
@@ -161,6 +162,12 @@ function enrollment() {
   };
 }
 
+function websiteInstallation() {
+  if (process.env.SITE_ORIGINS === undefined && process.env.WEBSITE_PUBLIC_JWKS === undefined) return;
+  const endpoints = configured('SITE_ORIGINS', (value) => websiteEndpoints(value.split(','), true));
+  return { ...endpoints, publicJwks: configured('WEBSITE_PUBLIC_JWKS', publicJwks) };
+}
+
 function settings() {
   const issuer = configured('AUTH_ISSUER', origin);
   const audience = configured('AUTH_AUDIENCE', origin);
@@ -183,13 +190,7 @@ function settings() {
           origin: configured('VAULT_ORIGIN', origin),
           publicJwks: configured('VAULT_PUBLIC_JWKS', publicJwks),
         };
-  const website =
-    process.env.SITE_ORIGINS === undefined && process.env.WEBSITE_PUBLIC_JWKS === undefined
-      ? undefined
-      : {
-          origins: configured('SITE_ORIGINS', (value) => value.split(',').map(origin)),
-          publicJwks: configured('WEBSITE_PUBLIC_JWKS', publicJwks),
-        };
+  const website = websiteInstallation();
   if (website?.origins.includes(issuer)) throw new ConfigurationError('SITE_ORIGINS');
   if (vault && (website?.origins.includes(vault.origin) || vault.origin === issuer))
     throw new ConfigurationError('VAULT_ORIGIN');
@@ -262,6 +263,7 @@ async function run() {
       JSON.stringify({
         AUTH_SECURITY_SCOPE_CONFIGURATION: 'catalogue:' + securityScopeLimit(actions.keys()),
         WEBSITE_SCOPES: website.WEBSITE_SCOPES,
+        SITE_ORIGINS: websiteInstallation()?.SITE_ORIGINS ?? '',
       }),
     );
     return;
@@ -347,11 +349,9 @@ async function run() {
       await service.internal.registerClient(vaultGrantorRegistration);
     }
     if (production.website) {
-      const { publicJwks, origins } = production.website;
       await service.internal.registerWebsiteClient({
-        publicJwks,
-        redirectUris: origins.map((site) => `${site}/auth/callback`),
-        postLogoutRedirectUris: origins.map((site) => `${site}/`),
+        publicJwks: production.website.publicJwks,
+        ...production.website.registration,
         scopes: website.scopes,
       });
     }

@@ -1,5 +1,5 @@
 import { configured, type SessionEnv } from './client.ts';
-import { cookie, SESSION_COOKIE, validId } from './cookies.ts';
+import { cookie, SESSION_COOKIE, sessionStoreName, validId } from './cookies.ts';
 
 export type SessionState = 'signed-in' | 'signed-out' | 'unavailable';
 export type SessionIdentity = { state: SessionState; subject?: string; csrfToken: string | null };
@@ -20,7 +20,7 @@ async function resolveSessionIdentity(request: Request, env: Partial<SessionEnv>
   try {
     const id = cookie(request, SESSION_COOKIE);
     if (!validId(id)) return { state: 'signed-out', csrfToken: null };
-    const result = await env.SESSIONS.get(env.SESSIONS.idFromName(id)).signedIn();
+    const result = await env.SESSIONS.get(env.SESSIONS.idFromName(sessionStoreName(request, id, env))).signedIn();
     if (typeof result === 'string' && result) return { state: 'signed-in', subject: result, csrfToken: null };
     if (typeof result === 'boolean') return { state: result ? 'signed-in' : 'signed-out', csrfToken: null };
     return result.signedIn

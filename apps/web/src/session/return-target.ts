@@ -52,8 +52,9 @@ export function websiteSignUpHref(destination: string): string {
 }
 
 export function accountSwitchReturnTarget(destination: string | null, origin: string): string {
-  // The recovery check screens the route. The switch also preserves its query and fragment.
-  return safeRecoveryReturn(destination, origin) ? returnTarget(destination, origin) : '/';
+  // A switch must not place a private handoff fragment in the login URL.
+  const target = destination && websiteEntryReturn(destination);
+  return safeRecoveryReturn(target, origin) ? returnTarget(target, origin) : '/';
 }
 
 export function websiteAccountSwitchHref(destination: string): string {

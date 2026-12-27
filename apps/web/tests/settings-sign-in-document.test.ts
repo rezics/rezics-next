@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { runInNewContext } from 'node:vm';
 import { websiteSignInHref } from '../src/session/return-target';
-import { adaptSettingsSignInDocument } from '../src/session/settings-sign-in-document';
+import { adaptSignInDocument } from '../src/session/settings-sign-in-document';
 
 const settings = '/fr/settings?notification=reply&from=profile';
 const origin = 'https://site.test';
@@ -10,9 +10,10 @@ const guardRedirect = (destination: string) =>
   new Response(null, { status: 302, headers: { location: websiteSignInHref(destination) } });
 
 test('a cold Settings document preserves only a known browser anchor in the ordinary sign-in return', async () => {
-  const response = adaptSettingsSignInDocument(
+  const response = await adaptSignInDocument(
     new Request(origin + settings, { headers: documentHeaders }),
     guardRedirect(settings),
+    {},
   );
   const html = await response.text();
   const script = /<script nonce="([^"]+)">([^]*?)<\/script>/.exec(html);
@@ -48,7 +49,7 @@ test('a cold Settings document preserves only a known browser anchor in the ordi
   }
 });
 
-test('Settings return document uses only the ordinary signed-out guard response', () => {
+test('Settings return document uses only the ordinary signed-out guard response', async () => {
   for (const [path, init, response] of [
     ['/fr/settings', { method: 'HEAD', headers: documentHeaders }, guardRedirect('/fr/settings')],
     ['/fr/settings', { headers: { 'sec-fetch-mode': 'cors', accept: 'text/html' } }, guardRedirect('/fr/settings')],
@@ -56,6 +57,39 @@ test('Settings return document uses only the ordinary signed-out guard response'
     ['/fr/settings', { headers: documentHeaders }, guardRedirect('/fr/settings#notifications')],
     ['/fr/settings', { headers: documentHeaders }, new Response(null, { status: 503 })],
   ] as const) {
-    expect(adaptSettingsSignInDocument(new Request(origin + path, init), response)).toBe(response);
+    expect(await adaptSignInDocument(new Request(origin + path, init), response, {})).toBe(response);
   }
+});
+
+test('a dedicated private start rests after logout or cancellation and needs a deliberate new sign-in', async () => {
+  const studio = 'https://studio.site.test';
+  const env = {
+    PUBLIC_ORIGIN: origin,
+    SITE_ORIGINS: origin + ',' + studio,
+    PRODUCT_ENTRIES: JSON.stringify([{ origin: studio, mode: 'site', product: 'studio' }]),
+  };
+  const start = '/fr/studio';
+  const adapt = (site: string, path: string, response: Response) =>
+    adaptSignInDocument(
+      new Request(site + path, { headers: documentHeaders }),
+      response,
+      env,
+      async () => '/style.css',
+    );
+  const response = await adapt(studio, start, guardRedirect(start));
+  const html = await response.text();
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+  expect(response.headers.get('content-language')).toBe('fr');
+  expect(response.headers.has('location')).toBe(false);
+  expect(html).not.toContain('http-equiv="refresh"');
+  expect(html).not.toContain('location.replace(');
+  expect(html).toContain('href="/_apps/studio/fr.webmanifest"');
+  expect(html).toContain(`href="${websiteSignInHref(start)}"`);
+  expect(html).toContain(`href="${origin}/fr/products"`);
+  const deep = start + '?section=drafts';
+  const guard = guardRedirect(deep);
+  expect(await adapt(studio, deep, guard)).toBe(guard);
+  const main = guardRedirect(start);
+  expect(await adapt(origin, start, main)).toBe(main);
 });

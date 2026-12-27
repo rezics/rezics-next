@@ -11,8 +11,14 @@ import {
   SESSION_COOKIE,
 } from '../src/session/cookies';
 import { adaptUnavailableDocument } from '../src/shell/dependency-recovery/document';
-import { websiteEntryReturn, websiteSignInHref, websiteSignUpHref } from '../src/session/return-target';
+import {
+  websiteAccountSwitchHref,
+  websiteEntryReturn,
+  websiteSignInHref,
+  websiteSignUpHref,
+} from '../src/session/return-target';
 import { authRequest } from '../src/session/routes';
+import { readSessionIdentity } from '../src/session/state';
 import type { Login, Session } from '../src/session/store';
 
 mock.module('cloudflare:workers', () => ({
@@ -30,7 +36,7 @@ const resume = '/auth/sign-in?resume_recovery=1';
 let issuer: ReturnType<typeof Bun.serve>;
 let clientKey: string;
 const issuerRequests: string[] = [];
-const grants = new Map<string, { nonce: string; challenge: string }>();
+const grants = new Map<string, { nonce: string; challenge: string; redirectUri?: string }>();
 
 beforeAll(async () => {
   const { privateKey } = await generateKeyPair('ES256', { extractable: true });
@@ -51,7 +57,12 @@ beforeAll(async () => {
         const challenge = createHash('sha256')
           .update(body.get('code_verifier') ?? '')
           .digest('base64url');
-        if (!grant || grant.challenge !== challenge) return Response.json({ error: 'invalid_grant' }, { status: 400 });
+        if (
+          !grant ||
+          grant.challenge !== challenge ||
+          (grant.redirectUri && grant.redirectUri !== body.get('redirect_uri'))
+        )
+          return Response.json({ error: 'invalid_grant' }, { status: 400 });
         grants.delete(code);
         const idToken = await new SignJWT({ nonce: grant.nonce })
           .setProtectedHeader({ alg: 'ES256', kid: jwk.kid })
@@ -73,6 +84,7 @@ beforeAll(async () => {
       return Response.json({
         issuer: origin,
         authorization_endpoint: `${origin}/authorize`,
+        end_session_endpoint: `${origin}/logout`,
         token_endpoint: `${origin}/token`,
         jwks_uri: `${origin}/jwks`,
         response_types_supported: ['code'],
@@ -97,6 +109,7 @@ function website() {
   const env: SessionEnv = {
     AUTH_ISSUER: issuer.url.origin,
     NATIVE_SIGN_IN_ORIGIN: origin,
+    SITE_ORIGINS: origin,
     API_RESOURCE: 'https://api.rezics.test',
     WEBSITE_SCOPES: 'openid offline_access',
     WEBSITE_CLIENT_ID: 'rezics-website',
@@ -127,6 +140,7 @@ function website() {
         };
         let settled = Promise.resolve();
         const storage = {
+          ...transaction,
           transaction<T>(run: (storage: typeof transaction) => Promise<T>) {
             const result = settled.then(() => run(transaction));
             settled = result.then(
@@ -244,6 +258,85 @@ test('password recovery resumes only the Website pathname through a new interact
   expect(setCookie(completed, SESSION_COOKIE)).toBeDefined();
   expect(setCookie(completed, RECOVERY_RETURN_COOKIE)).toMatch(/Max-Age=0$/);
   expect(web.sessions.size).toBe(1);
+});
+
+test('a product switches accounts on its own origin and returns to its localized document', async () => {
+  const web = website();
+  const product = 'https://notes.site.example';
+  const callback = product + '/auth/callback';
+  web.env.PUBLIC_ORIGIN = origin;
+  web.env.SITE_ORIGINS = origin + ',' + product;
+  web.env.PRODUCT_ENTRIES = JSON.stringify([{ mode: 'site', product: 'notes', origin: product }]);
+  const target = '/zh-Hant/knowledge?view=recent';
+  const switchHref = websiteAccountSwitchHref(target + '#private-import');
+  expect(switchHref).not.toContain('private-import');
+  const start = await authRequest(new Request(product + switchHref), web.env);
+  const authorizationUrl = authorization(start);
+  expect(authorizationUrl.pathname).toBe('/login');
+  expect(authorizationUrl.searchParams.get('prompt')).toBe('select_account');
+  expect(authorizationUrl.searchParams.get('redirect_uri')).toBe(callback);
+  expect(authorizationUrl.searchParams.has('return_to')).toBe(false);
+  expect(authorizationUrl.searchParams.get('scope')).toBe(web.env.WEBSITE_SCOPES);
+  expect(start.headers.get('referrer-policy')).toBe('no-referrer');
+  const headers = { cookie: cookiePair(start, LOGIN_COOKIE) };
+  const state = authorizationUrl.searchParams.get('state')!;
+  const code = 'product-switch';
+  grants.set(code, {
+    nonce: authorizationUrl.searchParams.get('nonce')!,
+    challenge: authorizationUrl.searchParams.get('code_challenge')!,
+    redirectUri: callback,
+  });
+  const responsePath = '/auth/callback?' + new URLSearchParams({ state, code });
+  const wrongSite = await authRequest(new Request(origin + responsePath, { headers }), web.env);
+  expect(wrongSite.status).toBe(400);
+  expect(wrongSite.headers.getSetCookie()).toEqual([]);
+  expect(grants.has(code)).toBe(true);
+  const completed = await authRequest(new Request(product + responsePath, { headers }), web.env);
+  expect(completed.status).toBe(303);
+  expect(completed.headers.get('location')).toBe(target);
+  expect(setCookie(completed, SESSION_COOKIE)).not.toMatch(/Domain=/i);
+  const session = { cookie: cookiePair(completed, SESSION_COOKIE) };
+  const own = await readSessionIdentity(new Request(product, { headers: session }), web.env);
+  expect(own).toMatchObject({ state: 'signed-in', subject: 'reader' });
+  const other = await readSessionIdentity(new Request(origin, { headers: session }), web.env);
+  expect(other).toEqual({ state: 'signed-out', csrfToken: null });
+  const pending = await authRequest(new Request(product + switchHref), web.env);
+  const logout = await authRequest(
+    new Request(product + '/auth/sign-out', {
+      method: 'POST',
+      headers: { cookie: session.cookie + '; ' + cookiePair(pending, LOGIN_COOKIE) },
+    }),
+    web.env,
+    { idToken: [...web.sessions.values()][0]!.idToken },
+  );
+  expect(new URL(logout.headers.get('location')!).searchParams.get('post_logout_redirect_uri')).toBe(product + '/');
+  for (const name of [SESSION_COOKIE, LOGIN_COOKIE, pendingReturnCookie(pending), RECOVERY_RETURN_COOKIE])
+    expect(setCookie(logout, name)).toMatch(/Max-Age=0$/);
+});
+
+test('product sign-in never forwards other products, service paths or a withdrawn site', async () => {
+  const web = website();
+  const product = 'https://notes.site.example';
+  web.env.PUBLIC_ORIGIN = origin;
+  web.env.SITE_ORIGINS = origin + ',' + product;
+  web.env.PRODUCT_ENTRIES = JSON.stringify([{ mode: 'site', product: 'notes', origin: product }]);
+  for (const [destination, result] of [
+    ['/fr/knowledge/research?view=private', '/fr'],
+    ['/ja/studio#draft', '/ja'],
+    ['/auth/callback?code=private', '/'],
+    [origin + '/en/knowledge', '/'],
+  ] as const) {
+    const response = await authRequest(
+      new Request(product + '/auth/sign-in?return_to=' + encodeURIComponent(destination)),
+      web.env,
+    );
+    expect(web.logins.get(loginId(response))?.returnTo).toBe(result);
+  }
+  web.env.SITE_ORIGINS = origin;
+  const withdrawn = await authRequest(new Request(product + '/auth/sign-in'), web.env);
+  expect(withdrawn.status).toBe(400);
+  expect(withdrawn.headers.has('location')).toBe(false);
+  expect(withdrawn.headers.getSetCookie()).toEqual([]);
 });
 
 test('an expired sign-up callback offers an interactive sign-in to its own path, never a newer tab’s task', async () => {

@@ -2,6 +2,7 @@ import { securityScopeLimit } from '@rezics/auth-contract';
 import { createAuthHost, type AuthHostOptions } from './host.ts';
 import type { AuthServiceOptions, WebsiteClientRegistration } from './index.ts';
 import { issuerOrigin } from './issuer.ts';
+import { websiteEndpoints } from './website-origins.ts';
 import { websiteDeploymentScopes } from './website-scopes.ts';
 import type { WorkflowContext } from './workflows.ts';
 
@@ -11,7 +12,7 @@ export { websiteDeploymentScopes };
 type SiteActions = NonNullable<AuthServiceOptions['siteActions']>;
 
 export type AuthWebsiteDeployment = {
-  /** Canonical origins serving the installed Web callback and sign-out return. */
+  /** Main followed by explicitly registered Website origins, excluding redirect-only aliases. */
   origins: readonly string[];
   publicJwks: WebsiteClientRegistration['publicJwks'];
 };
@@ -31,22 +32,16 @@ export function authDeploymentConfiguration(configuration: AuthDeploymentConfigu
   if (audience.protocol !== 'https:') throw new Error('Auth audience must be an HTTPS origin');
   issuerOrigin(configuration.kernelOrigin);
   if (!configuration.turnstileSiteKey) throw new Error('Turnstile site key is required');
-  const origins = [...new Set(configuration.website.origins)];
-  if (!origins.length || origins.length > 8) throw new Error('Website requires one to eight origins');
-  for (const origin of origins) {
-    const website = issuerOrigin(origin);
-    if (configuration.issuer.startsWith('https:') && website.protocol !== 'https:')
-      throw new Error('HTTPS Auth requires HTTPS website origins');
-  }
+  const endpoints = websiteEndpoints(configuration.website.origins, configuration.issuer.startsWith('https:'));
   const scopes = websiteDeploymentScopes(actions.keys());
   return {
     registration: {
       publicJwks: configuration.website.publicJwks,
-      redirectUris: origins.map((origin) => `${origin}/auth/callback`),
-      postLogoutRedirectUris: origins.map((origin) => `${origin}/`),
+      ...endpoints.registration,
       scopes,
     } satisfies WebsiteClientRegistration,
     authPages: {
+      SITE_ORIGINS: endpoints.SITE_ORIGINS,
       AUTH_SECURITY_SCOPE_CONFIGURATION: `catalogue:${securityScopeLimit(actions.keys())}`,
       TURNSTILE_SITE_KEY: configuration.turnstileSiteKey,
     },
@@ -55,7 +50,7 @@ export function authDeploymentConfiguration(configuration: AuthDeploymentConfigu
       API_RESOURCE: configuration.audience,
       WEBSITE_CLIENT_ID: 'rezics-website',
       WEBSITE_SCOPES: scopes.join(' '),
-      SITE_ORIGINS: origins.join(','),
+      SITE_ORIGINS: endpoints.SITE_ORIGINS,
       KERNEL_ORIGIN: configuration.kernelOrigin,
     },
   };

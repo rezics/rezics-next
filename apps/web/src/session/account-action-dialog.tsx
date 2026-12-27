@@ -1,6 +1,4 @@
 import type { ReactElement, ReactNode } from 'react';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { cn } from '@rezics/ui/utils';
 import {
   Dialog,
   DialogContent,
@@ -10,7 +8,7 @@ import {
   DialogTrigger,
 } from '@rezics/ui/shadcn/dialog';
 import { m } from '../paraglide/messages.js';
-import { websiteSignInHref, websiteSignUpHref } from './return-target';
+import { AccountEntryActions } from './account-entry-actions';
 
 type AccountActionDialogProps = {
   returnTo: string;
@@ -50,18 +48,7 @@ export function AccountActionDialog({
           <DialogTitle>{m.account_action_dialog_title()}</DialogTitle>
         )}
         <DialogFooter className={action ? 'flex-col' : undefined}>
-          <a
-            href={websiteSignInHref(returnTo)}
-            className={cn(buttonVariants({ variant: action ? 'default' : 'outline' }), 'ui-control')}
-          >
-            {m.account_sign_in()}
-          </a>
-          <a
-            href={websiteSignUpHref(returnTo)}
-            className={cn(buttonVariants({ variant: action ? 'outline' : 'default' }), 'ui-control')}
-          >
-            {m.account_action_create_account()}
-          </a>
+          <AccountEntryActions returnTo={returnTo} primary={action ? 'sign-in' : 'create'} />
         </DialogFooter>
       </DialogContent>
     </Dialog>

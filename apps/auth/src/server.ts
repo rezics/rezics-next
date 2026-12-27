@@ -8,7 +8,10 @@ installAuthLocaleNegotiation();
 const fetchHandler = createStartHandler(defaultStreamHandler);
 
 export default {
-  async fetch(request: Request, bindings?: { BUILD_ID?: string; RELEASE_DIGEST?: string }): Promise<Response> {
+  async fetch(
+    request: Request,
+    bindings?: { BUILD_ID?: string; RELEASE_DIGEST?: string; RELEASE_BINDING_ID?: string },
+  ): Promise<Response> {
     const url = new URL(request.url);
     // The mounted test bridge reaches Vite over loopback. Start and the issuer
     // must validate the browser's Origin against the fixture's public URL.
@@ -23,6 +26,7 @@ export default {
         {
           revision: bindings?.BUILD_ID,
           digest: bindings?.RELEASE_DIGEST,
+          bindingId: bindings?.RELEASE_BINDING_ID,
         },
         { headers: { 'Cache-Control': 'no-store' } },
       );

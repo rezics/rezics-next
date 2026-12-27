@@ -1,9 +1,9 @@
 import * as oidc from 'openid-client';
 import { dependencyUnavailable } from '../media/kernel.ts';
+import type { ProductEntryConfig } from '../product-entry-config';
 import type { SessionStore } from './store.ts';
 
-export type SessionEnv = {
-  SITE_ORIGINS?: string;
+export type SessionEnv = ProductEntryConfig & {
   /** This exact HTTPS Website origin is registered as the native app's verified return origin. */
   NATIVE_SIGN_IN_ORIGIN?: string;
   /** Opts this deployment into native handoff for the two shared detail route profiles. */

@@ -1,5 +1,7 @@
+export const storyWebsiteOrigin = 'https://website.recovery-story.invalid';
+export const storyProductOrigin = 'https://notes.recovery-story.invalid';
 export const storyWebsite = {
-  websiteOrigin: 'https://website.recovery-story.invalid',
+  websiteOrigins: [storyWebsiteOrigin, storyProductOrigin].join(','),
   assign: () => {
     throw new Error('Unexpected Website navigation');
   },
@@ -10,7 +12,7 @@ export const websiteQuery =
   new URLSearchParams({
     client_id: 'rezics-website',
     response_type: 'code',
-    redirect_uri: storyWebsite.websiteOrigin + '/auth/callback',
+    redirect_uri: storyProductOrigin + '/auth/callback',
     scope: 'openid offline_access',
     resource: 'https://api.example.invalid',
     state: 's'.repeat(43),

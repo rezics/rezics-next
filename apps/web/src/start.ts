@@ -3,7 +3,7 @@ import { securityHeaders, viteNonceMarker } from './security/headers.ts';
 import { createNonce } from './security/nonce.ts';
 import { problem, problemResponse } from './media/kernel.ts';
 import type { SessionEnv } from './session/client.ts';
-import { cookie, SESSION_COOKIE, validId } from './session/cookies.ts';
+import { cookie, SESSION_COOKIE, sessionStoreName, validId } from './session/cookies.ts';
 import {
   carriesSession,
   csrfTokenFromRequest,
@@ -31,7 +31,8 @@ const validatesSessionToken = createServerOnlyFn(async (request: Request) => {
   const supplied = await csrfTokenFromRequest(request);
   if (!validId(id) || supplied === null || !sessionEnv.SESSIONS) return false;
   try {
-    const result = await sessionEnv.SESSIONS.get(sessionEnv.SESSIONS.idFromName(id)).signedIn();
+    const name = sessionStoreName(request, id, sessionEnv);
+    const result = await sessionEnv.SESSIONS.get(sessionEnv.SESSIONS.idFromName(name)).signedIn();
     const signedIn = typeof result === 'boolean' ? result : result.signedIn;
     const token = typeof result === 'boolean' ? undefined : (result.csrfToken ?? undefined);
     return signedIn && csrfTokenMatches(token, supplied);

@@ -1,7 +1,7 @@
 import { problem } from '../media/kernel.ts';
 import { assertPublicCacheReadAllowed } from '../security/page-cache.ts';
 import { configured, type SessionEnv } from './client.ts';
-import { cookie, SESSION_COOKIE, validId } from './cookies.ts';
+import { cookie, SESSION_COOKIE, sessionStoreName, validId } from './cookies.ts';
 import {
   carriesSession,
   csrfTokenFromRequest,
@@ -39,8 +39,9 @@ export async function prepareSession(
   const explicitAuthorization = request.headers.has('authorization');
   if (explicitAuthorization && !requireCsrf) return false;
 
+  const store = env.SESSIONS.get(env.SESSIONS.idFromName(sessionStoreName(request, id, env)));
   if (requireCsrf && explicitAuthorization) {
-    const session = await env.SESSIONS.get(env.SESSIONS.idFromName(id)).signedIn();
+    const session = await store.signedIn();
     const signedIn = typeof session === 'boolean' ? session : session.signedIn;
     const csrfToken = typeof session === 'boolean' ? null : session.csrfToken;
     if (!signedIn || !csrfTokenMatches(csrfToken ?? undefined, await csrfTokenFromRequest(request)))
@@ -48,7 +49,6 @@ export async function prepareSession(
     return false;
   }
 
-  const store = env.SESSIONS.get(env.SESSIONS.idFromName(id));
   const result = options.refresh === false ? await store.credentialIfFresh() : await store.credential();
   if (requireCsrf) {
     const csrfToken = result.status === 'active' || result.status === 'unavailable' ? result.csrfToken : undefined;

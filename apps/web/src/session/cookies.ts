@@ -1,4 +1,5 @@
 import { assertPublicCacheReadAllowed } from '../security/page-cache.ts';
+import type { SessionEnv } from './client';
 
 export const SESSION_COOKIE = '__Host-rezics_session';
 export const LOGIN_COOKIE = '__Host-rezics_login';
@@ -6,6 +7,17 @@ export const RECOVERY_RETURN_COOKIE = '__Host-rezics_recovery_return';
 export const SESSION_SECONDS = 30 * 24 * 60 * 60;
 export const LOGIN_SECONDS = 10 * 60;
 export const RECOVERY_RETURN_SECONDS = 30 * 60;
+
+/** Main retains its existing objects. A product never reads, refreshes or ends another site's session. */
+export function sessionStoreName(
+  request: Request | URL,
+  id: string,
+  env: Pick<SessionEnv, 'PUBLIC_ORIGIN' | 'SITE_ORIGINS'>,
+): string {
+  const origin = request instanceof URL ? request.origin : new URL(request.url).origin;
+  const primary = env.PUBLIC_ORIGIN || env.SITE_ORIGINS;
+  return !primary || primary === origin || primary === `${origin}/` ? id : `site:${origin}:${id}`;
+}
 
 export function cookie(request: Request, name: string): string | undefined {
   assertPublicCacheReadAllowed(request, 'session or cookie');

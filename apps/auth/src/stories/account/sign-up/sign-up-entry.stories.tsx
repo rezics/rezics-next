@@ -10,7 +10,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { observeLocaleComponent } from '../../../locale-observation';
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
-import { storyWebsite, websiteQuery } from '../../support/website-entry';
+import { storyProductOrigin, storyWebsite, websiteQuery } from '../../support/website-entry';
 import { RecoverySignInNavigation } from '../../../recovery-link';
 import { rememberLink } from '../../../social';
 import { Route } from '../../../routes/signup';
@@ -142,8 +142,7 @@ function checkWebsiteReturn(canvas: HTMLElement, loginLabel: string) {
   const state = new URLSearchParams(websiteQuery).get('state');
   if (
     href(loginLabel) !== `/login${websiteQuery}` ||
-    href(m.auth_login_exit_website()) !==
-      `${storyWebsite.websiteOrigin}/auth/callback?error=access_denied&state=${state}`
+    href(m.auth_login_exit_website()) !== `${storyProductOrigin}/auth/callback?error=access_denied&state=${state}`
   )
     throw new Error('Keep the original request on login and only its denial and state on the Website exit.');
 }
