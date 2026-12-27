@@ -171,10 +171,12 @@ export async function listSubjectCommunityRealms(
   deps: Dependencies & { tokens: KeyRing },
   subjectId: string,
   context: Context,
-  input: { cursor?: string; limit?: number },
+  input: { realmId?: string; cursor?: string; limit?: number },
 ): Promise<{ realms: RealmEntry[]; next: string | null }> {
   const key = subjectKey(subjectId);
   const limit = input.limit ?? 6;
+  if (input.realmId !== undefined && (routeOf(input.realmId) === null || input.cursor !== undefined))
+    throw new ProblemError('invalid_request');
   if (!Number.isInteger(limit) || limit < 1 || limit > SUBJECT_COMMUNITY_MAX_REALMS) {
     throw new ProblemError('invalid_request');
   }
@@ -203,13 +205,18 @@ export async function listSubjectCommunityRealms(
     if (!home || home.writeState === 'moved') throw new ProblemError('partition_unavailable');
     if (cursor?.ok && cursor.epoch !== home.epoch) throw new ProblemError('invalid_cursor');
     const config = await readConfiguration(client, key);
-    const { rows } = await client.query<{ realmId: string }>(
-      `SELECT realm_id AS "realmId" FROM community.publication_subject_candidate
-       WHERE route=$1 AND subject_id=$2 AND realm_id>$3 ORDER BY realm_id LIMIT $4`,
-      [key.route, key.id, after, scan + 1],
-    );
-    const configured = configuredIds(config).filter((id) => id > after);
-    const keys = [...new Set([...rows.map(({ realmId }) => realmId), ...configured])].sort().slice(0, scan + 1);
+    // A Thread return knows its place. Check that adoption directly, even beyond the directory window.
+    let keys: string[];
+    if (input.realmId !== undefined) keys = [input.realmId];
+    else {
+      const { rows } = await client.query<{ realmId: string }>(
+        `SELECT realm_id AS "realmId" FROM community.publication_subject_candidate
+         WHERE route=$1 AND subject_id=$2 AND realm_id>$3 ORDER BY realm_id LIMIT $4`,
+        [key.route, key.id, after, scan + 1],
+      );
+      const configured = configuredIds(config).filter((id) => id > after);
+      keys = [...new Set([...rows.map(({ realmId }) => realmId), ...configured])].sort().slice(0, scan + 1);
+    }
     // Batch the same bounded candidate window. Only a matching, subsequently admitted
     // Realm head can disclose one of these addresses. The spare cursor key is never hydrated.
     const candidates = keys.slice(0, scan).map((id) => ({ id, route: routeOf(id) }));

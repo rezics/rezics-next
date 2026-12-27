@@ -35,6 +35,12 @@ defaults to first publication time descending, then ID descending, then quotatio
 revision can change the card without moving its original position. An opening initially saved as a draft
 takes its position only when first published.
 
+Each Thread entry reports a `source` for this exact Subject. `direct` means the current opening
+references it. `realm` means the publication place is a dedicated source. `both` records both
+reasons on one card. A question can only be `direct`. The reason comes from the disclosed opening
+and the confirmed source set, even when one index has yet to catch up. It adds no read or reference.
+An included review still concerns its original Subject. A quotation keeps its own identity.
+
 An author publishes a question through the normal discussion policy with `question: true` and an exact primary
 `subjectId`. The classification and primary Subject are immutable. The same thread owns replies, moderation,
 media, reactions and any available accepted-answer capability. The optional list filters are `discussion`,

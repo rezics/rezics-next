@@ -131,12 +131,14 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     expect(ids(first.entries)).toEqual(expected.slice(0, 3));
     expect(first.entries[0]).toMatchObject({
       kind: 'discussion',
+      source: 'realm',
       thread: { subjectIds: [] },
       activity: { replyStatus: 'no-replies' },
       context: { subject: { id: subjectId }, place: { id: realmId, kind: 'realm' } },
     });
     expect(first.entries[1]).toMatchObject({
       kind: 'question',
+      source: 'direct',
       context: { place: { kind: 'global', id: GLOBAL_CONTEXT } },
       thread: { question: true },
     });
@@ -144,6 +146,7 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     const cursor = encodeURIComponent(first.next);
     const second = await world.checked('GET', `${feed}?limit=3&sort=newest&cursor=${cursor}`, undefined, 200);
     expect(ids(second.entries)).toEqual(expected.slice(3));
+    expect(second.entries).toMatchObject([{ source: 'direct' }, { source: 'both' }]);
     expect(second.entries[0]).not.toHaveProperty('activity');
     expect(second.entries[1].activity).toMatchObject({
       replyStatus: 'unaccepted',
@@ -222,6 +225,7 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     const next = encodeURIComponent(answered.next);
     const tail = await world.checked('GET', `${feed}?limit=3&cursor=${next}`, undefined, 200);
     expect(ids(tail.entries)).toEqual(expected.slice(3));
+    expect(tail.next).toBeNull();
     expect(tail.entries[1].thread.card.acceptedAnswer).toEqual({ ...concealed, excerpt: null });
     expect(tail.entries[1].activity).toEqual({ ...second.entries[1].activity, replyStatus: 'answered' });
     const questions = await world.checked('GET', `${feed}?kind=question`, undefined, 200);
@@ -303,6 +307,7 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     await world.checked('GET', resume, undefined, 400);
     const direct = await world.checked('GET', feed, undefined, 200);
     expect(ids(direct.entries)).toEqual(expected.slice(1));
+    expect(direct.entries.at(-1)).toMatchObject({ source: 'direct' });
     expect(ids((await walk(active)).entries)).toEqual([discussion.thread.id]);
     expect(await search('all')).toEqual([]);
     expect(await board('General Realm')).toMatchObject([expectedReply]);

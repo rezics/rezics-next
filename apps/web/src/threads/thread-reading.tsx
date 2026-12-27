@@ -211,6 +211,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
   const {
     realm: _realm,
     publicationPlace: _publicationPlace,
+    dedicatedFeed: _dedicatedFeed,
     documentMedia: _documentMedia,
     documentMediaProjection: _documentMediaProjection,
     mentionProjection: _mentionProjection,
@@ -226,6 +227,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
   void [
     _realm,
     _publicationPlace,
+    _dedicatedFeed,
     _documentMedia,
     _documentMediaProjection,
     _mentionProjection,

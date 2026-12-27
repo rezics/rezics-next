@@ -308,13 +308,16 @@ export function communityFeedRecording(
   request: Request,
   subject: { id: string; label: string },
   threads: readonly NativeCommunityThread[],
+  dedicated?: { id: string; title: string },
 ) {
   const search = new URL(request.url).searchParams;
   const kind = search.get('kind') ?? 'all';
   const limit = Math.max(1, Math.min(20, Number(search.get('limit')) || 20));
   const matching = threads.flatMap((thread) => {
+    const direct = thread.subjectIds.includes(subject.id);
+    const realm = !thread.question && thread.placeId === dedicated?.id;
     const rowKind = thread.question ? 'question' : thread.kind;
-    if (kind !== 'all' && rowKind !== kind) return [];
+    if ((!direct && !realm) || (kind !== 'all' && rowKind !== kind)) return [];
     const shared = thread.id === id('91') && thread.subjectIds.includes(communitySubject.id);
     const replies = shared ? visibleFoxReplies(request) : [];
     const latest = replies.at(-1);
@@ -327,8 +330,10 @@ export function communityFeedRecording(
     return [
       {
         kind: rowKind,
+        source: realm ? (direct ? 'both' : 'realm') : 'direct',
         thread,
-        context: communityThreadPage(thread.kind, subject, [], null).context,
+        context: communityThreadPage(thread.kind, subject, [], null, thread.placeId, undefined, dedicated?.title)
+          .context,
         publishedAt: thread.createdAt,
         ...(thread.kind === 'discussion' ? { activity } : {}),
       },

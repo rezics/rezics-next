@@ -3,6 +3,7 @@ import { cachedBrowserSession } from '../../session/browser-state';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { getLocale } from '../../paraglide/runtime.js';
 import { threadPageQuery } from '../../threads/thread-queries';
+import { mixedFeedSubjectId } from '../../features/pages/subject-community-navigation';
 import { threadPageHead } from '../../threads/thread-head';
 import {
   rememberThreadSlug,
@@ -33,7 +34,17 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
     return readCommunityRoute(context.queryClient, credentialMode, async (mode, reader = subject) => {
       const known = rememberedThreadSlug(params.id);
       const expectedSlug = known !== undefined && slugMatches(params.slug, known) ? undefined : params.slug;
-      const query = threadPageQuery(params.id, deps.cursor, mode, expectedSlug, deps.post, reader, deps.sort);
+      const feedSubjectId = mixedFeedSubjectId(deps.subjectReturn, getLocale(), params.id);
+      const query = threadPageQuery(
+        params.id,
+        deps.cursor,
+        mode,
+        expectedSlug,
+        deps.post,
+        reader,
+        deps.sort,
+        feedSubjectId,
+      );
       const identity: ThreadPageRouteIdentity = {
         id: params.id,
         ...(deps.cursor === undefined ? {} : { cursor: deps.cursor }),
@@ -45,7 +56,9 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
       };
       const caller = ThreadPageCaller.capture(context.queryClient, identity, expectedSlug, query.queryKey);
       const page = await runThreadPageQuery(context.queryClient, caller, query, (guarded) =>
-        context.queryClient.ensureQueryData(guarded),
+        feedSubjectId
+          ? context.queryClient.fetchQuery({ ...guarded, staleTime: 0 })
+          : context.queryClient.ensureQueryData(guarded),
       );
       caller.assertReadCurrent();
       if ('redirect' in page) {

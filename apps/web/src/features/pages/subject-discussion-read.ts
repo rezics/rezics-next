@@ -8,6 +8,7 @@ import {
   projectCommunityFeedThread,
   subjectFeedCanPublish,
   type CommunityDisplayContext,
+  type CommunityFeedSource,
   type CommunityThread,
 } from './subject-community';
 
@@ -29,6 +30,7 @@ type Window<T> = { state: 'ready'; items: T[]; next: string | null } | { state: 
 
 export type DiscussionThread = {
   kind: 'discussion' | 'review' | 'question';
+  source: CommunityFeedSource;
   thread: CommunityThread;
   activity?: ReturnType<typeof receiveBoardActivity>;
   place: CommunityDisplayContext['place'];
@@ -115,8 +117,15 @@ export async function readSubjectDiscussion(
           items.push({ kind: 'quotation', id: row.id, label: row.label });
           continue;
         }
-        if ((row.kind === 'question') !== (row.thread.question === true)) continue;
-        const projected = projectCommunityFeedThread(row.thread, row.context, id, row.kind, !!authorization);
+        if (view === 'questions' && row.kind !== 'question') continue;
+        const projected = projectCommunityFeedThread(
+          row.thread,
+          row.context,
+          id,
+          row.kind,
+          row.source,
+          !!authorization,
+        );
         if (!projected || observed.has(`thread:${projected.thread.id}`)) continue;
         observed.add(`thread:${projected.thread.id}`);
         if (row.kind === 'review') {

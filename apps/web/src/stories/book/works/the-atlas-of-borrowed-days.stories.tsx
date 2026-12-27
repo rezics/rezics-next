@@ -629,6 +629,10 @@ export const Discussion: Story = {
     ).toBeVisible();
   },
 };
+export const EditionDiscussion: Story = {
+  name: 'Edition discussion · linked posts and a dedicated Realm',
+  render: () => <BookStory subject="edition" view="discussion" />,
+};
 export const Lists: Story = { render: () => <BookStory view="lists" />, play: (context) => atView(context, 'lists') };
 export const Details: Story = {
   render: () => <BookStory view="details" />,

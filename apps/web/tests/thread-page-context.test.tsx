@@ -5,6 +5,8 @@ import { createKernelClient } from '@rezics/client';
 import { DocumentBody } from '@rezics/editor/reader';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import { loadThreadPage, type ReadingPage } from '../src/threads/thread-page';
+import { readDedicatedFeed, threadSubjectReturn } from '../src/threads/thread-subject-return';
+import { mixedFeedSubjectId } from '../src/features/pages/subject-community-navigation';
 import {
   mentionsForThreadPost,
   publishedCitationForPost,
@@ -61,6 +63,60 @@ function page() {
     firstPost: opening,
   });
 }
+
+test('a Realm-only reply returns to its exact mixed list only with the current reader’s designation', async () => {
+  const origin = `/en/subjects/${subjectId}/edition/discussion?communityCursor=older&realmsCursor=second#subject-replies-${threadId}`;
+  const scope = mixedFeedSubjectId(origin, 'en', threadId);
+  expect(scope).toBe(subjectId);
+  expect(mixedFeedSubjectId(origin, 'fr', threadId)).toBeUndefined();
+  expect(mixedFeedSubjectId(origin, 'en', postId)).toBeUndefined();
+  const questions = `/en/subjects/${subjectId}/edition/questions#subject-question-${threadId}`;
+  expect(mixedFeedSubjectId(questions, 'en', threadId)).toBeUndefined();
+  const thread = {
+    ...page().thread,
+    kind: 'discussion' as const,
+    visibility: 'protected' as const,
+    subjectIds: [],
+    firstPost: { ...opening, visibility: 'protected' as const, subjectIds: [], voteCitation: null },
+  };
+  const requests: Request[] = [];
+  let included = true;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      requests.push(new Request(input, init));
+      return Response.json({
+        realms: [{ id: placeId, title: 'Book club', visibility: 'public', includeInFeed: included, official: true }],
+        next: null,
+      });
+    },
+  });
+  const read = (opening: ReadingPage['thread']) =>
+    readDedicatedFeed(client, opening, scope, 'Bearer current-reader', new AbortController().signal);
+  expect(await readDedicatedFeed(client, thread, scope, null, new AbortController().signal)).toBeUndefined();
+  const dedicatedFeed = await read(thread);
+  if (!dedicatedFeed) throw new Error('Expected a current designation');
+  expect(requests[0]!.headers.get('authorization')).toBe('Bearer current-reader');
+  const request = new URL(requests[0]!.url);
+  expect(request.pathname).toBe(`/v1/subjects/${subjectId}/community-realms`);
+  expect(request.searchParams.get('realmId')).toBe(placeId);
+  const loaded = { thread, publicationPlace: { kind: 'realm' as const, id: placeId }, dedicatedFeed };
+  expect(threadSubjectReturn(loaded, origin, 'en')).toBe(origin);
+  const outside = origin.replace(`#subject-replies-${threadId}`, '#subject-community-feed');
+  expect(threadSubjectReturn(loaded, outside, 'en')).toBe(outside);
+  expect(threadSubjectReturn(loaded, questions, 'en')).toBeUndefined();
+  expect(threadSubjectReturn(loaded, origin.replace(subjectId, mediaId), 'en')).toBeUndefined();
+  expect(threadSubjectReturn({ ...loaded, thread: { ...thread, question: true } }, origin, 'en')).toBeUndefined();
+  const direct = { ...thread, subjectIds: [subjectId], firstPost: { ...thread.firstPost, subjectIds: [subjectId] } };
+  expect(await read(direct)).toBeUndefined();
+  expect(await read({ ...thread, question: true })).toBeUndefined();
+  expect(requests).toHaveLength(1);
+  included = false;
+  expect(await read(thread)).toBeUndefined();
+  expect(threadSubjectReturn({ thread }, origin, 'en')).toBeUndefined();
+  expect(threadSubjectReturn({ thread: direct }, origin, 'en')).toBe(origin);
+  expect(threadSubjectReturn({ thread: direct }, questions, 'en')).toBeUndefined();
+  expect(threadSubjectReturn({ thread: { ...direct, question: true } }, questions, 'en')).toBe(questions);
+});
 
 test('the mounted review reaches the reader with its recorded zero, vote revision and independently supplied Subject', async () => {
   const response = page();

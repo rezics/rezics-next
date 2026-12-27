@@ -28,6 +28,7 @@ export function threadPageQuery(
   post?: string,
   expectedReaderSubject?: string,
   sort?: 'new',
+  feedSubjectId?: string,
 ) {
   return queryOptions({
     ...publicRead,
@@ -40,6 +41,7 @@ export function threadPageQuery(
         ...(sort ? ['sort', sort] : []),
         ...(post === undefined ? [] : [post]),
         ...(expectedReaderSubject === undefined ? [] : ['reader', expectedReaderSubject]),
+        ...(feedSubjectId === undefined ? [] : ['feed', feedSubjectId]),
       ],
       credentialMode,
     ),
@@ -52,6 +54,7 @@ export function threadPageQuery(
           ...(sort ? { sort } : {}),
           ...(post === undefined ? {} : { post }),
           ...(expectedReaderSubject === undefined ? {} : { expectedReaderSubject }),
+          ...(feedSubjectId === undefined ? {} : { feedSubjectId }),
           credentialMode,
         },
       }),

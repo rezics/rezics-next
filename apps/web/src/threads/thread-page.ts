@@ -13,6 +13,7 @@ import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { readBoardRealm, type BoardRealm } from './board-context';
+import { readDedicatedFeed } from './thread-subject-return';
 import { sameThreadSlug, threadTitle } from './thread-href';
 import { receiveThreadDocumentMedia, type ThreadDocumentMedia } from './document-media-read';
 import { receiveThreadDocumentMentions } from './thread-document-mentions';
@@ -34,7 +35,14 @@ export type ThreadPageObservation = Pick<
   'target' | 'viewer' | 'query' | 'actions' | 'watch' | 'slowMode' | 'currentness' | 'reactionsAsOf' | 'reviewContext'
 > & { openingReferences?: OpeningReferences };
 
-type PageInput = { id: string; sort?: 'new'; cursor?: string; post?: string; expectedReaderSubject?: string };
+type PageInput = {
+  id: string;
+  sort?: 'new';
+  cursor?: string;
+  post?: string;
+  expectedReaderSubject?: string;
+  feedSubjectId?: string;
+};
 type CanonicalPageInput = PageInput & { expectedSlug: string };
 
 export type ThreadSlugRedirect = { redirect: { id: string; title: string | null } };
@@ -51,6 +59,7 @@ export type LoadedThreadPage = {
   thread: Thread['thread'];
   realm?: BoardRealm;
   publicationPlace?: ThreadPublicationPlace;
+  dedicatedFeed?: { subjectId: string; realmId: string };
   posts: Omit<PostPage, 'posts'> & { posts: ThreadPost[] };
   /** Present only on the installed composed current-page read. */
   composed?: ThreadPageObservation;
@@ -266,7 +275,14 @@ export async function loadThreadPage(
     posts: [thread.firstPost, ...readingPage.replies.items],
     next: readingPage.replies.next,
   };
-  const context = await readThreadPublicationContext(client, thread, authorization, signal);
+  const [context, dedicatedFeed] = await Promise.all([
+    readThreadPublicationContext(client, thread, authorization, signal),
+    readingPage.currentness.source === 'current' &&
+    readingPage.currentness.place === 'current' &&
+    (readingPage.viewer.kind === 'account' || credentialMode === 'anonymous')
+      ? readDedicatedFeed(client, thread, data.feedSubjectId, authorization, signal)
+      : undefined,
+  ]);
   signal.throwIfAborted();
   if (
     data.post !== undefined &&
@@ -328,6 +344,7 @@ export async function loadThreadPage(
     reviewContext: readingPage.reviewContext,
     thread,
     ...context,
+    ...(dedicatedFeed ? { dedicatedFeed } : {}),
     posts,
     ...(readingPage.viewer.kind === 'account' && readingPage.viewer.id === viewerId ? { viewerId } : {}),
     verification,

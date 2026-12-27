@@ -536,6 +536,7 @@ function classicCommunityVisit(id: string, request: Request) {
     return [
       {
         kind,
+        source: 'direct',
         thread: withReplyCount(thread),
         context,
         publishedAt: thread.createdAt,

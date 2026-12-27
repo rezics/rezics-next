@@ -42,6 +42,7 @@ import {
 import { projectCommunityActionAdvice, type CommunityActionAdvice } from './subject-community-actions';
 
 export type CommunityKind = 'review' | 'discussion';
+export type CommunityFeedSource = 'direct' | 'realm' | 'both';
 export type NativeCommunityPage = NonNullable<
   Awaited<ReturnType<ReturnType<KernelClient['subjects']>['threads']['get']>>['data']
 >;
@@ -367,7 +368,7 @@ function project(
   thread: unknown,
   expected: CommunityRequest,
   admitViewer: boolean,
-  options: { requireSubject?: boolean; allowProtected?: boolean } = {},
+  options: { direct?: boolean; allowProtected?: boolean } = {},
 ): CommunityThread | null {
   if (
     !isRecord(thread) ||
@@ -381,7 +382,7 @@ function project(
     !Number.isFinite(Date.parse(thread.createdAt)) ||
     thread.kind !== expected.threadKind ||
     !Array.isArray(thread.subjectIds) ||
-    (options.requireSubject !== false && !thread.subjectIds.includes(expected.id)) ||
+    thread.subjectIds.includes(expected.id) !== (options.direct ?? true) ||
     (thread.visibility !== 'published' && (!options.allowProtected || thread.visibility !== 'protected')) ||
     thread.availability !== 'available'
   )
@@ -512,25 +513,36 @@ function project(
 /** A current mixed-feed row may be admitted through its publication place or exact Subject reference. */
 export function projectCommunityFeedThread(
   value: unknown,
-  source: unknown,
+  contextValue: unknown,
   subject: string,
   kind: CommunityKind | 'question',
+  source: CommunityFeedSource,
   admitViewer: boolean,
 ) {
-  if (!isRecord(source) || !isRecord(source.place) || !nativeId(source.place.id)) return;
+  if (
+    !isRecord(contextValue) ||
+    !isRecord(contextValue.place) ||
+    !nativeId(contextValue.place.id) ||
+    !isRecord(value) ||
+    value.placeId !== contextValue.place.id ||
+    (value.question === true) !== (kind === 'question') ||
+    (source !== 'direct' && source !== 'realm' && source !== 'both')
+  )
+    return;
   const request: CommunityRequest = {
     kind: 'subjectThreads',
     id: subject,
-    place: source.place.id,
+    place: contextValue.place.id,
     threadKind: kind === 'review' ? 'review' : 'discussion',
     limit: 1,
   };
-  const context = communityContext(source, request);
+  const context = communityContext(contextValue, request);
+  if (!context || (source !== 'direct' && (kind === 'question' || context.place.kind !== 'realm'))) return;
   const thread = project(value, request, admitViewer, {
-    requireSubject: kind === 'question' || context?.place.kind !== 'realm',
+    direct: source !== 'realm',
     allowProtected: admitViewer,
   });
-  if (context && thread) return { thread, place: context.place };
+  if (thread) return { thread, place: context.place, source };
 }
 
 export function subjectFeedCanPublish(source: unknown, id: string, place = GLOBAL): boolean {

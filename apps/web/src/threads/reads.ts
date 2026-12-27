@@ -54,6 +54,7 @@ type PageInput = {
   questionStatus?: BoardQuestionStatus;
   expectedSlug?: string;
   expectedReaderSubject?: string;
+  feedSubjectId?: string;
   credentialMode?: ReadCredentialMode;
 };
 function validatePageInput(input: unknown): PageInput {
@@ -68,6 +69,7 @@ function validatePageInput(input: unknown): PageInput {
     ('sort' in input && input.sort !== undefined && input.sort !== 'new') ||
     ('questionStatus' in input && input.questionStatus !== undefined && !boardQuestionStatus(input.questionStatus)) ||
     ('expectedSlug' in input && input.expectedSlug !== undefined && typeof input.expectedSlug !== 'string') ||
+    ('feedSubjectId' in input && input.feedSubjectId !== undefined && !isPublicationScopeId(input.feedSubjectId)) ||
     ('expectedReaderSubject' in input &&
       input.expectedReaderSubject !== undefined &&
       (!('credentialMode' in input) ||
@@ -89,6 +91,9 @@ function validatePageInput(input: unknown): PageInput {
     ...('sort' in input && input.sort === 'new' ? { sort: input.sort } : {}),
     ...(questionStatus === undefined ? {} : { questionStatus }),
     ...('expectedSlug' in input && typeof input.expectedSlug === 'string' ? { expectedSlug: input.expectedSlug } : {}),
+    ...('feedSubjectId' in input && typeof input.feedSubjectId === 'string'
+      ? { feedSubjectId: input.feedSubjectId }
+      : {}),
     ...('expectedReaderSubject' in input && typeof input.expectedReaderSubject === 'string'
       ? { expectedReaderSubject: input.expectedReaderSubject }
       : {}),
