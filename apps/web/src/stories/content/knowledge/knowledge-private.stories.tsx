@@ -10,6 +10,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Link,
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
@@ -87,6 +88,28 @@ function riverJournal(): KnowledgePrivateHead {
           paragraph('First sailing at six.'),
           heading(2, 'Departure'),
           paragraph('Pack provisions.'),
+          {
+            type: 'taskList',
+            content: [
+              { type: 'taskItem', attrs: { checked: false }, content: [paragraph('Reserve the ferry.')] },
+              {
+                type: 'taskItem',
+                attrs: { checked: true },
+                content: [
+                  paragraph('Calibrate the meter.'),
+                  {
+                    type: 'bulletList',
+                    content: [
+                      { type: 'listItem', content: [paragraph('Rinse the probe.')] },
+                      { type: 'listItem', content: [paragraph('Record the temperature.')] },
+                    ],
+                  },
+                ],
+              },
+              { type: 'taskItem', attrs: { checked: false }, content: [paragraph('Pack the sample bottles.')] },
+            ],
+          },
+          { type: 'blockquote', content: [paragraph('Take readings before the first boat passes.')] },
           heading(1, 'Survey stations'),
           ...Array.from({ length: 24 }, (_, i) => [
             heading(2, 'Station ' + (i + 1)),
@@ -188,6 +211,32 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
       return <KnowledgePrivateAccessEntry address={address} access={access} locale={locale} operations={operations} />;
     }
     const root = createRootRoute({ component: Outlet });
+    if (scenario === 'sections') {
+      const document = createRoute({
+        getParentRoute: () => root,
+        path: '/knowledge/notebooks/$notebookId/documents/$documentId',
+        component: Visit,
+      });
+      const notebook = createRoute({
+        getParentRoute: () => root,
+        path: '/knowledge/notebooks/$notebookId',
+        component: () => (
+          <Link
+            to="/knowledge/notebooks/$notebookId/documents/$documentId"
+            params={{ notebookId, documentId: knowledgeDocumentId }}
+            className="inline-flex min-h-11 items-center underline"
+          >
+            River survey
+          </Link>
+        ),
+      });
+      return createRouter({
+        routeTree: root.addChildren([notebook, document]),
+        history: createMemoryHistory({
+          initialEntries: [`/knowledge/notebooks/${notebookId}/documents/${knowledgeDocumentId}`],
+        }),
+      });
+    }
     const route = createRoute({ getParentRoute: () => root, path: '/visit', component: Visit });
     return createRouter({
       routeTree: root.addChildren([route]),

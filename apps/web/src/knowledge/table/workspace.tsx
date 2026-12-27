@@ -15,6 +15,8 @@ import { AuthoringDepartureBoundary } from '../../threads/authoring-departure';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { tableCopy, type TableCopy } from './copy';
 import { RecordEditor, useTableDeparture } from './editor';
+import { CsvImport } from './csv-import';
+import { csvCopy } from './csv-copy';
 import { TableFiles } from './files';
 import {
   capacity,
@@ -64,7 +66,7 @@ export function ResearchTablePage() {
 type Change =
   | { before: ResearchTable; row: Study; removed: boolean; outcome: string }
   | { before: ResearchTable; previous: View; message: string };
-type Panel = { kind: 'property'; initial: Property | undefined } | { kind: 'save' };
+type Panel = { kind: 'property'; initial: Property | undefined } | { kind: 'save' } | { kind: 'csv' };
 
 function TableVisit({ copy }: { copy: TableCopy }) {
   const [table, setTable] = useState(emptyTable);
@@ -82,7 +84,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
   const [change, setChange] = useState<Change>();
   const results = useRef<HTMLDivElement>(null);
   const add = useRef<HTMLButtonElement>(null);
-  const focus = useRef<number | 'add' | 'results' | 'property' | 'save' | null>(null);
+  const focus = useRef<number | 'add' | 'results' | 'property' | 'save' | 'csv' | null>(null);
   const dirty = table !== kept;
   useTableDeparture(dirty, copy);
 
@@ -99,7 +101,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
     const button =
       target === 'add'
         ? add.current
-        : target === 'property' || target === 'save'
+        : target === 'property' || target === 'save' || target === 'csv'
           ? workspace.current?.querySelector<HTMLButtonElement>(`[data-action="${target}"]`)
           : typeof target === 'number'
             ? results.current?.querySelector<HTMLButtonElement>(`[data-study="${target}"]`)
@@ -170,8 +172,15 @@ function TableVisit({ copy }: { copy: TableCopy }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <PageHeading>{copy.name}</PageHeading>
           {!editing && !panel && (
-            <div className="flex min-w-0 flex-wrap gap-2">
-              <TableFiles copy={copy} table={table} dirty={dirty} confirm={() => setKept(table)} replace={replace} />
+            <div className="flex min-w-0 flex-wrap gap-2 @max-md:[&_button]:px-2 @max-md:[&_svg]:hidden">
+              <TableFiles
+                csv={full ? undefined : () => setPanel({ kind: 'csv' })}
+                copy={copy}
+                table={table}
+                dirty={dirty}
+                confirm={() => setKept(table)}
+                replace={replace}
+              />
             </div>
           )}
         </div>
@@ -181,7 +190,14 @@ function TableVisit({ copy }: { copy: TableCopy }) {
         </p>
       </header>
 
-      {panel?.kind === 'property' ? (
+      {panel?.kind === 'csv' ? (
+        <CsvImport
+          table={table}
+          copy={copy}
+          cancel={closePanel}
+          append={(next, count) => commit(next, defaultView, `${csvCopy[getLocale()].action} · ${count}`)}
+        />
+      ) : panel?.kind === 'property' ? (
         <PropertyEditor
           copy={copy}
           initial={panel.initial}
@@ -335,7 +351,12 @@ function TableVisit({ copy }: { copy: TableCopy }) {
                     className={knowledgeControl}
                     onClick={() => {
                       if ('previous' in change) {
-                        setTable(change.before);
+                        // An undone import retires every number it issued.
+                        setTable(
+                          change.before.nextId === table.nextId
+                            ? change.before
+                            : { ...change.before, nextId: table.nextId },
+                        );
                         filter(change.previous);
                         focus.current = 'results';
                       } else {

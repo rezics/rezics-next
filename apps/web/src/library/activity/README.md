@@ -206,6 +206,9 @@ Use the comparison for the immediate next chapter in the saved language. Never t
 a completion, a notification or a reading history entry.
 [Serial reader comparison](../../../../../docs/research/product-visits/serials.md)
 
+[Catch up](../continue/chapter-queue.md) checks several saved works in Continue.
+Review earlier gaps and later chapters, with explicit read marks in this browser.
+
 **Find another book.** Only a confirmed end in that comparison can offer sequels or a series. The end
 describes the current publication. It says nothing about completion or the reader's preferred edition.
 [Resolve one saved Subject](../continue/hosted-checkpoint-books-read.ts) under the same credentials. For an edition,

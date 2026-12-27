@@ -13,6 +13,7 @@ import { isKnowledgeId } from './private-knowledge';
 import {
   readKnowledgeNavigationVisit,
   readNotebookTitles,
+  readNotebookBodies,
   readKnowledgeOrganizationVisit,
   prepareKnowledgeOrganizationVisit,
   moveKnowledgeOrganizationPlacement,
@@ -62,6 +63,7 @@ export function KnowledgeNavigationRoute({
   const lifetime = viewerExposureLifetime(client);
   const exposure = useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
   const owned = useOperationAdmission('knowledge_notebook.owned_list');
+  const search = useOperationAdmission('knowledge_notebook.search');
   const outline = useOperationAdmission('knowledge_notebook.outline');
   const move = useOperationAdmission('knowledge_notebook.move_placement');
   const history = useOperationAdmission('knowledge_notebook.structure_history');
@@ -116,6 +118,16 @@ export function KnowledgeNavigationRoute({
   const operations = useMemo<KnowledgeNavigationOperations>(
     () => ({
       canCreateChild,
+      ...(notebookId && readDocument === 'available' && search === 'available'
+        ? {
+            findBodies: (request, signal) =>
+              readNotebookBodies({
+                signal,
+                data: { ...request, notebookId, expected: { viewer, csrfToken } },
+                headers: { 'X-CSRF-Token': csrfToken ?? '' },
+              }),
+          }
+        : {}),
       ...(notebookId && readDocument === 'available'
         ? {
             findTitles: (request) =>
@@ -151,7 +163,11 @@ export function KnowledgeNavigationRoute({
             },
           }
         : {}),
-      current: () => source.snapshot() === sessionRevision && revision() === exposureRevision && getLocale() === locale,
+      current: () =>
+        lifetime.getSnapshot() === exposure &&
+        source.snapshot() === sessionRevision &&
+        revision() === exposureRevision &&
+        getLocale() === locale,
       subscribeRetirement: (retire) => {
         const stopSession = source.subscribe(retire);
         const stopExposure = client.getQueryCache().subscribe((event) => {
@@ -168,7 +184,7 @@ export function KnowledgeNavigationRoute({
         };
       },
     }),
-    [binding, notebookId, move, history, canCreateChild, readDocument],
+    [binding, notebookId, move, history, canCreateChild, readDocument, search, lifetime, exposure],
   );
   const trashOperations = useMemo<KnowledgeNotebookTrashOperations | undefined>(() => {
     const { current, subscribeRetirement } = operations;

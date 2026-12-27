@@ -157,6 +157,37 @@ move changes the structure revision. Renaming any page, trashing a root or compl
 the title revision because visible paths can change. Reject stale continuations. Body-only edits keep
 the search position and opening still fetches the current private document.
 
+### Find text in saved pages
+
+A remembered [instruction](../research/product-visits/pagebody.md) can be absent from every title
+and occur after the last loaded child. For one owned notebook, POST
+`/v1/accounts/{accountId}/knowledge/notebooks/{notebookId}/documents:search` with `q` and an optional
+`cursor` in JSON. This private read requires self `account:read`. Recheck the owner and complete live
+ancestry in the notebook snapshot. Search only current saved text runs, across formatting marks.
+Trim a single line of up to 256 UTF-16 units and match literally with Unicode case-insensitive comparison.
+Blocks and inline objects break runs. Attributes, linked targets, media, earlier revisions and local drafts
+are outside the search. Keep phrases and excerpts out of addresses, durable storage and query caches.
+
+The [reader](../../services/kernel/src/content/knowledge-body-search.ts) seeks the unique
+`(route, notebook_id, document_id)` index after the last examined key. A statement sizes at most
+65 candidates with at most 32 ancestry steps each, admits up to 64 keys and reads at most 2 MiB
+of canonical bytes **in total**. A maximum-size first head fits. Stop after 12 matching documents.
+Hidden rows advance the cursor. Return document and revision IDs, title and the first match with
+up to 48 leading and 60 trailing units plus ellipses. No bulk body transfer or new projection.
+Bind continuation to account, client, principal, scopes, authentication epoch, notebook, query,
+structure and partition epoch. Restart on stale structure or expiry. This is a live scan. Changes
+behind the frontier, including restored pages, need a fresh search.
+
+[Web](../../apps/web/src/knowledge/body-search.tsx) stops on hits, exhaustion or eight sequential
+windows per action (at most 512 examined, 16 MiB processed in Kernel). Pause and retry resume the
+interrupted window. Keep one group and eight prior addresses. The private return remembers the
+group, query and selected identity for up to 15 minutes. Reauthorize on open, select in the editor
+only on the same head, then read the group again on return. A changed viewer or lost admission
+retires the visit. A stable N-page notebook takes up to max(1, N) uninterrupted reads to exhaust,
+including one seek and bounded candidate work per read. Small sparse pages can fit 64 per read.
+A million such pages still need at least 15,625 reads for absence. Use title lookup for a known
+prefix. Reconsider a maintained private text index for frequent exhaustive searches at that scale.
+
 ### Owned notebook organization consumer
 
 Decision: the existing notebook route offers explicit source selection, lazy destination-parent browsing, and a

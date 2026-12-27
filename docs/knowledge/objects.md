@@ -43,6 +43,11 @@ Pin work you want to revisit or give it personal labels. Pins and labels apply t
 Changing them leaves the writing history and the original capture time intact. Combine a label, pinned status
 and capture dates to narrow the list. Read oldest or newest first.
 
+[Find a label by its beginning](../research/product-visits/tagdesk.md) across the owner's active memos.
+A label belongs to each memo that carries it. The latest active capture supplies the suggested spelling.
+A slash is part of a label. Choosing a name filters by that exact label or adds it to one draft.
+After the last use goes to Trash the name leaves the suggestions until restored or used again.
+
 A private text search looks for a literal phrase anywhere in the current plain text. It ignores case and
 repeated spaces. It excludes old revisions, Trash, notebooks and linked Subject details. The reader checks
 a limited range at a time. If more remains, a page without matches tells you only about that range.

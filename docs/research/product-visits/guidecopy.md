@@ -3,7 +3,7 @@
 [Current contract](../../library/collections.md#select-from-another-public-collection)
 
 Use a private Collection for an independent seminar plan. Keep the public
-guide as a reference. A student who already has a copy can follow **Copied
+guide as a reference. A student with a link-only copy can follow **Copied
 from** while the source remains public, then prepare another list without
 editing the first. For a class that must follow every correction, stay with
 the curator's live guide.
@@ -55,11 +55,8 @@ selection before continuing. Open the resulting private list and check both
 notes. The source retains its own wording.
 
 **What would reverse the recommendation?** Suppose the class needs to know
-which question changed since a copy made last term. The saved attribution
-identifies a guide. It cannot establish an earlier prompt or a pairing
-between old and new occurrences. Even matching editions and equal item
-counts leave two possible pairings. The in-progress review can compare
-the selections the student actually saw. A historical comparison would
-need retained occurrence correspondence, revision evidence and a disclosure
-decision for withdrawn material. Use the live guide for current instructions
-and keep the earlier adaptation intact.
+which question changed since last term. A source link cannot establish the
+earlier prompt or pair the occurrences. New private plans can
+[review changes to their selections](guideupdate.md). A plan with only
+the link still has two plausible pairings. Keep its original notes and
+make a fresh selection without guessing.

@@ -4,6 +4,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { knowledgeCreateAccount } from '../../../kernel/fake/knowledge-create-entry';
 import { tableNotes } from '../../../kernel/fake/knowledge-table-notes';
 import { tableCopy } from '../../../knowledge/table/copy';
+import { csvCopy } from '../../../knowledge/table/csv-copy';
 import { defaultView, emptyTable, type ResearchTable } from '../../../knowledge/table/records';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
@@ -221,4 +222,33 @@ export const RenamedSource: Story = {
       prepareFixture={renamed}
     />
   ),
+};
+
+export const Spreadsheet: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Map the second Name to Title, Notes to Finding and Date to a new text property. Fix or skip the last count. Add the records and return to Witness accounts to compare the two logs. Keep a JSON copy.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path="/knowledge?view=table" />,
+  play: async (context) => {
+    await ReopenedBoard.play!(context);
+    const { canvas } = context;
+    const words = csvCopy[getLocale()];
+    await userEvent.click(await canvas.findByRole('button', { name: words.action }));
+    const picker = await canvas.findByLabelText(words.choose, { selector: 'input' });
+    const csv = [
+      'Name,Name,Source,Date,Notes,Witnesses,Evidence',
+      '"Sato, R.",The crossing,Notebook A,03/04/1954,"Fog at dawn.\nCompare ""East pier"".",2,Direct',
+      'Rivera,The crossing,Notebook B,04/03/1954,Second interview,12,Direct',
+      'Liu,At the docks,Letter 3,1955,Estimate,0,Indirect',
+      'Rivera,After the crossing,Postcard,1955,Unconfirmed,1,Indirect',
+      'Liu,At the docks,Letter 4,1956,Revised estimate,several,Direct',
+    ].join('\r\n');
+    await userEvent.upload(picker, new File([csv], 'Fieldwork.csv', { type: 'text/csv' }));
+    await canvas.findByRole('heading', { name: words.map });
+  },
 };

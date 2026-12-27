@@ -80,6 +80,17 @@ uses the same private operation. For a page select any combination of the follow
 | `q` | A literal substring of 1–128 code points in the current plain text. Both sides use Unicode lowercase and collapsed whitespace. Punctuation is literal. |
 | `limit`, `cursor` | Same page limits as the ordinary list. Resume with the same filters, order, account, client and page size. |
 
+To find a label send only `tagLookup` with `prefix` (empty for all, otherwise normalized like a tag)
+and optionally `after`, a label with that prefix. [Tag pages](memos/tag-page.sql) return
+`tagPage.labels` in C order by lowercase key, one spelling per key from the latest active capture
+(memo ID descending breaks ties). When `tagPage.more` is true pass the last spelling as `after` in the
+next private body. This is a strict lower bound, independent of whether that spelling still exists.
+Restart to include changes before it. The page has no summaries, examined memos or cursor.
+A tag last used on capture 21 can already be absent from the initial timeline. Even a million uses
+of a preceding label cost one step. Seek the existing active tag index up to nine times per snapshot,
+with at most nine keyed heads for eight labels and lookahead. No count, text read or new write work.
+Browsing all D distinct labels still takes ceil(D/8) nonempty pages. Narrow by prefix first.
+
 For a calendar send only `dayBounds`, 2–32 strictly increasing UTC instants with milliseconds,
 at most 48 hours apart and spanning at most 32 days. Supply each local midnight independently and
 omit duplicate boundaries for skipped dates. [Day counts](memos/day-counts.sql) returns one count per

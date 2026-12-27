@@ -1,6 +1,12 @@
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { guidePath, previousPath, prepareAdaptation, student } from '../../../kernel/fake/a-guide-adaptation';
+import {
+  guidePath,
+  previousPath,
+  prepareAdaptation,
+  student,
+  returnsToPlan,
+} from '../../../kernel/fake/a-guide-adaptation';
 import { PageStory } from '../../page';
 
 const meta = {
@@ -22,7 +28,7 @@ function guide(scenario: Parameters<typeof prepareAdaptation>[0]): Story {
   return {
     render: () => (
       <PageStory
-        path={scenario === 'previous' ? previousPath : guidePath}
+        path={returnsToPlan(scenario) ? previousPath : guidePath}
         visitor="Signed In"
         credentialMode="session"
         accountId={student}
@@ -37,3 +43,11 @@ export const PrivateCopy = guide('ready');
 export const ReorderedDuringReview = guide('changed');
 export const WithdrawnReading = guide('withdrawn');
 export const InterruptedCreation = guide('interrupted');
+
+export const OneMonthLater = guide('month');
+export const GuideNowPrivate = guide('private');
+export const ComparisonUnavailable = guide('access');
+export const NoCurrentReadings = guide('empty');
+export const LaterReading = guide('later');
+export const RevisionDuringConfirmation = guide('revised');
+export const InterruptedReturn = guide('lost');

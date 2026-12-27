@@ -23,7 +23,7 @@ const shortcutKeyLabels: Record<string, string> = {
 };
 const macShortcutKeyLabels: Record<string, string> = { Ctrl: '⌃', Alt: '⌥', Meta: '⌘', Shift: '⇧', Mod: '⌘' };
 
-function shortcutLabel(chord: string): string {
+export function shortcutLabel(chord: string): string {
   const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
   const labels = mac ? macShortcutKeyLabels : shortcutKeyLabels;
   return chord

@@ -2095,6 +2095,21 @@ function CollectionPageLifetime({
             ) : null}
           </>
         ) : null}
+        {viewerId && page.provenance?.viewerId === viewerId && page.copiedFrom?.canReview ? (
+          <div hidden={editing || adding}>
+            <CollectionPrivateCopy
+              address={JSON.stringify([page.id, cursor, search, layout])}
+              windowKey={readPageKey}
+              sourceId={page.copiedFrom.id}
+              planId={page.id}
+              revision={page.revision}
+              members={page.members}
+              sourceReady={readPageReady && !readingMembers}
+              isSourceCurrent={() => current() && !editing && !adding}
+              onDraftChange={setCopyState}
+            />
+          </div>
+        ) : null}
         {page.viewerActions?.state === 'unavailable' ? (
           <p role="status">{m.library_collection_actions_unavailable()}</p>
         ) : null}
@@ -3142,7 +3157,7 @@ function CollectionPageLifetime({
             ) : null}
           </nav>
         ) : null}
-        {viewerId ? (
+        {viewerId && !page.copiedFrom?.canReview ? (
           <CollectionPrivateCopy
             address={JSON.stringify([page.id, cursor, search, layout])}
             windowKey={readPageKey}

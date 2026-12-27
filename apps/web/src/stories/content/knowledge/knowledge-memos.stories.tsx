@@ -74,6 +74,21 @@ export const Recent: Story = {
   },
   render: screen('recent'),
 };
+export const TagFinder: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open Filters and type Har. Retry page two of the tags. Choose Harbor 港口, compare its two older captures and remove only that filter. In a draft, open Tags and type ＨＡＲ to reuse the same label. Harbor retired belongs to Trash.',
+      },
+    },
+  },
+  render: screen('tags'),
+};
+export const WithoutSearch: Story = {
+  parameters: { admitted: admitted.filter((name) => name !== 'knowledge_memo.search') },
+  render: screen('recent'),
+};
 export const Daily: Story = {
   parameters: {
     ...Recent.parameters,

@@ -130,10 +130,15 @@ saved opening and placed versions, including older pins. Unplaced drafts stay ou
 
 Suppose two chapters are called *The night watch*. Use **Shortest first** to find a likely
 stub, then open each title to read the text and compare versions. Uncheck the unfinished
-occurrence. Search and sorting leave the output in outline order. **Preview file** shows the
+occurrence. Search and sorting leave the output in outline order. **Preview .txt** shows the
 actual text and the source notes at the end. If you left out chapter 13, check that 14 follows 12.
 **Change selection** returns to your choices. **Download .txt** requests a private file
 on this device. Closing clears the selection. Neither the outline nor a release changes.
+
+For an [offline ebook](manuscript-contract.md#read-an-epub-proof), choose **EPUB proof**.
+Give the copy a title. Open the numbered entries to check their order and wording, including
+any notes in the prose. Choose **Download EPUB**. Open the saved file in your reader before
+sharing it privately. [Comparing ebook tools](../../../../docs/research/product-visits/proofbook.md)
 
 For a [paper proof](manuscript-contract.md#print-a-paper-proof), choose **Paper proof** from
 the same selection. Read each section, then check all the page breaks in **Print proof**.

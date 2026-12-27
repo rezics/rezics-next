@@ -1,6 +1,7 @@
 import { KnowledgeInvalidInputError } from '../knowledge-model.ts';
 
 export const MEMO_TAG_LIMIT = 12;
+export const MEMO_TAG_PAGE = 8;
 export const MEMO_TAG_LENGTH = 48;
 export const MEMO_QUERY_LENGTH = 128;
 export const MEMO_TEXT_BYTES = 4 * 1024 * 1024;

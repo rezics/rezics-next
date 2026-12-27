@@ -36,7 +36,7 @@ import {
 } from './editor-emoji-picker.tsx';
 import { SectionTools, type SectionLabels } from './editor-sections.tsx';
 import { EditorOutline, type EditorOutlineWordTarget } from './editor-outline.tsx';
-import { BlockActions, blockActionNames } from './editor-block-actions.tsx';
+import { BlockActions, blockActionNames, isAdjacentMove, type ListMoveLabels } from './editor-block-actions.tsx';
 import { DomainTextControls } from './editor-domain-controls.tsx';
 import { AuthorFormattingControls } from './editor-formatting-controls.tsx';
 import { EditorMediaControls } from './editor-image.tsx';
@@ -73,7 +73,8 @@ export type EditorWorkbenchHandle = {
 
 type Props = {
   editor: Editor;
-  primaryToolbar: ReactNode;
+  primaryToolbar: ((moves: readonly EditorProductCommand[]) => ReactNode) | null;
+  adjacentMoves?: ListMoveLabels | undefined;
   docked: boolean;
   profile: DocumentProfile;
   labels: RichTextEditorLabels;
@@ -115,6 +116,7 @@ const selectionCommandIds = new Set([
 export function EditorWorkbench({
   editor,
   primaryToolbar,
+  adjacentMoves,
   docked,
   profile,
   labels,
@@ -297,6 +299,12 @@ export function EditorWorkbench({
             ),
         );
         if (command) return command.run() !== false;
+        // Repeating the shortcut at a list edge must not extend the native selection.
+        if (
+          adjacentMoves &&
+          commands.some((action) => isAdjacentMove(action.id) && editorShortcutMatches(event, action.shortcut ?? ''))
+        )
+          return true;
         if (readOnly) return false;
         // Suppress a replaced default before ProseMirror keymaps can also apply it.
         if (
@@ -322,7 +330,7 @@ export function EditorWorkbench({
         return false;
       },
     }),
-    [commands, editor, isCurrent, presented, readOnly, resolvedPreferences.keyboardBindings],
+    [commands, editor, isCurrent, presented, readOnly, resolvedPreferences.keyboardBindings, adjacentMoves],
   );
   const finalFocus = () => (isCurrent() && !find.current ? editor.view.dom : false);
   const closeSettings = () => setSettingsOpen(false);
@@ -376,7 +384,7 @@ export function EditorWorkbench({
               docked && '@max-[30rem]/utilities:h-0 @max-[30rem]/utilities:basis-0',
             )}
           >
-            {primaryToolbar}
+            {primaryToolbar(adjacentMoves ? presented.filter((action) => isAdjacentMove(action.id)) : [])}
           </div>
         ) : null}
         <div
@@ -508,7 +516,13 @@ export function EditorWorkbench({
               isCurrent={isCurrent}
               onCommands={acceptDomainActions}
             />
-            <BlockActions editor={editor} labels={labels} isCurrent={isCurrent} onCommands={acceptBlockActions} />
+            <BlockActions
+              adjacentMoves={adjacentMoves}
+              editor={editor}
+              labels={labels}
+              isCurrent={isCurrent}
+              onCommands={acceptBlockActions}
+            />
             <AuthorFormattingControls
               editor={editor}
               labels={labels}
@@ -630,6 +644,7 @@ export function EditorWorkbench({
       >
         <EditorPreferencesPanel
           {...preferencesPanel}
+          adjacentMoveKeys={!!adjacentMoves}
           value={preferencesPanelValue ?? preferences}
           onChange={(next) => {
             if (isCurrent()) onPreferencesChange(next);

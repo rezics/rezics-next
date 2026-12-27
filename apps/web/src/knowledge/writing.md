@@ -260,6 +260,10 @@ publication require independent grants. The exact private address is available i
 Leaving with unsaved changes or an unresolved command requires a decision. Staying keeps this visit's
 draft and any retry. A confirmed save cannot clear edits made after submission.
 
+Use the [adjacent move controls](../../../../docs/editor.md#move-one-step-in-a-notebook-page)
+to reorder a passage or checklist inside a draft. The [River survey story](../stories/content/knowledge/knowledge-private.stories.tsx)
+keeps the submitted page in memory across a return to notebook reading and a fresh editor visit.
+
 ### Preview and save a working draft
 
 Writers see the editable title, draft status, preview and save. Local preview uses the current draft, keeps the
@@ -339,6 +343,11 @@ In the notebook route, [Find page](title-search.tsx) searches a
 It can take the loaded filter text as a starting prefix. Compare the ancestor path and document ID
 even if only one match is visible. A partial page can be empty. Use the offered next page to
 continue. Retry repeats the interrupted page. A stale search restarts at the beginning.
+
+[Find text](body-search.tsx) searches [saved page bodies](../../../../docs/knowledge/outline.md#find-text-in-saved-pages)
+in an owned notebook. It can also start with the filter text. On a same-tab visit, the editor
+[resolves the phrase](body-arrival.tsx) against the fresh, unmodified head. The result row
+never supplies editable content. Retain the existing Save and departure decisions.
 
 The private return holds the query, revisions, current cursor and up to eight visited cursor
 positions for at most 15 minutes. Return to results reads that page again under the current viewer

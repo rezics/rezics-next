@@ -18,6 +18,7 @@ export class KnowledgeNavigationReturn {
         frontier: KnowledgeNavigationFrontier;
         placementId?: string;
         expires: number;
+        located?: boolean;
       }
     | undefined;
   private intent: { binding: string; notebookId: string; orientation?: KnowledgeNavigationFocus } | undefined;
@@ -32,8 +33,28 @@ export class KnowledgeNavigationReturn {
       expires: this.now() + 15 * 60_000,
     };
   }
-  get hasTitleSearch() {
-    return !!this.pending?.frontier.titles && this.pending.expires > this.now();
+  get hasSearch() {
+    const visit = this.pending;
+    return !!visit && !!(visit.frontier.titles || visit.frontier.bodies) && visit.expires > this.now();
+  }
+  hasPassage(binding: string, address: KnowledgePrivateAddress) {
+    const visit = this.pending;
+    return (
+      !!visit?.frontier.bodies &&
+      visit.binding === binding &&
+      visit.expires > this.now() &&
+      visit.address.notebookId === address.notebookId &&
+      visit.address.documentId === address.documentId
+    );
+  }
+  retirePassage(binding: string, address: KnowledgePrivateAddress) {
+    if (this.hasPassage(binding, address)) this.clear();
+  }
+  takePassage(binding: string, address: KnowledgePrivateAddress) {
+    const visit = this.pending;
+    if (!visit || visit.located || !this.hasPassage(binding, address)) return;
+    visit.located = true;
+    return visit.frontier.bodies;
   }
   returnTo(binding: string, address: KnowledgePrivateAddress, orientation?: KnowledgeNavigationFocus) {
     this.intent?.orientation?.cancel();

@@ -209,24 +209,44 @@ review the selection, and create a private Collection. The selection is ordered 
 with separate selected occurrence IDs remain separate. The reader supplies the new title. Each note starts
 blank. During [guide adaptation](../research/product-visits/guidecopy.md), the reader can write up to
 1,000 characters per selected item. These become ordinary notes on the new Collection and follow its
-audience if shared later. Never prefill from the source, personal records or an earlier copy.
+audience if shared later. A fresh selection never imports a prompt, personal record or earlier note.
 
 The Web preview pairs each current reading with the student's draft. On a refused revision, reload the
 source and compare the new page with the selections in this visit. Keep the draft with the exact occurrence
 and typed target. Show changes to its page position or note. An unmatched selection blocks creation until
 the reader removes it. Keep their own text available for recovery without showing the earlier source note.
-Preview again before creating. A saved copy has guide attribution only. Do not infer earlier order or
-changes from matching titles or overwrite a previous adaptation.
+Preview again before creating.
+
+**[Review guide changes](../research/product-visits/guideupdate.md)** opens on a saved private
+adaptation. Each new copy records its source revision and up to ten ordered pairs of original
+and destination occurrence IDs. An internal digest detects a changed source note without saving
+its text. Plans with only guide attribution keep their link. Never infer a pairing from a book,
+question, title or position.
+
+Show surviving readings in current guide order with their original selection numbers. Compare
+the current prompt with the reader's latest saved note. Indicate a changed prompt and any
+reversal among surviving readings. A removed or withheld reading has no current title, source
+note, identifier or replacement. Keep a separately readable personal note in the old plan.
+If the reader removed their own occurrence, the public reading can be chosen again with a
+blank note. Other readings come from a separate window within the same review. Follow its
+continuation even on an empty window. A partial selection cannot establish when they appeared.
+
+Choosing a matching occurrence carries the reader's note into the new preview. Combine up to
+ten choices in the guide's native order and edit them before creating a **new private list**.
+The old list, including its own order and extra entries, stays intact. The comparison never
+writes to either side. Reopening the new list starts a comparison against its own selection.
 
 Preview and fresh confirmation use the current anonymous and reader disclosure for the exact source revision and
 selected rows. Confirmation verifies the preview against a fresh bounded source observation before entering the
 destination transaction. Withdrawal before that observation refuses the copy. The ordinary creation transaction writes
-the private Collection, new occurrences and the source ID together. A replay under current creation authority recovers
+the private Collection, new occurrences and their correspondence together. A replay under current creation authority recovers
 the original result from the same credentials, operands and key.
 
 Only the destination curator's current point read can show the source link and its current title, after anonymous source
-disclosure is checked again. Source withdrawal conceals the attribution and the new owner retains the independent
-Collection and its editable members.
+disclosure is checked again. The optional review requires the curator's own private destination.
+Recheck reader and anonymous source access and live member disclosure. Bind continuation to
+both revisions. Source withdrawal conceals the attribution and leaves the independent Collection
+and its editable members with their owner.
 
 ### Preview, publish and discover
 

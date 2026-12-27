@@ -1,3 +1,4 @@
+import type { ChapterQueueReturn } from './chapter-queue';
 import type { QueryClient } from '@tanstack/react-query';
 import type { AnyRouter, RouterHistory } from '@tanstack/react-router';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -8,6 +9,7 @@ type Origin = {
   // Only an indirect work link needs to resolve its read intent before entering the reader.
   page: CheckpointReturnPage | null;
   direct?: true;
+  queue?: ChapterQueueReturn;
   current: (client: QueryClient, locale: Locale, viewer: string | null) => boolean;
 };
 type Visit = Origin & {

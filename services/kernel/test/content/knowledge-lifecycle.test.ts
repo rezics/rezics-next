@@ -84,7 +84,13 @@ test('current outlines read one parent path per nested page and skip hidden chil
   } finally {
     await trace.close();
   }
+  const search = outline.replace('/outline', '/documents:search');
+  const phrase = { q: 'irs' };
+  expect((await f.call('POST', search, phrase)).value.items).toEqual([
+    expect.objectContaining({ documentId: first.documentId, before: 'F', text: 'irs', after: 't' }),
+  ]);
   await f.command(`/v1/knowledge/documents/${parent.documentId}:trash`, w.input('0'), 200);
+  expect((await f.call('POST', search, phrase)).value).toMatchObject({ items: [], next: null });
   expect((await f.call('GET', branch)).status).toBe(404);
   // A live leaf's index entry remains after the parent is hidden.
   expect((await f.call('GET', `${outline}?titlePrefix=First`)).value).toMatchObject({ placements: [], next: null });

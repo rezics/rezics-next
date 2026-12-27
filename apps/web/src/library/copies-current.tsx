@@ -8,9 +8,10 @@ import { useLibraryWorkspaceAdmission } from './workspace/library-workspace-admi
 import { personalRead } from '../session/reading-policy';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { matchesCopiesRead as matches } from './copies-current-match';
 import { CopiesPage, type CopiesOrigin } from './copies-page';
 import { CopiesAddressRecovery } from './copies-address-recovery';
-import { copiesLocationSearch, matchesInventory, type CopiesQuery } from './copies-query';
+import { copiesLocationSearch, type CopiesQuery } from './copies-query';
 import { useManagementCurrentOrigin } from './management-current-origin';
 import { useCopiesWindows } from './copies-windows/use-copies-windows';
 import {
@@ -31,26 +32,6 @@ const closed: CopiesOrigin = {
   readSubject: async () => ({ state: 'unavailable' }),
 };
 const operations = ['copy.list', 'copy.get', 'copy.create', 'copy.update', 'copy.delete'] as const;
-function matches(value: CopiesCurrentRead | undefined, subject: string, address: CopiesAddress) {
-  return (
-    value?.sessionSubject === subject &&
-    !!value.requested &&
-    sameCopiesAddress(value.requested, address) &&
-    value.page?.signedIn &&
-    value.page.subjectId === address.subjectId &&
-    (!value.page.selectedSubject ||
-      (value.page.inventoryState !== 'forbidden' && value.page.selectedSubject.id === address.subjectId)) &&
-    (value.page.kind ?? null) === address.kind &&
-    (value.page.status ?? null) === address.status &&
-    value.page.platformId === address.platformId &&
-    value.page.location === address.location &&
-    value.page.locationState === address.locationState &&
-    (value.page.requestedCursor ?? null) === address.cursor &&
-    value.page.copies.every((copy) => matchesInventory(copy, address)) &&
-    (!address.subjectId || value.page.copies.every((copy) => !copy.subject || copy.subject.id === address.subjectId))
-  );
-}
-
 export function CopiesCurrent({
   initial,
   search,

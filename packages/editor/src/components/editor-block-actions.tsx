@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { identifiableNodeNames } from '@rezics/document';
 import type { Editor } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
-import { Fragment, type Node } from '@tiptap/pm/model';
+import { Fragment, type Node, type ResolvedPos } from '@tiptap/pm/model';
 import { Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import { Ellipsis } from 'lucide-react';
@@ -29,7 +29,12 @@ const operationNames = ['moveBlocksTo', ...blockActionNames, ...Object.keys(list
   | BlockActionName
 )[];
 
-type BlockRange = { nodes: Node[]; from: number; to: number; first: number; last: number };
+export type ListMoveLabels = { moveBlockUp: string; moveBlockDown: string };
+export function isAdjacentMove(name: string): name is keyof ListMoveLabels {
+  return name === 'moveBlockUp' || name === 'moveBlockDown';
+}
+
+type BlockRange = { parent: Node; nodes: Node[]; from: number; to: number; first: number; last: number };
 
 function currentBlocks(editor: Editor): BlockRange | null {
   const { selection, doc } = editor.state;
@@ -40,6 +45,26 @@ function currentBlocks(editor: Editor): BlockRange | null {
   return blockRange(doc, first, last, $from.depth === 0 ? $from.pos : $from.before(1));
 }
 
+// A partial selection must never lift a row out of its list or take an entire table.
+function listDepth(position: ResolvedPos): number {
+  for (let depth = position.depth; depth > 0; depth--) {
+    const type = position.node(depth).type.name;
+    if (type === 'table') return -1;
+    if (type === 'listItem' || type === 'taskItem') return depth - 1;
+  }
+  return 0;
+}
+
+function adjacentBlocks(editor: Editor, whole: BlockRange | null): BlockRange | null {
+  const { selection } = editor.state;
+  if (!(selection instanceof TextSelection)) return null;
+  const { $from, $to } = selection;
+  const depth = listDepth($from);
+  if (depth < 0 || depth !== listDepth($to) || $from.start(depth) !== $to.start(depth)) return null;
+  if (!depth) return whole;
+  return blockRange($from.node(depth), $from.index(depth), $to.index(depth), $from.before(depth + 1));
+}
+
 function blockRange(doc: Node, first: number, last: number, from: number): BlockRange {
   const nodes: Node[] = [];
   let to = from;
@@ -48,7 +73,7 @@ function blockRange(doc: Node, first: number, last: number, from: number): Block
     nodes.push(node);
     to += node.nodeSize;
   }
-  return { nodes, from, to, first, last };
+  return { parent: doc, nodes, from, to, first, last };
 }
 
 function leavesUnresolvedFootnote(doc: Node, block: BlockRange): boolean {
@@ -69,7 +94,7 @@ function leavesUnresolvedFootnote(doc: Node, block: BlockRange): boolean {
 
 function canApplyBlockRange(editor: Editor, block: BlockRange, name: BlockActionName): boolean {
   if (name === 'moveBlockUp') return block.first > 0;
-  if (name === 'moveBlockDown') return block.last < editor.state.doc.childCount - 1;
+  if (name === 'moveBlockDown') return block.last < block.parent.childCount - 1;
   if (name === 'deleteBlock') return !leavesUnresolvedFootnote(editor.state.doc, block);
   return true;
 }
@@ -103,26 +128,33 @@ export function runBlockAction(
   editor: Editor,
   name: BlockActionName | { before: number; section?: { first: number; last: number; from: number } },
   isCurrent: () => boolean,
+  withinList = false,
 ): boolean {
   if (!isCurrent() || editor.isDestroyed || !editor.isEditable || editor.view.composing) return false;
   const section = typeof name === 'object' && name.section;
-  const block = section
+  const whole = section
     ? blockRange(editor.state.doc, section.first, section.last, section.from)
     : currentBlocks(editor);
+  const block = withinList && typeof name === 'string' && isAdjacentMove(name) ? adjacentBlocks(editor, whole) : whole;
   if (!block || (typeof name === 'string' && !canApplyBlockRange(editor, block, name))) return false;
   const { doc, selection } = editor.state;
   const transaction = closeHistory(editor.state.tr);
   let newPos = block.from;
   if (typeof name === 'object' || name === 'moveBlockUp' || name === 'moveBlockDown') {
-    // All destinations are top-level gaps in the original document. Map only the gap
+    // All destinations are sibling gaps in the original document. Map only the gap
     // across removal so positions in the intervening passage still map normally.
     const gap =
       typeof name === 'object'
         ? name.before
         : name === 'moveBlockUp'
-          ? block.from - doc.child(block.first - 1).nodeSize
-          : block.to + doc.child(block.last + 1).nodeSize;
-    if (gap < 0 || gap > doc.content.size || (gap >= block.from && gap <= block.to) || doc.resolve(gap).depth !== 0)
+          ? block.from - block.parent.child(block.first - 1).nodeSize
+          : block.to + block.parent.child(block.last + 1).nodeSize;
+    if (
+      gap < 0 ||
+      gap > doc.content.size ||
+      (gap >= block.from && gap <= block.to) ||
+      doc.resolve(gap).parent !== block.parent
+    )
       return false;
     transaction.delete(block.from, block.to);
     newPos = transaction.mapping.map(gap);
@@ -198,7 +230,9 @@ export function BlockActions({
   labels,
   isCurrent,
   onCommands,
+  adjacentMoves,
 }: {
+  adjacentMoves?: ListMoveLabels | undefined;
   editor: Editor;
   labels: RichTextEditorLabels;
   isCurrent: () => boolean;
@@ -208,6 +242,7 @@ export function BlockActions({
     editor,
     selector: ({ editor: current }) => {
       const block = currentBlocks(current);
+      const adjacent = adjacentMoves ? adjacentBlocks(current, block) : block;
       const editable = current.isEditable && !current.view.composing;
       const excerpt = (node: Node) => node.textBetween(0, Math.min(node.content.size, 100), ' ', ' ').trim();
       return {
@@ -219,11 +254,15 @@ export function BlockActions({
               count: block.nodes.length,
             }
           : undefined,
+        listMove: !!adjacent && adjacent.parent !== current.state.doc,
+        canMoveWhole: editable && !!block && block.nodes.length < current.state.doc.childCount,
         can: Object.fromEntries(
-          blockActionNames.map((name) => [
-            name,
-            editable && block !== null && canApplyBlockRange(current, block, name),
-          ]),
+          blockActionNames.map((name) => {
+            const target = isAdjacentMove(name) ? adjacent : block;
+            // A composition can finish without a final transaction. Check composition at dispatch.
+            const enabled = adjacentMoves && isAdjacentMove(name) ? current.isEditable : editable;
+            return [name, enabled && target !== null && canApplyBlockRange(current, target, name)];
+          }),
         ) as Record<BlockActionName, boolean>,
         list: {
           indentList: indentList(current, false),
@@ -259,16 +298,31 @@ export function BlockActions({
       editor.off('transaction', update);
     };
   }, [editor]);
-  const canMove = state.can.moveBlockUp || state.can.moveBlockDown;
+  const canMove = state.canMoveWhole;
+  const labelFor = useCallback(
+    (name: (typeof operationNames)[number]) =>
+      state.listMove && adjacentMoves && isAdjacentMove(name)
+        ? adjacentMoves[name]
+        : (labels[name] ?? behaviorControlLabels[name]),
+    [state.listMove, adjacentMoves, labels],
+  );
+  const applyAction = useCallback(
+    (name: BlockActionName) => {
+      if (!runBlockAction(editor, name, isCurrent, !!adjacentMoves)) return false;
+      if (adjacentMoves && isAdjacentMove(name)) revealAfterMove(editor, isCurrent, 'if-covered');
+      return true;
+    },
+    [editor, isCurrent, adjacentMoves],
+  );
   const moveLabel = labels.moveBlocksTo ?? behaviorControlLabels.moveBlocksTo;
   useLayoutEffect(() => {
     onCommands?.([
       { id: 'moveBlocksTo', label: moveLabel, disabled: !canMove, afterPaletteClose: true, run: openMove },
       ...blockActionNames.map((name) => ({
         id: name,
-        label: labels[name] ?? behaviorControlLabels[name],
+        label: labelFor(name),
         disabled: !state.can[name],
-        run: () => runBlockAction(editor, name, isCurrent),
+        run: () => applyAction(name),
       })),
       ...Object.entries({ indentList, outdentList, toggleTask }).map(([id, run]) => ({
         id,
@@ -283,7 +337,19 @@ export function BlockActions({
       })),
     ]);
     return () => onCommands?.([]);
-  }, [onCommands, editor, labels, isCurrent, state.can, state.list, openMove, canMove, moveLabel]);
+  }, [
+    onCommands,
+    editor,
+    labels,
+    isCurrent,
+    state.can,
+    state.list,
+    openMove,
+    canMove,
+    moveLabel,
+    labelFor,
+    applyAction,
+  ]);
   const admitted = { doc: editor.state.doc, selection: editor.state.selection };
   const current = () =>
     isCurrent() &&
@@ -296,7 +362,7 @@ export function BlockActions({
   const entries: MenuEntry[] = [
     ...state.presented.map(({ id: name }): MenuEntry => ({
       type: name === 'deleteBlock' ? 'destructive' : 'item',
-      label: labels[name] ?? behaviorControlLabels[name],
+      label: labelFor(name),
       disabled:
         name === 'moveBlocksTo'
           ? !canMove
@@ -310,7 +376,7 @@ export function BlockActions({
           return;
         }
         if (name in listActions) listActions[name as keyof typeof listActions](editor);
-        else runBlockAction(editor, name as BlockActionName, isCurrent);
+        else applyAction(name as BlockActionName);
         returnFocus(editor, isCurrent)();
       },
     })),
@@ -369,13 +435,19 @@ export function BlockActions({
   );
 }
 
-export function revealAfterMove(editor: Editor, isCurrent: () => boolean) {
+export function revealAfterMove(editor: Editor, isCurrent: () => boolean, mode: 'dialog' | 'if-covered' = 'dialog') {
   const { selection } = editor.state;
-  returnFocus(editor, isCurrent)();
+  if (mode === 'dialog') returnFocus(editor, isCurrent)();
   // The modal locks scrolling during dispatch. Reveal the landing in context once it releases.
   requestAnimationFrame(() => {
     if (!isCurrent() || editor.isDestroyed || !editor.view.hasFocus() || editor.state.selection !== selection) return;
     const { $head } = selection;
+    if (mode === 'if-covered') {
+      // Native scrollIntoView cannot see sticky save controls over the text.
+      const { dom } = editor.view;
+      const caret = editor.view.coordsAtPos($head.pos);
+      if (dom.contains(dom.ownerDocument.elementFromPoint(caret.left, caret.top + 1))) return;
+    }
     const block = editor.view.nodeDOM($head.depth ? $head.before() : selection.from);
     if (block instanceof HTMLElement && block.clientHeight < window.innerHeight / 2)
       block.scrollIntoView({ block: 'center', inline: 'nearest' });

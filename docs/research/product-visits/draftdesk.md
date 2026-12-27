@@ -51,7 +51,7 @@ or run a competitor’s application.
    **Shortest first** surfaces the four-word reminder in chapter 13. Open both copies of
    *The night watch*. Chapter 5 contains a scene. Uncheck 13. A short piece may be a
    deliberate interlude, so length never makes this choice automatically.
-3. Search for another chapter and check the total. **Preview file** uses the
+3. Search for another chapter and check the total. **Preview .txt** uses the
    [actual file contents](../../../apps/web/src/studio/manuscript-export-text.ts).
    The opening remains, chapter 14 follows 12 and the empty *Interlude at the quay*
    heading disappears. The omitted chapter has no credit line. Check the ending and the revision notes. **Change selection** returns to the
