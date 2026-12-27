@@ -46,10 +46,10 @@ Changing the instructions preserves existing choices and leaves the model untouc
 | Example field | Source and choices | Who can change it? |
 | --- | --- | --- |
 | Section | Required direct choice of Questions, Bugs or Announcements | Writers can choose Questions or Bugs. Entering or leaving Announcements requires management. |
-| Topic | Optional direct choices of shared Concepts | The writer or a manager, subject to any rules on combinations. |
+| Topic | Optional direct choices of shared Concepts | The writer, an authorized delegate or a manager, subject to any rules on combinations. |
 | Affected product | Direct choice of an AI model, exact release or software product | A manager for any restricted option. |
 | Verified translation | Approval of a linked Book or Person | Managers after publication, while the exact opening is current. |
-| Triage | One optional local status | Managers when all status options are restricted. |
+| Triage | One optional local choice designated as status | Managers only. Every option must be restricted. |
 
 These are examples. The installation supplies no mandatory vocabulary. A Book, Person or model
 is already a Subject. Only create a Concept when it represents a concept in its own right.
@@ -92,8 +92,7 @@ neither private capability and cannot make a private Realm public.
    revisions with the full new set. After publication, the [private read and write operations](../services/kernel/src/access/gates/README.md)
    require the platform grant and separate client scopes. Read the current choices with
    `realm:read_discussion_classifications` and change them with `thread:classify`. Both
-   require `realm:read`. The opening author also needs current participation to edit ordinary
-   choices. A manager acts with `realm:manage`. Preserve unrelated protected choices and
+   require `realm:read`. Include the observed `filingAs` capacity. Preserve unrelated protected choices and
    reject stale or invalid changes atomically. If an existing selection is unavailable, no one
    can safely replace the full set. Restore access or retire the unavailable option before
    trying again.
@@ -101,11 +100,53 @@ neither private capability and cannot make a private Realm public.
    calls for the original command and fresh authority. Read back the current decision before
    showing it as current. A previous receipt cannot restore a withdrawn choice.
 
-**Filing authority and readership are independent.** An administrator-only value can appear on
-a public report. It confers no power to restrict reading or replying. A private section would
-need the same decision enforced on the Thread, replies, revisions, media, search, counts, feeds
-and notices. Use a separate Realm for independent governance. The classification directory
-currently covers public Realms.
+### Give someone a filing role
+
+A volunteer should be able to move a misplaced report to **Bugs** without gaining the power to
+publish an **Announcement**. In [Resource access](../apps/web/src/accounts/resource-access/README.md),
+give the participant **Classify discussions** on this Realm. The grant can expire or be revoked.
+It neither admits the participant to the Realm nor authorizes the field editor.
+
+| Capacity returned for this discussion | What can change? |
+| --- | --- |
+| `author` | A current participant can edit ordinary choices on their own opening. |
+| `delegate` | A current participant with the direct Realm grant can also file someone else's discussion. |
+| `manager` | A Realm manager can change protected options, combinations, approvals and status. |
+| None | Show the disclosed choices without editing controls. |
+
+The [filing operation](../services/kernel/src/content/realm-discussions-contract.md#delegate-ordinary-filing)
+checks the same capacity again. If it changes, reload the discussion before deciding what to do.
+Losing a role ends future authority. The report keeps its existing classification.
+
+### Choose who can read
+
+An administrator-only value can appear on a public report. Selecting it leaves reading,
+posting and replying permissions unchanged. To run a private club, use a **protected Realm**.
+Its members with the required access can use the private directory, search, links and watches.
+Even a manager cannot use the public directory for that club. Following a shared filter
+never supplies membership. An option that names a Subject still requires a public Subject
+readable by this visitor. [Protected Realm checks](../services/kernel/src/content/realm-discussions-contract.md#protected-realms)
+apply again on return, continuation and retry.
+
+Different audiences within one Realm would need a consistent access decision for the
+Thread, replies, revisions, media, search, counts, feeds and notices. A field supplies no
+such boundary.
+
+## Track a report
+
+Start with a local **Status** field if a community needs to track reports. A Realm can
+designate one optional direct field with a limit of one and only manager-controlled local
+options. Choose the vocabulary the group uses, such as **Investigating** and **Fixed**.
+A manager can change the choice or clear it. Renaming a label or filing in another field
+leaves that decision alone. Retiring the designation ends its notification history. Restoring
+it cannot deliver an earlier decision.
+
+Use a [duplicate or related link](../services/kernel/src/content/discussion-links.md) to connect
+two reports in the same Realm. Both keep their own status. A workaround can be an
+[accepted answer](../services/kernel/src/content/reviews-contract.md#accepted-answers) while
+the report is still open. Each publication place can allow answers on questions, allow them
+on all discussions or leave them off, even without any fields. Closing replies is a separate
+moderation action. Readers can opt into [changes to answers and status](../services/kernel/src/content/notifications-contract.md#notify-a-participant-about-a-decision).
 
 ## Find and return to a discussion
 
@@ -126,11 +167,17 @@ An empty page with a next step is unfinished. A partial index cannot prove absen
 selection without private cursors. Returning to the discussion list requires a current read as
 the returning visitor. [Web navigation](../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories)
 and [bounded reads and repair](../services/kernel/src/content/realm-discussions-contract.md#repair-managed-discussion-classifications)
-describe the two paths. A [watch](../apps/web/src/threads/board-watch.md#choose-the-scope) has
-its own scope. Subscribe to the whole place or, with private classification access, up to
-32 direct choices. Matching two choices
-qualifies the new publication once. A filter on an opening reference or a search term cannot
-create a narrower subscription. Moving an old report cannot turn it into a new publication.
+describe the two paths.
+
+| To return to… | Use |
+| --- | --- |
+| The exact reply containing a phrase | [Search across the selected discussions](../apps/web/src/threads/navigation.md#search-replies-across-discussions). Follow the hit to its Post and version. |
+| The next part of one conversation | Its [reading position](../services/kernel/src/content/thread-reading-contract.md). Reading one reply need not mean reading the rest. |
+| New publications in a whole place or any of up to 32 direct choices | A [watch](../apps/web/src/threads/board-watch.md#choose-the-scope). Overlapping choices qualify one publication once. |
+| A combination such as unanswered questions linking a particular model release | A [private saved view](../services/kernel/src/content/discussion-views.md). Save the selection and order. Choose separately whether to subscribe to matches. |
+
+Every reader opens a shared selection with their own access. A private view name,
+subscription, reply search phrase and reading position stay with the reader.
 
 ## When the Realm speaks about a book
 

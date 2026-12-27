@@ -36,8 +36,8 @@ link. A public group with the same name may be a different Realm.
 ## Find discussions in a Realm
 
 On the Realm home page, select **Recent discussions** to open **All discussions**.
-Use **Search opening posts** or choose **Questions only** in the filters. To search replies,
-choose up to four discussions on the page. The general **Discussions** page outside the
+Use **Search opening posts** or choose **Questions only** in the filters. To search across
+responses, [search replies in this list](#find-a-phrase-and-return-to-a-list). The general **Discussions** page outside the
 Realm lists threads published in Global.
 
 ### Find a book by catalogue type
@@ -95,29 +95,41 @@ available, **Show discussions missing a field** finds reports that still need a 
 Follow a linked label under a result to change just that field. An approval beside a
 label means a manager confirmed the link on this version of the opening.
 
-Where **Accepted answer** is available, both questions and ordinary discussions can
-show an accepted answer. The marker means the selected version of the reply is public
-and you can read it. A discussion without the marker may have many replies. Use
-**Questions only** to narrow either list. A selected answer doesn't tell you whether
-a fix shipped.
+Choose **Questions only** to narrow the list. Look for **No visible replies** to find
+someone still waiting for a response. Where the Realm allows [accepted answers](posts.md),
+distinguish suggestions awaiting an answer from a discussion with a selected answer.
+Follow the answer to the version that was chosen. A workaround can answer a question
+while the bug remains open.
 
-To find an error message, use **Search titles and opening posts**. This keeps your other filters.
-**Search replies** lets you choose up to four discussions on the page. If the phrase
-matched no opening here, **Choose discussions** offers the phrase for a separate reply
-search. **Back** from a discussion returns to the list.
-**Copy link** shares the selection, including a submitted search. Recipients start at the
-first page they can read.
+Order the results by newest or oldest opening, or by recent activity to see an older
+report with a new reply. For a conversation you have already started reading, follow
+**Resume reading** where available. The list can flag unread activity without marking it read.
+
+### Find a phrase and return to a list
+
+To find an error message in the report itself, use **Search titles and opening posts**.
+To find a workaround in the responses, use **Search replies**. The search follows the
+selection across pages. Keep going if the first page has no matches but offers another
+page. Open a result to read that version in context. **Back** returns to the list.
+**Copy link** shares the selection and submitted opening search. A reply search phrase
+stays private. Recipients start at the first page they can read.
+
+Use **Saved views** to name a selection such as “Translation bugs for this release”.
+It is private to your account. Reopening the view runs the filters again. Choose a
+subscription separately to hear about matches. Changing a saved selection requires
+a fresh subscription. [Saved views and delivery](../../../services/kernel/src/content/discussion-views.md)
+explains what qualifies.
 
 With private classification access and notifications enabled, select a single direct
 option, open **Discussion notifications** and start watching. Public browsing alone
 does not enable option watches. Repeat with a second option and choose **Add this option**.
 A new discussion matching both qualifies once. Moving an existing discussion into the
-section sends no new alert.
-A search, approval or combination of filters cannot become a watch.
+section sends no new publication alert. For a combination of filters use a saved view.
 
 ### Set up sections and tags
 
-In a public Realm you manage, open **Manage Realm → Discussion classification**.
+In a public or protected Realm you manage, open **Manage Realm → Discussion classification**.
+In a protected Realm the directory stays inside the group. A shared link cannot admit a visitor.
 This section requires access to both the private list and field settings.
 Create a **Section** field with **Direct selection**, make it required and allow one choice.
 Add at least one unrestricted option, such as **Questions**. Mark **Announcements** for
@@ -131,7 +143,7 @@ writers must wait for a manager to repair the field. To keep filing open, add an
 local choice such as **Other**, with no shared entry or restriction above it.
 
 To reserve just **Bugs + Confirmed**, create **Bugs** in **Section** and **Confirmed** in
-a separate **Status** field. Leave **Managers only** off for both. Edit **Confirmed**
+a separate **Verification** field. Leave **Managers only** off for both. Edit **Confirmed**
 and choose **Bugs** under **Manager-only combination**. A writer can choose either one
 alone. Only a manager can put them together or break that pairing. Choose **Done**
 after each option and field, then **Review changes** and **Confirm and save**.
@@ -139,13 +151,27 @@ after each option and field, then **Review changes** and **Confirm and save**.
 Use **Manager approval** when you need to check what a writer actually linked. Editing the
 opening ends that approval. A direct selection survives.
 
+### Keep track of feedback
+
+For a single status such as **Investigating** or **Fixed**, make an optional direct
+field with a maximum of one. Create local labels and turn on **Managers only** for each.
+Select **Use as discussion status**. A manager can change or clear the status without
+closing the discussion. Readers can choose to receive [Inbox updates](notifications.md).
+
+If two reports describe the same problem, open the newer one and choose **Link discussion**.
+Select the original in this Realm and choose **Mark this discussion as a duplicate**.
+For similar reports with different causes choose **Link as related**. Readers can follow
+the link in either direction. Removing it leaves both conversations and their histories intact.
+
 ### Change a discussion's classification
 
 You can choose a section when posting even if you have no private directory access.
 Saving a private draft keeps the linked Subjects. Choose the classifications when you publish.
 After publication, editing requires private access and permission to classify.
 Open the discussion and choose **Edit classification** or **Classify discussion**.
-Authors who can still participate may change ordinary choices. If the change is
+Authors who can still participate may change ordinary choices. An owner can give
+a participant **Classify discussions** in **Resource access** to help file other people's
+reports in this Realm. Reserved options and approvals still need a manager. If the change is
 reserved or the control is missing, ask a Realm manager. If a current choice is
 unavailable, even a manager must first restore access or retire that option in settings.
 
