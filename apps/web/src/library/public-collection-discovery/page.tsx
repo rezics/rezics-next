@@ -78,6 +78,7 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
   onRetry,
   onSelect,
   headingRef,
+  start,
   navigation,
 }: {
   state: PublicCollectionDiscoveryState<Row>;
@@ -89,6 +90,7 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
   retrying?: boolean;
   onRetry: () => void;
   onSelect: (selection: PublicCollectionDirectorySelection) => void;
+  start?: ReactNode;
   headingRef?: Ref<HTMLHeadingElement>;
   navigation?: {
     previous?: Coordinate;
@@ -307,6 +309,7 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
         locale={locale}
         selection={selection}
         {...(headingRef === undefined ? {} : { headingRef })}
+        start={start}
         results={results}
         filterPanel={filterPanel}
         resultRegion={recovery.regionRef}

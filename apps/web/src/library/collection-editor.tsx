@@ -21,7 +21,7 @@ import { subjectHref } from '../subject/subject-href';
 import { pageText } from '../features/pages/shared';
 import { libraryTitleValue } from './title';
 import { CollectionMemberDetails, CollectionMemberNoteSaved } from './collection-member-row';
-import { CollectionMemberSummary } from './collection-member-details';
+import { CollectionMemberNote, CollectionMemberSummary } from './collection-member-details';
 import { CollectionNoteReader } from './collection-note-reader';
 import { SubjectCover } from './subject-row';
 import { collectionMemberRatio } from './collection-presentation';
@@ -324,6 +324,7 @@ function PagePositionEditor({
 
 export function CollectionMemberList({
   members,
+  draftPreview = false,
   editing,
   firstPage,
   busy = false,
@@ -352,6 +353,7 @@ export function CollectionMemberList({
   comparisonDefinitions?: CollectionComparisonDefinitions | undefined;
   members: readonly CollectionMember[];
   editing: boolean;
+  draftPreview?: boolean;
   firstPage: boolean;
   busy?: boolean;
   canMove?: boolean;
@@ -397,6 +399,7 @@ export function CollectionMemberList({
         const title = memberTitle(member);
         const href = memberHref(member, getLocale());
         const actionContext = m.library_member_occurrence({ title, position: index + 1 });
+        const previewNote = draftPreview && href && member.note?.trim() ? member.note : null;
         const actionLabel = (action: string) => `${action}: ${actionContext}`;
         const noteId = `collection-member-note-${member.id}`;
         const rowRatio = collectionMemberRatio(member.subject, typeRatios, listPresentations);
@@ -428,7 +431,7 @@ export function CollectionMemberList({
             className={`grid min-w-0 items-start gap-x-3 gap-y-2 ${columns} ${editing ? 'scroll-my-32 gap-y-1 py-3 transition-colors focus:outline-2 focus:outline-ring sm:px-2 [&:has([data-collection-note-editor][open])_[data-collection-note-available]]:hidden' : 'py-2'} ${editing && selectedIds.has(member.id) ? 'bg-primary/5 ring-1 ring-inset ring-primary/50' : ''}`}
             data-member={member.id}
             tabIndex={editing ? -1 : undefined}
-            aria-label={editing ? actionContext : undefined}
+            aria-label={editing || draftPreview ? actionContext : undefined}
             data-member-selected={editing && selectedIds.has(member.id) ? '' : undefined}
             onDragOver={editing && !busy && movable ? (event) => event.preventDefault() : undefined}
             onDrop={
@@ -488,7 +491,10 @@ export function CollectionMemberList({
                 ) : null}
               </ListRowControl>
             ) : null}
-            <div data-content-item-slot="visual" className="min-w-0 [&_button]:relative [&_button]:z-10">
+            <div
+              data-content-item-slot="visual"
+              className={`min-w-0 [&_button]:relative [&_button]:z-10 ${previewNote ? 'sm:row-span-2' : ''}`}
+            >
               {member.resource ? (
                 <ResourceVisual resource={member.resource} />
               ) : (
@@ -499,9 +505,14 @@ export function CollectionMemberList({
               <ContentItemHeading
                 level={3}
                 lang={localizedTitle?.lang}
-                className={`${editing ? 'break-words [overflow-wrap:anywhere]' : 'line-clamp-2'} font-medium leading-snug`}
+                className={`${editing || draftPreview ? 'break-words [overflow-wrap:anywhere]' : 'line-clamp-2'} font-medium leading-snug`}
               >
-                {href ? (
+                {draftPreview && (
+                  <span className="me-2 text-sm text-muted-foreground">
+                    {m.library_collection_position_on_page({ position: index + 1 })}
+                  </span>
+                )}
+                {href && !draftPreview ? (
                   <ContentItemTitleLink
                     href={href}
                     lang={localizedTitle?.lang}
@@ -515,10 +526,10 @@ export function CollectionMemberList({
                 )}
               </ContentItemHeading>
               <ListRowControl data-content-item-slot="metadata">
-                {editing ? (
+                {editing || draftPreview ? (
                   <CollectionMemberSummary
                     member={member}
-                    showNote={canEditNote}
+                    showNote={canEditNote && !draftPreview}
                     listPresentations={listPresentations}
                     comparisonDefinitions={comparisonDefinitions}
                   />
@@ -543,7 +554,11 @@ export function CollectionMemberList({
                 />
               </ListRowControl>
             ) : null}
-            {(!editing || !canEditNote) && href && member.note ? (
+            {previewNote ? (
+              <div className="col-span-full min-w-0 sm:col-start-2">
+                <CollectionMemberNote note={previewNote} />
+              </div>
+            ) : !draftPreview && (!editing || !canEditNote) && href && member.note ? (
               <CollectionNoteReader
                 note={member.note}
                 occurrence={actionContext}

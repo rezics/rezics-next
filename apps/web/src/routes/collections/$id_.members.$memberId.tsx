@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { CollectionNotFound } from '../../library/collection-access';
 import { CollectionGuideStart } from '../../library/collection-public-reading/guide-start';
 import {
   readSharedCollectionContext,
@@ -30,6 +31,7 @@ export const Route = createFileRoute('/collections/$id_/members/$memberId')({
       { title: loaderData?.collection.title ?? m.not_found_heading(), robots: 'noindex, follow' },
       pageHeadContext(match.pathname),
     ),
+  notFoundComponent: CollectionNotFound,
   component: SharedCollectionMemberRoute,
 });
 

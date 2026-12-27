@@ -1,24 +1,13 @@
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourcePicker, type ResourceChoice, type ResourcePickerProps, type PickerSource } from '../resource-picker';
-import { siteLink } from '../threads/post-link';
+import { collectionFromLink } from './collection-list-link';
 import { dynamicCollectionTitle } from './dynamic-collection';
 
 type Collection = { id: string; title: string; detail: string | null };
 export type CollectionChoice = ResourceChoice<Collection>;
 type Page = { collections: Collection[]; next: string | null };
 export type CollectionPickerSource = PickerSource<Collection, Page, string>;
-
-export function collectionFromLink(input: string, origin: string) {
-  const link = siteLink(input, origin);
-  const address = link?.parts;
-  const value = address
-    ? address[0] === 'collections' && address.length === 2
-      ? address[1]
-      : undefined
-    : input.trim();
-  return value && /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(value) ? value.toLowerCase() : null;
-}
 
 export const nativeCollections: CollectionPickerSource = {
   async page(viewer, cursor, signal) {

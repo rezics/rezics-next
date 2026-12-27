@@ -21,7 +21,7 @@ export function savedQueryReturnToLimit(locale: string): number {
   );
 }
 
-/** A delete return can address only the same locale's bounded My Collections page. */
+/** Only return to a bounded owner directory in this locale. Lists keeps private title searches in that directory. */
 export function savedQueryReturnTo(value: string | undefined, locale: string): string {
   const path = `/${encodeURIComponent(locale)}/library/collections`;
   if (!value || value.length > savedQueryReturnToLimit(locale)) return path;
@@ -33,7 +33,8 @@ export function savedQueryReturnTo(value: string | undefined, locale: string): s
   }
   if (
     destination.origin !== returnOrigin ||
-    destination.pathname !== path ||
+    (destination.pathname !== path && destination.pathname !== `/${encodeURIComponent(locale)}/collections/mine`) ||
+    (destination.pathname !== path && destination.searchParams.has('title')) ||
     value.includes('#') ||
     [...destination.searchParams.keys()].some((key) => key !== 'title' && key !== 'cursor' && key !== 'layout') ||
     destination.searchParams.getAll('title').length > 1 ||

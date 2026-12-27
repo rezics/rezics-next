@@ -15,6 +15,7 @@ import {
   type CollectionTransferResult,
 } from './collection-commands';
 import { CollectionBatchRemoveConfirmation, removalIdentity, RemovedItem } from './collection-batch-remove';
+import { CollectionDraftPreview } from './collection-draft-preview';
 import { useCollectionDraftNavigation } from './collection-draft-navigation';
 import { CollectionMoveChooser, type CollectionMoveChoice } from './collection-move-chooser';
 import { readCollectionDestination } from './collection-read';
@@ -32,6 +33,7 @@ import { CollectionTransferReceiptPanel } from './collection-transfer-receipt';
 import { CollectionTransferReviewPanel } from './collection-transfer-review';
 import { CollectionAddMembers } from './collection-add-members';
 import {
+  CollectionLinkCopy,
   collectionPositionScopeMessage,
   copyCollectionMemberReference,
   type CollectionReadMember,
@@ -1837,7 +1839,15 @@ function CollectionPageLifetime({
         />
       )}
       <footer className="sticky bottom-[var(--bottom-nav-height,0px)] z-20 flex min-w-0 items-center justify-between gap-2 border-t border-border bg-background py-2">
-        <span className="text-sm text-muted-foreground">{m.collection_reading_public_page()}</span>
+        <div className="min-w-0">
+          <p className="text-sm text-muted-foreground">{m.collection_reading_public_page()}</p>
+          <CollectionLinkCopy
+            key={page.id}
+            label={m.collection_lists_copy()}
+            unavailableLabel={m.collection_reading_share_from_here_failed()}
+            write={() => writeCurrentLink(collectionHref(page.id))}
+          />
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -1874,7 +1884,9 @@ function CollectionPageLifetime({
                 href={savedQueryReturnTo(returnTo, getLocale())}
               >
                 <ArrowLeftIcon className="size-4" aria-hidden="true" />
-                {m.library_collections_heading()}
+                {returnTo.split('?')[0] === `/${getLocale()}/collections/mine`
+                  ? m.collection_lists_mine()
+                  : m.library_collections_heading()}
               </a>
             ) : null}
             <CollectionHeader
@@ -2837,6 +2849,15 @@ function CollectionPageLifetime({
                     </div>
                   </details>
                 </CollectionMetadataEditor>
+                {!draftPage.filteredMembers && (
+                  <CollectionDraftPreview
+                    page={draftPage}
+                    title={title}
+                    description={description}
+                    visibility={visibility}
+                    members={saveDesiredMembers}
+                  />
+                )}
                 <details className="min-w-0 open:basis-full" data-collection-advanced-settings>
                   <LibraryDisclosureSummary className="font-semibold">
                     {m.collection_workbench_secondary()}
