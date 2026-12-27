@@ -8,7 +8,7 @@ import { comparisonPresentation } from '../subject-comparison/presentation';
 import { requirementChoices } from '../subject-comparison/requirements';
 import { ComparisonTable } from '../subject-comparison/table';
 import type { Needs } from './finder';
-import type { Results } from './search';
+import type { Results } from '../../../search/software-releases';
 
 type Props = {
   id: string;

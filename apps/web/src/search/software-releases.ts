@@ -1,16 +1,16 @@
 import { pickText } from '@rezics/composition';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
-import { isPlatformClosedError } from '../../../kernel/platform-closed';
-import { requestLanguages } from '../../../kernel/languages';
-import { isLocale } from '../../../paraglide/runtime.js';
-import { parseCatalogueSearchPage } from '../../../search/discovery';
-import { isWithinGlobalSearchQueryLimit } from '../../../search/query-text-limit';
-import { searchRecoveryFromResponse, type SearchRecoveryState } from '../../../search/search-recovery';
-import { SEARCH_CURSOR_LIMIT } from '../../../search/search-window/history';
-import { encodedBytes } from '../release-fidelity/encoding';
-import { softwareReleaseType } from '../software-releases/model';
-import { subjectId } from '../subject-comparison/address';
+import { isPlatformClosedError } from '../kernel/platform-closed';
+import { requestLanguages } from '../kernel/languages';
+import { isLocale } from '../paraglide/runtime.js';
+import { parseCatalogueSearchPage } from './discovery';
+import { isWithinGlobalSearchQueryLimit } from './query-text-limit';
+import { searchRecoveryFromResponse, type SearchRecoveryState } from './search-recovery';
+import { SEARCH_CURSOR_LIMIT } from './search-window/history';
+import { encodedBytes } from '../features/catalogue/release-fidelity/encoding';
+import { softwareReleaseType } from '../features/catalogue/software-releases/model';
+import { subjectId } from '../features/catalogue/subject-comparison/address';
 
 export type Search = { owner: string; locale: string; text: string; store: string; cursor?: string };
 const limit = 8;
@@ -39,8 +39,8 @@ export const searchReleases = createServerFn({ method: 'POST', strict: false })
   .handler(async ({ data: { locale, owner, text, store, cursor } }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const request = getRequest();
-    const { readScopedSearchReader } = await import('../../../search/search-reader');
-    const { kernelClient } = await import('../../../kernel/client');
+    const { readScopedSearchReader } = await import('./search-reader');
+    const { kernelClient } = await import('../kernel/client');
     const reader = await readScopedSearchReader(request);
     if (!reader || reader.owner !== owner) return failure({ status: 'session' });
     const type = { type: { in: [softwareReleaseType] } };

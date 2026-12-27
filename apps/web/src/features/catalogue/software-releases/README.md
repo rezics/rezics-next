@@ -112,7 +112,7 @@ can have several relevant releases. The [directory study](../../../../../../docs
 explains the trade-off.
 
 A ninth hit used to fall outside a name suggestion. Each search or page movement now requests
-[one native page](../software-alternatives/search.ts) of eight with the original predicates, retains
+[one native page](../../../search/software-releases.ts) of eight with the original predicates, retains
 one page up to 1 MiB and follows the opaque cursor even if only the starting release appeared.
 Keep up to eight previous positions. Retry the same request or restart after a cursor conflict.
 No candidate needs a detail read until chosen. Search freshness and page scope limit negative results.

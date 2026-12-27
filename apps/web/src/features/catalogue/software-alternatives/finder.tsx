@@ -16,7 +16,7 @@ import { csrfHeaders } from '../../../session/browser-state';
 import type { SoftwareDestination } from '../software-releases/model';
 import { useReadingSuspension } from '../subject-comparison/picker';
 import { Review } from './review';
-import { searchReleases } from './search';
+import { searchReleases } from '../../../search/software-releases';
 
 export type Needs = { text: string; store: string; system: string; license: string };
 type Props = {

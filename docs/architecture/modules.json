@@ -1745,6 +1745,10 @@
         "apps/web/src/features/pages/data.tsx",
         "apps/web/src/features/pages/overview-context.ts",
         "apps/web/src/search/search-query-options.ts",
+        "apps/web/src/search/software-releases.ts",
+        "apps/web/src/search/get-choice-field.tsx",
+        "apps/web/src/search/search-recovery-view.tsx",
+        "apps/web/src/search/search-session-owner.ts",
         "apps/web/src/features/pages/source-concept-reading/navigation.ts",
         "apps/web/src/features/pages/graph-browser/public-visit.ts",
         "apps/web/src/features/pages/graph-browser/public-visit-view.tsx",
@@ -1975,6 +1979,7 @@
       ],
       "publicEntries": [
         "apps/web/src/threads/thread-href.ts",
+        "apps/web/src/threads/post-link.ts",
         "apps/web/src/threads/board-watch/contract.ts",
         "apps/web/src/threads/board-watch/choice-admission.ts",
         "apps/web/src/community/subject-community-realm-settings.tsx",
@@ -2110,6 +2115,8 @@
         "apps/web/src/features/catalogue/game-current-visit-descriptor.ts",
         "apps/web/src/features/catalogue/game-current-visit-view.tsx",
         "apps/web/src/features/catalogue/release-fidelity/encoding.ts",
+        "apps/web/src/features/catalogue/software-releases/model.ts",
+        "apps/web/src/features/catalogue/software-alternatives/entry.tsx",
         "apps/web/src/features/catalogue/identifier-current-visit.ts",
         "apps/web/src/features/catalogue/literary-current-visit.ts",
         "apps/web/src/features/catalogue/manga-public-visit.ts",
@@ -2253,6 +2260,7 @@
         "apps/web/src/paths/server.ts",
         "apps/web/src/paths/workspace.tsx",
         "apps/web/src/shell/resource-href.ts",
+        "apps/web/src/shell/path-link.tsx",
         "apps/web/src/document-body.tsx",
         "apps/web/src/identity/read.ts",
         "apps/web/src/favorites/saved-item.tsx",
@@ -2477,6 +2485,7 @@
       "owner": "platform",
       "paths": [
         "packages/operations/src/resource.ts",
+        "packages/operations/src/reading-schedule.ts",
         "packages/operations/src/paths.ts",
         "packages/operations/src/entries.ts"
       ],
@@ -2496,6 +2505,7 @@
       "paths": ["packages/operations/src/**"],
       "excludes": [
         "packages/operations/src/resource.ts",
+        "packages/operations/src/reading-schedule.ts",
         "packages/operations/src/paths.ts",
         "packages/operations/src/entries.ts"
       ],
