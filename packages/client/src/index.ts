@@ -411,6 +411,14 @@ export type SubjectIdentityOperation = SubjectIdentityOperationRead['operation']
 export type SubjectIdentityOperationAdmission = SubjectRoutes['$merge']['post']['response'][202];
 export type ZoneSubjectListRoutes = { ':id': Pick<Routes['zones'][':id'], 'subjects'> };
 
+type PersonalQuestions = Routes['me']['rating-questions'];
+export type PersonalQuestionPage = PersonalQuestions['get']['response'][200];
+export type PersonalDirectoryInput = PersonalQuestions['$directory']['post']['body'];
+export type PersonalDirectoryPage = PersonalQuestions['$directory']['post']['response'][200];
+export type PersonalDefinition = PersonalDirectoryPage['questions'][number];
+export type PersonalAnswersInput = PersonalQuestions['$answers']['post']['body'];
+export type PersonalAnswersPage = PersonalQuestions['$answers']['post']['response'][200];
+export type PersonalAnswer = PersonalAnswersPage['answers'][number];
 export type OwnVotesPage = Routes['me']['rating-votes']['get']['response'][200];
 export type OwnVoteEntry = OwnVotesPage['votes'][number];
 export type OwnVoteActions = OwnVoteEntry['actions'];
