@@ -78,7 +78,7 @@ import { threadPageOperation, threadPageViewerMatches } from './thread-page-advi
 import type { ThreadPageObservation } from './thread-page';
 import { ClosedErrorPage } from '../shell/closed';
 import { isThreadPageCursorError } from './thread-page-errors';
-import { ThreadPageError } from './thread-page-error';
+import { ThreadPageError, UnavailableInboxPost } from './thread-page-error';
 import { admittedPollDirectoryReturn } from '../community/realm-community/polls-address';
 import type { ReplyQuoteReceiver } from './reply-quote-blocks';
 import { PostQuoteCopy } from './post-quote-copy';
@@ -750,12 +750,17 @@ export function ThreadPage() {
     currentRead.current.operation?.retire();
   }, [locale, activeAdmission.identity.locale]);
   if (origin && origin.postId === post && page.linkedPostUnavailable) {
-    return (
-      <section className="mx-auto max-w-3xl space-y-3 p-4">
-        {origin.control}
-        <p role="status">{m.thread_post_unavailable()}</p>
-      </section>
-    );
+    const opening =
+      !currentPageUnavailable &&
+      page.thread.availability === 'available' &&
+      page.thread.firstPost.availability === 'available' &&
+      page.thread.firstPost.id !== post
+        ? {
+            title: page.thread.title ?? m.threads_untitled(),
+            href: threadLocation(locale, page.thread, undefined, page.thread.firstPost.id),
+          }
+        : undefined;
+    return <UnavailableInboxPost back={origin.control} opening={opening} isCurrent={isCallbackCurrent} />;
   }
   return (
     <AuthoringDepartureProvider sessionBound="subject">

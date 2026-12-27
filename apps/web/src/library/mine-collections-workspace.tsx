@@ -3,8 +3,7 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { browseCollectionTitle } from './collection-browser';
-import { compareCollectionTitles } from './collection-comparison';
+import type { PinLabel } from './collection-browser';
 import { PinControl } from './pin-control';
 import type { AcceptedPinsOrigin } from './pins-current';
 import type { LibraryPinsRead } from './pins-read';
@@ -12,6 +11,7 @@ import type { LibraryPinsRead } from './pins-read';
 export function MineCollectionsWorkspace({
   directory,
   pins,
+  pinLabels,
   pinsOrigin,
   signedIn,
   onVisit,
@@ -19,6 +19,7 @@ export function MineCollectionsWorkspace({
 }: {
   directory: ReactNode;
   pins: LibraryPinsRead;
+  pinLabels: ReadonlyMap<string, PinLabel>;
   pinsOrigin?: AcceptedPinsOrigin | undefined;
   signedIn: boolean;
   onVisit: MouseEventHandler<HTMLDivElement>;
@@ -29,7 +30,13 @@ export function MineCollectionsWorkspace({
     <div className="w-full min-w-0 max-w-none text-foreground" data-mine-collections-workspace onClickCapture={onVisit}>
       <div className="min-w-0 space-y-6">
         {directory}
-        <MineCollectionsPinManagement pins={pins} pinsOrigin={pinsOrigin} visible={showPins} returnTo={returnTo} />
+        <MineCollectionsPinManagement
+          pins={pins}
+          pinLabels={pinLabels}
+          pinsOrigin={pinsOrigin}
+          visible={showPins}
+          returnTo={returnTo}
+        />
       </div>
     </div>
   );
@@ -37,11 +44,13 @@ export function MineCollectionsWorkspace({
 
 function MineCollectionsPinManagement({
   pins,
+  pinLabels,
   pinsOrigin,
   visible,
   returnTo,
 }: {
   pins: LibraryPinsRead;
+  pinLabels: ReadonlyMap<string, PinLabel>;
   pinsOrigin: AcceptedPinsOrigin | undefined;
   visible: boolean;
   returnTo: string | undefined;
@@ -75,11 +84,6 @@ function MineCollectionsPinManagement({
 
   if (!visible && !showFallbackHeading) return null;
   const availablePins = pins.state === 'loaded' ? pins.pins : [];
-  const comparisons = compareCollectionTitles(
-    availablePins.flatMap(({ target }) =>
-      target ? [{ ...target, title: browseCollectionTitle({ ...target, title: target.title ?? null }) }] : [],
-    ),
-  );
 
   return (
     <section
@@ -120,17 +124,16 @@ function MineCollectionsPinManagement({
           <section aria-label={m.library_pin_pinned_section()} className="mt-3">
             <ul className="space-y-1">
               {availablePins.map(({ collectionId, target }) => {
-                const title = target
-                  ? (comparisons.get(collectionId)?.label ??
-                    browseCollectionTitle({ ...target, title: target.title ?? null }))
-                  : m.library_pin_unavailable();
+                const label = target ? pinLabels.get(collectionId) : undefined;
                 const suffix =
                   returnTo && target?.membershipKind === 'curated' ? '?returnTo=' + encodeURIComponent(returnTo) : '';
                 return (
                   <ContentItem
                     key={collectionId}
                     data-directory-pin={collectionId}
-                    title={title}
+                    title={label?.title ?? m.library_pin_unavailable()}
+                    metadata={label?.detail}
+                    {...(label?.detail ? { primaryLinkLabel: label.title + ' · ' + label.detail } : {})}
                     headingLevel={3}
                     density="compact"
                     railPlacement="beside"
@@ -143,7 +146,7 @@ function MineCollectionsPinManagement({
                         pins={pins}
                         mode="list"
                         origin={pinsOrigin}
-                        target={target ? title : undefined}
+                        target={label}
                       />
                     }
                   />
