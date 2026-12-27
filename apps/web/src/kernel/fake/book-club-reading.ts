@@ -61,6 +61,7 @@ const titles = [
   ['Fog Signals', '雾笛'],
 ];
 export const clubMember = id(900);
+export const missingClubId = id(14);
 export type ClubScenario =
   | 'reading'
   | 'reverted'
@@ -85,6 +86,12 @@ export function prepareClubVisit(scenario: ClubScenario) {
 /** Advance on navigation, never on an arbitrary number of speculative or duplicate reads. */
 export function openClubSources() {
   if (visit) visit.changed = true;
+}
+
+/** Only a later change in the fixture's current readership can make the same bookmark readable. */
+export function admitClubReader() {
+  if (visit?.scenario !== 'missing-bookmark') throw new Error('Expected a hidden club bookmark.');
+  visit.scenario = 'member-bookmark';
 }
 
 const localize = (terms: Record<string, string>, locale: string) => {
@@ -397,6 +404,11 @@ const pageRead: FakeRoute['story'] = async ({ request }) => {
 
 export const routes: FakeRoute[] = [
   { method: 'POST', path: '/v1/pages:read', story: pageRead },
+  {
+    method: 'GET',
+    path: '/v1/realms/' + missingClubId,
+    story: () => (bookmarkVisit() ? missing : undefined),
+  },
   {
     method: 'POST',
     path: '/v1/viewerActions',

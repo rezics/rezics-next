@@ -1,5 +1,6 @@
 import { searchRequiresCurrentReader } from '../scoped-search-lifetime';
-import { SearchCoverage } from '../search-context/coverage';
+import type { Labels } from '../../subject/public-labels';
+import { SearchCoverage, searchSortLabel } from '../search-context/coverage';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { locales } from '../../paraglide/runtime.js';
@@ -77,7 +78,9 @@ export type SearchResultsRegionProps = {
   formAction?: string | undefined;
   subjectRestricted?: boolean;
   standalone?: boolean;
-  criteriaToolbar?: { filters: ReactNode; edit: ReactNode; feed: ReactNode } | undefined;
+  criteriaToolbar?:
+    | { filters: ReactNode; edit: ReactNode; feed: ReactNode; bookTagNames?: Labels | undefined }
+    | undefined;
   share?: ReactNode;
   save?: ReactNode;
   fixedSearch?: { href: string; restart(): void; toolbar(coverage: ReactNode, sort: string): ReactNode };
@@ -237,15 +240,11 @@ export function SearchResultsRegion({
   const sort = data?.sort ?? 'relevance';
   const analysis = standalone && !invalid && !recovery && !unavailableOrder && !pendingWindow;
   const analyzeInOptions = Boolean(criteriaToolbar && coverage);
-  const sortLabel = {
-    relevance: m.search_sort_relevance,
-    rating: m.search_sort_rating,
-    distance: m.search_sort_distance,
-  }[sort]({}, options);
+  const sortLabel = searchSortLabel(sort, options);
   return (
     <>
       {fixedSearch ? (
-        fixedSearch.toolbar(coverage && <SearchCoverage {...coverage} locale={locale} />, sortLabel)
+        fixedSearch.toolbar(coverage && <SearchCoverage savedSearch {...coverage} locale={locale} />, sortLabel)
       ) : (
         <div className="group/tools flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 border-b pb-2 [&:has(+[data-search-windows])]:border-0 [&:has(+[data-search-windows])]:pb-0">
           {criteriaToolbar?.filters}
@@ -303,6 +302,7 @@ export function SearchResultsRegion({
             {coverage && standalone && !criteriaToolbar && share}
             {coverage ? (
               <SearchCoverage
+                bookTagNames={criteriaToolbar?.bookTagNames}
                 actions={
                   <>
                     {criteriaToolbar?.edit}

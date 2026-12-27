@@ -16,8 +16,8 @@ Unavailable authority, data or moved homes fail closed.
 ## Search order and evidence
 
 [Search](../../search/realm-rating-native.md) composes `createRealmRatingNativeSource` with Rating's
-`createRealmRankOrderSource`. Rating supplies selected-question observations, canonical scored seeks
-(`readScoredCanonicalPartition`) and name/ID candidates with complete figure proofs
+`createRealmRankOrderSource`. Rating supplies selected-question observations, the complete scored opening
+(`readScoredCanonicalHeads`), single-home refills (`readScoredCanonicalPartition`) and name/ID candidates with complete figure proofs
 (`readCanonicalPartition`). Semantic's `subjectSource.canonicalNames` supplies current population
 observations and bounded name/ID seeks independently of background ID-key inventory. Missing or stale
 canonical coverage yields `index_not_ready`, even on an empty page. Search owns the finite cross-partition
@@ -28,9 +28,13 @@ the unscored phase uses that same name/ID order. The compatibility `page` retain
 
 The native observation binds the selected population, question measurement identity, revision, publication digest
 and explicit provenance (Global or the owning Realm), current Realm authority/revision, prior eligibility and
-publication generation, the population home's epoch/position and the canonical population observation. Every native partition inventory, scored read
-and figure proof reobserves this evidence before and after its read, including empty requests. A changed caption,
-lifecycle, prior, publication or source home restarts the read; denied Realm or question provenance fails closed.
+publication generation, the population home's epoch/position and the canonical population observation.
+Rating reobserves all this evidence before and after a complete opening, single-home refill, partition
+inventory or figure proof, including empty requests. Within the opening, each seek checks current Realm and
+question authority and prior state on both sides of its own bounded transaction. That transaction validates
+local ownership, position, generation and coverage. Rating releases the pages together only after comparing
+both full inventories again. A changed caption, lifecycle, prior, publication or source home restarts the read.
+Denied Realm or question provenance fails closed.
 Retired questions cannot supply new observations. Pending population work cannot prove eligibility, including an
 empty scored set or an inactive prior. Exact figure proofs preserve score zero and withhold below-threshold figures.
 Canonical observation homes include each occupied native Subject partition's committed generation and source-home
