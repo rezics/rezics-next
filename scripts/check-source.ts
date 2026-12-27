@@ -51,10 +51,10 @@ export function workspaceFiles(workspace: string): string[] {
   });
 }
 
-export function gitResult(root: string, args: string[], environment: NodeJS.ProcessEnv = {}) {
+export function gitResult(root: string, args: string[], environment: NodeJS.ProcessEnv = {}, lockFd?: number) {
   return Bun.spawnSync(['git', '-c', 'core.hooksPath=/dev/null', '-C', root, ...args], {
     cwd: root,
-    stdin: 'ignore',
+    stdin: lockFd ?? 'ignore',
     stdout: 'pipe',
     stderr: 'pipe',
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1', ...environment },
@@ -145,10 +145,13 @@ export async function inputFingerprint(
   root: string,
   files = workspaceFiles(root),
   excludedPaths: readonly string[] = [],
+  signal?: AbortSignal,
 ): Promise<string> {
   excludedPaths = outputTreeInputExclusions(excludedPaths);
   const hash = createHash('sha256');
-  for (const file of [...files].sort()) {
+  for (const [index, file] of [...files].sort().entries()) {
+    if (signal && index % 128 === 0) await Bun.sleep(0);
+    signal?.throwIfAborted();
     if (excludedPaths.some((path) => file === path || file.startsWith(`${path}/`))) continue;
     const absolute = resolve(root, file);
     const inside = relative(root, absolute);
@@ -188,9 +191,12 @@ export function isDeclaredOutput(file: string, returns: readonly string[]): bool
 export async function buildCandidateSourceManifest(
   snapshot: CandidateSnapshot,
   returns: readonly string[],
+  signal?: AbortSignal,
 ): Promise<CandidateSourceManifest> {
   const entries: CandidateSourceManifest['entries'] = [];
-  for (const path of [...snapshot.inputFiles].sort()) {
+  for (const [index, path] of [...snapshot.inputFiles].sort().entries()) {
+    if (signal && index % 128 === 0) await Bun.sleep(0);
+    signal?.throwIfAborted();
     if (excludedTransferPath(path) || isDeclaredOutput(path, returns)) continue;
     const absolute = resolve(snapshot.workspace, path);
     const inside = relative(snapshot.workspace, absolute);

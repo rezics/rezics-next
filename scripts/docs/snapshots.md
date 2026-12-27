@@ -54,6 +54,7 @@ details after any removal. [Implementation and bounds](../check-run.ts).
 
 | State of the original run | Next evidence |
 | --- | --- |
+| Retired caller with undelivered files, cleaned run without a result or interrupted unregistered copy | [Retire a local copy](#retire-a-local-copy-and-keep-its-evidence) |
 | Failed final, explicitly giving up output recovery | [Discard a failed snapshot](#discard-a-failed-snapshot) |
 | The original caller checkout is gone | [Review a retired caller](#review-a-retired-caller) |
 | Verified cancellation with a replayed source | [Match the published replay](#match-the-published-replay) |
@@ -64,6 +65,50 @@ details after any removal. [Implementation and bounds](../check-run.ts).
 These exceptions require the exact original evidence. Keep a held snapshot
 when the evidence is unavailable. None permits starting a second command,
 overwriting a final or deleting a different checkout.
+
+## Retire a local copy and keep its evidence
+
+Use this after the owner has stopped and given up automatic delivery. First recover a live caller or
+[an interrupted preparation](handoff.md#reconcile-a-lost-producer). Keep active checks and unresolved
+remote resources with their owners. A local retirement never cancels a process or reports a pass.
+
+```sh
+bun scripts/check-run-settlement.ts retire-local-copy <uuid> --repository <absolute-driver-root> [--state-dir <absolute-dir>]
+```
+
+Supply the original private state directory. The UUID identifies exactly
+`<driver-root>/.temp/check-run-<uuid>/workspace`. Review the path, source revision, reason, files,
+sizes and digest. The command accepts the following cases.
+
+- **Undelivered files.** The caller has retired. The original final proves command completion,
+  verified inputs and a failed publication of temporary outputs. Verify remote cleanup and transport
+  termination in the final or a separate cleanup receipt. Each declared output must be present in
+  the original inventory and match the local file. All staged replicas must agree.
+- **Unknown command result.** The caller has retired. The exact remote cleanup and reconciliation
+  transport are verified, the original transport identity is unknown, and there are no results,
+  declared returns or working changes. Check the original launcher exit independently.
+- **Interrupted local copy.** For an older preparation with no registration, journal or completed
+  caller receipt, check the original interruption. Only a clean published checkout with no extra
+  files qualifies. The last two cases also require the maximum run lifetime to have elapsed.
+  Time alone cannot establish that an owner stopped.
+
+Complete the source review before applying. The detached revision must be in `origin/dev` history.
+The index must match that revision. A registered working input must match the frozen fingerprint.
+Account for each change and integrate any outstanding product work first. Unknown files, changed
+copies, an active preparation or a publication journal hold the checkout.
+
+Repeat the same command with `--apply <digest> --owner-ended` to attest that no local writer or
+delivery consumer remains. Under both locks the driver rechecks the evidence and saves a
+private `<uuid>.local/manifest-<digest>.json` in the state directory. Each manifest entry names
+a sibling file by SHA-256. Equal files share one copy. The limit is 256 files and 256 MiB total.
+Keep the original return status when using these files as observations.
+
+The driver verifies the saved bytes before removing the checkout. If interrupted, retry the
+same approved command. It can finish removing verified replicas after Git has already closed
+the checkout. It erases the separate prepared execution payload using its original digest and
+retains the invocation, descriptor reference, native and final records. Registered checks record
+`localRetirementSha256` and removed snapshot custody. Their unknown outcome stays unknown.
+An interrupted copy without a registration gets no invented invocation.
 
 ## Discard a failed snapshot
 

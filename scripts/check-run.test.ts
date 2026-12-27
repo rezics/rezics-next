@@ -14,6 +14,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { webTestSelectionContextEnvironment, writeWebTestSelectionContext } from '../apps/web/scripts/selection.ts';
+import { checkRunPreparationJournalFile } from './check-run-preparation.ts';
 import {
   currentCheckSourceManifest,
   readEnvironmentFile,
@@ -21,6 +22,7 @@ import {
   preparationCommands,
   prepareCheckRunInvocation,
   prepareCandidateSnapshot,
+  reconcileCheckRunPreparationIntent,
   reconcileRegisteredCheckRun,
   runCheck,
   runPreparedCheckRunInvocation,
@@ -30,6 +32,11 @@ import {
 import {
   allocateCheckRunPhysical,
   cancelCheckRunInvocation,
+  checkRunPreparationIntentFile,
+  readCheckRunPreparationIntent,
+  CHECK_RUN_SETTLEMENT_MAX_BYTES,
+  checkRunNativeReceiptDigest,
+  decodeCheckRunMessage,
   getCheckRunStatus,
   markCheckRunQueued,
   readCheckRunPreparedDescriptor,
@@ -1101,19 +1108,21 @@ test('Early native zero cannot settle before returns source verification and cle
   }
 });
 
-test('a final-only receiver restores row evidence from a long native check', async () => {
+test.each(['final-only', 'native-first'])('a %s receiver restores long-run evidence', async (receiver) => {
   const fixture = candidate();
   const path = 'reports/row.json';
-  const row = '{"result":"failing"}';
+  const native = receipt('a', receiver === 'native-first' ? 0 : 1);
+  const row = JSON.stringify({ result: native.exitCode });
+  const messages: string[] = [];
   const finals: string[] = [];
   let retained: CandidateSnapshot | undefined;
   try {
     const result = await runCheck(argsFor(fixture, ['bun', 'test', 'journey'], [path]), {
+      ...(receiver === 'native-first' ? { receiptWriter: (line: string) => messages.push(line) } : {}),
       settlementWriter: (line) => finals.push(line),
       stateDirectory: fixture.parent,
       onRetainSnapshot: (snapshot) => (retained = snapshot),
       transport: async (options) => {
-        const native = receipt('a', 1);
         native.resources = {
           schema: 1,
           host: native.host,
@@ -1161,13 +1170,65 @@ test('a final-only receiver restores row evidence from a long native check', asy
         return native.exitCode;
       },
     });
-    expect(result).toBe(1);
-    expect(JSON.parse(finals[0]!)).toMatchObject({
-      native: { exitCode: 1 },
+    expect(result).toBe(native.exitCode);
+    const final = JSON.parse(finals[0]!);
+    expect(final).toMatchObject({
+      native: { exitCode: native.exitCode, receiptSha256: checkRunNativeReceiptDigest(native) },
       returns: { status: 'restored' },
       cleanup: { disposition: 'settled', localWorktree: 'removed' },
     });
+    if (receiver === 'native-first') {
+      expect(Buffer.byteLength(JSON.stringify(native.resources))).toBeGreaterThan(CHECK_RUN_SETTLEMENT_MAX_BYTES);
+      expect(messages).toHaveLength(1);
+      expect(Buffer.byteLength(messages[0]!)).toBeLessThanOrEqual(CHECK_RUN_SETTLEMENT_MAX_BYTES);
+      const event = decodeCheckRunMessage(messages[0]!, { ...final, nativeTerminalSeen: false });
+      expect(event).toMatchObject({ type: 'native-terminal', receipt: { ...native, resources: null } });
+    }
     expect(readFileSync(join(fixture.root, path), 'utf8')).toBe(row);
+  } finally {
+    if (retained) removeRetainedSnapshot(fixture, retained);
+  }
+});
+
+test('a lease failure after a complete return withholds publication without reporting changed files', async () => {
+  const path = 'reports/row.json';
+  const fixture = candidate({ output: path });
+  const finals: string[] = [];
+  const bytes = Buffer.from('{"result":0}');
+  const entry = { path, size: bytes.length, sha256: outputTreeDigest(bytes), kind: 'file' as const };
+  let retained: CandidateSnapshot | undefined;
+  try {
+    const result = await runCheck(argsFor(fixture, ['bun', 'test'], [path]), {
+      settlementWriter: (line) => finals.push(line),
+      stateDirectory: fixture.parent,
+      onRetainSnapshot: (snapshot) => (retained = snapshot),
+      transport: async (options) => {
+        const native = receipt('a', 0);
+        await options.allocated?.({ host: native.host, run: native.run });
+        await options.completed?.(native);
+        mkdirSync(dirname(join(options.workspace, path)), { recursive: true });
+        writeFileSync(join(options.workspace, path), bytes);
+        const settlement = remoteSettlement(options, native, {
+          returns: { schema: 1, status: 'complete', entries: [entry], failures: [] },
+        });
+        settlement.cleanup.status = 'unknown';
+        settlement.cleanup.failures.push('lease release unverified');
+        await options.settled?.(settlement);
+        throw new Error('lease cleanup disconnected');
+      },
+    });
+    expect(result).toBe(75);
+    expect(JSON.parse(finals[0]!)).toMatchObject({
+      native: { exitCode: 0 },
+      cleanup: { disposition: 'unknown', source: 'verified', localWorktree: 'retained' },
+      returns: {
+        status: 'failed',
+        entries: [{ path, size: entry.size, sha256: entry.sha256 }],
+        failures: ['local return publication did not complete'],
+      },
+      failures: { primary: ['lease cleanup disconnected', expect.stringContaining('publication withheld')] },
+    });
+    expect(readFileSync(join(fixture.root, path), 'utf8')).toBe('stale output must not reach the host\n');
   } finally {
     if (retained) removeRetainedSnapshot(fixture, retained);
   }
@@ -1378,6 +1439,42 @@ test('native FD 3 write failure remains unknown on terminal replay without anoth
   }
 });
 
+test('live preparation refuses descriptor cleanup and cancellation releases both recovery files', async () => {
+  const fixture = candidate();
+  const state = { stateDirectory: fixture.parent };
+  const descriptor = join(fixture.parent, 'preparing.json');
+  const controller = new AbortController();
+  const pending = prepareCheckRunInvocation(
+    argsFor(fixture, ['bun', 'test']),
+    descriptor,
+    state,
+    {},
+    controller.signal,
+  );
+  const sidecar = checkRunPreparationIntentFile(descriptor);
+  const intent = readCheckRunPreparationIntent(sidecar);
+  const journal = checkRunPreparationJournalFile(intent.invocationId);
+  temporary.push(intent.snapshot.scratch, journal);
+  try {
+    expect(existsSync(journal)).toBe(true);
+    await expect(reconcileCheckRunPreparationIntent(descriptor, undefined, state)).rejects.toThrow(
+      'preparation is busy',
+    );
+    expect(existsSync(sidecar)).toBe(true);
+  } finally {
+    controller.abort(new Error('stop before registration'));
+    await expect(pending).rejects.toThrow('stop before registration');
+  }
+  for (const file of [
+    sidecar,
+    journal,
+    descriptor,
+    intent.snapshot.scratch,
+    join(fixture.parent, `${intent.invocationId}.json`),
+  ])
+    expect(existsSync(file)).toBe(false);
+});
+
 test('separate prepare and run-prepared CLI processes consume one authenticated snapshot and settle in order', async () => {
   const fixture = candidate();
   mkdirSync(join(fixture.parent, 'state'), { mode: 0o700 });
@@ -1411,6 +1508,7 @@ test('separate prepare and run-prepared CLI processes consume one authenticated 
   expect(prepare.stderr).not.toContain('prepared-secret');
   const descriptor = JSON.parse(prepare.stdout.trim()) as ReturnType<typeof readCheckRunPreparedDescriptor>;
   expect(readCheckRunPreparedDescriptor(descriptorFile)).toEqual(descriptor);
+  expect(existsSync(checkRunPreparationJournalFile(descriptor.invocationId))).toBe(false);
   expect(prepare.stdout).not.toContain('prepared-secret');
   expect(descriptor.binding).toHaveProperty('preparationCommandsSha256');
   expect(Object.keys(descriptor.binding)).toHaveLength(11);
@@ -1849,6 +1947,10 @@ test.each([
         expect(result).not.toBe(0);
         if (mode === 'failed') expect(result).toBe(23);
         expect(final.returns.status).not.toBe('restored');
+        if (mode === 'incomplete') {
+          expect(final.returns.missing).toEqual([schema]);
+          expect(final.failures.primary).toContain('check-run: remote return catalogue is missing');
+        }
         expect(readFileSync(join(fixture.root, PROFILE.root, 'obsolete.d.ts'), 'utf8')).toBe(
           'stale output must not reach the host\n',
         );

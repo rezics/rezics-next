@@ -130,6 +130,7 @@ prepareCheckRunInvocation(
   descriptorFile: string,
   dependencies?: CheckRunDependencies,
   processEnvironment?: NodeJS.ProcessEnv,
+  signal?: AbortSignal,
 ): Promise<CheckRunPreparedDescriptor>
 
 runPreparedCheckRunInvocation(
@@ -151,8 +152,11 @@ and lifetime outcome precede final settlement.
 FD 3 carries one bounded newline-delimited version 1 JSON message per event.
 
 1. Optional `native-terminal` carries `invocationId`, `nonce`, binding, physical
-   identity and the original `receipt`. This intermediate event cannot settle
-   the invocation.
+   identity and the native `receipt`. The producer validates the full receipt.
+   If its event would exceed 64 KiB including the newline, it sends
+   `receipt.resources: null`. The [resource samples](measurements.md#check-sampling-coverage)
+   remain in the host receipt. The native digest covers the original identity, exit
+   and lifetime result. This intermediate event cannot settle the invocation.
 2. The closed final message has the shape
    `{schema:1,type:"final-settlement",invocationId,nonce,binding,physical,native,preparedInputs,returns,cleanup,failures}`.
 
@@ -242,12 +246,19 @@ only the persisted host, run and local transport child. It never allocates
 a replacement. A final alone cannot install or claim `RemoteGateCustody`
 or `NativeReceiptBridge`.
 
-- **No record yet.** For process loss during preparation, use
+- **Interrupted preparation.** From the original trusted checkout, run
   `bun scripts/check-run-settlement.ts reconcile --descriptor <absolute-private-json> [--hosts <absolute-hosts-json>] [--state-dir <absolute-dir>]`.
-  The private version 1 `.intent.json` sidecar names the invocation, descriptor,
-  candidate and preallocated snapshot paths without environment values or
-  command secrets. Remove only that exact owner-private snapshot. If exposed,
-  the descriptor routes to the registered invocation.
+  The private `.intent.json` sidecar identifies the allocation before registration.
+  An exposed descriptor routes to its original invocation.
+- **Lost descriptor directory or retired caller.** Use
+  `bun scripts/check-run-settlement.ts reconcile --preparing <invocation-id> [--state-dir <absolute-dir>]`
+  in the original trusted checkout with the original state directory.
+  Find the UUID in `.temp/check-run-preparations/<uuid>.json`. Before copying,
+  the driver records the exact allocation, Git repository, revision and state
+  directory there. This owner-private journal contains no environment or command
+  values. Recovery refuses a busy writer or mismatched state. Once registration
+  exists, use `reconcile <invocation-id>`. An unregistered removal creates no
+  execution result. Use [local retirement](snapshots.md#retire-a-local-copy-and-keep-its-evidence) for older unjournaled copies.
 - **No physical run.** Without `--hosts`, reconciliation durably cancels the
   prepared or queued start, removes only its recorded snapshot and records
   the disposition.
@@ -261,7 +272,7 @@ or `NativeReceiptBridge`.
   and `final`. Confirm supervisor, group, container and directory termination,
   reaping of the reconciliation transport and absence of the original local
   transport independently. A missing original PID stays unknown. Retain
-  the infrastructure failure and frozen inputs.
+  the infrastructure failure and frozen inputs through [snapshot review](snapshots.md#retire-a-local-copy-and-keep-its-evidence).
 - **Only cleanup is needed.** Use
   `reconcile <invocation-id> --cleanup-only --hosts <absolute-original-hosts-json>`
   or `reconcileRegisteredCheckRun` with `{ cleanupOnly: true }`.
