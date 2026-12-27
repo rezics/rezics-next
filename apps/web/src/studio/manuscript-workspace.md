@@ -130,10 +130,14 @@ saved opening and placed versions, including older pins. Unplaced drafts stay ou
 
 Suppose two chapters are called *The night watch*. Use **Shortest first** to find a likely
 stub, then open each title to read the text and compare versions. Uncheck the unfinished
-occurrence. Search and sorting leave the output in outline order. **Preview .txt** shows the
+occurrence. Search and sorting leave the output order unchanged. **Preview .txt** shows the
 actual text and the source notes at the end. If you left out chapter 13, check that 14 follows 12.
 **Change selection** returns to your choices. **Download .txt** requests a private file
 on this device. Closing clears the selection. Neither the outline nor a release changes.
+
+For another pass, use [Selection & order](manuscript-contract.md#reuse-a-selection) to save a private
+selection file before closing. After inserting a chapter, reopen the file against a fresh review.
+Check the old and new numbers before accepting. Moving chapters for the copy omits part headings.
 
 For an [offline ebook](manuscript-contract.md#read-an-epub-proof), choose **EPUB proof**.
 Give the copy a title. Open the numbered entries to check their order and wording, including
