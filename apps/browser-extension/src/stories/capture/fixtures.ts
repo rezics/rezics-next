@@ -88,6 +88,18 @@ export const annotated: SavedClip = {
 export const saved: SavedClip[] = [
   annotated,
   {
+    ...annotated,
+    id: 'ferry-times',
+    url: 'https://survey.example/tides?reader=harbor-club#/field-trip',
+    site: 'Coast survey',
+    author: 'Mina Park',
+    captured: '2026-05-11T08:15:00Z',
+    note: 'Compare our return ferry with the afternoon tide.',
+    tags: 'Ferry times',
+    subjectId: '',
+    subjectHint: undefined,
+  },
+  {
     ...clip(reading(steam), steam.url, '2026-05-10T11:00:00Z'),
     id: 'tides-pc',
     title: 'Tides on Steam',

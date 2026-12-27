@@ -10,6 +10,44 @@ export type ResearchNote = {
   updated: number;
 };
 
+export const noteTitleLimit = 160;
+const graphemes = new Intl.Segmenter();
+type NoteText = Pick<ResearchNote, 'name' | 'body'>;
+
+export function hasNoteContent({ name, body }: NoteText) {
+  return /\S/.test(name) || /\S/.test(body);
+}
+
+// Keep the excerpt out of the title field. Use the next text as context when openings repeat.
+export function noteDisplay(note: NoteText, limit = 100) {
+  const text = note.body.trimStart();
+  if (note.name) return { title: note.name, detail: text.slice(0, limit) || 'No text yet' };
+  const firstLine = text
+    .slice(0, noteTitleLimit + 1)
+    .split(/[\r\n\u2028\u2029]/, 1)[0]
+    .trimEnd();
+  let title = '';
+  let count = 0;
+  for (const { segment } of graphemes.segment(firstLine)) {
+    if (count === 32 || title.length + segment.length > noteTitleLimit) break;
+    title += segment;
+    count++;
+  }
+  const more = text.slice(title.length).trimStart().slice(0, limit);
+  const clipped = title.length < firstLine.length;
+  return {
+    title: title ? title.trimEnd() + (clipped ? '…' : '') : 'Untitled',
+    detail: more ? 'Untitled · ' + more : 'Untitled',
+  };
+}
+
+export function noteMatch(note: NoteText, needle: string) {
+  const index = note.body.toLowerCase().indexOf(needle);
+  if (index < 0) return;
+  const excerpt = (index > 20 ? '…' : '') + note.body.slice(Math.max(index - 20, 0), index + 160);
+  return note.name ? excerpt : 'Untitled · ' + excerpt;
+}
+
 export function openNote(spaceId: string, id: string) {
   return createWorkspaceTab(spaceId, { url: chrome.runtime.getURL('index.html#note=' + id) });
 }
@@ -34,7 +72,9 @@ export async function saveNote(
   review?: { sources: Site[]; signal: AbortSignal },
 ) {
   const name = draft.name.trim();
-  if (!name) throw new Error('Enter a note title.');
+  if (review && !name) throw new Error('Enter a note title.');
+  if (!hasNoteContent(draft)) throw new Error('Write a note or enter a title.');
+  if (name.length > noteTitleLimit) throw new Error('Use a title of up to ' + noteTitleLimit + ' characters.');
   const id = original?.id ?? crypto.randomUUID();
   await edit((data) => {
     const space = workspace(data, spaceId);

@@ -11,6 +11,7 @@ test('conflict and canceled Save As retain dirty bytes and original visit until 
 
   const files: LocalFilePort = {
     open: async () => ({ handle: openHandle, name: openHandle + '.md', source: disk.get(openHandle)! }),
+    release: async () => undefined,
     save: async (handle) => ({
       status: 'conflict',
       externalSource: disk.get(handle)!,
@@ -59,6 +60,7 @@ test('an open chooser fences edits and only a successful open replaces the curre
   let next = Promise.resolve<OpenedManuscript | null>({ name: 'one.md', handle: 'one', source: 'Initial' });
   const session = new LocalSession({
     open: () => next,
+    release: async () => undefined,
     save: async () => {
       throw new Error('unexpected save');
     },
@@ -76,6 +78,7 @@ test('an open chooser fences edits and only a successful open replaces the curre
   next = chooser.promise;
   const pending = session.open(true);
   expect(session.pending).toBe('open');
+  await session.newManuscript(true);
   session.edit('An edit while the picker is open');
   chooser.resolve(null);
   await pending;
@@ -96,6 +99,7 @@ test('a save result acknowledges only the bytes submitted to the host', async ()
   const file = { handle: 'one', name: 'one.md' };
   const session = new LocalSession({
     open: async () => ({ ...file, source: 'Original' }),
+    release: async () => undefined,
     save: (_, source) => {
       expect(source).toBe('Submitted');
       return written.promise;
@@ -105,6 +109,8 @@ test('a save result acknowledges only the bytes submitted to the host', async ()
   await session.open();
   session.edit('Submitted');
   const pending = session.save();
+  await session.newManuscript(true);
+  expect(session.pending).toBe('save');
   session.edit('Typed after Save');
   written.resolve({ status: 'saved', file });
   await pending;
@@ -112,4 +118,57 @@ test('a save result acknowledges only the bytes submitted to the host', async ()
   expect(session.dirty).toBe(true);
   session.edit('Submitted');
   expect(session.dirty).toBe(false);
+});
+
+test('New releases the selected file only after discard and starts a separate untitled visit', async () => {
+  const file = { handle: 'original', name: '第一章.md' };
+  const released: string[] = [];
+  const release = Promise.withResolvers<void>();
+  const copies: [string, string][] = [];
+  const session = new LocalSession({
+    open: async () => ({ ...file, source: 'Original' }),
+    release: async (handle) => {
+      released.push(handle);
+      if (released.length === 1) throw new Error('release failed');
+      await release.promise;
+    },
+    save: async () => ({ status: 'conflict', externalSource: 'Rival', recoveryName: 'recovery/previous.markdown' }),
+    saveAs: async (name, source) => {
+      copies.push([name, source]);
+      return { handle: 'new', name: '第二章.md' };
+    },
+  });
+  await session.open();
+  const visit = session.visit;
+  session.edit('Mine');
+  session.show('preview');
+  await session.save();
+  await session.newManuscript();
+  expect(released).toEqual([]);
+  await session.newManuscript(true);
+  expect(session.failure?.operation).toBe('new');
+  expect(session.conflict?.recoveryName).toBe('recovery/previous.markdown');
+  expect(session.name).toBe(file.name);
+  expect(session.source).toBe('Mine');
+  expect(session.mode).toBe('preview');
+  expect(session.visit).toBe(visit);
+
+  const pending = session.newManuscript(true);
+  const repeated = session.newManuscript(true);
+  session.edit('Late edit');
+  expect(session.source).toBe('Mine');
+  release.resolve();
+  await Promise.all([pending, repeated]);
+  expect(released).toEqual([file.handle, file.handle]);
+  expect(session.visit).toBe(visit + 1);
+  expect(session.source).toBe('');
+  expect(session.mode).toBe('source');
+  expect(session.dirty).toBe(false);
+  expect(session.hasFile).toBe(false);
+  expect(session.conflict).toBeNull();
+  expect(session.failure).toBeNull();
+  session.edit('Second');
+  await session.save();
+  expect(copies).toEqual([['Untitled.md', 'Second']]);
+  expect(session.name).toBe('第二章.md');
 });

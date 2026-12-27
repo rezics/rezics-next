@@ -6,11 +6,11 @@ import { markdownBuffer, markdownSource } from './markdown-buffer.ts';
 
 export function SourceEditor({
   initialSource,
-  reading,
+  replacing,
   onChange,
 }: {
   initialSource: string;
-  reading: boolean;
+  replacing: boolean;
   onChange: (source: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -39,6 +39,7 @@ export function SourceEditor({
       }),
     });
     view.current = editor;
+    editor.focus();
     return () => {
       editor.destroy();
       view.current = null;
@@ -47,9 +48,9 @@ export function SourceEditor({
 
   useLayoutEffect(() => {
     view.current?.dispatch({
-      effects: readOnly.current.reconfigure([EditorState.readOnly.of(reading), EditorView.editable.of(!reading)]),
+      effects: readOnly.current.reconfigure([EditorState.readOnly.of(replacing), EditorView.editable.of(!replacing)]),
     });
-  }, [reading]);
+  }, [replacing]);
 
   return <div ref={container} className="source-editor" />;
 }
