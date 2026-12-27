@@ -9,6 +9,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { flushSync } from 'react-dom';
 import { m } from '../paraglide/messages.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
+import { ArchiveComparison } from './archive-comparison';
+import { ArchivePicks, type PickControl } from './archive-picks';
+import type { ArchivePick } from './archive-answer';
 import { ArchiveList } from './archive-list';
 import type { ArchivePage, ArchiveRequest, ArchiveResult } from './archive.worker';
 import { field, help, row } from './common';
@@ -33,8 +36,14 @@ export function ImportForm({ start, visitor }: ImportProps) {
   const [busy, wait] = useState(false);
   const [page, show] = useState<ArchivePage>();
   const [chosen, choose] = useState<Item>();
+  const [picks, setPicks] = useState<ArchivePick[]>([]);
+  const [comparison, compare] = useState<Extract<ArchiveResult, { kind: 'comparison' }>>();
   const anchor = useRef<HTMLDivElement>(null);
   const returning = useRef<number | 'paste' | 'file' | 'top' | null>(null);
+  function forgetPicks() {
+    setPicks([]);
+    compare(undefined);
+  }
   const reset = useCallback(() => {
     reader.stop();
     returning.current = 'file';
@@ -42,6 +51,7 @@ export function ImportForm({ start, visitor }: ImportProps) {
     attribute(false);
     retain([]);
     show(undefined);
+    forgetPicks();
     choose(undefined);
     report(undefined);
     warn([]);
@@ -110,10 +120,11 @@ export function ImportForm({ start, visitor }: ImportProps) {
     const element = anchor.current.querySelector<HTMLElement>(selector) ?? anchor.current;
     element.focus({ preventScroll: true });
     element.scrollIntoView({ block: typeof target === 'number' ? 'center' : 'start' });
-  }, [page, chosen, busy, problem, text]);
+  }, [page, chosen, busy, problem, text, comparison, picks]);
 
   function back() {
-    if (page) returning.current = chosen!.position;
+    if (comparison) returning.current = 'top';
+    else if (page) returning.current = chosen!.position;
     else {
       reader.stop();
       returning.current = text ? 'paste' : 'file';
@@ -122,16 +133,42 @@ export function ImportForm({ start, visitor }: ImportProps) {
     }
     choose(undefined);
   }
-  function run(request: ArchiveRequest) {
+  function returnTo(pick: ArchivePick) {
+    run({ kind: 'page', query: pick.query, phrase: pick.phrase, page: pick.page }, pick.position);
+  }
+  const control: PickControl = {
+    picks,
+    choose({ index, turn }) {
+      if (busy || !page) return;
+      if (chosen) back();
+      if (picks.some((pick) => pick.index === index)) {
+        setPicks(picks.filter((pick) => pick.index !== index));
+        return;
+      }
+      const { query, phrase, page: number } = page;
+      const position =
+        chosen?.position ?? page.rows.find((entry) => entry.index === index && entry.turn === turn)!.position;
+      const next = { query, phrase, page: number, position, index, turn };
+      setPicks([...picks, next]);
+      if (picks[0]) run({ kind: 'compare', first: picks[0], second: next });
+      else returning.current = 'top';
+    },
+  };
+  function run(request: ArchiveRequest, focus?: number) {
     if (busy) return;
     wait(true);
     report(undefined);
     reader.read(request, (result) => {
       wait(false);
-      returning.current = 'top';
+      returning.current = focus ?? 'top';
+      if (result.kind === 'comparison') {
+        compare(result);
+        return;
+      }
       if (result.kind !== 'list' && result.kind !== 'item') {
         reader.stop();
         show(undefined);
+        forgetPicks();
         report('failed');
         return;
       }
@@ -142,7 +179,10 @@ export function ImportForm({ start, visitor }: ImportProps) {
       } else if (request.kind === 'read' && !result.page.total) {
         reader.stop();
         report('invalid');
-      } else show(result.page);
+      } else {
+        compare(undefined);
+        show(result.page);
+      }
     });
   }
   function invalidSource() {
@@ -165,6 +205,7 @@ export function ImportForm({ start, visitor }: ImportProps) {
     reader.stop();
     wait(false);
     show(undefined);
+    forgetPicks();
     returning.current = 'top';
     report('stopped');
   }
@@ -178,7 +219,9 @@ export function ImportForm({ start, visitor }: ImportProps) {
       {chosen ? (
         <ImportReview
           item={chosen.item}
-          entry={page?.rows.find((entry) => entry.position === chosen.position)}
+          review={chosen.turns ? { index: chosen.position, turns: chosen.turns } : undefined}
+          control={page && !comparison ? control : undefined}
+          entry={comparison ? undefined : page?.rows.find((entry) => entry.position === chosen.position)}
           matched={!!page?.phrase}
           warnings={warnings}
           back={back}
@@ -194,8 +237,32 @@ export function ImportForm({ start, visitor }: ImportProps) {
               : { clear: () => requestDiscard(reset), resume: visitor.resume }
           }
         />
+      ) : comparison ? (
+        <ArchiveComparison
+          answers={comparison.answers}
+          picks={picks}
+          warnings={warnings}
+          disabled={busy}
+          back={() => {
+            if (busy) return cancel();
+            returning.current = 'top';
+            compare(undefined);
+          }}
+          returnTo={returnTo}
+          review={(index, turns) => run({ kind: 'review', index, turns })}
+        />
       ) : page ? (
         <ArchiveList
+          control={control}
+          choices={
+            <ArchivePicks
+              control={control}
+              disabled={busy}
+              returnTo={returnTo}
+              compare={() => run({ kind: 'compare', first: picks[0]!, second: picks[1]! })}
+            />
+          }
+          key={JSON.stringify([page.query, page.phrase])}
           page={page}
           warnings={warnings}
           disabled={busy}

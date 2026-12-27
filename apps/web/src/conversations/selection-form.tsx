@@ -30,7 +30,7 @@ type Props = {
   titleLabel: string;
   previewTitle?: string | undefined;
   cancelLabel: string;
-  imported?: { currentId: string | undefined; match: number | undefined };
+  imported?: { currentId: string | undefined; match: number | undefined; compare?: (index: number) => ReactNode };
   error: string;
   disabled: boolean;
   prepare?: (() => void) | undefined;
@@ -317,6 +317,7 @@ export function SelectionForm({
               value={selected.has(message.id)}
               change={(checked) => toggled(message.id, checked)}
             />
+            {imported?.compare?.(index)}
             {peers.has(message.participantId) && (
               <ResourceIdentifier
                 value={message.participantId}
