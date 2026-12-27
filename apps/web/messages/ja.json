@@ -15389,7 +15389,7 @@
   "research_list_title": "公開資料の引用リスト",
   "research_list_view": "Markdown を表示",
   "research_lookup_empty": "この ID の公開文書が見つかりません。ID を確認するか、主題で検索してください。",
-  "research_lookup_external": "REZICS では DOI や arXiv ID から公開文書を特定できません。外部サイトでタイトルと版を確認し、下の主題検索をお試しください。",
+  "research_lookup_external": "外部サイトで論文のタイトルと版を確認してください。ここで比較するには、REZICS の公開ノートのリンクまたは文書 ID を貼り付けてください。",
   "research_lookup_input": "REZICS のリンクか文書 ID、DOI、arXiv ID",
   "research_lookup_invalid": "文書 ID と版 ID を確認するか、REZICS の公開リンクを 1 件貼り付けてください。DOI や arXiv は識別子のみでお試しください。",
   "research_lookup_review": "出典を確認",

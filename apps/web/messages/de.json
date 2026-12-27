@@ -15389,7 +15389,7 @@
   "research_list_title": "Öffentliche Quellenangaben",
   "research_list_view": "Markdown anzeigen",
   "research_lookup_empty": "Kein öffentliches Dokument zu dieser ID gefunden. Prüfe die ID oder suche nach Thema.",
-  "research_lookup_external": "REZICS kann einer DOI oder arXiv-ID keine Veröffentlichung zuordnen. Prüfe Titel und Version im externen Eintrag und suche unten nach Thema.",
+  "research_lookup_external": "Prüfe Titel und Version im externen Eintrag. Zum Vergleich hier brauchst du den Link zur öffentlichen REZICS-Notiz oder die Dokument-ID.",
   "research_lookup_input": "REZICS-Link oder Dokument-ID, DOI oder arXiv-ID",
   "research_lookup_invalid": "Prüfe die Dokument- und Versions-ID oder füge einen öffentlichen REZICS-Link ein. Versuche es bei DOI oder arXiv nur mit der Kennung.",
   "research_lookup_review": "Quelle prüfen",

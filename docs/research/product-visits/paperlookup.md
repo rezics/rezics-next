@@ -46,7 +46,8 @@ Choose **Inspect source** with a DOI or versioned arXiv ID. Check the displayed
 external address before opening a separate tab. The [clipper](../../../packages/web-clipper/src/sources.ts)
 recognizes such clues too. Neither that recognition nor the
 [Subject index](../../../services/kernel/src/search/docs/documents.md#current-public-knowledge-by-subject)
-connects them to a Knowledge revision. Search for the relevant Subject explicitly.
+connects them to a Knowledge revision. With Search access, look up the relevant Subject.
+Otherwise start from the public note address or document ID.
 
 1. The newest paper under Wetland restoration has the expected title. Its six
    coastal sites concern flood duration. Close inspection. Keep the draft and

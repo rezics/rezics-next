@@ -107,7 +107,7 @@ private document title is inserted into the writing. A change of reader retires 
 
 Open [Research](../routes/knowledge/research.tsx) at `/knowledge/research` or choose **Compare sources**
 in a published note. Paste a REZICS public link or a document ID and optional revision ID.
-**Inspect source** also opens from each published contribution found by Subject. Close to return
+With Search access, **Inspect source** also opens from each published contribution found by Subject. Close to return
 to the same field or list. Inspecting a document uses no comparison slot.
 **Add source** checks the chosen exact citation again. **Add a cited source** still
 works directly from an admitted reading.
@@ -126,7 +126,8 @@ review the external address before opening it in a separate tab. The
 arXiv identifier, including a version suffix, with optional provider prefix or supported URL.
 It rejects query strings and fragments. Only the identifier enters the fixed HTTPS address.
 The link sends no referrer. REZICS makes no provider request and proposes no match.
-Search by Subject separately. This input stays out of the comparison, note and share link.
+Research and public reading lists offer the Subject picker only with Search access. A public note link
+works independently. The external identifier stays out of the comparison, note and share link.
 
 Two sources with the same title can have different revisions or passages.
 Choose a passage to compare its text in context, or follow the title to open the exact reader in a new tab.

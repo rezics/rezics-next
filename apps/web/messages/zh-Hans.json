@@ -15389,7 +15389,7 @@
   "research_list_title": "公开引文列表",
   "research_list_view": "查看 Markdown",
   "research_lookup_empty": "未找到此 ID 对应的公开文档。请检查 ID 或按主题查找。",
-  "research_lookup_external": "REZICS 无法根据 DOI 或 arXiv ID 确定对应的出版物。请打开外部记录核对标题和版本，再在下方按主题查找。",
+  "research_lookup_external": "请打开外部记录核对标题和版本。要在这里比较这篇论文，请粘贴公开的 REZICS 笔记链接或文档 ID。",
   "research_lookup_input": "REZICS 链接或文档 ID、DOI 或 arXiv ID",
   "research_lookup_invalid": "请检查文档和修订版本的 ID，或粘贴一个 REZICS 公开链接。对于 DOI 或 arXiv，请尝试仅输入标识符。",
   "research_lookup_review": "核对来源",

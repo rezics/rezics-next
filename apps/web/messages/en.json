@@ -15389,7 +15389,7 @@
   "research_list_title": "Public citation list",
   "research_list_view": "View Markdown",
   "research_lookup_empty": "No public document found for this ID. Check the ID or look by subject.",
-  "research_lookup_external": "REZICS can’t match a DOI or arXiv ID to a publication. Open the external record to check its title and version, then look by subject below.",
+  "research_lookup_external": "Check the title and version in the external record. To compare this paper here, paste its public REZICS note link or document ID.",
   "research_lookup_input": "REZICS link or document ID, DOI or arXiv ID",
   "research_lookup_invalid": "Check the document and revision IDs or paste one public REZICS link. For DOI or arXiv, try the ID alone.",
   "research_lookup_review": "Inspect source",
