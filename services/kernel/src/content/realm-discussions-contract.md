@@ -16,8 +16,8 @@ covers published Realm discussions without a choice, including first publication
 1. Check [readiness](classification-ready.sql) with the discussion policy's route and board ID.
    Coverage requires active co-located native homes and no pending source or projection ticket
    for this board. Other Realms' deliveries do not affect the answer. A changed placement or
-   board generation invalidates the observation and its continuation. Restart from the first
-   page after repair. A short or empty incomplete page cannot prove absence.
+   continuation generation requires a restart. A short or empty incomplete page cannot prove
+   absence. Restart from page one after repair.
 2. The Content supervisor runs `content.discussion-classification.repair` every minute. For one
    affected board, call [`repairDiscussionClassificationPage(pool, deadline, boardId, continuation)`](classification-maintenance.ts)
    from trusted Kernel maintenance with an absolute deadline in milliseconds. Start with a null
@@ -38,16 +38,35 @@ the original Thread ticket be acknowledged by identity under the same placement 
 A new assignment or an intervening home move leaves a ticket for replay. Repair writes no
 activity, pin, watch, publication event or public grant.
 
-Acknowledging an already committed listing leaves the board generation unchanged. A new
-publication still advances it. First publication of an old draft and delayed repairs can enter
-behind a reader's position. Both sort directions share the same coverage observation and the
-current continuation has no fixed upper creation key.
+### Continue reading a busy board
+
+A complete first read captures the board's greatest completed creation key, including the UTC
+microsecond and Thread ID. Every [ordered seek](classification-page.sql) uses that inclusive
+ceiling before taking thirteen keys, in both sort directions. A sealed continuation retains the
+same ceiling even when the next page uses a different group. A fresh visit includes newer
+publications. The captured range confers no access. Recheck each live opening and the current
+reader, selection, question flag and answer status on every visit.
+
+[Completion](classification-complete.sql) serializes changes on one board row. Every dirty
+completion advances the coverage generation. Only a fresh source-backed locator, with no
+prior damage or obsolete choices and a creation key strictly above the previous maximum,
+keeps the continuation generation. The maximum never recedes after a withdrawal. An older
+draft, out-of-order insertion, changed assignment, withdrawal or same-revision repair restarts
+the traversal. Retrying a completed acknowledgement changes neither generation.
+
+The [shared reader](classification-reader.ts) accepts a different coverage generation at
+close only if both observations are complete, the ceiling advanced and the continuation
+generation and placement still agree. A concurrent append can therefore finish during page
+one without changing its results. Incomplete traversals bind the full generation and readiness
+state. Authority, policy and epoch changes retain their existing checks. The [mounted
+case](../../test/content/classification-continuation.test.ts) exercises these boundaries.
 
 ### Cost for managed classification repair
 
 One lost choice used to survive indefinitely behind an equal projection revision. An empty
 global event queue could then certify a false negative. Each readiness observation now seeks
 one placement control, one board generation and the first pending key for that board.
+When the generation is absent, check the first locator before accepting an empty board.
 
 Each [database pass](classification-pending.sql) or [board pass](classification-pending-board.sql)
 uses its own database-local scheduling cursor. Reserve by immutable Thread and board IDs.
@@ -166,10 +185,21 @@ thirteen Bugs keys and one NLLB key, then checks one opening on the first reques
   its opening or receiving a reply leaves the creation key unchanged.
 - **Coverage.** A Subject can supply the ordered keys only with current board coverage, a
   matching owner epoch and a complete [population observation](realm-subject-lifecycle.ts).
-  Bind that observation to the cursor and check again before returning. Each observation
-  takes at most four bounded reads for the generation, Realm, scope and maintenance state.
-  With an unfinished census or identity repair, start from the choices or board and check
-  the exact reference on each opening. During board repair the list can be incomplete.
+  Keep the census generation, unresolved count, ancestor and sweep checks. An unrelated
+  opening can advance the Realm revision even without a Subject. Use the [selected
+  revision](classification-linked.sql) for the managed cursor and verify it again before
+  returning. Each observation takes at most four bounded reads for the generation, Realm,
+  scope and maintenance state. With an unfinished census or identity repair, start from the
+  choices or board and keep that fallback through the traversal. Check the exact reference
+  on each opening. During board repair the list can be incomplete.
+- **Linked changes.** Each active discussion link maintains one generation and greatest key
+  per Realm, board and original on that home. An indexed seek also captures the last linked
+  key within the sealed board ceiling. A new link above the previous linked maximum can
+  still fall inside this range. Either an insertion inside the range or a change to an
+  existing selected link requires a restart. This includes a changed opening revision
+  even if the reference survives. Strict appends beyond both maxima leave the selected
+  observation intact. Losing census authority while using this source requires another
+  read. The general Subject directory continues to use its Realm-wide revision.
 - **Selection.** [Group the choices](discussion-classification.ts) into required sets.
   A required child already implies an included parent. An any-of selection forms a single
   union. Each [seek](classification-page.sql) reads up to thirteen keys in either direction.
@@ -270,7 +300,9 @@ Structural maxima: 34 home checkouts for match, three for prefix, five statement
 32 candidate rows plus two fixed rows/checkout, 4 KiB/candidate plus 1 KiB/checkout. Census
 steps use one source keyset of one thread, two opening/revision points, one board point,
 one native Semantic identity mapping and one candidate write; revisions hold at most 128
-originals. Each write updates one exact key under a Realm generation lock and a shared native home lock. Homes are
+originals. Each write updates one exact key under a Realm generation lock and a shared native home lock.
+An active discussion change also updates its [ordered link control](#cost-of-intersecting-managed-choices-and-opening-links)
+on that home. A change between scopes can touch the old and new control. Homes are
 released before another home or disclosure work. Generation/revision/native home epoch, Realm/place, reader
 and disclosure dependencies are rechecked after pages; changes refuse the page. Deadlines
 and exact LeafOptions reach both capabilities; bigint positions and epochs remain lossless.

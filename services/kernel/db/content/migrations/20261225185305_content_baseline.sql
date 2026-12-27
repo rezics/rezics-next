@@ -284,6 +284,44 @@ BEGIN
 END;
 $$;
 
+-- The census revision also moves for unrelated openings. Track only changes
+-- to each ordered, active original-Subject discussion stream on its Realm home.
+CREATE FUNCTION content.track_classification_link() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND
+     ROW(OLD.route, OLD.realm_id, OLD.board_id, OLD.original_id, OLD.thread_id, OLD.thread_created_at,
+         OLD.kind, OLD.active, OLD.opening_id, OLD.revision_id)
+       IS NOT DISTINCT FROM
+     ROW(NEW.route, NEW.realm_id, NEW.board_id, NEW.original_id, NEW.thread_id, NEW.thread_created_at,
+         NEW.kind, NEW.active, NEW.opening_id, NEW.revision_id) THEN
+    RETURN NULL;
+  END IF;
+  IF TG_OP <> 'INSERT' AND OLD.active AND OLD.kind = 'discussion' AND
+     (TG_OP = 'DELETE' OR NOT NEW.active OR NEW.kind <> 'discussion' OR
+      ROW(OLD.route, OLD.realm_id, OLD.board_id, OLD.original_id)
+        IS DISTINCT FROM ROW(NEW.route, NEW.realm_id, NEW.board_id, NEW.original_id)) THEN
+    UPDATE content.classification_link_generation SET continuation = gen_random_uuid()
+    WHERE route = OLD.route AND realm_id = OLD.realm_id AND board_id = OLD.board_id AND original_id = OLD.original_id;
+  END IF;
+  IF TG_OP <> 'DELETE' AND NEW.active AND NEW.kind = 'discussion' THEN
+    INSERT INTO content.classification_link_generation AS prior
+      (route, realm_id, board_id, original_id, high_created_at, high_thread_id)
+    VALUES (NEW.route, NEW.realm_id, NEW.board_id, NEW.original_id, NEW.thread_created_at, NEW.thread_id)
+    ON CONFLICT (route, realm_id, board_id, original_id) DO UPDATE SET
+      continuation = CASE WHEN TG_OP = 'INSERT' AND
+        (EXCLUDED.high_created_at, EXCLUDED.high_thread_id) > (prior.high_created_at, prior.high_thread_id)
+        THEN prior.continuation ELSE gen_random_uuid() END,
+      high_created_at = greatest(prior.high_created_at, EXCLUDED.high_created_at),
+      high_thread_id = CASE WHEN
+        (EXCLUDED.high_created_at, EXCLUDED.high_thread_id) > (prior.high_created_at, prior.high_thread_id)
+        THEN EXCLUDED.high_thread_id ELSE prior.high_thread_id END;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
 CREATE FUNCTION content.guard_board_thread() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -4276,12 +4314,28 @@ CREATE TABLE content.publication_policy_classification (
     PRIMARY KEY (route, board_id, thread_id)
 );
 
+-- Serialize completed directory changes at one board key. The high key never
+-- recedes, including after withdrawal, so an older insertion always invalidates.
 CREATE TABLE content.classification_generation (
     route integer NOT NULL,
     board_id uuid NOT NULL,
     generation uuid NOT NULL DEFAULT gen_random_uuid(),
+    continuation uuid NOT NULL,
+    high_created_at timestamp with time zone NOT NULL,
+    high_thread_id uuid NOT NULL,
     CHECK (route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11))),
     PRIMARY KEY (route, board_id)
+);
+
+CREATE TABLE content.classification_link_generation (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    board_id uuid NOT NULL,
+    original_id uuid NOT NULL,
+    continuation uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+    high_created_at timestamp with time zone NOT NULL,
+    high_thread_id uuid NOT NULL,
+    PRIMARY KEY (route, realm_id, board_id, original_id)
 );
 
 -- Source and destination can share a route. Their acknowledgements are independent.
@@ -5736,6 +5790,9 @@ CREATE TRIGGER board_identity BEFORE UPDATE ON content.publication_policy
 
 CREATE TRIGGER board_publication_authority AFTER INSERT OR DELETE OR UPDATE OF visibility, security_revision, realm_id ON content.publication_policy
     FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+CREATE TRIGGER classification_link_projection AFTER INSERT OR UPDATE OR DELETE ON content.realm_subject_candidate
+    FOR EACH ROW EXECUTE FUNCTION content.track_classification_link();
 
 CREATE TRIGGER classification_source AFTER INSERT OR DELETE OR UPDATE OF classification_revision, classification_choices, visibility, availability ON content.thread
     FOR EACH ROW EXECUTE FUNCTION content.queue_classification_source();

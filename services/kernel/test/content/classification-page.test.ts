@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import linkedProof from '../../src/content/classification-linked.sql';
 import page from '../../src/content/classification-page.sql';
 import { classificationGroups, type ClassificationField } from '../../src/content/discussion-classification.ts';
 import { newId } from '../../src/route/route.ts';
@@ -43,7 +44,7 @@ test('a rare linked original or managed group reaches the oldest bug in one boun
           opening_id,revision_id,kind,active,live,source_epoch,source_position)
        SELECT route,$4,board_id,$5,$5,1,thread_id,created_at,gen_random_uuid(),gen_random_uuid(),'discussion',true,true,1,1
        FROM content.publication_policy_choice WHERE route=$1 AND board_id=$2
-         AND thread_id=ANY($3::uuid[]) AND choice_id=$6`,
+         AND thread_id=ANY($3::uuid[]) AND choice_id=$6 ORDER BY created_at, thread_id`,
         [route, board, assigned, realm, subject, bugs],
       );
     const mark = (choice: string, assigned: string[]) =>
@@ -61,11 +62,13 @@ test('a rare linked original or managed group reaches the oldest bug in one boun
         linked = false,
         any = false,
         after,
+        through,
       }: {
         ascending?: boolean;
         linked?: boolean;
         any?: boolean;
         after?: Boundary;
+        through?: Boundary;
       } = {},
     ) => {
       const groups = classificationGroups([field], filters, new Set([bugs, model, child, tag]), {
@@ -80,13 +83,30 @@ test('a rare linked original or managed group reaches the oldest bug in one boun
         ascending,
         choices: groups.flat(),
         groups: groups.flatMap((group, index) => group.map(() => index + 1)),
+        through_time: through?.cursor_time ?? 'infinity',
+        through_id: through?.thread_id ?? ids[0]!,
         thread_id: after?.thread_id ?? ids[0]!,
         created_at: after?.cursor_time ?? (ascending ? '-infinity' : 'infinity'),
         limit: 13,
       });
     };
     const keys = (rows: Boundary[]) => rows.map((item) => item.thread_id);
+    await db.admin.query('INSERT INTO content.realm_subject_generation(route,realm_id) VALUES($1,$2)', [route, realm]);
+    const through = { cursor_time: '2026-12-01T00:00:00.000001Z', thread_id: ids[2]! };
+    const proof = async (ceiling = through) =>
+      (
+        await linkedProof.run(db.pool, {
+          route,
+          board_id: board,
+          realm_id: realm,
+          subject_id: subject,
+          through_time: ceiling.cursor_time,
+          through_id: ceiling.thread_id,
+        })
+      )?.revision;
     await link([ids[0]!]);
+    const original = await proof();
+    expect(original).toBeTruthy();
     expect(keys(await window([bugs], { linked: true }))).toEqual([ids[0]!]);
     // Without verified Subject coverage, seek ordinary choice keys and recheck references at disclosure.
     expect(keys(await window([bugs]))).toEqual(ids.slice(-13).reverse());
@@ -99,6 +119,21 @@ test('a rare linked original or managed group reaches the oldest bug in one boun
     // is lookahead, even when it shares a creation instant with key twelve.
     const sparse = [...Array.from({ length: 12 }, (_, i) => ids[i * 100]!), ids[1101]!, ids[1200]!];
     await link(sparse.slice(1));
+    // Advancing the Realm fence and appending even to the same original beyond
+    // the sealed ceiling leave the selected creation prefix unchanged.
+    await db.admin.query(
+      'UPDATE content.realm_subject_generation SET revision=revision+1 WHERE route=$1 AND realm_id=$2',
+      [route, realm],
+    );
+    expect(await proof()).toBe(original);
+    // The same insertion falls inside a later board ceiling. A tail change
+    // within that larger prefix must invalidate it even on a strict link append.
+    expect(await proof({ cursor_time: '2026-12-01T00:00:00.000050Z', thread_id: ids[100]! })).not.toBe(original);
+    for (const ascending of [true, false]) {
+      const inRange = ids.slice(0, 3);
+      expect(keys(await window([bugs], { ascending, through }))).toEqual(ascending ? inRange : inRange.reverse());
+      expect(keys(await window([bugs], { ascending, through, linked: true }))).toEqual([ids[0]!]);
+    }
     await mark(model, sparse.slice(0, 10));
     await mark(child, sparse.slice(4));
     for (const ascending of [true, false]) {
@@ -115,6 +150,17 @@ test('a rare linked original or managed group reaches the oldest bug in one boun
         ascending ? sparse.slice(4) : sparse.slice(4).reverse(),
       );
     }
+    // A delayed link within the prefix and a later withdrawal both invalidate
+    // the old observation, even when the last visible key returns to its old value.
+    await link([ids[1]!]);
+    const added = await proof();
+    expect(added).not.toBe(original);
+    await db.admin.query(
+      'UPDATE content.realm_subject_candidate SET active=false WHERE route=$1 AND realm_id=$2 AND original_id=$3 AND thread_id=$4',
+      [route, realm, subject, ids[1]],
+    );
+    expect(await proof()).not.toBe(added);
+    expect(await proof()).not.toBe(original);
   } finally {
     await db.close();
   }

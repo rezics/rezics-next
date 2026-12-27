@@ -1,7 +1,11 @@
-INSERT INTO content.publication_policy_classification AS locator
-  (route, board_id, thread_id, created_at, classification_revision)
-VALUES (:route::integer, :board_id::uuid, :thread_id::uuid, :created_at::timestamptz, :revision::integer)
-ON CONFLICT (route, board_id, thread_id) DO UPDATE
-SET created_at = EXCLUDED.created_at, classification_revision = EXCLUDED.classification_revision
-WHERE (locator.created_at, locator.classification_revision)
-   IS DISTINCT FROM (EXCLUDED.created_at, EXCLUDED.classification_revision);
+WITH changed AS (
+  INSERT INTO content.publication_policy_classification AS locator
+    (route, board_id, thread_id, created_at, classification_revision)
+  VALUES (:route::integer, :board_id::uuid, :thread_id::uuid, :created_at::timestamptz, :revision::integer)
+  ON CONFLICT (route, board_id, thread_id) DO UPDATE
+  SET created_at = EXCLUDED.created_at, classification_revision = EXCLUDED.classification_revision
+  WHERE (locator.created_at, locator.classification_revision)
+     IS DISTINCT FROM (EXCLUDED.created_at, EXCLUDED.classification_revision)
+  RETURNING WITH (OLD AS previous) previous.thread_id IS NULL AS inserted
+)
+SELECT inserted FROM changed LIMIT 1;

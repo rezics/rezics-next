@@ -26,6 +26,6 @@ WITH owner AS MATERIALIZED (
     WHERE route = :route::integer AND board_id = :board_id::uuid AND thread_id = :thread_id::uuid AND NOT source
   )
   ON CONFLICT (route, board_id, thread_id, source) DO UPDATE SET dirty = work.dirty
-  RETURNING thread_id
+  RETURNING dirty
 )
-SELECT realm_id, source_ticket, placement FROM owner WHERE EXISTS (SELECT 1 FROM claimed) LIMIT 1;
+SELECT realm_id, source_ticket, placement, dirty FROM owner CROSS JOIN claimed LIMIT 1;

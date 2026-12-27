@@ -352,6 +352,7 @@ test('classification repair and readiness stay bounded as unrelated Realms accum
         const after = await status();
         expect(after?.ready).toBe(true);
         expect(after?.generation).not.toBe(before?.generation);
+        expect(after?.continuation).not.toBe(before?.continuation);
       },
     });
     expect(report.samples).toHaveLength(3);

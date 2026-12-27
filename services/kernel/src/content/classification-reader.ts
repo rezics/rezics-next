@@ -1,4 +1,5 @@
 import { realmParticipationAnchor } from '../community/participation.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
@@ -39,8 +40,9 @@ import {
   type NativePostMetadata,
   type RetainContentRead,
 } from './reads.ts';
-import { createRealmSubjectCandidates } from './realm-subject-candidates.ts';
+import { realmSubjectHome } from './realm-subject-candidates.ts';
 import { observeRealmSubjectPopulation } from './realm-subject-lifecycle.ts';
+import linked from './classification-linked.sql';
 import page from './classification-page.sql';
 import source from './classification-source.sql';
 import readiness from './classification-ready.sql';
@@ -139,11 +141,28 @@ export async function currentOpening(
 }
 
 /** The Subject index is an optional ordered source. An incomplete population cannot exclude a Thread. */
-async function linkedPopulation(deps: ClassificationDependencies, realmId: string, epoch: number, deadline: number) {
+async function linkedPopulation(
+  deps: ClassificationDependencies,
+  input: {
+    route: number;
+    realm_id: string;
+    board_id: string;
+    subject_id: string;
+    through_time: string;
+    through_id: string;
+  },
+  epoch: number,
+  deadline: number,
+) {
   try {
-    const coverage = await createRealmSubjectCandidates(deps.pool).observe(realmId, deadline);
-    if (!coverage || coverage.ownerEpoch !== epoch || coverage.unresolved !== '0') return null;
-    const population = await observeRealmSubjectPopulation(deps.pool, realmId, coverage, deadline);
+    const coverage = await realmSubjectHome(deps.pool, input.route, deadline, false, async (client, home) => {
+      if (home.epoch !== epoch) return null;
+      const row = await nativeSourceQuery(client, linked, input);
+      if (!row?.generation || !row.revision || row.unresolved !== '0') return null;
+      return { generation: row.generation, revision: row.revision, unresolved: row.unresolved, ownerEpoch: home.epoch };
+    });
+    if (!coverage) return null;
+    const population = await observeRealmSubjectPopulation(deps.pool, input.realm_id, coverage, deadline);
     return population.complete ? population.revision : null;
   } catch (error) {
     if (error instanceof ProblemError && error.code === 'dependency_unavailable') return null;
@@ -192,16 +211,17 @@ async function readClassificationWindow(
       const canParticipate = await participate?.(client);
       if (form && (!canParticipate || !(await create?.(client)))) throw new ProblemError('forbidden');
       const policy = await classificationPolicy(client, realm);
-      const projection =
-        fieldsOnly || query.threadId
-          ? { ready: true, generation: null }
-          : await readiness.run(client, { route: realm.route, board_id: policy.boardId });
+      const listing = !fieldsOnly && !query.threadId;
+      const projection = listing ? await readiness.run(client, { route: realm.route, board_id: policy.boardId }) : null;
       return {
         ...policy,
         canManage,
         canParticipate,
-        ready: projection?.ready === true,
+        ready: !listing || projection?.ready === true,
         generation: projection?.generation ?? null,
+        continuation: projection?.continuation ?? null,
+        highTime: projection?.high_time ?? null,
+        highId: projection?.high_thread_id ?? null,
       };
     });
   };
@@ -225,10 +245,6 @@ async function readClassificationWindow(
   const hasFields = directory ? filter.available.size > 0 : fields.length > 0;
   const supportsAnswerStatus = !fieldsOnly && !query.threadId && hasFields && deps.acceptedAnswerPlaceId === realmId;
   if (query.answerStatus && !supportsAnswerStatus) invalid();
-  const linkedRevision =
-    query.subjectId && hasFields && initial.value.ready
-      ? await linkedPopulation(deps, realmId, initial.anchor.epoch, deadline)
-      : null;
   const ascending = query.sort === 'oldest';
   const binding: ListCursorBinding = {
     route: directory ? 'realm.public_discussion_classifications' : 'realm.discussion_classifications',
@@ -237,7 +253,8 @@ async function readClassificationWindow(
       realmId,
       boardId,
       revision,
-      generation: initial.value.generation,
+      ready: initial.value.ready,
+      generation: initial.value.ready ? initial.value.continuation : initial.value.generation,
       filters: filter.filters.join(','),
       descendants: filter.descendants,
       match: query.match ?? 'all',
@@ -245,26 +262,47 @@ async function readClassificationWindow(
       subjectId: query.subjectId ?? null,
       questionsOnly: query.questionsOnly ?? null,
       answerStatus: query.answerStatus ?? null,
-      linkedRevision,
       ascending,
     },
   };
   const now = new Date(deps.cursorNow());
   let after = { created_at: ascending ? '-infinity' : 'infinity', thread_id: START_ID };
+  // A complete read owns a finite creation prefix, including on its first
+  // request. Incomplete reads may still disclose live rows during repair.
+  let through = {
+    through_time: initial.value.ready ? (initial.value.highTime ?? '-infinity') : 'infinity',
+    through_id: initial.value.ready ? (initial.value.highId ?? START_ID) : START_ID,
+  };
+  let previousLink: string | undefined;
   if (query.cursor) {
     const position = await decodeListCursor(deps.tokens, binding, query.cursor, now);
     if (
       !position.ok ||
       position.epoch !== initial.anchor.epoch ||
-      position.after.length !== 2 ||
+      position.after.length !== 5 ||
       typeof position.after[0] !== 'string' ||
       !TIMESTAMP.test(position.after[0]) ||
       typeof position.after[1] !== 'string' ||
-      routeOf(position.after[1]) === null
+      routeOf(position.after[1]) === null ||
+      typeof position.after[2] !== 'string' ||
+      typeof position.after[3] !== 'string' ||
+      typeof position.after[4] !== 'string' ||
+      (initial.value.ready
+        ? !TIMESTAMP.test(position.after[2]) || routeOf(position.after[3]) === null
+        : position.after[2] !== 'infinity' || position.after[3] !== START_ID)
     )
       throw new ProblemError('invalid_cursor');
     after = { created_at: position.after[0], thread_id: position.after[1] };
+    through = { through_time: position.after[2], through_id: position.after[3] };
+    previousLink = position.after[4];
   }
+  // Keep the managed fallback for a traversal begun without census authority.
+  const link =
+    query.subjectId && hasFields && initial.value.ready && previousLink !== ''
+      ? { route: realm.route, realm_id: realmId, board_id: boardId, subject_id: query.subjectId, ...through }
+      : null;
+  const linkedRevision = link ? await linkedPopulation(deps, link, initial.anchor.epoch, deadline) : null;
+  if (previousLink !== undefined && previousLink !== (linkedRevision ?? '')) throw new ProblemError('invalid_cursor');
   let rows: Candidate[] = [];
   if (query.threadId) rows.push({ thread_id: query.threadId, cursor_time: null });
   else if (!fieldsOnly && hasFields) {
@@ -283,6 +321,7 @@ async function readClassificationWindow(
         groups: groups.flatMap((group, index) => group.map(() => index + 1)),
         ascending,
         ...after,
+        ...through,
         limit: PAGE_SIZE + 1,
       }),
     );
@@ -335,7 +374,7 @@ async function readClassificationWindow(
   }
   if (query.threadId && !thread && !discussions.length) throw new ContentNotFoundError();
   await labels.verify();
-  if (linkedRevision && (await linkedPopulation(deps, realmId, initial.anchor.epoch, deadline)) !== linkedRevision)
+  if (link && linkedRevision && (await linkedPopulation(deps, link, initial.anchor.epoch, deadline)) !== linkedRevision)
     throw new ProblemError('dependency_unavailable');
   const last = rows[PAGE_SIZE - 1];
   // Advance the raw frontier even when all twelve candidates are obsolete or no longer match.
@@ -346,17 +385,29 @@ async function readClassificationWindow(
           binding,
           {
             epoch: initial.anchor.epoch,
-            after: [last.cursor_time, last.thread_id],
+            after: [last.cursor_time, last.thread_id, through.through_time, through.through_id, linkedRevision ?? ''],
           },
           now,
         )
       : null;
   const end = await observe();
+  // Only a strict extension of the sealed prefix can change the full
+  // generation between two complete observations. Preserve microseconds.
+  const extended =
+    initial.value.ready &&
+    end.value.ready &&
+    !!initial.value.continuation &&
+    !!end.value.highTime &&
+    !!end.value.highId &&
+    (!initial.value.highTime ||
+      end.value.highTime > initial.value.highTime ||
+      (end.value.highTime === initial.value.highTime && end.value.highId > (initial.value.highId ?? START_ID)));
   if (
     end.anchor.epoch !== initial.anchor.epoch ||
     end.value.boardId !== boardId ||
     end.value.revision !== revision ||
-    end.value.generation !== initial.value.generation ||
+    end.value.continuation !== initial.value.continuation ||
+    (end.value.generation !== initial.value.generation && !extended) ||
     end.value.ready !== initial.value.ready ||
     end.value.canManage !== initial.value.canManage ||
     end.value.canParticipate !== initial.value.canParticipate
