@@ -53,6 +53,14 @@ export function searchRequest() {
     const catalogue = t.Object(
       {
         ...pages,
+        bookPreviewDay: t.Optional(
+          t.Integer({
+            minimum: 0,
+            maximum: 100_000_000,
+            description:
+              'Books preview for a UTC day since 1970-01-01. Use only the Book type, one language, descriptions and up to 20 slots. Omit sort and repeat the same day with the cursor.',
+          }),
+        ),
         geo: t.Optional(geo),
         population: t.Optional(t.Object({ realm: t.String({ format: 'uuid' }) }, closed)),
         kindCursor: cursor,
