@@ -303,6 +303,57 @@ test('mounted terminal Catalogue reuses the opening alias and release and reject
   }
 }, 300_000);
 
+test('a settled count correction restores fresh Book titles without renewing an earlier read', async () => {
+  const deadline = Date.now() + 240_000;
+  const title = 'cataloguecountwitness';
+  const property = 'rezics:chapterCount';
+  const count = (amount: number) => ({
+    property: { id: property },
+    value: { type: 'value', content: { amount: '+' + amount, unit: '1' } },
+    references: [],
+  });
+  const created = status(
+    await fixture.request(
+      'editor',
+      'POST',
+      '/v1/subjects',
+      { type: 'schema:Book', labels: { en: title }, statements: { [property]: [count(90)] } },
+      discoveryKey(),
+    ),
+    201,
+  ).body.subject as Subject;
+  const query = { text: title, filter: { type: { in: ['schema:Book'] } }, sort: 'relevance', limit: 20 };
+  await ready(query, [created.id], deadline);
+
+  async function correct(expectedCandidate: string, amount: number) {
+    const result = await fixture.request(
+      'editor',
+      'PATCH',
+      `/v1/subjects/${created.id}/counts`,
+      { property, expectedCandidate, statement: count(amount) },
+      discoveryKey(),
+    );
+    const candidate = status(result, 200).body.candidate;
+    assert(typeof candidate === 'string');
+    return candidate;
+  }
+  const first = await correct(created.statements[property]![0]!.id, 120);
+  const trace = observeSql(pool);
+  await ready(query, [created.id], deadline).finally(() => trace.close());
+  const closing = trace.records
+    .filter(({ statement }) => statement.startsWith('/* semantic.terminal-population */'))
+    .at(-1);
+  assert(closing && closing.parameters[7] !== null);
+  const checkOpening = () => pool.query(closing.statement, [...closing.parameters]);
+  expect((await checkOpening()).rowCount).toBe(1);
+
+  // Re-evaluate the exact FINAL inputs after another full replacement. No timeout or
+  // engine refresh race can explain rejection of the old START by this statement.
+  await correct(first, 121);
+  await ready(query, [created.id], deadline);
+  expect((await checkOpening()).rowCount).toBe(0);
+}, 300_000);
+
 test('native current text keeps cap-plus-one uncertainty through disclosure, Search continuation and prefix', async () => {
   const records: { subject: CreatedSubject; field: 'alias' | 'description'; input: ReturnType<typeof terms> }[] = [];
   for (const field of ['alias', 'description'] as const) {
