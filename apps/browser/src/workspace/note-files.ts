@@ -6,7 +6,7 @@ const format = 'rezics-browser-notes-v1';
 export const noteFileLimit = 128;
 const byteLimit = 2 * 1024 ** 2;
 const tooLarge = 'A notes backup can hold up to 2 MiB. Export smaller groups of notes.';
-const unsupported = 'Choose a Browser notes backup (.json). Plain text is for reading only.';
+const unsupported = 'Choose a UTF-8 text file (.txt) or a Browser notes backup (.json).';
 
 function reviewedSpace(data: Library, space: Workspace) {
   const current = workspace(data, space.id);
@@ -33,6 +33,22 @@ function checkText({ name, body }: { name: unknown; body: unknown }) {
   return { name, body };
 }
 
+// Web Notes treats every line as writing. A Browser title would become an extra paragraph.
+export function textFileIssue(body: string) {
+  if (!body.trim()) return 'Add text to this note before saving a .txt file, or keep its title in a backup.';
+  if (body.includes('\0')) return 'Remove null characters before saving a .txt file, or save a backup.';
+}
+
+function readingText(notes: NoteText[]) {
+  if (notes.length === 1) {
+    const { body } = notes[0];
+    const issue = textFileIssue(body);
+    if (issue) throw new Error(issue);
+    return body;
+  }
+  return notes.map(({ name, body }) => (name ? name + '\n\n' : '') + body).join('\n\n────────\n\n');
+}
+
 export async function downloadNotes(space: Workspace, selected: ResearchNote[], backup: boolean, signal: AbortSignal) {
   checkCount(selected.length);
   const current = reviewedSpace(await readLibrary(), space);
@@ -45,32 +61,29 @@ export async function downloadNotes(space: Workspace, selected: ResearchNote[], 
   const notes = selected.map(checkText);
   const file = backup
     ? new Blob([JSON.stringify({ format, notes }, null, 2)], { type: 'application/json' })
-    : new Blob([notes.map(({ name, body }) => (name ? name + '\n\n' : '') + body).join('\n\n────────\n\n')], {
-        type: 'text/plain;charset=utf-8',
-      });
+    : new Blob([readingText(notes)], { type: 'text/plain;charset=utf-8' });
   if (backup && file.size > byteLimit) throw new Error(tooLarge);
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);
-  link.download = backup ? 'browser-notes.json' : 'browser-notes.txt';
+  link.download = backup ? 'browser-notes.json' : notes.length === 1 ? 'browser-note.txt' : 'browser-notes.txt';
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  return link.download;
 }
 
 type IncomingNote = NoteText & { restoredFrom: string };
 
-export async function readNoteFile(file: File): Promise<IncomingNote[]> {
-  if (file.size > byteLimit) throw new Error(tooLarge);
-  const bytes = await file.arrayBuffer();
+function readBackup(text: string) {
   let data: { format?: unknown; notes?: unknown } | null;
   try {
-    data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    data = JSON.parse(text);
   } catch {
-    throw new Error('Unreadable file. ' + unsupported);
+    throw new Error('Unreadable backup. Choose the original Browser .json file.');
   }
   if (data?.format !== format || !Array.isArray(data.notes) || Object.keys(data).length !== 2)
     throw new Error('Unsupported file. ' + unsupported);
   checkCount(data.notes.length);
-  const notes = data.notes.map((entry: unknown, index: number) => {
+  return data.notes.map((entry: unknown, index: number) => {
     try {
       if (
         !entry ||
@@ -85,11 +98,31 @@ export async function readNoteFile(file: File): Promise<IncomingNote[]> {
       throw new Error('Invalid note ' + (index + 1) + '. ' + errorText(error));
     }
   });
+}
+
+export async function readNoteFile(file: File) {
+  const plain = /\.txt$/i.test(file.name);
+  if (!plain && !/\.json$/i.test(file.name)) throw new Error(unsupported);
+  if (file.size > byteLimit) throw new Error(plain ? 'Choose a text file up to 2 MiB.' : tooLarge);
+  const bytes = await file.arrayBuffer().catch(() => {
+    throw new Error('Could not open this file. Check that it is still available and choose it again.');
+  });
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error('Could not read UTF-8 text. Save a copy in UTF-8 and try again.');
+  }
+  if (plain && text.includes('\0')) throw new Error('Choose a UTF-8 text file without null characters.');
+  if (plain && !text.trim()) throw new Error('This file has no writing. Choose a text file with a note in it.');
+  // Never interpret a .txt file as a backup or split it on headings or dividers.
+  const notes = plain ? [checkText({ name: '', body: text })] : readBackup(text);
 
   // Bind repeats to the reviewed text and file position, never a supplied ID or a title.
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(notes)));
   const fileId = btoa(String.fromCharCode(...new Uint8Array(digest)));
-  return notes.map((note, index) => ({ ...note, restoredFrom: fileId + ':' + index }));
+  const entries = notes.map((note, index) => ({ ...note, restoredFrom: fileId + ':' + index }));
+  return { plain, entries };
 }
 
 export function reviewNotes(space: Workspace, incoming: IncomingNote[]) {
@@ -112,14 +145,15 @@ export function reviewNotes(space: Workspace, incoming: IncomingNote[]) {
   }));
 }
 
-export function restoreNotes(
+export async function restoreNotes(
   space: Workspace,
   reviewed: ReturnType<typeof reviewNotes>,
   selected: Set<number>,
   signal: AbortSignal,
 ) {
   checkCount(selected.size);
-  return edit((data) => {
+  let copyId: string | undefined;
+  await edit((data) => {
     signal.throwIfAborted();
     const current = reviewedSpace(data, space);
     const latest = reviewNotes(current, reviewed);
@@ -128,7 +162,11 @@ export function restoreNotes(
     const notes = (current.notes ??= []);
     const now = Date.now();
     for (const [index, note] of reviewed.entries()) {
-      if (selected.has(index)) notes.push({ ...noteRecord(note, now), restoredFrom: note.restoredFrom });
+      if (!selected.has(index)) continue;
+      const copy = noteRecord(note, now);
+      notes.push({ ...copy, restoredFrom: note.restoredFrom });
+      if (selected.size === 1) copyId = copy.id;
     }
   });
+  return copyId;
 }

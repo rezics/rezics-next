@@ -6,8 +6,8 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { errorText, type Workspace } from './library';
-import { downloadNotes, noteFileLimit, readNoteFile, restoreNotes, reviewNotes } from './note-files';
-import { noteDisplay, noteMatch, type ResearchNote } from './note-library';
+import { downloadNotes, noteFileLimit, readNoteFile, restoreNotes, reviewNotes, textFileIssue } from './note-files';
+import { noteDisplay, noteMatch, openNote, type ResearchNote } from './note-library';
 
 type FileReview = ReturnType<typeof reviewNotes>;
 
@@ -35,6 +35,7 @@ function FileList({
   });
   const page = review ? visible : visible.slice(start, start + noteFileLimit);
   const paged = visible.length > noteFileLimit;
+  const single = review && selected.size === 1;
 
   return (
     <>
@@ -87,7 +88,7 @@ function FileList({
       <div key={review ? 'review' : start} className="source-links min-h-24 min-w-0 divide-y px-1">
         {page.map(({ note, index, title, detail }) => {
           const checked = selected.has(index);
-          const full = expanded === index;
+          const full = single || expanded === index;
           const label = (
             <span className="min-w-0">
               <span className="text-muted-foreground tabular-nums">{index + 1}. </span>
@@ -126,7 +127,7 @@ function FileList({
                     {label}
                   </Label>
                 )}
-                {note.body && (
+                {note.body && !single && (
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -139,7 +140,7 @@ function FileList({
                   </Button>
                 )}
               </div>
-              {full && (
+              {full && note.body && (
                 <div className="mb-2 bg-muted p-2 whitespace-pre-wrap select-text" dir="auto">
                   {note.body}
                 </div>
@@ -168,7 +169,8 @@ export function NoteFiles({
   const [open, setOpen] = useState(true);
   const [snapshot] = useState(space);
   const [saved] = useState(() => (importing ? [] : (snapshot.notes ?? []).toSorted((a, b) => b.updated - a.updated)));
-  const [file, setFile] = useState<{ name: string; notes: FileReview }>();
+  const [file, setFile] = useState<{ name: string; plain: boolean; notes: FileReview }>();
+  const [copyId, setCopyId] = useState<string>();
   const incoming = file?.notes;
   const [selected, select] = useState(new Set<number>());
   const [review, setReview] = useState(false);
@@ -194,6 +196,8 @@ export function NoteFiles({
   const notes = importing ? (incoming ?? []) : saved;
   const matches = incoming?.filter((note) => note.duplicate).length ?? 0;
   const copies = incoming?.filter((note, index) => selected.has(index) && note.duplicate).length ?? 0;
+  const single = review && !importing && selected.size === 1 ? saved.find((_, i) => selected.has(i)) : undefined;
+  const issue = single && textFileIssue(single.body);
 
   async function choose(input: HTMLInputElement) {
     const file = input.files?.[0];
@@ -201,8 +205,9 @@ export function NoteFiles({
     report('');
     setBusy(true);
     try {
-      const rows = reviewNotes(space, await readNoteFile(file));
-      setFile({ name: file.name, notes: rows });
+      const { plain, entries } = await readNoteFile(file);
+      const rows = reviewNotes(space, entries);
+      setFile({ name: file.name, plain, notes: rows });
       step.current?.focus();
       select(new Set(rows.flatMap((note, index) => (note.duplicate ? [] : [index]))));
     } catch (error) {
@@ -222,18 +227,24 @@ export function NoteFiles({
     setResult('');
     try {
       if (incoming) {
-        await restoreNotes(snapshot, incoming, selected, controller.signal);
+        setCopyId(await restoreNotes(snapshot, incoming, selected, controller.signal));
         setResult('Imported ' + count + '. Skipped ' + (incoming.length - selected.size) + '.');
         onImport();
         step.current?.focus();
       } else {
-        await downloadNotes(
+        const filename = await downloadNotes(
           snapshot,
           saved.filter((_, i) => selected.has(i)),
           backup,
           controller.signal,
         );
-        setResult((backup ? 'Backup' : 'Text file') + ' requested for ' + count + '. Check Downloads for progress.');
+        setResult(
+          single && !backup
+            ? 'Check Downloads for ' +
+                filename +
+                '. In Web Notes, sign in and choose Import & export → Import files (up to 1 MiB and 10,000 lines).'
+            : (backup ? 'Backup' : 'Text file') + ' requested for ' + count + '. Check Downloads for progress.',
+        );
       }
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -276,16 +287,20 @@ export function NoteFiles({
               ? '. Existing notes stay unchanged.'
               : '. Unsaved edits and linked resources stay here.'}
         </p>
+        {!importing && !review && <p>Select one note for Web Notes or several to read together.</p>}
         {importing && !file && (
           <Label className="grid min-w-0 gap-2">
-            Browser notes backup (.json, up to 2 MiB)
+            UTF-8 text (.txt) or Browser backup (.json)
             <Input
               type="file"
-              accept=".json,application/json"
+              accept=".txt,.json"
               disabled={busy}
               onChange={(event) => void choose(event.currentTarget)}
             />
           </Label>
+        )}
+        {importing && !file && (
+          <p>Choose a file up to 2 MiB. A .txt file becomes one untitled note, including blank lines and dividers.</p>
         )}
         {!done && file && (
           <div className="actions">
@@ -318,20 +333,43 @@ export function NoteFiles({
         )}
         {!review && notes.length > noteFileLimit && <p>Choose up to {noteFileLimit} notes per file.</p>}
         {!done && notes.length > 0 && <FileList notes={notes} selected={selected} select={select} review={review} />}
-        {!done && review && (
+        {!done && review && file && (
           <p>
-            {importing
-              ? 'Only titles and text will be added. Use Add links in each note to choose references.'
-              : 'Check for private details in your text. Both files are unencrypted. Save text for reading or a JSON backup to import later.'}
+            {file.plain
+              ? 'The whole file becomes one untitled note. You can edit the copy without changing the file.'
+              : 'Only titles and text will be added. Use Add links in each note to choose references.'}
+          </p>
+        )}
+        {review && !importing && !result && (
+          <p>
+            {single
+              ? issue || 'Save .txt keeps just the body for Web Notes. Save backup keeps the title too.'
+              : 'Save text combines titles and writing in one file. Use a JSON backup to keep notes separate.'}{' '}
+            Check for private details. Files are unencrypted.
           </p>
         )}
         {error && <p role="alert">{error}</p>}
-        {busy && !review && <p role="status">Reading backup…</p>}
+        {busy && !review && <p role="status">Reading file…</p>}
         {result && <p role="status">{result}</p>}
         <footer className="actions">
           {(!review || importing) && (
             <Button variant="ghost" className="ui-control" onClick={dismiss}>
               {done ? 'Done' : 'Cancel'}
+            </Button>
+          )}
+          {done && copyId && (
+            <Button
+              className="ui-control"
+              onClick={async () => {
+                try {
+                  await openNote(snapshot.id, copyId);
+                  dismiss();
+                } catch (error) {
+                  report(errorText(error));
+                }
+              }}
+            >
+              Open copy
             </Button>
           )}
           {!review && !!notes.length && (
@@ -350,8 +388,13 @@ export function NoteFiles({
                 </Button>
               ) : (
                 <>
-                  <Button variant="outline" className="ui-control" disabled={busy} onClick={() => void confirm()}>
-                    Save text
+                  <Button
+                    variant="outline"
+                    className="ui-control"
+                    disabled={busy || !!issue}
+                    onClick={() => void confirm()}
+                  >
+                    {single ? 'Save .txt' : 'Save text'}
                   </Button>
                   <Button className="ui-control" disabled={busy} onClick={() => void confirm(true)}>
                     Save backup
