@@ -228,13 +228,22 @@ predicate, readiness, caller and finite refill bounds are specified in [scoped s
 
 Search calls that adapter once for the accepted page, then re-read the same bounded projection after ordinary summary completion and compare source identity, disclosure, release and projected context before returning. The producer retains its full-key seeks and bounded fan-out; Search adds no per-hit detail read. Global and already admitted scoped paths use the request's existing Access, actor, route key and deadline. Absent, not-applicable, empty, withheld and unavailable producer states remain explicit, and no concealed identity or cardinality reaches the shell. The page context envelope remains capped at 16 KiB serialized bytes.
 
-- Touches: GET validates 1–64 code points (<= 128 UTF-16 units), limit 1–10 (default 8); `subjects-suggest-v1`
-  queries `names.typeahead` and its 2/3-gram fields in one pinned physical-generation template request. Reads <= 20 hits, then the same
-  partition-grouped disclosure, projection, generation and freshness paths. Grow N/P with limit, text and selected
-  facts fixed.
-- Bound: One engine search, `h <= 20`, <= 20 source reads with concurrency <= 8; no own SQL. Each source read is
-  one `subjectSource.read` with the Source snapshot bound, so rows and statements stay constant and blocks stay
-  logarithmic at fixed ids. Not a separate per-hit authorization query.
+GET validates 1–64 code points (at most 128 UTF-16 units) and a limit of 1–10, default 8.
+The [unscoped ranking](../terminal-suggestion-window.ts) reads up to twice the limit from
+`names.typeahead` and its 2/3-gram fields. Count two physical statistics reads around one
+search, final UUID confirmation, alias and freshness checks, grouped disclosure and summary work.
+An unstable physical cut can spend both statistics reads and the search before the
+[retained PIT path](../public-suggestion.ts) starts its own capture and template query.
+
+The terminal path reads population twice, with up to two identity batches over the same
+`h ≤ 20` raw hits and at most `2h` original and terminal keys at FINAL. Include rejected hits.
+For [a settled correction](../../semantic/docs/baseline-serving.md#a-fresh-title-search-after-a-correction)
+budget five extra inputs for the opening evidence and fourteen per newer direct raw original.
+The ranking cap bounds this by `5 + 14h ≤ 285` even on refusal. These keyed probes run inside the existing statements.
+They add no engine retry, registration, writer work or retained state. A failed FINAL withholds
+the page. [The count case](../../../test/search/current-text-coverage-native.test.ts) holds
+the physical copy fixed and varies the opening snapshot and raw membership independently.
+
 - Growth check: [test/search/service.test.ts](../../../test/search/service.test.ts): “typeahead suggests only subjects
   that pass the final check”; [test/search/disclosure.test.ts](../../../test/search/disclosure.test.ts): “partitions are
   read once each with bounded concurrency”; [test/semantic/growth-search-source.test.ts](../../../test/semantic/growth-search-source.test.ts):

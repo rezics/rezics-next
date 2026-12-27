@@ -57,9 +57,10 @@ refuses disclosure. These proofs leave the receiver's generation and outstanding
 
 An ordinary title search can encounter a Book whose chapter count changed after publication.
 The count can be outside the text and type predicate. The original still needs evidence for
-**all** its fields. For an exhaustive first relevance page, START keeps a PostgreSQL visibility
-snapshot of at most 8 KiB, bound to this store and restore generation. No connection stays open
-during the engine read. If the snapshot does not fit, only the original coverage rules apply.
+**all** its fields. For an exhaustive first relevance page or a fresh unscoped suggestion
+ranking, START keeps a PostgreSQL visibility snapshot of at most 8 KiB, bound to this store
+and restore generation. No connection stays open during the engine read. If the snapshot
+does not fit, only the original coverage rules apply.
 
 At FINAL the [terminal reader](../public-filter-terminal-population.ts) checks every raw and
 canonical key. A newer own position can qualify only for a visible, direct raw original whose
@@ -72,7 +73,10 @@ so even a second correction fully settled during the visit prevents release.
 
 This uses one keyed witness per changed original and never pages through history. A pending
 population input, a simultaneous withdrawal proof or a change of identity still blocks reuse.
-It grants no ACK. Suggestions and lexical keyword visits keep their own coverage requirements.
+It grants no ACK. The [prefix reader](../../search/terminal-suggestion-window.ts) must
+prove its entire capped ranking on one unchanged primary, including rejected hits. Every
+home must be current. Only direct hits in that ranking can supply replacement evidence.
+Scoped refills, retained suggestion PITs and lexical keyword visits keep their own coverage rules.
 
 ### The first attached page after a correction
 
