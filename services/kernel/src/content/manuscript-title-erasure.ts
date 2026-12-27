@@ -1,3 +1,4 @@
+import { retireDiscovery } from './manuscript-discovery-events.ts';
 import type { Pool } from 'pg';
 import { AccessUnavailableError, LifecycleDeniedError } from '../access/contract/index.ts';
 import { CommandUnavailableError, noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
@@ -110,6 +111,7 @@ export async function eraseManuscriptTitlePage(pool: Pool, editorId: string, ste
       return {
         value: row.cleared < 25,
         events: [
+          ...(await retireDiscovery(tx, catalogueId, true)),
           {
             type: 'com.rezics.content.manuscript.changed.v1',
             subject: catalogueId,

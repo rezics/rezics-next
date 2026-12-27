@@ -30,10 +30,12 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | Open either of two chapters from the edition’s Contents. | anonymous | apps/web/src/stories/book/works/the-atlas-of-borrowed-days.stories.tsx#EditionContents |
 | Quote a print chapter with no linked text. Go to the previous chapter for a reading link. | contributor | apps/web/src/stories/book/works/dream-of-the-red-chamber.stories.tsx#PrintChapter |
 | Confirm which occurrence needs a reading link. Switching to a different occurrence blocks submission. | contributor | apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#ProposeReading (interaction) |
+| Copy the opening excerpt link, propose it for No. 1, check the pending proposal and return to compare the unchanged No. 6. | guest source → contributor | apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#OpeningExcerpt, apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#LinkOpening, apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#PendingOpening (interaction) |
 | Check the published title before sharing an opening with a private rename pending. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ShareOpening |
 | Recover when the opening is withdrawn before copying. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ShareWithdrawn |
 | Review or withdraw a chapter release separately from the opening. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ChapterRelease |
-| Follow the author’s shared opening to the first chapter of that same original without a linked Subject. | anonymous | missing |
+| Open the author’s shared link to The Last Ferry, read A ticket for two and return to the same opening without a linked Subject. | anonymous | apps/web/src/stories/book/reader/shared-original.stories.tsx#Guest |
+| Reopen the same link after withdrawal. | anonymous | apps/web/src/stories/book/reader/shared-original.stories.tsx#Withdrawn |
 
 ## Reader, authoring and admitted Search entries
 
