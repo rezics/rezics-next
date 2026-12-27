@@ -11,8 +11,10 @@ each boundary and then the same observation end to end.
 
 ## Installed analyzer acceptance
 
-Use the documented [OpenSearch image](../../../services/kernel/db/search/opensearch/Dockerfile)
-with OpenSearch 3.9.0 and `analysis-icu`. Check the installed `cjk_bigram_v2` mapping and stored
+Use the [pinned engine and base digest](../../../services/kernel/db/search/opensearch/image.json)
+with the [OpenSearch image](../../../services/kernel/db/search/opensearch/Dockerfile) and `analysis-icu`.
+Update the receiver descriptor with the engine. The [image builder](../../../services/kernel/scripts/search.ts)
+checks both inputs before reuse. Check the installed `cjk_bigram_v2` mapping and stored
 offsets. Keep three observations separate.
 
 1. Compare actual [tokens](../../../services/kernel/test/search/index-definition.test.ts)

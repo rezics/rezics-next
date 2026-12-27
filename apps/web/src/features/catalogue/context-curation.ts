@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
+import { relationHasTargetSlot } from '@rezics/definitions/contract';
 import { pickText } from '@rezics/composition';
 import {
   candidateContext,
@@ -13,12 +14,7 @@ import {
   type CandidateSlot,
   type ContextComparison,
 } from '../../subject/candidates';
-import {
-  relationFields,
-  relationHasTargetSlot,
-  relationSlotMatches,
-  validRelationSlot,
-} from '../../subject/relation-candidates';
+import { relationFields, relationSlotMatches, validRelationSlot } from '../../subject/relation-candidates';
 
 const unavailableViewerActions = { state: 'unavailable', reason: 'unavailable' } as const;
 

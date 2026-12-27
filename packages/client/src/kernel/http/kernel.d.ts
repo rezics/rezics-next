@@ -8052,6 +8052,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         query: { limit?: string | number; cursor?: string; view?: 'BASIC' | 'FULL'; realmId?: string; };
         response: {
           200: Readonly<{ subjects: readonly import('../library/contract/index.ts').ContinueSubject<import('../semantic/index.ts').SubjectSummary>[]; next: string | null; }>;
+          202: { preparing: true; };
           400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
           401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
           403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;

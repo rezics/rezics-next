@@ -15,6 +15,7 @@ import {
 } from '../src/features/catalogue/people-biography';
 import { personBiographyReturn } from '../src/features/pages/subject-visit-navigation';
 import { sealFacts, sendFacts, type FactDraft } from '../src/features/catalogue/subject-facts';
+import { candidateSlotForStatement } from '../src/subject/relation-candidates';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -216,8 +217,22 @@ test('Person biography groups bind admitted multilingual documents, occupations 
     sealed = sealed.map((entry) => ({ ...entry, result: outcome }));
   });
   expect(sealed[0]?.result).toMatchObject({ ok: true, kind: 'proposed-awaiting-review', candidate: peopleCandidateId });
-  const review = await fixture.review('wdt:P106').read('wdt:P106');
+  const submitted = sealed[0]!.submission!;
+  const slot = candidateSlotForStatement(submitted.statement, submitted.release);
+  const transport = fixture.review('wdt:P106');
+  const review = await transport.read('wdt:P106', undefined, undefined, undefined, slot);
   expect(review.ok && review.page?.candidates[0]?.id).toBe(peopleCandidateId);
+  const listing = fixture.calls.find((call) => call.method === 'GET' && call.path.endsWith('/candidates'));
+  expect(listing?.query.get('target')).toBe(writer);
+  if (!slot) throw new Error('Expected the submitted occupation target');
+  const command = { id: fixture.id, property: 'wdt:P106', candidate: peopleCandidateId, slot };
+  await transport.confirm({ ...command, operation: 'accept', head: null, key: crypto.randomUUID() });
+  const adopted = await transport.confirm({ ...command, operation: 'adopt', head: 1, key: crypto.randomUUID() });
+  expect(adopted).toMatchObject({ ok: true, kind: 'selected' });
+  expect(fixture.person.subject.statements['wdt:P106']!.map((item) => item.id)).toEqual([
+    '00000000-0000-4000-8000-00000000d221',
+    peopleCandidateId,
+  ]);
   expect(fixture.person.subject.statements['wdt:P106']![0]!.value.content).toBe(occupation);
 });
 

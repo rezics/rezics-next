@@ -72,6 +72,10 @@ any actual edits. Measure each rate separately under the [mixed workload](../../
   count. Fan-out adds one hit per affected registration and an extra seek at each continuation. A popular
   Subject can affect every build. A changed original and terminal can both require proof.
 - Each [list turn](collection-title-index.ts) rotates one due header. Failures leave the lease reclaimable.
+  The first [settlement](collection-title-apply.sql) pins both the serving format and the verified physical
+  installation. Every later write, including an empty ready check, must match both, the source generation
+  and basis, the publication epoch and the ticket version. A different format or installation retires the
+  build. The next sweep can start a fresh build after withdrawal.
   Ready lists get a source and format audit after ten minutes. Active work, withdrawal and corrections
   rejoin the due order immediately. The first scan registers up to two [reverse edges](collection-title-register.sql)
   per raw support before observing its title. An earlier missed edit is covered by that later observation.
@@ -81,11 +85,23 @@ any actual edits. Measure each rate separately under the [mixed workload](../../
 - Each list turn reserves [metadata](canonical-source-bounds.ts) plus 464 candidates (100 supports, up to 200
   registrations, 100 key writes and 64 possible withdrawals), 400 witnesses, 8192 rows, 3072 points and
   possible misses, 48 statements and 1 MiB. Projection and confirmation run outside transactions and have
-  their own limits. A missing native title point retires a build. A transport failure preserves progress.
+  their own limits. One [packet](collection-title-packet.ts) validates at most 100 positional answers.
+  Per terminal the 4,096-byte settlement reservation covers up to 3,074 hex key bytes, 64 hex proof bytes,
+  the UUID and array framing. The fixed 8 KiB covers the statement and header, including the installation.
+  A missing native title point retires a build. A transport failure preserves progress.
 - Setup scales with the raw population, including duplicates. A million distinct single-support groups cost
   10,000 full scans, an empty scan and a clean proof before corrections. Scans are shared even if no one
-  visits. Store one 1–1537 byte key and its ordered index entry per terminal, and a registration with two
-  lookup orders and a partial dirty index per distinct original or terminal. See [withdrawal](retention-inventory.md#retention-inventory).
+  visits. Store one 1–1537 byte key and its ordered index entry per terminal. A visible input adds a
+  32-byte proof in the same row, including visible absence and overflow. This adds 32 MB per million
+  visible terminals before row overhead. A withheld input has only the missing key and an empty proof.
+  Each distinct original or terminal also needs a registration with two lookup orders and a partial dirty
+  index. See [withdrawal](retention-inventory.md#retention-inventory).
+
+The [proof migration](../../db/library/migrations/20261227112443_collection_title_input_proof.sql)
+requires exclusive access with incompatible workers stopped. Both directions discard the disposable
+keys, registrations and build headers together. Original inputs cannot be recovered from old normalized
+keys. Native heads and the shared change publication survive. Budget a fresh sweep and full setup for each
+eligible list. A previous visit cannot continue on a replacement build.
 
 At [100 distinct Book creations/s](../../../../docs/development/performance/product-serving.md#score-one-offer)
 with no affected lists, a sustained full-batch rate r above one successful pass/s is necessary for recovery.
@@ -137,7 +153,7 @@ admission and the canonical cut when the raw population requires an ordered visi
 [locator](direct-collection-guest-key.sql) pays two points to derive the native keys. The
 [decision](direct-collection-guest.sql) repeats the live header and home checks within the eight
 canonical points and adds the Global partition and temporal opening. Both statements share one
-lease. After projection and reproof, repeat the decision alone on a fresh lease. Each page,
+lease. After projection and reproof, repeat the decision on a fresh lease. Each page,
 including a continuation, pays these [charges](direct-collection-guest.ts) independently.
 
 | Parent and canonical work | Statements | Points including lease | Rows reserved | Empty seeks reserved |
@@ -159,17 +175,48 @@ when empty. Each nonempty [guest disclosure](direct-collection-visitor.ts) still
 statement with both database timestamps.
 
 A ready curated [title order](direct-collection-title.ts) pays three points at open and close for the header,
-shared publication and absence of outstanding repairs.
+shared publication and absence of outstanding repairs. Pin the format, installation, publication epoch, build,
+revision and lineage across reads and closure. A live engine consumer also supplies the required installation.
+
+A no-text name visit on the guest path above can [pair the two title heads](direct-collection-guest-title.ts)
+with the corresponding parent decisions. The locator and opening pair then use two statements on one
+lease for 16 points and 72 rows. Close both on one new lease after the final coverage and reader checks
+for one statement, 14 points and 64 rows. Neither head consumes candidates or witnesses. Count the
+three opening header points once when estimating page width.
+
+- After the locator settles, hold ten opening misses. Only a complete, eligible parent can probe the
+  title, with one fence miss and up to three header misses. At close hold thirteen, since the original
+  generation and basis must be checked even if parent authority was withdrawn. Charge four for each
+  complete pair, including a missing header.
+- Keep the tagged standalone header plus 1 KiB per attempt. The tagged combined SQL plus 8 KiB of
+  fixed parent data must fit the ordinary decision price. A Global handoff precludes an opening attempt,
+  so reserve the larger of the opening header and the usual groups of six locator bytes. At close
+  subtract the header before sizing the locator. Keep the full bound on uncertain dispatch.
+- A tight allowance or oversized SQL selects separate reads before dispatch. An admitted missing
+  header needs no second probe. Either close path must complete before the visit can settle.
+
 Each [range](direct-collection-title-range.sql) uses one statement under that header. The seed costs up to
 six points including the publication and dirty guard. At most 100 further steps each seek the next
 support, then on exhaustion the next title and its first support, and verify the live member. Each probe
 pays its own index descent. For f further steps the range reserves 32 + 16f rows and the statement
-plus 8 KiB + 4f KiB. The inclusive lookahead counts toward the requested width. An exclusive
+plus 8 KiB + 4f KiB. Each 4 KiB slot covers a key of up to 1,537 bytes and its 32-byte input proof
+even with hexadecimal bytea transport, the support fields and framing. Only denied supports can use
+the withheld marker. The inclusive lookahead counts toward the requested width. An exclusive
 resume charges one extra anchor candidate and witness. Both use the same reader and proof prices above.
 With one readable support per title and no residual, 100 plus one costs 304 candidate keys across both
 ranges, pair observations and reproofs, including the checked anchor. Duplicates and denials can take
-the entire source across resumable steps. An incomplete group never proves exhaustion. These logical
-charges exclude Search work and do not establish native plan or service budget fit.
+the entire source across resumable steps. An incomplete group never proves exhaustion.
+
+For a saved ready window, [hydrate](direct-collection-title-hydrate.sql) replaces the final membership
+query after private projection. For each nonempty packet of n ≤ 100 distinct locators, one statement
+checks the pinned publication and reads the exact title, canonical reference and live member. Reserve
+3 + 3n points and possible empty seeks, 16 + 12n rows, n witnesses and statement bytes plus 2 KiB + 4n KiB
+including the three input UUID arrays. A miss pays the full packet and invalidates the page. Successful
+points require the same current pair disclosure as the ordinary proof. Count n candidates once in that
+disclosure. Nothing escapes a denied packet. A saved page with 100 results and one extra costs 101
+Library candidates, 309 lookup points and two lookup statements plus both disclosure packets and
+the usual closing guards. Search pays for 101 locator slots separately. These logical charges do
+not establish native plan or service budget fit.
 
 For [sealed output](direct-collection-output.ts), the two selected checks use zero-width reads.
 Both pay actual accepted bytes and native authority. The intervening [immutable range](direct-collection-output-range.sql)

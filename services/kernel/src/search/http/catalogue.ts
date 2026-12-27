@@ -1,14 +1,17 @@
 import { classifyUnavailability } from '../../access/unavailable.ts';
+import { ordinaryGuestCatalogue } from '../../access/anonymous-subject-read.ts';
 import { BOOK_TOPIC_PROPERTIES, BOOK_TOPIC_SAMPLE_SIZE } from '../../semantic/book-topics.ts';
-import type { CopyWorkListPresentationResult } from '../../semantic/copy-work-reader-port.ts';
+import type { CopyWorkListOpening, CopyWorkListPresentationResult } from '../../semantic/copy-work-reader-port.ts';
 import { hasQueryAccounting, withBoundedReadOnlyTransaction } from '../../database/pool.ts';
 import { composedBookSummaries } from '../composed-book-reads.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { SearchFreshnessSchema } from '../search-context.ts';
 import { chooseLabel } from '../../semantic/language.ts';
-import { readListPresentationFacts } from '../../semantic/copy-work-application.ts';
+import { openBookListPresentationOnSummary, readListPresentationFacts } from '../../semantic/copy-work-application.ts';
+import { hasVerifiedReleaseDigest } from '../../semantic/definition-release-read.ts';
 import { compileKinds } from '../query.ts';
 import {
+  canBatchSummaryDecisions,
   prepareSummaryDecisions,
   readSubjectSummaries,
   summaryAuthorization,
@@ -242,6 +245,8 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
       authority?: { access: Access; actor: Actor };
       bookPage?: object;
       bookIdentity?: boolean;
+      /** Only the standalone native Books route can opt into this Summary observation. */
+      shareBookOpening?: boolean;
       topicSample?: () => boolean;
     } = {},
   ): Promise<Omit<T, 'subjects'> & { subjects: (T['subjects'][number] & { summary: SubjectSummary | null })[] }> {
@@ -287,30 +292,75 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
               read,
             })
           : undefined;
-      const summaries = await (batch ?? read(ids, original));
-      // Typed Book and Edition candidates can contain terms alone. Read display facts once for the selected
-      // originals, with the same native disclosure as mixed results, after ranking and pagination.
-      const books =
+      const list =
         options.bookIdentity && options.authority
-          ? page.subjects.flatMap(({ id, type }) => {
-              const summary = summaries.get(id);
-              return (type === 'schema:Book' || type === 'bf:Instance') && summary?.id === id && summary.type === type
-                ? [id]
-                : [];
-            })
-          : [];
-      const identities =
-        books.length && options.authority
-          ? await readListPresentationFacts(
-              { pool, routeKey, ...options.authority, deadline: original, coLocatedHomes: true },
-              books,
-              { ...(languages.length ? { languages } : {}), bookCounts: [] },
-            ).catch((error: unknown) => {
-              // A changing optional credit must not hide an otherwise readable result.
-              if (error instanceof ProblemError && error.code === 'semantic_not_ready') return;
-              throw error;
-            })
+          ? { pool, routeKey, ...options.authority, deadline: original, coLocatedHomes: true as const }
           : undefined;
+      const listOptions = { ...(languages.length ? { languages } : {}), bookCounts: [] as const };
+      let opening: CopyWorkListOpening | undefined;
+      let summaries: ReadonlyMap<string, SubjectSummary | null>;
+      if (
+        options.shareBookOpening &&
+        !options.bookPage &&
+        !options.topicSample &&
+        list &&
+        active &&
+        ids.length > 0 &&
+        ids.length <= 100 &&
+        new Set(ids).size === ids.length &&
+        page.subjects.every((row) => row.type === 'schema:Book' && !('facts' in row) && routeOf(row.id) !== null) &&
+        !hasQueryAccounting(pool) &&
+        canBatchSummaryDecisions(list) &&
+        ordinaryGuestCatalogue(list.access, list.actor) &&
+        Number.isSafeInteger(active.head) &&
+        active.head > 0 &&
+        hasVerifiedReleaseDigest(active.release, active.digest)
+      ) {
+        summaries = await readSubjectSummaries(
+          {
+            ...list,
+            expectedBookRelease: {
+              digest: active.digest,
+              head: active.head,
+              stale: () => new ProblemError('search_restart_required'),
+            },
+          },
+          ids,
+          {
+            languages,
+            async observeBookSummaries(rows) {
+              if (ids.every((id) => rows.get(id)?.id === id && rows.get(id)?.type === 'schema:Book'))
+                opening = await openBookListPresentationOnSummary(list, ids, listOptions);
+            },
+          },
+        );
+      } else {
+        summaries = await (batch ?? read(ids, original));
+      }
+      // Ranked candidates can contain terms alone. Use only disclosed originals for display facts.
+      // Summary has released its lease. Foreign owners and the independent List close run only now.
+      async function readIdentities() {
+        if (!list) return;
+        try {
+          if (opening) {
+            const visit = await opening();
+            return (await visit.finish()) ?? undefined;
+          }
+          const books = page.subjects.flatMap(({ id, type }) => {
+            const summary = summaries.get(id);
+            return (type === 'schema:Book' || type === 'bf:Instance') && summary?.id === id && summary.type === type
+              ? [id]
+              : [];
+          });
+          if (!books.length) return;
+          return await readListPresentationFacts(list, books, listOptions);
+        } catch (error) {
+          // A changing optional credit must not hide an otherwise readable result.
+          if (error instanceof ProblemError && error.code === 'semantic_not_ready') return;
+          throw error;
+        }
+      }
+      const identities = await readIdentities();
       let topics: CopyWorkListPresentationResult | undefined;
       if (
         options.topicSample &&

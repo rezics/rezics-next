@@ -11,6 +11,7 @@ import { selectedCost } from '../work/selected-runtime-cost.ts';
 import { CANONICAL_SOURCE_RECEIVING_COST } from './canonical-source-bounds.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
 import { CollectionSourceLedger } from './collection-native-work.ts';
+import { titlePacket } from './collection-title-packet.ts';
 import { readNativeCollectionMetadata, type NativeCollectionMetadata } from './collection-source-native.ts';
 import type { CollectionTitleProjector } from './contract/index.ts';
 import { cutCost, readCuratedHead } from './direct-collection-head.ts';
@@ -36,6 +37,7 @@ type Ticket = {
   version: string;
   state: 'pending' | 'scan' | 'repair' | 'ready' | 'drain';
   format: string | null;
+  installation: string | null;
   publication: string | null;
   epoch: string | null;
   frontier: string | null;
@@ -171,8 +173,11 @@ async function advance(
   metadata: NativeCollectionMetadata,
 ) {
   const projector = await input.projector();
-  if (!hex.test(projector.format)) unavailable();
-  if (ticket.format !== null && ticket.format !== projector.format) return retire(input, ledger, ticket);
+  const { format, installation } = projector;
+  if (typeof format !== 'string' || !hex.test(format) || typeof installation !== 'string' || !hex.test(installation))
+    unavailable();
+  if (ticket.state !== 'pending' && (ticket.format !== format || ticket.installation !== installation))
+    return retire(input, ledger, ticket);
   const building = ticket.state === 'pending' || ticket.state === 'scan';
   // A raw range contributes at most two distinct reverse edges per row.
   const page = await pinned(
@@ -186,21 +191,14 @@ async function advance(
     (client) => (building ? scan(client, ticket, epoch) : repair(client, ticket)),
   );
   if (!page) return retire(input, ledger, ticket);
-  const ids = page.terminals;
-  const values = ids.length ? await projector.keys(ids) : [];
+  const terminals = Object.freeze(page.terminals);
+  const values = terminals.length ? await projector.keys(ticket.build, terminals) : [];
   if (values === 'withdrawn') return retire(input, ledger, ticket);
-  if (values.length !== ids.length) unavailable();
-  const encoded = values.map((key) => {
-    if (
-      !(key instanceof Uint8Array) ||
-      !key.length ||
-      key.length > 1537 ||
-      (key[0] !== 0x73 && !(key.length === 1 && key[0] === 0x7a))
-    )
-      unavailable();
-    return Buffer.from(key).toString('hex');
-  });
+  const { ids, encoded, proofs } = titlePacket(terminals, values);
+  // Confirm outside both structural transactions, even on EOF and a clean
+  // ready audit. Never substitute a newer projector identity on settlement.
   await projector.confirm();
+  if (projector.format !== format || projector.installation !== installation) unavailable();
   const n = ids.length;
   const d = page.changed.length;
   const idle = page.state === 'ready';
@@ -215,7 +213,9 @@ async function advance(
         ...locator(ticket),
         generation: ticket.generation,
         basis: ticket.basis,
-        format: projector.format,
+        prior: ticket.state,
+        format,
+        installation,
         epoch,
         state: page.state,
         frontier: page.frontier,
@@ -225,8 +225,9 @@ async function advance(
         idle,
         ids,
         encoded,
+        proofs,
       });
-      if (!moved?.moved || moved.applied !== n) unavailable();
+      if (moved?.moved !== true || moved.applied !== n) unavailable();
       return true;
     },
   );
@@ -256,7 +257,8 @@ export async function maintainCollectionTitles(input: Input): Promise<boolean> {
   const { route, collectionId } = ticket;
   if (
     (ticket.state === 'scan') !== (ticket.frontier !== null) ||
-    (ticket.state === 'pending') !== (ticket.format === null)
+    (ticket.state === 'pending') !== (ticket.format === null) ||
+    (ticket.format === null) !== (ticket.installation === null)
   )
     return retire(input, ledger, ticket);
   const { metadata } = await ledger.run((allowance) =>

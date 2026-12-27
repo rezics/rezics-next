@@ -34,13 +34,13 @@ export type InboxDependencies = Readonly<{
 export const INBOX_SELECTIONS = ['all', 'unread'] as const;
 export type InboxSelection = (typeof INBOX_SELECTIONS)[number];
 export const DEFAULT_INBOX_SELECTION: InboxSelection = 'all';
+export type InboxKindFilter = Extract<NoticeCandidate['kind'], 'reply' | 'mention' | 'moderation_decision'>;
 // Literal predicates keep the partial recipient indexes usable with generic plans.
-const kindPredicates = {
+const kindPredicates: Record<InboxKindFilter, ReturnType<typeof pg>> = {
   reply: pg`AND n.kind='reply'`,
   mention: pg`AND n.kind='mention'`,
   moderation_decision: pg`AND n.kind='moderation_decision'`,
-} satisfies Partial<Record<NoticeCandidate['kind'], ReturnType<typeof pg>>>;
-export type InboxKindFilter = keyof typeof kindPredicates;
+};
 const LIST_CURSOR_EPOCH = 2;
 const MARK_SEEN_METHOD = 'POST' as const;
 

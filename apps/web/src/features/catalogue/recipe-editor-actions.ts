@@ -1,6 +1,8 @@
 import { parseRecipeVisit } from './recipe-current-visit';
 import { originalReaderInput } from './editor-reader-input';
 import { candidateAuthorization, expectedCandidateReader } from '../../subject/candidate-admission';
+import { validRelationSlot } from '../../subject/relation-candidates';
+import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -45,9 +47,9 @@ function reviewAddress(input: ReviewAddress): ReviewAddress {
     (input.cursor !== undefined && (typeof input.cursor !== 'string' || input.cursor.length > 8192)) ||
     (input.session !== undefined && (typeof input.session !== 'string' || input.session.length > 16384)) ||
     (input.slot !== undefined &&
-      (!input.slot.target ||
-        !recipeUuid.test(input.slot.target) ||
-        Object.keys(input.slot).some((key) => key !== 'target')))
+      (!validRelationSlot({ property: input.property, ...input.slot }) ||
+        (input.slot.sameAs !== undefined && input.slot.sameAs.length > 8192) ||
+        Object.keys(input.slot).some((key) => !['target', 'sameAs', 'key'].includes(key))))
   )
     throw new Error('Invalid recipe review');
   return {
@@ -95,7 +97,7 @@ export const confirmRecipeReview = createServerFn({ method: 'POST', strict: fals
       (input.head !== null && (!Number.isSafeInteger(input.head) || input.head < 1)) ||
       (input.selection !== undefined &&
         (!Array.isArray(input.selection) ||
-          input.selection.length > 32 ||
+          input.selection.length > MAX_SLOT_SELECTION ||
           input.selection.some(
             (entry) => !entry || !recipeUuid.test(entry.candidate) || !['normal', 'preferred'].includes(entry.rank),
           )))

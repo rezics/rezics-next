@@ -46,14 +46,23 @@ export type VisitorCollectionSource = OrderedCollectionSource &
     titles?(
       format: string,
       allowance: WorkAllowance,
+      /** A visit that also uses the live engine must match the builder's allocation. */
+      installation?: string,
     ): Promise<Readonly<{ index: CollectionTitleIndex | null; work: WorkReceipt }>>;
     /** Recheck the live source and its visibility even when no witness survived. */
     close(allowance: WorkAllowance): Promise<WorkReceipt>;
   }>;
 
+/** Search binds a normalized key to its original input and this exact build.
+ * Both byte strings are private to the publication and its authorized reads. */
+export type CollectionTitleKey = Readonly<{ terminal: string; key: Uint8Array; proof: Uint8Array }>;
+export type CollectionTitleRow = CollectionWitness & CollectionTitleKey;
+
 /** A shared order supplies no authorization. The parent source still proves every
  * result and closes both membership and the reader's selection. */
 export type CollectionTitleIndex = Readonly<{
+  build: string;
+  installation: string;
   digest: string;
   /** Complete Semantic changes covered by the index, independent of viewer and predicate. */
   lineage: string;
@@ -63,15 +72,25 @@ export type CollectionTitleIndex = Readonly<{
     limit: number,
     allowance: WorkAllowance,
     reader: OrderedCollectionReader,
-  ): Promise<Readonly<{ witnesses: readonly OrderedCollectionRow[]; next: string | null; work: WorkReceipt }>>;
+  ): Promise<Readonly<{ witnesses: readonly CollectionTitleRow[]; next: string | null; work: WorkReceipt }>>;
+  /** Reopen saved locators against the same build after current disclosure. */
+  hydrate(
+    witnesses: readonly CollectionWitness[],
+    allowance: WorkAllowance,
+    reader: OrderedCollectionReader,
+  ): Promise<Readonly<{ witnesses: readonly CollectionTitleRow[]; work: WorkReceipt }>>;
   close(allowance: WorkAllowance): Promise<WorkReceipt>;
+  /** Close this index and its exact source once. Only a synchronous decline
+   * before dispatch leaves the two independent closes available. */
+  closeWithSource?(source: VisitorCollectionSource, allowance: WorkAllowance): Promise<WorkReceipt> | undefined;
 }>;
 
 /** Structural keys for one exact installation. Visibility is always proved at read time. */
 export type CollectionTitleProjector = Readonly<{
   format: string;
+  installation: string;
   // Only a completed native proof can withdraw a build. Transport failures reject.
-  keys(terminals: readonly string[]): Promise<readonly Uint8Array[] | 'withdrawn'>;
+  keys(build: string, terminals: readonly string[]): Promise<readonly CollectionTitleKey[] | 'withdrawn'>;
   confirm(): Promise<void>;
 }>;
 

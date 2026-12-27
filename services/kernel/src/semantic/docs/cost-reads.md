@@ -49,11 +49,43 @@ Expanded Global heads keep the stored `search_selected` body and adoption rank.
   covers compact and expanded heads, retract, competing candidates, lifecycle, rank, qualifier, late commit, Context,
   disclosure and unreadied coverage. This does not claim a new Search page acceptance.
 
+## Whole-Subject visibility
+
+[Hide and restore](../links.ts) both seek the [all-state membership range](../list-outbound-visibility.sql)
+for one holder. Read up to 101 rows and consume up to 100 in (Context, property, filter, statement)
+order. Carry the last consumed tuple on the same revision, security revision, release and visibility
+event only when a lookahead exists. Even a page with no eligible changes advances. A fixed set of N
+addresses including absences costs P = max(1, ceil(N/100)) range starts and N + P − 1 returned rows per
+complete pass. Separate membership changes own additions behind the cursor.
+
+Hide sends the stored target and the unfiltered cast member's Character inverse withdrawals before the
+forward withdrawal. A retry before that final commit still has the original addresses. Every strictly
+older membership, including an absence, advances its negative clock. This fences a delayed restore
+that read the old absence before another worker passed its checkpoint. Charge up to 100 forward and
+200 inverse proposals per page, split by receiving home in batches of at most 100 plus redirect work.
+Current or newer negatives incur no writes. No slot or holder-label read is required for hide.
+
+[Restore](../link-visibility.ts) reads the visible holder, original release, current holder keys,
+effective Global selections and Context overrides on one public snapshot per page with work.
+Charge one batch of up to 100 Global slot addresses, defaults per distinct local Context, and up to
+100 local selections including inheritance and acceptance reads. A slot can recur across pages.
+Charge its fact reads and qualifier expansion each time. Only admitted statements and filters reach
+the receivers. Each admitted unfiltered cast member can also supply its matching Character inverse.
+The same limits on proposals apply. Revisit an equal-version positive to finish inverse delivery and
+the exact installation check before advancing. [Interrupted cast coverage](../../../test/semantic/directed-cast-person-credits.test.ts)
+splits the unfiltered and role copies across a page boundary after a full page of withdrawals.
+
 ## Anchored subject read
 
 Global relation previews share one SQL statement across the type's relation properties. Each property seeks
-the ordered Global range for the subject and reads up to 13 candidates (12 plus a sentinel). A Context uses
-up to 12 Global candidates per property for inherited-slot resolution and keeps its own override-aware page.
+the ordered Global range for the subject and reads up to 13 candidates (12 plus a sentinel).
+[Payload hydration](../subject-global-link-previews.sql) uses one point per admitted row on
+(route, subject, Context, property, filter, statement), checking presence, relation, order and target in
+the same snapshot. [Representative editions](../summaries-representative-editions.sql) use the same
+key for at most 12 slot locators per requested holder. The ordered preview range still checks relation
+on its live index. Charge any skipped nonrelation entries if a property contains both kinds.
+A Context uses up to 12 Global candidates per property for inherited-slot resolution and keeps its own
+override-aware page.
 Private candidates, current-fact disclosure and the final 12-entry merge use the same transaction snapshot.
 Scalar properties share one indexed head query. Each declared slot contributes at most its newest operation;
 the same snapshot resolves the compact or expanded facts and applies disclosure.
@@ -62,19 +94,27 @@ the same snapshot resolves the compact or expanded facts and applies disclosure.
 - Bound: Rows O(F + 12 × p), where F is at most 512 descriptive facts and p is the number of relation properties on the type (at most 64); each property range reads one extra sentinel row to continue the preview. Blocks are O((F + 13p + related) log N). Semantic statements are O(p + related partitions), plus one visibility probe per candidate id in each Access eligibility phase, grouped by touched partition, and Access decision batches of at most 200 ids. Independent of the number of relations held and of U×t. The display fills add O((i + 1) × (labels + 65)) rows for i ≤ 256 related ids and O(subject, edition and media partitions) statements. Permission remains the existing `subject:read` decision for each disclosed related id.
 - Growth check: `test/semantic/growth-relations.test.ts`: `A subject read examines the same rows whatever the number of relations it holds`; `test/semantic/growth-reads.test.ts`: `Anchored subject read stays within its bound as the subject's history grows`.
 
-Anonymous Global Detail rechecks its admitted imported support and its holders in one final native snapshot after
-assembly. The final cut includes terms whose SourceRecord metadata is absent. If a selected tuple was taken down
-or its holder evidence changed, Detail returns retryable `503 semantic_not_ready` with `Retry-After: 1`. A fresh
-request returns the current `200` with the withdrawn text and attribution removed, including the self-summary
-label when it used that text. For one holder and one Source tuple the guard adds four logical reads: one Access
-preparation point on a released connection, then the holder identity, batched Source-home state and exact fence
-reads in the final transaction. Detail without admitted imported support skips the guard. The mounted regression
-(`mxc6uiiv-9899a3e7`, 61 assertions) holds native SourceRecord hydration across a committed takedown and preserves
-byte-identical responses across an unrelated takedown.
+Anonymous and signed Global Detail recheck the imported support of displayed facts and terms in one final
+snapshot after metadata, related reads and any independent Content reads. This includes support without
+SourceRecord metadata. A takedown or changed holder proof at that snapshot gives retryable
+`503 semantic_not_ready` with `Retry-After: 1`. A fresh authorized read omits withdrawn text and attribution,
+including a self-summary label excluded from Detail. A later takedown during response delivery cannot revoke
+an already authorized snapshot. Without admitted imports Detail skips the final check.
+
+Signed Global Detail prepares fresh Access checks for H holders (the terminal and contributing originals), then
+verifies each permission and identity in one additional repeatable-read transaction. For F distinct Source
+tuples including field group, budget H identity queries plus one combined home and fence query for F ≤ 100.
+Above 100, budget H identity queries, one home batch and ceil(F/100) fence queries. Access work and three
+transaction controls are additional. The check reuses the displayed support without rereading slots, documents
+or metadata.
 
 Ordinary anonymous Global Detail hydrates metadata and checks the final holder and Source fence under one
 connection lease. Metadata commits before the final snapshot opens, so a withdrawal committed during hydration
-is visible there. Detail uses the exact layer and digest from its holder snapshot, even for a private
+is visible there. For one holder and one tuple the four logical reads are Access preparation, holder identity,
+home state and exact fence. Ordinary anonymous Books combine the last two in one statement.
+The anonymous regression (`mxc6uiiv-9899a3e7`, 61 assertions) holds native SourceRecord
+hydration across a committed takedown and preserves byte-identical responses across an unrelated takedown.
+Detail uses the exact layer and digest from its holder snapshot, even for a private
 Context composition that no write has registered. Reads never publish that digest.
 [Mounted withdrawal case](../../../test/semantic/subject-detail-source-withdrawal.test.ts)
 
@@ -99,12 +139,30 @@ append, with no additional SQL. The API round trips are covered by
 
 ## Key-change re-emission page
 
-- Touches: a name or date change selects its own order kind on both copies. The partial indexes start with route, Subject and kind, then the five cursor fields. Type changes still visit every kind. Each direction takes at most 101 present rows, emits at most 100 addresses and persists the last emitted property, opposite endpoint, statement, filter and Context when another row exists. The holder seeks successive tuples and writes its own source keys and up to 100 inverse copies. The target uses one range and [one statement](../read-outbound-for-target-reemit.sql) for up to 100 exact holder probes on the same database. Each locator carries the holder route. Results keep the first-seen route order. Receiving commands still respect the individual ownership boundaries. A changed forward key may retire one physical tuple and install one replacement.
+- Touches: a name or date change selects its own order kind on both copies. The partial indexes start with route, Subject and kind, then the five cursor fields. Type changes still visit every kind. Each direction takes at most 101 present rows, emits at most 100 addresses and persists the last emitted property, opposite endpoint, statement, filter and Context when another row exists. The holder seeks successive tuples and writes its own source keys and up to 100 inverse copies. The target uses one range and [one statement](../read-outbound-for-target-reemit.sql) for up to 100 exact holder probes on the same database. Each locator carries the holder route. Results keep the first-seen route order. Receiving commands still respect the individual ownership boundaries. A changed forward key updates the [existing membership](links.md#outbound-membership) once.
 - Bound: for K matching physical rows including filter expansions, Contexts and suppressions, each direction takes max(1, ceil(K/100)) pages on a fixed cut. A rename with one million position-only copies drops from 10,000 pages to one empty dependency seek and zero mirror writes in that direction. With t full pages drained per second the sustained arrival rate must stay below 100t matching copies per second before retries and receiving costs. This is an index and service-demand model. The homogeneous label fixture below does not establish a mixed-order planner choice.
 - Date installation: each publication point and inverse row stores one additional 64-bit clock. A forward row stores both endpoint clocks. Each inverse row also stores the order kind. Only live name and date dependencies enter the two extra indexes. A positive page of 100 pre-reads at most 100 distinct holders on the inverse side or 200 distinct endpoints on the forward side. The [date page](../link-date-points.sql) shares the common proof and sends exceptions through the complete reader described below. Each proposed positive date copy queues one post-commit check of both clocks and both exact addresses. A mismatch can require two fresh endpoint reads, one forward detail probe and three conditional receiving writes. A refresh never schedules another installation check. See [the writer rules](links.md#date-order-and-membership).
 - Growth check: `test/semantic/growth-key-reemit.test.ts` — `holder and target key re-emission independently bound each page as degree grows`. At degree 64, 512 and 4096 both edits use the same hot route and separate mirror homes. Each sees 500 unrelated Book origins per degree pointing at one other Person on that route. The first grow loads and charges the shared subjects, revisions, facts, both link projections and counts once. It also loads both two-filter neighborhoods. The second grow drains the holder continuation before staging the target. Each profile keeps its own index, page, continuation, eventual catch-up and full measured growth checks.
 
-For positive date copies, let U be distinct endpoints in one receiving page and E the exceptions. No endpoints means no query. Otherwise one repeatable-read snapshot probes each exact Subject, latest revision, redirect head, Page clock and last Fact in its Global date slot. A possible native assertion adds up to two recording revisions and one retained-owner and candidate probe each. The page returns at most U rows. A single public disclosure batch covers at most 200 candidates. At fixed page size these are keyed seeks independent of degree. Every exception pays its share of the initial probe **plus** its original scalar snapshot, slot history, disclosure, owner and fence work as applicable.
+For D fixed live forward copies and R distinct name changes drained separately, the projection retains
+D rows and performs DR target updates. Each actual withdrawal keeps one negative row until physical
+retirement. A Global name row qualifies for three full and five partial index entries, a Context row
+adds one override entry, and an absence keeps the three full entries. A rename still changes an indexed
+column, creates a new tuple version and can produce transaction-specific custody records. For each
+100-copy reverse page, budget one receiving command per distinct matching holder route, up to 100.
+A concentrated workload still pays the serialization cost on that home. These are logical counts.
+The growth observations below predate the change in physical identity.
+
+Each [numbered endpoint](links.md#editorial-revision-at-an-endpoint) without an assigned transaction
+ID saves one latest-history lookup on its existing Subject read. Budget the lookup on every fallback.
+Ordinary non-date preparation can save up to 100 per forward page, one per distinct requested target.
+The [installed comparison](../link-installed.sql) still probes history for up to 200 endpoints.
+Only its subsequent proof of stale endpoints can save another lookup per distinct requested address.
+A name refresh saves at most one per nonempty direction page for the changed Subject. Holder repair,
+visibility restoration and outbound merge pages can each save one per holder observation.
+Direct initial admission and locked mapping writes receive no credit. Statement counts stay unchanged.
+
+For positive date copies, let U be distinct endpoints in one receiving page and E the exceptions. No endpoints means no query. Otherwise one repeatable-read snapshot probes each exact Subject, redirect head, Page clock and last Fact in its Global date slot. Up to U + E latest-history lookups can be avoided across the page and the scalar rereads. A possible native assertion still adds up to two recording revisions and one retained-owner and candidate probe each. The page returns at most U rows. A single public disclosure batch covers at most 200 candidates. At fixed page size these are keyed seeks independent of degree. Every exception pays its share of the initial probe **plus** its original scalar snapshot, slot history, disclosure, owner and fence work as applicable.
 
 Excluding transaction setup, completion and unchanged receiver checks, this costs 1 + E snapshots and one data query, plus one if any compact candidate needs disclosure, plus every exception's scalar queries. With 100 empty slots, 80 visible single native dates and 20 exceptions, 200 snapshots become 21 and the common portion drops from 600 data queries to two. If all U need fallback, the page adds one snapshot and one query. Repeated addresses cost one read per page, including on fallback. These are structural bounds. The mixed case in `test/semantic/relation-page-summaries.test.ts` compares complete results against scalar reads and observes the batch and fallback addresses.
 

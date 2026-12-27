@@ -8,7 +8,12 @@ WITH input AS NOT MATERIALIZED (
 SELECT subject.visibility, subject.security_revision::text AS "securityRevision",
        redirect.target::text AS redirect,
        p.partition_no AS "partitionNo", p.epoch, p.position::text AS position,
-       latest.revision, heads.digest AS "globalReleaseDigest", heads.head AS "globalReleaseHead",
+       COALESCE(CASE WHEN pg_current_xact_id_if_assigned() IS NULL THEN subject.current_revision END, (
+         SELECT revision FROM semantic.revision
+         WHERE route = subject.route AND subject_id = subject.subject_id
+         ORDER BY revision DESC LIMIT 1
+       )) AS revision,
+       heads.digest AS "globalReleaseDigest", heads.head AS "globalReleaseHead",
        heads.extension_digest AS "globalExtensionDigest", heads.extension_head AS "globalExtensionHead",
        CASE WHEN input.link_consumer <> '' THEN
          EXISTS (
@@ -31,13 +36,6 @@ LEFT JOIN LATERAL (
   ORDER BY redirect_row.sequence DESC
   LIMIT 1
 ) AS redirect ON true
-LEFT JOIN LATERAL (
-  SELECT revision_row.revision
-  FROM semantic.revision AS revision_row
-  WHERE revision_row.route = subject.route AND revision_row.subject_id = subject.subject_id
-  ORDER BY revision_row.revision DESC
-  LIMIT 1
-) AS latest ON true
 LEFT JOIN LATERAL (
   SELECT base.digest, base.head, ext.digest AS extension_digest, ext.head AS extension_head
   FROM LATERAL (

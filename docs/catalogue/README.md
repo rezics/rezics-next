@@ -16,6 +16,7 @@ The same Subject and statement connect these journeys.
 | --- | --- | --- |
 | Is this the same thing? | [Canonical identity](reading.md) · [Overview and editions](overview.md) | [Find or create a Subject](create.md) |
 | Who is credited, and in what role? | [Cast and credits](credits.md) · [People and organizations](people.md) | [Edit a relationship](relationships.md) |
+| Whose view does a book’s genre represent? | [Realm publication and Context selection](context.md#realm-context) | [Correct the assertion](relationships.md#current-relationship-authority) · [Assess the genre](scores.md#classification-assessment-on-pages) |
 | Why does this value appear? | [Sources](sources.md) · [Provider observations](imports.md) | [Correct a fact](corrections.md) · [Inspect a revision](changes.md) |
 | Is this a name, summary or passage? | [Names](names.md) · [Selected synopsis](sources.md#choose-a-supplied-work-synopsis) | [Edit terms](names.md#multilingual-subject-terms) · [Write or cite text](text.md) |
 | What can I compare? | [Connected works](connections.md) · [Scores and assessments](scores.md) | [Discuss the evidence](community.md) · [Compare Contexts](context.md) |

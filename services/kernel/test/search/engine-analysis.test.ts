@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import image from '../../db/search/opensearch/image.json';
 import {
   ANALYSIS_ICU_PLUGIN,
   analyzeInstalled,
@@ -201,7 +202,7 @@ test('plugin inventory and development analyzer refuse malformed third-party rep
   const version = await requireDevelopmentAnalyzer(
     client(async (method, path, body) => {
       calls.push(`${method} ${path}`);
-      if (path === '/') return { status: 200, body: { version: { number: '3.9.0' } } };
+      if (path === '/') return { status: 200, body: { version: { number: image.version } } };
       if (path === '/_cat/plugins') return { status: 200, body: [{ component: ANALYSIS_ICU_PLUGIN }] };
       expect(method).toBe('POST');
       expect(path).toBe('/_analyze');
@@ -209,6 +210,6 @@ test('plugin inventory and development analyzer refuse malformed third-party rep
       return { status: 200, body: { tokens: [token()] } };
     }),
   );
-  expect(version).toEqual({ version: '3.9.0' });
+  expect(version).toEqual({ version: image.version });
   expect(calls).toEqual(['GET /', 'GET /_cat/plugins', 'POST /_analyze']);
 });

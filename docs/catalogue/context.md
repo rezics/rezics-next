@@ -1,17 +1,36 @@
 # Realm readings and editorial Contexts
 
-A Realm can publish a selected reading. Compare its choices with Global for the exact field before
-explaining a difference. A community’s discussion, ratings and lists have separate audiences.
+Two reading clubs publish the same novel through one [editorial Context](../relationships.md#what-changes-with-context). Both pages show
+**hard science fiction**. The genre could come from Global even if neither club’s editors
+ever reviewed it. Follow the page back to the statement before attributing the choice.
 
 [Catalogue guide](README.md) · [Subject addresses](reading.md) · [Changes](changes.md) · [Reviews and discussion](community.md)
 
 ## Realm context
 
-The same subject page is reachable from the general site and from a Realm or Zone. The facts come from the
-selected Context, inheriting Global except where that Context accepts, replaces or suppresses a value. Current
-Context selection and population labeling use the native contract below. Realm ratings, reviews, discussion and
-lists require their own population bindings before a page can consume them; a label alone does not establish those
-producers. Existing Global output must never be relabeled as Realm output.
+Community records [which Context the Realm uses](../../services/kernel/src/community/docs/settings.md#realm-commands-and-reads)
+and [whether it publishes this Book](../../services/kernel/src/community/docs/publications.md#realm-home-shelf).
+Semantic resolves the statements in the Context the page actually returned. Withdrawing the Book
+from one club’s shelf leaves the other club’s publication and the shared reading intact.
+
+For the genre, find the [exact candidate and slot](relationships.md#current-relationship-authority).
+Compare the [Context’s decision](#context-review) with Global for that same Book and Concept.
+
+| Evidence in the Context | What the reader can conclude |
+| --- | --- |
+| Acceptance | The Context approves this assertion. Check the selection separately to see whether it appears. |
+| Inheritance | The slot follows Global, subject to local rejections. A Global correction can change both clubs’ pages. |
+| Replacement | The Context chose the candidates and ranks for this slot. Even if it chose the same statement as Global, a later change to Global’s selection leaves this choice intact. |
+| Suppression | Both clubs omit this genre while they use this Context. Other genres keep their own selections. |
+
+An explicit slot choice takes precedence over the Context’s property default. A slot with no
+explicit choice inherits unless the property default suppresses it. A missing label alone
+cannot distinguish suppression, a disputed value, a partial list or lost access.
+
+Publishing a reading establishes no separate Realm verdict on a statement.
+[Independent recognition by a club](../relationships.md#who-speaks-for-a-group) would need its own decision.
+[Reader ballots](scores.md#classification-assessment-on-pages) assess eligible Global Concept
+associations. They neither select a genre nor establish how the club’s members voted.
 
 ### Native page request and response
 
@@ -22,7 +41,7 @@ override is accepted. Realm choice belongs to this request, never to the persist
 requests without Realm retain their response shape and behavior. Agents retain their canonical Global redirect or
 Global subject read; selecting a Realm never creates an agent Realm page.
 
-A successful subject response to a Realm request adds optional subject-page metadata:
+A successful Subject response to a Realm request includes the selected reading.
 
 ```ts
 context: {
@@ -31,20 +50,20 @@ context: {
 }
 ```
 
-The actual subject read's `subject.context` equals `context.id`. A Realm population uses the title returned by the
+The actual Subject read’s `subject.context` equals `context.id`. An active publication retains its
+Realm population even when the Realm explicitly chose Global. Use the title returned by the
 current native Realm view. Include an address only when the active claim points to this Realm and
 matches its current revision. Check it on the existing connection, once per published selection observation
 with an address, within the same deadline. Discard a change between opening and closing reads.
-A fallback has exactly `{id:GlobalContextUUID,population:{kind:'global'}}`; it contains no
-Realm id, title, label, reason or guessed publication status. This labels the current facts, not a Realm score,
-review or thread producer. The product can offer a Global switch without disclosing why Realm publication was
-unavailable.
+A fallback has exactly `{id:GlobalContextUUID,population:{kind:'global'}}`. Omit the Realm ID, title,
+reason and publication status. Scores, reviews, discussions and lists each need their
+[own population evidence](#native-acceptance-and-ownership).
 
 For a non-Global reading, `subject.statementSelections` can associate a current scalar statement ID with
-`replace` (selected here) or `inherit` (from Global). Show the choice beside that same admitted value and
-its citations. A replacement can select exactly the same candidate as Global. Missing evidence says
-nothing about inheritance. Only an explicit `resolution` of `suppressed` indicates an omitted slot.
-One suppressed relation does not describe the whole property. See the [slot reader](../../services/kernel/src/semantic/docs/subject-reading.md#context-slot-reads).
+`replace` (selected here) or `inherit` (from Global). Show the choice beside that exact value and
+its citations. The map covers only disclosed scalar statements. For relations, a property-level
+`resolution` of `suppressed` cannot identify which genre was omitted. Inspect the exact slot.
+See the [slot reader](../../services/kernel/src/semantic/docs/subject-reading.md#context-slot-reads).
 
 ### Current authority and dispatch
 
@@ -121,20 +140,27 @@ the admitted native Subject reading, retaining its Realm and exact-slot search. 
 Context explicit before the private editor opens. Its label and Global/community scope come from that response. A Realm name
 never supplies editorial scope, and this route does not change the selected Realm reader or its publication.
 
-The editor reuses candidate comparison for descriptive fields. Existing exact-slot links may additionally supply
-`property`, `target` or `sameAs`, and an admitted qualifier `key`. Those addresses travel intact through native
-candidate listing and adoption; a relation property without its exact address is not offered as a scalar field.
+The [editor](../../apps/web/src/features/catalogue/context-curation.ts) compares candidates by property
+for descriptive fields. A relation link also needs a target or an unresolved `sameAs` IRI. With a
+target, include the declared qualifier `key` when present. Keep that address through candidate listing
+and adoption. Never offer a relation as a scalar field when the address is incomplete.
 The comparison names the selected field and shows anonymous Global values first, then the authenticated Context
 reading, each with its supplied related summaries. The two readings sit side by side on wide screens and stack
 in the same order on phones. Changing fields hides the previous comparison until the new read arrives.
-Native adoption and resolution distinguish inherited, replaced, suppressed and unresolved
-readings. Relation resolution is field-wide, so the editor labels its disclosed exact-slot preview accordingly
-instead of assigning a field diagnostic to one relation or picking a winning candidate.
 
-Global supports replacement only. Community review additionally offers inherit and suppress with an empty command
-selection; switching modes retains the replacement draft. Replacement uses normal/preferred ranks and emitted
-cardinality. Candidate acceptance/rejection and slot adoption retain their separate observed heads and native
-`context:accept` / `context:adopt` checks. Reading or preparing the Context grants neither write permission.
+Review two decisions independently. Each has its own permission and current version.
+
+- [Accept or reject](../../services/kernel/src/semantic/candidate-decision.ts) addresses one candidate
+  in this Context (`context:accept`). A local rejection filters that candidate out of an inherited
+  selection. Rejecting every candidate in a nonempty inherited selection leaves the effective slot
+  unresolved. Deprecated history can still be visible. To reject a candidate in a local replacement,
+  first change the selection to remove it.
+- [Adopt](../../services/kernel/src/semantic/candidate-adoption.ts) addresses one slot in this Context
+  (`context:adopt`). Global supports `replace` only. Each replacement candidate needs acceptance at
+  adoption. Semantic uses the local verdict when present and checks Global only if the community
+  Context has no verdict. Respect the released cardinality and select normal or preferred ranks.
+  Community review also offers `inherit` and `suppress` with an empty selection. Switching modes
+  retains the replacement draft.
 
 The private no-store session BFF preserves current identity, CSRF, session continuity and idempotency. A stale
 comparison keeps the draft and mode, requires reload, then a new explicit confirmation and key. An uncertain
@@ -193,25 +219,22 @@ release digest. Review shows the exact names, chosen ID, previewed release and e
 its property label or stable ID. A Context interpretation does not replace the global selection, publish a source
 fact, confer moderator grants or turn a suppressed inherited value into a deleted statement.
 
-If the active release changes the selected policy's meaning before dispatch, the preview refreshes and Create must
-be used again. After acknowledgement the workspace shows the returned `{settings.id,settings.release,defaults}`; a
-mismatch with the reviewed preview keeps the actual native Context and never retries POST or rewrites the result.
+Before dispatch, reread the active release and refresh the preview. Require another Create only if
+the selected policy’s ID or defaults changed. After acknowledgement the workspace shows the returned
+`{settings.id,settings.release,defaults}`. If these differ from the preview, keep the actual Context
+without resubmitting or rewriting it.
 Unknown delivery retries the identical labels, settings ID and key. A known create records the returned UUID once
 and later failures retry only that read. Captured historical labels resolve against that Context's immutable
 release; a later activation does not mutate existing defaults. Subject comparison uses the existing context-review
-route and native inherited/suppressed/replaced/unresolved outcomes, including a suppress default's no-value
-result. Explicit Context curation reads the chosen Context and separate Global Subject readings, then uses one
-bounded viewer-action batch for the exact Context and Subject. The Context action resource independently projects
-candidate decision and adoption availability; a failed action read stays unavailable, keeps comparison readable and
-offers a reload. Commands reauthorize and retain the exact candidate, slot, Context and head. Acceptance does not
-select a candidate, and Context selection does not change Global. Live review stays on the create form with
-one Create action; a pre-submit active-release reread requires another Create only when the selected policy's id and
-defaults change.
-
-Explicit Context decision and adoption controls use separate native operation pairs on the exact selected
-`semantic.context` viewerActions reference; action-read failure leaves comparison visible and write controls unavailable.
+route and [slot outcomes](#context-review). A suppress default can leave the field empty.
+Live review stays on the create form with one Create action.
 
 ### Compare and curate one explicit Context slot
+
+One viewer-action batch covers the exact Context and Subject. The `semantic.context` reference
+reports candidate decision and adoption permissions separately. If the read fails, keep the comparison
+visible, disable the write controls and offer a reload. Commands recheck authority and the relevant
+candidate or slot head.
 
 - Touches: one exact Context, its Subject reading, the separate Global reading, the current release, one 20-candidate page and one viewer-action batch for the Context and Subject.
 - Bound: retain the exact property/slot/candidate and existing session; do not enumerate Contexts or candidate/grant history, or hydrate actions per row.

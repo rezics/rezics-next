@@ -422,6 +422,7 @@ test("a Context relation page examines rows bounded by the page and the Context'
             property: 'ex:credit',
             context,
             limit: 1,
+            release,
             seen: [],
             caughtUp: true,
             includeLabels: false,

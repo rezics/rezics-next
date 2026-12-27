@@ -56,10 +56,10 @@ Let `s` be the output slots of one read (`1 ≤ s ≤ 100`), `R` the distinct re
    per backend, shared by all its reads.
 
    Measure catalogue engine iterator steps by summing `next_doc_count` and `advance_count` from
-   the query profile over the whole query tree and all shards. These are the pinned OpenSearch 3.9.0 breakdown
+   the query profile over the whole query tree and all shards. These are the pinned OpenSearch 3.10.1 breakdown
    field names, as verified in its
-   [query timing types](https://github.com/opensearch-project/OpenSearch/blob/4ee42a94e87f66fbf1e62a9871b1b87f91e02472/server/src/main/java/org/opensearch/search/profile/query/QueryTimingType.java)
-   and [timer serialization](https://github.com/opensearch-project/OpenSearch/blob/4ee42a94e87f66fbf1e62a9871b1b87f91e02472/server/src/main/java/org/opensearch/search/profile/Timer.java).
+   [query timing types](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/search/profile/query/QueryTimingType.java)
+   and [timer serialization](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/search/profile/Timer.java).
    Iterator work must be constant or logarithmic in the population and in the number of matching
    documents for fixed `s` and `ℓ`. Sorting or counting every match fails that bound and requires
    preparation.
@@ -163,33 +163,42 @@ For a lower bound, put an unlisted list, its curator and the Books on one home. 
 one direct support, the same English title, a description, author, date and keyword. Request
 illustrator too, with no matching credit. Share the two visible targets. Assume an anonymous
 visitor, installed ordinary Access, a warm release, direct editorial facts, a window miss
-and no changes. Price First and Next separately. Each page already needs
-**at least 47 PostgreSQL statements** including transaction controls.
+and no changes. Assume both title headers fit their parent reads. Price First and Next
+separately. Each page needs **at least 45 PostgreSQL statements** including transaction controls.
 
 | Work on one page | Statements |
 | --- | ---: |
-| [Parent and canonical authority](../../services/kernel/src/access/collection-guest.ts) | 3 |
-| Two heads, ranges and membership proofs, four disclosures, window, barrier and two coverage reads | 14 |
+| [Parent and canonical authority](../../services/kernel/src/access/collection-guest.ts) with [both headers](../../services/kernel/src/library/direct-collection-guest-title.ts) | 3 |
+| Two ranges, two membership proofs, four disclosures, window, barrier and two coverage reads | 12 |
 | [Requested cards](../../services/kernel/src/semantic/search-relations.ts) and their targets at two observations | 14 |
 | Published figures | 2 |
 | [Search gates and Global authority](../../services/kernel/src/search/docs/cost-filters.md) | 7 |
 | Release checks outside the card reads | 2 |
 | HTTP response summaries | 5 |
 
-Add four engine metadata requests and two name analyses. These are separate from the
-catalogue search quota. Different names can cost more. Charge further policy, provenance,
+Each standalone header adds one statement and checkout. Pairing preserves all six
+header points. A changed publication or withdrawn parent still blocks delivery.
+
+With no text, the published order needs **zero engine requests** on this page. Charge
+[two input checks](../../services/kernel/src/search/docs/cost-filters.md#shared-collection-title-pages)
+per terminal, including the extra. A change to the spelling can leave its sort key
+unchanged. Verify the exact visible input against the same build at both observations.
+Text still needs live analysis and the matching installation. Charge policy, provenance,
 media, cold data and fallback work separately.
 
-The 12-statement and single-checkout limits both fail. Current labels must reach the
-[installed analyzer](../../services/kernel/src/search/collection-search.ts) before
-the reader can verify membership and withdrawal again. A database snapshot held over that
-call would miss an intervening withdrawal. To remove a visit, identify where the order
-is authoritative, what makes it current, and what invalidates the next page on replacement.
+The 12-statement and single-checkout limits both fail. The current reader acquires
+separate leases for the parent, ordered ranges, disclosure and closing observations.
+To remove a visit, show which later snapshot still observes a withdrawal during
+projection. Include a tied name across the packet boundary and an intervening rebuild.
 
 Unfinished work can retain one page and a resume position for the visit. A lost response can
 also leave a ready page. At most 101 locators occupy 18,787 encoded bytes, plus metadata.
-The shared build still reads every support, writes one key per terminal, reacts to edits
-and drains withdrawn generations. Include [steady-state repair](../architecture.md#can-the-algorithm-keep-up).
+On replay, the last membership check also reads the current key and input proof. Count
+the saved locators and each dispatched lookup even on failure. The shared build reads every
+support and stores one key per terminal plus 32 proof bytes per visible terminal. Charge
+[installation checks and analysis](../../services/kernel/src/search/collection-title-projector.ts)
+to publication and repair. Include [steady-state repair](../architecture.md#can-the-algorithm-keep-up)
+and draining prior generations.
 If the only match is last, even this index can examine the full million before delivery.
 
 **Materialized order.** A first page without a ready title order, a sealed output or a

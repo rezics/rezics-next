@@ -16,7 +16,12 @@ SELECT s.route,
        s.current_release AS "currentRelease",
        redirect.target::text AS redirect,
        COALESCE(state.ready, false) AS selection_ready,
-       revision.revision AS current_revision
+       COALESCE(CASE WHEN pg_current_xact_id_if_assigned() IS NULL THEN s.current_revision END, (
+         SELECT revision FROM semantic.revision v
+         WHERE v.route = s.route AND v.subject_id = s.subject_id
+           AND v.route >= home.partition_no * 16 AND v.route < (home.partition_no + 1) * 16
+         ORDER BY revision DESC LIMIT 1
+       )) AS current_revision
 FROM requested
 CROSS JOIN input
 CROSS JOIN LATERAL (
@@ -24,7 +29,7 @@ CROSS JOIN LATERAL (
 ) home
 JOIN LATERAL (
   SELECT subject.route, subject.subject_id, subject.type, subject.visibility,
-         subject.security_revision, subject.current_release
+         subject.security_revision, subject.current_release, subject.current_revision
   FROM semantic.search_subject subject
   WHERE subject.route = requested.route AND subject.subject_id = requested.subject_id
     AND subject.route >= home.partition_no * 16
@@ -41,11 +46,4 @@ LEFT JOIN LATERAL (
     AND route < (home.partition_no + 1) * 16
   ORDER BY sequence DESC
   LIMIT 1
-) redirect ON true
-LEFT JOIN LATERAL (
-  SELECT revision FROM semantic.revision v
-  WHERE v.route = s.route AND v.subject_id = s.subject_id
-    AND v.route >= home.partition_no * 16 AND v.route < (home.partition_no + 1) * 16
-  ORDER BY revision DESC LIMIT 1
-) revision ON true;
-
+) redirect ON true;

@@ -15,9 +15,29 @@ UTF-8 bytes. Refuse an oversized value without truncation.
 Native term writers maintain `canonical_name` as the first current label in language order. This matches
 Search for the supported ASCII language tags, independent of display preferences and original language.
 Release the connection before [normalizing](../../search/collection-title-projector.ts) on the physical
-Subjects index. Open and confirm each check release, alias, sort format and index UUID. Rotate the
-allocation or format on analyzer changes, including ICU upgrades. The Collection owner still fences
-changes across batches, protects recoverable keys and checks each reader's access independently.
+Subjects index. Return a distinct withheld marker. Only visible inputs, including explicit absence,
+receive a [proof](../../search/collection-title-key.ts) binding the full tagged input, terminal, build,
+format and exact binary key. Withheld inputs never reach the analyzer and never pass visible verification.
+
+The [projector](../../search/collection-title-installation.ts) binds the prefix, definition head and digest,
+worker protocol, first-label rule, installed normalization recipe, engine and image pin, length policy and
+key encoding. A new release head changes the format even if the raw label stays the same. Generation and
+physical UUID form a separate installation commitment with that format. A completed clean order can
+serve a shared name visit without text during an isolated engine outage. Every live engine consumer
+still checks its allocation. Library fences the source, changes, ownership and reader disclosure.
+
+Opening and confirmation each observe the current release and make four engine reads under the same
+turn deadline. Check alias inventory, sort allocation, the exact name mapping and analysis settings at
+that UUID, and the node and plugin inventory. The last two replies each have a 64 KiB ceiling. Require
+all nodes, a common build, the pinned engine and analysis-icu versions, at most 256 plugin entries and
+the same node set and build at both ends. Missing inventory access stops the turn. Add the existing
+[bounded analysis batches](../../search/docs/requests.md) for distinct visible names between observations.
+
+The [image recipe](../../../db/search/opensearch/Dockerfile) pins the base and installs the upstream
+plugin by name. Runtime metadata cannot attest the final image bytes or rule out transient replacements.
+Before enabling publication, verify and pin one immutable image including ICU data on every node, use
+homogeneous workers, and prohibit in-place replacements. Rotate the format and rebuild for changed
+artifacts, data or worker semantics. Keep the order unpublished when these conditions cannot be met.
 
 ## Ordered Collection changes
 
@@ -220,6 +240,15 @@ home. Its support map is capped at 16,384 bytes per terminal; oversized support 
 truncated. It joins one exact support revision for each current label and at most one for the selected
 original-language candidate; these keyed joins do not read revision history. The final provenance result is capped
 at 1 MiB. There is no per-Subject HTTP. Content and Library transactions begin only after the adapter has returned.
+
+The [title batch](../title-inputs-read.sql) checks the union of original and terminal IDs. The
+[provenance batch](../title-inputs-provenance-read.sql) checks each distinct terminal again.
+Each visible Subject with a [committed editorial head](subject-reading.md#current-editorial-revision)
+saves one latest-history point per observation. Keep that point in the budget for null heads and
+readers with an assigned transaction ID. With full coverage, 100 originals save 200 points when all
+map to themselves, 102 with one shared external terminal or 300 with distinct external terminals.
+Revision values remain text. The exact label and language support reads, basis checks, statement
+counts and byte limits stay unchanged.
 
 Import boundary: the adapter and native reader use title contracts through `contract/index.ts` and partition reads
 through `database/pool.ts`; Content's integrated receiver remains the acceptance owner for source-fence composition.

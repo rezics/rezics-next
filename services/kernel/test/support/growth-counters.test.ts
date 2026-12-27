@@ -124,16 +124,30 @@ test('a configured counted unit missing from a measured run fails the check', as
   ).rejects.toThrow('Counted unit slots was not reported at scale 1');
 }, 60_000);
 
-test('connections counts distinct operation backends and requires backend capture', async () => {
+test('counts checkout attempts even when one backend handles repeated queries and an unused lease', async () => {
+  const pool = db!.openPool({ max: 1 });
+  const visit = async () => {
+    await pool.query('SELECT 1');
+    await pool.query('SELECT 2');
+    (await pool.connect()).release();
+  };
+  const counted = { read: () => ({ checkoutAttempts: 0 }), limits: { connections: 1, checkoutAttempts: 3 } };
+  for (const captureMode of ['raw', 'cost-folded'] as const) {
+    const report = await base(visit, counted, { captureMode, repetitions: 1 });
+    for (const sample of report.samples) {
+      expect(sample.counted?.connections?.value).toBe(1);
+      expect(sample.counted?.checkoutAttempts?.value).toBe(3);
+    }
+  }
+}, 60_000);
+
+test('connections counts distinct operation backends from the automatic measured capture', async () => {
   const operation: GrowthCheck['operation'] = async (database) => {
     await Promise.all([0, 1].map(() => withConnection(database.pool, (client) => client.query('SELECT 1'))));
     return null;
   };
-  const report = await base(operation, { read: () => ({}), limits: { connections: 2 } }, { includeBackends: true });
+  const report = await base(operation, { read: () => ({ connections: 0 }), limits: { connections: 2 } });
   expect(report.samples.every(({ counted }) => counted?.connections?.value === 2)).toBe(true);
-  await expect(base(query, { read: () => ({}), limits: { connections: 1 } })).rejects.toThrow(
-    'Counted unit connections is unavailable at scale 1: capture did not include backends',
-  );
 }, 60_000);
 
 test('counted medians require complete matching non-negative safe-integer repetitions', () => {

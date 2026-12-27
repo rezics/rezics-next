@@ -1,4 +1,4 @@
-import { checkAttachment, content, identifier } from './content';
+import { checkAttachment, content, identifier, storedContent } from './content';
 import { readContent } from './attestation';
 import { reviewFields } from './protocol';
 import type { Batch, Commit, Directory, Revision } from './protocol';
@@ -74,7 +74,7 @@ export async function decrypt(
     const { value, deleted, credentialVersion, restoredFields } = JSON.parse(
       await readContent(host, directory, actor, item, aad, await host.open(aad, r.ciphertext, ownBox(r, profile))),
     );
-    content(value);
+    storedContent(value);
     const org = value.organization;
     if (
       directory.id === directory.owner

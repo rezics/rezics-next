@@ -110,8 +110,9 @@ test(
         const measured = value as Awaited<ReturnType<typeof measurePage>>;
         const cost = costOf(capture);
         expect(
-          cost.statements,
-          `Native statement count at catalogue scale ${scale} (examined ${cost.rows}/${measured.rowLimit} rows)`,
+          cost.statements + cost.controlStatements,
+          `Catalogue scale ${scale} used ${cost.statements} data statements and ${cost.controlStatements} controls ` +
+            `(examined ${cost.rows}/${measured.rowLimit} rows)`,
         ).toBeLessThanOrEqual(composedLimitBound.statements);
         expect(cost.rows).toBeLessThanOrEqual(measured.rowLimit);
         expect(cost.blocks).toBeLessThanOrEqual(6 * measured.rowLimit);
@@ -131,6 +132,7 @@ test(
           outputSlots: COMPOSED_SLOTS,
           engineSearches: composedLimitBound.engineSearches,
           connections: composedLimitBound.connections,
+          checkoutAttempts: composedLimitBound.connections,
         },
         bounds: { ...ordinaryCountedBounds, engineRequestBytes: 'constant', engineResponseBytes: 'constant' },
       },

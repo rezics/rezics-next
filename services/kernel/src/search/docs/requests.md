@@ -167,7 +167,7 @@ input. Empty input and empty normalized keys remain exact empty keys. Do not sen
 analysis. Keep existing source chunks and one bulk action with its anchor external version per subject. If
 normalization fails, do not partially bulk or advance the checkpoint.
 Mapping `ignore_above: 512` is only a defense: OpenSearch checks raw string length before applying the normalizer, so a
-short input can expand past the normalized bound. See the pinned OpenSearch 3.9.0
-[keyword mapping implementation](https://github.com/opensearch-project/OpenSearch/blob/4ee42a94e87f66fbf1e62a9871b1b87f91e02472/server/src/main/java/org/opensearch/index/mapper/KeywordFieldMapper.java#L1023-L1031).
+short input can expand past the normalized bound. See the pinned OpenSearch 3.10.1
+[keyword mapping implementation](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/index/mapper/KeywordFieldMapper.java#L1023-L1031).
 Existing oversized indexed keys require replay into a real new generation before bounded-read readiness; a mapping
 update does not rewrite existing terms.

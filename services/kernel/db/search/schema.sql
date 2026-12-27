@@ -2206,11 +2206,21 @@ CREATE FUNCTION search.mark_public_filter_repair_copy() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF NEW.kind<>'schema:Book' OR (NOT NEW.settled
-    AND search.book_rank_filter_excludes(NEW.book_rank_previous_filter)
-    AND search.book_rank_filter_excludes(NEW.book_rank_filter)) THEN
+  IF NEW.kind='schema:Book' AND NEW.settled THEN RETURN NULL; END IF;
+  -- Both rank cuts check pending images even at equal tips. A first Book
+  -- attempt with proved absence can wait for settlement to stamp its rank.
+  -- Keep the repair clock and lane lock. Retries take the update path.
+  IF NEW.kind<>'schema:Book'
+    OR (search.book_rank_filter_excludes(NEW.book_rank_previous_filter)
+        AND search.book_rank_filter_excludes(NEW.book_rank_filter))
+    OR (TG_OP='INSERT' AND NOT NEW.deleted AND NEW.position>0 AND NEW.revision=0
+        AND NEW.book_write_attempt IS NOT NULL
+        AND NEW.book_rank_previous_filter='{"keywords":[],"wordCount":[]}'::jsonb
+        -- A relation overflow has an explicit unbounded keyword range.
+        AND jsonb_typeof(NEW.book_rank_filter->'keywords') IN ('array','null')
+        AND jsonb_typeof(NEW.book_rank_filter->'wordCount')='array') THEN
     PERFORM search.advance_public_filter_repair_authority(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16);
-  ELSIF NOT NEW.settled THEN
+  ELSE
     PERFORM search.record_discovery_book_rank(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,
       NEW.book_rank_previous_filter,NEW.book_rank_filter);
   END IF;
@@ -6413,19 +6423,11 @@ ALTER TABLE ONLY search.book_rank_window
 
 
 --
--- Name: collection_visit collection_visit_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+-- Name: collection_visit_pit_budget collection_visit_pit_budget_pkey; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
-ALTER TABLE ONLY search.collection_visit
-    ADD CONSTRAINT collection_visit_pkey PRIMARY KEY (partition_no, episode);
-
-
---
--- Name: collection_visit collection_visit_slot_key; Type: CONSTRAINT; Schema: search; Owner: -
---
-
-ALTER TABLE ONLY search.collection_visit
-    ADD CONSTRAINT collection_visit_slot_key UNIQUE (partition_no, slot);
+ALTER TABLE ONLY search.collection_visit_pit_budget
+    ADD CONSTRAINT collection_visit_pit_budget_pkey PRIMARY KEY (partition_no);
 
 
 --
@@ -6437,11 +6439,11 @@ ALTER TABLE ONLY search.collection_visit_pit
 
 
 --
--- Name: collection_visit_pit_budget collection_visit_pit_budget_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+-- Name: collection_visit collection_visit_pkey; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
-ALTER TABLE ONLY search.collection_visit_pit_budget
-    ADD CONSTRAINT collection_visit_pit_budget_pkey PRIMARY KEY (partition_no);
+ALTER TABLE ONLY search.collection_visit
+    ADD CONSTRAINT collection_visit_pkey PRIMARY KEY (partition_no, episode);
 
 
 --
@@ -6450,6 +6452,14 @@ ALTER TABLE ONLY search.collection_visit_pit_budget
 
 ALTER TABLE ONLY search.collection_visit_result
     ADD CONSTRAINT collection_visit_result_pkey PRIMARY KEY (partition_no, episode, terminal);
+
+
+--
+-- Name: collection_visit collection_visit_slot_key; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.collection_visit
+    ADD CONSTRAINT collection_visit_slot_key UNIQUE (partition_no, slot);
 
 
 --

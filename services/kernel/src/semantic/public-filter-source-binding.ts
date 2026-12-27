@@ -1006,6 +1006,18 @@ export async function readNativePublicFilterRepairStart(
 }
 
 const nativeBookPageRestorations = new WeakMap<PublicFilterSourceBinding, PublicFilterSourceBinding['join']>();
+type LiteralDelivery = Readonly<{
+  literalDelivery: PublicFilterQueriedObservation;
+  source: PublicFilterSource;
+  registration: string;
+}>;
+const nativeLiteralDeliveries = new WeakMap<
+  PublicFilterSourceBinding,
+  (
+    input: LiteralDelivery,
+    context: PublicFilterConsumerContext,
+  ) => ReturnType<PublicFilterSourceBootstrapBinding['adopt']>
+>();
 const nativeBookPreparations = new WeakMap<
   PublicFilterSourceBinding,
   (
@@ -1016,6 +1028,11 @@ const nativeBookPreparations = new WeakMap<
 type BookPreparationGroup = { members: readonly NativeBookPreparation[] };
 
 /** A private factory association locates the native body. Each child still resolves its registration and cut. */
+export function advanceNativePublicFilterPreparation(
+  binding: PublicFilterSourceBinding,
+  input: LiteralDelivery,
+  context: PublicFilterConsumerContext,
+): Promise<Awaited<ReturnType<PublicFilterSourceBootstrapBinding['adopt']>> | null>;
 export function advanceNativePublicFilterPreparation(
   binding: PublicFilterSourceBinding,
   input: { pageObservation: PublicFilterQueriedObservation },
@@ -1050,9 +1067,14 @@ export function advanceNativePublicFilterPreparation(
 ): Promise<NativePublicFilterPreparation | null>;
 export async function advanceNativePublicFilterPreparation(
   binding: PublicFilterSourceBinding,
-  input: NativePreparationInput | BookPreparationGroup | { pageObservation: PublicFilterQueriedObservation },
+  input:
+    | NativePreparationInput
+    | BookPreparationGroup
+    | LiteralDelivery
+    | { pageObservation: PublicFilterQueriedObservation },
   context: PublicFilterConsumerContext,
 ) {
+  if ('literalDelivery' in input) return nativeLiteralDeliveries.get(binding)?.(input, context) ?? null;
   if ('pageObservation' in input)
     return nativeBookPageRestorations.get(binding)?.({ queried: input.pageObservation }, context) ?? null;
   if ('members' in input) return nativeBookPreparations.get(binding)?.(input.members, context) ?? null;
@@ -3613,7 +3635,7 @@ export function createNativePublicFilterSourceBinding(
   async function joinNativeCut(
     request: Parameters<PublicFilterSourceBinding['join']>[0],
     context: PublicFilterConsumerContext,
-    mode: 'serve' | 'repair' | 'book-page',
+    mode: 'serve' | 'repair' | 'book-page' | { literalRegistration: string },
   ) {
     let input: typeof request;
     try {
@@ -3623,15 +3645,34 @@ export function createNativePublicFilterSourceBinding(
     }
     const deadline = context.deadline;
     return run({ deadline }, async (cost, db) => {
-      const retained = await ports.search.readConsumerCustody(pool, input, {
-        deadline,
-      });
+      const retained =
+        typeof mode === 'object'
+          ? await ports.search.readLiteralDelivery!(
+              pool,
+              { queried: input.queried, registration: mode.literalRegistration },
+              { deadline },
+            )
+          : await ports.search.readConsumerCustody(pool, input, { deadline });
       addCost(cost, retained.cost);
       if (retained.status !== 'found') return { ...retained, cost };
       const definition = await loadDefinition(retained.definition.readDefinition, db);
       requireSameDefinition(definition, retained.definition);
       // Custody owns immutable root input and lineage. Never compare refill frontier/size to it.
       const cut = await loadBootstrap(retained.covered.observation, db, definition);
+      // First can read an already adopted cut. It cannot finish adoption, reopen
+      // the preparation or substitute its build locator for the assigned observation.
+      if (
+        typeof mode === 'object' &&
+        (cut.row.state !== 'adopted' ||
+          cut.row.queried !== retained.queried.snapshot.observation ||
+          !cut.row.coverage_publication ||
+          retained.queried.snapshot.kind !== 'prepared' ||
+          retained.queried.snapshot.generation !== 1n ||
+          retained.queried.snapshot.build !== cut.bootstrap.id ||
+          retained.execution !== null ||
+          !isDeepStrictEqual(retained.covered, cut.bootstrap.covered))
+      )
+        throw new BindingError('binding_mismatch');
       if (
         cut.definition.readDefinition !== definition.readDefinition ||
         encode(cut.bootstrap.consumer) !== encode(retained.queried.consumer) ||
@@ -7201,6 +7242,18 @@ export function createNativePublicFilterSourceBinding(
     return joinNative({ queried: q }, context, 'book-page');
   });
   nativeBookPreparations.set(bootstrapBinding, beginBookPages);
+  if (ports.search.readLiteralDelivery)
+    nativeLiteralDeliveries.set(bootstrapBinding, async ({ source, literalDelivery, registration }, context) => {
+      if (!ownsSource(source)) return fail('binding_mismatch');
+      const joined = await joinNativeCut({ queried: literalDelivery }, context, { literalRegistration: registration });
+      if (joined.status !== 'joined') return joined;
+      return {
+        status: 'adopted',
+        bootstrap: joined.cut.bootstrap,
+        queried: joined.queried,
+        cost: joined.cost,
+      };
+    });
   nativePreparations.set(bootstrapBinding, async (input, context) => {
     if (!('bootstrap' in input))
       return beginRetained(

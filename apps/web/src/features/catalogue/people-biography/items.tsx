@@ -9,6 +9,7 @@ import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { defaultReader } from '../../../subject/reader';
 import { CandidateReview, type CandidateTransport } from '../../../subject/candidate-review';
+import { candidateSlotForStatement } from '../../../subject/relation-candidates';
 import { spoilerLevel } from '../../pages/shared';
 import { SpoilerBlur } from '../../pages/values';
 import { useCurrentReadingActive, useCurrentReadingVisible } from '../editor-lifetime';
@@ -388,6 +389,7 @@ export function PeopleSelectedItems({
               locale={locale}
               initialProperty={field.id}
               exactCandidate={result.candidate}
+              slot={draft.submission && candidateSlotForStatement(draft.submission.statement, draft.submission.release)}
               transport={reviewTransport}
             />
           ) : result?.ok ? (

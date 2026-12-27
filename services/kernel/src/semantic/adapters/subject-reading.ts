@@ -36,9 +36,8 @@ export function createNativeSubjectReadingPort(): SubjectReadingPorts {
         prepareDecisions,
       );
     },
-    async readActiveRelease(connection) {
-      const active = await activeRelease(connection as Parameters<typeof activeRelease>[0]);
-      return active ? { digest: active.digest, release: active.release } : null;
+    readActiveRelease(connection) {
+      return activeRelease(connection as Parameters<typeof activeRelease>[0]);
     },
     readRelease(connection, digest) {
       return readRelease(connection as Parameters<typeof readRelease>[0], digest);

@@ -4,18 +4,33 @@
 
 ## Shared Collection title pages
 
-A [title seek](../collection-title-page.ts) with 100 matches and one extra can read their
-[card facts together](cost-queries.md#current-book-cards-in-a-shared-title-order).
-[Selection](../collection-order.ts) still checks 100 then 1,
-both before and after projection. Each phase reads [public figures](../../rating/public-figure-http.ts)
-once for the selected IDs and [normalizes](../bounded-sort-keys.ts) the distinct labels together.
-It splits the result at the number of **passing** rows in the first packet before sorting
-and comparing each packet with its original witnesses.
+A ready [shared title order](../collection-search.ts) serves visitor name pages
+without text from the publication. First and Next need no engine requests. On
+the dense 100 + 1 page with identical names this saves four metadata requests
+and two analyses for a guest. Keep the [worker's installation checks](../collection-title-projector.ts)
+and analysis in the cost of building and repairing the order.
 
-For 101 identical nonempty titles on First or Next this reduces four figure statements
-and four analyzer requests to two of each. Both phases still request 101 figure keys.
-Distinct labels can require multiple native batches. A failed predicate can move the extra
-onto the page. Retain both packets' negatives and reprove all witnesses, including the extra.
+On the anonymous stored unlisted curated path, [pairing each title header with its parent decision](../../library/cost-collection-reads.md#shared-collection-ranges)
+saves two SQL statements and two checkouts per eligible page. The opening observation includes
+a miss. Close the exact source and title after coverage, before route reauthorization and any
+window settlement, even on progress. Other profiles and tight reservations keep separate reads.
+
+[Selection](../collection-order.ts) still checks 100 then 1 before and after projection.
+Each phase can read [card facts together](cost-queries.md#current-book-cards-in-a-shared-title-order)
+and reads [public figures](../../rating/public-figure-http.ts) once for all passing IDs.
+A rejection can promote the extra onto the page. Preserve packet order, all negatives
+and the extra. For each of 101 authorized terminals, [verify](../collection-title-key.ts)
+the exact first-language label against the published bytes twice. This costs 202 input
+hashes over up to 1,654,784 original UTF-8 bytes plus framing and keys. The two ranges
+carry up to 3,264 extra binary proof bytes including the exclusive anchor.
+
+A [saved ready window](../collection-title-page.ts) retains only locators and digests.
+Compare both private captures before reauthorizing the exact placements and reading
+their keys in the [same final proof](../../library/cost-collection-reads.md#shared-collection-ranges).
+Verify both captures against these keys and check strict order across the packet boundary.
+The lookup costs s + 1 candidates and final disclosure at most s + 1 more, including
+the extra. At s = 100 the ceiling stays 202. Count the keyed statements, points, witnesses
+and bytes separately. New ranges and unfinished pages keep their independent final proof.
 
 For an ordinary anonymous title visit without text, the [route](../http/routes.ts) checks
 Search before validation. After validation it observes Advanced with the Global Context and
@@ -25,10 +40,13 @@ current Global authorization on the resource connection. This costs seven statem
 seven checkouts, including the initial Search check. An expired observation cannot be renewed
 in place. Unknown hooks and separately metered Access readers keep independent reads.
 
-At each end the [visitor](../collection-search.ts) with a title source reads the alias
-inventory and then the [physical UUID and current mapping fields](../indices.ts) together.
-Charge four metadata requests plus the analyzer requests, including their transport bytes.
-A changed generation or allocation invalidates the page. Count
+Each turn still checks the release, clean publication, change coverage and reader
+lifetime, including empty and progress turns. A pinned visit restarts on a changed
+publication. Text needs a matching live installation, current matcher and
+[normalization](../bounded-sort-keys.ts) of passing labels at both captures. An unpinned
+first page without the publication can use the ordinary live order. An anonymous
+no-text fallback with a title source still pays four metadata requests for the alias,
+allocation and mapping at both ends, plus analysis. Charge
 [all other visit work](../../../../../docs/search/filtered-list-cost.md#complete-collection-visits)
 separately.
 
@@ -108,6 +126,31 @@ For [1,001 results](../../../test/search/subject-literal-pages.test.ts) and 20 s
 49 × 41 + 21 + 1 = 2,031 candidates over 51 pages without rejects. Count the 42-candidate
 allowance per page. Charge a replacement when the old observation cannot be used.
 
+**Ready handoff.** For a warm base release and a transferred generation-one literal,
+[First](../subject-literal-delivery.sql) reads the exact registration, observation, target
+and sealed build together (four points, ten input keys). Decode the posting frontier.
+Release authority, native definition, adopted bootstrap and serving coverage add four
+reads. This replaces ten recovery statements, five more opening reads and two frontier
+reads. Only the same capture can use that definition once, after matching the fresh
+enrollment bytes. The registration pointer, preflight, START, leased seek, completed
+child comparison and FINAL remain independent. An unavailable native handoff leaves
+ordinary recovery in place. A mismatched proof withholds the page.
+
+Count the [definition lookup](../../semantic/public-filter-source-binding-lookup.sql)
+and registration replay once as preparation inputs only after both match the delivery.
+These already paid reads contribute at most 12 and 8 keys respectively. Together
+with the five reads (47 keys on the warm base release), this gives 67 preparation
+inputs in place of 72 for generic recovery. The page still pays actual work, including
+every distinct home at FINAL, against the same overall limits.
+
+For the 20-slot case above, count SQL statements including transaction controls on
+one uncontended window with no repair. [Completing and saving](../book-page-controls.ts)
+the paid child costs one statement. Sealing the final consumed prefix costs one more.
+Keep a separate consume before refill. A busy owner adds separate completion and save.
+The custody subtotal falls from 48 to 34 on First and 32 to 30 on Next. This excludes
+build, projection and other caller work. Even custody alone exceeds the 12-statement
+page target. Exhaustive direct hits do not enter this handoff.
+
 **Expire.** An expired [delivery](../subject-literal-expiry.ts) can drain its own unfinished
 build without a visitor. Recheck the original registration, publication and elapsed PIT,
 then close through custody. Each Source abort seeks 17 witnesses and removes up to 16.
@@ -116,6 +159,70 @@ claims up to four expired observations per prefix, including a crash before adop
 Drain the original input and live references first. Allow up to 16 units per claim,
 each removing at most 100 witnesses or one inventory child. Count execution and page
 cleanup too. Never release a replacement or the underlying publication.
+
+### Live text on an anonymous Book page
+
+For `POST /v1/subjects:search` take one literal such as `atlas`, only `schema:Book`,
+relevance, 20 slots, descriptions and English. Use one stable primary and Home,
+distinct short titles like “Atlas 0001”, no field equal to the query, and no rejects.
+Assume the complete 1,001-hit build above for First and Next. Direct uses a separate
+exhaustive 20-hit reader. Count one caller without concurrent sharing or retries.
+
+| Delivery                        | Other engine requests | `_analyze` before → now | Total before → now |
+| ------------------------------- | --------------------: | ----------------------: | -----------------: |
+| First, cold text, ranks 1–41    |                    11 |                  41 → 3 |            52 → 14 |
+| Next, same process, ranks 21–61 |                     6 |                  21 → 3 |             27 → 9 |
+| Next without retained tokens    |                     6 |                  41 → 3 |             47 → 9 |
+| Direct, cold text               |                     8 |                  20 → 2 |            28 → 10 |
+
+[Disclosure](../service-execution.ts) batches only [eligible candidates](../disclosure/check.ts).
+The [matcher](../disclosure/current-text.ts) groups 16 + 16 + 9. Each group here
+fits one 4 KiB batch. On [warm Next](../../../test/search/current-text.test.ts) the
+first group needs only the query. The next two need 11 and 9 new titles. Direct
+groups 16 + 4 and checks the live rows again before returning. An edit changes the
+inputs even on a warm reader. Count extra requests for larger values, token-limit
+fallback or eviction under the [analysis limits](disclosure.md#owner-snapshots-and-current-text).
+
+Both prepared pages pay for three alias resolutions and two physical checks.
+[First](../public-runtime.ts) adds terminal stats, mapping and term vectors,
+whole-index stats, registration settings and recovery identity. Next adds the sort
+mapping. [Direct](../terminal-subject-window.ts) needs two alias resolutions, two
+stats reads, mapping, term vectors, one ranked search and closing UUID. These are
+transport counts. Only Direct issues a ranked search during delivery. Charge build,
+SQL controls, reader custody, live visibility and summaries separately. This calculation
+does not establish [whole-request capacity](../../../../../docs/search/filtered-list-cost.md#budgets).
+
+### One complete Books response
+
+The [HTTP response](../http/catalogue-search.ts) above still exceeds the
+[page budget](../../../../../docs/search/filtered-list-cost.md#budgets).
+Count statements, including transaction controls, on one backend. Assume published
+editorial checkpoints, guarded self mappings and the [anonymous card opening](../../semantic/docs/lists.md#standalone-public-books-responses).
+Use short English descriptions without related owners, dates, counts, media or extra
+fences. These are source lower bounds. Preparation and measurement have separate costs.
+
+| Delivery | Common | Candidate disclosure | Ready handoff | Direct proofs | At least |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 40 | 12 | 34 | 0 | 86 |
+| Next | 40 | 12 | 30 | 0 | 82 |
+| Direct | 40 | 24 | 0 | 18 | 82 |
+
+- Common work includes admission (1), release (7), identity basis (6), figures (5),
+  freshness (1) and card fill (20). Pristine creation proofs add two statements.
+- Each [disclosure](../disclosure/check.ts) needs at least nine for the current
+  candidate snapshot and three for the canonical mapping. [Direct](../service-execution.ts)
+  also needs two population reads and two identity passes of at least eight each.
+- The [scored handoff](#scored-book-literals) pays for exact replay and retirement.
+  A change to rank 35 can invalidate a response returning only ranks 1–20 even
+  after the reduction was acknowledged. Keep the original cut through FINAL.
+
+Even without the statement excess, START and FINAL surround external work.
+Direct also needs current inputs after the ranked search and before cold analysis.
+[Release connections](../../semantic/docs/filter-acceptance.md#public-query-head-observation-and-revalidation)
+between these phases. A repeated pool PID cannot prove a single checkout.
+A replacement plan must show where ranking, current text and physical retirement
+are proved across those boundaries. Count the complete response and all attempts
+together before admitting a cheaper plan.
 
 ## Prepared public-filter generations
 

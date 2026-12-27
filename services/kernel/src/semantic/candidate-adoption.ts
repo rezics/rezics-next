@@ -1,4 +1,5 @@
 import { isPostPlacement, aboutPostStatement } from '@rezics/definitions/about-post';
+import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import {
   beginSemanticRecordSourceSet,
   collectSemanticCandidateSource,
@@ -78,7 +79,8 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
       const slot = options.slot ?? slotId(options.subject, options.property);
       const relation = isRelationProperty(options.release.release, options.property);
 
-      if (options.selection.length > 32) throw new SubjectInputError([{ pointer: '/selection', code: 'out_of_range' }]);
+      if (options.selection.length > MAX_SLOT_SELECTION)
+        throw new SubjectInputError([{ pointer: '/selection', code: 'out_of_range' }]);
       const hiddenCandidates = new Set<string>();
       const hiddenIds = [
         ...new Set(options.selection.map((entry) => entry.candidate).filter((id) => routeOf(id) === route)),

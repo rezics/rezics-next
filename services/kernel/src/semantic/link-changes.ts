@@ -15,6 +15,8 @@ export type LinkChange = {
   target: string | null;
   present: boolean;
   project_outbound?: boolean;
+  /** Only the unfiltered cast membership owns its inverse-only Character address. */
+  character_target?: string;
   relation?: boolean;
   slot_id?: string;
   external?: string | null;
@@ -170,6 +172,7 @@ export function relationRepairPayload(address: LinkChange, statement: object, ho
   const qualifiers = body.qualifiers ?? [];
   if (address.project_outbound) {
     if (target.target !== address.target) return;
+    if (address.character_target !== undefined && relationCharacter(qualifiers) !== address.character_target) return;
   } else if (
     !isCastCreditProperty(address.property) ||
     target.value !== 'value' ||
@@ -228,10 +231,16 @@ function linksOf(
       )
         values.add(qualifier.value.content);
     }
+    const character =
+      isCastCreditProperty(link.property) && relation?.slotKey === 'wdt:P453' && link.value === 'value' && link.target
+        ? relationCharacter(qualifiers)
+        : undefined;
     for (const filter_value of values) {
       const keyed = {
         ...link,
         project_outbound: true,
+        ...(filter_value === '00000000-0000-0000-0000-000000000000' &&
+          typeof character === 'string' && { character_target: character }),
         relation: relationStatement,
         slot_id,
         external: link.external ?? null,
@@ -244,30 +253,22 @@ function linksOf(
       };
       links.set(linkKey(keyed), keyed);
     }
-    if (
-      isCastCreditProperty(link.property) &&
-      relation?.slotKey === 'wdt:P453' &&
-      link.value === 'value' &&
-      link.target
-    ) {
-      const character = relationCharacter(qualifiers);
-      if (typeof character === 'string') {
-        const keyed = {
-          ...link,
-          target: character,
-          project_outbound: false,
-          relation: relationStatement,
-          slot_id,
-          external: null,
-          value: 'value' as const,
-          outbound_order: relationStatement ? (order ?? null) : null,
-          outbound_order_key: relationStatement ? position : '',
-          source_type: holder.source_type,
-          order_key,
-          filter_value: character,
-        };
-        links.set(linkKey(keyed), keyed);
-      }
+    if (typeof character === 'string') {
+      const keyed = {
+        ...link,
+        target: character,
+        project_outbound: false,
+        relation: relationStatement,
+        slot_id,
+        external: null,
+        value: 'value' as const,
+        outbound_order: relationStatement ? (order ?? null) : null,
+        outbound_order_key: relationStatement ? position : '',
+        source_type: holder.source_type,
+        order_key,
+        filter_value: character,
+      };
+      links.set(linkKey(keyed), keyed);
     }
   }
   return links;

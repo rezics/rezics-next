@@ -3,23 +3,32 @@ title: "Posts and discussions"
 description: "Start a discussion, quote a reply and save your place in a long thread."
 ---
 
-A Post can start a discussion or reply to someone in an existing thread. Each discussion
-has one home. That home decides who can read, reply and moderate, even when people find
-the discussion through several different books.
+A thread is one conversation. Its opening Post and replies share a permanent home, either
+the general forum (**Global**) or one [Realm](realms.md). Finding the thread through
+several books still leads to the same conversation and the same community rules.
 
 ## Start a thread
 
-1. Open **Discussions** for the general forum, or open the discussions in a
-   [Realm](realms.md). To write about a particular work, start from its Subject page.
-2. Start a discussion. Check the destination, add a title and write the opening Post.
-   In the [Blocks editor](../applications/editor.md), type `[[` to link a Subject or `@` to mention an account.
-   You can discuss several Subjects or leave the discussion untagged.
-3. Check any spoilers and publish. For unfinished writing, check **Drafts**. If both a
-   browser copy and a saved account draft exist, compare them before choosing one to edit.
+1. Open **Discussions** for Global or [the discussion list in a Realm](realms.md#find-discussions-in-a-realm).
+   Choose **Start a new thread**. You can also choose **Start a discussion** on a book's
+   general **Discussion** page. Check the destination because this page can show conversations
+   from several communities.
+2. Check the Subject shown if you started from a book. It stays attached to the thread.
+   Use **Subjects (optional)** for additional books, characters or Concepts. If you started
+   from a discussion list, you can leave this field empty.
+3. Add a title and write the opening Post. In the [Blocks editor](../applications/editor.md),
+   type `[[` to link a Subject in the text or `@` to mention an account. Check any spoilers
+   and publish. For unfinished writing, check **Drafts**. If both a browser copy and a
+   saved account draft exist, compare them before choosing one to edit.
+
+To appear in [Linked subjects](realms.md#find-a-discussion-by-subject), include the
+Subject in the opening under **Subjects (optional)**. A text link or a reply cannot
+place the thread there. Check which references are selected before publishing.
 
 ## Reply to a specific point
 
-Open a reply and follow its parent for context. Choose the Post you want to answer.
+Open a reply and follow its parent for context. Check whether replies are open to you.
+Joining a Realm alone doesn't guarantee you can reply. Choose the Post you want to answer.
 Select a passage and choose **Quote in reply** to include it with a link to the version
 you read. If you already chose a reply target, adding a quote leaves that target in place.
 

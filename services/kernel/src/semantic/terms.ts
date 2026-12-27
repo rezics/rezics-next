@@ -28,9 +28,8 @@ import readSupport from './terms-read-support.sql';
 import readCurrent from './terms-read-current.sql';
 import insertRevision from './terms-insert-revision.sql';
 import writeHeads from './terms-write-heads.sql';
-import lockFacts from './terms-lock-facts.sql';
+import advanceTerms from './terms-advance.sql';
 import copyRoles from './terms-copy-roles.sql';
-import changeCurrentFacts from './change-current-facts.sql';
 
 const TERM_WRITE_NS = 'c87a7e23-a791-4e5c-9bfe-5448a40b975c';
 const absent = { shown: false, digest: null };
@@ -236,13 +235,16 @@ export async function correctTerms(
       if (factCount > FACT_LIMIT) throw new SubjectInputError([{ pointer: '', code: 'out_of_range' }]);
       const delta = factCount - oldRows.length;
       const sourceSet = await beginSemanticRecordSourceSet(tx);
-      // A label refresh supplies the Subject witnesses. An alias-only edit
-      // has no Page component and still needs the credited-name generation.
+      // Canonical order uses the first stored language in C order. The
+      // term-head trigger verifies the name against the final facts.
       const labelChanges = patched.changes.find((change) => change.field === 'labels');
-      const updated =
-        labelChanges && delta === 0
-          ? await lockFacts.run(tx, parameters)
-          : await changeCurrentFacts.run(tx, { ...parameters, delta });
+      const language = labelChanges && Object.keys(patched.terms.labels).sort()[0];
+      const updated = await advanceTerms.run(tx, {
+        ...parameters,
+        delta,
+        edit_labels: !!labelChanges,
+        canonical: language === undefined ? null : patched.terms.labels[language]!,
+      });
       if (!updated) throw new SubjectInputError([{ pointer: '', code: 'out_of_range' }]);
       const entries = heads.map(({ kind, language }) => ({ kind, language }));
       const support = listed(await readSupport.run(tx, { ...parameters, entries }));
@@ -262,7 +264,12 @@ export async function correctTerms(
         transaction_id: transactionId,
         keys: oldRows.map((row) => row.erasure_key!),
       });
-      await writeHeads.run(tx, { ...parameters, transaction_id: transactionId, heads });
+      await writeHeads.run(tx, {
+        ...parameters,
+        transaction_id: transactionId,
+        heads,
+        label_witness: !!labelChanges && delta === 0,
+      });
       // The head owns the original revision even while inactive. Deletion has
       // no new version. An entire alias array shares one pair of revisions.
       await appendSemanticRecordSourceSet(tx, sourceSet, {

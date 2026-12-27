@@ -72,7 +72,7 @@ export function visitorCollectionIdentity(
   return resumeOrder(page, 'visitor', basis, commit('observation', [basis, current]), generation);
 }
 
-export const TITLE_VISIT = 'title-v1';
+export const TITLE_VISIT = 'title-v2';
 
 /** A title cursor names the first unconsumed match. It cannot skip a split
  * support group by replaying the raw scan frontier or a materialized offset. */
@@ -83,8 +83,10 @@ export function titleCollectionIdentity(
   current: string,
   generation: number,
 ) {
-  const { commit, basis } = visitorCommitments(page, nonce, collectionId, 'search.collection.title.v1');
-  const observation = commit('observation', [basis, current]);
+  // One replacement slot per visit. The private page and continuation bind
+  // the exact publication, release and, for text, live allocation as well.
+  const { commit, basis: slot } = visitorCommitments(page, nonce, collectionId, 'search.collection.title.v2');
+  const basis = commit('publication', [slot, current, generation]);
   const { cursor, options } = page;
   let at: TitleLocator | null = null;
   let previous: string | null = null;
@@ -95,7 +97,7 @@ export function titleCollectionIdentity(
       cursor.indexUuid !== undefined ||
       cursor.after.length !== 7 ||
       tag !== TITLE_VISIT ||
-      prior !== observation ||
+      prior !== basis ||
       typeof watermark !== 'string' ||
       !/^[0-9a-f]{64}\.[1-9][0-9]{0,18}$/.test(watermark) ||
       typeof terminal !== 'string' ||
@@ -112,8 +114,8 @@ export function titleCollectionIdentity(
     previous = watermark;
   }
   return {
+    slot,
     basis,
-    observation,
     page: commit('page', [basis, cursor?.after ?? null]),
     at,
     previous,
@@ -123,7 +125,7 @@ export function titleCollectionIdentity(
         options.binding,
         {
           generation,
-          after: [TITLE_VISIT, observation, watermark, terminal, original, occurrence, keyDigest],
+          after: [TITLE_VISIT, basis, watermark, terminal, original, occurrence, keyDigest],
         },
         options.now,
       );

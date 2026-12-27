@@ -51,11 +51,18 @@ LEFT JOIN LATERAL (
     AND lifecycle.candidate_id=entry.candidate_id AND lifecycle.state IN ('deleted','purging','purged')
     AND lifecycle.route >= coalesce(input.partition_no, entry.route / 16) * 16 AND lifecycle.route < (coalesce(input.partition_no, entry.route / 16) + 1) * 16
   UNION ALL
+  SELECT 1 FROM semantic.retraction r
+  CROSS JOIN input
+  WHERE r.route = entry.route AND r.subject_id = entry.subject_id AND r.candidate_id = entry.candidate_id
+    AND r.route >= coalesce(input.partition_no, entry.route / 16) * 16
+    AND r.route < (coalesce(input.partition_no, entry.route / 16) + 1) * 16
+  UNION ALL
   SELECT 1 FROM semantic.statement_disclosure d
   CROSS JOIN input
   WHERE d.route = entry.route AND d.subject_id = entry.subject_id AND d.candidate_id = entry.candidate_id
-    AND (NOT d.disclosed OR EXISTS (SELECT 1 FROM semantic.retraction t
-      WHERE t.route = d.route AND t.route >= coalesce(input.partition_no, entry.route / 16) * 16 AND t.route < (coalesce(input.partition_no, entry.route / 16) + 1) * 16 AND t.subject_id = d.subject_id AND t.candidate_id = d.candidate_id)) AND d.route >= coalesce(input.partition_no, entry.route / 16) * 16 AND d.route < (coalesce(input.partition_no, entry.route / 16) + 1) * 16
+    AND NOT d.disclosed
+    AND d.route >= coalesce(input.partition_no, entry.route / 16) * 16
+    AND d.route < (coalesce(input.partition_no, entry.route / 16) + 1) * 16
   LIMIT 1
 ) concealed ON true
 WHERE concealed IS NULL

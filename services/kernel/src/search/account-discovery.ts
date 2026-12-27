@@ -28,6 +28,12 @@ import { isPostgresServerError, isPostgresTransactionAbort } from '../database/b
 import { awaitRelayTransport, settleRelayInputs } from '../events/relay-transport.ts';
 import { isScheduledRelay } from '../events/scheduled-checkpoints.ts';
 import { createBookIndexSourceAdmission, readCreditIndexSnapshot } from './credit-index.ts';
+import {
+  advanceCreditPosition,
+  completeDiscoveryCredits,
+  requiresCreditAdvance,
+  type CreditConflict,
+} from './discovery-credit-replay.ts';
 import { noEffect, runCommand } from '../command/command.ts';
 import { activeRelease } from '../semantic/definitions.ts';
 import type { Release } from '@rezics/definitions';
@@ -56,6 +62,7 @@ import {
   type SecondScopeDiscoveryIndexAction,
 } from './discovery-documents.ts';
 import {
+  currentDiscoveryAliasMatches,
   discoveryIndexName,
   discoveryPhysicalTargetMatches,
   matchDiscoveryPhysicalTarget,
@@ -458,7 +465,7 @@ type DiscoveryWriteEffect<Action extends AnyDiscoveryIndexAction, Key extends Di
 export type DiscoveryRepairEffect = DiscoveryWriteEffect<DiscoveryIndexAction, DiscoveryKey>;
 
 /** Search visibility belongs to the exact keyed winner; copy settlement is insufficient. */
-export async function readDiscoveryRepairWinner(search: OpenSearch, index: string, action: AnyDiscoveryIndexAction) {
+async function readDiscoveryWinner(search: OpenSearch, index: string, action: AnyDiscoveryIndexAction) {
   const response = await search.request(
     'POST',
     `/${index}/_search`,
@@ -471,12 +478,27 @@ export async function readDiscoveryRepairWinner(search: OpenSearch, index: strin
     { query: { allow_partial_search_results: false } },
   );
   if (response.status !== 200) throw new Error('Native discovery repair winner is unavailable');
-  validateDiscoveryRepairWinner(index, action, response.body);
   return response.body;
+}
+
+export async function readDiscoveryRepairWinner(search: OpenSearch, index: string, action: AnyDiscoveryIndexAction) {
+  const body = await readDiscoveryWinner(search, index, action);
+  validateDiscoveryRepairWinner(index, action, body);
+  return body;
 }
 
 /** The original search-visible winner remains part of the retained native repair provenance. */
 export function validateDiscoveryRepairWinner(index: string, action: AnyDiscoveryIndexAction, body: unknown) {
+  const hit = discoveryWinnerHit(index, action, body);
+  if (action.op === 'index' && !isDeepStrictEqual(hit?._source, action.document))
+    throw new Error('Native discovery repair winner changed or is not visible');
+}
+
+function discoveryWinnerHit(
+  index: string,
+  action: AnyDiscoveryIndexAction,
+  body: unknown,
+): Record<string, unknown> | undefined {
   assertCompleteSearch(body);
   const hits = record(body) && record(body.hits) ? body.hits.hits : undefined;
   if (
@@ -487,10 +509,10 @@ export function validateDiscoveryRepairWinner(index: string, action: AnyDiscover
         !record(hits[0]) ||
         hits[0]._id !== action.id ||
         hits[0]._index !== index ||
-        String(hits[0]._version) !== action.version.toString() ||
-        !isDeepStrictEqual(hits[0]._source, action.document))
+        String(hits[0]._version) !== action.version.toString())
   )
     throw new Error('Native discovery repair winner changed or is not visible');
+  return hits[0];
 }
 
 /** Session custody spans the external effect, but no database transaction/row lock does. */
@@ -522,6 +544,7 @@ type DiscoveryTargetWork<T> = (
   index: string,
   oneServingCopy: boolean,
   heldHomes?: readonly number[],
+  active?: boolean,
 ) => Promise<T>;
 
 async function withPhysicalDiscoveryTarget<T>(
@@ -602,7 +625,7 @@ async function withPhysicalDiscoveryTarget<T>(
       // Previously verified winners need only native settlement under the current physical check.
       if (typeof work !== 'function')
         return await work.settle(client, index, matched.oneServingCopy === true, group?.homes);
-      const value = await work(client, index, matched.oneServingCopy === true, group?.homes);
+      const value = await work(client, index, matched.oneServingCopy === true, group?.homes, row.state === 'active');
       const current = await matchDiscoveryPhysicalTarget(transport, target, 'current', matched.oneServingCopy);
       if (!current || (matched.oneServingCopy && !current.oneServingCopy))
         throw new DiscoveryPhysicalTargetChangedError();
@@ -908,7 +931,7 @@ export function createDiscoveryProjection(options: {
     atLeast: bigint,
     ordinaryBookBirth = false,
     boundBirth = false,
-  ): Promise<DiscoveryIndexAction[]> {
+  ): Promise<{ actions: DiscoveryIndexAction[]; epoch: number | undefined }> {
     await checkDocumentMapping();
     const index = discoveryIndexName(target.prefix, target.generation);
     const ids = [...new Set(chunk.map(({ id }) => id))];
@@ -1010,11 +1033,12 @@ export function createDiscoveryProjection(options: {
         if (action.op === 'index' && action.document.owner === 'semantic')
           action.document.public_collection_count = counts.value.get(action.document.id) ?? 0;
       }
-      return prepared.value;
+      return { actions: prepared.value, epoch: snapshot.epoch };
     }
     // Both owner families use the same native ICU normalizer and normalized512/missing-last rule.
-    return prepareBoundedSortKeys(search, index, actions);
+    return { actions: await prepareBoundedSortKeys(search, index, actions), epoch: undefined };
   }
+  type CreditReplay = { epoch: number | undefined; retry: boolean; conflict?: CreditConflict };
   async function applyActions<Action extends AnyDiscoveryIndexAction, Key extends DiscoveryDocumentKey>(
     actions: readonly Action[],
     repair: boolean,
@@ -1024,9 +1048,10 @@ export function createDiscoveryProjection(options: {
       ordinaryHome?: number;
       births?: ReadonlySet<string>;
       admission?: BookBirthAdmission;
+      credit?: CreditReplay;
     } = {},
   ) {
-    const { held, ordinaryHome, births } = custody;
+    const { held, ordinaryHome, births, credit } = custody;
     const context = held?.context;
     const transport = projectionSearch(search, context);
     const live = () => {
@@ -1051,7 +1076,9 @@ export function createDiscoveryProjection(options: {
     const settleBooks = async (client: PoolClient, entries: readonly BookCopySettlement[]) => {
       if (!(await settleDiscoveryBookCopyIntents(client, target, entries))) throw bookSettlementChanged(entries.length);
     };
-    const prepare = async (client: PoolClient, index: string, oneServingCopy: boolean) => {
+    const prepare = async (client: PoolClient, index: string, oneServingCopy: boolean, active = false) => {
+      if (credit?.retry && !active) throw new DiscoveryPhysicalTargetChangedError();
+      const firstCreditPass = active && !repair && !credit?.retry ? credit : undefined;
       const pending: Pending[] = [];
       const withdrawals = new Map<Action, DiscoveryDocumentKey>();
       if (repair && ordinaryHome !== undefined) {
@@ -1099,7 +1126,7 @@ export function createDiscoveryProjection(options: {
         const revision =
           action.op === 'index' && action.document.owner === 'accounts' ? BigInt(action.document.revision) : 0n;
         live();
-        const copy = await retainDiscoveryCopyIntent(client, key, target, {
+        const intent = {
           position: action.version,
           revision,
           deleted: action.op === 'delete',
@@ -1112,8 +1139,49 @@ export function createDiscoveryProjection(options: {
               bookRankFilter: preparedRank.get(action) ?? discoveryBookRankFilter(action.document),
               ...(births?.has(key.id) && { bookBirth: true as const }),
             }),
-        });
+        };
+        // An UPDATE would rotate or clear the prior attempt before we can inspect its visible effect.
+        const inspect = firstCreditPass && key.kind === 'schema:Book' && action.op === 'index';
+        let copy = await retainDiscoveryCopyIntent(
+          client,
+          key,
+          target,
+          inspect ? { ...intent, creditReplay: 'inspect' } : intent,
+        );
         if (!copy) throw new SearchUnavailableError('Discovery copy intent is unavailable');
+        if (
+          firstCreditPass &&
+          !copy.retained &&
+          !copy.deleted &&
+          BigInt(copy.position) === action.version &&
+          key.owner === 'semantic' &&
+          action.op === 'index' &&
+          action.document.owner === 'semantic'
+        ) {
+          const { epoch } = firstCreditPass;
+          const attempt = copy.settled ? null : copy.bookWriteAttempt;
+          if (!copy.settled && (!inspect || !attempt || !epoch))
+            throw new SearchUnavailableError('Discovery pending Book intent is unavailable');
+          const body = await readDiscoveryWinner(transport, index, action);
+          if (requiresCreditAdvance(registry, index, body, action.document, !copy.settled)) {
+            if (!epoch) throw new SearchUnavailableError('Discovery credit home epoch is unavailable');
+            // Recheck the first conflict (settled or pending) and every other skipped pending attempt.
+            const conflict: CreditConflict = (firstCreditPass.conflict ??= {
+              copies: [],
+              position: action.version,
+              epoch,
+            });
+            if (attempt || !conflict.copies.length) conflict.copies.push({ key, attempt });
+            continue;
+          }
+          if (!attempt) continue;
+          // No advance. The ordinary writer must dispatch and prove its own newly retained attempt.
+          copy = await retainDiscoveryCopyIntent(client, key, target, {
+            ...intent,
+            creditReplay: { retry: attempt },
+          });
+          if (!copy?.retained) throw new SearchUnavailableError('Discovery pending Book attempt changed');
+        }
         if (copy.retained) {
           if (key.kind === 'schema:Book' && action.op === 'index' && !copy.bookWriteAttempt)
             throw new SearchUnavailableError('Discovery Book write attempt is unavailable');
@@ -1146,8 +1214,23 @@ export function createDiscoveryProjection(options: {
       }
       return { pending, withdrawals };
     };
-    const apply = async (client: PoolClient, index: string, oneServingCopy = false) => {
-      const { pending, withdrawals } = await prepare(client, index, oneServingCopy);
+    const apply = async (
+      client: PoolClient,
+      index: string,
+      oneServingCopy = false,
+      _heldHomes?: readonly number[],
+      active = false,
+    ) => {
+      const { pending, withdrawals } = await prepare(client, index, oneServingCopy, active);
+      if (credit?.conflict || credit?.retry) {
+        const writer = await readDiscoveryWriterPhysicalTarget(client, transport, index);
+        if (
+          writer.incarnation !== target.uuid ||
+          writer.allocation !== target.incarnation ||
+          !(await currentDiscoveryAliasMatches(transport, target))
+        )
+          throw new DiscoveryPhysicalTargetChangedError();
+      }
       live();
       // Intent is durable before dispatch; an ambiguous or expired response never enters settlement below.
       const receipt = await writeDiscoveryActions(
@@ -1333,10 +1416,12 @@ export function createDiscoveryProjection(options: {
     partition: number,
     input: readonly DiscoveryKey[],
     atLeast = 0n,
-    repair = false,
+    mode: boolean | 'credit-dependent' = false,
     births?: ReadonlySet<string>,
     admission?: BookBirthAdmission,
   ) {
+    const repair = mode === true;
+    const foreignCredits = mode === 'credit-dependent' && !options.population && !births && !admission;
     const unique = new Map(
       input.map((input) => {
         const key = registry.key(input);
@@ -1365,27 +1450,59 @@ export function createDiscoveryProjection(options: {
         const chunk = owned.slice(offset, offset + limit);
         const boundBirth =
           !repair && chunk.length === 1 && chunk[0]!.kind === 'schema:Book' && births?.has(chunk[0]!.id) === true;
-        const actions = await prepareChunk(partition, owner, chunk, atLeast, !!admission, boundBirth);
-        if (!actions.length) admission?.skip();
-        if (
-          actions.some((action) => discoveryPartition(parseDiscoveryDocumentKey(registry, action.id).id) !== partition)
-        )
-          throw new RangeError('Foreign discovery action');
-        const bookPage =
-          options.population &&
-          repair &&
-          actions.every(
-            (action) =>
-              action.op === 'index' && action.document.owner === 'semantic' && action.document.kind === 'schema:Book',
+        const writeChunk = async (floor: bigint, retryEpoch?: number) => {
+          const { actions, epoch } = await prepareChunk(partition, owner, chunk, floor, !!admission, boundBirth);
+          if (
+            retryEpoch !== undefined &&
+            (epoch !== retryEpoch ||
+              actions.some(
+                (action) =>
+                  action.op === 'index' &&
+                  (action.document.owner !== 'semantic' || !completeDiscoveryCredits(action.document)),
+              ))
+          )
+            throw new SearchUnavailableError('Discovery credit retry lost its home or credit observation');
+          const credit: CreditReplay | undefined =
+            foreignCredits && owner === 'semantic'
+              ? {
+                  epoch: epoch !== undefined && Number.isSafeInteger(epoch) && epoch > 0 ? epoch : undefined,
+                  retry: retryEpoch !== undefined,
+                }
+              : undefined;
+          if (!actions.length) admission?.skip();
+          if (
+            actions.some((action) => discoveryPartition(parseDiscoveryDocumentKey(registry, action.id).id) !== partition)
+          )
+            throw new RangeError('Foreign discovery action');
+          const bookPage =
+            options.population &&
+            repair &&
+            actions.every(
+              (action) =>
+                action.op === 'index' && action.document.owner === 'semantic' && action.document.kind === 'schema:Book',
+            );
+          await applyActions(
+            actions,
+            repair,
+            null,
+            (!repair || bookPage) && actions.length > 0
+              ? {
+                  ordinaryHome: partition,
+                  ...(births && { births }),
+                  ...(admission && { admission }),
+                  ...(credit && { credit }),
+                }
+              : {},
           );
-        await applyActions(
-          actions,
-          repair,
-          null,
-          (!repair || bookPage) && actions.length > 0
-            ? { ordinaryHome: partition, ...(births && { births }), ...(admission && { admission }) }
-            : {},
-        );
+          return credit?.conflict;
+        };
+        const conflict = await writeChunk(atLeast);
+        if (conflict) {
+          // The physical session and its borrowed client have both been released. Retry only
+          // these keys, including already settled siblings, from a new authorized observation.
+          const through = await advanceCreditPosition(pool, target, conflict);
+          await writeChunk(through, conflict.epoch);
+        }
       }
     }
   }
@@ -1400,7 +1517,7 @@ export function createDiscoveryProjection(options: {
     // An Account repair already names its only native Discovery kind. Missing or fenced
     // owner rows still require a versioned deletion for this exact identity.
     if (owner === 'accounts') {
-      const actions = await prepareChunk(partition, owner, [{ owner, kind: 'account', route, id }], obligation);
+      const { actions } = await prepareChunk(partition, owner, [{ owner, kind: 'account', route, id }], obligation);
       if (actions.length !== 1) throw new Error('Native Account repair could not retain its keyed action');
       return actions;
     }
@@ -1432,7 +1549,8 @@ export function createDiscoveryProjection(options: {
     const actions: DiscoveryIndexAction[] = [];
     // A native row has one current kind. Each retained old kind is a separate keyed delete,
     // never an invented second native row or a registry-wide kind traversal.
-    for (const key of selected.values()) actions.push(...(await prepareChunk(partition, key.owner, [key], obligation)));
+    for (const key of selected.values())
+      actions.push(...(await prepareChunk(partition, key.owner, [key], obligation)).actions);
     if (actions.length !== selected.size) throw new Error('Native repair could not retain every keyed action');
     return actions;
   }

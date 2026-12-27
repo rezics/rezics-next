@@ -37,8 +37,6 @@ export {
   ITEM_SLOT_NAMESPACE,
   ITEM_STATEMENT_NAMESPACE,
   ITEM_FACT_LIMIT,
-  ITEM_RELATION_GROUPS,
-  type ItemRelationGroup,
   type ItemDataType,
   type ItemValue,
   type ItemSnak,

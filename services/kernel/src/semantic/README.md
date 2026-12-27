@@ -8,6 +8,11 @@ A Subject’s original ID, canonical representative, current selected facts and 
 differ. Carry the exact original and Context, use the recorded release to interpret each statement and
 check current authority when disclosing it. Keep a missing witness distinct from proven absence.
 
+To explain a book’s genre, find the [exact assertion](../../../../docs/catalogue/relationships.md#current-relationship-authority)
+and its [candidate slot](docs/relations.md#candidate-slots). Trace the
+[candidate verdict](candidate-decision.ts) and [slot adoption](candidate-adoption.ts) separately.
+The [slot reader](slots.ts) resolves [what the selected Context shows](../../../../docs/catalogue/context.md#realm-context).
+
 For a new Book, [price the stored model](../../../../docs/areas/performance/operations.md#price-a-data-model)
 and trace [the write and both indexing paths](../../../../docs/development/performance/product-serving.md#score-one-offer).
 For a changed author, count [the affected works and local selections](../../../../docs/development/performance/launch-costs.md#a-credited-creator-changes)

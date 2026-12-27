@@ -132,7 +132,7 @@ export type GrowthCheck = {
   readonly slack?: Partial<Record<GrowthMetric, Slack>>;
   /** Index descents per measured run against growing relations; each scale transition may add up to this many blocks. */
   readonly indexProbes?: number;
-  /** Counts returned by the operation. `includeBackends` makes the harness-provided `connections` count available. */
+  /** Counts returned by the operation. Measured captures supply `connections` and `checkoutAttempts`. */
   readonly counted?: CountedCheck;
   readonly includeBackends?: boolean;
   /** Fold each native plan into its occurrence costs under the shared telemetry budget. */
@@ -1526,6 +1526,13 @@ async function* growthSteps(
                 `Counted unit connections is unavailable at scale ${scale}: capture did not include backends`,
               );
             merged.connections = new Set(backends.filter((backend): backend is number => backend !== undefined)).size;
+          }
+          if (countedIndex.declared.has('checkoutAttempts')) {
+            if (measuredCapture.checkoutAttempts === undefined)
+              throw new Error(
+                `Counted unit checkoutAttempts is unavailable at scale ${scale}: include backends for every capture`,
+              );
+            merged.checkoutAttempts = measuredCapture.checkoutAttempts;
           }
           countedRuns.push(validateCountedRun(check.counted, merged, scale, countedIndex));
         }

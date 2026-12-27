@@ -310,7 +310,7 @@ export type SummaryReadOptions = {
   publicationDateFor?: ReadonlySet<string>;
   /** Optional inverse-page facts must use the same snapshot as the holder decisions. */
   observeReleaseHolders?: (client: PoolClient, summaries: ReadonlyMap<string, DisplaySummary | null>) => Promise<void>;
-  /** Internal Discovery composition, called only on the successful anonymous Summary snapshot. */
+  /** Internal Book composition, called only on the successful anonymous Summary snapshot. */
   observeBookSummaries?: (
     summaries: ReadonlyMap<string, DisplaySummary | null>,
     lookahead: string | undefined,
@@ -352,6 +352,8 @@ export type SummaryReaderDependencies = {
   actor: Actor;
   deadline: number;
   work?: AccessWorkAccounting;
+  /** A standalone catalogue must still be reading its admitted activation, even for an empty disclosure. */
+  expectedBookRelease?: Readonly<{ digest: string; head: number; stale(): Error }>;
   maySeeCover?: SummaryDependencies['maySeeCover'];
 };
 type SummaryAuthorize = SummaryDependencies['authorize'];
@@ -660,7 +662,7 @@ async function readBookPageSummaries(
         const active = await ports.readActiveRelease(client);
         if (!active) return false;
         const currentPage: BookPageSelection = { limit };
-        const current = await projectSummaries(
+        const { summaries: current } = await projectSummaries(
           ports,
           {
             pool: deps.pool,
@@ -912,6 +914,9 @@ async function readSummaryBatch(
           // for each parameter set. Preserve the caller's planner settings in nested snapshots and larger batches.
           if (!owned && results.size === 1) await client.query('SET LOCAL plan_cache_mode = force_generic_plan');
           const active = 'access' in deps ? await ports.readActiveRelease(client) : null;
+          const expected = 'access' in deps && deps.expectedBookRelease;
+          if (expected && (!active || active.digest !== expected.digest || active.head !== expected.head))
+            throw expected.stale();
           if ('access' in deps && !active) {
             await partitionReadClient(client, 0);
             // A composed shelf must distinguish failed preparation from an
@@ -921,7 +926,7 @@ async function readSummaryBatch(
           }
           const release = 'access' in deps ? active!.release : deps.release;
           const bookOpening = guestBook && active;
-          const summaries = await projectSummaries(
+          const { summaries, activeReleaseHome } = await projectSummaries(
             ports,
             {
               pool: deps.pool,
@@ -942,13 +947,22 @@ async function readSummaryBatch(
             },
           );
           if (observeReleaseHolders) await observeReleaseHolders(client, summaries);
-          if (observeBookSummaries && bookOpening) {
+          if (observeBookSummaries && bookOpening && (!expected || activeReleaseHome)) {
             const allowed = new Set(
               [...summaries].flatMap(([id, summary]) => (summary?.type === 'schema:Book' ? [id] : [])),
             );
             if (allowed.size)
               await withBookSummaryListOpening(
-                { pool: deps.pool, access: deps.access, actor: deps.actor, deadline, client, active, allowed },
+                {
+                  pool: deps.pool,
+                  access: deps.access,
+                  actor: deps.actor,
+                  deadline,
+                  client,
+                  active: { digest: active.digest, release: active.release },
+                  allowed,
+                  ...(expected && active.head !== undefined && { catalogueHead: active.head }),
+                },
                 () => observeBookSummaries(summaries, bookPage?.lookahead, client),
               );
           }
@@ -987,7 +1001,7 @@ async function projectSummaries(
     needsPreparation?: boolean;
     releaseHome?: boolean;
   },
-): Promise<Map<string, DisplaySummary | null>> {
+): Promise<{ summaries: Map<string, DisplaySummary | null>; activeReleaseHome: boolean }> {
   const deps = storage;
   const results = new Map<string, DisplaySummary | null>(ids.map((id) => [id, null]));
   const partitions = new Set<number>(releaseHome ? [0] : []);
@@ -1339,7 +1353,7 @@ async function projectSummaries(
     );
   }
   if (bookPage && lookahead !== undefined) bookPage.lookahead = lookahead;
-  return results;
+  return { summaries: results, activeReleaseHome: releaseHome && homes.get(0)?.writeState === 'active' };
 }
 
 // Native Subject projection and related identity reads moved behind the supplied-port application.
@@ -1703,6 +1717,12 @@ function groupPublicRelationPreviews(
   return selected.size > 1 ? { selected, candidates } : undefined;
 }
 
+type NativeSubjectReadOptions = SubjectReadOptions & {
+  signedGlobalDetail?: true;
+  deferSourceRecords?: true;
+  shareCoverlessReference?: true;
+};
+
 async function readSubjectNative(
   ports: SubjectReadingPorts,
   readSummaries: SubjectSummaryReader,
@@ -1711,7 +1731,7 @@ async function readSubjectNative(
   authorize: (client: PoolClient) => Promise<boolean>,
   context = GLOBAL_SUBJECT_CONTEXT,
   routeKey: Uint8Array,
-  summaries: SubjectReadOptions & { deferSourceRecords?: true; shareCoverlessReference?: true } = {},
+  summaries: NativeSubjectReadOptions = {},
 ): Promise<{
   result: SubjectReadResult;
   observedRevisionRelease: { digest: string; release: Release };
@@ -2374,7 +2394,9 @@ async function readSubjectNative(
   const statementCounts = new Map<FactRow['property'], number>();
   const displayed: FactRow[] = [];
   const importedSources: Source[] = [];
-  const publicDetail = summaries.anonymousDetail && context === GLOBAL_SUBJECT_CONTEXT;
+  // Signed pages need the same final proof while retaining their own slot and Access reads.
+  const globalDetail =
+    context === GLOBAL_SUBJECT_CONTEXT && (summaries.anonymousDetail || summaries.signedGlobalDetail);
   const sourceHolders: SourceHolder[] = [];
   const key = (fact: FactRow) => {
     if (fact.kind !== 'statement')
@@ -2403,7 +2425,7 @@ async function readSubjectNative(
       if (entry.source && 'source' in entry.source && typeof entry.source.source === 'string')
         importedSources.push(entry.source);
     }
-    if (publicDetail && original && importedSources.length > firstSource) sourceHolders.push({ row: holder, epoch });
+    if (globalDetail && original && importedSources.length > firstSource) sourceHolders.push({ row: holder, epoch });
   };
   add(supported, rows[0]!, component.epoch);
   for (const member of snapshot.members) {
@@ -2439,13 +2461,13 @@ async function readSubjectNative(
         (subject.statementSelections ??= {})[fact.statement_id] = selection;
     }
   }
-  if (routeKey && !(summaries.deferSourceRecords && publicDetail && importedSources.length > 0))
+  if (routeKey && !(summaries.deferSourceRecords && globalDetail && importedSources.length > 0))
     subject.sourceRecords = await readSourceRecords(pool, routeKey, importedSources);
   let summary = rootSummary === undefined ? await readRootSummary() : rootSummary;
   if (directDisplay && !importedSources.length)
     rememberPublicPresentation(subject, rows, rootDisplay, referenceDisplay);
   const labelExcluded =
-    publicDetail && summary?.label && subject.labels[summary.label.language] !== summary.label.value;
+    globalDetail && summary?.label && subject.labels[summary.label.language] !== summary.label.value;
   const descriptionExcluded =
     summary?.description && subject.descriptions[summary.description.language] !== summary.description.value;
   if (summary && (labelExcluded || descriptionExcluded)) {
@@ -2572,7 +2594,7 @@ async function readSubjectNative(
   return {
     ...(coverlessReference && { coverlessReference }),
     observedRevisionRelease: { digest: layerDigest, release },
-    ...(publicDetail && importedSources.length
+    ...(globalDetail && importedSources.length
       ? {
           sourceDisclosure: {
             sources: importedSources,
@@ -2794,14 +2816,14 @@ async function readAdmittedSubjectPage(
         };
         // A redirect keeps separate decisions for the requested original and its target.
         // Editions discovered by this projection still get their own decisions.
-        const summaries = active
+        const { summaries } = active
           ? await projectSummaries(
               ports,
               { client, pool, routeKey, deadline, release: active.release, decideBook: decideReferences },
               relatedIds,
               { languages: input.languages },
             )
-          : new Map<string, SubjectSummary | null>();
+          : { summaries: new Map<string, SubjectSummary | null>() };
         return {
           references: Object.fromEntries(Object.entries(references).filter(([id]) => originals?.get(id) === true)),
           summaries,
@@ -2825,9 +2847,11 @@ async function readAdmittedSubjectPage(
     !input.selectedSynopsis &&
     !input.reviewIdentity;
   const deferSourceRecords = plainAnonymousGlobal && !input.seen?.length && !input.observeMissingCheckpoint;
-  const options: SubjectReadOptions & { deferSourceRecords?: true; shareCoverlessReference?: true } = {
+  const signedGlobalDetail = actor.kind === 'account' && input.context === GLOBAL_SUBJECT_CONTEXT;
+  const options: NativeSubjectReadOptions = {
     languages: input.languages,
     ...(actor.kind === 'anonymous' ? { anonymousDetail: true } : {}),
+    ...(signedGlobalDetail && { signedGlobalDetail: true }),
     reuseSnapshotEvidence,
     batchPrimary: plainAnonymousGlobal,
     ...(deferSourceRecords && { deferSourceRecords: true, shareCoverlessReference: true }),
@@ -3044,6 +3068,7 @@ async function readAdmittedSubjectPage(
     try {
       const checks: AccessCheck[] = [];
       for (const { row } of holders) checks.push(await input.authorization.prepareDetail(row.id, yieldAdmission));
+      const combineHomes = signedGlobalDetail || (deferSourceRecords && result.subject.type === 'schema:Book');
       const checkCurrentSource = () =>
         withReadTransaction(
           pool,
@@ -3069,7 +3094,7 @@ async function readAdmittedSubjectPage(
               client,
               routeKey,
               sources.map((source, index) => ({ id: String(index), source })),
-              deferSourceRecords && result.subject.type === 'schema:Book' ? 'in-fence-read' : true,
+              combineHomes ? 'in-fence-read' : true,
             );
             if (withdrawn.size) throw new SubjectSourceDisclosureChangedError();
           },

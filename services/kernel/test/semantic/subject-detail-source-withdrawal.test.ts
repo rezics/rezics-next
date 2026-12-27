@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { expect, spyOn, test } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
 import { SESSION_HEADER } from '@rezics/operations';
 import type { PoolClient } from 'pg';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import readActiveFences from '../../src/content/read-active-source-fence-keys.sql';
+import readImportedField from '../../src/content/read-imported-field.sql';
 import { Admission } from '../../src/http/admission.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import readSubjectStatement from '../../src/semantic/read-subject.sql';
+import readSubjectIdentity from '../../src/semantic/read-subject-identity.sql';
 import readSupportRevision from '../../src/semantic/subject-read-hidden.sql';
 import { observeSql, type SqlExecution } from '../content/support/sql-observer.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
@@ -230,6 +234,120 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
       expect(await fixture.nativeSnapshot(book.id)).toEqual(holder);
     } finally {
       fixture.pool.off('acquire', onAcquire);
+      await observed.close();
+    }
+  } finally {
+    await db.close();
+  }
+}, 90_000);
+
+test('signed Global Detail closes imported support after metadata and independent synopsis reads', async () => {
+  const db = await openGrowthDatabase();
+  try {
+    const f = await attributionFixture(db);
+    const terms = source();
+    const label = 'Withdrawn signed title';
+    const book = await f.create(terms, { labels: { en: label } });
+    const record = await f.filled(terms);
+    const date = source();
+    const property = 'schema:datePublished';
+    const time = '+2000-00-00T00:00:00Z';
+    const candidate = await f.propose(
+      book.id,
+      date,
+      cited(property, { time, precision: 9, calendarmodel: 'http://www.wikidata.org/entity/Q1985727' }),
+    );
+    await f.select(book.id, candidate, property);
+    const synopsis = await f.propose(
+      book.id,
+      { ...source(), field_group: 'summary' },
+      cited('schema:abstract', { language: 'en', document: fromPlainText('Independent synopsis') }),
+      { license: 'CC0-1.0', obligations: [], attribution: 'Summary author' },
+    );
+    await f.select(book.id, synopsis, 'schema:abstract');
+    const local = status(
+      await f.call('POST', '/v1/subjects', { type: 'schema:Book', labels: { en: 'Local title' } }, 'editor'),
+      201,
+    ).subject;
+    for (const id of [book.id, local.id])
+      await f.real.grant({ route: routeOf(id)!, id }, 'ordinary', 'subject:read');
+    await f.drain(book.id, local.id);
+    const path = `/v1/subjects/${book.id}`;
+    const get = async (url: string) => status(await f.call('GET', url, undefined, 'ordinary'), 200);
+    const observed = observeSql(f.pool);
+    try {
+      const direct = await get(`/v1/subjects/${local.id}`);
+      expect(direct.summary.label.value).toBe('Local title');
+      const identity = readSubjectIdentity['~standard'].query.text;
+      expect(observed.records.filter(({ statement }) => statement === identity)).toHaveLength(1);
+      expect(observed.records.some(({ statement }) => statement.includes('FROM semantic.source_record'))).toBe(false);
+      expect(observed.records.some(({ statement }) => statement.includes('FROM content.source_fences'))).toBe(false);
+
+      const initial = await get(path);
+      expect(initial.summary.label.value).toBe(label);
+      expect(initial.subject.sourceRecords).toEqual([record]);
+      expect(initial.subject.statements[property][0].id).toBe(candidate);
+      const metadata = observed.records.find(({ statement }) => statement.includes('FROM semantic.source_record'));
+      assert(metadata);
+      async function withdrawDuring(url: string, statement: string, origin: typeof terms) {
+        const bearer = await f.real.refreshBearer('ordinary');
+        const hold = observed.hold({ statement }, 'after');
+        const pending = f.handle(
+          new Request(`http://kernel.test${url}`, { headers: { authorization: `Bearer ${bearer}` } }),
+        );
+        try {
+          await Promise.race([
+            hold.entered,
+            pending.then(() => {
+              throw new Error('Signed Detail skipped the requested disclosure boundary');
+            }),
+          ]);
+          status(
+            await f.call('POST', '/v1/sourceFences:takedown', {
+              source: origin.source,
+              externalId: origin.external_id,
+              fieldGroup: origin.field_group,
+              reason: 'Withdraw one displayed contribution',
+            }),
+            200,
+          );
+        } finally {
+          hold.release();
+        }
+        const response = await pending;
+        expect(response.status).toBe(503);
+        expect(response.headers.get('cache-control')).toBe('private, no-store');
+        expect(response.headers.get('retry-after')).toBe('1');
+        expect(response.headers.get('etag')).toBeNull();
+        expect(response.headers.get(SESSION_HEADER)).toBeNull();
+        const text = await response.text();
+        expect(JSON.parse(text)).toMatchObject({ code: 'semantic_not_ready', retryable: true });
+        for (const value of [label, record.url, candidate, time]) expect(text).not.toContain(value);
+      }
+
+      await withdrawDuring(path, metadata.statement, terms);
+      const fresh = await get(path);
+      expect(fresh.subject.labels).toEqual({});
+      expect(fresh.summary.label).toBeNull();
+      expect(fresh.subject.sourceRecords).toEqual([]);
+      expect(fresh.subject.statements[property][0].id).toBe(candidate);
+
+      // Neither remaining tuple has a metadata row. Content verifies only the independent synopsis.
+      const input = {
+        statement: synopsis,
+        ...fresh.subject.statements['schema:abstract'][0].value.content,
+        context: GLOBAL_CONTEXT,
+        release: fresh.subject.release,
+      };
+      const exact = `${path}?${new URLSearchParams({ selectedSynopsis: JSON.stringify(input) })}`;
+      expect((await get(exact)).selectedSynopsis.kind).toBe('matched');
+      await withdrawDuring(exact, readImportedField['~standard'].query.text, date);
+      const final = await get(exact);
+      expect(final.selectedSynopsis.kind).toBe('matched');
+      expect(final.subject.revision).toBe(initial.subject.revision);
+      expect(final.subject.statements[property] ?? []).toEqual([]);
+      expect(final.subject.sourceRecords).toEqual([]);
+    } finally {
       await observed.close();
     }
   } finally {

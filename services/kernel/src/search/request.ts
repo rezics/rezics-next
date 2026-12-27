@@ -50,6 +50,17 @@ export function hasPublicBookSearchShape(request: { filter?: unknown; sort?: unk
   );
 }
 
+// After hasPublicBookSearchShape has checked the complete predicate.
+export function hasSoleBookType(filter: unknown): boolean {
+  return (
+    isRecord(filter) &&
+    isRecord(filter.type) &&
+    Array.isArray(filter.type.in) &&
+    filter.type.in.length === 1 &&
+    filter.type.in[0] === 'schema:Book'
+  );
+}
+
 /** Only the opening of an explicit preview can request optional topic facts. */
 export function isBookTopicSample(request: object): boolean {
   return isRecord(request) && request.cursor === undefined && isBookPreviewWindow(request);
@@ -73,11 +84,7 @@ export function isBookPreviewWindow(request: object): boolean {
     Number.isInteger(limit) &&
     limit >= 1 &&
     limit <= 20 &&
-    isRecord(filter) &&
-    isRecord(filter.type) &&
-    Array.isArray(filter.type.in) &&
-    filter.type.in.length === 1 &&
-    filter.type.in[0] === 'schema:Book'
+    hasSoleBookType(filter)
   );
 }
 

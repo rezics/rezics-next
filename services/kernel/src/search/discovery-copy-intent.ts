@@ -64,6 +64,7 @@ export async function retainDiscoveryCopyIntent(
     repair,
     bookRankFilter,
     bookBirth,
+    creditReplay,
   }: {
     position: bigint;
     revision: bigint;
@@ -72,11 +73,28 @@ export async function retainDiscoveryCopyIntent(
     bookRankFilter?: BookRankFilter;
     /** Only the original ordinary relay can nominate its matching source birth. */
     bookBirth?: true;
+    /** Inspect an existing equal Book attempt without updating it. Only the inspected attempt can be retried. */
+    creditReplay?: 'inspect' | { retry: string };
   },
 ): Promise<DiscoveryCopy | undefined> {
+  if (creditReplay && (kind !== 'schema:Book' || deleted || repair || bookBirth || revision !== 0n))
+    throw new TypeError('Credit replay requires an ordinary positive Book');
   const absentBook = kind === 'schema:Book' ? JSON.stringify(absentBookRankFilter) : null;
   const intended =
     kind !== 'schema:Book' ? null : deleted ? absentBook : bookRankFilter ? JSON.stringify(bookRankFilter) : null;
+  // Keep the ordinary statement and its twelve parameters unchanged. Only the retry
+  // binds a thirteenth value. Reusing the old attempt in an UPDATE would clear it.
+  const retry = typeof creditReplay === 'object' ? creditReplay.retry : undefined;
+  const condition =
+    creditReplay === 'inspect'
+      ? ' AND copy.position<>EXCLUDED.position'
+      : retry !== undefined
+        ? ' AND copy.position=EXCLUDED.position AND copy.book_write_attempt=$13::uuid'
+        : '';
+  const refusedAttempt =
+    creditReplay === 'inspect'
+      ? 'CASE WHEN position=$6 AND NOT settled AND NOT deleted AND revision=0 THEN book_write_attempt::text END'
+      : 'NULL::text';
   const { rows } = await client.query<DiscoveryCopy>(
     `WITH intent AS (
        INSERT INTO search.discovery_copy AS copy
@@ -106,12 +124,12 @@ export async function retainDiscoveryCopyIntent(
        WHERE copy.position<=EXCLUDED.position
          AND (EXCLUDED.revision=0 OR copy.revision<=EXCLUDED.revision)
          AND (copy.position<>EXCLUDED.position OR NOT copy.deleted OR EXCLUDED.deleted)
-         AND (copy.position<>EXCLUDED.position OR NOT copy.settled OR $9::boolean)
+         AND (copy.position<>EXCLUDED.position OR NOT copy.settled OR $9::boolean)${condition}
        RETURNING true AS retained,position::text,revision::text,settled,deleted,book_write_attempt::text AS "bookWriteAttempt"
      )
      SELECT * FROM intent
      UNION ALL
-     SELECT false,position::text,revision::text,settled,deleted,NULL::text FROM search.discovery_copy
+     SELECT false,position::text,revision::text,settled,deleted,${refusedAttempt} FROM search.discovery_copy
      WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,$4,$5)
        AND NOT EXISTS (SELECT FROM intent)`,
     [
@@ -127,6 +145,7 @@ export async function retainDiscoveryCopyIntent(
       intended,
       absentBook,
       kind === 'schema:Book' && !deleted && !repair && bookBirth === true,
+      ...(retry !== undefined ? [retry] : []),
     ],
   );
   return rows[0];

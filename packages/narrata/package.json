@@ -13,6 +13,6 @@
   },
   "dependencies": {
     "@rezics/document": "workspace:*",
-    "typebox": "1.4.12"
+    "typebox": "1.4.13"
   }
 }

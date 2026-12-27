@@ -18,7 +18,7 @@ editorial decision and its adoption in a Context are separate actions.
 | An artist, chapter, classification or other relationship | [Add or correct a relationship](catalogue/relationships.md) |
 | An introduction, quotation or original text | [Select, write or cite text](catalogue/text.md) |
 | A recorded decision, pending proposal or withdrawal | [Changes and proposals](catalogue/changes.md) |
-| A community’s choice of an assertion | [Compare and curate a Context](catalogue/context.md) |
+| Which assertions an editorial Context uses | [Compare and curate a Context](catalogue/context.md#realm-context) |
 
 ## Specialist editors
 

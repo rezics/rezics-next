@@ -1,12 +1,22 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { titlePage, titlePosition } from '../../src/library/direct-collection-title-page.ts';
+import { titleHydration, titlePage, titlePosition } from '../../src/library/direct-collection-title-page.ts';
 
 const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const seed = { step: 0, key: null, terminal: null, original: null, occurrence: null, driver: null, member: null };
+const seed = {
+  step: 0,
+  key: null,
+  proof: null,
+  terminal: null,
+  original: null,
+  occurrence: null,
+  driver: null,
+  member: null,
+};
 const support = (step: number, title: string, terminal: number, original: number) => ({
   step,
   key: Buffer.from(title),
+  proof: Buffer.alloc(32, terminal),
   terminal: id(terminal),
   original: id(original),
   occurrence: id(original + 100),
@@ -16,13 +26,18 @@ const support = (step: number, title: string, terminal: number, original: number
 
 test('a denied title group crosses the frontier, then emits once before a lower UUID with a later name', () => {
   const denied = support(1, 'sTied', 9, 1);
-  const first = titlePage('cut', 0, null, 1, [seed, denied]).settle([false]);
+  const pending = titlePage('cut', 0, null, 1, [seed, denied]);
+  expect(pending.pairs).toEqual([{ original: denied.original, terminal: denied.terminal }]);
+  const first = pending.settle([false]);
   expect(first.witnesses).toEqual([]);
   expect(first.next).not.toContain('Tied');
   const resume = (after: string) => titlePosition({ after }, 'cut', 0);
   const allowed = support(1, 'sTied', 9, 2);
+  const drifted = { ...allowed, proof: Buffer.alloc(32, 8) };
+  expect(() => titlePage('cut', 0, resume(first.next!), 1, [{ ...denied, step: 0 }, drifted])).toThrow();
   const second = titlePage('cut', 0, resume(first.next!), 1, [{ ...denied, step: 0 }, allowed]).settle([true]);
   expect(second.witnesses.map((w) => w.occurrence)).toEqual([allowed.occurrence]);
+  expect(second.witnesses[0]!.proof).toEqual(allowed.proof);
   const third = titlePage('cut', 0, resume(second.next!), 3, [
     { ...allowed, step: 0 },
     support(1, 'sTied', 9, 3),
@@ -45,4 +60,31 @@ test('inclusive title seek requires the exact readable anchor and increasing bin
   expect(() => titlePage('cut', 0, start, 2, [{ ...at, occurrence: id(105) }])).toThrow();
   expect(() => titlePage('cut', 0, start, 2, [at, { ...peer, terminal: id(6) }])).toThrow();
   expect(() => titlePage('cut', 0, start, 2, [at, { ...peer, member: null }])).toThrow();
+});
+
+test('withheld z can be skipped on denial but cannot stand for a disclosed missing title', () => {
+  const withheld = { ...support(1, 'z', 7, 1), proof: Buffer.alloc(0) };
+  const missing = support(2, 'z', 8, 2);
+  const page = titlePage('cut', 0, null, 3, [seed, withheld, missing]);
+  expect(page.settle([false, true]).witnesses.map((w) => w.proof)).toEqual([missing.proof]);
+  expect(() => page.settle([true, true])).toThrow();
+  expect(() => titlePage('cut', 0, null, 1, [seed, { ...withheld, key: Buffer.from('s') }])).toThrow();
+  expect(() => titlePage('cut', 0, null, 1, [seed, { ...withheld, proof: Buffer.alloc(31) }])).toThrow();
+});
+
+test('ready replay requires both exact saved placements and fresh disclosure before releasing either key', () => {
+  const first = support(1, 'sz', 7, 1);
+  const extra = support(2, 'sz', 8, 2);
+  const saved = [first, extra].map(({ terminal, occurrence, original }) => ({ terminal, occurrence, original }));
+  const settle = titleHydration(0, saved, [first, extra]);
+  expect(settle([true, true])).toEqual([
+    { ...saved[0], key: first.key, proof: first.proof },
+    { ...saved[1], key: extra.key, proof: extra.proof },
+  ]);
+  expect(() => settle([true, false])).toThrow();
+  expect(() => settle([true])).toThrow();
+  expect(() => titleHydration(0, saved, [first])).toThrow();
+  expect(() => titleHydration(0, saved, [first, { ...extra, occurrence: id(103) }])).toThrow();
+  expect(() => titleHydration(0, saved, [first, { ...extra, member: null }])).toThrow();
+  expect(() => titleHydration(0, saved, [first, { ...extra, key: Buffer.from('sa') }])).toThrow();
 });

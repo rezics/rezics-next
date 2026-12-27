@@ -16,7 +16,7 @@
     "openapi-types": "13.1.1",
     "openid-client": "6.9.1",
     "pg": "8.23.1",
-    "typebox": "1.4.12"
+    "typebox": "1.4.13"
   },
   "devDependencies": {
     "@types/bun": "1.5.0",

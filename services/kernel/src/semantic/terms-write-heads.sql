@@ -2,7 +2,9 @@
 -- language owns the whole ordered alias array, including an empty deletion.
 WITH edit AS MATERIALIZED (
   SELECT :route::integer AS route, :subject_id::uuid AS subject_id, :transaction_id::uuid AS transaction_id,
-    set_config('semantic.term_edit', :transaction_id::uuid::text, true)
+    set_config('semantic.term_edit', :transaction_id::uuid::text, true),
+    set_config('semantic.term_label_witness',
+      CASE WHEN :label_witness::boolean THEN :transaction_id::uuid::text ELSE '' END, true)
 ), heads AS MATERIALIZED (
   SELECT edit.route,edit.subject_id,edit.transaction_id,h.*
   FROM edit CROSS JOIN jsonb_to_recordset(:heads::jsonb) AS h(kind text,language text,slot_id uuid,bodies jsonb)

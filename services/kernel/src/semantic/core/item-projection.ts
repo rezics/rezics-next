@@ -1,5 +1,6 @@
 import {
-  isTargetSlottedClassification,
+  relationHasTargetSlot,
+  statementRelationSlot,
   type DataType,
   type RelationDefinition,
   type Release,
@@ -7,7 +8,6 @@ import {
 import { checkSubjectStructure, type Violation } from '@rezics/definitions/validate';
 import {
   ITEM_FACT_LIMIT,
-  ITEM_RELATION_GROUPS,
   ITEM_SLOT_NAMESPACE,
   ITEM_STATEMENT_NAMESPACE,
   type Item,
@@ -20,8 +20,7 @@ import {
 } from '../contract/item-values.ts';
 import type { HashPort, RoutePort } from '../contract/domain-ports.ts';
 
-export { ITEM_FACT_LIMIT, ITEM_RELATION_GROUPS, ITEM_SLOT_NAMESPACE, ITEM_STATEMENT_NAMESPACE };
-export const RELATION_GROUPS = new Set<string>(ITEM_RELATION_GROUPS);
+export { ITEM_FACT_LIMIT, ITEM_SLOT_NAMESPACE, ITEM_STATEMENT_NAMESPACE };
 
 export class SubjectInputError extends Error {
   readonly violations: Violation[];
@@ -60,18 +59,14 @@ export function factDataTypes(release: Release, facts: readonly ItemFactRow[]): 
 
 export function isRelationProperty(release: Release, property: string): boolean {
   const definition = release.properties[property];
-  if (RELATION_GROUPS.has(definition?.relation?.group ?? '')) return true;
+  if (!definition || !relationHasTargetSlot(property, definition.relation)) return false;
+  if (definition.relation?.group !== 'classification') return true;
   return (
-    isTargetSlottedClassification(property, definition?.relation) &&
     (property !== 'wdt:P106' || release.types['schema:Person']?.properties.includes(property) === true) &&
-    definition?.datatype === 'wikibase-item' &&
+    definition.datatype === 'wikibase-item' &&
     definition.targets?.length === 1 &&
     definition.targets[0] === 'skos:Concept'
   );
-}
-
-function hasRelationSlots(property: string, relation: RelationDefinition | undefined): relation is RelationDefinition {
-  return RELATION_GROUPS.has(relation?.group ?? '') || isTargetSlottedClassification(property, relation);
 }
 
 export function statementSlotId(route: RoutePort, subject: string, property: string): string {
@@ -93,10 +88,6 @@ export function relationSlotId(
   return route.derivedId(ITEM_SLOT_NAMESPACE, relation, subjectRoute);
 }
 
-function absoluteIri(value: unknown): value is string {
-  return typeof value === 'string' && /^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+$/.test(value);
-}
-
 export function relationSlotForStatement(
   route: RoutePort,
   subject: string,
@@ -104,45 +95,8 @@ export function relationSlotForStatement(
   body: unknown,
   relation?: RelationDefinition,
 ): string {
-  const fallback = statementSlotId(route, subject, property);
-  if (!hasRelationSlots(property, relation) || !isObject(body) || !isObject(body.value)) return fallback;
-  const value = body.value as { type?: unknown; content?: unknown };
-  if (value.type === 'value' && typeof value.content === 'string' && route.routeOf(value.content) !== null) {
-    const key = relation.slotKey
-      ? Array.isArray(body.qualifiers)
-        ? (body.qualifiers.find(
-            (qualifier) =>
-              isObject(qualifier) &&
-              qualifier.property === relation.slotKey &&
-              isObject(qualifier.value) &&
-              qualifier.value.type === 'value' &&
-              typeof qualifier.value.content === 'string',
-          )?.value as { content: string } | undefined)
-        : undefined
-      : undefined;
-    return relationSlotId(route, subject, property, value.content, {
-      declared: relation.slotKey !== undefined,
-      value: key?.content ?? '',
-    });
-  }
-  if (value.type === 'somevalue' && Array.isArray(body.qualifiers)) {
-    const sameAs = body.qualifiers.find(
-      (qualifier) =>
-        isObject(qualifier) &&
-        qualifier.property === 'schema:sameAs' &&
-        isObject(qualifier.value) &&
-        qualifier.value.type === 'value' &&
-        absoluteIri(qualifier.value.content),
-    ) as { value: { content: string } } | undefined;
-    const subjectRoute = route.routeOf(subject);
-    if (sameAs && subjectRoute !== null)
-      return route.derivedId(
-        ITEM_SLOT_NAMESPACE,
-        `${subject}\nrelation\n${property}\nexternal\n${sameAs.value.content}`,
-        subjectRoute,
-      );
-  }
-  return fallback;
+  const address = statementRelationSlot(property, relation, body, (id) => route.routeOf(id) !== null);
+  return relationSlotForApi(route, subject, property, relation, address ?? {});
 }
 
 export function relationSlotForApi(
@@ -152,7 +106,7 @@ export function relationSlotForApi(
   relation: RelationDefinition | undefined,
   input: { target?: string; sameAs?: string; key?: string },
 ): string {
-  if (!hasRelationSlots(property, relation)) return statementSlotId(route, subject, property);
+  if (!relation || !relationHasTargetSlot(property, relation)) return statementSlotId(route, subject, property);
   if (input.target !== undefined) {
     return relationSlotId(route, subject, property, input.target, {
       declared: relation.slotKey !== undefined,
@@ -188,7 +142,8 @@ export function itemFacts(
 ): ItemFact[] {
   const subjectRoute = route.routeOf(subjectId);
   if (subjectRoute === null) throw new RangeError('Subject id must be a canonical routed id');
-  const { violations, terms, aliasTerms, drafts } = checkSubjectStructure(input, release);
+  // Unreleased writes have no target slots. Count every statement against its property.
+  const { violations, terms, aliasTerms, drafts } = checkSubjectStructure(input, release ?? { properties: {} });
   const statementFragment =
     _type !== undefined &&
     release !== undefined &&
