@@ -1457,6 +1457,7 @@
   "board_question_answered": "Antwort akzeptiert",
   "board_question_empty": "Keine Diskussion hat diesen Antwortstatus.",
   "board_question_filter": "Antwortstatus",
+  "board_visible_replies": "Mit sichtbaren Antworten",
   "board_question_heading": "Fragen",
   "board_question_incomplete": "Antwortstatus unvollständig",
   "board_question_no_public_replies": "Keine sichtbaren Antworten",

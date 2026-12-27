@@ -2,18 +2,18 @@ import type { PublicationThreadsResponse } from '@rezics/client';
 import { isPublicationScopeId } from './publication-scope';
 
 export type BoardQuestion = NonNullable<PublicationThreadsResponse['questions']>[number];
-export type BoardQuestionStatus = Exclude<BoardQuestion['status'], 'incomplete'>;
-export const boardQuestionStatuses = [
-  'no-public-replies',
+export type BoardReplyStatus = Exclude<BoardQuestion['status'], 'unknown'>;
+export const boardReplyStatuses = [
+  'no-replies',
   'unaccepted',
   'answered',
-] as const satisfies readonly BoardQuestionStatus[];
+] as const satisfies readonly BoardReplyStatus[];
 
-export function boardQuestionStatus(value: unknown): BoardQuestionStatus | undefined {
-  return boardQuestionStatuses.find((status) => status === value);
+export function boardReplyStatus(value: unknown): BoardReplyStatus | undefined {
+  return boardReplyStatuses.find((status) => status === value);
 }
 
-/** An empty projection still enables the filter. Never promote a reply head or excerpt into an accepted version. */
+/** An empty projection still enables answer selection. A reply head cannot stand in for an exact selection. */
 export function receiveBoardQuestions(value: unknown, rows: ReadonlySet<string>): BoardQuestion[] | undefined {
   if (!Array.isArray(value) || value.length > rows.size) return;
   const seen = new Set<string>();
@@ -22,7 +22,7 @@ export function receiveBoardQuestions(value: unknown, rows: ReadonlySet<string>)
     if (!item || typeof item !== 'object' || !('threadId' in item) || typeof item.threadId !== 'string') return;
     const threadId = item.threadId;
     const status =
-      'status' in item ? (item.status === 'incomplete' ? 'incomplete' : boardQuestionStatus(item.status)) : undefined;
+      'status' in item ? (item.status === 'unknown' ? 'unknown' : boardReplyStatus(item.status)) : undefined;
     if (!status || !rows.has(threadId) || seen.has(threadId)) return;
     seen.add(threadId);
     const ref = status === 'answered' && 'answer' in item ? item.answer : null;
@@ -35,20 +35,26 @@ export function receiveBoardQuestions(value: unknown, rows: ReadonlySet<string>)
       isPublicationScopeId(ref.revisionId)
         ? { postId: ref.postId, revisionId: ref.revisionId }
         : undefined;
+    if ((status === 'answered' && !answer) || (status !== 'answered' && 'answer' in item)) return;
     questions.push({ threadId, status, ...(answer ? { answer } : {}) });
   }
   return questions;
 }
 
-export function matchesBoardQuestionStatus(
+export function matchesBoardReplyStatus(
   questions: readonly BoardQuestion[] | undefined,
-  expected: BoardQuestionStatus | undefined,
-  visibleRows: number,
+  expected: BoardReplyStatus | undefined,
+  rows: readonly { id: string; activity?: BoardActivity }[],
 ): boolean {
-  return (
-    expected === undefined ||
-    (questions !== undefined && questions.length === visibleRows && questions.every((row) => row.status === expected))
-  );
+  if (expected === 'answered' && !questions) return false;
+  const statuses = new Map(questions?.map(({ threadId, status }) => [threadId, status] as const));
+  return rows.every(({ id, activity }) => {
+    const status = statuses.get(id);
+    if (expected && activity?.replyStatus !== expected) return false;
+    if (activity?.replyStatus === 'answered' && !status) return false;
+    if (status && activity?.replyStatus !== status) return false;
+    return !expected || !questions || status === expected;
+  });
 }
 
 type BoardActivity = NonNullable<PublicationThreadsResponse['threads'][number]['activity']>;

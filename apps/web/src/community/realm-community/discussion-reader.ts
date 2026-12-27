@@ -5,7 +5,7 @@ import { readPageAuthors, type PageAuthors } from '../../identity/read';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import { problemCode } from '../../kernel/problem-code';
 import {
-  matchesBoardQuestionStatus,
+  matchesBoardReplyStatus,
   receiveBoardActivity,
   receiveBoardQuestions,
   type BoardQuestion,
@@ -43,6 +43,8 @@ function project(realmId: string, row: NativeDiscussion) {
     !isPublicationScopeId(row.boardId) ||
     typeof row.createdAt !== 'string' ||
     !Number.isFinite(Date.parse(row.createdAt)) ||
+    (row.publishedAt !== undefined &&
+      (typeof row.publishedAt !== 'string' || !Number.isFinite(Date.parse(row.publishedAt)))) ||
     (row.title !== null && (typeof row.title !== 'string' || row.title.length > 1024)) ||
     row.firstPost?.threadId !== row.id ||
     ('boardId' in row.firstPost && row.firstPost.boardId !== row.boardId)
@@ -58,6 +60,7 @@ function project(realmId: string, row: NativeDiscussion) {
       ? { publishedByDelegate: true as const }
       : {}),
     createdAt: row.createdAt,
+    ...(row.publishedAt ? { publishedAt: row.publishedAt } : {}),
     ...(row.firstPost.availability === 'available' && row.activity !== undefined
       ? { activity: receiveBoardActivity(row.activity) }
       : {}),
@@ -82,9 +85,9 @@ export async function readRealmDiscussions(
       client['publication-places']({ placeId: realmId }).threads.get({
         query: {
           kind: 'discussion',
-          sort: boardRequestSort(search.sort),
+          sort: boardRequestSort(search.sort ?? 'new'),
           ...(search.query ? { query: search.query } : {}),
-          ...(search.questionStatus ? { questionStatus: search.questionStatus } : {}),
+          ...(search.replyStatus ? { replyStatus: search.replyStatus } : {}),
           ...(search.questionsOnly ? { questionsOnly: search.questionsOnly } : {}),
           ...(search.cursor ? { cursor: search.cursor } : {}),
           limit,
@@ -139,7 +142,7 @@ export async function readRealmDiscussions(
     const questions = receiveBoardQuestions(page.questions, seen);
     if (
       (page.questions !== undefined && questions === undefined) ||
-      !matchesBoardQuestionStatus(questions, search.questionStatus, seen.size)
+      !matchesBoardReplyStatus(questions, search.replyStatus, [...pinnedThreads, ...threads])
     )
       return { state: 'unavailable' };
     const [authors, realmAddress] = await Promise.all([

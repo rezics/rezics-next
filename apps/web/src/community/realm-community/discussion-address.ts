@@ -3,7 +3,7 @@ import { discussionFilters, discussionSort, type DiscussionFiltersValue } from '
 import { isPublicationScopeId } from '../../threads/publication-scope';
 
 export type RealmDiscussionSearch = DiscussionFiltersValue & {
-  sort: ReturnType<typeof discussionSort>;
+  sort?: ReturnType<typeof discussionSort>;
   cursor?: string;
   expired?: true;
 };
@@ -17,7 +17,11 @@ export function discussionCursor(value: unknown): value is string {
 }
 
 export function realmDiscussionSearch(input: Record<string, unknown>): RealmDiscussionSearch {
-  const selection = { sort: discussionSort(input.sort), ...discussionFilters(input) };
+  const sort = discussionSort(input.sort);
+  const selection = {
+    ...(sort !== 'new' || input.sort === 'new' ? { sort } : {}),
+    ...discussionFilters(input),
+  };
   if (input.cursor === undefined) return selection;
   return discussionCursor(input.cursor) ? { ...selection, cursor: input.cursor } : { ...selection, expired: true };
 }
@@ -25,15 +29,15 @@ export function realmDiscussionSearch(input: Record<string, unknown>): RealmDisc
 export function realmDiscussionsHref(
   locale: string,
   realmId: string,
-  sort: RealmDiscussionSearch['sort'] = 'new',
+  sort?: RealmDiscussionSearch['sort'],
   cursor?: string,
   filters: DiscussionFiltersValue = {},
 ) {
   const path = `/${encodeURIComponent(locale)}/realms/${encodeURIComponent(realmId)}/discussions`;
   const params = new URLSearchParams();
-  if (sort !== 'new') params.set('sort', sort);
+  if (sort) params.set('sort', sort);
   if (filters.query) params.set('query', filters.query);
-  if (filters.questionStatus) params.set('questionStatus', filters.questionStatus);
+  if (filters.replyStatus) params.set('replyStatus', filters.replyStatus);
   if (filters.questionsOnly === 'yes') params.set('questionsOnly', 'yes');
   if (cursor) params.set('cursor', cursor);
   return params.size ? `${path}?${params}` : path;

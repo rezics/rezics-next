@@ -1269,11 +1269,10 @@ export function MediaImportPollSchema() {
     strictContentSchema(MediaImportStatusSchema, checkMediaImportStatus),
   );
 }
-const boardQuestionStatus = t.Union([t.Literal('no-public-replies'), t.Literal('unaccepted'), t.Literal('answered')]);
 const boardQuestion = t.Object(
   {
     threadId: ContentIdSchema,
-    status: t.Union([boardQuestionStatus, t.Literal('incomplete')]),
+    status: DiscussionActivitySchema.properties.replyStatus,
     answer: t.Optional(t.Object({ postId: ContentIdSchema, revisionId: ContentIdSchema }, closed)),
   },
   closed,
@@ -1287,7 +1286,7 @@ export const BoardThreadsQuerySchema = t.Object(
     ),
     query: t.Optional(t.String({ maxLength: 4096 })),
     questionsOnly: t.Optional(t.Literal('yes')),
-    questionStatus: t.Optional(boardQuestionStatus),
+    replyStatus: t.Optional(ReplyStatus),
   },
   closed,
 );
@@ -1413,7 +1412,7 @@ export const BoardPageQuerySchema = t.Object(
     sort: t.Optional(t.Union([t.Literal('new'), t.Literal('active'), t.Literal('recent'), t.Literal('hot')])),
     query: t.Optional(t.String({ maxLength: 4096 })),
     questionsOnly: t.Optional(t.Literal('yes')),
-    questionStatus: t.Optional(boardQuestionStatus),
+    replyStatus: t.Optional(ReplyStatus),
   },
   closed,
 );

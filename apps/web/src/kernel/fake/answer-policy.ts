@@ -11,9 +11,9 @@ export { globalAnswersEnabled } from './answer-policy-state';
 export const globalAnswerModerator = '01a1a800-0000-7000-8000-000000000132';
 let conflict = false;
 
-export function answerPolicyFixture(stale = false) {
+export function answerPolicyFixture(stale = false, globalMode: 'questions' | 'off' = 'questions') {
   settings.set(interfaceRealmId, { mode: 'off', revision: 0 });
-  settings.set(PAGE_GLOBAL_CONTEXT, { mode: 'questions', revision: 2 });
+  settings.set(PAGE_GLOBAL_CONTEXT, { mode: globalMode, revision: globalMode === 'off' ? 0 : 2 });
   conflict = stale;
   return () => {
     settings.clear();

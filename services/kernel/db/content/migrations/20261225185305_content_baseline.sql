@@ -5604,6 +5604,8 @@ CREATE INDEX publication_policy_choice_page_idx ON content.publication_policy_ch
 
 CREATE INDEX board_thread_page_idx ON content.publication_policy_thread (route, board_id, created_at, thread_id);
 
+CREATE INDEX board_thread_publication_idx ON content.publication_policy_thread (route, board_id, published_at, thread_id) WHERE published_at IS NOT NULL;
+
 CREATE UNIQUE INDEX board_thread_pin_position_idx ON content.publication_policy_thread (route, board_id, pin_slot) INCLUDE (thread_id) WHERE (pin_slot IS NOT NULL);
 
 CREATE INDEX board_thread_rank_refresh_idx ON content.publication_policy_thread (route, rank_refreshed_at, board_id, thread_id) WHERE (active_rank <> (0)::double precision);

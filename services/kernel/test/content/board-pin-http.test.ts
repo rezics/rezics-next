@@ -214,8 +214,8 @@ test.serial(
     // raw window; the real ordinary candidates are beyond that first 200-row batch.
     const ghosts = Array.from({ length: 205 }, () => newId(routeOf(policyId)!));
     await system.database.pool.query(
-      `INSERT INTO content.publication_policy_thread (route, board_id, thread_id, created_at, source_epoch, source_position)
-     SELECT $1, $2, id, '2099-01-01'::timestamptz, 1, 1 FROM unnest($3::uuid[]) AS id`,
+      `INSERT INTO content.publication_policy_thread (route, board_id, thread_id, created_at, published_at, source_epoch, source_position)
+     SELECT $1, $2, id, '2099-01-01'::timestamptz, '2099-01-01'::timestamptz, 1, 1 FROM unnest($3::uuid[]) AS id`,
       [routeOf(policyId), policyId, ghosts],
     );
     const sparse = await page('newest');

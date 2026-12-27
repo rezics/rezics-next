@@ -162,11 +162,16 @@ test.serial(
       'limit',
       'placeId',
       'query',
-      'questionStatus',
       'questionsOnly',
+      'replyStatus',
       'sort',
     ]);
     expect(parameters).toContainEqual(expect.objectContaining({ name: 'kind', in: 'query', required: true }));
+    expect(parameters.find(({ name }) => name === 'replyStatus')?.schema.enum?.toSorted()).toEqual([
+      'answered',
+      'no-replies',
+      'unaccepted',
+    ]);
     expect(parameters.find(({ name }) => name === 'sort')?.schema.enum?.toSorted()).toEqual([
       'active',
       'hot',

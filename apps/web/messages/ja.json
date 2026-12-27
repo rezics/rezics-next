@@ -1457,6 +1457,7 @@
   "board_question_answered": "回答採用済み",
   "board_question_empty": "この返信状況に該当するディスカッションはありません。",
   "board_question_filter": "返信状況",
+  "board_visible_replies": "表示できる返信あり",
   "board_question_heading": "質問",
   "board_question_incomplete": "返信状況を一部確認できません",
   "board_question_no_public_replies": "表示できる返信なし",

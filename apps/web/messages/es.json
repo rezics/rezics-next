@@ -1457,6 +1457,7 @@
   "board_question_answered": "Respondida",
   "board_question_empty": "No hay conversaciones con este estado de respuestas.",
   "board_question_filter": "Estado de las respuestas",
+  "board_visible_replies": "Con respuestas visibles",
   "board_question_heading": "Preguntas",
   "board_question_incomplete": "Estado de respuestas incompleto",
   "board_question_no_public_replies": "Sin respuestas visibles",

@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
-import { discussionActivity, visibleReplies } from './discussion-activity.ts';
+import { limit as pageLimit, orderBy, sql, where } from 'reylo';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
+import { discussionActivity, visibleReplies, type ReplyEvidence, type ReplyResume } from './discussion-activity.ts';
+import type { DiscussionActivity, ReplyStatus } from './discussion-activity-schema.ts';
 import { orderedDiscussions } from './discussion-order.ts';
 import { accessCheck } from './access-port.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -35,12 +38,7 @@ import {
   type ThreadView,
 } from './reads.ts';
 import { withBoardReadSnapshot } from './board-read-connection.ts';
-import {
-  readBoardQuestionStatus,
-  type BoardAnswer,
-  type BoardQuestionStatus,
-  type ReplyFrontier,
-} from './board-question-status.ts';
+import { readBoardAnswer, type BoardAnswer } from './board-question-status.ts';
 import { selectBoardPublicReplies, type PublicReplyObservation } from './board-public-replies.ts';
 import { searchSourceInput, type SearchSourceInput } from './selection-search-start.ts';
 
@@ -61,13 +59,13 @@ export type BoardPageInput = {
   sort?: BoardCursorSort;
   query?: string;
   questionsOnly?: 'yes';
-  questionStatus?: BoardQuestionStatus;
+  replyStatus?: ReplyStatus;
 };
 export type BoardOpeningPageInput = Omit<BoardPageInput, 'limit'>;
 type PublicationPageInput = BoardPageInput & { includePublicReplies?: '1' };
 export type BoardQuestion = Readonly<{
   threadId: string;
-  status: BoardQuestionStatus | 'incomplete';
+  status: DiscussionActivity['replyStatus'];
   answer?: BoardAnswer;
 }>;
 export type BoardThreadPage = Page<ThreadView> & {
@@ -80,10 +78,10 @@ export type BoardThreadPage = Page<ThreadView> & {
   /** The oldest returned active-rank row's materialization time, or null when no active row was returned. */
   rankRefreshedAt: string | null;
 };
-type BoardPageAfter = ({ kind: 'created' } & BoardCursorKey) | ({ kind: 'rank' } & BoardRankCursorKey);
+type BoardPageAfter = ({ kind: 'published' } & BoardCursorKey) | ({ kind: 'rank' } & BoardRankCursorKey);
 type ListedBoardCandidate = {
   id: string;
-  createdAt?: string;
+  publishedAt?: string;
   rank?: number;
   rankRefreshedAt?: string;
 };
@@ -153,6 +151,22 @@ export async function listBoardOpeningThreads(
   return listBoardThreadsFromSource(dependencies, boardId, context, { ...input, limit: 20 }, purpose);
 }
 
+// Keep the native timestamp in the seek and preserve microseconds in the sealed cursor.
+function publicationKeys(oldest: boolean, limit: number, after: BoardCursorKey | null) {
+  const keys = pageBoardThreadKeys;
+  const direction = oldest ? sql`ASC` : sql`DESC`;
+  const order = orderBy`${keys.$publishedAt} ${direction}, ${keys.$threadId} ${direction}`;
+  const take = pageLimit(limit);
+  if (!after) return keys.extend(order, take);
+  // Resume an unfinished proof on its own Thread. Completed candidates advance strictly.
+  const operator = oldest ? (after.replyAfter ? sql`>=` : sql`>`) : after.replyAfter ? sql`<=` : sql`<`;
+  return keys.extend(
+    where`(${keys.$publishedAt}, ${keys.$threadId}) ${operator} (${after.publishedAt}::timestamptz, ${after.threadId}::uuid)`,
+    order,
+    take,
+  );
+}
+
 export const BOARD_RECENT_THREAD_LIMIT = 3;
 
 /** A bounded Home preview takes ordered pins first, then distinct newest candidates. */
@@ -165,14 +179,11 @@ export async function observeBoardRecentThreads(
   const selected = await readBoardPageCandidateSnapshot(dependencies, boardId, context, decisions, async (client) => {
     const pinRevision = await readBoardPinRevision(client, boardId);
     const pinned = await readBoardPins(client, boardId);
-    const newest = await pageBoardThreadKeys.run(client, {
+    const newest = await nativeSourceQuery(client, publicationKeys(false, BOARD_RECENT_THREAD_LIMIT + 1, null), {
       route: routeOf(boardId)!,
       board_id: boardId,
-      created_at: 'infinity',
-      thread_id: '00000000-0000-0000-0000-000000000000',
-      limit: BOARD_RECENT_THREAD_LIMIT + 1,
     });
-    const ordered = [...new Set([...pinned, ...newest.map((row) => row.thread_id)])];
+    const ordered = [...new Set([...pinned, ...newest.map((row) => row.threadId)])];
     return { pinRevision, pinned, ordered };
   });
   if (!selected || selected.candidate.pinRevision === null) throw new ContentNotFoundError();
@@ -249,7 +260,7 @@ async function listBoardThreadsFromSource(
   const limit = input.limit ?? 20;
   const sort = input.sort ?? 'newest';
   const query = normalizeBoardQuery(input.query ?? '');
-  const { questionsOnly, questionStatus } = input;
+  const { questionsOnly, replyStatus } = input;
   if (questionsOnly !== undefined && questionsOnly !== 'yes') throw new ProblemError('invalid_request');
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
   if (openingPage && limit !== 20) throw new RangeError('Board opening pages contain twenty ordinary candidates');
@@ -265,16 +276,16 @@ async function listBoardThreadsFromSource(
     async (client, partition, pinRevision, answers) => {
       // A visible status needs a native Post disclosure. Keep a filtered search to
       // its first candidate round and leave the rest of the range to its cursor.
-      const candidateLimit = openingPage ? limit + 1 : questionStatus === undefined ? 200 : boardCandidateRound(limit);
+      const candidateLimit = openingPage ? limit + 1 : replyStatus === undefined ? 200 : boardCandidateRound(limit);
       const binding: BoardCursorBinding = {
         boardId,
         query,
         sort,
         ...(questionsOnly === undefined ? {} : { questionsOnly }),
-        ...(questionStatus === undefined
+        ...(replyStatus === undefined
           ? {}
           : {
-              questionStatus,
+              replyStatus,
               answerRevision: answers.revision,
               reader: createHash('sha256').update(JSON.stringify(context.actor)).digest('hex'),
             }),
@@ -292,7 +303,7 @@ async function listBoardThreadsFromSource(
           const decoded = decodeBoardCursor(dependencies.tokens, binding, input.cursor, partition.epoch, now);
           if (!decoded.ok) invalidCursor = true;
           else {
-            after = { kind: 'created', ...decoded.after };
+            after = { kind: 'published', ...decoded.after };
             if (start)
               start.renew = () => encodeBoardCursor(dependencies.tokens, binding, decoded.epoch, decoded.after, now);
           }
@@ -320,10 +331,7 @@ async function listBoardThreadsFromSource(
           active_rank?: number;
           hot_rank?: number;
           rank_refreshed_at: string | null;
-        }>(
-          sql,
-          boardRankPage.params.map((name) => parameters[name as keyof typeof parameters]),
-        );
+        }>(sql, nativeQueryValues(boardRankPage, parameters));
         for (const row of result.rows) {
           if (row.rank_refreshed_at === null) throw new Error('Board rank freshness is missing');
           candidates.push({
@@ -333,30 +341,14 @@ async function listBoardThreadsFromSource(
           });
         }
       } else if (sort !== 'recent') {
-        const parameters = {
-          route: routeOf(boardId)!,
-          board_id: boardId,
-          created_at: after?.kind === 'created' ? after.createdAt : sort === 'oldest' ? '-infinity' : 'infinity',
-          thread_id: after?.kind === 'created' ? after.threadId : '00000000-0000-0000-0000-000000000000',
-          limit: candidateLimit,
-        };
-        const order =
-          sort === 'oldest'
-            ? pageBoardThreadKeys.sql.replace(') < (', ') > (').replaceAll(' DESC', ' ASC')
-            : pageBoardThreadKeys.sql;
-        const sql = after?.replyAfter ? order.replace(/\) ([<>]) \(/, ') $1= (') : order;
-        const result = await client.query<(typeof pageBoardThreadKeys)['~reylo']['element']>(
-          sql,
-          pageBoardThreadKeys.params.map((name) => parameters[name as keyof typeof parameters]),
-        );
-        for (const row of result.rows) candidates.push({ id: row.thread_id, createdAt: row.created_at! });
+        const seek = publicationKeys(sort === 'oldest', candidateLimit, after?.kind === 'published' ? after : null);
+        const rows = await nativeSourceQuery(client, seek, { route: routeOf(boardId)!, board_id: boardId });
+        for (const row of rows) candidates.push({ id: row.threadId, publishedAt: row.cursorTime! });
       }
       // Presence/absence queues can pause within a discussion. Keep every candidate,
       // including pins, in one seek order so a continuation can resume the exact row.
       const pinnedIds =
-        questionStatus === 'unaccepted' || questionStatus === 'no-public-replies'
-          ? []
-          : await readBoardPins(client, boardId);
+        replyStatus === 'unaccepted' || replyStatus === 'no-replies' ? [] : await readBoardPins(client, boardId);
       if (after?.replyAfter && candidates[0]?.id !== after.threadId) invalidCursor = true;
       return {
         candidates,
@@ -376,9 +368,10 @@ async function listBoardThreadsFromSource(
   const board = candidateSnapshot.board;
   if (input.includePublicReplies && (board.purpose !== 'discussion' || limit > 20 || openingPage))
     throw new ProblemError('invalid_request');
-  if ((questionsOnly || sort === 'recent') && board.purpose !== 'discussion') throw new ProblemError('invalid_request');
-  const questionsEnabled = board.purpose === 'discussion' && candidateSnapshot.candidate.answers.mode !== 'off';
-  if (questionStatus !== undefined && !questionsEnabled) throw new ProblemError('invalid_request');
+  if ((questionsOnly || replyStatus || sort === 'recent') && board.purpose !== 'discussion')
+    throw new ProblemError('invalid_request');
+  const answersEnabled = board.purpose === 'discussion' && candidateSnapshot.candidate.answers.mode !== 'off';
+  if (replyStatus === 'answered' && !answersEnabled) throw new ProblemError('invalid_request');
   const boardAnchor = candidateSnapshot.anchor.anchor;
   const selected = candidateSnapshot.candidate;
   const binding = selected.binding;
@@ -401,7 +394,8 @@ async function listBoardThreadsFromSource(
               answerRevision: selected.answers.revision,
               query: createHash('sha256').update(query).digest('hex'),
               questionsOnly: questionsOnly ?? null,
-              questionStatus: questionStatus ?? null,
+              replyStatus: replyStatus ?? null,
+              reader: binding.reader ?? null,
             },
           },
           selected.epoch,
@@ -410,10 +404,8 @@ async function listBoardThreadsFromSource(
           input.cursor,
         )
       : null;
-  const candidates: readonly ListedBoardCandidate[] = ordered
-    ? ordered.candidates.map(({ id, publishedAt }) => ({ id, createdAt: publishedAt }))
-    : selected.candidates;
-  const pinnedIds = ordered && questionStatus ? [] : selected.pinnedIds;
+  const candidates: readonly ListedBoardCandidate[] = ordered ? ordered.candidates : selected.candidates;
+  const pinnedIds = ordered && replyStatus ? [] : selected.pinnedIds;
   const pinnedIdSet = new Set(pinnedIds);
   const rankFreshness = new Map<string, string>();
   for (const candidate of candidates) {
@@ -423,21 +415,36 @@ async function listBoardThreadsFromSource(
     boardAnchor,
     { partition: boardAnchor.partition, epoch: selected.epoch, position: selected.position },
   ];
-  const observeQuestion = async (threadId: string) => {
-    const result = await readBoardQuestionStatus(
-      dependencies,
-      boardId,
-      threadId,
-      context,
-      selected.answers.mode,
-      questionStatus === 'answered',
-      selected.after?.threadId === threadId ? selected.after.replyAfter : undefined,
-      ordered?.evidence.has(threadId) ? !!ordered.evidence.get(threadId)?.latestReply : undefined,
-    );
+  const observeAnswer = async (threadId: string) => {
+    if (!answersEnabled) return { status: 'no-accepted-answer' as const, answer: undefined };
+    const result = await readBoardAnswer(dependencies, boardId, threadId, context, selected.answers.mode);
     if (result.anchor) anchors.push(result.anchor);
     return result;
   };
-  let resume: ReplyFrontier | undefined;
+  const needsReplyProof = replyStatus === 'no-replies' || replyStatus === 'unaccepted';
+  // Recent order already proved its winners. Other reply queues use the same visible activity
+  // window for admission and final disclosure, resuming the first unfinished Thread in place.
+  const readActivity = async (ids: readonly string[]) => {
+    const result = new Map<string, ReplyEvidence>(ordered?.evidence);
+    const pending = ids.filter((id) => !result.has(id));
+    const after = selected.after?.replyAfter;
+    if (!needsReplyProof) {
+      const rows = await visibleReplies(dependencies, context, pending);
+      for (const [id, evidence] of rows) result.set(id, evidence);
+    } else {
+      // Four windows of 24 fit the position reader's budget even when the batch size changes.
+      for (let offset = 0; offset < pending.length; offset += 4) {
+        const batch = pending.slice(offset, offset + 4);
+        const frontier = after && batch.includes(after.threadId) ? after : undefined;
+        const rows = await visibleReplies(dependencies, context, batch, frontier, undefined, 24);
+        for (const [id, evidence] of rows) result.set(id, evidence);
+      }
+    }
+    // Only a completed, empty window proves absence.
+    if (ids.some((id) => !result.has(id))) throw new ProblemError('dependency_unavailable');
+    return result;
+  };
+  let resume: ReplyResume | undefined;
   const entries: string[] = [];
   const entryPositions: BoardPageAfter[] = [];
   const expectedRevisions = new Map<string, string>();
@@ -457,27 +464,30 @@ async function listBoardThreadsFromSource(
     );
     anchors.push(...round.anchors);
     const survivors = new Set(round.survivors);
+    const evidence = needsReplyProof ? await readActivity(round.survivors) : undefined;
     for (const candidate of batch) {
       lastScanned =
         sort === 'active' || sort === 'hot'
           ? { kind: 'rank', rank: candidate.rank!, threadId: candidate.id }
-          : { kind: 'created', createdAt: candidate.createdAt!, threadId: candidate.id };
+          : { kind: 'published', publishedAt: candidate.publishedAt!, threadId: candidate.id };
       scanned++;
       if (!survivors.has(candidate.id) || pinnedIdSet.has(candidate.id)) continue;
       const revision = round.revisions.get(candidate.id);
       if (!revision) continue;
-      if (questionStatus !== undefined) {
-        const observed = await observeQuestion(candidate.id);
-        if (observed.resume) {
-          resume = observed.resume;
+      if (replyStatus !== undefined) {
+        const selectedAnswer = await observeAnswer(candidate.id);
+        if (!selectedAnswer.status) continue;
+        const proof = evidence?.get(candidate.id);
+        if (!selectedAnswer.answer && proof?.resume) {
+          resume = proof.resume;
           break;
         }
-        if (observed.status !== questionStatus) continue;
+        if (discussionActivity(proof ?? {}, !!selectedAnswer.answer).replyStatus !== replyStatus) continue;
       }
       entries.push(candidate.id);
       expectedRevisions.set(candidate.id, revision);
       entryPositions.push(lastScanned);
-      if ((questionsOnly === 'yes' || questionStatus !== undefined) && entries.length > limit) break;
+      if ((questionsOnly === 'yes' || replyStatus !== undefined) && entries.length > limit) break;
     }
   };
   const firstRoundSize = Math.min(candidates.length, openingPage ? limit : boardCandidateRound(limit));
@@ -504,7 +514,8 @@ async function listBoardThreadsFromSource(
   for (const [index, result] of finalItems.entries()) {
     if (!result.value || result.value.boardId !== boardId) continue;
     if (pinnedIdSet.has(result.value.id) || !matchesQuestionFilter(result.value)) continue;
-    if (query && result.value.firstPost.availability !== 'available') continue;
+    if ((query || replyStatus) && result.value.firstPost.availability !== 'available') continue;
+    if (replyStatus && result.value.availability !== 'available') continue;
     current.push(result.value);
     currentPositions.push(entryPositions[index]!);
   }
@@ -523,7 +534,7 @@ async function listBoardThreadsFromSource(
   anchors.push(...pinnedSelection.anchors);
   const pinnedCandidates: string[] = [];
   for (const id of pinnedSelection.survivors) {
-    if (questionStatus === undefined || (await observeQuestion(id)).status === questionStatus)
+    if (replyStatus === undefined || (replyStatus === 'answered' && (await observeAnswer(id)).answer))
       pinnedCandidates.push(id);
   }
   let pinnedThreads: ThreadView[] = [];
@@ -555,39 +566,32 @@ async function listBoardThreadsFromSource(
   // Close both disclosure witnesses after the same independent-work boundary.
   await dependencies.pageDisclosureBarrier?.({ boardId });
   const questions: BoardQuestion[] = [];
-  // A text search needs the status predicate, but never a separate status for every unrelated opening.
-  if (questionsEnabled && (purpose !== 'search' || questionStatus !== undefined)) {
-    for (const thread of [...pinnedThreads, ...pageEntries]) {
-      const {
-        status,
-        answer,
-        resume: incomplete,
-      } = thread.availability === 'available' && thread.firstPost.availability === 'available'
-        ? await observeQuestion(thread.id)
-        : { status: undefined, answer: undefined, resume: undefined };
-      if (questionStatus !== undefined && status !== questionStatus)
-        throw new ProblemError('dependency_unavailable', { effectStatus: 'not_applicable' });
-      if (status !== undefined) questions.push({ threadId: thread.id, status, ...(answer ? { answer } : {}) });
-      else if (incomplete) questions.push({ threadId: thread.id, status: 'incomplete' });
-    }
-  }
+  // Search closes only the requested predicate. An ordinary list derives its status and
+  // latest reply together, without any separate existence scan or public-count shortcut.
   const surfaced = [...pinnedThreads, ...pageEntries].filter(
     (thread) =>
-      purpose !== 'search' &&
+      (purpose !== 'search' || replyStatus !== undefined) &&
       thread.kind === 'discussion' &&
       thread.availability === 'available' &&
       thread.firstPost.availability === 'available',
   );
-  const evidence = await visibleReplies(
-    dependencies,
-    context,
-    surfaced.filter((thread) => !ordered?.evidence.has(thread.id)).map((thread) => thread.id),
+  const evidence = await readActivity(
+    purpose === 'search' && !needsReplyProof ? [] : surfaced.map((thread) => thread.id),
   );
+  const activities = new Map<string, DiscussionActivity>();
+  for (const thread of surfaced) {
+    const { status, answer } = await observeAnswer(thread.id);
+    const activity = discussionActivity(evidence.get(thread.id) ?? {}, !!answer);
+    if (replyStatus && (!status || activity.replyStatus !== replyStatus))
+      throw new ProblemError('dependency_unavailable', { effectStatus: 'not_applicable' });
+    activities.set(thread.id, activity);
+    if (answersEnabled && status)
+      questions.push({ threadId: thread.id, status: activity.replyStatus, ...(answer ? { answer } : {}) });
+  }
   await ordered?.confirm();
-  const accepted = new Set(questions.filter((row) => row.status === 'answered').map((row) => row.threadId));
   const withActivity = (thread: ThreadView): ThreadView => {
-    const proof = ordered?.evidence.get(thread.id) ?? evidence.get(thread.id);
-    return proof ? { ...thread, activity: discussionActivity(proof, accepted.has(thread.id)) } : thread;
+    const activity = activities.get(thread.id);
+    return activity ? { ...thread, activity } : thread;
   };
   const replies = replySelection ? await replySelection.confirm() : undefined;
   // Release every thread/parent disclosure snapshot before taking the final
@@ -637,7 +641,7 @@ async function listBoardThreadsFromSource(
   return {
     entries: pageEntries.map(withActivity),
     pinnedThreads: pinnedThreads.map(withActivity),
-    ...(questionsEnabled ? { questions } : {}),
+    ...(answersEnabled ? { questions } : {}),
     ...(replies ? { publicReplies: replies.observations } : {}),
     pinRevision: selected.pinRevision,
     anchor: finalState.boardAnchor,

@@ -1,4 +1,5 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import * as start from '../.storybook/react-start';
 import { QueryClient } from '@tanstack/react-query';
 import {
@@ -49,6 +50,40 @@ const { readManagedClassifications } = await import('../src/community/realm-comm
 const { readDiscussionSubjects } = await import('../src/community/realm-community/linked-subject-transport');
 const { publicDiscussionExposureKey, publicDiscussionOpen } = await import('../src/kernel/exposure');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+
+test('private reply search keeps the opening query, reply filter and active order for discussions', async () => {
+  const { searchBoard } = await import('../src/threads/board-selection-search');
+  const calls: Request[] = [];
+  const send = spyOn(globalThis, 'fetch').mockImplementation((async (input, init) => {
+    calls.push(new Request(input, init));
+    return Response.json({ matches: [], coverage: 'current', nextCursor: null });
+  }) as typeof fetch);
+  const previous = request;
+  request = new Request('https://site.test/en/discussions', { method: 'POST' });
+  try {
+    const data = {
+      viewerId: null,
+      locale: 'en',
+      placeId: PAGE_GLOBAL_CONTEXT,
+      phrase: 'private line',
+      includeOpenings: false,
+      selection: { sort: 'active', query: 'Edition', replyStatus: 'unaccepted' },
+    } as const;
+    expect(await searchBoard({ data })).toMatchObject({ state: 'ready' });
+    expect(calls).toHaveLength(1);
+    const call = calls[0]!;
+    expect(call.method).toBe('POST');
+    expect(call.url).toBe(`https://kernel.test/v1/publication-places/${data.placeId}/discussion-search`);
+    expect(await call.json()).toEqual({
+      phrase: data.phrase,
+      includeOpenings: false,
+      selection: { ...data.selection, sort: 'recent' },
+    });
+  } finally {
+    request = previous;
+    send.mockRestore();
+  }
+});
 
 test('one public read retains the actual visitor through denial, account replacement and session expiry', async () => {
   const calls: Request[] = [];

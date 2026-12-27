@@ -37,7 +37,7 @@ export type ContentAuthoredFieldPort = {
   erase(id: string, deadline: ContentDeadline): Promise<{ id: string; subject: string; authorId: string } | null>;
 };
 
-export type ContentBoardCursorKey = Readonly<{ createdAt: string; threadId: string }>;
+export type ContentBoardCursorKey = Readonly<{ publishedAt: string; threadId: string }>;
 export type ContentBoardRankCursorKey = Readonly<{ rank: number; threadId: string }>;
 
 export type ContentBoardCursorBinding = Readonly<{

@@ -16,7 +16,7 @@ import {
   type BoardQuestion,
   type BoardThreadPage,
 } from './boards.ts';
-import type { BoardQuestionStatus } from './board-question-status.ts';
+import type { ReplyStatus } from './discussion-activity-schema.ts';
 import type { DocumentImagePresentation } from './media-presentation.ts';
 import { readDocumentMediaPresentations } from './media-presentation.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -42,7 +42,7 @@ export type BoardOpeningInput = Readonly<{
   sort?: BoardOpeningSort;
   query?: string;
   questionsOnly?: 'yes';
-  questionStatus?: BoardQuestionStatus;
+  replyStatus?: ReplyStatus;
 }>;
 export type BoardAdvice = 'allowed' | 'denied' | 'sign-in' | 'unavailable';
 export type BoardOpeningAuthor =
@@ -389,7 +389,7 @@ export function createBoardPageReader(dependencies: BoardOpeningDependencies) {
       ...(input.cursor ? { cursor: input.cursor } : {}),
       ...(input.query === undefined ? {} : { query: input.query }),
       ...(input.questionsOnly === undefined ? {} : { questionsOnly: input.questionsOnly }),
-      ...(input.questionStatus === undefined ? {} : { questionStatus: input.questionStatus }),
+      ...(input.replyStatus === undefined ? {} : { replyStatus: input.replyStatus }),
       sort,
     };
     const selectedPage = await listBoardOpeningThreads(dependencies, boardId, context, listInput);

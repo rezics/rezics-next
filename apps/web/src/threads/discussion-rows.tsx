@@ -28,6 +28,7 @@ export function DiscussionRows({
 }: {
   page: Pick<ReadyPage, 'pinnedThreads' | 'threads' | 'authors' | 'now' | 'next'> & {
     questions?: ReadyPage['questions'];
+    answersEnabled?: boolean;
   };
   realm?: boolean;
   answeredOnly: boolean;
@@ -74,7 +75,7 @@ export function DiscussionRows({
               peers={page.authors}
               locale={locale}
               author={page.authors?.[thread.authorId]}
-              createdAt={thread.createdAt}
+              createdAt={thread.publishedAt ?? thread.createdAt}
               now={page.now}
               className="gap-1.5 text-[13px]"
               size="sm"
@@ -83,6 +84,7 @@ export function DiscussionRows({
             {activity ? (
               <DiscussionActivity
                 activity={activity}
+                answersEnabled={page.answersEnabled ?? page.questions !== undefined}
                 acceptedAnswer={answer}
                 thread={thread}
                 placeReturn={returnHref}

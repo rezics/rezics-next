@@ -1457,6 +1457,7 @@
   "board_question_answered": "已采纳答案",
   "board_question_empty": "没有符合此回复状态的讨论。",
   "board_question_filter": "回复状态",
+  "board_visible_replies": "有可见回复",
   "board_question_heading": "问题",
   "board_question_incomplete": "回复状态尚未确认完整",
   "board_question_no_public_replies": "没有可见回复",

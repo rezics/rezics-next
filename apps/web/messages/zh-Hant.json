@@ -1457,6 +1457,7 @@
   "board_question_answered": "已採納答案",
   "board_question_empty": "沒有符合此回覆狀態的討論。",
   "board_question_filter": "回覆狀態",
+  "board_visible_replies": "有可見的回覆",
   "board_question_heading": "問題",
   "board_question_incomplete": "回覆狀態尚未完整確認",
   "board_question_no_public_replies": "沒有可見的回覆",

@@ -33,11 +33,12 @@ export async function visibleReplies(
   ids: readonly string[],
   resume?: ReplyResume,
   openings?: ReadonlyMap<string, { source: string }>,
+  maxPerThread = 64,
 ) {
   const result = new Map<string, ReplyEvidence>();
   for (let offset = 0; offset < ids.length; offset += 12) {
     const batch = ids.slice(offset, offset + 12);
-    const size = Math.min(64, Math.floor(96 / batch.length));
+    const size = Math.min(maxPerThread, 64, Math.floor(96 / batch.length));
     const keys = batch.map((thread_id) => ({
       route: routeOf(thread_id)!,
       thread_id,

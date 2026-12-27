@@ -1457,6 +1457,7 @@
   "board_question_answered": "답변 채택됨",
   "board_question_empty": "이 답글 상태에 해당하는 토론이 없습니다.",
   "board_question_filter": "답글 상태",
+  "board_visible_replies": "표시할 답글 있음",
   "board_question_heading": "질문",
   "board_question_incomplete": "답글 상태 일부 미확인",
   "board_question_no_public_replies": "표시할 답글 없음",

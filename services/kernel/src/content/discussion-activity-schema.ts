@@ -2,6 +2,7 @@ import { t } from 'elysia';
 import type { Static } from 'typebox';
 
 export const ReplyStatus = t.Union([t.Literal('no-replies'), t.Literal('unaccepted'), t.Literal('answered')]);
+export type ReplyStatus = Static<typeof ReplyStatus>;
 export const DiscussionActivitySchema = t.Object(
   {
     replyStatus: t.Union([ReplyStatus, t.Literal('unknown')]),
