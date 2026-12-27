@@ -64,7 +64,7 @@ export function peopleCreateControl(
   release: Release,
   locale: string,
   admitted: readonly string[],
-): { id: string; label: string } | undefined {
+): { id: string; withdrawnId?: string; label: string } | undefined {
   if (!pointer.startsWith('/') || /~(?![01])/.test(pointer)) return;
   const segments = pointer
     .slice(1)
@@ -99,6 +99,7 @@ export function peopleCreateControl(
   } else if (nested[0] === 'references' && nested.length === 1) {
     return {
       id: `${rowId(type, property)}-references`,
+      withdrawnId: `${rowId(type, property)}-fact`,
       label: name,
     };
   }
@@ -133,7 +134,11 @@ export function peopleCreateControl(
       presented.target === `${id}-qualifiers` ||
       presented.target === `${id}-fact`
     )
-      return { id: presented.target, label: [name, presented.label].filter(Boolean).join(' · ') };
+      return {
+        id: presented.target,
+        withdrawnId: `${id}-fact`,
+        label: [name, presented.label].filter(Boolean).join(' · '),
+      };
     return;
   }
   if (part !== statement) {
@@ -141,5 +146,5 @@ export function peopleCreateControl(
     if (key === undefined) return;
     target = controlId(id, `part-${key}`, field);
   }
-  return { id: target, label: [name, presented.label].filter(Boolean).join(' · ') };
+  return { id: target, withdrawnId: `${id}-fact`, label: [name, presented.label].filter(Boolean).join(' · ') };
 }

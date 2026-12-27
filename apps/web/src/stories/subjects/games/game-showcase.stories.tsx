@@ -310,6 +310,10 @@ export const AdditionalContent: Story = {
 export const ReviewExcerpt: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
+    // Wait for the Overview introduction before keeping references to its review controls.
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="about-post"]')).toBeVisible(), {
+      timeout: 15_000,
+    });
     const heading = await within(canvasElement).findByRole('link', { name: gameReviewTitles[0]! }, { timeout: 15_000 });
     const row = heading.closest('article')!;
     const content = within(row);
@@ -334,7 +338,11 @@ export const ReviewExcerpt: Story = {
     await expect(preview).toBeVisible();
     await expect(ending()).not.toBeVisible();
     const profile = row.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
-    await expect(within(profile).getByRole('link', { name: harbourShowcaseReviewer.displayName })).toBeVisible();
+    const reviewer = within(profile).getByRole('link');
+    await expect(reviewer).toHaveAccessibleName(expect.stringContaining(harbourShowcaseReviewer.displayName));
+    await expect(reviewer).toHaveAccessibleName(
+      expect.stringContaining(m.subject_review_profile_reviews({ count: '27' })),
+    );
     profile.scrollIntoView({ block: 'center' });
     await expect(
       await within(profile).findByRole('button', {
