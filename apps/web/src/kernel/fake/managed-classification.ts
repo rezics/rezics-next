@@ -345,8 +345,13 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const visit = active;
       const params = new URL(request.url).searchParams;
-      if (visit?.scenario !== 'edition' || params.get('place') !== interfaceRealmId ||
-          params.get('kind') !== 'discussion' || params.get('limit') !== '1') return;
+      if (
+        visit?.scenario !== 'edition' ||
+        params.get('place') !== interfaceRealmId ||
+        params.get('kind') !== 'discussion' ||
+        params.get('limit') !== '1'
+      )
+        return;
       if (!request.headers.has('authorization') || storyAccountId() !== participationAccountId || isProtectedClub())
         return { status: 403 };
       const { communityCurrentEntry, communityThreadPage } = await import('./subject-community');

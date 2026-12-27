@@ -38,7 +38,10 @@ function render(
   const prepareFixture = () => {
     const requests = prepareStoryServerRequests();
     const release = prepareManagedDiscussions(scenario, change === 'read-only' ? undefined : change);
-    const leave = accountId === participationAccountId ? prepareRealmParticipationFixture(true, change === 'read-only' ? 'read-only' : 'allowed') : undefined;
+    const leave =
+      accountId === participationAccountId
+        ? prepareRealmParticipationFixture(change !== 'read-only', change === 'read-only' ? 'read-only' : 'allowed')
+        : undefined;
     const clearViews = accountId && prepareDiscussionViews(accountId, views);
     return () => {
       if (clearViews) clearViews();
@@ -180,6 +183,9 @@ export const ReadOnlyMissingMap: Story = {
 };
 export const QuestionAccessChanged: Story = {
   render: render(missingMap, 'edition', participationAccountId, 'empty', 'denied'),
+};
+export const RestrictedSelection: Story = {
+  render: render({ filters: featured, query: 'missing map 9861' }, 'current', participationAccountId, 'empty'),
 };
 export const SectionRetired: Story = {
   render: render(missingMap, 'edition', participationAccountId, 'empty', 'retired-section'),
