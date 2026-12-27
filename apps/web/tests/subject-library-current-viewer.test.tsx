@@ -718,7 +718,7 @@ test('Subject labels, picker and collection actions retire old continuations whe
   await act(async () =>
     window.document.querySelector<HTMLButtonElement>('[data-collection-rows] [aria-pressed]')!.click(),
   );
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_add_private());
   expect(entries[0]!.data).toEqual({
     intent: 'member',
     expectedReader: 'A',

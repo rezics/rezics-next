@@ -37,6 +37,7 @@ import type {
   SubjectIntroduction,
 } from './copy-work-reader-port.ts';
 import {
+  bookCountFact,
   createListWorkPlanner,
   prepareListWorkContext,
   listWorkTargets,
@@ -784,7 +785,7 @@ function representable(fact: FactRow, release: Release): CopyWorkIndexedStatemen
 async function readListOpening(
   deps: Dependencies,
   valid: string[],
-  workContextRequested: boolean | NonNullable<CopyWorkListPresentationOptions['recommendation']>,
+  options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
   summaryOpening?: NonNullable<ReturnType<typeof currentBookSummaryListOpening>>,
 ) {
@@ -803,14 +804,10 @@ async function readListOpening(
       ? await observeListOpening(deps, valid)
       : { active: await observeListRelease(deps), floors: undefined };
   if (!active) unready();
-  const workPlan = workContextRequested
-    ? createListWorkPlanner(
-        active.release,
-        active.digest,
-        evidence,
-        workContextRequested === true ? undefined : workContextRequested,
-      )
-    : undefined;
+  const workPlan =
+    options.recommendation || options.workContext || options.bookCounts
+      ? createListWorkPlanner(active.release, active.digest, evidence, options)
+      : undefined;
   let observedMapping: Awaited<ReturnType<typeof observeListIdentityMappingsInSnapshot>> | undefined;
   let guard: MappingGuard | undefined;
   let openingLineage: string | null = null;
@@ -1111,6 +1108,7 @@ export type BookListPublication = {
   head: number;
   languages: readonly string[];
   workContext: boolean;
+  bookCounts?: readonly string[];
   observation: Omit<
     ListCloseObservation,
     | 'admittedTerminals'
@@ -1301,6 +1299,7 @@ export async function captureBookListPublications(
         digest,
         head,
         workContext,
+        ...(options.bookCounts && { bookCounts: options.bookCounts }),
         observation: {
           ...rest,
           ...(securityFloors && { securityFloors: [...securityFloors] }),
@@ -1373,7 +1372,7 @@ export function openPublishedBookListPage(
   const provisional: CopyWorkListPresentationResult = new Map();
   for (const entry of publications) {
     const record = decodePublishedBookList(entry.originals, languages, workContext, entry.payload);
-    if (!record) return;
+    if (!record || !equal(record.bookCounts, options.bookCounts)) return;
     const observation = record.observation;
     const version = { digest: record.digest, head: record.head, lineage: observation.openingLineage! };
     if (pointer && !equal(pointer, version)) return;
@@ -1389,7 +1388,8 @@ export function openPublishedBookListPage(
   const release = verifiedBaseRelease(digest);
   if (!release) return;
   const active = { digest, head };
-  const workPlan = workContext ? createListWorkPlanner(release, digest, evidence) : undefined;
+  const workPlan =
+    workContext || options.bookCounts ? createListWorkPlanner(release, digest, evidence, options) : undefined;
   const ids = [...new Set(observations.flatMap((value) => value.allFinalIds))];
   const securityFloors = sameListSecurityFloors(
     ids,
@@ -1579,8 +1579,7 @@ async function prepareListPresentation(
       openingLineage,
       admittedTerminals,
       sources,
-    } =
-      preparedOpening ?? (await readListOpening(deps, valid, options.recommendation ?? workContextRequested, evidence));
+    } = preparedOpening ?? (await readListOpening(deps, valid, options, evidence));
     const admitted = valid.filter((id) => sources.get(id) !== null);
     const originalMapping = observedMapping ?? (await observeListMappings(deps, admitted));
     const mapping = originalMapping.mappings;
@@ -1634,7 +1633,7 @@ async function prepareListPresentation(
             const pin = subjectIntroduction(allowed, withheld, languages);
             if (pin) introductions.set(id, pin);
           }
-        } else if (workPlan) {
+        } else if (workPlan && (workContextRequested || options.recommendation)) {
           if (retain) workInputs.set(id, { allowed, withheld, type: subject.header.type });
           workDrafts.set(
             id,
@@ -1650,15 +1649,29 @@ async function prepareListPresentation(
             ),
           );
         }
-        return [
-          [
-            id,
-            evidence.pendingFacts(
-              { statements },
-              active.release.types[subject.header.type]!.listPresentation?.keyFacts ?? [],
-            ),
-          ] as const,
-        ];
+        const bookFacts = workPlan?.(subject.header.type).bookFacts;
+        const pending = evidence.pendingFacts(
+          { statements },
+          bookFacts ?? active.release.types[subject.header.type]!.listPresentation?.keyFacts ?? [],
+        );
+        // The generic projection deduplicates values and omits unknowns. A count needs a single
+        // current assertion before either step, including when another candidate is withheld.
+        if (bookFacts)
+          for (const property of bookFacts) {
+            if (!bookCountFact(property)) continue;
+            const count = pending.get(property)?.[0];
+            if (
+              withheld.has(property) ||
+              allowed.filter(
+                (row) => row.property === property && (row.body as { rank?: string }).rank !== 'deprecated',
+              ).length !== 1 ||
+              count?.kind !== 'quantity' ||
+              count.unit !== '1' ||
+              !/^\d+$/.test(count.amount)
+            )
+              pending.delete(property);
+          }
+        return [[id, pending] as const];
       }),
     );
     // Generic facts retain their independent availability. Work-only pending identities are explicit below.
@@ -1727,7 +1740,10 @@ async function prepareListPresentation(
         )
           unready();
         const facts: Record<string, CopyWorkListFact[]> = {};
+        const bookFacts = workPlan?.(subject.header.type).bookFacts;
         for (const [property, values] of projected.get(identity.terminal)!) {
+          if (bookFacts && original !== identity.terminal && bookCountFact(property)) continue;
+          if (bookFacts && Object.keys(facts).length === 4) break;
           const disclosed = values.flatMap((value): CopyWorkListFact[] => {
             if (value.kind !== 'item') return [value];
             const target = relatedTargets.get(value.id);
@@ -1841,7 +1857,7 @@ export async function openBookListPresentationOnSummary(
   const captured = structuredClone(options);
   try {
     const opened = await withListPresentationRead(deps.deadline, () =>
-      readListOpening(deps, ids, captured.workContext === true, evidence, summary),
+      readListOpening(deps, ids, captured, evidence, summary),
     );
     if (
       ids.some((id) => {

@@ -22,6 +22,9 @@ and serialized novels hosted in REZICS.
    to check the result. Keep the review open if confirmation is interrupted so you can retry
    the same operation.
 
+After publishing or reopening the book in **Works**, choose **Share opening** → **Copy link**.
+Readers can use the link right away. Title searches in Books only find catalogue entries.
+
 ## Release a Gamebook
 
 After [trying the story in Studio](studio.md#write-and-try-a-gamebook), include every chapter

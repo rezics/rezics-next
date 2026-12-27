@@ -31,6 +31,7 @@ import {
   membershipOperationAction,
   membershipSourceDigest,
   readRealmMembershipInterval,
+  realmJoinAllowedByVisibility,
   type MembershipOperationFacts,
   type MembershipOperationKind,
 } from './membership.ts';
@@ -197,7 +198,11 @@ async function acceptOperation(
       if (!captured) throw new GrantDeniedError();
       const at = authoritativeTimeValue(command.time);
       const realm = await readActiveRealm.run(tx, { route, realm_id: intent.realmId, at });
-      if (!realm) throw new GrantDeniedError();
+      if (
+        !realm ||
+        (kind === 'join' && !realmJoinAllowedByVisibility(realm.visibility, actor.accountId, intent.memberAccountId))
+      )
+        throw new GrantDeniedError();
       let facts = request;
       if (kind === 'manager_removal') {
         if (!context.roster || actor.accountId === intent.memberAccountId) throw new GrantDeniedError();

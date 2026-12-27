@@ -939,7 +939,11 @@ test('original activation requires a separate command and current owner before a
     expect(f.calls.map(({ kind }) => kind)).toEqual(['start', 'advance', 'advance']);
     expect(f.visit.readerLink.snapshot()).toBeNull();
     await f.visit.activate();
-    expect(f.visit.readerLink.snapshot()).toEqual({ catalogueId: id(1), releaseRevisionId: id(60) });
+    expect(f.visit.readerLink.snapshot()).toEqual({
+      catalogueId: id(1),
+      releaseRevisionId: id(60),
+      openingRevisionId: id(3),
+    });
     expect(f.operations.readOwn).toHaveBeenCalledWith(id(10), id(1), expect.any(AbortSignal), original.viewer);
     f.current({ ...original, viewer: { ...original.viewer, authnEpoch: 3 } });
     await f.visit.readPublication();

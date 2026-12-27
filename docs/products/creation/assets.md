@@ -8,6 +8,27 @@ its own [Catalogue](../knowledge/catalogue.md) entry, versions, creators and ter
 can bring them together. Asset tools are in development, with no confirmed first public
 release for the full asset workflow. The [Shop](../economy/shop.md) requires private test access.
 
+## Find a model or sprite sheet
+
+In **Browse by type**, choose **3D model** or **Sprite sheets**. Search covers creative
+assets and their versions. Each result must match using its own information. A version
+may be the only entry that lists a format or licence. Match the format as recorded.
+For example, **GLB (glTF) · model/gltf-binary** selects only `model/gltf-binary`.
+Entries recorded as `glTF` or `GLB` have their own choices.
+
+- Open **Model filters**. Under **Recorded triangles**, enter 35000 in **At most**
+  and choose **glTF**. **Change search text** lets you add `lantern` to the same search.
+  If the version uses a different name, try removing the text. The record may omit
+  how it counts repeated meshes. For a scene budget, [inspect your local file](#inspect-a-local-file).
+- In **Sprite sheet filters**, leave **Match a specific grid** off to see different
+  layouts. For square 32 px tiles packed in four columns and two rows without gaps or
+  margins, turn it on and enter 32, 4 and 2. Check the 128 × 64 px sheet size before
+  applying. Removing the grid filter also brings back other layouts such as 8 × 4.
+
+Open the matching record. For commercial use, check the cited terms on that version
+and the file you plan to use. **Declared licence** only filters by the recorded name.
+Back returns to your search.
+
 ## Inspect a version
 
 Open an artwork from the game gallery. **Versions of this illustration** looks up
@@ -40,6 +61,12 @@ and releases both files.
 | Image | Check a texture for visible seams or play a sprite grid. |
 | Audio | Loop a section to hear the transition. |
 | Particles | Move the emitter and step through the effect. |
+
+When REZICS imports a glTF or GLB into a catalogue draft, it counts triangles once
+per mesh definition. The local viewer counts vertices and triangles for every placement
+in the default scene. For example, one 3,000-triangle life ring placed 20 times gives
+60,000 triangles in the viewer. A record using the import count of 3,000 matches the
+35,000 limit above. Neither count predicts rendering cost on your device.
 
 The tools work in your browser without fetching publisher files or uploading yours.
 Measurements describe the open file or sample. Even identical counts cannot establish

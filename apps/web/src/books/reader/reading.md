@@ -137,7 +137,12 @@ Responses remain private and uncached. See [where to generate files](../../../..
 ### Chapter contents and publication selection
 
 Book Overview opens a readable saved chapter through **Continue reading** or the first unambiguous chapter
-through **Read**. When the reader needs to choose a publication or part, **Contents** selects Read online
+through **Read**. On Overview and in an expanded Edition, [Continue reading](saved-chapter-link.tsx)
+shows the chapter title and any known body language from that Subject’s saved release. Keep the
+Edition’s own details with the action. A matching title or language cannot identify a different
+Edition’s save. A resolved canonical language never adds a selector to the saved address.
+
+When the reader needs to choose a publication or part, **Contents** selects Read online
 in the book’s Contents tab. A plain Book with an empty native outline shows its hosted list directly. Where both formats are
 available, Parts and Web switch between them.
 

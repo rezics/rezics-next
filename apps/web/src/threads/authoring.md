@@ -39,7 +39,9 @@ The expanded reader stays in page flow on phones and uses a bounded side panel b
 Keep the title and body together. The optional related discussion check follows the Subject and poll controls
 so typing a title leaves the editor in place. A discussion writer can visit Drafts from the header through the
 same departure guard. The account draft choice stays beside Send and changes it to Save private draft.
-Polls and account draft saving remain mutually exclusive. Browser recovery stays separate.
+Explain beside the choice that the writer must press Save private draft to request an account save.
+Only a confirmed response establishes that the draft was saved. Browser recovery stays on this browser.
+Polls and account draft saving remain mutually exclusive.
 
 An author can check for related discussions before publishing an ordinary discussion or question. This
 explicit request supplies only the publication place ID and reads one anonymous Active window of up to twenty
@@ -83,11 +85,18 @@ can announce the score and explain that the review will show it even if the rati
 A changed rating needs fresh consent.
 
 **Other ratings** offers saved answers from Global or a joined Realm. Choosing a source keeps the
-publication destination unchanged. Show the chosen question, available Realm name and score once.
-Return focus to the selection on add and to the picker on removal. Preserve the combined five-answer
-limit and each custom question's scale. Author edits keep the published value separate from the draft.
-**Check current answer** compares that citation to a private read. A newer answer can replace the
-citation only by explicit choice and reaches readers only after the author saves the revision.
+publication destination unchanged. Open the source picker immediately after its trigger so the next Tab
+reaches the choices even with other citations in the draft. Show the chosen question, available Realm name
+and score once. Return focus to the selection on add and to the picker on removal. Preserve the combined
+five-answer limit and each custom question's scale.
+
+When [editing an existing review](../stories/community/reviews/rating-citations.stories.tsx), the opening
+shows its published citations above the draft. Keep a custom citation's recorded units while its question,
+vote revision and value still match the published snapshot. The readable question name is current. Its scale
+cannot establish the historical scale. **Check current answer** reads the author's saved answer for that work
+and question. A newer answer replaces the draft citation only by explicit choice. **Remove citation** drops
+only that draft selection. Both actions leave the saved rating intact. Readers see changes when the author
+saves the review.
 
 On the Reviews page, **Your reviews** finds the author's work across publication places independently of
 public filters. **My ratings** narrows that selection to citations of the original question. Both show the
@@ -114,6 +123,12 @@ up to four exact revisions and their containing threads anonymously. A review mu
 same place and about the same Subject. Inspect a newer version beside the recorded one. Keep an accurate historical
 citation or reconsider the claim if readers can no longer check it. A failed read offers retry and establishes
 nothing about withdrawal. These results never change the article, its history or permission to publish.
+
+**Find in draft** closes the check and places the caret at the cited link. When a version appears more
+than once, choose a use in draft order by its wording. The [source check](review-source-citations.ts)
+counts a link across formatting changes once and excludes hidden uses. Positions and short excerpts stay
+in the current draft visit. An edit retires them immediately, including while the editor prepares the
+next snapshot. Dismissing the check without a choice returns focus to **Check review sources**.
 
 The same action reads one anonymous Newest page of up to five reviews. **Add citation** appends the exact link
 to the active editor as an undoable edit. Check the wording, coverage date and credit before saving. A sample

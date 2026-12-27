@@ -464,7 +464,7 @@ async function mutate(
           recordedAt: authoritativeTimeValue(time),
           expectedDraftRevisionId: mutation.kind === 'create' ? revisionId : mutation.input.expectedRevisionId,
         };
-        await commitHostedDirectSelection(
+        const generationId = await commitHostedDirectSelection(
           tx,
           catalogueId,
           prepared.get(time)!,
@@ -477,10 +477,10 @@ async function mutate(
               }
             : { ...recorded, kind: 'structure' },
         );
+        if (mutation.kind === 'publish' && threadId === null)
+          await replaceManuscriptEstimate(tx, catalogueId, generationId, revisionId, prepared.get(time)!);
       }
       const languageRows = preparedLanguages.get(time);
-      if (mutation.kind === 'publish' && threadId === null)
-        await replaceManuscriptEstimate(tx, catalogueId, revisionId, prepared.get(time)!);
       if (mutation.kind === 'publish' && languageRows != null)
         await commitHostedChapterLanguageNamespace(tx, catalogueId, revisionId, revisionId, languageRows);
       if (releases) await recordHostedChapterReleases(tx, catalogueId, { publicationId: revisionId }, releases);

@@ -2,6 +2,7 @@ import { ResourceIdentifier } from '../resource-identifier';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceDetails } from '../resource-details';
 import { useEffect, useMemo, useSyncExternalStore, type MouseEventHandler, type ReactNode } from 'react';
+import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
@@ -20,6 +21,8 @@ import { useManagedReaderLifetime, useManagedSessionReader } from './managed-ses
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { usePreferenceRetry } from './preference-failure-retry';
 import { ManagedAccountActions } from './managed-account-actions';
+import { SettingsViewer } from './settings-viewer';
+import type { AccountRenameContext } from './account-rename-data';
 import {
   ManagedAccountReader,
   type DetailFailure,
@@ -61,6 +64,9 @@ function AccountDetails({ accountId, account }: { accountId: string; account: Ma
           <bdi className="ms-2 text-muted-foreground">@{account.handle}</bdi>
         ) : null}
       </p>
+      {account?.kind === 'organization' && (
+        <p className="text-sm text-muted-foreground">{m.managed_organization_identity()}</p>
+      )}
       <ResourceIdentifier value={accountId} full label={m.lifecycle_account_id()} />
     </ResourceDetails>
   );
@@ -68,22 +74,35 @@ function AccountDetails({ accountId, account }: { accountId: string; account: Ma
 
 function Identity({
   account,
-  accountId,
+  target,
   initials,
 }: {
   account: ManagementIdentity;
-  accountId: string;
+  target?: boolean;
   initials: (name: string, fallback?: string) => string;
 }) {
   return (
     <div className="flex min-w-0 gap-3">
       <IdentityAvatar account={account} initials={initials} />
       <div className="min-w-0 flex-1 wrap-anywhere">
-        <p className="min-w-0 text-lg font-semibold wrap-anywhere">{identityName(account)}</p>
+        <div className="flex min-w-0 items-start gap-1">
+          {target ? (
+            <h2 id="settings-account-heading" className="min-w-0 text-xl font-semibold">
+              <span className="block text-sm font-medium text-muted-foreground">{m.managed_target_title()}</span>
+              <bdi>{identityName(account)}</bdi>
+            </h2>
+          ) : (
+            <p className="min-w-0 text-lg font-semibold">
+              <bdi>{identityName(account)}</bdi>
+            </p>
+          )}
+          <AccountDetails accountId={account.id} account={account} />
+        </div>
         {account.displayName && account.handle ? (
-          <p className="min-w-0 text-sm text-muted-foreground wrap-anywhere">@{account.handle}</p>
+          <p className="min-w-0 text-sm text-muted-foreground wrap-anywhere">
+            <bdi>@{account.handle}</bdi>
+          </p>
         ) : null}
-        <AccountDetails accountId={accountId} account={account} />
       </div>
     </div>
   );
@@ -217,20 +236,23 @@ function Paging({
   );
 }
 
-/** Read-only presentation shared by the connected settings region and focused component stories. */
-export function ManagedAccountDetailCard({
-  reader,
-  backHref,
-  onBack,
-  initials,
-  mediaFailure,
-}: {
-  reader: ManagedAccountReader | null;
+type DetailProps = {
+  viewer?: Pick<AccountRenameContext, 'accountId' | 'handle'> | undefined;
   backHref: string;
   onBack?: MouseEventHandler<HTMLAnchorElement> | undefined;
   initials: (name: string, fallback?: string) => string;
   mediaFailure: SettingsContentFailureReader;
-}) {
+};
+
+/** Read-only presentation shared by the connected settings region and focused component stories. */
+export function ManagedAccountDetailCard({
+  reader,
+  viewer,
+  backHref,
+  onBack,
+  initials,
+  mediaFailure,
+}: DetailProps & { reader: ManagedAccountReader | null }) {
   const state = useSyncExternalStore(
     reader?.subscribe ?? noSubscribe,
     reader?.snapshot ?? unavailable,
@@ -238,24 +260,45 @@ export function ManagedAccountDetailCard({
   );
   const detail = state.detail;
   const members = state.members;
+  // A disclosed member can name the signed-in person only on this page and only by exact ID.
+  const member =
+    reader && members.page?.state === 'ready'
+      ? members.page.items.find(
+          ({ accountId, account }) => accountId === reader.viewerId && account?.id === reader.viewerId,
+        )?.account
+      : null;
+  const viewerHandle = viewer && viewer.accountId === reader?.viewerId ? viewer.handle?.trim() : member?.handle?.trim();
   const responsibilities = state.responsibilities;
   const busy = state.pending || members.pending || responsibilities.pending;
   const waiting = usePreferenceRetry(undefined, state.retryAt ?? 0);
   return (
     <ContentSection className="min-w-0 max-w-full wrap-anywhere">
-      <ContentSectionHeader className="min-w-0">
-        <a
-          className="flex ui-control w-fit items-center py-2 text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-          href={backHref}
-          onClick={onBack}
-        >
-          {m.managed_back()}
-        </a>
-        <ContentSectionTitle className="min-w-0">
-          <h2 id="settings-account-heading">{m.managed_detail_title()}</h2>
-        </ContentSectionTitle>
+      <ContentSectionHeader>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <a
+            className="inline-flex ui-control min-h-11 items-center gap-2 text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            href={backHref}
+            onClick={onBack}
+          >
+            <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+            {m.managed_back()}
+          </a>
+          {reader && (
+            <SettingsViewer
+              accountId={reader.viewerId}
+              handle={viewerHandle}
+              displayName={member?.displayName}
+              managing={reader.accountId}
+            />
+          )}
+        </div>
+        {!detail && (
+          <ContentSectionTitle>
+            <h2 id="settings-account-heading">{m.managed_detail_title()}</h2>
+          </ContentSectionTitle>
+        )}
       </ContentSectionHeader>
-      <ContentSectionBody className="min-w-0 space-y-5 sm:space-y-6">
+      <ContentSectionBody className="min-w-0 space-y-4 sm:space-y-6">
         {waiting ? (
           <p className={statusClassName} role="status">
             {m.settings_retry_wait()}
@@ -277,23 +320,21 @@ export function ManagedAccountDetailCard({
         {detail && reader ? (
           <>
             <div className={`grid min-w-0 gap-4 ${detail.operator ? 'md:grid-cols-2' : ''}`}>
-              <section className="min-w-0 space-y-3" aria-label={m.managed_target_title()}>
-                <h3 className="text-base font-semibold">{m.managed_target_title()}</h3>
-                <Identity account={detail.account} accountId={detail.account.id} initials={initials} />
-                <p className="text-sm text-muted-foreground">
-                  {detail.account.kind === 'organization'
-                    ? m.managed_organization_identity()
-                    : detail.self
-                      ? m.managed_human_identity()
-                      : m.managed_automated_identity()}
-                </p>
-                {!detail.account.handle ? (
-                  <p className="text-sm text-muted-foreground">{m.managed_handleless()}</p>
-                ) : null}
+              <section className="min-w-0 space-y-2" aria-label={m.managed_target_title()}>
+                <Identity target account={detail.account} initials={initials} />
                 {detail.role ? (
                   <p className="text-sm">
-                    {m.managed_your_role()} {detail.role === 'owner' ? m.managed_owner() : m.managed_member()}
+                    {detail.account.kind === 'organization' ? m.managed_organization_role() : m.acctdirectory_role()} ·{' '}
+                    <strong>{detail.role === 'owner' ? m.managed_owner() : m.managed_member()}</strong>
                   </p>
+                ) : null}
+                {detail.account.kind === 'actor' && (
+                  <p className="text-sm text-muted-foreground">
+                    {detail.self ? m.managed_human_identity() : m.managed_automated_identity()}
+                  </p>
+                )}
+                {!detail.account.handle ? (
+                  <p className="text-sm text-muted-foreground">{m.managed_handleless()}</p>
                 ) : null}
                 {detail.operated && !detail.self && detail.operator && detail.account.kind === 'actor' ? (
                   <a
@@ -310,34 +351,38 @@ export function ManagedAccountDetailCard({
               {detail.operator ? (
                 <section className="min-w-0 space-y-3" aria-label={m.managed_operator_title()}>
                   <h3 className="text-base font-semibold">{m.managed_operator_title()}</h3>
-                  <Identity account={detail.operator} accountId={detail.operator.id} initials={initials} />
+                  <Identity account={detail.operator} initials={initials} />
                 </section>
               ) : null}
             </div>
-            <div className="min-w-0 space-y-4">
-              <ManagedAccountActions
-                accountId={detail.account.id}
-                nativeAccountKind={detail.account.kind}
-                operated={detail.operated}
-                self={detail.self}
-                authNavigation={state.authNavigation}
-                authCsrfToken={reader.csrfToken}
-                mediaFailure={mediaFailure}
-              />
-              {!state.failure ? (
-                <div className="flex min-w-0">
+            <ManagedAccountActions
+              accountId={detail.account.id}
+              account={detail.account}
+              viewerHandle={viewerHandle}
+              nativeAccountKind={detail.account.kind}
+              operated={detail.operated}
+              self={detail.self}
+              authNavigation={state.authNavigation}
+              authCsrfToken={reader.csrfToken}
+              managementPending={busy}
+              mediaFailure={mediaFailure}
+              managementRefresh={
+                !state.failure && (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     className={recoveryButtonClassName}
                     disabled={busy || waiting}
                     onClick={() => void reader.load()}
                   >
-                    {m.managed_actions_refresh_access()}
+                    <RefreshCw aria-hidden="true" />
+                    {detail.account.kind === 'organization'
+                      ? m.managed_actions_refresh_organization()
+                      : m.managed_actions_refresh_access()}
                   </Button>
-                </div>
-              ) : null}
-            </div>
+                )
+              }
+            />
             <div className="grid min-w-0 gap-4 lg:grid-cols-2">
               <section
                 className="min-w-0 space-y-4 border-t border-border pt-4"
@@ -481,19 +526,7 @@ const invalidState: DetailSnapshot = {
 };
 const unavailable = () => invalidState;
 
-export function ManagedAccountDetail({
-  accountId,
-  backHref,
-  onBack,
-  initials,
-  mediaFailure,
-}: {
-  accountId: string | null;
-  backHref: string;
-  onBack?: MouseEventHandler<HTMLAnchorElement> | undefined;
-  initials: (name: string, fallback?: string) => string;
-  mediaFailure: SettingsContentFailureReader;
-}) {
+export function ManagedAccountDetail({ accountId, ...props }: DetailProps & { accountId: string | null }) {
   const ambient = useSettingsAmbient();
   const { session, readDetail } = useAccounts();
   const viewerId = session.state === 'signed-in' ? session.subject : null;
@@ -509,15 +542,7 @@ export function ManagedAccountDetail({
   useEffect(() => {
     if (reader) void reader.load();
   }, [reader]);
-  return (
-    <ManagedAccountDetailCard
-      reader={owner.isCurrent() ? reader : null}
-      backHref={backHref}
-      onBack={onBack}
-      initials={initials}
-      mediaFailure={mediaFailure}
-    />
-  );
+  return <ManagedAccountDetailCard reader={owner.isCurrent() ? reader : null} {...props} />;
 }
 
 const noDispose = () => {};

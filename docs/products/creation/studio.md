@@ -73,4 +73,15 @@ can take you back to your [discussions](../community/posts.md) and
 [reviews](../community/reviews.md). Open [Conversations](../personal/conversations.md) to
 prepare and share a chat transcript.
 
+## Get help with a draft title
+
+The manuscript and outline start under your control. A linked
+[Wiki entry](../knowledge/wiki.md) stays open to ordinary contributions.
+
+On the book, select **Choose a title editor**. Pick a person or a role in an
+organization, confirm the assignment and select **Copy title editing link**.
+The editor signs in with their own account and can change only the draft title.
+Anyone who later joins the selected role can make that change while they hold it.
+You decide when to publish.
+
 [Explore Books](../guides/books.md) · [Compare evidence](../knowledge/analytics.md)

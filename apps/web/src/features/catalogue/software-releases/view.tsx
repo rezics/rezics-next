@@ -5,44 +5,17 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../../paraglide/messages.js';
 import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
-import { subjectHref } from '../../../subject/subject-href';
 import { ReadingDate } from '../../pages/reading-date';
 import { OverviewSection } from '../../pages/overview-section';
 import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
-import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
-import { contextHref } from '../../pages/context-navigation';
 import { workReadingSectionClass } from '../work-reading-port';
+import { destinationHref, SubjectLink, type Reading } from './links';
+import { ReleaseFiles, type FileScope } from './files';
 import { useReleaseHeadingFocus, useReleaseHistoryFocus } from './navigation';
-import type { SoftwareCurrent, SoftwareDestination, SoftwareFact, SoftwareFacts, SoftwareHistory } from './model';
+import type { SoftwareCurrent, SoftwareFact, SoftwareFacts, SoftwareHistory } from './model';
 
-const textLink = 'font-medium underline underline-offset-4 [overflow-wrap:anywhere]';
 const pageLink = buttonVariants({ variant: 'outline' });
 type Text = SoftwareFacts['labels']['license'];
-type Reading = { locale: string; realm?: string | undefined; returnTo?: string | undefined };
-
-function destinationHref(destination: SoftwareDestination, { locale, realm, returnTo }: Reading) {
-  const href = subjectHref({ id: destination.id, label: destination.label }, locale).href;
-  return withSubjectVisitReturn(contextHref(href, realm), returnTo ?? '', locale);
-}
-
-function SubjectLink({
-  destination,
-  peers,
-  ...reading
-}: Reading & { destination: SoftwareDestination; peers?: readonly string[] | undefined }) {
-  return (
-    <a
-      className={`ui-touch-target inline-flex max-w-full flex-wrap items-center gap-x-2 ${textLink}`}
-      href={destinationHref(destination, reading)}
-    >
-      <bdi lang={destination.lang}>{destination.label}</bdi>
-      {peers && (
-        <bdi className="font-mono text-xs text-muted-foreground">{shortenIdentifier(destination.id, peers)}</bdi>
-      )}
-    </a>
-  );
-}
-
 function SoftwareFactRow({ label, children }: { label: Text; children: ReactNode }) {
   if (!label.text) return null;
   return (
@@ -63,7 +36,7 @@ function Sources({ fact, locale }: { fact: SoftwareFact; locale: string }) {
       <ul className="space-y-2">
         {fact.sources.map(({ hash, url, revision }, index) => (
           <li key={index} data-reference={hash}>
-            <a className={textLink} href={url}>
+            <a className="font-medium underline underline-offset-4 [overflow-wrap:anywhere]" href={url}>
               {url}
             </a>
             {revision && <span className="block text-muted-foreground">{revision}</span>}
@@ -183,13 +156,15 @@ export function SoftwareApplicationFacts({
 
 export function SoftwareReleaseFacts({
   fields,
+  fileScope,
   locale,
   realm,
   returnTo,
   sourcesInFooter,
-}: Reading & { fields: SoftwareFacts; sourcesInFooter?: boolean }) {
+}: Reading & { fields: SoftwareFacts; sourcesInFooter?: boolean; fileScope?: FileScope | undefined }) {
   const facts = useReleaseHeadingFocus(returnTo);
   if (fields.kind !== 'release') return null;
+  const files = fields.links.find(({ property }) => property === 'rezics:hasFile');
   const o = { locale: locale as never };
   const sparse =
     !fields.application && !fields.version && !fields.date && !fields.licenses.length && !fields.links.length;
@@ -228,6 +203,7 @@ export function SoftwareReleaseFacts({
             </SoftwareFactRow>
           )}
           {fields.links.map(({ property, label, targets, partial }) => {
+            if (property === 'rezics:hasFile') return null;
             const peers = identityPeers(
               targets,
               (target) => target.id,
@@ -238,7 +214,7 @@ export function SoftwareReleaseFacts({
                 {targets.length > 0 && (
                   <ul className="min-w-0">
                     {targets.map((target) => (
-                      <li key={target.id}>
+                      <li key={target.evidence[0]!.id}>
                         <SubjectLink
                           destination={target}
                           peers={peers.get(target.id)}
@@ -246,6 +222,20 @@ export function SoftwareReleaseFacts({
                           locale={locale}
                           realm={realm}
                         />
+                        {!!target.listing?.length && (
+                          <dl className="flex flex-wrap gap-x-3 gap-y-1 pb-2 text-xs">
+                            {target.listing.map(({ label, value }) => (
+                              <div key={label.text} className="flex flex-wrap gap-x-1">
+                                <dt className="text-muted-foreground" lang={label.lang ?? undefined}>
+                                  {label.text}
+                                </dt>
+                                <dd>
+                                  <bdi lang={value.lang ?? undefined}>{value.text}</bdi>
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -260,6 +250,7 @@ export function SoftwareReleaseFacts({
           <Licenses fields={fields} locale={locale} sourcesInFooter={sourcesInFooter} />
         </FactRows>
       )}
+      {files && <ReleaseFiles files={files} scope={fileScope} locale={locale} realm={realm} returnTo={returnTo} />}
     </div>
   );
 }

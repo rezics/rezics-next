@@ -1121,7 +1121,7 @@ export function ThreadReading({
             : 'mx-auto w-full max-w-3xl'
         }
       >
-        <div data-slot="thread-reading-column" className="mx-auto w-full min-w-0 max-w-3xl space-y-3">
+        <div data-slot="thread-reading-column" className="group/reading mx-auto w-full min-w-0 max-w-3xl space-y-3">
           {renderHeader(displayTitle, page)}
           {/* Retain confirmation and uncertain intent through menu closures and personal read gaps. */}
           {composer.current?.viewerId ? (

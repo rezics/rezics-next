@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   createContext,
+  useCallback,
   useContext,
   useId,
   useLayoutEffect,
@@ -21,6 +22,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { replaceReadingFragment } from '../shell/reading-history';
@@ -157,6 +159,21 @@ export function ConversationBranches({
   subjectReturn?: string | undefined;
 }) {
   const phoneBar = useContext(PhoneBarRef);
+  // Moving the same portal host keeps the live editor and its undo history when the
+  // writer changes targets, a branch folds or the phone dock replaces the inline slot.
+  const [editorHost, setEditorHost] = useState<HTMLDivElement>();
+  const mountEditor = useCallback(
+    (slot: HTMLDivElement | null) => {
+      if (!slot) return;
+      const host = editorHost ?? slot.ownerDocument.createElement('div');
+      if (!editorHost) {
+        host.className = 'contents';
+        setEditorHost(host);
+      }
+      if (host.parentElement !== slot) slot.append(host);
+    },
+    [editorHost],
+  );
   const tools = useId();
   const toolId = (row: ConversationRow) => (menuTools && row.readable ? tools + '-' + row.id : undefined);
   const returnNavigation = useRef<HTMLElement>(null);
@@ -432,10 +449,8 @@ export function ConversationBranches({
       },
     };
   }
-  // Keep the opening and every reply in the same ordered list for fragment and draft ownership.
   const comments = (
-    <li
-      key="comments"
+    <div
       data-slot="conversation-comments"
       data-inline-tools={first && !beforeReplies && menuTools && openingRow?.readable ? '' : undefined}
       onClick={(event) => follow(event, openingRow)}
@@ -538,7 +553,7 @@ export function ConversationBranches({
           ) : null}
         </ConversationTool>
       ) : null}
-    </li>
+    </div>
   );
 
   function replyControls(row: ConversationRow) {
@@ -580,8 +595,46 @@ export function ConversationBranches({
     );
   }
 
-  // Move a single keyed editor among the keyed rows. Changing parents, sorting or
-  // folding a branch must preserve the live document, undo history and pending command.
+  const target = replyComposer?.parentId ? model.byId.get(replyComposer.parentId) : undefined;
+  const inlineTarget =
+    !replyComposer?.docked &&
+    target?.readable &&
+    target !== openingRow &&
+    tree.some(({ row, hidden }) => row === target && !hidden)
+      ? target
+      : undefined;
+  const { docked, expanded, trigger, editor, receipt } = replyComposer ?? {};
+  const slot =
+    replyComposer && (trigger || editor || receipt) ? (
+      <div
+        ref={docked ? phoneBar : null}
+        data-reply-dock={docked ? (expanded ? 'writing' : 'rest') : undefined}
+        data-reply-entry={!docked && !inlineTarget && trigger && !expanded && !receipt ? '' : undefined}
+        className={cn('min-w-0', inlineTarget && 'reply-composer-target')}
+      >
+        {!inlineTarget && !(docked && expanded) ? receipt : null}
+        <div ref={editor ? mountEditor : null} className={cn('grid min-w-0', !inlineTarget && trigger && 'min-h-15')}>
+          {!inlineTarget && !expanded ? trigger : null}
+        </div>
+      </div>
+    ) : null;
+  const header = (
+    <div className="conversation-tools min-w-0">
+      {inlineTarget ? (
+        trigger || receipt ? (
+          <div data-reply-entry={trigger && !receipt ? '' : undefined} className="min-w-0">
+            {receipt}
+            {trigger}
+          </div>
+        ) : null
+      ) : (
+        slot
+      )}
+      {comments}
+    </div>
+  );
+
+  // Only posts are list items. Their controls follow the associated post in reading order.
   const items = tree.map(({ row, depth, hidden }) => {
     const collapsed = visit.collapsed.has(row.index);
     const opening = row === openingRow;
@@ -592,95 +645,54 @@ export function ConversationBranches({
         data-conversation-row={row.index}
         data-relationship-stop={row.stop}
         data-conversation-part={opening ? 'opening' : 'reply'}
-        data-slot={opening ? 'conversation-opening' : 'conversation-reply'}
         hidden={hidden}
-        onClickCapture={(event) => follow(event, row)}
         className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+var(--conversation-return-height,0px))]"
         data-reply-parent={depth ? row.ancestors[0] : undefined}
         style={{ '--reply-depth': depth } as CSSProperties}
       >
-        {row.continuation ? (
-          <a
-            href={
-              model.byId.has(row.continuation) ? `#post-${row.continuation}` : navigation.exactHref(row.continuation)
-            }
-            className={`${controlClass} inline-flex items-center underline underline-offset-4`}
-          >
-            {m.thread_branch_continue()}
-          </a>
-        ) : null}
-        {row.parentId !== null && !row.ancestors.length && ['duplicate', 'cycle', 'unrelated'].includes(row.stop) ? (
-          <p className="px-2 text-xs leading-relaxed text-muted-foreground">{m.thread_branch_incomplete()}</p>
-        ) : null}
-        <p role="status" className="sr-only">
-          {collapsed ? m.thread_branch_collapsed({ count: row.relatedCount }) : null}
-        </p>
-        <div className="reply-node">
-          <ol
-            role="presentation"
-            data-reply-id={opening ? undefined : row.id}
-            data-readable={row.readable ? '' : undefined}
-            className="min-w-0 list-none"
-          >
-            <ConversationPostVisible.Provider value={current && !hidden}>
-              <ConversationRowControls.Provider value={opening ? null : replyControls(row)}>
-                <ConversationMenu.Provider value={menuEntry(row)}>
-                  {renderPost(row, parentInPath.has(row.index), first?.anchorId)}
-                </ConversationMenu.Provider>
-              </ConversationRowControls.Provider>
-            </ConversationPostVisible.Provider>
-          </ol>
-          {!opening && branchToggle(row)}
+        <div
+          data-slot={opening ? 'conversation-opening' : 'conversation-reply'}
+          onClickCapture={(event) => follow(event, row)}
+        >
+          {row.continuation ? (
+            <a
+              href={
+                model.byId.has(row.continuation) ? `#post-${row.continuation}` : navigation.exactHref(row.continuation)
+              }
+              className={`${controlClass} inline-flex items-center underline underline-offset-4`}
+            >
+              {m.thread_branch_continue()}
+            </a>
+          ) : null}
+          {row.parentId !== null && !row.ancestors.length && ['duplicate', 'cycle', 'unrelated'].includes(row.stop) ? (
+            <p className="px-2 text-xs leading-relaxed text-muted-foreground">{m.thread_branch_incomplete()}</p>
+          ) : null}
+          <p role="status" className="sr-only">
+            {collapsed ? m.thread_branch_collapsed({ count: row.relatedCount }) : null}
+          </p>
+          <div className="reply-node">
+            <ol
+              role="presentation"
+              data-reply-id={opening ? undefined : row.id}
+              data-readable={row.readable ? '' : undefined}
+              className="min-w-0 list-none"
+            >
+              <ConversationPostVisible.Provider value={current && !hidden}>
+                <ConversationRowControls.Provider value={opening ? null : replyControls(row)}>
+                  <ConversationMenu.Provider value={menuEntry(row)}>
+                    {renderPost(row, parentInPath.has(row.index), first?.anchorId)}
+                  </ConversationMenu.Provider>
+                </ConversationRowControls.Provider>
+              </ConversationPostVisible.Provider>
+            </ol>
+            {!opening && branchToggle(row)}
+          </div>
+          {opening && current ? afterOpening : null}
         </div>
-        {opening && current ? afterOpening : null}
+        {opening ? header : row === inlineTarget ? slot : null}
       </li>
     );
   });
-  const header = [comments];
-  if (replyComposer && (replyComposer.trigger || replyComposer.editor || replyComposer.receipt)) {
-    const { parentId, expanded, trigger, editor, receipt } = replyComposer;
-    const target = parentId ? model.byId.get(parentId) : undefined;
-    const index =
-      target && target !== openingRow && target.readable
-        ? tree.findIndex(({ row, hidden }) => row === target && !hidden)
-        : -1;
-    const branch = replyComposer.docked ? undefined : tree[index];
-    const slot = (
-      <li
-        key="reply-composer"
-        ref={replyComposer.docked ? phoneBar : null}
-        data-reply-dock={replyComposer.docked ? (expanded ? 'writing' : 'rest') : undefined}
-        data-reply-entry={!replyComposer.docked && !branch && trigger && !expanded && !receipt ? '' : undefined}
-        role="presentation"
-        className={cn('min-w-0', branch && 'reply-composer-target')}
-        style={branch ? ({ '--reply-depth': branch.depth } as CSSProperties) : undefined}
-        onClick={(event) => follow(event)}
-      >
-        {!branch && !(replyComposer.docked && expanded) ? receipt : null}
-        <div className={cn('grid min-w-0', !branch && trigger && 'min-h-15')}>
-          {!branch && !expanded ? trigger : null}
-          {editor}
-        </div>
-      </li>
-    );
-    if (branch) {
-      items.splice(index + 1, 0, slot);
-      if (receipt || trigger)
-        header.unshift(
-          <li
-            key="reply-entry"
-            data-reply-entry={trigger && !receipt ? '' : undefined}
-            role="presentation"
-            className="min-w-0"
-          >
-            {receipt}
-            {trigger}
-          </li>,
-        );
-    } else header.unshift(slot);
-  }
-  items.splice(openingRow ? 1 : 0, 0, ...header);
-
   return (
     <ParentNavigationContext.Provider value={navigation}>
       <div data-slot="conversation-branches" className="min-w-0">
@@ -698,17 +710,30 @@ export function ConversationBranches({
             </Button>
           </nav>
         ) : null}
-        <div className="relative">
+        <div
+          className={cn('conversation-tree min-w-0', !current && 'invisible')}
+          aria-hidden={!current}
+          inert={!current}
+        >
+          {!openingRow && header}
           <ol
             id={`thread-${thread.id}`}
             ref={listRef}
             style={{ '--branch-columns': columns } as CSSProperties}
             aria-hidden={!current}
             inert={!current}
-            className={cn('conversation-tree min-w-0 scroll-mt-24', !current && 'invisible')}
+            className="min-w-0 scroll-mt-24"
           >
             {items}
           </ol>
+          {editor && editorHost
+            ? createPortal(
+                <div className="contents" onClick={(event) => follow(event)}>
+                  {editor}
+                </div>,
+                editorHost,
+              )
+            : null}
         </div>
       </div>
     </ParentNavigationContext.Provider>

@@ -28,6 +28,40 @@ the individual media record for technical details. A platform listing supplies n
 Use the Subject Sources section for the release's references and the ordinary Details and Credits views
 for further inspection.
 
+## Comparing files
+
+Keep one row per disclosed file identity on the exact release. Distinct market listings can share
+a platform. Market, listing language and item ID describe the listing alone. A purchase link keeps
+its existing owner. The ordinary file link opens the catalogue record with the release as its origin.
+
+Compare files replaces the preview with one bounded native `out:rezics:hasFile` window. Each explicit
+list action uses the connections reader's two page reads, active and pinned definitions and one
+relation page of up to 12 rows and 1 MiB. Keep the original description and its language, including
+`und`. Descriptions are publisher or catalogue text. They cannot establish compatibility, a release
+channel or a relationship to another build.
+
+Technical facts reads one selected file overview per explicit opening. Keep the same reader,
+Context, Realm, Board and Definitions. A withdrawn or redirected target loses its link and data
+without closing other rows. Changing the reading retires comparisons. Each association and
+measurement keeps its own reference groups. A file can report a format, byte count or SHA-256
+without a URL. Keep URL qualifiers with their location and flag inconsistent claims. The file
+page owns complete statement inspection, media rights and local comparison. This view never
+requests artifact bodies or examines the device.
+
+## Correcting a file description
+
+Signed-in readers in the Global context without a Realm or Board can open the exact file’s Terms
+editor in a new tab from a comparison row. The file’s description applies to every release that
+lists it. Keep the original file link and leave the comparison open. The `fileDescription` query
+hint selects this presentation only. Use `same-name` to show the file identifier when names collide
+and `file` otherwise. The Terms reader still owns permission, revision and conflict checks.
+
+Pass an existing language fragment for the disclosed description, including `und`. Select that
+language only if the editor still reads a description in it. Otherwise ask the contributor to
+choose a language. After saving, return to the release tab and explicitly refresh the current
+comparison page. Recognize the file by ID only. Retain the failed cursor for retry when available
+and offer a fresh start if the reading has expired.
+
 Ordinary same-tab links preserve the localized origin and Realm. Notes and files return to the release
 heading. The history return retains the Releases node and opaque cursor. Restore keyboard focus by
 release and membership IDs. If the row has disappeared, identify the change at the list and keep

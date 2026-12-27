@@ -25,6 +25,48 @@ Use the other unit when only that count is available. Keep zero visible and show
 lengths are missing. Leave the note out on earlier releases, a selected language, nested lists, offline
 copies and chapters. A missing estimate requires no fallback requests.
 
+## Estimate an edition before opening it
+
+Only [Reading options](../../features/catalogue/literary-reader/edition-reading.tsx) on the expanded Edition
+requests estimates during [action resolution](subject-contents-model.ts). Keep checkpoint priority.
+After an exhaustive first discovery page identifies one original, use the existing first-root description
+request for the current publication with `includeEstimates=1`. Keep children pinned to discovery. Match the
+catalogue, publication and source revision across all three observations before offering a start or estimate.
+If the description changes or cannot be confirmed, offer Online contents for a new choice. A confirmed
+description without figures still supports the usual reading action.
+
+The [current original estimate](../../../../../services/kernel/src/content/hosted-reading.md#current-original-estimates)
+counts each eligible default document once and may include extras. It cannot establish completeness.
+Keep the number out of saved addresses, historical resumes, translation choices and other Edition rows.
+
+## Compare an original with a catalogue entry
+
+The [public opening](opening-contents-read.ts) requests the same figures on its existing current
+description read. Match the exact public opening header, publication and source revision to the
+opening and root page. The short line identifies the serial even when it has no Wiki entry. A
+missing estimate leaves the Contents link and any public references usable.
+
+A guest can sign in and return to this opening revision. Signed-in visitors can expand
+**Compare counts** on a publicly identified Work or Edition and
+choose one available figure. Use the existing public label reads. A title, a single reference or a
+second publication never selects a destination. The tab keeps [one choice](opening-estimate.ts)
+bound to the reader, locale, opening, publication, target and field. The URL contains only the
+ordinary field and an opaque visit key. Sharing or reloading the URL cannot seed a draft.
+
+[Compare](../opening-count-review.tsx) with the selected entry's current Global count under its
+ordinary editing permissions. Show the source and observation time. Keep zero distinct from absence.
+An identical value leaves the existing assertion and citations alone. A new figure starts without
+the previous figure's citations. Recheck the public opening and all the figures on entry and before
+sending the reviewed edit. Withdrawal, unavailable evidence, a changed publication or different
+counts on the same publication require a fresh comparison. The editor keeps the usual selected
+candidate precondition, confirmation and receipt. Content and Wiki have independent reads and writes.
+A confirmed contribution does not follow subsequent changes to the serial.
+
+In [Installed Reader](../../stories/book/reader/installed-reader.stories.tsx), open **Compare a serial
+with a work or edition** to choose the work's 47 characters or the expanded edition's zero. Compare
+either with the same 62-character afterword. **Serial withdrawn during edition review** follows the
+edition decision through a failed recheck. No catalogue write is attempted.
+
 ## Story route in Contents
 
 The selected publication can advertise a Gamebook entry. On the work’s inline Contents, read the exact

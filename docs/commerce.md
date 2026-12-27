@@ -204,9 +204,11 @@ or select offers. Pagination and deliberate retries use the shared progress bar.
 An account, credential, Subject, locale or purchase grant change retires previous rows and late replies,
 including when access changes away and back before rendering. When access returns, start on the first page.
 
-Public inspection reuses the owned captured-term/reference reader and compares at most two deliberate operands
-from one received page. Every replacement clears selection. Page-local Edition/version numbers are reading
-labels only, never catalogue names or selection keys.
+Public inspection reuses the captured terms and references to compare up to two offers from one page.
+Keep the rows in page order and the comparison in selection order. Pair each selection number with its
+captured delivery scope in the row, summary, comparison and accessible name of the removal button.
+After removal, the remaining offer becomes selection 1. Replacing the page clears the selection.
+Page-local Edition and version numbers are reading labels only, never catalogue names or selection keys.
 
 ## VNDB score admission handoff
 

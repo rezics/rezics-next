@@ -19,6 +19,7 @@ import {
   softwareVersion,
 } from '../../features/catalogue/software-releases/model';
 import type { SubjectPageData } from '../../features/pages/page-model';
+import { patchedTerms, type TermsPatch } from '../../features/catalogue/subject-terms';
 import { GREGORIAN_CALENDAR } from '../../subject/time-presentation';
 import type { DocumentImagePresentation } from '../../threads/document-media';
 import type { FakeRoute } from '../fake-modules';
@@ -39,7 +40,20 @@ const olderRelease = { id: id(4), label: 'Fieldnotes Ridge Walk', version: '2.3.
 export const fieldnotesNotes = { id: id(77), label: 'What changed in Fieldnotes 2.4', type: 'rezics:DocumentWork' };
 export const fieldnotesFile = { id: id(78), label: 'Fieldnotes-2.4.0-desktop.zip', type: 'schema:MediaObject' };
 export const fieldnotesPlatform = { id: id(79), label: 'Tidemark Catalogue', type: 'rezics:Platform' };
-const releaseTargets = [fieldnotesNotes, fieldnotesFile, fieldnotesPlatform];
+const mac = { ...fieldnotesFile, id: id(301) };
+const archive = { ...fieldnotesFile, id: id(302), label: 'Fieldnotes-source.tar.gz' };
+const assets = { ...fieldnotesFile, id: id(303), label: 'Winter map icons.zip' };
+const winterFiles = [fieldnotesFile, mac, archive, assets];
+const fileCursor = 'files+/winter=2';
+const fileDescriptions: Record<string, Record<string, string>> = {
+  [fieldnotesFile.id]: { und: 'Linux x64 · glibc 2.34+' },
+  [mac.id]: { en: 'Apple silicon (arm64) · macOS 13 or later' },
+  [archive.id]: { de: 'Quellcode der Version 2.4.0' },
+};
+const canada = { id: id(304), type: 'schema:AdministrativeArea', label: 'Canada' };
+const france = { ...canada, id: id(305), label: 'France' };
+const releaseTargets = [fieldnotesNotes, ...winterFiles, fieldnotesPlatform, canada, france];
+const byte = 'http://www.wikidata.org/entity/Q8799';
 export const fieldnotesCursor = 'fieldnotes+/winter=2';
 const preview = { id: id(80), label: fieldnotesCurrent.label, version: '2.5.0-preview.1', date: '2026-11-20' };
 const builds = Array.from({ length: 12 }, (_, index) => ({
@@ -143,7 +157,8 @@ function subjectRead(target: Item, locale: string): SubjectRead {
   const rich = target.id === fieldnotes.id;
   const release = 'version' in target ? target : undefined;
   const type = 'type' in target ? target.type : release ? softwareReleaseType : softwareApplicationType;
-  const labels = rich ? { en: target.label, ja: '野帳ノート' } : { en: target.label };
+  const saved = savedFiles.get(target.id);
+  const labels = saved?.labels ?? (rich ? { en: target.label, ja: '野帳ノート' } : { en: target.label });
   const label = pickText(labels, locale);
   const base = 'https://fieldnotes.example';
   const releaseSource = release ? `${base}/releases/${release.version}` : undefined;
@@ -215,20 +230,56 @@ function subjectRead(target: Item, locale: string): SubjectRead {
       : [];
   if (target === walkthrough)
     statements.push(assertion(76, 'rezics:watchUrl', 'https://www.youtube.com/watch?v=FNPreview24'));
-  if (target === fieldnotesFile) {
-    const source = base + '/releases/2.4.0/files';
+  if (target === fieldnotesFile || target === mac) {
+    const linux = target === fieldnotesFile;
+    const source = base + (linux ? '/builds/linux' : '/builds/macos');
     statements.push(
-      assertion(201, 'schema:encodingFormat', 'application/zip', { source }),
-      assertion(202, 'wdt:P3575', { amount: '12582912', unit: 'wd:Q8799' }, { source }),
+      assertion(linux ? 201 : 311, 'schema:encodingFormat', 'application/zip', { source }),
+      assertion(linux ? 202 : 312, 'wdt:P3575', { amount: linux ? '+12582912' : '+19890688', unit: byte }, { source }),
+    );
+    if (fileChoices)
+      statements.push(
+        assertion(linux ? 313 : 314, 'wdt:P4092', (linux ? 'ea12' : 'ea93').repeat(16), {
+          source: source + '/checksums',
+          qualifiers: [snak('rezics:hashAlgorithm', 'SHA-256')],
+        }),
+      );
+  }
+  if (target === assets) {
+    statements.push(
+      assertion(315, 'wdt:P3575', { amount: '+79004', unit: byte }),
+      assertion(316, 'schema:contentUrl', base + '/icons.zip', {
+        qualifiers: [snak('wdt:P3575', { amount: '+78004', unit: byte })],
+        source: base + '/artwork',
+      }),
     );
   }
   if (release === fieldnotesCurrent) {
     statements.push(
       assertion(203, 'rezics:releaseNotes', fieldnotesNotes.id, { source: base + '/releases/2.4.0' }),
       assertion(204, 'rezics:hasFile', fieldnotesFile.id, { source: base + '/releases/2.4.0/files' }),
-      assertion(205, 'rezics:distributedOn', fieldnotesPlatform.id, { source: base + '/listings/winter' }),
+      assertion(205, 'rezics:distributedOn', fieldnotesPlatform.id, {
+        source: base + '/listings/winter',
+        qualifiers: fileChoices
+          ? [snak('rezics:market', canada.id), snak('schema:inLanguage', 'en'), snak('rezics:platformItemId', 'FN-240')]
+          : [],
+      }),
       assertion(74, 'schema:translator', translator.id, { qualifiers: [snak('schema:inLanguage', 'zh-Hant')] }),
     );
+    if (fileChoices)
+      statements.push(
+        assertion(320, 'rezics:hasFile', mac.id, { source: base + '/releases/2.4.0/mac' }),
+        assertion(321, 'rezics:hasFile', archive.id),
+        assertion(322, 'rezics:hasFile', assets.id),
+        assertion(323, 'rezics:distributedOn', fieldnotesPlatform.id, {
+          source: base + '/listings/preview',
+          qualifiers: [
+            snak('rezics:market', france.id),
+            snak('schema:inLanguage', 'fr'),
+            snak('rezics:platformItemId', 'FN-240-preview'),
+          ],
+        }),
+      );
   }
   const grouped = Object.groupBy(statements, (statement) => statement.property.id) as Subject['statements'];
   const related = Object.fromEntries(
@@ -246,9 +297,9 @@ function subjectRead(target: Item, locale: string): SubjectRead {
       type,
       context: context.id,
       release: digest,
-      revision: 1,
+      revision: saved?.revision ?? 1,
       labels,
-      aliases: {},
+      aliases: saved?.aliases ?? {},
       descriptions: rich
         ? {
             en: [
@@ -277,7 +328,9 @@ function subjectRead(target: Item, locale: string): SubjectRead {
               }
             : build >= 0 && release
               ? { en: release.version + ' · Preview of the offline notebook editor.' }
-              : {},
+              : fileChoices
+                ? (saved?.descriptions ?? fileDescriptions[target.id] ?? {})
+                : {},
       statements: grouped,
       relationCounts: Object.fromEntries(
         Object.entries(grouped)
@@ -297,7 +350,7 @@ function subjectRead(target: Item, locale: string): SubjectRead {
         ? { [fieldnotesCurrent.id]: { type: softwareReleaseType, labels: { en: fieldnotesCurrent.label } } }
         : {}),
       ...(release ? { [fieldnotes.id]: { type: softwareApplicationType, labels: { en: fieldnotes.label } } } : {}),
-      ...(target === fieldnotesFile ? { 'wd:Q8799': { type: 'schema:Thing', labels: { en: 'byte' } } } : {}),
+      ...(grouped['wdt:P3575'] ? { [byte]: { type: 'schema:Thing', labels: { en: 'byte' } } } : {}),
     },
     summary: {
       id: target.id,
@@ -491,6 +544,10 @@ export function softwareShowcasePage(
 }
 
 let pagedHistory = false;
+let fileChoices = false;
+let pagedFiles = false;
+const savedFiles = new Map<string, Pick<Subject, 'revision' | 'labels' | 'aliases' | 'descriptions'>>();
+export const fileActivity = { lists: 0, reads: [] as string[], withdrawn: false, failNext: false };
 let failArtwork = false;
 let longAbout = false;
 let currentMode: 'available' | 'withheld' | 'unavailable' = 'available';
@@ -505,11 +562,20 @@ export function prepareSoftwareShowcase(
     artworkRetry?: boolean;
     longAbout?: boolean;
     pagedHistory?: boolean;
+    fileChoices?: boolean;
+    pagedFiles?: boolean;
     current?: typeof currentMode;
     suitability?: 'show' | 'blur';
   } = {},
 ) {
   pagedHistory = !!settings.pagedHistory;
+  fileChoices = !!settings.fileChoices;
+  pagedFiles = !!settings.pagedFiles;
+  savedFiles.clear();
+  fileActivity.lists = 0;
+  fileActivity.reads = [];
+  fileActivity.withdrawn = false;
+  fileActivity.failNext = false;
   failArtwork = !!settings.artworkRetry;
   longAbout = !!settings.longAbout;
   currentMode = settings.current ?? 'available';
@@ -517,6 +583,9 @@ export function prepareSoftwareShowcase(
   return () => {
     failArtwork = false;
     pagedHistory = false;
+    fileChoices = false;
+    pagedFiles = false;
+    savedFiles.clear();
     longAbout = false;
     currentMode = 'available';
     suitability = undefined;
@@ -524,6 +593,82 @@ export function prepareSoftwareShowcase(
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: '/v1/viewerActions',
+    story: async ({ request }) => {
+      if (!pagedFiles || !request.headers.has('authorization')) return;
+      const { resources } = (await request.json()) as { resources?: { type: string; id: string }[] };
+      if (resources?.length !== 1 || resources[0]?.id !== context.id || resources[0].type !== 'semantic.context')
+        return;
+      return {
+        status: 200,
+        resources: [
+          { ...resources[0], viewerActions: [{ action: 'statement:propose', operations: ['subject.terms'] }] },
+        ],
+      };
+    },
+  },
+  {
+    method: 'PATCH',
+    path: /^\/v1\/subjects\/([^/]+)\/terms$/,
+    story: async ({ request, match }) => {
+      const file = winterFiles.find((item) => item.id === match?.[1]);
+      if (!pagedFiles || !file) return;
+      if (file === mac && fileActivity.withdrawn) return { status: 404, code: 'not_found' };
+      const { subject } = subjectRead(file, 'en');
+      if (request.headers.get('if-match') !== `"${subject.revision}"`)
+        return { status: 412, code: 'precondition_failed' };
+      const patch = (await request.json()) as TermsPatch;
+      const revision = subject.revision + 1;
+      savedFiles.set(file.id, { revision, ...patchedTerms(subject, patch) });
+      return { status: 200, headers: { etag: `"${revision}"` }, subject: file.id, revision };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/relations$/,
+    story: ({ request, match }) => {
+      const property = 'rezics:hasFile';
+      if (match?.[1] !== fieldnotesCurrent.id || new URL(request.url).searchParams.get('property') !== property) return;
+      fileActivity.lists++;
+      const cursor = new URL(request.url).searchParams.get('cursor');
+      if (pagedFiles && cursor !== null && cursor !== fileCursor) return { status: 409, code: 'conflict' };
+      const first = pagedFiles && !cursor;
+      if (fileActivity.failNext) {
+        fileActivity.failNext = false;
+        return { status: 503, code: 'dependency_unavailable' };
+      }
+      const relations = subjectRead(fieldnotesCurrent, 'en').subject.statements[property]!.flatMap((statement) => {
+        const file = winterFiles.find(
+          (item) => statement.value.type === 'value' && statement.value.content === item.id,
+        );
+        if (!file || (file === mac && fileActivity.withdrawn)) return [];
+        if (pagedFiles && first !== (file === archive)) return [];
+        const read = subjectRead(file, 'en');
+        const description = pickText(read.subject.descriptions, 'en');
+        return [
+          {
+            statement,
+            target: file.id,
+            external: null,
+            type: file.type,
+            label: read.summary.label.value,
+            summary: {
+              ...read.summary,
+              ...(description.text ? { description: { language: description.lang, value: description.text } } : {}),
+            },
+          },
+        ];
+      });
+      return {
+        status: 200,
+        relations,
+        next: first ? fileCursor : null,
+        count: { value: relations.length, exact: !pagedFiles },
+      };
+    },
+  },
   {
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/(community|community-realms)$/,
@@ -546,6 +691,10 @@ export const routes: FakeRoute[] = [
       };
       const software = items.find(({ id }) => id === target?.subject);
       if (!software) return;
+      if (fileChoices && winterFiles.some((file) => file.id === software.id)) {
+        fileActivity.reads.push(software.id);
+        if (software === mac && fileActivity.withdrawn) return { status: 404, code: 'not_found' };
+      }
       if (software === fieldnotesCurrent && currentMode === 'withheld') return { status: 404, code: 'not_found' };
       return { status: 200, ...softwareShowcasePage(software, languages?.[0], target?.view, continuation, stream) };
     },
@@ -559,8 +708,13 @@ export const routes: FakeRoute[] = [
         return currentMode === 'withheld'
           ? { status: 404, code: 'not_found' }
           : { status: 503, code: 'dependency_unavailable' };
-      if (target)
-        return { status: 200, ...subjectRead(target, request.headers.get('accept-language')?.split(',')[0] ?? 'en') };
+      if (target) {
+        if (target === mac && fileActivity.withdrawn) return { status: 404, code: 'not_found' };
+        const read = subjectRead(target, request.headers.get('accept-language')?.split(',')[0] ?? 'en');
+        if (pagedFiles && winterFiles.some((file) => file.id === target.id))
+          return { status: 200, ...read, headers: { etag: `"${read.subject.revision}"` } };
+        return { status: 200, ...read };
+      }
     },
   },
   {

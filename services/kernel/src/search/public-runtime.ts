@@ -218,7 +218,10 @@ export type DefaultPublicFilterRuntime = Readonly<{
   /** Typed currentness and aggregate proofs over retained capture/query/repair. */
   privacy(operations: PublicFilterConsumerOperations): QueryPrivacyConsumer;
   /** Trusted native facet composition; omitted generation or meaning stays closed. */
-  facetProvider(context?: PublicFilterConsumerContext): Promise<FacetDiscoveryProvider | undefined>;
+  facetProvider(
+    context?: PublicFilterConsumerContext,
+    prepare?: (job: PublicFilterConsumerJob) => Promise<void>,
+  ): Promise<FacetDiscoveryProvider | undefined>;
   close(context?: PublicFilterConsumerContext): Promise<void>;
 }>;
 
@@ -508,6 +511,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       captureDiscovery: operations.captureDiscovery.bind(operations),
       queryDiscovery: operations.queryDiscovery.bind(operations),
       query: operations.query.bind(operations),
+      ...(operations.executeFacetPopulation && {
+        executeFacetPopulation: operations.executeFacetPopulation.bind(operations),
+      }),
       repairStep: operations.repairStep.bind(operations),
       readStatus: operations.readStatus.bind(operations),
       closeObservation: operations.closeObservation.bind(operations),
@@ -523,6 +529,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       captureDiscovery: operations.captureDiscovery.bind(operations),
       queryDiscovery: operations.queryDiscovery.bind(operations),
       query: operations.query.bind(operations),
+      ...(operations.executeFacetPopulation && {
+        executeFacetPopulation: operations.executeFacetPopulation.bind(operations),
+      }),
       repairStep: operations.repairStep.bind(operations),
       readStatus: operations.readStatus.bind(operations),
       closeObservation: operations.closeObservation.bind(operations),
@@ -1274,7 +1283,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         );
       });
     },
-    facetProvider(context = { deadline: deadlineFor(30_000) }) {
+    facetProvider(context = { deadline: deadlineFor(30_000) }, prepare) {
       return track(async () => {
         // Bound acquisition only; retained operations below receive each later caller's context.
         const acquisition = {
@@ -1293,6 +1302,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           meaning,
           generation,
           operations: createFacetNativeOperations({
+            ...(prepare && { prepare }),
             pool: config.pool,
             routeKey: config.routeKey,
             access: config.access,
@@ -1302,8 +1312,16 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             binding,
             subjects: nativeSource,
             scopedFacets,
-            query: async (queried, context) =>
-              (await subjectOperations(physicalTarget, current, context)).query(queried, context),
+            retireFacet: async (queried, context) => {
+              const handle = await subjectOperations(physicalTarget, current, context);
+              await handle.closeObservation(queried, context);
+            },
+            query: async (queried, context, property, support) => {
+              const handle = await subjectOperations(physicalTarget, current, context);
+              if (property === undefined) return handle.query(queried, context);
+              if (!handle.executeFacetPopulation) notReady();
+              return handle.executeFacetPopulation(queried, property, context, support);
+            },
             capture: async (plan, snapshot, context) => {
               const handle = await subjectOperations(physicalTarget, current, context);
               return handle.capture({ plan: { ...plan, generation }, snapshot }, context);

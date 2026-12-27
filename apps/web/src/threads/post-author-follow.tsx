@@ -161,7 +161,9 @@ function AuthorControl({ authorId, handle, viewerId, isCurrent, render, returnFo
         following,
       )}
       <DialogContent finalFocus={returnFocus ?? true} className="max-h-[90dvh] gap-3 overflow-y-auto">
-        <DialogTitle className="pe-8 wrap-anywhere">{label}</DialogTitle>
+        <DialogTitle className="pe-8 wrap-anywhere">
+          {following ? `${m.library_follow_manage()}: @${handle}` : label}
+        </DialogTitle>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {visible?.targetId === undefined ? (
             loading

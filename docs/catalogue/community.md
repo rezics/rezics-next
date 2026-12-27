@@ -75,6 +75,13 @@ the available criteria. Restore keyboard focus to the corresponding control afte
 when there is only one possible result and no explicit order. A first visit with no reviews and no continuation
 needs no list search or filters. Keep any admitted writing invitation.
 
+When [two questions share a title](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--cited-writing-style),
+distinguish them by wording, scale and step. Keep the selected question recognizable across directory pages.
+Show the review's published citation for that question even when it comes second. Use its recorded units
+and explain a missing original scale. A current question label can identify the filter but cannot establish
+the historical scale. Keep the Global overall distribution labeled. Choosing a range replaces a custom
+question filter and choosing a custom question clears the range. Keep the place, order, text and theme.
+
 ## Review themes
 
 On any Subject with a Reviews section, show the leading [review themes](../../services/kernel/src/content/discussions-contract.md#review-themes)

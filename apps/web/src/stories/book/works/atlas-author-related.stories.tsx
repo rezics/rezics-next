@@ -58,7 +58,7 @@ export const FollowAndBrowse: Story = {
     const profile = within(author).getByRole('link', { name: bookAuthor.label });
     await expect(profile).toHaveAttribute('href', expect.stringContaining(bookAuthor.id));
     const follow = await within(author).findByRole('button', {
-      name: `${m.library_follow()} · ${m.library_visibility_private()}`,
+      name: m.library_follow_privately(),
     });
     const avatar = author.querySelector('[data-slot="avatar"]')!;
     const centerY = (element: Element) => {
@@ -88,9 +88,7 @@ export const FollowAndBrowse: Story = {
       name: m.library_follow_unfollow(),
     });
     await userEvent.click(unfollow);
-    await expect(
-      await within(author).findByRole('button', { name: `${m.library_follow()} · ${m.library_visibility_private()}` }),
-    ).toBeEnabled();
+    await expect(await within(author).findByRole('button', { name: m.library_follow_privately() })).toBeEnabled();
 
     const rows = within(rail).getAllByRole('listitem');
     await expect(rows).toHaveLength(12);
@@ -133,9 +131,7 @@ export const UnavailableBiography: Story = {
     const author = within(region);
     await expect(author.getByRole('link', { name: bookAuthor.label })).toBeVisible();
     await expect(await author.findByText(m.book_overview_author_books({ count: '68' }))).toBeVisible();
-    await expect(
-      await author.findByRole('button', { name: `${m.library_follow()} · ${m.library_visibility_private()}` }),
-    ).toBeEnabled();
+    await expect(await author.findByRole('button', { name: m.library_follow_privately() })).toBeEnabled();
     await expect(region.querySelector('[data-slot="book-author-biography"]')).toBeNull();
     await expect(canvas.getByRole('region', { name: m.work_franchise_title() })).toBeVisible();
   },

@@ -1,3 +1,4 @@
+import { ShareOpening } from './manuscript-opening-share';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { ShellPathLink } from '../shell/path-link';
@@ -382,6 +383,15 @@ function ManuscriptTools({ owner, point, initial, bookHref, observation, onOpeni
                 >
                   {copy.opening}
                 </Button>
+                {summary?.visibility === 'published' && summary.publishedRevisionId ? (
+                  <ShareOpening
+                    catalogueId={owner.item.catalogueId}
+                    openingRevisionId={summary.publishedRevisionId}
+                    hasRelease={owner.item.publicationId !== null}
+                    current={current}
+                    locale={locale}
+                  />
+                ) : null}
               </>
             ) : null}
           </div>

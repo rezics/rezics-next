@@ -1,0 +1,180 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor, within } from 'storybook/test';
+import { gameId } from '../../../kernel/fixtures/game-showcase';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { filterApplicationCopy } from '../../../search/filter-application-copy';
+import { PageStory, type PageStoryContext } from '../../page';
+import { assetSearchRequest, prepareAssetSearch } from './asset-fixture';
+
+let visit: PageStoryContext | undefined;
+function enter(context: PageStoryContext) {
+  visit = context;
+  return () => {
+    if (context === visit) visit = undefined;
+  };
+}
+
+const prepareBeaconSearch = () => prepareAssetSearch(true);
+function browse(prepareFixture: typeof prepareAssetSearch) {
+  return (
+    <PageStory
+      prepareSessionOnEntry
+      visitor="Signed Out"
+      path="/discover"
+      prepareFixture={prepareFixture}
+      onReady={enter}
+    />
+  );
+}
+
+const meta = {
+  title: 'Discover/Search/Creative assets',
+  parameters: { layout: 'fullscreen' },
+  render: () => browse(prepareAssetSearch),
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Browse: Story = {};
+
+const types = { type: { in: ['rezics:CreativeAsset', 'rezics:AssetVersion'] } };
+const code = (property: string, value: string) => ({ statement: { property, in: [value] } });
+const exact = (property: string, value: string, unit = '1') => ({
+  statement: { property, range: { type: 'quantity', unit, gte: value, lte: value } },
+});
+
+export const LanternVersion: Story = {
+  name: 'Find a glTF lantern with up to 35,000 recorded triangles',
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const version = 'North Quay lantern · 1.2';
+    const parent = 'North Quay lantern';
+    const earlier = 'North Quay lantern · 1.1';
+    await userEvent.click(await canvas.findByRole('link', { name: m.rw_catalogue_code_model() }));
+    await canvas.findByRole('link', { name: parent });
+    await canvas.findByRole('link', { name: earlier });
+    await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_models() }));
+    const limits = await page.findByRole('group', { name: m.asset_search_triangles() });
+    await userEvent.type(within(limits).getByRole('textbox', { name: m.refinement_upper() }), '35000');
+    await userEvent.click(page.getByRole('checkbox', { name: 'glTF' }));
+    await userEvent.click(page.getByRole('checkbox', { name: 'CC-BY-4.0' }));
+    await userEvent.click(page.getByRole('button', { name: m.search_book_switch() }));
+    const query = await page.findByRole('combobox', { name: m.search_label() });
+    await userEvent.type(query, 'lantern');
+    await userEvent.click(page.getByRole('button', { name: m.search_submit() }));
+    await waitFor(() => expect(assetSearchRequest()?.text).toBe('lantern'));
+    await expect(assetSearchRequest()?.filter).toEqual({
+      and: expect.arrayContaining([
+        types,
+        code('rezics:assetKind', 'model'),
+        code('schema:encodingFormat', 'glTF'),
+        code('rezics:licenseName', 'CC-BY-4.0'),
+        { statement: { property: 'rezics:triangleCount', range: { type: 'quantity', unit: '1', lte: '35000' } } },
+      ]),
+    });
+    await waitFor(() => expect(canvas.queryByRole('link', { name: earlier })).toBeNull());
+    await expect(canvas.queryByRole('link', { name: parent })).toBeNull();
+    const target = await canvas.findByRole('link', { name: version });
+    await expect(target.getAttribute('href')).toContain(gameId(401));
+    const { router } = visit!;
+    const search = router.state.location.publicHref;
+    await userEvent.click(target);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_asset_reuse() }));
+    await waitFor(() => expect(canvas.getByRole('heading', { name: m.subject_asset_reuse() })).toHaveFocus());
+    await expect(canvas.getByRole('link', { name: 'Harbour lantern · GLB' }).getAttribute('href')).toContain(
+      gameId(415),
+    );
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(search));
+    await waitFor(() => expect(canvas.getByRole('link', { name: version })).toHaveFocus());
+  },
+};
+
+export const MimeFormat: Story = {
+  name: 'Find a GLB model by its exact MIME type',
+  tags: ['!dev', 'interaction'],
+  render: () => browse(prepareBeaconSearch),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const format = 'GLB (glTF) · model/gltf-binary';
+    const other = 'North Quay lantern · 1.2';
+    await userEvent.click(await canvas.findByRole('link', { name: m.rw_catalogue_code_model() }));
+    await canvas.findByRole('link', { name: other });
+    await expect(
+      await canvas.findByText(format, { selector: '[data-property="schema:encodingFormat"]' }),
+    ).toBeVisible();
+    await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_models() }));
+    await userEvent.click(await page.findByRole('checkbox', { name: format }));
+    await userEvent.click(page.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
+    await waitFor(() =>
+      expect(assetSearchRequest()?.filter).toEqual({
+        and: [types, code('rezics:assetKind', 'model'), code('schema:encodingFormat', 'model/gltf-binary')],
+      }),
+    );
+    await waitFor(() => expect(canvas.queryByRole('link', { name: other })).toBeNull());
+    await expect(await canvas.findByRole('link', { name: (name) => name.includes(format) })).toBeVisible();
+    const target = await canvas.findByRole('link', { name: 'Beacon housing · 1.0' });
+    await expect(target.getAttribute('href')).toContain(gameId(435));
+    const search = new URL(visit!.router.state.location.publicHref, location.origin).searchParams;
+    await expect(search.getAll('f.schema:encodingFormat')).toEqual(['model/gltf-binary']);
+  },
+};
+
+export const PackedSheet: Story = {
+  name: 'Find 32 px tiles in a known grid',
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const other = 'Breakwater tiles';
+    const moth = 'Lantern moth';
+    const selected = 'Quay paving tiles';
+    const apply = { name: filterApplicationCopy(getLocale()).apply };
+    await userEvent.click(await canvas.findByRole('link', { name: m.asset_search_sheets() }));
+    await canvas.findByRole('link', { name: other });
+    await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_grid() }));
+    await userEvent.click(await page.findByRole('checkbox', { name: 'PNG' }));
+    await userEvent.click(page.getByRole('button', apply));
+    const plain = [types, code('rezics:assetKind', 'sprite'), code('schema:encodingFormat', 'PNG')];
+    await waitFor(() => expect(assetSearchRequest()?.filter).toEqual({ and: plain }));
+    await canvas.findByRole('link', { name: other });
+    await canvas.findByRole('link', { name: moth });
+    await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_grid() }));
+    await userEvent.click(await page.findByRole('checkbox', { name: m.asset_search_packed() }));
+    await userEvent.type(page.getByLabelText(m.asset_search_edge()), '32');
+    await userEvent.click(page.getByRole('button', apply));
+    await page.findByText(m.asset_search_invalid());
+    await waitFor(() => expect(page.getByLabelText(m.asset_media_cols())).toHaveFocus());
+    await expect(assetSearchRequest()?.filter).toEqual({ and: plain });
+    await userEvent.type(page.getByLabelText(m.asset_media_cols()), '4');
+    await userEvent.type(page.getByLabelText(m.asset_media_rows()), '2');
+    const dimensions = m.asset_search_sheet({ width: 128, height: 64 });
+    await expect(page.getByText(dimensions)).toBeVisible();
+    await userEvent.click(page.getByRole('button', apply));
+    const pixel = 'https://rezics.com/vocab/pixel';
+    await waitFor(() =>
+      expect(assetSearchRequest()?.filter).toEqual({
+        and: expect.arrayContaining([
+          ...plain,
+          exact('rezics:spriteColumns', '4'),
+          exact('rezics:spriteRows', '2'),
+          exact('rezics:pixelWidth', '128', pixel),
+          exact('rezics:pixelHeight', '64', pixel),
+        ]),
+      }),
+    );
+    await waitFor(() => expect(canvas.queryByRole('link', { name: other })).toBeNull());
+    await expect(canvas.queryByRole('link', { name: moth })).toBeNull();
+    const { router } = visit!;
+    const search = router.state.location.publicHref;
+    await userEvent.click(await canvas.findByRole('link', { name: selected }));
+    await canvas.findByText(m.asset_search_cell({ width: 32, height: 32 }));
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(search));
+    await userEvent.click(await canvas.findByRole('link', { name: (name) => name.includes(dimensions) }));
+    await canvas.findByRole('link', { name: other });
+    await expect(canvas.getByRole('link', { name: selected })).toBeVisible();
+    await expect(
+      new URL(router.state.location.publicHref, location.origin).searchParams.get('f.schema:encodingFormat'),
+    ).toBe('PNG');
+  },
+};

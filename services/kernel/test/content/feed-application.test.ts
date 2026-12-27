@@ -766,17 +766,24 @@ test('Explore stays within the total read allowance on sparse selections and reo
           expect(outsideFocus).toBe(focus ? undefined : 'architecture');
           expect(global).toBeTrue();
           inputs.push([focus, limit, cursor]);
-          return focus
-            ? {
-                candidates: [{ item: item('discovery', '00000000-0000-4000-8000-000000000002') }],
-                next: 'topic-next',
-                replay: 'topic-start',
-              }
-            : {
-                candidates: [{ item: item('discovery', '00000000-0000-4000-8000-000000000003') }],
-                next: 'broad-next',
-                replay: 'broad-start',
-              };
+          const row = item(
+            'discovery',
+            focus ? '00000000-0000-4000-8000-000000000002' : '00000000-0000-4000-8000-000000000003',
+          );
+          const candidates = [{ item: row }];
+          return {
+            candidates,
+            next: focus ? 'topic-next' : 'broad-next',
+            ...(!cursor && { replay: focus ? 'topic-start' : 'broad-start' }),
+            retainedDiscovery: {
+              async current(ids) {
+                expect(ids).toEqual([row.id]);
+                return candidates;
+              },
+              async finish() {},
+              async close() {},
+            },
+          };
         },
       },
     }),
@@ -787,7 +794,8 @@ test('Explore stays within the total read allowance on sparse selections and reo
   expect(head.sources.continue).toBe('not_requested');
   expect(head.feedItems).toHaveLength(2);
   await app.list(user, { ...query, cursor: head.next! }, 1, ['en']);
-  await app.list(user, { ...query, cursor: head.replay! }, 1, ['en']);
+  const replayed = await app.list(user, { ...query, cursor: head.replay! }, 1, ['en']);
+  expect(replayed.feedItems).toEqual(head.feedItems);
   expect(inputs).toEqual([
     ['architecture', 20, undefined],
     [undefined, 20, undefined],

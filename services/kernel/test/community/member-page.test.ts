@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Account, CommunityDriver, Fixture, Realm } from '../../../../specs/community-driver.ts';
+import { routeOf } from '../../src/route/route.ts';
 import {
   closeCommunityDrivers,
   createCommunityDriver,
@@ -97,6 +98,10 @@ test.serial(
     const ownerInspection = await json<{
       selected: { actions: { ban: { state: string; reason?: string } } };
     }>(await call('GET', `${memberPath(currentRealm)}?accountId=${fixture.owner.id}`));
+    expect(ownerInspection.selected).toMatchObject({
+      membership: 'none',
+      actions: { addMember: { state: 'available', body: { accountId: fixture.owner.id } } },
+    });
     expect(ownerInspection.selected.actions.ban).toMatchObject({
       state: 'prohibited',
       reason: 'protected_owner_or_moderator',
@@ -177,6 +182,32 @@ test.serial(
     expect(afterLeave.items).toEqual([]);
     expect(afterLeave.selected).toMatchObject({ membership: 'none', banState: 'clear' });
 
+    await json(
+      await call('POST', '/v1/grants', fixture.owner, {
+        resource: { route: routeOf(currentRealm.realmId), id: currentRealm.realmId },
+        subject: { kind: 'account', id: fixture.outsider.id },
+        actions: ['realm:manage'],
+        valid: '(,)',
+      }),
+      201,
+    );
+    const expectBanWithheld = async () => {
+      const path = `${memberPath(currentRealm)}?accountId=${fixture.member.id}`;
+      expect(await json(await call('GET', path, fixture.outsider))).toMatchObject({
+        selected: {
+          accountId: fixture.member.id,
+          membership: 'none',
+          banState: 'unknown',
+          actions: {
+            addMember: { state: 'uncertain', reason: 'authority_unavailable' },
+            ban: { state: 'prohibited', reason: 'not_authorized' },
+            unban: { state: 'prohibited', reason: 'not_authorized' },
+          },
+        },
+      });
+    };
+    await expectBanWithheld();
+
     await json(await call('POST', memberPath(currentRealm), fixture.owner, { accountId: fixture.member.id }), 202);
     await driver.settle();
     await worker.stop();
@@ -208,6 +239,7 @@ test.serial(
     expect(afterBan.items).toEqual([]);
     expect(afterBan.selected).toMatchObject({ membership: 'none', banState: 'banned' });
     expect(afterBan.selected.actions.addMember).toMatchObject({ state: 'prohibited', reason: 'already_banned' });
+    await expectBanWithheld();
     expect(afterBan.selected.actions.unban).toMatchObject({
       state: 'available',
       method: 'DELETE',
@@ -302,7 +334,18 @@ test.serial('readers cannot enumerate the management roster and suspension or co
   expect(denied.status).toBe(403);
 
   const protectedRealm = await realm('protected');
-  const concealed = await call('GET', memberPath(protectedRealm), fixture.outsider);
+  const roster = memberPath(protectedRealm);
+  const owner = await json(await call('GET', `${roster}?accountId=${fixture.owner.id}`));
+  expect(owner).toMatchObject({
+    selected: {
+      accountId: fixture.owner.id,
+      membership: 'none',
+      actions: { addMember: { state: 'prohibited', reason: 'not_authorized' } },
+    },
+  });
+  const self = await call('POST', roster, fixture.owner, { accountId: fixture.owner.id });
+  expect(await json(self, 403)).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
+  const concealed = await call('GET', roster, fixture.outsider);
   const missing = await call('GET', `/v1/realms/${fixture.unknown.realm}/members`, fixture.outsider);
   expect(concealed.status).toBe(404);
   const { request_id: concealedRequest, ...concealedBody } = await concealed.json();

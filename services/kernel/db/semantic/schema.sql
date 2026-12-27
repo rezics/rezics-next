@@ -3325,6 +3325,32 @@ $$;
 
 
 --
+-- Name: change_facet_selection(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.change_facet_selection() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='TRUNCATE' THEN
+    -- The empty property is reserved for a whole-store reset.
+    INSERT INTO semantic.facet_selection_revision AS r VALUES (0,'',1)
+    ON CONFLICT (partition_no,property) DO UPDATE SET revision=r.revision+1;
+    RETURN NULL;
+  END IF;
+  INSERT INTO semantic.facet_selection_revision AS r(partition_no,property,revision)
+  SELECT home,property,1 FROM (
+    SELECT (OLD.route/1024)*64 AS home, OLD.property AS property WHERE TG_OP<>'INSERT' AND OLD.active
+    UNION
+    SELECT (NEW.route/1024)*64, NEW.property WHERE TG_OP<>'DELETE' AND NEW.active
+  ) touched ORDER BY home,property
+  ON CONFLICT (partition_no,property) DO UPDATE SET revision=r.revision+1;
+  RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: change_subject_access_range_v1(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -11804,6 +11830,37 @@ CREATE TABLE semantic.facet_population_frontier (
 
 
 --
+-- Name: facet_selection_revision; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.facet_selection_revision (
+    partition_no integer NOT NULL,
+    property text NOT NULL COLLATE pg_catalog."C",
+    revision bigint NOT NULL,
+    sealed_revision bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT facet_selection_revision_check CHECK (((sealed_revision >= 0) AND (sealed_revision <= revision))),
+    CONSTRAINT facet_selection_revision_partition_no_check CHECK ((((partition_no >= 0) AND (partition_no <= 4095)) AND ((partition_no % 64) = 0))),
+    CONSTRAINT facet_selection_revision_revision_check CHECK ((revision > 0))
+);
+
+
+--
+-- Name: facet_selection_seal; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.facet_selection_seal (
+    partition_no integer NOT NULL,
+    property text NOT NULL COLLATE pg_catalog."C",
+    generation numeric(21,0) NOT NULL,
+    reset_revision bigint NOT NULL,
+    CONSTRAINT facet_selection_seal_generation_check CHECK ((generation >= (0)::numeric)),
+    CONSTRAINT facet_selection_seal_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT facet_selection_seal_property_check CHECK ((property <> ''::text)),
+    CONSTRAINT facet_selection_seal_reset_revision_check CHECK ((reset_revision >= 0))
+);
+
+
+--
 -- Name: hidden_candidate; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -16328,6 +16385,22 @@ ALTER TABLE ONLY semantic.facet_population_frontier
 
 
 --
+-- Name: facet_selection_revision facet_selection_revision_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.facet_selection_revision
+    ADD CONSTRAINT facet_selection_revision_pkey PRIMARY KEY (partition_no, property);
+
+
+--
+-- Name: facet_selection_seal facet_selection_seal_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.facet_selection_seal
+    ADD CONSTRAINT facet_selection_seal_pkey PRIMARY KEY (partition_no, property);
+
+
+--
 -- Name: fact fact_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -18550,6 +18623,13 @@ CREATE UNIQUE INDEX facet_population_successor ON semantic.facet_population_fron
 
 
 --
+-- Name: facet_selection_changed_range; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX facet_selection_changed_range ON semantic.facet_selection_revision USING btree (property) WHERE (sealed_revision <> revision);
+
+
+--
 -- Name: fact_current_relation_key_seek; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -19792,7 +19872,14 @@ CREATE INDEX search_fact_rebuild ON semantic.fact USING btree (route, subject_id
 -- Name: search_selected_concept_broader; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX search_selected_concept_broader ON semantic.search_selected USING btree (property, (((body -> 'value'::text) ->> 'content'::text)) COLLATE "C", route, subject_id, slot_id, candidate_id) WHERE (active AND relation AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text));
+CREATE INDEX search_selected_concept_broader ON semantic.search_selected USING btree ((((body -> 'value'::text) ->> 'content'::text)) COLLATE "C", route, subject_id, slot_id, candidate_id) WHERE (active AND (property = ('skos:broader'::text COLLATE "C")) AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text));
+
+
+--
+-- Name: search_selected_contributor; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX search_selected_contributor ON semantic.search_selected USING btree (property, route, subject_id) WHERE active;
 
 
 --
@@ -19814,6 +19901,13 @@ CREATE INDEX search_selected_page ON semantic.search_selected USING btree (route
 --
 
 CREATE INDEX search_selected_value ON semantic.search_selected USING btree (route, subject_id, property, (((body -> 'value'::text) ->> 'content'::text)) COLLATE "C", slot_id, candidate_id) WHERE active;
+
+
+--
+-- Name: search_selection_pending; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX search_selection_pending ON semantic.search_selection_state USING btree (route, subject_id) WHERE (NOT ready);
 
 
 --
@@ -20826,6 +20920,20 @@ CREATE TRIGGER external_claim_immutable BEFORE DELETE OR UPDATE ON semantic.exte
 --
 
 CREATE TRIGGER external_claim_immutable_truncate BEFORE TRUNCATE ON semantic.external_claim FOR EACH STATEMENT EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: search_selected facet_selection_changed; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER facet_selection_changed AFTER INSERT OR DELETE OR UPDATE ON semantic.search_selected FOR EACH ROW EXECUTE FUNCTION semantic.change_facet_selection();
+
+
+--
+-- Name: search_selected facet_selection_reset; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER facet_selection_reset AFTER TRUNCATE ON semantic.search_selected FOR EACH STATEMENT EXECUTE FUNCTION semantic.change_facet_selection();
 
 
 --
@@ -24589,6 +24697,14 @@ ALTER TABLE ONLY semantic.subject_access_page_v1
 
 ALTER TABLE ONLY semantic.subject_quiet_recheck_v1
     ADD CONSTRAINT subject_quiet_recheck_v1_birth_first_home_fkey FOREIGN KEY (birth, first_home) REFERENCES semantic.subject_access_page_v1(birth, first_home);
+
+
+--
+-- Name: subject subject_selection_head; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.subject
+    ADD CONSTRAINT subject_selection_head FOREIGN KEY (route, subject_id) REFERENCES semantic.search_selection_state(route, subject_id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --

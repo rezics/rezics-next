@@ -243,6 +243,7 @@ function StudioWorkbenchVisit({
     !refreshPublication && hostedReleaseReader ? (
       <HostedReleaseReaderLink
         binding={hostedReleaseReader}
+        openingInWorkspace={Boolean(manuscriptHref)}
         publication={state.currentBookPublication}
         receipt={Boolean(state.published && chapterLanguageOwner)}
         selected={exact}

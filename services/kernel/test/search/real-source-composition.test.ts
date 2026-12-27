@@ -32,6 +32,13 @@ async function create(driver: SearchDriver, label: string, type = 'schema:Book',
           'schema:author': [
             { property: { id: 'schema:author' }, value: { type: 'value', content: author }, rank: 'normal' },
           ],
+          'rezics:characterCount': [
+            {
+              property: { id: 'rezics:characterCount' },
+              value: { type: 'value', content: { amount: '+1400000', unit: '1' } },
+              rank: 'normal',
+            },
+          ],
         }
       : {},
   });
@@ -174,7 +181,10 @@ test('independent search factories use the real default semantic worker and rele
   expect(catalogue.body.subjects).toMatchObject([
     {
       id: originalBook.id,
-      facts: { 'schema:author': [{ kind: 'item', id: author.id, labels: { en: `${text} author` } }] },
+      facts: {
+        'schema:author': [{ kind: 'item', id: author.id, labels: { en: `${text} author` } }],
+        'rezics:characterCount': [{ kind: 'quantity', amount: '1400000', unit: '1' }],
+      },
     },
   ]);
   for (const persona of ['anonymous', 'editor'] as const) {

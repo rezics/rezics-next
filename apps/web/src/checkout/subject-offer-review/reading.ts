@@ -1,6 +1,9 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
+import { offerScope } from '../offer-identity';
 import type { SubjectOffer, SubjectOffersPage } from '../subject-offers';
-import { sameSubjectOffer } from './model';
+import { readableSubjectOffer, sameSubjectOffer } from './model';
 
 type Operand = { offer: SubjectOffer; trigger: HTMLButtonElement };
 type Mode = { kind: 'inspect'; operand: Operand } | { kind: 'compare'; trigger: HTMLButtonElement } | null;
@@ -27,7 +30,7 @@ export function useSubjectOfferReading({
 }: {
   page: SubjectOffersPage;
   version: number;
-  locale: string;
+  locale: Locale;
   current?: (() => boolean) | undefined;
   origin?: object | undefined;
 }) {
@@ -114,11 +117,21 @@ export function useSubjectOfferReading({
     heading.current?.scrollIntoView?.({ block: 'start' });
   }, [selected.mode]);
 
+  // Selection numbers follow the remaining choices. Scope still distinguishes peers on the whole page.
+  const operands = (current() ? selected.operands : []).map(({ offer }, index) => {
+    const position = index + 1;
+    const delivery = offerScope(readableSubjectOffer(offer), page.offers, locale);
+    const label = [m.subject_choice_operand({ position }, { locale }), delivery].filter(Boolean).join(' · ');
+    const remove = m.subject_choice_remove({ position }, { locale });
+    const removeLabel = [remove, delivery, offer.title].filter(Boolean).join(' · ');
+    return { offer, position, label, remove, removeLabel };
+  });
+
   return {
     id,
     heading,
     mode: current() ? selected.mode : null,
-    operands: current() ? selected.operands : [],
+    operands,
     current,
     close,
     inspect(offer: SubjectOffer, trigger: HTMLButtonElement) {
@@ -128,8 +141,8 @@ export function useSubjectOfferReading({
     inspected(offer: SubjectOffer) {
       return current() && selected.mode?.kind === 'inspect' && sameSubjectOffer(selected.mode.operand.offer, offer);
     },
-    chosen(offer: SubjectOffer) {
-      return current() && selected.operands.some((operand) => sameSubjectOffer(operand.offer, offer));
+    selectionFor(offer: SubjectOffer) {
+      return operands.find((operand) => sameSubjectOffer(operand.offer, offer));
     },
     toggle(offer: SubjectOffer, trigger: HTMLButtonElement) {
       if (!received(offer)) return;

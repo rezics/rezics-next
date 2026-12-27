@@ -73,15 +73,14 @@ const revisionSchema = v.strictObject({
   title: v.exactOptional(v.pipe(v.string(), v.maxLength(512))),
 });
 const estimatedLength = v.exactOptional(v.pipe(v.number(), v.safeInteger(), v.minValue(0)));
+export const hostedEstimatesSchema = v.strictObject({
+  chapterCount: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
+  characterCount: estimatedLength,
+  wordCount: estimatedLength,
+});
 const estimatedRevisionSchema = v.strictObject({
   ...revisionSchema.entries,
-  estimates: v.exactOptional(
-    v.strictObject({
-      chapterCount: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
-      characterCount: estimatedLength,
-      wordCount: estimatedLength,
-    }),
-  ),
+  estimates: v.exactOptional(hostedEstimatesSchema),
 });
 const pageSchema = v.strictObject({
   ...revision,

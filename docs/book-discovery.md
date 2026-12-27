@@ -64,9 +64,14 @@ of up to 20 works in native ID order. Within that page the [preview](../apps/web
 rotates by UTC day and separates repeated titles and similar synopsis openings. The sample
 makes no genre, ranking or publication-date claim. **Show other books** samples the next native
 window on request. A final window can still show its remaining titles. **See all** and the saved
-Search keep the complete Book predicate in normal title order. On small screens, six works
-from an unpinned sample fill two rows when it is the only shelf. With competing shelves each
-preview retains its own horizontal navigation.
+Search keep the complete Book predicate in normal title order.
+
+With no selected interests or pins, the catalogue sample can be ready before the topics.
+In that case it stays first for the visit. The topic controls and remaining shelves appear
+below it, with direct links to any matches already shown. Back and Restore keep that order.
+When topics are ready first or together, the planner keeps their usual order. On small
+screens a full six-work sample fills two rows when it opens alone and keeps both rows
+as topics arrive. Other previews retain horizontal navigation.
 
 On the built-in host, enter one or two phrases of up to 48 characters each. A positive direction
 such as `想看音乐和建筑` produces separate literal Book searches for `音乐` and `建筑`. Each
@@ -105,18 +110,22 @@ with its original display language. An authored list must still admit every term
 node and tab. When multiple lists qualify on one page, the earliest applicable pin decides which list
 hosts discovery. Never widen a missing selection or fetch another list to resolve it.
 
-**Edit interests** lists all pins, even if a term is hidden or a Zone has withdrawn its list. Unpinning
-keeps the saved feed. Deleting the feed or changing a saved Search predicate removes its pin. A title
-change retains the pin. The normal selection still reserves room for exploration when available.
+**Edit interests** lists all pins, even if a term is hidden or a Zone has withdrawn its list. A request
+for a third pin also offers both unpin actions beside that shelf. Unpinning keeps the saved feed.
+The reader can then pin the new selection. Deleting the feed or changing a saved Search predicate
+removes its pin. A title change retains the pin. The normal selection still reserves room for
+exploration when available.
 
 Read one bounded native window per selected list. Render up to six current works on each shelf.
 A literal search consumes each ranked window in groups of six before requesting its next page.
 A failed read names the affected choice and keeps the other shelves usable. Recovery honors the
 server’s retry deadline and waits for an explicit retry. One action can retry all reads waiting
 for a cold index. An unsupported or denied choice has no automatic fallback.
-Keep pinned controls separate. Omit covers already shown on a pinned shelf and explain a complete
-overlap. Other selections can share a shelf. Each retains its own books, explanation, exact
-**See all** destination and save action. Back from a book, full list or saved feed restores the
+Keep pinned controls separate. Show a shared cover once. Within the six-work limit, use the later
+selection’s own results to link matching titles already on a pinned shelf. Back returns to that
+selection’s link. A switch to the catalogue sample changes the preview. The full-list link opens
+the selected topic or all books. Other selections can share a shelf. Each retains its own books,
+explanation, exact **See all** destination and save action. Back from a book, full list or saved feed restores the
 shelves and opener on the same history entry after a fresh read. The router keeps the selection,
 phrases, current cursor, preview offset and opener in memory. No preview results or phrases enter
 the Books URL or history state. Opening Search explicitly uses its canonical address. A new visit

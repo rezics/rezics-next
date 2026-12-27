@@ -72,16 +72,51 @@ export function listWorkPlan(
   };
 }
 
-type ListPlan = { properties: string[]; work?: WorkPlan };
+type ListPlan = { properties: string[]; work?: WorkPlan; bookFacts?: string[] };
+
+const counts = ['rezics:characterCount', 'rezics:chapterCount', 'schema:wordCount'];
+
+/** Keep identity and date first. Only this holder's released scalar slots can supply a count. */
+function bookSearchFacts(release: Release, type: string, ranges: readonly string[]) {
+  if (type !== 'schema:Book' && type !== 'bf:Instance') return;
+  const definition = release.types[type];
+  const keys = definition?.listPresentation?.keyFacts;
+  if (!definition || !keys?.length) return;
+  const available = counts.filter((id) => {
+    const property = release.properties[id];
+    return (
+      definition.properties.includes(id) &&
+      property?.datatype === 'quantity' &&
+      !property.multivalued &&
+      !property.relation &&
+      !property.disclosure &&
+      property.minimum === 0 &&
+      property.units?.length === 1 &&
+      property.units[0] === '1'
+    );
+  });
+  const identity = keys.filter((id) => !counts.includes(id) && id !== 'schema:numberOfPages');
+  return [
+    ...identity,
+    ...available.filter((id) => ranges.includes(id)),
+    ...available.filter((id) => !ranges.includes(id)),
+    ...keys.filter((id) => id === 'schema:numberOfPages'),
+  ];
+}
+
+export function bookCountFact(property: string) {
+  return counts.includes(property);
+}
 
 /** Reuse the same released property selection for the opening and closing observations. */
 export function createListWorkPlanner(
   release: Release,
   digest: string,
   evidence: CopyWorkSearchEvidencePort,
-  recommendation?: CopyWorkListPresentationOptions['recommendation'],
+  options: CopyWorkListPresentationOptions,
 ) {
-  const resolver = recommendation === 'introductions' ? undefined : workDirections(release, digest);
+  const { recommendation, workContext, bookCounts } = options;
+  const resolver = workContext || recommendation === 'authors' ? workDirections(release, digest) : undefined;
   const plans = new Map<string, ListPlan>();
   const plan = (type: string): ListPlan => {
     const definition = release.types[type]!;
@@ -93,15 +128,19 @@ export function createListWorkPlanner(
           : [];
       return { properties };
     }
-    const work = listWorkPlan(release, type, evidence, resolver);
+    const work = resolver && listWorkPlan(release, type, evidence, resolver);
     if (recommendation === 'authors') {
       if (!work) return { properties: [] };
       const creators = work.creators.filter((id) => id === 'schema:author');
       return { properties: creators, work: { kind: work.kind, creators, relations: [], dates: [] } };
     }
-    const properties = [...(definition.listPresentation?.keyFacts ?? [])];
-    if (!work) return { properties };
-    return { properties: [...new Set([...properties, ...work.creators, ...work.relations, ...work.dates])], work };
+    const bookFacts = bookCounts && bookSearchFacts(release, type, bookCounts);
+    const properties = bookFacts ?? [...(definition.listPresentation?.keyFacts ?? [])];
+    return {
+      properties: work ? [...new Set([...properties, ...work.creators, ...work.relations, ...work.dates])] : properties,
+      ...(work && { work }),
+      ...(bookFacts && { bookFacts }),
+    };
   };
   return (type: string): ListPlan => {
     if (!plans.has(type)) plans.set(type, plan(type));

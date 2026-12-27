@@ -215,6 +215,54 @@ export const Subjects: Story = {
   },
 };
 
+export const GlassAlmanac: Story = {
+  name: 'Compare the length of works and editions',
+  render: () => {
+    const count = (amount: number) => ({ kind: 'quantity' as const, amount: String(amount), unit: '1' });
+    const work = namesake(10, 'The Glass Almanac', 'Mira Vale');
+    const other = namesake(11, 'The Glass Almanac', 'Eric Lin');
+    const pocket = namesake(12, 'The Glass Almanac · Pocket edition', 'Eric Lin');
+    return (
+      <ResultList
+        hits={[
+          {
+            ...work,
+            facts: { ...work.facts, 'rezics:characterCount': [count(1400000)], 'rezics:chapterCount': [count(120)] },
+          },
+          {
+            ...namesake(13, 'Glass Almanac of the Siege'),
+            facts: { 'rezics:characterCount': [count(1300000)], 'rezics:chapterCount': [count(110)] },
+          },
+          { ...other, facts: { ...other.facts, 'rezics:characterCount': [count(1100000)] } },
+          {
+            ...pocket,
+            type: 'bf:Instance',
+            summary: { id: pocket.id, type: 'bf:Instance' },
+            facts: {
+              ...pocket.facts,
+              'schema:exampleOfWork': [{ kind: 'item', id: other.id, labels: other.labels }],
+              'rezics:characterCount': [count(1250000)],
+              'rezics:chapterCount': [count(105)],
+            },
+          },
+          {
+            ...namesake(14, 'Glass Almanac Field Notes'),
+            facts: { 'schema:wordCount': [count(23000)], 'rezics:chapterCount': [count(0)] },
+          },
+        ]}
+        librarySignedIn={false}
+        hitTypes={{
+          'schema:Book': bundledRelease.types['schema:Book']!.labels,
+          'bf:Instance': bundledRelease.types['bf:Instance']!.labels,
+        }}
+        factDefinitions={bundledRelease.properties}
+        locale={getLocale()}
+        yearProperties={['schema:datePublished']}
+      />
+    );
+  },
+};
+
 export const Namesakes: Story = {
   name: 'Choose a book by author, publication date or reference',
   render: () => (

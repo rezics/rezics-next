@@ -227,7 +227,15 @@ All installed tabs remain reachable. Native references use the reserved `north-q
 Start with ordered `rezics:gamePart` Subjects. A route, ending, level, quest or chapter can be read,
 discussed and linked before there is playable material. Apply spoiler preferences to each relationship.
 The overview previews three rows from each available list. Open Contents to read the individual pages,
-including add-ons after the first twenty. Counts come from the same native response.
+including add-ons after the first twenty. Show the page size alongside the total only when the native
+response is caught up and the count is exact.
+
+On Contents, keep the ordinary Subject lists between game parts and editions. Name quests and levels
+from disclosed part types. Use **Story arcs** only for an inverse `wdt:P361` page of disclosed
+`wd:Q2620972` items. Keep the relation heading for mixed or gated lists. An arc visit keeps its stream
+address and identifies the exact holder and statement on return, with the independent add-on cursor.
+The shortcut at the start jumps to the single action group below the catalogue when a channel or
+Buy control is visible. Both in-page jumps keep the current list pages mounted.
 
 | List | Statement on the item | What opens |
 | --- | --- | --- |

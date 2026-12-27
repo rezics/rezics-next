@@ -19,6 +19,7 @@ import type { Reader } from '../../../subject/reader';
 import { ExactEditionLink } from '../../pages/cover-list';
 import { workQuantity } from '../../pages/work-quantity';
 import { ReadingDate } from '../../pages/reading-date';
+import { RecordedBookLength } from '../../pages/recorded-book-length';
 import { CandidateValue } from '../../pages/scalar-value';
 import { fieldLabel, pageText } from '../../pages/shared';
 import { subjectPageQuery } from '../../pages/subject-queries';
@@ -127,6 +128,7 @@ function editionColumn(
         )}
       </h4>
       {ordinal && <p className="text-xs text-muted-foreground">#{ordinal}</p>}
+      {current && <RecordedBookLength subject={body.subject} reader={reader} locale={locale} />}
     </div>
   );
   const status = loading ? (

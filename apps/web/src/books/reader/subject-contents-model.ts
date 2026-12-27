@@ -3,13 +3,20 @@ import { bodySearch, hostedBookHref } from './address';
 import { readHostedDiscovery, solePublication, type HostedDiscoveryPage } from './discovery';
 import { readHostedCheckpoint } from './checkpoint-api';
 import { hostedCheckpointHref } from '../../library/hosted-checkpoint-source';
-import { createHostedCatalogueApi, type HostedOccurrence, type HostedPage, type HostedRead } from './native-api';
+import {
+  createHostedCatalogueApi,
+  type HostedEstimates,
+  type HostedOccurrence,
+  type HostedPage,
+  type HostedRead,
+} from './native-api';
 import type { Locale } from '../../paraglide/runtime.js';
 
 export type HostedSubjectCatalogue = HostedDiscoveryPage['items'][number];
 
 export type SubjectContentsItem = HostedSubjectCatalogue | HostedOccurrence;
 type StoryRouteOffer = { hasStoryRoute?: true };
+type PublicationOffer = StoryRouteOffer & { estimates?: HostedEstimates };
 export type SubjectContentsRows<T extends SubjectContentsItem> = StoryRouteOffer & {
   rows: { item: T; cursor: string | null }[];
   nextCursor: string | null;
@@ -60,7 +67,8 @@ export async function readHostedSubjectBranch(
   parentId: string | null,
   cursor: string | null,
   signal: AbortSignal,
-): Promise<HostedRead<HostedPage & StoryRouteOffer>> {
+  currentOriginal = false,
+): Promise<HostedRead<HostedPage & PublicationOffer>> {
   const api = createHostedCatalogueApi(client, authorization, signal);
   const query = { kind: 'publication' as const, revisionId: catalogue.revisionId };
   const [result, publication] = await Promise.all([
@@ -70,8 +78,10 @@ export async function readHostedSubjectBranch(
       ...(cursor === null ? {} : { cursor }),
       limit: '20',
     }),
-    // Only the selected edition's first root page needs the story entry. Ordinary lists never read a story.
-    parentId === null && cursor === null ? api.catalogue(catalogue.catalogueId, query) : null,
+    // The chooser can request estimates on the existing story lookup. Children stay pinned to discovery.
+    parentId === null && cursor === null
+      ? api.catalogue(catalogue.catalogueId, currentOriginal ? { kind: 'publication', includeEstimates: '1' } : query)
+      : null,
   ]);
   if (result.state !== 'ready') return result;
   const { value } = result;
@@ -93,10 +103,18 @@ export async function readHostedSubjectBranch(
     publication.value.kind === value.kind &&
     publication.value.catalogueId === value.catalogueId &&
     publication.value.revisionId === value.revisionId &&
-    publication.value.sourceRevisionId === value.sourceRevisionId &&
-    publication.value.gamebookEntryId
+    publication.value.sourceRevisionId === value.sourceRevisionId
   )
-    return { state: 'ready', value: { ...value, hasStoryRoute: true } };
+    return {
+      state: 'ready',
+      value: {
+        ...value,
+        ...(publication.value.gamebookEntryId && { hasStoryRoute: true as const }),
+        ...(currentOriginal && publication.value.estimates && { estimates: publication.value.estimates }),
+      },
+    };
+  // A new release may have changed the starting route, even if the old chapter is still readable.
+  if (currentOriginal) return { state: 'changed' };
   return result;
 }
 
@@ -136,6 +154,11 @@ export function hostedSubjectChapterHref(
   });
 }
 
+export type SavedChapterLabel = { title: string; language?: string };
+export type SubjectBookAction =
+  | { chapter: string; resume: true; saved: SavedChapterLabel; estimates?: never }
+  | { chapter: string | null; resume: false; estimates?: HostedEstimates };
+
 /** A readable saved release can outlive its outline or belong to a later discovery page. */
 export async function resolveSubjectBookAction(
   client: KernelClient,
@@ -143,29 +166,37 @@ export async function resolveSubjectBookAction(
   subjectId: string,
   locale: Locale,
   signal: AbortSignal,
-) {
+  includeEstimates = false,
+): Promise<SubjectBookAction | null> {
   const checkpoint = authorization
     ? await readHostedCheckpoint(client, authorization, subjectId, signal).catch(() => null)
     : null;
   signal.throwIfAborted();
   const saved = checkpoint?.state === 'ready' && checkpoint.value.state === 'saved' ? checkpoint.value : null;
   if (saved?.resume.availability === 'available') {
-    return { chapter: hostedCheckpointHref({ ...saved.address, subjectId }, locale, hostedBookHref), resume: true };
+    const language = saved.address.bodyLanguage ?? saved.resume.canonicalLanguage;
+    return {
+      chapter: hostedCheckpointHref({ ...saved.address, subjectId }, locale, hostedBookHref),
+      resume: true,
+      saved: { title: saved.resume.title, ...(language && { language }) },
+    };
   }
   const found = await readHostedDiscovery(client, authorization, subjectId, undefined, signal);
   if (found.state !== 'ready') return null;
   const { items, nextCursor } = found.value;
-  const choose = { chapter: null, resume: false };
+  const choose = { chapter: null, resume: false } as const;
   if (!items.some((item) => item.sourceRevisionId)) return nextCursor ? choose : null;
   // Only a confirmed empty checkpoint permits starting a different chapter automatically.
   if (saved || (authorization && checkpoint?.state !== 'ready')) return choose;
   const catalogue = solePublication(found.value);
   if (!catalogue) return choose;
-  const root = await readHostedSubjectBranch(client, authorization, catalogue, null, null, signal);
+  const currentOriginal = includeEstimates && catalogue.threadId === null;
+  const root = await readHostedSubjectBranch(client, authorization, catalogue, null, null, signal, currentOriginal);
   if (root.state !== 'ready') return choose;
-  if (root.value.hasStoryRoute) return { chapter: hostedSubjectRouteHref(subjectId, catalogue, locale), resume: false };
+  const offer = root.value.estimates ? { ...choose, estimates: root.value.estimates } : choose;
+  if (root.value.hasStoryRoute) return { ...offer, chapter: hostedSubjectRouteHref(subjectId, catalogue, locale) };
   const first = root.value.items.find((row) => row.availability === 'available');
-  if (!first) return root.value.nextCursor ? choose : null;
-  if (first.kind !== 'chapter') return choose;
-  return { chapter: hostedSubjectChapterHref(subjectId, catalogue, first, null, locale), resume: false };
+  if (!first) return root.value.nextCursor ? offer : null;
+  if (first.kind !== 'chapter') return offer;
+  return { ...offer, chapter: hostedSubjectChapterHref(subjectId, catalogue, first, null, locale) };
 }

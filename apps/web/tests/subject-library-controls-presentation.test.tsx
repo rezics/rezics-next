@@ -392,9 +392,15 @@ test('Book reading follows the actual destination even when the shelf state is a
   reading = { kind: 'read', href: '/en/books/' + id(9) + '/read?view=chapter' };
   await paint();
   expect(read()?.textContent).toBe(m.book_subject_read());
-  reading = { kind: 'resume', href: '/en/books/' + id(9) + '/read?occurrence=' + id(6) };
+  reading = {
+    kind: 'resume',
+    href: '/en/books/' + id(9) + '/read?occurrence=' + id(6),
+    saved: { title: 'La traversée', language: 'fr' },
+  };
   await paint();
-  expect(read()?.textContent).toBe(m.book_reader_checkpoint_resume());
+  expect(read()?.getAttribute('aria-label')).toBe(m.book_reader_checkpoint_resume());
+  expect(read()?.textContent).toContain('La traversée');
+  expect(read()?.getAttribute('hreflang')).toBe('fr');
   expect(read()?.getAttribute('href')).toBe(reading.href);
   const shelf = trigger();
   expect(shelf.textContent).toContain('Started');
@@ -505,7 +511,7 @@ test('Complete Collection names, native order and literal zero survive focus, an
   expect(buttons[1]?.textContent).toContain(m.library_collection_item_count({ count: '0' }));
   await focusOnly(buttons);
   await act(async () => buttons[1]!.click());
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_add_private());
   const original = entries[0]!.data;
   expect(original).toEqual({
     intent: 'member',
@@ -967,7 +973,7 @@ test('Viewer replacement and admission/address ABA retire held choices, remove a
   await openCollections();
   const oldChoice = retained(window.document.querySelectorAll('[data-collection-rows] [aria-pressed]')[1]);
   await act(async () => oldChoice.click());
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_add_private());
   await submit('[data-subject-label-remove]');
   await click(m.library_subject_label_review_remove());
   await openLabels();

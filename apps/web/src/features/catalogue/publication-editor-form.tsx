@@ -4,6 +4,7 @@ import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { metaText } from '@rezics/ui/meta-line';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import type { EntityPickerSearch, EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -25,6 +26,7 @@ import { useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEve
 import { m } from '../../paraglide/messages.js';
 import { CorrectionSubject } from './correction-subject';
 import { CorrectionIdentityDetails } from './correction-identity-details';
+import { relatedReadable, relatedTarget, selectedStatements } from './release-fidelity/model';
 import { PageHeading } from '../../shell/page-heading';
 import { discoverySearchHref } from '../../search/search-params';
 import { subjectHref } from '../../subject/subject-href';
@@ -63,6 +65,23 @@ const labelClassName = 'min-w-0 max-w-full flex-wrap [overflow-wrap:anywhere]';
 const linkClassName = 'inline-flex max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere]';
 const actionLinkClassName = cn(buttonVariants(), actionClassName);
 const outlineLinkClassName = cn(buttonVariants({ variant: 'outline' }), actionClassName);
+
+/** Recheck credits on the chosen public Work. A suggestion may no longer be visible or current. */
+function parentDetail(read: Extract<PublicationRead, { ok: true }>, locale: string, title: string) {
+  const { subject, related } = read.public;
+  const property = 'schema:author';
+  const authors = selectedStatements(subject.statements[property]).flatMap((statement) => {
+    if (statement.property.id !== property || statement.property.data_type !== 'wikibase-item') return [];
+    const id = relatedTarget(statement);
+    if (!id || relatedReadable(related, id) !== 'readable') return [];
+    const label = pickText(related[id]?.labels ?? {}, locale).text.trim();
+    return label ? [label] : [];
+  });
+  if (authors.length)
+    return metaText([pickText(read.release.properties[property]?.labels ?? {}, locale).text, ...authors]);
+  const description = pickText(subject.descriptions ?? {}, locale).text.trim();
+  return description !== title ? description : '';
+}
 
 /** Ordinary initial facts for one independently identified publication, anchored to an existing work. */
 export const PublicationEditor = catalogueEditor(PublicationEditorLive);
@@ -242,6 +261,7 @@ function PublicationEditorLive({
   const name = (property: string) =>
     pickText(displayRelease?.properties[property]?.labels ?? {}, locale).text || draftNames[property] || '';
   const title = read ? pickText(read.public.subject.labels, locale).text : '';
+  const detail = initialIsbn && read ? parentDetail(read, locale, title) : '';
   const back = read ? subjectHref({ id: work, label: title }, locale).href : `/${locale}/search`;
   const searchLabel = terms.map((term) => term.label.trim()).find(Boolean) || title;
   const currentWorkLink =
@@ -614,6 +634,13 @@ function PublicationEditorLive({
             }}
             actions={<CorrectionIdentityDetails subject={read.public.subject} locale={locale} />}
           >
+            {detail && <bdi className="line-clamp-2 min-w-0">{detail}</bdi>}
+            {chooseBookHref && !detail && (
+              <a href={back} target="_blank" rel="noreferrer" className={cn(linkClassName, 'min-h-11 gap-1')}>
+                {m.library_entry_reading_open_work({}, o)}
+                <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+              </a>
+            )}
             {chooseBookHref && !reviewing && (
               <div className="flex flex-wrap items-center gap-x-3 text-sm">
                 {facts.some(
@@ -834,6 +861,7 @@ function PublicationEditorLive({
                   item={reviewed}
                   profile={profile}
                   relation={relation}
+                  workDetail={detail}
                   terms={terms}
                   facts={facts}
                   read={reviewContext}

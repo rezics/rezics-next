@@ -103,11 +103,14 @@ Use only the curator’s explicit presentation for Type preferences. A preview d
 
 Carry the Subject's displayed date or original title into the choice and review when available.
 Where titles coincide, distinguish the Collections by their descriptions or by distinct identifiers.
-Selecting a row captures its id, title, distinction and visibility for review. Show the new occurrence consequence before confirmation. Cancel returns to the initiating row.
+Selecting a row captures its id, title, distinction and visibility for review. Keep the checked destination and
+its audience beside confirmation, even after scrolling past the row. Show the new occurrence consequence
+before confirmation. Cancel returns to the initiating row.
 Send the reviewed visibility as `expectedVisibility` on the member command. Verify the reader and credential
 against the current session. Kernel binds the visibility to the idempotency key and checks it under the
 Collection lock before placement. On a visibility conflict, retire the old choices and reopen the private
-search at the selected title. Require a new selection and confirmation even for a single match. After success,
+search at the selected title. Show a refreshed audience only for the same ID on the returned page.
+Otherwise leave visibility unknown. Require a new selection and confirmation even for a single match. After success,
 show the receipt and destination link. The link requests the accepted member ID when supplied.
 Keyboard confirmation focuses the receipt so Tab reaches Open.
 Keep that focus through the list refresh. Cancel the transfer if the reader moves away while the write

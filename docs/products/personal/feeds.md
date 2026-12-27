@@ -66,8 +66,11 @@ other tab. **Cancel** discards your changes. [How reservations overlap](../../fe
 
 ## Keep a separate reading feed
 
-Try **Book updates** in **Feeds**. **Sources** shows which works supply the updates. To
-include a particular group of authors, duplicate the preset. Keep Books on **Following**.
+Try **Book updates** in **Feeds**. **Sources** shows which works supply the updates.
+Each publication can contribute one recent chapter. **Newest** sorts each batch or page
+separately, so a recent chapter can appear after an older release.
+
+To include a particular group of authors, duplicate the preset. Keep Books on **Following**.
 Add Authors under **Sources**, choose **Collection** next to Authors and select your collection.
 Check the two sources before saving. Edit your [follows](../community/follows.md) to change
 the underlying relationships.

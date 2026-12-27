@@ -14,6 +14,7 @@ import { PageStory } from '../../page';
 import {
   author,
   bookPath,
+  catalogueId,
   chapter,
   correctionAddress,
   manuscriptPreview,
@@ -86,6 +87,7 @@ const fixtures = {
   returning: prepareManuscript('placed'),
   published: prepareManuscript('published'),
   update: prepareManuscript('opening-update'),
+  withdrawn: prepareManuscript('share-withdrawn'),
   release: prepareManuscript('release'),
   correction: prepareManuscript('correction'),
   gamebook: prepareManuscript('gamebook'),
@@ -466,6 +468,36 @@ export const OpeningReferences: Story = {
       expect.stringContaining(newEntry),
     );
     await expect(workspace.getByRole('button', { name: m.arc_author_subject_review({ count: '1' }) })).toBeVisible();
+  },
+};
+
+async function shareOpening(canvasElement: HTMLElement) {
+  await click(await manuscript(canvasElement), copy().shareOpening);
+  const page = within(canvasElement.ownerDocument.body);
+  const dialog = within(await page.findByRole('dialog', { name: copy().shareOpening }));
+  const link = await dialog.findByRole('textbox', { name: m.book_share_link() });
+  await expect(dialog.getByText(opening.title)).toBeVisible();
+  await expect(link).toHaveValue(`${location.origin}/${getLocale()}/books/${catalogueId}/read?view=opening`);
+  return dialog;
+}
+
+export const ShareOpening: Story = {
+  name: 'Share the public opening with a private rename pending',
+  render: () => <ManuscriptPage scenario="update" />,
+  play: async ({ canvasElement }) => {
+    await shareOpening(canvasElement);
+  },
+};
+
+export const ShareWithdrawn: Story = {
+  name: 'Opening withdrawn before copying',
+  render: () => <ManuscriptPage scenario="withdrawn" />,
+  play: async ({ canvasElement }) => {
+    const dialog = await shareOpening(canvasElement);
+    await click(dialog, m.book_share_copy());
+    await expect(await dialog.findByText(copy().shareUnavailable)).toBeVisible();
+    await expect(dialog.queryByRole('textbox')).toBeNull();
+    await expect(dialog.queryByText(opening.title)).toBeNull();
   },
 };
 

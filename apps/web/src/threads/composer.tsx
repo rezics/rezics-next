@@ -51,7 +51,7 @@ import { checkDraftMediaStates, type DraftMediaState } from './media-state';
 import { imageSources, replyImageLimit, UploadRefusal } from './upload';
 import { ReplyImageUploadRecovery, ReplyUploadRecoveryRefusal, type ReplyUploadTarget } from './media-upload-recovery';
 import { ComposerAttachmentEpisode } from './thread-upload-episode/attachments';
-import { ComposerAttachmentRow } from './thread-upload-episode/attachment-row';
+import { ComposerAttachmentRow, ReviewAttachment } from './thread-upload-episode/attachment-row';
 import { ExistingReviewNotice } from './write-prompts';
 import { replyQuoteBlocks, type ReplyQuoteReceiver } from './reply-quote-blocks';
 import { usePublishingChoice } from './publishing-choice';
@@ -424,12 +424,20 @@ function useComposerUpload(
     copies.current.delete(source);
     return uploaded;
   };
+  const pending = attachments.pending();
   return {
     upload,
     retire: () => attachments.clear(),
-    renderUpload: (attachment: UploadAttachment, actions: import('@rezics/editor').UploadAttachmentActions) => (
+    review: pending.length ? <ReviewAttachment pending={pending} /> : null,
+    renderUpload: (
+      attachment: UploadAttachment,
+      actions: import('@rezics/editor').UploadAttachmentActions,
+      location: ReactNode,
+    ) => (
       <ComposerAttachmentRow
         attachment={attachment}
+        pending={pending}
+        location={location}
         observation={attachments.observation(attachment)}
         actions={actions}
         current={() => lifetime.current()}
@@ -1746,6 +1754,7 @@ function PostComposerContent<T, Context = undefined>({
                     </Button>
                   ) : null}
                   {send}
+                  {mediaUpload.review}
                 </>
               )
             }
@@ -1823,7 +1832,14 @@ function PostComposerContent<T, Context = undefined>({
               {inspection ? (
                 <WritingInspectionToolbar inspection={inspection} compact={opening.draftChoice ? 'narrow' : false} />
               ) : null}
-              {send}
+              {mediaUpload.review ? (
+                <div className="flex min-w-0 max-w-full items-center justify-end gap-2">
+                  {mediaUpload.review}
+                  {send}
+                </div>
+              ) : (
+                send
+              )}
             </>
           )}
         </div>
@@ -2670,6 +2686,7 @@ function InlinePostEditorContent({
                   : 'flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere]'
               }
             >
+              {mediaUpload.review}
               {inspection ? <WritingInspectionToolbar inspection={inspection} /> : null}
               <Button
                 type="submit"

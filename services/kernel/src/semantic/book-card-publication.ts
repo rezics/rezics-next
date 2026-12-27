@@ -362,6 +362,11 @@ export async function preparePublishedBookSummary(
   return { confirm, anonymousSubjectRead: decide.anonymousSubjectRead };
 }
 
+// The prepared Search owner admits only the keyword and word-count Book shape.
+function bookCardProfile(options: CopyWorkListPresentationOptions): CopyWorkListPresentationOptions {
+  return options.workContext ? { ...options, bookCounts: ['schema:wordCount'] } : options;
+}
+
 /** Build a private publication for the original Book. A reader still needs to close its native dependencies. */
 export async function prepareBookCardPublication(
   deps: CopyWorkListPresentationDependencies,
@@ -373,7 +378,7 @@ export async function prepareBookCardPublication(
   const { languages = [] } = evidence.validateHitOptions(options);
   const [display] = await nativeSubjectReadingApplication().readBookSummaryPublications(deps, original, [languages]);
   if (!display) return;
-  const list = await prepareBookListPublication(deps, [original], options, evidence);
+  const list = await prepareBookListPublication(deps, [original], bookCardProfile(options), evidence);
   if (!list) return;
   const card = {
     format: 1 as const,
@@ -399,7 +404,7 @@ export async function prepareBookCardPublicationBundle(
   const displays = await nativeSubjectReadingApplication().readBookSummaryPublications(deps, original, profiles);
   if (!displays.length) return;
   const languages = displays[0]!.languages;
-  const options = { languages, workContext: true } as const;
+  const options = bookCardProfile({ languages, workContext: true });
   const list = await captureBookListPublications(
     deps,
     [original],
@@ -482,7 +487,7 @@ export function openPublishedBookCards(
   const list = openPublishedBookListPage(
     deps,
     cards.map(({ original, list: payload }) => ({ originals: [original], payload })),
-    options,
+    bookCardProfile(options),
     evidence,
   );
   if (!list) return;

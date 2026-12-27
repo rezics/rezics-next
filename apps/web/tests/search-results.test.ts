@@ -49,6 +49,47 @@ test('same-title results keep their own Subject route and only the disclosed des
   }
 });
 
+test('length follows each exact holder and omits conflicting, missing and non-count quantities', () => {
+  const count = (amount: string, unit = '1') => ({ kind: 'quantity' as const, amount, unit });
+  const document = renderedDocument(
+    renderToStaticMarkup(
+      createElement(ResultList, {
+        hits: [
+          {
+            ...kokoro,
+            facts: {
+              'rezics:characterCount': [count('1400000')],
+              'rezics:chapterCount': [count('120'), count('121')],
+              'schema:wordCount': [count('230000')],
+            },
+          },
+          {
+            id: otherId,
+            type: 'bf:Instance',
+            labels: kokoro.labels,
+            facts: {
+              'schema:exampleOfWork': [{ kind: 'item', id: kokoro.id, labels: kokoro.labels }],
+              'rezics:characterCount': [count('1250000', 'cm')],
+              'rezics:chapterCount': [count('0')],
+            },
+          },
+        ],
+        locale: 'en',
+        hitTypes: { [book]: { en: 'Book' }, 'bf:Instance': { en: 'Edition' } },
+        yearProperties: [],
+      }),
+    ),
+  );
+  const labels = (id: string) =>
+    Array.from(
+      document.querySelectorAll(`[data-search-hit="${id}"] [data-slot="book-length"] bdi`),
+      (node) => node.textContent,
+    );
+  expect(labels(kokoro.id)).toEqual(['1,400,000 characters', '230,000 words']);
+  expect(labels(otherId)).toEqual(['0 chapters']);
+  expect(document.querySelector('[data-property="schema:wordCount"]')).toBeNull();
+});
+
 test('namesake Book links and shelf actions use displayed credits and break remaining ties by original ID', () => {
   const hits = ['Ada Marsh', 'Otis Reed', 'Ada Marsh'].map((name, index) => {
     const id = `00000000-0000-4000-8000-00000000010${index}`;

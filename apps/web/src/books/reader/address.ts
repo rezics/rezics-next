@@ -241,6 +241,11 @@ export function hostedBookHref(catalogueId: string, locale: Locale, search: Host
   return `/${locale}/books/${encodeURIComponent(catalogueId)}/read${query.size ? `?${query}` : ''}`;
 }
 
+/** The opening follows the public head and carries no editing or return coordinates. */
+export function hostedOpeningHref(catalogueId: string, locale: Locale) {
+  return hostedBookHref(catalogueId, locale, { view: 'opening' });
+}
+
 export function hostedBookAddressHref(
   address: BookAddress,
   locale: Locale,

@@ -8,7 +8,7 @@ import { recordPageReadCacheControl } from '../security/page-cache';
 import { hostedId } from './reader/native-api';
 
 export const bookSubjectPageSize = 4;
-export type BookSubject = { id: string; label: string; lang: string | null };
+export type BookSubject = { id: string; label: string; lang: string | null; countType?: 'schema:Book' | 'bf:Instance' };
 
 const input = v.strictObject({
   locale: v.picklist(locales),
@@ -38,7 +38,14 @@ export const readBookSubjects = createServerFn({ method: 'GET' })
             ? { text: summary.label.value, lang: summary.label.language }
             : pickText(subject.labels, data.locale);
           const label = selected.text.trim();
-          return label && label !== id ? { id, label, lang: selected.lang } : null;
+          if (!label || label === id) return null;
+          return {
+            id,
+            label,
+            lang: selected.lang,
+            ...(!result.data.account &&
+              (subject.type === 'schema:Book' || subject.type === 'bf:Instance') && { countType: subject.type }),
+          };
         } catch {
           return null;
         }

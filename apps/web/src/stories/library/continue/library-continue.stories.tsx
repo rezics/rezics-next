@@ -53,7 +53,8 @@ export const ResumeAfterTurn: Story = {
     steps[0]!.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('heading', { level: 1, name: nextChapter })).toBeVisible();
-    const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+    const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_go() });
+    await expect(within(resume).getByText('Chapter 2')).toBeVisible();
     await expect(resume).toHaveAttribute('aria-description', expect.stringContaining('Chapter 2'));
     resume.focus();
     await userEvent.keyboard('{Enter}');
@@ -141,7 +142,7 @@ export const MatchingChapters: Story = {
 
 export const MissingWorkTitles: Story = {
   ...Reading,
-  name: 'Save times when work titles cannot be read',
+  name: 'Distinguish repeated chapter titles when work titles cannot be read',
   render: () => (
     <PageStory
       visitor="Signed In"
@@ -151,6 +152,13 @@ export const MissingWorkTitles: Story = {
       prepareFixture={() => prepareReadingShelf(true)}
     />
   ),
+  play: async ({ canvas }) => {
+    const list = within(await canvas.findByRole('region', { name: m.library_hosted_title() }));
+    const chapters = await list.findAllByText('Chapter 2');
+    await expect(chapters).toHaveLength(3);
+    const updates = chapters.map((chapter) => within(chapter.closest('li')!).getByRole('button').textContent);
+    await expect(new Set(updates).size).toBe(chapters.length);
+  },
 };
 
 export const SavedChapterReturn: Story = {
@@ -228,10 +236,9 @@ export const ReviewReplacement: Story = {
     await review();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(save).toHaveFocus());
-    await expect(canvasElement.querySelector('[data-slot="checkpoint-resume"]')).toHaveAttribute(
-      'href',
-      expect.stringContaining(earlier.identity.revisionId),
-    );
+    const resume = canvas.getByRole('link', { name: m.book_reader_checkpoint_go() });
+    await expect(within(resume).getByText(m.book_reader_earlier_published_version())).toBeVisible();
+    await expect(resume).toHaveAttribute('href', expect.stringContaining(earlier.identity.revisionId));
     await review();
   },
 };

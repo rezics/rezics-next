@@ -26,7 +26,7 @@ export type PublicFilterPreparationSegmentFrontier = Readonly<{
   after: readonly (string | number | null)[] | undefined;
   rawExhausted: boolean;
   populationVerified?: boolean;
-  state: 'missing' | 'building' | 'complete' | 'legacy' | 'erasing';
+  state: 'missing' | 'building' | 'complete' | 'legacy' | 'erasing' | 'facet';
 }>;
 
 export type PreparedSegmentQuery = <Row extends QueryResultRow = QueryResultRow>(

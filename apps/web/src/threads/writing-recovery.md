@@ -97,8 +97,11 @@ insertion and action callbacks remain inert after A/B/A. A new composer starts i
 private container identity is restored from browser storage. Native media already in a document retains the separate
 claim-failure/check/reupload path and gains no claimability from these attachment observations.
 
-The UI editor's narrow `renderUpload` port delegates existing retry, dismissal and replacement operations;
-Threads owns localized stage/recovery copy, while the editor remains the sole insertion, description and position owner.
+Review image beside the blocked submission focuses the first pending or failed row. Each row links to the next.
+The number and filename identify the row to the writer. Focus and recovery follow the editor occurrence even
+when filenames and descriptions match. The editor supplies the insertion point control through `renderUpload`
+alongside retry, dismissal and replacement. It tracks the position through edits until the image can be inserted.
+Threads owns the localized status and recovery advice.
 
 Publish-with-attachment acceptance is the native host walk of a Global Work Board post, a second-member
 reply, exact reservation retry, type-refusal replacement, one Stay decision, and an anonymous fresh read. Component

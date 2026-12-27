@@ -1,12 +1,13 @@
 import { compareProjects, readProject, type ProjectManifest } from '@rezics/distribution/project';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { identityPeers } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { FolderOpen } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { FileDigestValue } from '../catalogue/local-file-digest';
+import { ProjectCreditReview } from './package-credits';
 
 type Catalogue = NonNullable<ProjectManifest['catalogue']>;
 type RecordNode = Catalogue['nodes'][number];
@@ -128,12 +129,14 @@ export function ProjectEvidence({
   locale,
   name,
   show,
+  current,
 }: {
   previous: ProjectManifest | undefined;
   proposed: ProjectManifest | null | undefined;
   locale: string;
   name: (id: string) => string;
   show: (id: string) => ReactNode;
+  current: () => boolean;
 }) {
   const o = { locale: locale as never };
   const diff = previous && proposed ? compareProjects(previous, proposed) : undefined;
@@ -222,44 +225,49 @@ export function ProjectEvidence({
     );
   }
 
-  function evidence(catalogue: Catalogue, node: RecordNode) {
+  function evidence(catalogue: Catalogue, node: RecordNode, editor?: ReactNode) {
     const fields = changed(node);
     const fileOwners = catalogue.links.filter((link) => link.property === 'rezics:hasFile' && link.to === node.id);
     return (
-      <li key={node.id} className="min-w-0">
-        <div className="font-medium">
-          {title(catalogue, node.id)}
-          {fields && !fields.includes('terms') && (
-            <span className="ms-2 text-xs text-muted-foreground">
-              {uncertain && (fields.includes('removed') || fields.includes('added'))
-                ? m.package_project_unknown({}, o)
-                : fields.includes('added')
-                  ? m.package_project_added({}, o)
-                  : fields.includes('removed')
-                    ? m.package_project_removed({}, o)
-                    : m.package_project_changed({}, o)}
-            </span>
+      <li key={node.id} className={editor ? 'grid min-w-0 gap-2 border-t py-3 sm:grid-cols-2 sm:gap-5' : 'min-w-0'}>
+        <div className="min-w-0">
+          <div className="font-medium">
+            {title(catalogue, node.id)}
+            {fields && !fields.includes('terms') && (
+              <span className="ms-2 text-xs text-muted-foreground">
+                {uncertain && (fields.includes('removed') || fields.includes('added'))
+                  ? m.package_project_unknown({}, o)
+                  : fields.includes('added')
+                    ? m.package_project_added({}, o)
+                    : fields.includes('removed')
+                      ? m.package_project_removed({}, o)
+                      : m.package_project_changed({}, o)}
+              </span>
+            )}
+          </div>
+          {fileOwners.map((link, i) => (
+            <p key={i} className="text-muted-foreground">
+              {title(catalogue, link.from)}
+            </p>
+          ))}
+          {(editor || fields?.includes('version')) && (
+            <p className="text-muted-foreground">{m.changes_revision({ revision: node.revision }, o)}</p>
           )}
+          {node.artifacts.map((pin) => (
+            <FileDigestValue key={pin.sha256} {...pin} locale={locale} peers={hashes} full={false} />
+          ))}
+          {(node.unpinned || (node.type === 'schema:MediaObject' && !node.artifacts.length)) && (
+            <p>{m.package_project_missing({}, o)}</p>
+          )}
+          {fields?.includes('terms') && (
+            <p className="font-medium">
+              {m.subject_source_licence({}, o)} · {m.package_project_changed({}, o)}
+            </p>
+          )}
+          {terms(node)}
+          {node.partial && <p>{m.package_project_incomplete({}, o)}</p>}
         </div>
-        {fileOwners.map((link, i) => (
-          <p key={i} className="text-muted-foreground">
-            {title(catalogue, link.from)}
-          </p>
-        ))}
-        {fields?.includes('version') && <p>{m.changes_revision({ revision: node.revision }, o)}</p>}
-        {node.artifacts.map((pin) => (
-          <FileDigestValue key={pin.sha256} {...pin} locale={locale} peers={hashes} full={false} />
-        ))}
-        {(node.unpinned || (node.type === 'schema:MediaObject' && !node.artifacts.length)) && (
-          <p>{m.package_project_missing({}, o)}</p>
-        )}
-        {fields?.includes('terms') && (
-          <p className="font-medium">
-            {m.subject_source_licence({}, o)} · {m.package_project_changed({}, o)}
-          </p>
-        )}
-        {terms(node)}
-        {node.partial && <p>{m.package_project_incomplete({}, o)}</p>}
+        {editor}
       </li>
     );
   }
@@ -350,6 +358,28 @@ export function ProjectEvidence({
         </NativeDisclosure>
       )}
       {comparing && <p>{m.package_project_credits({}, o)}</p>}
+      <div className="flex flex-wrap gap-2">
+        {sides.map(({ catalogue, project, prior, label }) => (
+          <ProjectCreditReview
+            key={project.sha256}
+            project={project}
+            locale={locale}
+            current={current}
+            label={label}
+            action={
+              prior
+                ? m.package_credit_previous({}, o)
+                : comparing
+                  ? m.package_credit_proposed({}, o)
+                  : m.package_credit_title({}, o)
+            }
+            peers={sides.map((side) => side.project.sha256)}
+            reference={(id) => title(catalogue, id)}
+            itemName={({ id, label }) => (peers.has(id) ? label + ' · ' + shortenIdentifier(id, peers.get(id)) : label)}
+            row={(node, editor) => evidence(catalogue, node, editor)}
+          />
+        ))}
+      </div>
     </div>
   );
 }

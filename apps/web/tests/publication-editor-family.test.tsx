@@ -1182,6 +1182,7 @@ test('publication creation uses Global Context eligibility independently of the 
     delete handoff.chooseWork;
     await mount(handoff);
     await settled();
+    expect(scope().getByText(/Antoine de Saint-Exupéry/)).toBeDefined();
     expect(signInReturn()).toBe(selectedHref);
     expect(handoff.commands).toEqual([]);
 
@@ -1202,6 +1203,11 @@ test('publication creation uses Global Context eligibility independently of the 
     await act(async () => user.click(reviewButton()));
     await scope().findByRole('heading', { name: m.publication_review() });
     expect(scope().getByText(editedIsbn)).toBeDefined();
+    const linkedWork = scope()
+      .getByRole('heading', { name: new RegExp(m.publication_work_link()) })
+      .closest('section');
+    expect(linkedWork?.textContent).toContain('Antoine de Saint-Exupéry');
+    expect(linkedWork?.querySelector('a')?.getAttribute('href')).toContain(selected.work);
     expect(handoff.commands).toEqual([]);
     await act(async () => user.click(scope().getByRole('button', { name: m.publication_submit() })));
     await scope().findByRole('link', { name: m.catalogue_create_open() });
@@ -1213,8 +1219,15 @@ test('publication creation uses Global Context eligibility independently of the 
 
     const unsupportedHandoff = make(allowedCreateAuthority, 'empty');
     unsupportedHandoff.initialIsbn = isbn;
+    unsupportedHandoff.fixture.work.related = {};
+    unsupportedHandoff.fixture.work.subject.descriptions = {};
+    unsupportedHandoff.fixture.work.summary = null;
     await mount(unsupportedHandoff);
     await scope().findByText(m.publication_empty());
+    expect(scope().queryByText(/Antoine de Saint-Exupéry/)).toBeNull();
+    const inspect = scope().getByRole('link', { name: m.library_entry_reading_open_work() });
+    expect(inspect.getAttribute('href')).toContain(unsupportedHandoff.fixture.work.subject.id);
+    expect(inspect.getAttribute('target')).toBe('_blank');
     expect(scope().getByRole('link', { name: m.publication_change_work() }).getAttribute('href')).toBe(zeroHref);
     expect(canvas.queryByRole('textbox', { name: m.catalogue_create_label() })).toBeNull();
     expect(unsupportedHandoff.commands).toEqual([]);

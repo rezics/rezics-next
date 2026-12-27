@@ -13,6 +13,7 @@ const en = {
   restart: 'Download from the start',
   pending: 'Preparing your file…',
   requested: 'Download requested. Check your browser’s downloads.',
+  finalRequested: (n: number) => `You requested the final part. Check your browser’s downloads for all ${n} files.`,
   blocked: 'Your browser couldn’t start the download. Allow downloads and try again.',
   failed: 'We couldn’t read these records. Try again.',
   expired: 'The next part expired or your session changed. Start again with the first file.',
@@ -36,6 +37,8 @@ const messages: Record<Locale, typeof en> = {
     restart: 'Von vorn herunterladen',
     pending: 'Deine Datei wird vorbereitet…',
     requested: 'Download angefordert. Prüfe die Downloads in deinem Browser.',
+    finalRequested: (n) =>
+      `Letzter Teil angefordert. Prüfe, ob alle ${n} Dateien in den Downloads deines Browsers aufgeführt sind.`,
     blocked: 'Dein Browser konnte den Download nicht starten. Erlaube Downloads und versuche es erneut.',
     failed: 'Diese Daten konnten nicht gelesen werden. Versuche es erneut.',
     expired:
@@ -58,6 +61,8 @@ const messages: Record<Locale, typeof en> = {
     restart: 'Descargar desde el principio',
     pending: 'Preparando el archivo…',
     requested: 'Descarga solicitada. Comprueba las descargas de tu navegador.',
+    finalRequested: (n) =>
+      `Última parte solicitada. Comprueba que los ${n} archivos aparezcan en las descargas de tu navegador.`,
     blocked: 'El navegador no pudo iniciar la descarga. Permite las descargas e inténtalo de nuevo.',
     failed: 'No se pudieron leer estos datos. Inténtalo de nuevo.',
     expired: 'La siguiente parte ha caducado o tu sesión ha cambiado. Vuelve a empezar con el primer archivo.',
@@ -80,6 +85,8 @@ const messages: Record<Locale, typeof en> = {
     restart: 'Télécharger depuis le début',
     pending: 'Préparation du fichier…',
     requested: 'Téléchargement demandé. Vérifiez les téléchargements de votre navigateur.',
+    finalRequested: (n) =>
+      `Dernière partie demandée. Vérifiez que les ${n} fichiers figurent dans les téléchargements de votre navigateur.`,
     blocked: 'Votre navigateur n’a pas pu lancer le téléchargement. Autorisez les téléchargements et réessayez.',
     failed: 'Impossible de lire ces données. Réessayez.',
     expired: 'La partie suivante a expiré ou votre session a changé. Recommencez avec le premier fichier.',
@@ -101,6 +108,8 @@ const messages: Record<Locale, typeof en> = {
     restart: '最初からダウンロード',
     pending: 'ファイルを準備しています…',
     requested: 'ダウンロードをリクエストしました。ブラウザーのダウンロード一覧をご確認ください。',
+    finalRequested: (n) =>
+      `最後のパートのダウンロードをリクエストしました。ブラウザーのダウンロード一覧に ${n} 件のファイルがすべてあるかご確認ください。`,
     blocked: 'ブラウザーでダウンロードを開始できませんでした。ダウンロードを許可して再度お試しください。',
     failed: 'データを読み取れませんでした。再度お試しください。',
     expired: '次のファイルの有効期限が切れたか、セッションが変わりました。最初のファイルからやり直してください。',
@@ -121,6 +130,8 @@ const messages: Record<Locale, typeof en> = {
     restart: '처음부터 다운로드',
     pending: '파일 준비 중…',
     requested: '다운로드를 요청했습니다. 브라우저의 다운로드 목록을 확인하세요.',
+    finalRequested: (n) =>
+      `마지막 파일의 다운로드를 요청했습니다. 브라우저의 다운로드 목록에 파일 ${n}개가 모두 있는지 확인하세요.`,
     blocked: '브라우저에서 다운로드를 시작할 수 없습니다. 다운로드를 허용한 후 다시 시도하세요.',
     failed: '데이터를 읽을 수 없습니다. 다시 시도하세요.',
     expired: '다음 파일이 만료되었거나 세션이 변경되었습니다. 첫 파일부터 다시 시작하세요.',
@@ -140,6 +151,7 @@ const messages: Record<Locale, typeof en> = {
     restart: '从头下载',
     pending: '正在准备文件…',
     requested: '已请求下载。请检查浏览器的下载列表。',
+    finalRequested: (n) => `已请求下载最后一部分。请在浏览器的下载列表中确认是否有全部 ${n} 个文件。`,
     blocked: '浏览器无法开始下载。请允许下载后重试。',
     failed: '无法读取这些数据。请重试。',
     expired: '下一部分已过期或会话已更改。请从第一个文件重新开始。',
@@ -159,6 +171,7 @@ const messages: Record<Locale, typeof en> = {
     restart: '從頭下載',
     pending: '正在準備檔案…',
     requested: '已請求下載。請檢查瀏覽器的下載清單。',
+    finalRequested: (n) => `已請求下載最後一部分。請在瀏覽器的下載清單中確認是否有全部 ${n} 份檔案。`,
     blocked: '瀏覽器無法開始下載。請允許下載後再試一次。',
     failed: '無法讀取這些資料。請再試一次。',
     expired: '下一部分已過期或工作階段已變更。請從第一份檔案重新開始。',

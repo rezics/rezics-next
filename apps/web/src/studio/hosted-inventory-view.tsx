@@ -7,7 +7,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ShellPathLink } from '../shell/path-link';
-import { hostedBookHref } from '../books/reader/address';
+import { hostedOpeningHref } from '../books/reader/address';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import type { StudioSection } from './creator-center';
@@ -186,7 +186,7 @@ function BookRow({
           {book.threadId === null && opening === 'published' ? (
             <a
               className={bookActionClass}
-              href={hostedBookHref(book.catalogueId, locale, { view: 'opening' })}
+              href={hostedOpeningHref(book.catalogueId, locale)}
               target="_blank"
               rel="noopener"
             >
