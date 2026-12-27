@@ -69,6 +69,15 @@ export function createCapture(record: (message: string) => void, options: Option
       }
       return new Map([...clips.entries()].filter(([id]) => ids.includes(id)));
     },
+    async scanClips(after, later, signal, visit) {
+      const time = (item: SavedClip) => (later ? (item.reading?.added ?? '') : item.captured);
+      for (const item of [...clips.values()].sort((a, b) => time(b).localeCompare(time(a)) || (a.id < b.id ? 1 : -1))) {
+        signal?.throwIfAborted();
+        if (later && !item.reading) continue;
+        if (after && (time(item) > after[0] || (time(item) === after[0] && item.id >= after[1]))) continue;
+        if (visit(item)) break;
+      }
+    },
     async listClips(query, after, filters) {
       const term = query.trim().toLowerCase();
       const time = (item: SavedClip) => (filters?.later ? (item.reading?.added ?? '') : item.captured);

@@ -9,6 +9,7 @@ import { Check } from '../controls';
 import type { ClipCursor, ClipFilters, Entry, SavedClip } from './saved';
 import { setLimit } from './selection';
 import { SetList, SetReview, unchanged, type Selection } from './sets';
+import { FindCopies } from './find-copies';
 import { Backups } from './backups';
 import { progress } from './position';
 import { PassageInput } from './reader';
@@ -87,6 +88,8 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   const { listClips, getClip } = useCapture();
   const [selection, change] = useState<Selection>({ ids: [] });
   const [resume, resumeAt] = useState<string>();
+  const [finding, find] = useState(false);
+  const findButton = useRef<HTMLButtonElement>(null);
   const [backup, showBackup] = useState(false);
   const backupButton = useRef<HTMLButtonElement>(null);
   const [review, reviewing] = useState(false);
@@ -279,8 +282,8 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
       />
     );
 
-  return (
-    <section className="stack clip-library">
+  const library = (
+    <section hidden={finding} className="stack clip-library">
       <div className="row justify-between">
         <h1>Clip library</h1>
         <div className="row clip-files">
@@ -360,6 +363,19 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
               onClick={() => filter({ ...filters, later: false, highlights: true })}
             >
               Highlights
+            </Button>
+            <Button
+              ref={findButton}
+              size="sm"
+              variant="outline"
+              className="ui-control-sm"
+              onClick={() => {
+                select(undefined);
+                find(true);
+                window.scrollTo(0, 0);
+              }}
+            >
+              Find text
             </Button>
           </div>
           <ListToolbar
@@ -644,5 +660,19 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
         </div>
       </div>
     </section>
+  );
+  return (
+    <>
+      {finding && (
+        <FindCopies
+          initial={query}
+          back={() => {
+            find(false);
+            requestAnimationFrame(() => findButton.current?.focus());
+          }}
+        />
+      )}
+      {library}
+    </>
   );
 }

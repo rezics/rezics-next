@@ -6,6 +6,8 @@ import { useRecord } from '../record';
 import { createTab } from './tab';
 import {
   interruptedReading,
+  searchCopies,
+  searchSets,
   wiki,
   annotated,
   highlighted,
@@ -27,6 +29,7 @@ const views = [
   'later',
   'resume',
   'highlights',
+  'find',
   'tab',
   'interrupted',
 ] as const;
@@ -37,6 +40,7 @@ const sampleClips = new Map<string, typeof readLater>([
   ['later', readLater],
   ['resume', interruptedReading],
   ['highlights', highlighted],
+  ['find', searchCopies],
 ]);
 
 function Clipper({ view }: { view: (typeof views)[number] }) {
@@ -45,7 +49,7 @@ function Clipper({ view }: { view: (typeof views)[number] }) {
     createCapture(record, {
       clips: sampleClips.get(view),
       tab: view === 'resume' ? createTab({ ...wiki, passage: 'Water levels vary from port to port.' }) : undefined,
-      sets: view === 'empty' ? [] : view === 'interrupted' ? interrupted : sets,
+      sets: view === 'find' ? searchSets : view === 'empty' ? [] : view === 'interrupted' ? interrupted : sets,
       failReadOnce: view === 'interrupted',
     }),
   );
@@ -90,6 +94,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const SavedResearch: Story = { name: 'Saved research' };
+export const FindText: Story = {
+  args: { view: 'find' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Choose Find text and look for “bell reached”. Compare both Channel logs. Narrow to Jetty survey and jump to the last occurrence. Try “keeper” in My notes.',
+      },
+    },
+  },
+};
 export const ReadLater: Story = {
   args: { view: 'later' },
   parameters: {
