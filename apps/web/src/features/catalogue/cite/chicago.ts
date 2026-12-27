@@ -10,9 +10,9 @@ function names({ authors, source }: Book): Author[] {
   return authors ?? (source.csl?.type === 'book' ? source.csl.author : undefined) ?? [];
 }
 
-function byline(book: Book) {
+function byline(book: Book, short = false) {
   return names(book)
-    .map((a) => ('literal' in a ? a.literal : a.given + ' ' + a.family))
+    .map((a) => ('literal' in a ? line(a.literal) : short ? a.family : a.given + ' ' + a.family))
     .join(' and ');
 }
 
@@ -54,7 +54,8 @@ export function chicagoNote(checked: CheckedBibliography, position: number, opti
   const { source, location } = marker;
   const book = checked.sources.find((entry) => entry.source.id === source.id)!;
   const { csl } = source;
-  if (source.subjectType !== 'bf:Instance' || csl?.type !== 'book') return { issue: 'edition' } as const;
+  if (!csl) return { issue: 'size' } as const;
+  if (source.subjectType !== 'bf:Instance' || csl.type !== 'book') return { issue: 'edition' } as const;
   if (!names(book).length) return { issue: 'author' } as const;
   const year = csl.issued?.['date-parts'][0]?.[0];
   if (!year || year < 1000 || year > 9999 || !csl.publisher) return { issue: 'publication' } as const;
@@ -69,10 +70,13 @@ export function chicagoNote(checked: CheckedBibliography, position: number, opti
   const page = pages(location);
   if (page === undefined) return { issue: 'pages' } as const;
 
-  const first = book.positions[0]!;
+  // A different kind of locator cannot have supplied an earlier book note here.
+  const first = book.positions.find((n) => pages(checked.inline.markers[n - 1]!.location) !== undefined)!;
   const repeated = first < position + 1;
   const author = byline(book);
   const main = mainTitle(source.title);
+  const surname = byline(book, true);
+  const structured = names(book).every((a) => 'family' in a);
   // A short form that drops the printing or translation would point at two books.
   const ambiguous =
     repeated &&
@@ -81,21 +85,18 @@ export function chicagoNote(checked: CheckedBibliography, position: number, opti
         other.source.id !== source.id &&
         other.source.csl?.type === 'book' &&
         same(mainTitle(other.source.title), main) &&
-        same(byline(other), author),
+        names(other).length > 0 &&
+        (same(byline(other, true), surname) || !structured || names(other).some((a) => 'literal' in a)),
     );
   const short = repeated && !ambiguous && !options.full;
-  const structured = names(book).every((a) => 'family' in a);
-  const surname = names(book)
-    .map((a) => ('family' in a ? a.family : ''))
-    .join(' and ');
   const who = short ? (structured ? surname : line(options.shortAuthor ?? '')) : author;
   const title = line(options.title ?? (short ? main : source.title));
   const credit = csl.translator?.[0]
-    ? ', trans. ' + csl.translator[0].literal
+    ? ', trans. ' + line(csl.translator[0].literal)
     : csl.editor?.[0]
-      ? ', ed. ' + csl.editor[0].literal
+      ? ', ed. ' + line(csl.editor[0].literal)
       : '';
-  const imprint = short ? '' : `${credit} (${csl.publisher}, ${year})`;
+  const imprint = short ? '' : `${credit} (${line(csl.publisher)}, ${year})`;
   const parts = { before: who + ', ', title, after: imprint + (page ? ', ' + page : '') + '.' };
   const text = parts.before + title + parts.after;
   const issue = !who || !title ? 'incomplete' : !fits(text) || !text.isWellFormed() ? 'size' : undefined;
@@ -107,6 +108,6 @@ export function chicagoNote(checked: CheckedBibliography, position: number, opti
     author,
     needsShortAuthor: short && !structured,
     title,
-    ...(issue ? { issue } : { issue: undefined, text, parts }),
+    ...(issue ? ({ issue } as const) : { issue: undefined, text, parts }),
   } as const;
 }
