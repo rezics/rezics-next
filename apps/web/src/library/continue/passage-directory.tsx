@@ -150,6 +150,11 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     }
   }, [result]);
 
+  // Removing the excerpts can move the focused heading behind the sticky phone header.
+  useLayoutEffect(() => {
+    if (!pair && heading.current === document.activeElement) heading.current?.scrollIntoView({ block: 'center' });
+  }, [pair]);
+
   function change(pair: Comparison | undefined) {
     if (opening) return;
     if (result) pending.current?.abort();
