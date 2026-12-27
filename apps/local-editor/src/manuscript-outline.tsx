@@ -1,7 +1,8 @@
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { X } from 'lucide-react';
+import type { MoveRequest } from './scene-move.ts';
+import { ArrowUpDown, X } from 'lucide-react';
 import { PassageNavigation } from './passage-navigation.tsx';
 import { useManuscriptList } from './manuscript-list.ts';
 import type { Text } from '@codemirror/state';
@@ -36,11 +37,15 @@ export function ManuscriptOutline({
   open,
   onClose,
   onJump,
+  onMove,
+  busy,
 }: {
   ref: Ref<OutlineControls>;
   view: EditorView;
   open: boolean;
   onClose: () => void;
+  busy: boolean;
+  onMove: (request: MoveRequest) => void;
   onJump: (heading: Heading, levels: string) => void;
 }) {
   const doc = view.state.doc;
@@ -155,7 +160,8 @@ export function ManuscriptOutline({
         </Button>
         <div className="col-span-full flex items-center gap-2 @md:col-span-1 @md:col-start-2 @md:row-start-1">
           <span className="sr-only" id={help}>
-            Use the arrow keys to browse headings, Enter to jump and Escape to close.
+            Use the arrow keys to browse headings, Enter to jump, Alt+Up or Alt+Down to preview moving a section and
+            Escape to close.
           </span>
           <Input
             className="flex-1"
@@ -191,15 +197,23 @@ export function ManuscriptOutline({
             aria-busy={updating}
           >
             {matches.slice(start, end).map((item, position) => (
-              <li key={item.line}>
+              <li key={item.line} className="flex items-center">
                 <Button
                   variant="ghost"
-                  className="ui-control grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-2 rounded-lg px-2 py-2 text-start font-normal ring-inset aria-[current=location]:bg-sidebar-accent aria-[current=location]:font-semibold data-[level=1]:font-semibold"
+                  className="ui-control grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-2 rounded-lg px-2 py-2 text-start font-normal ring-inset aria-[current=location]:bg-sidebar-accent aria-[current=location]:font-semibold data-[level=1]:font-semibold"
                   disabled={updating}
                   aria-current={!updating && item === current ? 'location' : undefined}
                   data-level={item.level}
                   tabIndex={start + position === active ? 0 : -1}
                   style={{ paddingInlineStart: 8 + (item.level - 1) * 8 }}
+                  aria-keyshortcuts={item.nested ? undefined : 'Alt+ArrowUp Alt+ArrowDown'}
+                  onKeyDown={(event) => {
+                    if (item.nested || !event.altKey || event.nativeEvent.isComposing) return;
+                    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                    event.preventDefault();
+                    if (!busy && !event.repeat && !updating && view.state.doc === doc && !view.composing)
+                      onMove({ line: item.line, direction: event.key === 'ArrowUp' ? 'up' : 'down' });
+                  }}
                   onClick={() => jump(item)}
                 >
                   <span className="text-xs text-muted-foreground">H{item.level}</span>
@@ -208,6 +222,25 @@ export function ManuscriptOutline({
                   </bdi>
                   <span className="text-xs text-muted-foreground tabular-nums">Line {item.line}</span>
                 </Button>
+                {!item.nested && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="ui-touch-target text-muted-foreground ring-inset"
+                    aria-label={'Move section at line ' + item.line}
+                    title="Move section… (Alt+↑ / Alt+↓)"
+                    aria-haspopup="dialog"
+                    tabIndex={start + position === active ? 0 : -1}
+                    disabled={busy || updating}
+                    onClick={() => {
+                      if (view.state.doc !== doc || view.composing) return;
+                      setChosen(start + position);
+                      onMove({ line: item.line });
+                    }}
+                  >
+                    <ArrowUpDown aria-hidden />
+                  </Button>
+                )}
               </li>
             ))}
           </ol>
