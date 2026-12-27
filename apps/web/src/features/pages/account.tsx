@@ -21,7 +21,8 @@ import type { OverviewValue } from './overview';
 import { useOverview } from './overview-section';
 import { PublicAccountState } from '../../accounts/public-profile/view';
 import { AccountList, useContributionIdentity } from './account-page-application';
-import { linkClass, linkColor, webUrl } from './shared';
+import { PublicShowcase } from './account-showcase';
+import { linkClass, webUrl } from './shared';
 import { ContributionReturnRecovery, ContributionRow } from '../../accounts/public-profile/contributions/row';
 import { subjectHref } from '../../subject/load-subject';
 import { accountHref } from '../../subject/subject-href';
@@ -156,7 +157,6 @@ export function accountSchemaType(profile: { kind: string; automated?: boolean }
 export function AccountIdentity(props: Record<string, unknown>) {
   const state = useOverview(props.id);
   const compact = useContributionIdentity();
-  const linksHeadingId = useId();
   const handleId = useId();
   if (!state?.section?.ok || state.section.read.kind !== 'account') return null;
   const { value } = state;
@@ -322,24 +322,7 @@ export function AccountIdentity(props: Record<string, unknown>) {
             </p>
           )}
           {!compact && links.length > 0 && (
-            <section data-slot="agent-links" aria-labelledby={linksHeadingId} className="min-w-0">
-              <h2 id={linksHeadingId} className="sr-only">
-                {m.agent_links({}, options)}
-              </h2>
-              <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm">
-                {links.map((link, index) => (
-                  <li key={`${index}:${link.url}`} className="min-w-0 max-w-full">
-                    <a
-                      className={`${linkClass} ${linkColor} inline-flex min-h-8 max-w-full items-center pointer-coarse:min-h-11 font-medium wrap-anywhere`}
-                      href={link.url}
-                      rel="nofollow noopener noreferrer ugc"
-                    >
-                      {link.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <PublicShowcase key={profile.id} accountId={profile.id} links={links} locale={value.locale} />
           )}
         </div>
       </div>
