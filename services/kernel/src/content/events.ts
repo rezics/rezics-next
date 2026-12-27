@@ -142,6 +142,7 @@ export function CONTENT_EVENTS() {
           },
           { additionalProperties: false },
         ),
+        'com.rezics.content.discussion.links.purged.v1': Type.Object({ realmId: UUID }, { additionalProperties: false }),
         'com.rezics.content.discussion.link.changed.v1': Type.Object(
           {
             realmId: UUID,

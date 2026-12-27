@@ -1,8 +1,12 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import { noEffect, runCommand } from '../../src/command/command.ts';
+import { eraseAccountAuthoredItem, eraseAccountAuthoredPage } from '../../src/content/account-erasure-authored.ts';
+import { clearErasedPostRevisions } from '../../src/content/erased-post-cleanup.ts';
+import { closeErasureFence } from '../../src/content/erasure-fence.ts';
 import type { LinkInput } from '../../src/content/discussion-link-schemas.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
@@ -24,16 +28,27 @@ async function reports(w: World) {
   const realmId = w.realm.realmId as string;
   const base = '/v1/realms/' + realmId;
   const subjectId = await w.subject('rezics:AIModelRelease');
-  const publish = async (title: string, status?: string, placeId = realmId): Promise<Report> => {
-    const { thread } = await w.checked('POST', '/v1/threads', {
-      placeId,
-      subjectId,
-      title,
-      licence: 'MIT',
-      visibility: 'published',
-      body: fromPlainText(title),
-      ...(status ? { classification: { policyRevision: 1, choices: [status] } } : {}),
-    });
+  const publish = async (
+    title: string,
+    status?: string,
+    placeId = realmId,
+    bearer = w.owner.bearer,
+  ): Promise<Report> => {
+    const { thread } = await w.checked(
+      'POST',
+      '/v1/threads',
+      {
+        placeId,
+        subjectId,
+        title,
+        licence: 'MIT',
+        visibility: 'published',
+        body: fromPlainText(title),
+        ...(status ? { classification: { policyRevision: 1, choices: [status] } } : {}),
+      },
+      201,
+      { bearer },
+    );
     return thread;
   };
   const path = (source: Report) => base + '/discussionLinks/' + source.id;
@@ -257,6 +272,130 @@ test('related links are symmetric and a hidden first window advances without dis
       200,
     );
     expect((await w.checked('GET', page(original), undefined, 200)).links).toEqual([]);
+  } finally {
+    await w.close();
+  }
+}, 120_000);
+
+test('a restorable original keeps its links until purge frees the surviving report', async () => {
+  const w = await realmBoardWorld();
+  try {
+    const { realmId, publish, path, page } = await reports(w);
+    const copy = await publish('Offline startup stalls');
+    const original = await publish('Startup hangs on an empty cache');
+    const replacement = await publish('Cache initialization blocks offline startup');
+    const other = await publish('Model weights fail to download');
+    const mark = link(copy, original, 'duplicateOf');
+    const receipt = { key: key() };
+    await w.checked('PUT', path(copy), mark, 200, receipt);
+    await w.checked('PUT', path(original), link(original, other, 'related'), 200);
+    await w.checked('PUT', path(replacement), link(replacement, other, 'related'), 200);
+    const read = (report: Report) => w.checked('GET', page(report), undefined, 200);
+    const before = await read(copy);
+    const expired = () => new Date(Date.now() + 31 * 86_400_000);
+    const { post: reply } = await w.checked('POST', '/v1/threads/' + original.id + '/posts', {
+      body: fromPlainText('Reproduced on an empty cache.'),
+      licence: 'MIT',
+    });
+    await w.checked('DELETE', '/v1/posts/' + reply.id, undefined, 204);
+    await clearErasedPostRevisions(w.db.pool, { postId: reply.id }, Date.now() + 20_000, expired);
+    expect(await read(copy)).toEqual(before);
+
+    const postId = original.firstPost.id;
+    const post = '/v1/posts/' + postId;
+    const redirect = link(copy, replacement, 'duplicateOf');
+    await w.checked('DELETE', post, undefined, 204);
+    await clearErasedPostRevisions(w.db.pool, { postId }, Date.now() + 20_000);
+    expect((await read(copy)).links).toEqual([]);
+    await w.checked('PUT', path(copy), redirect, 409);
+    await w.checked('POST', post + ':restore', undefined, 204);
+    expect(await read(copy)).toEqual(before);
+
+    await w.checked('DELETE', post, undefined, 204);
+    await clearErasedPostRevisions(w.db.pool, { postId }, Date.now() + 20_000, expired);
+    await w.checked('PUT', path(copy), mark, 404, receipt);
+    await w.checked('PUT', path(copy), redirect, 200);
+    await clearErasedPostRevisions(w.db.pool, { postId }, Date.now() + 20_000, expired);
+    expect((await read(copy)).links).toMatchObject([{ id: replacement.id, relation: 'duplicateOf' }]);
+    expect((await read(other)).links).toMatchObject([{ id: replacement.id, relation: 'related' }]);
+    const remaining = await w.db.admin.query(
+      'SELECT 1 FROM content.discussion_link WHERE route=$1 AND realm_id=$2 AND (source_id=$3 OR target_id=$3)',
+      [routeOf(realmId), realmId, original.id],
+    );
+    expect(remaining.rows).toEqual([]);
+  } finally {
+    await w.close();
+  }
+}, 120_000);
+
+test('account erasure resumes a high-degree duplicate and retires a late original without touching the survivors', async () => {
+  const w = await realmBoardWorld();
+  try {
+    const { realmId, publish, path, page } = await reports(w);
+    const writer = await w.person();
+    const { accountId, bearer } = writer;
+    const original = await publish('Offline startup hangs');
+    const copy = await publish('No startup progress', undefined, realmId, bearer);
+    const late = await publish('Initialization stalls on a fresh install', undefined, realmId, bearer);
+    const survivor = await publish('New installs hang');
+    const destination = await publish('Missing cached model prevents startup');
+    await w.checked('PUT', path(copy), link(copy, original, 'duplicateOf'), 200);
+    await w.checked('PUT', path(survivor), link(survivor, late, 'duplicateOf'), 200);
+    await w.checked('DELETE', '/v1/posts/' + late.firstPost.id, undefined, 204, { bearer });
+    const redirect = link(original, destination, 'duplicateOf');
+    await w.checked('PUT', path(original), redirect, 409);
+
+    // Only the first pair needs visible endpoints. Extra keys exercise the durable page boundary.
+    const route = routeOf(realmId)!;
+    const ids = () => Array.from({ length: 100 }, () => newId(route));
+    const { admin, pool } = w.db;
+    await admin.query(
+      `INSERT INTO content.discussion_link(route,realm_id,source_id,target_id,duplicate,link_id)
+       SELECT $1,$2,LEAST($3::uuid,other),GREATEST($3::uuid,other),false,edge
+       FROM unnest($4::uuid[],$5::uuid[]) AS f(other,edge)`,
+      [route, realmId, copy.id, ids(), ids()],
+    );
+    const incident = async () =>
+      (
+        await admin.query(
+          'SELECT 1 FROM content.discussion_link WHERE route=$1 AND realm_id=$2 AND (source_id=$3 OR target_id=$3)',
+          [route, realmId, copy.id],
+        )
+      ).rowCount;
+    const home = routeOf(accountId)!;
+    await admin.query(
+      `INSERT INTO content.author_item(route,author_account_id,item_kind,item_id,thread_id,thread_kind,created_at,source_epoch,source_position)
+       VALUES ($1,$2,'thread',$3,$3,'discussion',clock_timestamp(),1,1)`,
+      [home, accountId, copy.id],
+    );
+    await admin.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES ($1,$2,1,clock_timestamp())', [
+      home,
+      accountId,
+    ]);
+    await runCommand(pool, { maintenance: true, partition: partitionOf(home) }, async (tx) => {
+      await closeErasureFence(tx, accountId);
+      return noEffect(null);
+    });
+    const first = await eraseAccountAuthoredPage({ pool }, accountId, null);
+    expect(first.next).toEqual({ itemKind: 'thread', itemId: copy.id, linkPage: 1 });
+    expect(await incident()).toBe(1);
+    expect(await eraseAccountAuthoredPage({ pool }, accountId, null)).toEqual(first);
+    expect(await incident()).toBe(1);
+    expect((await eraseAccountAuthoredPage({ pool }, accountId, first.next)).next).toBeNull();
+    expect(await incident()).toBe(0);
+    const retained = await admin.query(
+      'SELECT availability,author_erased FROM content.post WHERE route=$1 AND post_id=$2',
+      [routeOf(copy.firstPost.id), copy.firstPost.id],
+    );
+    expect(retained.rows).toEqual([{ availability: 'available', author_erased: true }]);
+    expect((await w.checked('GET', page(original), undefined, 200)).links).toEqual([]);
+    await w.checked('PUT', path(original), redirect, 200);
+
+    const retireLate = () => eraseAccountAuthoredItem({ pool }, accountId, 'post', late.firstPost.id);
+    await retireLate();
+    await w.checked('PUT', path(survivor), link(survivor, destination, 'duplicateOf'), 200);
+    await retireLate();
+    expect((await w.checked('GET', page(survivor), undefined, 200)).links).toMatchObject([{ id: destination.id }]);
   } finally {
     await w.close();
   }

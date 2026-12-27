@@ -38,6 +38,28 @@ same command key after an uncertain result. A replay acknowledges the earlier ch
 for current state. A recreated edge gets a new identity, so an old removal cannot delete it.
 A changed opening or conflicting pair requires a fresh decision.
 
+## Permanent erasure
+
+An unavailable neighbor immediately disappears from reads. While the opening can return,
+the pair stays reserved. Restoring a soft deletion brings back the same link. Access denial,
+an appealable takedown or a revision restriction cannot retire it.
+
+[Post cleanup](erased-post-cleanup.ts) handles single and bulk permanent erasure and soft
+deletions once the purge has started. [Account erasure](account-erasure-authored.ts) also
+handles a retained published opening with its irreversible author marker. Both the normal
+and late paths finish link cleanup before acknowledging the authored item. An erased reply
+does nothing to its Thread's links.
+
+The worker [proves](discussion-link-terminal.sql) the exact opening and its irreversible
+Post state again from the Realm command. It retires all incident pairs in either direction.
+Once the page holding the old pair commits, that pair no longer prevents another decision.
+A surviving duplicate can choose a new original. An original with no remaining duplicates
+can itself become one. Until then a competing decision can still conflict. The manager
+cannot withdraw a hidden pair or learn the erased endpoint from a response.
+
+[Each nonempty cleanup page](discussion-link-purge.ts) records one mechanical event with
+only the Realm identity. Original decision events and surviving discussions stay intact.
+
 ## Cost
 
 Each pair uses one Realm-home row and one unordered uniqueness key. Related pairs store the
@@ -45,7 +67,20 @@ smaller UUID first. A partial unique index allows one outgoing duplicate. Two in
 the serializable [insert](discussion-link-create.sql) prevent a duplicate becoming an original
 and an original becoming a duplicate, including concurrent opposite changes. This rules out
 chains and cycles without walking the graph or rewriting every report when a link changes.
-There is one event per change. The event keeps both identities and direction without copying text.
+One [ordered read](discussion-link-lock.sql) holds both admitted opening Posts for share
+until insertion commits. Erasure updates the same Post. It either waits for the insert or
+forces fresh disclosure on serialization retry. Each manager change records one event
+with both identities and direction without copying text.
+
+One [cleanup page](discussion-link-purge.sql) does an opening point lookup and recheck,
+then seeks at most 100 pairs on each of the source and target indexes for that Realm.
+It merges at most 200 keys and deletes at most 100 exact pairs with their link IDs.
+Each nonempty commit removes a prefix. An interrupted worker can start at the first
+remaining pair. For n incident edges a single drain needs at most floor(n/100) + 1 pages.
+Post purge checkpoints each page. The account participant spends at most one such page
+per authored key in its 50-key window, saving the same item and next page on a full result.
+Its receipt preserves that continuation on replay without repeating the revision range.
+Late delivery holds its obligation until the last bounded command completes.
 
 A [window](discussion-link-page.sql) checks the canonical destination first, then other Threads
 by ascending UUID. Seek at most five keys each on the source and target indexes before merging,
@@ -58,5 +93,6 @@ reads. This is a live traversal. Restart to pick up insertions behind the cursor
 chosen original. No read enumerates another Realm, loads document bodies or counts all links.
 
 [Mounted cases](../../test/content/discussion-links-http.test.ts) cover both directions,
-hidden openings, sparse continuation, independent decisions and an exact earlier reply citation.
+hidden openings, sparse continuation, independent decisions, an exact earlier reply citation,
+restoration, expiry, account continuation and late delivery.
 Production latency and contention remain unmeasured.
