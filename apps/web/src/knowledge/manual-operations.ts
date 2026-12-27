@@ -20,7 +20,7 @@ import { manualSource } from './manual-file';
 
 export type ManualOperations = {
   current: () => boolean;
-  role: () => Promise<boolean>;
+  role: () => Promise<boolean | 'denied'>;
   grants: (cursor: string | null) => Promise<KnowledgeCollaboratorsRead>;
   download: () => Promise<KnowledgeExportResult>;
   restore: KnowledgeRestoreOperations;
@@ -83,7 +83,8 @@ export function useManualOperations(
     destination,
     async role() {
       const result = await readKnowledgeCollaborationVisit({ data: { notebookId, expected }, headers });
-      return result.state === 'ready' && result.role === role;
+      if (result.state === 'unavailable') return false;
+      return result.state === 'ready' && result.role === role ? true : 'denied';
     },
     grants: (cursor) => readKnowledgeCollaboratorsVisit({ data: { notebookId, expected, cursor }, headers }),
     download: () => exportKnowledgeOwnTransferRequest({ data: { source: manualSource(head), expected }, headers }),

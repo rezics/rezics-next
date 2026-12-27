@@ -157,10 +157,14 @@ export function SendManual({ head, operations, run, checkSource, error, busy }: 
           </div>
           {!ack && (
             <>
-              <p>{m.knowledge_successor_consent()}</p>
-              <p>{m.knowledge_successor_omitted()}</p>
+              {!sent && (
+                <>
+                  <p>{m.knowledge_successor_consent()}</p>
+                  <p>{m.knowledge_successor_omitted()}</p>
+                </>
+              )}
               <Button type="button" className={knowledgeControl} disabled={busy} onClick={() => prepare(chosen)}>
-                {m.knowledge_successor_download()}
+                {sent ? m.knowledge_transfer_recheck() : m.knowledge_successor_download()}
               </Button>
               {sent && <p role="status">{m.knowledge_successor_wait()}</p>}
               <label className="block space-y-2 border-t border-border pt-3 font-medium">

@@ -51,7 +51,7 @@ export function ReceiveManual(props: ManualVisit) {
   }
   function create(retry: boolean) {
     run(async () => {
-      if (!retry && (!ready || !(await checkSource()))) return;
+      if ((!retry && !ready) || !(await checkSource())) return;
       pending(true);
       if (retry) await visit.retry();
       else await visit.confirm();
@@ -163,6 +163,7 @@ function NewManual({
       if (!current()) return;
       if (
         outline.state !== 'ready' ||
+        outline.page.notebookId !== notebookId ||
         outline.page.structureRevisionId !== structure ||
         outline.page.next ||
         outline.page.placements.length !== 1 ||
@@ -177,6 +178,8 @@ function NewManual({
       if (
         result.state !== 'ready' ||
         result.viewer !== expected.viewer ||
+        result.head.notebookId !== notebookId ||
+        result.head.documentId !== placement.documentId ||
         result.head.placement?.placementId !== placement.placementId ||
         result.head.placement.structureRevisionId !== structure ||
         result.head.placement.notebookTitle !== title ||
@@ -273,6 +276,14 @@ function NewManual({
       {!initial ? (
         <>
           <ResourceIdentifier value={notebookId} full />
+          <Link
+            to="/knowledge/notebooks/$notebookId"
+            params={{ notebookId }}
+            className={knowledgeActionLink}
+            preload={false}
+          >
+            {m.knowledge_restore_open_notebook()}
+          </Link>
           <div>
             <Button type="button" className={knowledgeControl} disabled={busy} onClick={open}>
               {m.knowledge_private_reread()}
@@ -288,7 +299,6 @@ function NewManual({
               <Button type="button" className={knowledgeControl} disabled={busy} onClick={acknowledge}>
                 {m.knowledge_successor_ack()}
               </Button>
-              {returned && <p role="status">{m.knowledge_successor_exit()}</p>}
             </>
           ) : receipt ? (
             <Button
@@ -316,7 +326,7 @@ function NewManual({
               </Button>
             </>
           )}
-          {!busy && (!retry || receipt) && (
+          {!busy && (!text.trim() || receipt) && (
             <div>
               <Link
                 to="/knowledge/notebooks/$notebookId/documents/$documentId"
@@ -326,6 +336,7 @@ function NewManual({
               >
                 {m.knowledge_restore_open_document()}
               </Link>
+              {returned && <p role="status">{m.knowledge_successor_exit()}</p>}
             </div>
           )}
         </>

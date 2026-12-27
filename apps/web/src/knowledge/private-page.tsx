@@ -2828,6 +2828,7 @@ function PrivateKnowledgeEditor({
       role={access.collaborationRole ?? 'owner'}
       csrfToken={access.csrfToken}
       read={operations.read}
+      readOutline={operations.readOutline}
       destination={nativeOperations}
       fixture={operations.manual}
       disabled={!canRestoreVersion || transferBlocked || !!transferSelection}

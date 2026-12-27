@@ -7255,6 +7255,7 @@
   "knowledge_successor_accept": "I have permission to keep this revision in a new notebook in my account. Only I have access initially. I’ll review references and replace missing images.",
   "knowledge_successor_ack": "Download acknowledgement",
   "knowledge_successor_check": "Check the returned acknowledgement",
+  "knowledge_successor_children": "Child documents staying behind",
   "knowledge_successor_choose": "Choose a direct Editor. Confirm they can open this exact revision in their own session. Check Realm access separately.",
   "knowledge_successor_consent": "I have permission from the team to give this editor a permanent copy. The file is readable by anyone who gets it, even after access ends.",
   "knowledge_successor_create": "Create my private notebook",
