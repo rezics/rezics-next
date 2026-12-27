@@ -82,9 +82,11 @@ questions. **Back to schedule** ends practice and hides the answer.
 Practice leaves due times, intervals and counts alone, even on a card that becomes due during
 a round. The same edit, source reset, removal and undo rules apply. A replacement stays in
 the current round. A later session uses its new history. Collapse Study cards to pause.
-Opening the source in Reader and going back resumes the round if the deck version still
-matches. If another tab changed it, refresh to review the new deck. Closing Account bookmarks,
-opening a different card from the directory, reloading or changing readers ends the round.
+Returning from Reader restores the round only for the same reader and deck version.
+Opening Reader from the bookmark list or a comparison returns there with the round
+paused. Reopen **Study cards** to resume with the answer hidden. If another tab changed
+the deck, refresh to review the new schedule. Closing Account bookmarks, choosing a
+different study card from the directory, reloading or changing readers ends the round.
 
 The [round](study-practice.tsx) keeps only card keys and a count in memory. Starting sorts
 at most 256 matching cards in O(n log n). Each step scans or copies at most that many keys.
