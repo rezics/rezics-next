@@ -1,8 +1,18 @@
 import type { KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { checkDocument } from '@rezics/document';
-import { matchesBoardQuestionStatus, receiveBoardQuestions, type BoardQuestion } from './board-question-status';
-import { discussionFilters, discussionSort, type DiscussionFiltersValue } from './discussion-filter-values';
+import {
+  matchesBoardQuestionStatus,
+  receiveBoardActivity,
+  receiveBoardQuestions,
+  type BoardQuestion,
+} from './board-question-status';
+import {
+  discussionFilters,
+  discussionSort,
+  boardRequestSort,
+  type DiscussionFiltersValue,
+} from './discussion-filter-values';
 import { documentExcerpt } from '../features/pages/document-excerpt';
 import { isRecord } from '../features/pages/shared';
 import { readPageAuthors, type PageAuthors } from '../identity/read';
@@ -25,6 +35,7 @@ type DiscussionRow = {
   createdAt: string;
   excerpt: string;
   revisionId?: string;
+  activity?: ReturnType<typeof receiveBoardActivity>;
 };
 export type DiscussionPage =
   | {
@@ -45,7 +56,7 @@ export function discussionWindowHref(locale: string, search: DiscussionSearch): 
   if (search.sort) params.set('sort', search.sort);
   if (search.query) params.set('query', search.query);
   if (search.questionStatus) params.set('questionStatus', search.questionStatus);
-  if (search.questionsOnly === 'yes') params.set('questionsOnly', search.questionsOnly);
+  if (search.questionsOnly === 'yes' || search.questionStatus) params.set('questionsOnly', 'yes');
   if (search.cursor) params.set('cursor', search.cursor);
   return `/${locale}/discussions${params.size ? `?${params}` : ''}`;
 }
@@ -93,6 +104,7 @@ function projectDiscussion(value: unknown, questionsOnly: boolean): DiscussionRo
     authorId: value.authorId,
     ...(available && value.publishedByDelegate === true ? { publishedByDelegate: true as const } : {}),
     createdAt: value.createdAt,
+    ...(available && value.activity !== undefined ? { activity: receiveBoardActivity(value.activity) } : {}),
     ...(available && typeof revisionId === 'string' && id.test(revisionId) ? { revisionId } : {}),
     excerpt: checkDocument(body) ? documentExcerpt(body, 280).text : '',
   };
@@ -104,19 +116,20 @@ export async function readGlobalDiscussions(
   signal?: AbortSignal,
 ): Promise<DiscussionPage> {
   if (search.expired) return { state: 'expired' };
-  const { sort = 'new', cursor, query, questionStatus, questionsOnly } = search;
+  const { sort = 'new', cursor } = search;
+  const { query, questionStatus, questionsOnly } = discussionFilters(search);
   try {
     const result = await client['publication-places']({ placeId: PAGE_GLOBAL_CONTEXT }).threads.get({
       query: {
         kind: 'discussion',
-        sort: sort === 'new' ? 'newest' : sort,
+        sort: boardRequestSort(sort),
         ...(cursor ? { cursor } : {}),
         ...(query ? { query } : {}),
         ...(questionStatus ? { questionStatus } : {}),
         ...(questionsOnly === 'yes' ? { questionsOnly } : {}),
         limit,
       },
-      ...(signal ? { fetch: { signal } } : {}),
+      fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
     });
     signal?.throwIfAborted();
     if (result.error) {
@@ -165,9 +178,7 @@ export async function readGlobalDiscussions(
       signal,
     );
     const rankRefreshedAt =
-      (sort === 'hot' || sort === 'active') &&
-      typeof data.rankRefreshedAt === 'string' &&
-      Number.isFinite(Date.parse(data.rankRefreshedAt))
+      sort === 'hot' && typeof data.rankRefreshedAt === 'string' && Number.isFinite(Date.parse(data.rankRefreshedAt))
         ? data.rankRefreshedAt
         : null;
     return {

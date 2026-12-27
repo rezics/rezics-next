@@ -1,3 +1,4 @@
+import { DiscussionActivitySchema, ReplyStatus } from './discussion-activity-schema.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
 import {
@@ -17,12 +18,13 @@ export const PublicDiscussionClassificationsQuery = t.Object(
     filters: t.Optional(t.String({ minLength: 36, maxLength: 1183 })),
     query: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
     questionsOnly: yes,
+    replyStatus: t.Optional(ReplyStatus),
     answerStatus: t.Optional(t.Union([t.Literal('accepted'), t.Literal('no-accepted-answer')])),
     descendants: yes,
     match: t.Optional(t.Literal('any')),
     emptyFieldId: t.Optional(id),
     subjectId: t.Optional(id),
-    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
+    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active')])),
     cursor: t.Optional(cursor),
   },
   closed,
@@ -42,6 +44,8 @@ const listing = {
   publishedByDelegate: t.Optional(t.Literal(true)),
   publishedAt: t.String({ format: 'date-time' }),
   question: t.Boolean(),
+  activity: DiscussionActivitySchema,
+  acceptedAnswer: t.Optional(t.Object({ postId: id, revisionId: id }, closed)),
   hasAcceptedAnswer: t.Optional(t.Literal(true)),
 };
 const coverage = t.Union([t.Literal('current'), t.Literal('incomplete')]);

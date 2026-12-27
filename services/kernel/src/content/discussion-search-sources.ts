@@ -105,12 +105,18 @@ export function searchSubjectReplies(
     context,
     { ...input, source: 'subject_community.search_discussions', selection },
     async (cursor) => {
-      const page = await listSubjectCommunity(deps, subjectId, context, {
-        kind,
-        sort: sort === 'oldest' ? 'oldest' : 'newest',
-        limit: 8,
-        ...(cursor ? { cursor } : {}),
-      });
+      const page = await listSubjectCommunity(
+        deps,
+        subjectId,
+        context,
+        {
+          kind,
+          sort: sort === 'oldest' ? 'oldest' : 'newest',
+          limit: 8,
+          ...(cursor ? { cursor } : {}),
+        },
+        false,
+      );
       for (const anchor of page.anchors) observe(anchor);
       const discussions = page.entries.flatMap((entry) =>
         entry.kind === 'quotation' ? [] : [{ id: entry.thread.id, title: entry.thread.title }],

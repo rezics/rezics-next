@@ -172,6 +172,7 @@ test.serial(
       'hot',
       'newest',
       'oldest',
+      'recent',
     ]);
     expect(operation?.responses?.[200]?.content?.['application/json']?.schema).toMatchObject({
       properties: { rankRefreshedAt: expect.anything() },

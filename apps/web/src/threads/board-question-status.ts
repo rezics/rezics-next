@@ -49,3 +49,33 @@ export function matchesBoardQuestionStatus(
     (questions !== undefined && questions.length === visibleRows && questions.every((row) => row.status === expected))
   );
 }
+
+type BoardActivity = NonNullable<PublicationThreadsResponse['threads'][number]['activity']>;
+
+/** Carry only this reader's current reply locator. A hidden head cannot lend the list its date. */
+export function receiveBoardActivity(value: unknown): BoardActivity {
+  if (!value || typeof value !== 'object' || !('replyStatus' in value)) throw new TypeError('Missing activity');
+  const { replyStatus } = value;
+  if (
+    replyStatus !== 'no-replies' &&
+    replyStatus !== 'unaccepted' &&
+    replyStatus !== 'answered' &&
+    replyStatus !== 'unknown'
+  )
+    throw new TypeError('Invalid reply status');
+  if (!('latestReply' in value)) return { replyStatus };
+  const latest = value.latestReply;
+  if (
+    replyStatus === 'no-replies' ||
+    replyStatus === 'unknown' ||
+    !latest ||
+    typeof latest !== 'object' ||
+    !('postId' in latest) ||
+    !isPublicationScopeId(latest.postId) ||
+    !('at' in latest) ||
+    typeof latest.at !== 'string' ||
+    !Number.isFinite(Date.parse(latest.at))
+  )
+    throw new TypeError('Invalid latest reply');
+  return { replyStatus, latestReply: { postId: latest.postId, at: latest.at } };
+}

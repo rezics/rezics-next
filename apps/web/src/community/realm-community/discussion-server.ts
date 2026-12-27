@@ -6,7 +6,7 @@ import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { readWithin } from '../../kernel/read-deadline';
 import { locales } from '../../paraglide/runtime.js';
 import type { SessionEnv } from '../../session/client';
-import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
+import { discussionListReader } from '../../threads/discussion-reader-session';
 import { discussionFilters, discussionSort } from '../../threads/discussion-filter-values';
 import { discussionCursor, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 import { readRealmDiscussions, type RealmDiscussionPage } from './discussion-reader';
@@ -41,15 +41,10 @@ export const loadRealmDiscussions = createServerFn({ method: 'GET' })
     try {
       return await readWithin(
         async (signal): Promise<RealmDiscussionPage> => {
-          let authorization: string | undefined;
-          if (data.subject !== null) {
-            await prepareSession(request, env as Partial<SessionEnv>);
-            const credential = viewerCredential(request);
-            if (!credential || sessionSubject(request) !== data.subject) return { state: 'denied' };
-            authorization = credential;
-          }
+          const reader = await discussionListReader(request, env as Partial<SessionEnv>, data.subject);
+          if (reader.kind !== 'ready') return { state: reader.kind };
           signal.throwIfAborted();
-          return readRealmDiscussions(kernelClient(data.locale, authorization), data.realmId, data, signal);
+          return readRealmDiscussions(kernelClient(data.locale, reader.authorization), data.realmId, data, signal);
         },
         request.signal,
         3_000,

@@ -118,7 +118,7 @@ test('question status belongs only to this window and ranking time only to the h
   const payload = {
     placeId: PAGE_GLOBAL_CONTEXT,
     pinnedThreads: [row(1)],
-    threads: [{ ...row(2), firstPost }],
+    threads: [{ ...row(2), question: true, firstPost }],
     questions,
     rankRefreshedAt,
     next: null,
@@ -160,4 +160,46 @@ test('question status belongs only to this window and ranking time only to the h
   expect(withdrawn.threads[0]!.revisionId).toBeUndefined();
   payload.pinnedThreads = Array.from({ length: 6 }, (_, index) => row(index + 20));
   expect(await readGlobalDiscussions(client, {})).toEqual({ state: 'unavailable' });
+});
+
+test('a question status requires a question, and an active read carries only the admitted reply locator', async () => {
+  const requests: Request[] = [];
+  const latestReply = { postId: id(4), at: '2026-12-02T14:02:01.000001Z' };
+  const activity = { replyStatus: 'unaccepted', latestReply };
+  let question = false;
+  const client = createKernelClient(origin, {
+    headers: { authorization: 'Bearer reading-account' },
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      requests.push(request);
+      if (new URL(request.url).pathname === '/v1/accounts') return Response.json({ accounts: [] });
+      return Response.json({
+        placeId: PAGE_GLOBAL_CONTEXT,
+        pinnedThreads: [],
+        threads: [
+          { ...row(1), question, activity: { ...activity, latestReply: { ...latestReply, excerpt: 'Hidden' } } },
+        ],
+        questions: [{ threadId: id(1), status: 'unaccepted' }],
+        rankRefreshedAt: '2026-12-08T14:00:00.000Z',
+        next: null,
+      });
+    }) as typeof fetch,
+  });
+  const search = discussionSearch({ sort: 'active', questionStatus: 'unaccepted', cursor: 'sparse' });
+  expect(discussionWindowHref('en', search)).toContain('questionsOnly=yes');
+  expect(await readGlobalDiscussions(client, search)).toEqual({ state: 'unavailable' });
+  expect(requests[0]!.headers.get('authorization')).toBe('Bearer reading-account');
+  expect(Object.fromEntries(new URL(requests[0]!.url).searchParams)).toMatchObject({
+    sort: 'recent',
+    questionsOnly: 'yes',
+    questionStatus: 'unaccepted',
+    cursor: 'sparse',
+  });
+  question = true;
+  const page = await readGlobalDiscussions(client, search);
+  if (page.state !== 'ready') throw new Error('Missing question window');
+  expect(page.rankRefreshedAt).toBeNull();
+  expect(page.threads[0]!.activity).toEqual(activity);
+  activity.replyStatus = 'no-replies';
+  expect(await readGlobalDiscussions(client, search)).toEqual({ state: 'unavailable' });
 });

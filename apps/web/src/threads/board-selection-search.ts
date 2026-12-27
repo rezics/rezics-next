@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import * as v from 'valibot';
 import { boardQuestionStatuses } from './board-question-status';
-import { discussionQuery, type DiscussionFiltersValue } from './discussion-filter-values';
+import { boardRequestSort, discussionQuery, type DiscussionFiltersValue } from './discussion-filter-values';
 import type { DiscussionOrder } from './discussion-sort';
 import { isPublicationScopeId } from './publication-scope';
 import {
@@ -62,7 +62,7 @@ export const searchBoard = createServerFn({ method: 'POST' })
         {
           ...terms(data),
           selection: {
-            sort: !sort || sort === 'new' ? 'newest' : sort,
+            sort: boardRequestSort(sort ?? 'new'),
             ...(query ? { query } : {}),
             ...(questionsOnly ? { questionsOnly } : {}),
             ...(questionStatus ? { questionStatus } : {}),

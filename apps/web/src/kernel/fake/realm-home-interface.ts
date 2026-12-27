@@ -1018,6 +1018,23 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
+    path: /^\/v1\/threads\/([^/]+)\/read-frontier$/,
+    story: ({ match, request }) => {
+      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
+      if (!selected) return;
+      if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return { status: 401 };
+      if (storyAccountId() !== metadata.creator || selected.id !== thread.id) return { status: 200, state: 'none' };
+      return {
+        status: 200,
+        state: 'marked',
+        version: id(7420),
+        mark: { postId: thread.firstPost.id, edge: 'through' },
+        next: { state: 'unread', postId: interfaceRealmReplies[0]!.id },
+      };
+    },
+  },
+  {
+    method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
     story: ({ match }) => {
       if (!discussionById(match?.[1])) return;

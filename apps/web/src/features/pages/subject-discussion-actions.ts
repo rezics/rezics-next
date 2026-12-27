@@ -19,7 +19,7 @@ export const readSubjectDiscussionVisit = createServerFn({ method: 'GET', strict
       typeof data.id !== 'string' ||
       !idPattern.test(data.id) ||
       !locales.some((locale) => locale === data.locale) ||
-      (data.sort !== undefined && data.sort !== 'newest' && data.sort !== 'oldest') ||
+      (data.sort !== undefined && data.sort !== 'newest' && data.sort !== 'oldest' && data.sort !== 'active') ||
       (data.view !== 'discussion' && data.view !== 'questions') ||
       subjectCommunityCursors.some((key) => data[key] !== undefined && !validCommunityCursor(data[key])) ||
       (data.view === 'questions' && data.realmsCursor !== undefined) ||

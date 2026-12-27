@@ -130,6 +130,7 @@ test('public browsing requires an opening, keeps actual denials and reveals only
       title: 'Translation question',
       choices,
       question: false,
+      activity: { replyStatus: 'no-replies' },
       authorId: w.owner.accountId,
       publishedAt: thread.publishedAt,
     };

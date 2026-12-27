@@ -20,11 +20,16 @@ export function discussionFilters(input: Record<string, unknown>): DiscussionFil
   const questionStatus = boardQuestionStatus(input.questionStatus);
   return {
     ...(query ? { query } : {}),
-    ...(input.questionsOnly === 'yes' ? { questionsOnly: 'yes' as const } : {}),
+    ...(input.questionsOnly === 'yes' || questionStatus ? { questionsOnly: 'yes' as const } : {}),
     ...(questionStatus ? { questionStatus } : {}),
   };
 }
 
 export function discussionSort(input: unknown): 'new' | 'hot' | 'active' | 'oldest' {
   return input === 'active' || input === 'oldest' || input === 'hot' ? input : 'new';
+}
+
+/** The Board's native active rank is weighted, distinct from the visible chronology. */
+export function boardRequestSort(sort: ReturnType<typeof discussionSort>) {
+  return sort === 'active' ? 'recent' : sort === 'new' ? 'newest' : sort;
 }

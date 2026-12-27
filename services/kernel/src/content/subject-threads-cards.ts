@@ -319,7 +319,11 @@ export async function projectSubjectThreadCards(
       item.selected.state === 'current' && item.post.availability === 'available'
         ? { state: 'current' as const, ...feedPresentation(item.post.body) }
         : { state: 'withheld' as const };
-    const commentView = comments(activitySelection, item.selected.state, item.post.availability);
+    // A public total and timestamp are not evidence for an account with a per-post denial.
+    const commentView =
+      context.actor.kind === 'account' && item.thread.kind === 'discussion'
+        ? { state: 'withheld' as const }
+        : comments(activitySelection, item.selected.state, item.post.availability);
     const authorView = {
       thread: author(item.selected.state, threadAuthorId, cardResult.authors),
       openingPost: author(item.selected.state, openingAuthorId, cardResult.authors),

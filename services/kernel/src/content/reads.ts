@@ -1,3 +1,4 @@
+import type { DiscussionActivity } from './discussion-activity-schema.ts';
 import { ContentNotFoundError } from './read-errors.ts';
 import { reviewTagIds } from '@rezics/composition';
 import { citationFields, revisionCitations, type StoredReviewCitations } from './review-citations.ts';
@@ -207,7 +208,8 @@ export type ItemView = ItemFields & ContentPayload;
 export type WithheldPostEntry = ItemFields & WithheldPayload;
 export type RevisionView = Omit<StoredRevisionView, 'availability' | 'body' | 'sha256'> & ContentPayload;
 export type PostEntry = ItemView | (ErasedPlaceholder & { readonly restorableUntil?: string }) | WithheldPostEntry;
-export type ThreadView = Omit<StoredThreadView, 'firstPost'> & Readonly<{ firstPost: PostEntry }>;
+export type ThreadView = Omit<StoredThreadView, 'firstPost'> &
+  Readonly<{ firstPost: PostEntry; activity?: DiscussionActivity }>;
 
 /** Timing seam for composed tests. It runs after a read's initial Board and Access checks and before its final
  * disclosure; it never changes what the read returns. Production leaves it absent. */

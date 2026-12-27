@@ -1681,6 +1681,7 @@ async function writePostRevision(
           throw new RevisionPreconditionError();
       }
       const changed = await updateHead.run(tx, {
+        at: authoritativeTimeValue(command.time),
         route: r,
         thread_id: value.threadId,
         post_id: value.itemId,
