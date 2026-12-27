@@ -222,6 +222,12 @@ to the same list. Spoilers keep the link without the excerpt. A hidden answer le
 status. The [Thread reader](../../apps/web/src/threads/actions.md#accepted-answers) announces
 selection after confirming the exact reply revision.
 
+Opening the answer in the same tab keeps a [return to the originating Subject](../research/product-visits/editionanswer.md)
+for that reader and revision. Use Questions or Discussion to revisit the row, even if the reply is now
+unavailable. Open the Post in the Thread to check later edits or a changed selection. When proposing a
+[correction](../products/knowledge/wiki.md#follow-up-on-a-helpful-reply), offer that Subject first only if
+it still qualifies. A shared revision address conveys neither a preferred printing nor current acceptance.
+
 The general page finds
 [quotations](../../services/kernel/src/semantic/docs/subject-reading.md#subject-community-quotation-candidates)
 through current direct work and speaker relations. A selected Context can expose quotations through

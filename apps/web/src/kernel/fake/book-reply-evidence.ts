@@ -69,7 +69,15 @@ export function editionDiscussionRow(): typeof editionDiscussion {
   const visible = visit && !visit.withdrawn;
   const row = {
     ...editionDiscussion,
-    ...(visit?.question && { question: true as const }),
+    ...(visit?.question && {
+      question: true as const,
+      activity: visible
+        ? {
+            replyStatus: visit.cleared ? ('unaccepted' as const) : ('answered' as const),
+            latestReply: { postId: revised.id, at: revised.createdAt },
+          }
+        : { replyStatus: 'no-replies' as const },
+    }),
     card: {
       ...card,
       ...(visible && !visit?.cleared ? { acceptedAnswer: { ...acceptedEditionReply, excerpt } } : {}),
