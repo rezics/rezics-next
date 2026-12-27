@@ -47,6 +47,7 @@ const jsonExports = new Set([
 ]);
 
 const knowledgeId = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+const notebookOutline = new RegExp(`^/knowledge/notebooks/${knowledgeId}/?$`, 'u');
 const jsonFilenames = [
   /^rezics-folder-[1-9]\d{12}\.json$/u,
   /^Studio-selection-[0-9a-f]{8}\.json$/u,
@@ -126,8 +127,18 @@ export function browserExportHelp(webOrigin: string, page: string, download: Exp
   if (!isWebBlob(webOrigin, download)) return;
   const url = URL.parse(page);
   if (!url || url.origin !== webOrigin) return;
-  const workspace = workspaceAt(webOrigin, url.origin + url.pathname.replace(/\/$/u, ''))?.key;
   const { filename, mediaType } = download;
+  if (mediaType === 'application/zip') {
+    if (filename !== 'rezics-notebook-pages.zip' || page !== webOrigin + url.pathname) return;
+    const locale = workspaceLocale(webOrigin, page);
+    const path = locale ? url.pathname.slice(locale.length + 1) : url.pathname;
+    if (!notebookOutline.test(path)) return;
+    return {
+      message: 'Desktop can’t download this notebook ZIP.',
+      detail: 'Choose View Markdown. For each page, choose Select all text and copy it to a private file.',
+    };
+  }
+  const workspace = workspaceAt(webOrigin, url.origin + url.pathname.replace(/\/$/u, ''))?.key;
   if (workspace === 'cite' && mediaType === 'text/plain' && filename === 'bibliography.bib') {
     return {
       message: 'Desktop can’t download this bibliography format.',

@@ -185,7 +185,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       filename: item.getFilename(),
     };
     const window =
-      download.mediaType.startsWith('text/') &&
+      (download.mediaType.startsWith('text/') || download.mediaType === 'application/zip') &&
       item.hasUserGesture() &&
       admittedPages.has(contents) &&
       !contents.isLoadingMainFrame()

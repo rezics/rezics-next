@@ -104,6 +104,10 @@ leaving the page. If you cancel, request the file again.
   to download a transfer record before saving and after each batch. Keep the folder separately.
   **Download notebook backup** saves the active outline and its saved pages when available.
   Share a manual and its acknowledgement privately with the other person.
+  For [selected notebook pages](../personal/knowledge.md#take-selected-notebook-pages-with-you),
+  choose **View Markdown**. Desktop blocks **Download ZIP**. On each page, choose
+  **Select all text**. Copy it into a private UTF-8 file at the path shown so links
+  between pages still work.
 - In **Studio**, choose **Save selection** to reuse the chapter order with the same book.
   The file contains private titles and version IDs. Keep a separate copy of the manuscript.
 - In **Dialogue**, review each side of a comparison separately. Save both JSON files and

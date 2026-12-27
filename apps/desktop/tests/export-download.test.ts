@@ -97,6 +97,13 @@ test('only explains known browser exports on the matching product page', () => {
   const bib = { ...library, mediaType: 'text/plain', filename: 'bibliography.bib' };
   expect(browserExportHelp(webOrigin, webOrigin + '/cite', bib)).toBeDefined();
   expect(admittedExportFilename(webOrigin, bib, webOrigin + '/cite')).toBeUndefined();
+
+  const archive = { ...library, mediaType: 'application/zip', filename: 'rezics-notebook-pages.zip' };
+  const notebook = webOrigin + '/zh-Hant/knowledge/notebooks/' + exportId;
+  expect(admittedExportFilename(webOrigin, archive, notebook)).toBeUndefined();
+  expect(browserExportHelp(webOrigin, notebook, archive)).toBeDefined();
+  expect(browserExportHelp(webOrigin, notebook + '/documents/' + blobId, archive)).toBeUndefined();
+  expect(browserExportHelp(webOrigin, notebook, { ...archive, filename: '00-Notes.zip' })).toBeUndefined();
 });
 
 test('offers each plain text file only from a foreground request on its own page', () => {

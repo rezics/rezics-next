@@ -139,9 +139,11 @@ These files also require a Chromium user gesture on the loaded, visible, focused
 of the active Web window. Library rechecks private records before delivery. If the gesture
 expires during that read, users can still select the reviewed text in Web.
 
-Cite BibLaTeX and research CSV stay browser-only. The first request for either per launch
-shows fixed recovery instructions under the same gesture, page and object URL restrictions.
-The notice never opens a browser or transfers data. Cancellation and unrelated blocks stay silent.
+Cite BibLaTeX, research CSV and the [notebook Markdown ZIP](../web/src/knowledge/notebook-export-panel.tsx)
+stay browser-only. The first request for each per launch shows fixed recovery instructions
+under the same gesture, page and object URL restrictions. Only the notebook outline can trigger
+the ZIP notice. Web checks ownership and sharing. The notice omits notebook titles and addresses.
+It never opens a browser or transfers data. Cancellation and unrelated blocks stay silent.
 
 ## Restore a window and pin Subjects
 
