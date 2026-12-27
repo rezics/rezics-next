@@ -398,7 +398,7 @@ export const routes: FakeRoute[] = [
                 (dueThrough === null || (loan.dueOn !== null && loan.dueOn <= dueThrough)),
             )
           : [];
-      if ((mode === 'pages' || mode === 'planning') && !requested && filter === 'open') {
+      if ((mode === 'pages' || mode === 'planning' || mode === 'calendar') && !requested && filter === 'open') {
         items.sort(
           (a, b) => (a.loan.dueOn ?? 'z').localeCompare(b.loan.dueOn ?? 'z') || a.loan.id.localeCompare(b.loan.id),
         );
