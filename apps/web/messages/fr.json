@@ -13005,6 +13005,7 @@
   "realm_claim_withdraw_retry": "Réessayer le retrait",
   "realm_claim_withdraw_uncertain": "Le résultat reste à confirmer. Vérifiez l’état actuel ou réessayez le même retrait.",
   "realm_claim_working": "Vérification du Realm…",
+  "realm_classification_public_only": "Les filtres de discussion sont réservés aux communautés publiques.",
   "realm_directory_all": "Tous les Realms",
   "realm_directory_empty": "Aucun Realm à découvrir.",
   "realm_directory_heading": "Tous les Realms",

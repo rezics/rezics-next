@@ -13005,6 +13005,7 @@
   "realm_claim_withdraw_retry": "철회 다시 시도",
   "realm_claim_withdraw_uncertain": "결과가 확인되지 않았습니다. 현재 상태를 확인하거나 같은 철회를 다시 시도하세요.",
   "realm_claim_working": "Realm 확인 중…",
+  "realm_classification_public_only": "토론 분류는 공개 커뮤니티에서만 사용할 수 있습니다.",
   "realm_directory_all": "모든 공간",
   "realm_directory_empty": "표시할 공개 Realm이 없습니다.",
   "realm_directory_heading": "모든 공간",

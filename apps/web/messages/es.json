@@ -13005,6 +13005,7 @@
   "realm_claim_withdraw_retry": "Reintentar retirada",
   "realm_claim_withdraw_uncertain": "El resultado no se ha confirmado. Comprueba el estado actual o vuelve a intentar la misma retirada.",
   "realm_claim_working": "Comprobando el Realm…",
+  "realm_classification_public_only": "Los filtros de debates solo están disponibles en comunidades públicas.",
   "realm_directory_all": "Todos los Realms",
   "realm_directory_empty": "No hay Realms disponibles para descubrir.",
   "realm_directory_heading": "Todos los Realms",

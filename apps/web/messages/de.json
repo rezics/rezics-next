@@ -13005,6 +13005,7 @@
   "realm_claim_withdraw_retry": "Rücknahme erneut versuchen",
   "realm_claim_withdraw_uncertain": "Das Ergebnis ist unbestätigt. Prüfe den aktuellen Status oder versuche dieselbe Rücknahme erneut.",
   "realm_claim_working": "Realm wird geprüft…",
+  "realm_classification_public_only": "Themenfilter gibt es nur in öffentlichen Communitys.",
   "realm_directory_all": "Alle Realms",
   "realm_directory_empty": "Keine Realms zum Entdecken verfügbar.",
   "realm_directory_heading": "Alle Realms",
