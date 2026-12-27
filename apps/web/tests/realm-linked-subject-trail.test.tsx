@@ -19,8 +19,9 @@ const directory = [undefined, 'more_subjects', 'last_subjects'];
 const results = [undefined, 'more_notes', 'last_notes'];
 const path = '/en/realms/by-address/readers';
 const selected = `${path}?view=classification&type=skos%3AConcept&subject=${subjectId}`;
+const combined = `${path}?view=classification&source=managed&subject=${subjectId}`;
 const reads: RealmDiscussionSubjectsQuery[] = [];
-let failure: 'unavailable' | 'stale' | undefined;
+let failure: 'unavailable' | 'stale' | 'denied' | undefined;
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -102,7 +103,7 @@ async function mount(initial = selected) {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
-      if (host.querySelector('button, a')) return;
+      if (host.querySelector('button, a') || host.textContent?.includes(m.realm_linked_unavailable())) return;
     }
     throw new Error('Linked subjects did not reach a readable or recoverable window');
   }
@@ -145,9 +146,12 @@ async function mount(initial = selected) {
 }
 
 test('empty windows advance independently while an unconfirmed selection has no name or copy action', async () => {
-  const { host, follow, dispose } = await mount(`${selected}&directoryCursor=await_witness&threadCursor=await_opening`);
+  const { host, link, follow, dispose } = await mount(
+    `${selected}&directoryCursor=await_witness&threadCursor=await_opening`,
+  );
   try {
     expect(host.textContent).toContain(m.realm_linked_incomplete());
+    expect(link('combined')?.getAttribute('href')).toBe(combined);
     expect(host.textContent).not.toContain('Notes');
     expect(host.textContent).not.toContain(m.realm_link_copy());
     await follow('directory-next');
@@ -245,6 +249,18 @@ test('direct and modified visits cannot manufacture a predecessor, and losing ad
   }
 });
 
+test('a refused directory read does not offer another reader or retry', async () => {
+  const { host, follow, dispose } = await mount();
+  try {
+    failure = 'denied';
+    await follow('results-next');
+    expect(host.textContent).toContain(m.realm_linked_unavailable());
+    expect(host.querySelector('a, button')).toBeNull();
+  } finally {
+    await dispose();
+  }
+});
+
 test('a failed window has no paging actions, retry uses that exact entry and expiry discards its coordinates', async () => {
   const { link, follow, host, router, settle, dispose } = await mount(`${selected}&threadCursor=more_notes`);
   try {
@@ -252,6 +268,7 @@ test('a failed window has no paging actions, retry uses that exact entry and exp
     await follow('results-next');
     expect(link('results-previous')).toBeNull();
     expect(host.textContent).toContain(m.realm_linked_unavailable());
+    expect(link('combined')?.getAttribute('href')).toBe(combined);
     failure = undefined;
     await act(async () => host.querySelector('button')!.click());
     await settle();
@@ -259,6 +276,7 @@ test('a failed window has no paging actions, retry uses that exact entry and exp
     failure = 'stale';
     await follow('directory-next');
     expect(host.textContent).toContain(m.realm_shelf_stale());
+    expect(link('combined')?.getAttribute('href')).toBe(combined);
     expect(link('results-previous')).toBeNull();
     failure = undefined;
     await act(async () => router.history.back());

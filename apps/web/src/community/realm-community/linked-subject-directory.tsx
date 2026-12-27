@@ -23,6 +23,23 @@ type DirectoryProps = {
   filter?: DirectoryFilter;
 };
 
+export function ManagedDirectoryLink({ path, subjectId }: { path: string; subjectId: string | undefined }) {
+  return (
+    <a
+      data-history-return-key={subjectId ? 'combined' : 'managed'}
+      data-discovery-focus="results"
+      href={managedHref(path, subjectId ? { subjectId } : {})}
+      className={cn(
+        'inline-flex ui-control items-center gap-2 text-sm text-foreground underline-offset-4',
+        subjectId ? 'underline' : 'font-medium hover:underline',
+      )}
+    >
+      {subjectId ? m.rcm_combine() : m.rcm_managed()}
+      {!subjectId && <ArrowRight aria-hidden className="size-4 rtl:rotate-180" />}
+    </a>
+  );
+}
+
 export function LinkedSubjectDirectory(props: DirectoryProps) {
   const windowKey = JSON.stringify([props.page.realmId, props.locale, classificationHref(props.path, props.address)]);
   return <DirectoryWindow key={windowKey} {...props} />;
@@ -83,16 +100,7 @@ function DirectoryWindow({ page, typeLabels, path, address, locale, previous, cu
               </span>
             ) : null}
           </h2>
-          {!page.selection ? (
-            <a
-              data-history-return-key="managed"
-              data-discovery-focus="results"
-              href={managedHref(path)}
-              className="inline-flex ui-control items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
-            >
-              {m.rcm_managed()} <ArrowRight aria-hidden className="size-4 rtl:rotate-180" />
-            </a>
-          ) : null}
+          {!page.selection && <ManagedDirectoryLink path={path} subjectId={address.subjectId} />}
         </div>
         {page.selection ? (
           <p id={switchHint} className="max-w-prose text-sm leading-5 wrap-anywhere text-muted-foreground">

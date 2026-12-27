@@ -1,5 +1,5 @@
 import { useLocation } from '@tanstack/react-router';
-import { classificationDestination, managedHref } from './managed-address';
+import { classificationDestination } from './managed-address';
 import { useClassificationVisit } from './classification-visit';
 import type { LinkedDiscussionPage } from './linked-subject-address';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -22,7 +22,7 @@ import { readPublicDiscussionSubjects } from './public-discussion-transport';
 import { readDiscussionSubjects } from './linked-subject-transport';
 import { useSubjectFilter } from './linked-subject-filter';
 import { LinkedSubjectReference } from './discovery-reference';
-import { LinkedSubjectDirectory, directoryPaging } from './linked-subject-directory';
+import { LinkedSubjectDirectory, ManagedDirectoryLink, directoryPaging } from './linked-subject-directory';
 import { linkedSubjectAddress, classificationHref, type LinkedSubjectAddress } from './linked-subject-address';
 import { type SubjectView, useSubjectTrail } from './linked-subject-trail';
 
@@ -93,14 +93,7 @@ function LinkedDiscussions({
                 <bdi>{typeLabel}</bdi>
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />
               </a>
-              <a
-                className="inline-flex ui-control items-center text-sm underline underline-offset-4"
-                data-history-return-key="combined"
-                data-discovery-focus="results"
-                href={managedHref(path, { subjectId: selected.id })}
-              >
-                {m.rcm_combine()}
-              </a>
+              <ManagedDirectoryLink path={path} subjectId={selected.id} />
               <LinkedSubjectReference id={selected.id} type={selected.type} path={path} current={current} />
               {page.discussions.length > 1 && (
                 <PageOrderSelect
@@ -233,7 +226,12 @@ export function RealmDiscussionSubjects({ realm }: { realm: RealmHome }) {
       readDiscussionSubjects({ data: { realmId, subject, locale, ...address }, signal }),
   });
   const page = enabled && loaded.isSuccess && !loaded.isFetching && result?.kind === 'ready' ? result.page : null;
-  const navigation = useDiscoveryNavigation(owner, resultCurrent, settled, 'classification');
+  const navigation = useDiscoveryNavigation(
+    owner,
+    address.expired ? current : resultCurrent,
+    settled,
+    'classification',
+  );
   const trail = useSubjectTrail({
     client,
     router,
@@ -328,41 +326,52 @@ export function RealmDiscussionSubjects({ realm }: { realm: RealmHome }) {
   const stale = admitted && (address.expired || result?.kind === 'stale');
   const unavailable = enabled && (loaded.isError || result?.kind === 'unavailable');
   return (
-    <section aria-label={m.realm_linked_subjects()} className="space-y-3 text-sm text-muted-foreground">
-      <h2 className="font-heading text-2xl font-semibold text-foreground">{m.realm_linked_subjects()}</h2>
+    <section
+      ref={navigation.root}
+      aria-label={m.realm_linked_subjects()}
+      className="space-y-3 text-sm text-muted-foreground"
+    >
+      <h2
+        tabIndex={-1}
+        data-history-return-heading
+        className="scroll-my-28 font-heading text-2xl font-semibold text-foreground"
+      >
+        {m.realm_linked_subjects()}
+      </h2>
       {session.state === 'signed-out' && admission === 'denied' ? (
         <a className={directoryPaging} href={websiteSignInHref(shared ?? classificationHref(path))}>
           {m.realm_linked_sign_in()}
         </a>
       ) : admission === 'unknown' || (enabled && (loaded.isPending || loaded.isFetching)) ? (
         <p role="status">{m.realm_shelf_loading()}</p>
-      ) : stale ? (
-        <>
-          <p role="status">{m.realm_shelf_stale()}</p>
-          <a
-            className={directoryPaging}
-            href={classificationHref(path, restart)}
-            onClick={(event) => {
-              if (!current()) event.preventDefault();
-            }}
-          >
-            {m.realm_shelf_restart()}
-          </a>
-        </>
       ) : (
         <>
-          <p role="status">{m.realm_linked_unavailable()}</p>
-          {unavailable ? (
-            <Button
-              className="ui-control-sm"
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                if (resultCurrent()) void loaded.refetch();
-              }}
+          <p role="status">{stale ? m.realm_shelf_stale() : m.realm_linked_unavailable()}</p>
+          {(stale || unavailable) && result?.kind !== 'denied' ? (
+            <div
+              className="flex flex-wrap items-center gap-x-4 gap-y-2"
+              onClick={navigation.visit}
+              onAuxClick={navigation.guard}
+              onContextMenu={navigation.guard}
             >
-              {m.realm_shelf_retry()}
-            </Button>
+              {stale ? (
+                <a className={directoryPaging} href={classificationHref(path, restart)}>
+                  {m.realm_shelf_restart()}
+                </a>
+              ) : (
+                <Button
+                  className="ui-control-sm"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    if (resultCurrent()) void loaded.refetch();
+                  }}
+                >
+                  {m.realm_shelf_retry()}
+                </Button>
+              )}
+              <ManagedDirectoryLink path={path} subjectId={shared ? address.subjectId : undefined} />
+            </div>
           ) : null}
         </>
       )}

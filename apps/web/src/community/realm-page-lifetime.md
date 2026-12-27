@@ -226,10 +226,13 @@ paste. Keep the preview out of draft recovery, title suggestions and publication
 to the meeting or switching to another one uses the editor's unsaved work prompt. A refresh of the
 same meeting replaces the preview while preserving the writer's draft and submission key.
 
-Following the [forum and reading references](../../../../ref/web/reference-structure.md), put Tags, any
-admitted Polls and, [when configured](realm-catalogue-navigation.md#a-community-visit), Categories
-beside Recent discussions. On a complete, empty public Home, place these
-links in the empty result instead. Preserve the [discussion continuation and return](realm-catalogue-navigation.md#realm-discussions-and-categories).
+Following the [forum and reading references](../../../../ref/web/reference-structure.md), place
+[Discussion filters](realm-catalogue-navigation.md#linked-discussion-subjects) beside Recent discussions
+in public Realms. In a protected Realm, an old link to either directory explains the restriction and
+offers Recent discussions. Skip directory reads and return participation and management to Home
+without the old filters. Keep admitted Polls and [configured Categories](realm-catalogue-navigation.md#a-community-visit)
+available in either Realm. On a complete, empty public Home, place these links in the empty result
+instead. Preserve the [discussion continuation and return](realm-catalogue-navigation.md#realm-discussions-and-categories).
 For a configured Realm, the reading area distinguishes the complete Catalogue from Publications.
 It may preview up to two published subjects already disclosed by Home. Each opens with the same Realm and Home return address.
 Never infer catalogue membership, ordering or totals from that selection. Place reading and app links beside

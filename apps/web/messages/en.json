@@ -13017,6 +13017,7 @@
   "realm_claim_withdraw_retry": "Retry withdrawal",
   "realm_claim_withdraw_uncertain": "The result is unconfirmed. Check the current status or retry this same withdrawal.",
   "realm_claim_working": "Checking Realm…",
+  "realm_classification_public_only": "Only public Realms have discussion filters.",
   "realm_directory_all": "All Realms",
   "realm_directory_empty": "No discoverable Realms to show.",
   "realm_directory_heading": "All Realms",

@@ -13017,6 +13017,7 @@
   "realm_claim_withdraw_retry": "重试撤回",
   "realm_claim_withdraw_uncertain": "结果尚未确认。请查看当前状态，或重试同一次撤回。",
   "realm_claim_working": "正在检查 Realm…",
+  "realm_classification_public_only": "仅公开社群支持讨论分类。",
   "realm_directory_all": "所有社区",
   "realm_directory_empty": "没有可发现的 Realm。",
   "realm_directory_heading": "所有社群",

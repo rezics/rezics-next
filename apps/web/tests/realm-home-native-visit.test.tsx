@@ -985,6 +985,26 @@ test('a social Realm keeps the feed and management without mounting catalogue or
   expect(host.textContent).not.toContain(m.realm_catalogue_not_configured());
 });
 
+test('a protected Realm returns an old discussion filter to Home without forwarding it to the composer or manager', async () => {
+  native = fixture(0, 'member', { visibility: 'protected', manage: true });
+  for (const [path, source] of [
+    ['/en/realms/by-address/realm', 'type=skos%3AConcept'],
+    [`/en/realms/${id(1)}`, 'source=managed'],
+  ] as const) {
+    router.history.push(`${path}?view=classification&${source}&subject=${id(60)}`);
+    await router.load();
+    await paint(await readNativeRealmHome(operations, input), operations, undefined, true);
+    expect(host.textContent).toContain(m.realm_classification_public_only());
+    const recent = host.querySelector('[data-slot="community-public-discovery"] a');
+    expect(recent?.textContent).toBe(m.realm_board_recent());
+    expect(recent?.getAttribute('href')).toBe(path);
+    expect(host.querySelector('a[href*="classification"]')).toBeNull();
+    expect(host.querySelector('a[data-entry="overview"]')).not.toBeNull();
+    const start = host.querySelector<HTMLAnchorElement>(`a[href*="/discussions/new/${id(1)}"]`);
+    expect(new URL(start!.href).searchParams.get('returnTo')).toBe(`/en/realms/${id(1)}`);
+  }
+});
+
 test('Characters continue through a sparse page and return from Discussion or Open entry to the same row', async () => {
   const page = await readNativeRealmHome(operations, input);
   const unrelatedWork = page.realm.published[0]!;

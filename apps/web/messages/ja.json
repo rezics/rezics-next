@@ -13017,6 +13017,7 @@
   "realm_claim_withdraw_retry": "取り下げを再試行",
   "realm_claim_withdraw_uncertain": "結果を確認できていません。現在の状態を確認するか、同じ取り下げを再試行してください。",
   "realm_claim_working": "Realmを確認中…",
+  "realm_classification_public_only": "議論の分類は公開コミュニティでのみ利用できます。",
   "realm_directory_all": "すべてのレルム",
   "realm_directory_empty": "表示できる公開 Realm はありません。",
   "realm_directory_heading": "すべてのレルム",

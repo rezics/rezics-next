@@ -93,24 +93,25 @@ const subjectWindows = [
   { cursor: 'last_subjects', rows: pagingConcepts.slice(5) },
 ];
 const threadCursors = [null, 'more_topics', 'last_topics'];
-let pagingVisit: symbol | undefined;
+let subjectVisit: { state: 'paging' | 'unavailable' } | undefined;
 
-export function prepareSubjectPaging() {
-  const visit = Symbol();
-  pagingVisit = visit;
+export function prepareSubjectVisit(state: 'paging' | 'unavailable') {
+  const visit = { state };
+  subjectVisit = visit;
   return () => {
-    if (pagingVisit === visit) pagingVisit = undefined;
+    if (subjectVisit === visit) subjectVisit = undefined;
   };
 }
 
 function discussionSubjects(params: URLSearchParams) {
+  if (subjectVisit?.state === 'unavailable') return { status: 503, code: 'dependency_unavailable' };
   const type = params.get('subjectType');
   if (!type) return { status: 200, ...empty, types: [...byType.keys()] };
   const directoryCursor = params.get('directoryCursor');
   const threadCursor = params.get('threadCursor');
   const rows = byType.get(type) ?? [];
   const selected = rows.find(({ id }) => id === params.get('subjectId'));
-  const paging = pagingVisit && type === 'skos:Concept';
+  const paging = subjectVisit?.state === 'paging' && type === 'skos:Concept';
   const windows = paging
     ? subjectWindows
     : [

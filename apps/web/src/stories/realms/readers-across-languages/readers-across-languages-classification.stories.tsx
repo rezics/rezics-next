@@ -4,17 +4,31 @@ import {
   japaneseConcept,
   linkedModel,
   pagingNotes,
-  prepareSubjectPaging,
+  prepareSubjectVisit,
   prepareSubjectSuggestions,
   subjectSuggestionQueries,
   translationConcept,
 } from '../../../kernel/fake/realm-discovery';
-import { interfaceRealmAddress, interfaceRealmId } from '../../../kernel/fake/realm-home-interface';
+import {
+  interfaceRealmAddress,
+  interfaceRealmId,
+  participationAccountId,
+} from '../../../kernel/fake/realm-home-interface';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { websiteSignInHref } from '../../../session/return-target';
 import { threadLocation } from '../../../threads/thread-href';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
+
+const member = { visitor: 'Signed In', credentialMode: 'session', accountId: participationAccountId } as const;
+const prepareSubjectPaging = () => prepareSubjectVisit('paging');
+const interruptDirectory = () => prepareSubjectVisit('unavailable');
+
+function discussionLocation(discussion: Parameters<typeof threadLocation>[1], directory: string) {
+  const locale = getLocale();
+  const origin = `/${locale}/realms/${interfaceRealmId}${new URL(directory, 'https://rezics.invalid').search}`;
+  return threadLocation(locale, discussion, undefined, undefined, undefined, origin);
+}
 
 const typesPath = `/realms/${interfaceRealmId}?view=classification`;
 const conceptsPath = `${typesPath}&type=skos%3AConcept`;
@@ -23,14 +37,7 @@ const meta = {
   title: 'Realms/Realm - Readers Across Languages/Classification',
   id: 'realms-readers-across-languages-classification',
   parameters: { layout: 'fullscreen', admitted: ['realm_discussion_classification'] },
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      credentialMode="session"
-      path={conceptsPath}
-      prepareFixture={prepareSubjectSuggestions}
-    />
-  ),
+  render: () => <PageStory {...member} path={conceptsPath} prepareFixture={prepareSubjectSuggestions} />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -44,7 +51,7 @@ async function directory(context: { canvasElement: HTMLElement }, admitted = tru
 }
 
 export const Types: Story = {
-  render: () => <PageStory visitor="Signed In" credentialMode="session" path={typesPath} />,
+  render: () => <PageStory {...member} path={typesPath} />,
 };
 
 export const BrowseModel: Story = {
@@ -98,12 +105,12 @@ export const Directory: Story = {
 };
 
 export const Selected: Story = {
-  render: () => <PageStory visitor="Signed In" credentialMode="session" path={selectedPath} />,
+  render: () => <PageStory {...member} path={selectedPath} />,
 };
 
 export const BrowseLinkedDiscussions: Story = {
   tags: ['!dev', 'interaction'],
-  render: () => <PageStory visitor="Signed In" credentialMode="session" path={conceptsPath} onReady={capture} />,
+  render: () => <PageStory {...member} path={conceptsPath} onReady={capture} />,
   play: async (context) => {
     const directoryView = await directory(context);
     const choice = await directoryView.findByRole('link', { name: translationConcept.name });
@@ -143,7 +150,7 @@ export const BrowseLinkedDiscussions: Story = {
     );
     await expect(visit!.router.state.location.publicHref).toBe(original);
     const topic = canvas.getByRole('link', { name: title });
-    await expect(topic).toHaveAttribute('href', threadLocation(getLocale(), selected));
+    await expect(topic).toHaveAttribute('href', discussionLocation(selected, original));
     await userEvent.click(topic);
     await expect(await canvas.findByRole('heading', { level: 1, name: title })).toBeVisible();
     visit!.router.history.back();
@@ -173,26 +180,13 @@ async function activate(element: HTMLElement) {
 }
 
 export const LaterSubjectPage: Story = {
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      credentialMode="session"
-      path={laterWindow}
-      prepareFixture={prepareSubjectSuggestions}
-    />
-  ),
+  render: () => <PageStory {...member} path={laterWindow} prepareFixture={prepareSubjectSuggestions} />,
 };
 
 export const DiscoverBeyondThisWindow: Story = {
   tags: ['!dev', 'interaction'],
   render: () => (
-    <PageStory
-      visitor="Signed In"
-      credentialMode="session"
-      path={laterWindow}
-      prepareFixture={prepareSubjectSuggestions}
-      onReady={capture}
-    />
+    <PageStory {...member} path={laterWindow} prepareFixture={prepareSubjectSuggestions} onReady={capture} />
   ),
   play: async (context) => {
     await pageReady(context);
@@ -234,7 +228,7 @@ export const DiscoverBeyondThisWindow: Story = {
         const discussion = translationConcept.discussions[0]!;
         await expect(results.getByRole('link', { name: discussion.title ?? m.threads_untitled() })).toHaveAttribute(
           'href',
-          threadLocation(getLocale(), discussion),
+          discussionLocation(discussion, selected),
         );
       } else {
         const empty = await view.findByText(m.realm_linked_no_discussions());
@@ -264,15 +258,7 @@ export const DiscoverBeyondThisWindow: Story = {
 
 export const PageSubjectsAndDiscussionsIndependently: Story = {
   tags: ['!dev', 'interaction'],
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      credentialMode="session"
-      path={directoryPath}
-      prepareFixture={prepareSubjectPaging}
-      onReady={capture}
-    />
-  ),
+  render: () => <PageStory {...member} path={directoryPath} prepareFixture={prepareSubjectPaging} onReady={capture} />,
   play: async (context) => {
     await pageReady(context);
     const view = within(context.canvasElement);
@@ -305,7 +291,7 @@ export const PageSubjectsAndDiscussionsIndependently: Story = {
       await expect(topics.getAllByRole('listitem')).toHaveLength(1);
       await expect(topics.getByRole('link', { name: title })).toHaveAttribute(
         'href',
-        threadLocation(locale, discussion),
+        discussionLocation(discussion, destination),
       );
 
       if (subjectPage > 1) {
@@ -360,15 +346,7 @@ export const PageSubjectsAndDiscussionsIndependently: Story = {
 const laterNotes = `${directoryPath}&subject=${pagingNotes.id}&directoryCursor=more_subjects&threadCursor=more_topics`;
 
 export const LaterLinkedDiscussions: Story = {
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      credentialMode="session"
-      path={laterNotes}
-      prepareFixture={prepareSubjectPaging}
-      onReady={capture}
-    />
-  ),
+  render: () => <PageStory {...member} path={laterNotes} prepareFixture={prepareSubjectPaging} onReady={capture} />,
 };
 
 export const SwitchSubjectAndReturn: Story = {
@@ -412,10 +390,41 @@ export const SwitchSubjectAndReturn: Story = {
   },
 };
 
-export const ExpiredSelection: Story = {
+export const LinkedUnavailable: Story = {
+  parameters: { admitted: ['realm_discussion_directory'] },
   render: () => (
-    <PageStory visitor="Signed In" credentialMode="session" path={`${selectedPath}&threadCursor=expired`} />
+    <PageStory
+      visitor="Signed Out"
+      path={`${laterWindow}&subject=${translationConcept.id}`}
+      prepareFixture={interruptDirectory}
+      onReady={capture}
+    />
   ),
+};
+
+export const RecoverThroughRealmChoices: Story = {
+  ...LinkedUnavailable,
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const switchDirectory = await view.findByRole('link', { name: m.rcm_combine() });
+    await expect(view.getByRole('button', { name: m.realm_shelf_retry() })).toBeVisible();
+    await expect(view.queryByText(translationConcept.name)).toBeNull();
+    await expect(switchDirectory).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/by-address/${interfaceRealmAddress}?view=classification&source=managed&subject=${translationConcept.id}`,
+    );
+    await activate(switchDirectory);
+    await waitFor(() => expect(view.getByRole('heading', { name: m.rcm_managed() })).toHaveFocus());
+    await expect(await view.findByRole('link', { name: translationConcept.discussions[0]!.title! })).toBeVisible();
+    visit!.router.history.back();
+    await waitFor(() => expect(view.getByRole('link', { name: m.rcm_combine() })).toHaveFocus());
+  },
+};
+
+export const ExpiredSelection: Story = {
+  render: () => <PageStory {...member} path={`${selectedPath}&threadCursor=expired`} />,
   play: async (context) => {
     await pageReady(context);
     const view = within(context.canvasElement);
@@ -444,16 +453,18 @@ export const SignedOutSelection: Story = {
       websiteSignInHref(`${home}?view=classification&type=skos%3AConcept&subject=${translationConcept.id}`),
     );
     await expect(canvas.queryByText(translationConcept.name)).toBeNull();
+    await expect(context.canvasElement.querySelector('a[href*="source=managed"]')).toBeNull();
     await expect(context.canvasElement.querySelector('[data-history-return-key=subject]')).toBeNull();
   },
 };
 
 export const WithoutGrant: Story = {
-  render: () => <PageStory visitor="Signed In" credentialMode="session" path={selectedPath} />,
+  render: () => <PageStory {...member} path={selectedPath} />,
   parameters: { admitted: [] },
   play: async (context) => {
     const directoryView = await directory(context, false);
     await expect(await directoryView.findByText(m.realm_linked_unavailable())).toBeVisible();
+    await expect(context.canvasElement.querySelector('a[href*="source=managed"]')).toBeNull();
     await expect(
       within(context.canvasElement).queryByRole('searchbox', { name: m.realm_linked_filter_names() }),
     ).toBeNull();

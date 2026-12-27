@@ -62,10 +62,12 @@ function targets(nav: HTMLElement) {
 
 for (const path of [named, id]) {
   test(`social navigation keeps Classification and the home address without a reading menu at ${path}`, async () => {
-    const visit = { path, hasCatalogue: false, polls: false, current: () => true };
+    const visit = { path, publicRealm: true, hasCatalogue: false, polls: false, current: () => true };
     await render({ ...visit, view: 'home' });
     expect(targets(host)).toEqual([`${path}?view=classification`]);
     expect(host.textContent).not.toContain('Selected works');
+    await render({ ...visit, view: 'home', publicRealm: false });
+    expect(host.querySelector('nav')).toBeNull();
     for (const view of ['classification', 'categories', 'catalogue', 'publications'] as const) {
       await render({ ...visit, view });
       expect(targets(host)).toEqual([`${path}?view=classification`, path]);
@@ -74,7 +76,7 @@ for (const path of [named, id]) {
   });
 
   test(`discussion and reading links keep the scoped public address ${path}`, async () => {
-    const visit = { path, hasCatalogue: true, polls: false, current: () => true };
+    const visit = { path, publicRealm: true, hasCatalogue: true, polls: false, current: () => true };
     await render({ ...visit, view: 'home' });
     const [discussion, reading] = host.querySelectorAll('nav');
     expect(targets(discussion!)).toEqual([`${path}?view=categories`, `${path}?view=classification`]);
@@ -82,6 +84,8 @@ for (const path of [named, id]) {
     expect(reading!.textContent).toContain(m.realm_catalogue_browse());
     expect(reading!.textContent).toContain(m.rw_realm_public_selection());
     expect(host.querySelector('button, [role="tab"], a[aria-current], a[href*="manage"]')).toBeNull();
+    await render({ ...visit, view: 'home', publicRealm: false });
+    expect(targets(host)).toEqual([`${path}?view=categories`, `${path}?view=catalogue`, `${path}?view=publications`]);
 
     await render({ ...visit, view: 'classification' });
     expect(host.querySelector('a[aria-current="page"]')?.textContent).toBe(m.realm_view_classification());
@@ -104,7 +108,13 @@ test('return addresses keep the selected public page and clear filters on Home',
     ['?node=publications&cursor=older', 'publications'],
     ['?node=characters&cursor=older', 'categories'],
   ] as const) {
-    await render({ ...realmVisit(named + suffix), polls: true, current: () => true });
+    await render({
+      ...realmVisit(named + suffix),
+      publicRealm: true,
+      hasCatalogue: true,
+      polls: true,
+      current: () => true,
+    });
     const selected = host.querySelectorAll('nav [aria-current="page"]');
     expect(selected).toHaveLength(1);
     expect(selected[0]!.getAttribute('href')).toBe(`${named}?view=${view}`);
@@ -114,7 +124,14 @@ test('return addresses keep the selected public page and clear filters on Home',
 
 test('Polls requires the same live reader and all links recheck their visit before activation', async () => {
   let current = true;
-  const visit = { path: named, view: 'home' as const, hasCatalogue: true, polls: true, current: () => current };
+  const visit = {
+    path: named,
+    view: 'home' as const,
+    publicRealm: true,
+    hasCatalogue: true,
+    polls: true,
+    current: () => current,
+  };
   const polls = () => host.querySelector<HTMLAnchorElement>('a[href$="?view=polls"]');
   await render(visit);
   expect(polls()).toBeNull();

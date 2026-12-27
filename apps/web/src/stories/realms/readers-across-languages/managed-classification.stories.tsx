@@ -146,11 +146,7 @@ export const SearchWithinSection: Story = {
     await expect(origin.searchParams.get('cursor')).toBe('past_hidden_rows');
     const row = within(result.closest('li')!);
     await expect(
-      row.getByText(
-        (_, element) =>
-          element?.firstElementChild?.tagName === 'BDI' &&
-          element.textContent?.includes(m.rcm_approved_link()) === true,
-      ),
+      row.getByRole('link', { name: (name) => name.includes(m.rcm_approved_link()) }),
     ).toBeVisible();
     const refine = row.getByRole('link', { name: /Status · Featured/ });
     const selection = new URL(refine.getAttribute('href')!, destination).searchParams;
