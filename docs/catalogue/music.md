@@ -10,8 +10,8 @@ audio is available.
 
 In **Works and parts**, select **Music used**. Compare the supplied time, scene, version,
 role and credit on each occurrence. Two cuts can give different answers at the same time.
-**References** belongs to that placement. An uncited credit is still uncited if the recording
-has liner notes. A composition, album or edition leaves the specific recording unresolved.
+Open **Citations** on the placement. Liner notes can identify a recording without
+confirming its use in a scene. A composition, album or edition leaves the specific recording unresolved.
 Open a recording to check its performers. The inverse **Music heard in** list returns to
 the works that used it. [Evidence and alternatives](../research/index/recordings-and-copies.md#from-an-episode-to-a-pressing)
 

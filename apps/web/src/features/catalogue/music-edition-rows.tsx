@@ -185,6 +185,24 @@ function editionName(row: Edition, locale: string) {
     : undefined;
 }
 
+function trackListing(row: Edition, locale: string) {
+  if (!row.summary || row.property !== 'schema:track') return '';
+  const o = { locale: locale as never };
+  const holder = musicReleaseEntry(row.summary.type, row.summary.types)
+    ? m.music_release_edition({}, o)
+    : row.summary.type === 'schema:MusicAlbum'
+      ? m.music_release_album({}, o)
+      : '';
+  const position = row.assertion?.qualifiers.find(
+    (part) => part.property.id === 'schema:position' && part.property.data_type === 'string',
+  )?.value;
+  const track =
+    position?.type === 'value' && typeof position.content === 'string'
+      ? m.music_listing_track({ position: position.content }, o)
+      : '';
+  return [holder, track].filter(Boolean).join(' · ');
+}
+
 /** Compare at most three deliberately opened rows on this membership page. No row prefetch. */
 export function MusicEditionRows({
   rows,
@@ -209,6 +227,7 @@ export function MusicEditionRows({
         )
       : '');
   const names = rows.map((row) => editionName(row, locale));
+  const listings = rows.map((row) => trackListing(row, locale));
   const o = { locale: locale as never };
   return (
     <>
@@ -227,27 +246,13 @@ export function MusicEditionRows({
                 {m.work_parts_unresolved({}, o)}
               </ListRow>
             );
-          const position =
-            row.property === 'schema:track' &&
-            row.assertion?.qualifiers.find(
-              (part) => part.property.id === 'schema:position' && part.property.data_type === 'string',
-            )?.value;
-          const track =
-            position && position.type === 'value' && typeof position.content === 'string'
-              ? m.music_listing_track({ position: position.content }, o)
-              : '';
           const isEdition = musicReleaseEntry(row.summary.type, row.summary.types);
-          const holder =
-            row.property === 'schema:track'
-              ? isEdition
-                ? m.music_release_edition({}, o)
-                : row.summary.type === 'schema:MusicAlbum'
-                  ? m.music_release_album({}, o)
-                  : ''
-              : '';
-          const option =
-            names.indexOf(label) !== names.lastIndexOf(label) ? m.music_edition_option({ number: i + 1 }, o) : '';
-          const choice = [holder, track, option].filter(Boolean).join(' · ');
+          const ambiguous = names.some(
+            (name, index) => index !== i && name === label && listings[index] === listings[i],
+          );
+          const choice = [listings[i], ambiguous ? m.music_edition_option({ number: i + 1 }, o) : '']
+            .filter(Boolean)
+            .join(' · ');
           const title = choice ? choice + ' · ' + label : label;
           const canRead =
             (!address?.type || (address.property === 'schema:track' && !!row.assertion)) &&
