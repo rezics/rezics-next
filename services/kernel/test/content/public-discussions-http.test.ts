@@ -92,7 +92,7 @@ test('public browsing requires an opening, keeps actual denials and reveals only
       {
         revision: original.revision,
         policyRevision: 1,
-        asManager: true,
+        filingAs: 'manager',
         openingRevisionId: original.openingRevisionId,
         choices,
       },
@@ -152,7 +152,7 @@ test('public browsing requires an opening, keeps actual denials and reveals only
     await w.checked('GET', privateDirectory + '?fieldsOnly=yes&query=about', undefined, 400);
     await w.checked('GET', privateDirectory + '?threadId=' + thread.id + phrase, undefined, 400);
     expect(JSON.stringify(page)).not.toMatch(
-      /managerOnly|restrictedWith|boardId|canManage|canClassify|approvable|policyRevision/,
+      /managerOnly|restrictedWith|boardId|canManage|filingAs|approvable|policyRevision/,
     );
     expect(page).toHaveProperty('fields.0.options.1.description', 'Compare the two printings.');
     expect(page).toHaveProperty('fields.0.options.2.description', 'Name the translator.');
@@ -233,14 +233,14 @@ test('public browsing requires an opening, keeps actual denials and reveals only
     ]);
     // Even a manager cannot turn a partially disclosed list into a withdrawal.
     const current = (await w.checked('GET', privateDirectory + '?threadId=' + thread.id, undefined, 200)).thread;
-    expect(current).toMatchObject({ canClassify: false, choices: [general.id] });
+    expect(current).toMatchObject({ filingAs: null, choices: [general.id] });
     await w.checked(
       'PUT',
       privateDirectory + '/' + thread.id,
       {
         revision: current.revision,
         policyRevision: 1,
-        asManager: true,
+        filingAs: 'manager',
         openingRevisionId: original.openingRevisionId,
         choices: [general.id],
       },

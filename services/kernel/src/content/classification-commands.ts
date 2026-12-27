@@ -165,20 +165,26 @@ export async function classifyDiscussion(
   if (route === null) throw new ContentNotFoundError();
   if (!Value.Check(DiscussionAssignmentInput, input)) throw new ProblemError('invalid_request');
   const body = structuredClone(input);
-  // Bind the acting capacity into the receipt. A former manager cannot replay the same
-  // decision as an ordinary author after the resulting protected choices have become current.
+  // Bind the acting capacity into the receipt. Losing a grant cannot turn an earlier
+  // management or delegated write into an author replay.
+  const asManager = body.filingAs === 'manager';
   const authority = await accessCommandAuthorization(
     deps.access,
     actor,
-    body.asManager ? 'realm:manage' : 'realm:participate',
-    body.asManager ? realm : realmParticipationAnchor(realm).resource,
+    asManager ? 'realm:manage' : 'realm:participate',
+    asManager ? realm : realmParticipationAnchor(realm).resource,
     { pool: deps.pool, deadline },
     () => new GrantDeniedError(),
   );
   const prepare = async (attempt: CommandAttempt) => {
     await classificationGate(deps, actor, deadline, CLASSIFY_THREAD_ACTION);
     const proof = await authority.prepare!(attempt);
-    const access = await prepareClassificationRealm(deps, realm, { actor, deadline }, attempt);
+    const access = await prepareClassificationRealm(
+      deps,
+      realm,
+      { actor, deadline, checkDelegation: body.filingAs === 'delegate' },
+      attempt,
+    );
     const readContext = { actor, deadline };
     const { value: policy } = await snapshot(deps, realmId, readContext, (client) =>
       classificationPolicy(client, realm),
@@ -217,8 +223,9 @@ export async function classifyDiscussion(
       const { proof, access, verify, opening, revision, policy } = evidence as Awaited<ReturnType<typeof prepare>>;
       const home = await partitionReadClient(tx, partitionOf(realm.route));
       const mode = await authority.authorize(home, attempt, proof);
-      const { canManage } = await access(home);
-      if (body.asManager && !canManage) throw new GrantDeniedError();
+      const { canManage, canFileForOthers } = await access(home);
+      if ((asManager && !canManage) || (body.filingAs === 'delegate' && !canFileForOthers))
+        throw new GrantDeniedError();
       const current = await classificationPolicy(home, realm);
       if (current.boardId !== policy.boardId || current.revision !== policy.revision) conflict();
       const row = await source.run(tx, { route, thread_id: threadId, term: '', headline: '' });
@@ -229,7 +236,7 @@ export async function classifyDiscussion(
         row.first_post_id !== opening.id
       )
         throw new ContentNotFoundError();
-      if (!body.asManager && row.author_account_id !== actor.accountId) throw new GrantDeniedError();
+      if (body.filingAs === 'author' && row.author_account_id !== actor.accountId) throw new GrantDeniedError();
       if (row.classification_revision !== revision || row.head_revision_id !== opening.revisionId) conflict();
       await verify(tx);
       return mode;
@@ -259,7 +266,7 @@ export async function classifyDiscussion(
         row.head_revision_id,
         references,
       );
-      checkClassificationChange(fields, before, body.choices, body.asManager, references);
+      checkClassificationChange(fields, before, body.choices, asManager, references);
       const choices = fields.flatMap((field) =>
         field.options.flatMap((option) => (body.choices.includes(option.id) ? [option.id] : [])),
       );

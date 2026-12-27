@@ -29,6 +29,7 @@ const extras = [
   'realm:restore',
   'realm:ban',
   'realm:publish',
+  'thread:classify',
   'report:create',
   'reaction:set',
   'moderation:hide',

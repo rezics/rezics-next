@@ -936,12 +936,12 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         },
         detail: {
           operationId: 'realm.discussion_classifications_set',
-          description: 'Change filing as the opening author with participation, or with current Realm management.',
+          description: 'Classify as the opening author, a delegated participant or a manager of this Realm.'
           'x-exposure': 'gate:realm_discussion_classification',
           'x-action': CLASSIFY_THREAD_ACTION,
           'x-required-actions': [CLASSIFY_THREAD_ACTION, 'realm:read'],
           'x-private-response': true,
-          'x-authority-resource-types': ['community.realm', 'content.thread'],
+          'x-resource-types': ['community.realm'],
           'x-rate-limit': writeRate(),
           security: writeSecurity,
         },

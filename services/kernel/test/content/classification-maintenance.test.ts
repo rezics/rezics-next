@@ -221,7 +221,7 @@ test('a missing choice makes coverage incomplete and a late filing restores only
       {
         revision: 1,
         policyRevision: 1,
-        asManager: true,
+        filingAs: 'manager',
         choices: [second],
         openingRevisionId: thread.firstPost.revisionId,
       },

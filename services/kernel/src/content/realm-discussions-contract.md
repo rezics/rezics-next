@@ -25,8 +25,8 @@ Under `/v1/realms/{realmId}` use the smallest operation that answers the questio
 | GET `discussionForm` | A signed-in writer with `thread:create`, `realm:participate` and current access to a public Realm gets policy and visible choices. No Thread records or private directory grant required. |
 | GET `discussionClassifications?fieldsOnly=yes` | Inspect the policy under the explicit `realm_discussion_classification` platform grant and `realm:read`. Unavailable Subject slots omit the Subject ID and name. |
 | PUT `discussionFields` | An authorized manager submits `policyRevision` and the full set of fields. Read back the new definition to obtain the assigned IDs. |
-| GET `discussionClassifications?threadId=…` | Inspect one current Thread, its opening revision, selection revision, visible choices, eligible approvals and editing capability. This read bypasses the directory projection. |
-| PUT `discussionClassifications/{threadId}` | Submit `policyRevision`, `revision`, `openingRevisionId`, `asManager` and the entire proposed `choices`. Require current participation and opening authorship, or act explicitly with `realm:manage`. |
+| GET `discussionClassifications?threadId=…` | Inspect one current Thread, its opening revision, selection revision, visible choices, eligible approvals and current filing capacity. This read bypasses the directory projection. |
+| PUT `discussionClassifications/{threadId}` | Submit `policyRevision`, `revision`, `openingRevisionId`, the observed `filingAs` and the entire proposed `choices`. |
 | GET `discussionClassifications` with list predicates | Traverse current disclosures for this Realm. Use the [public operations](#read-a-shared-discussion-link) for visitors admitted to public browsing. |
 
 Private queries and watches of individual choices require `realm:read_discussion_classifications`.
@@ -37,6 +37,30 @@ binds the actual account and capacity into the receipt, uses current grants befo
 rejects a new stale change with 409. Use the same idempotency key and body after a lost response.
 A later refusal cannot prove the first request failed. Reconcile the observed publication or
 decision before issuing a replacement.
+
+### Delegate ordinary filing
+
+An owner with grant authority can give a participant **Classify discussions** in
+[Resource access](../../../../apps/web/src/accounts/resource-access/README.md). Use a direct
+`thread:classify` grant on the exact Realm. The permission uses the existing expiry and revocation
+flow. It does not give access to the Realm, the classification product or the field editor.
+
+The private single-Thread read returns `filingAs` only for a complete selection. A manager
+receives `manager`. Otherwise a current participant receives `author` for their opening or
+`delegate` for another opening with the local permission. A null value leaves the Thread read-only.
+These results require the client scope. The command checks participation and authorship or
+delegation again at the time of the write, including on retries. The manager path checks
+`realm:manage`. Delegation and management require an owned Realm.
+
+An author or delegate can change ordinary assignments while preserving every protected choice,
+approval and protected combination. Only a manager can change those restrictions or their
+protected values. Revoking a grant leaves previous assignments in place.
+
+Each private single-Thread observation adds at most one exact permission check on the existing
+Realm anchor. The final observation must agree. Each delegated command attempt adds the same check
+before receipt lookup. Directory pages, posting forms and field edits perform no delegate lookup.
+No query enumerates participants to decide who can file.
+[Native examples](../../test/content/discussion-classification-http.test.ts)
 
 ### Which changes are valid?
 

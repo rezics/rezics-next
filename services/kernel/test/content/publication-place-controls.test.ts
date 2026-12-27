@@ -317,7 +317,7 @@ test('independent direct watch choices preserve continuous enrollment and delive
               revision: current.revision,
               openingRevisionId: current.openingRevisionId,
               choices: next,
-              asManager: true,
+              filingAs: 'manager',
             },
             200,
           );

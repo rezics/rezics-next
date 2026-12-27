@@ -228,7 +228,7 @@ async function readClassificationWindow(
   const observe = async () => {
     const verify = directory
       ? await prepareClassificationRead(deps, realm, context)
-      : await prepareClassificationRealm(deps, realm, context);
+      : await prepareClassificationRealm(deps, realm, { ...context, checkDelegation: !!query.threadId });
     const participate = directory
       ? undefined
       : await accessCheck(deps.access, actor, 'realm:participate', realmParticipationAnchor(realm).resource, {
@@ -250,6 +250,7 @@ async function readClassificationWindow(
         ...policy,
         canManage,
         canParticipate,
+        canFileForOthers: 'canFileForOthers' in authority && authority.canFileForOthers,
         ready: !listing || projection?.ready === true,
         generation: projection?.generation ?? null,
         continuation: projection?.continuation ?? null,
@@ -392,11 +393,14 @@ async function readClassificationWindow(
     if (query.answerStatus && answer !== query.answerStatus) continue;
     const item = { id, boardId, title: opening.title, choices };
     if (query.threadId && !directory && actor.kind === 'account') {
-      const canClassify =
-        actor.scopes.includes(CLASSIFY_THREAD_ACTION) &&
-        current.length === choices.length &&
-        (initial.value.canManage === true ||
-          (assignment.author_account_id === actor.accountId && initial.value.canParticipate === true));
+      let filingAs: NonNullable<DiscussionResponse['thread']>['filingAs'] = null;
+      if (actor.scopes.includes(CLASSIFY_THREAD_ACTION) && current.length === choices.length) {
+        if (initial.value.canManage) filingAs = 'manager';
+        else if (initial.value.canParticipate) {
+          if (assignment.author_account_id === actor.accountId) filingAs = 'author';
+          else if (initial.value.canFileForOthers) filingAs = 'delegate';
+        }
+      }
       const approvable = fields.flatMap((field) =>
         field.source === 'approval'
           ? field.options.flatMap((value) =>
@@ -408,7 +412,7 @@ async function readClassificationWindow(
       );
       thread = {
         ...item,
-        canClassify,
+        filingAs,
         approvable,
         revision: assignment.classification_revision,
         openingRevisionId: opening.revisionId,
@@ -470,6 +474,7 @@ async function readClassificationWindow(
     (end.value.generation !== initial.value.generation && !extended) ||
     end.value.ready !== initial.value.ready ||
     end.value.canManage !== initial.value.canManage ||
+    end.value.canFileForOthers !== initial.value.canFileForOthers ||
     end.value.canParticipate !== initial.value.canParticipate
   )
     throw new ProblemError('dependency_unavailable');

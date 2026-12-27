@@ -96,6 +96,7 @@ export const PublicDiscussionLabelsResponse = t.Object(
 export type PublicDiscussionQuery = Static<typeof PublicDiscussionClassificationsQuery>;
 export type PublicDiscussionResponse = Static<typeof PublicDiscussionClassificationsResponse>;
 export type PublicDiscussionLabels = Static<typeof PublicDiscussionLabelsResponse>;
+const filingCapacity = t.Union([t.Literal('author'), t.Literal('delegate'), t.Literal('manager')]);
 export const DiscussionClassificationsResponse = t.Object(
   {
     realmId: id,
@@ -113,7 +114,7 @@ export const DiscussionClassificationsResponse = t.Object(
           boardId: id,
           revision: ClassificationRevision,
           openingRevisionId: id,
-          canClassify: t.Boolean(),
+          filingAs: t.Union([filingCapacity, t.Null()]),
           approvable: t.Array(id, { maxItems: 64 }),
         },
         closed,
@@ -136,7 +137,7 @@ export const DiscussionAssignmentInput = t.Object(
     policyRevision: ClassificationRevision,
     revision: ClassificationRevision,
     openingRevisionId: id,
-    asManager: t.Boolean(),
+    filingAs: filingCapacity,
     choices: DiscussionChoices,
   },
   closed,
