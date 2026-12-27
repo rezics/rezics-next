@@ -796,6 +796,18 @@ function OccurrenceControls({
     );
   }
 
+  const filmReturn =
+    film && listAllowed ? (
+      <Link
+        to="/library/progress"
+        search={{ subjectId: session.subjectId, state: 'completed' }}
+        preload={false}
+        className="ui-touch-target flex w-fit items-center text-sm font-medium text-primary underline underline-offset-4"
+      >
+        {m.library_diary_film_all()}
+      </Link>
+    ) : null;
+
   return (
     <section className="@container/journal min-w-0 space-y-4 border-t pt-4 [overflow-wrap:anywhere]">
       <div>
@@ -817,16 +829,7 @@ function OccurrenceControls({
           {m.library_diary_heading()}
         </Link>
       ) : null}
-      {film && listAllowed && !editing ? (
-        <Link
-          to="/library/progress"
-          search={{ subjectId: session.subjectId, state: 'completed' }}
-          preload={false}
-          className="ui-touch-target flex w-fit items-center text-sm font-medium text-primary underline underline-offset-4"
-        >
-          {m.library_diary_film_all()}
-        </Link>
-      ) : null}
+      {!editing && filmReturn}
       {query.isPending ? <p role="status">{m.library_occurrence_loading()}</p> : null}
       {journal && rejected && !editing ? (
         <div className="space-y-2">
@@ -1066,6 +1069,7 @@ function OccurrenceControls({
                   {m.library_diary_show_entry()} · {diaryPeriodTitle(savedPeriod)}
                 </Link>
               ) : null}
+              {!firstUnsaved && filmReturn}
             </div>
           ) : null}
           {needsComparison ? (
@@ -1272,7 +1276,9 @@ function JournalTarget({ session }: { session: ProgressSessionView }) {
           ) : (
             m.library_diary_subject_unavailable()
           )}
-          {film && <ResourceIdentifier value={session.subjectId} label={m.library_progress_subject()} />}
+          {film && (
+            <ResourceIdentifier className="ms-2" value={session.subjectId} label={m.library_progress_subject()} />
+          )}
         </p>
         {session.versionSubjectId !== null ? (
           <p>
@@ -1282,7 +1288,13 @@ function JournalTarget({ session }: { session: ProgressSessionView }) {
             {session.versionSubject ? (
               <>
                 <LibraryTitle label={session.versionSubject.label} locale={locale} />
-                {film && <ResourceIdentifier value={session.versionSubjectId} label={m.library_diary_film_edition()} />}
+                {film && (
+                  <ResourceIdentifier
+                    className="ms-2"
+                    value={session.versionSubjectId}
+                    label={m.library_diary_film_edition()}
+                  />
+                )}
               </>
             ) : film ? (
               m.library_diary_film_unavailable()
