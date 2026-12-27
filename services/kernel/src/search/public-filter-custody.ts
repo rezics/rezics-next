@@ -46,6 +46,8 @@ import repairPage from './public-filter-custody-repair-page.sql';
 import repairEffect from './public-filter-custody-repair-effect.sql';
 import repairPages from './public-filter-custody-repair-pages.sql';
 import repairState from './public-filter-custody-repair-state.sql';
+import facetMarker from './public-filter-facet-marker.sql';
+import facetReceipt from './public-filter-facet-receipt.sql';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -429,12 +431,14 @@ function isReleaseReference(
 ): release is CustodyReleaseReference {
   return 'authority' in release && release.authority === 'semantic.readRelease';
 }
-async function hasReleaseAuthority(pool: Queryable, meter: Meter, digest: string) {
-  // The metered pool can borrow a different client for each statement. Keep
-  // the complete text-row codec on this query-only transport.
-  const db = {
-    query: ((query: NativeReadQueryConfig) => sql(pool, meter, query)) as PoolClient['query'],
+function meteredQueries(connection: Queryable, meter: Meter): Queryable {
+  // Preserve the text-row codec on the metered pool and its transaction clients.
+  return {
+    query: ((query: NativeReadQueryConfig) => sql(connection, meter, query)) as PoolClient['query'],
   };
+}
+async function hasReleaseAuthority(pool: Queryable, meter: Meter, digest: string) {
+  const db = meteredQueries(pool, meter);
   return Boolean(
     (await nativeSourceQuery(db, releaseExists, { route: 0, digest })) ||
     (await nativeSourceQuery(db, compositeReference, { digest })),
@@ -3084,7 +3088,11 @@ export function createPublicFilterCustody(
       return run(context, async (meter) => {
         const consumer = await registered(input.registration, meter);
         const marker = { storage: 'facet-population-v1', property: input.property, build: input.build };
-        const key = [input.registration.partition, input.registration.id, input.build];
+        const key = {
+          partition_no: input.registration.partition,
+          registration: input.registration.id,
+          build: input.build,
+        };
         return transaction(meter, async (client) => {
           await admitPreparationWrite(client, meter, { registration: input.registration, consumer });
           // Only the original owner of a bound facet definition can retain this
@@ -3092,31 +3100,20 @@ export function createPublicFilterCustody(
           const saved = await sql(
             client,
             meter,
-            `INSERT INTO search.public_filter_prepared
-              (partition_no,registration,build,generation,rows,segment_state)
-             SELECT partition_no,id,$3,1,$4,'facet' FROM search.public_filter_registration
-             WHERE (partition_no,id)=($1,$2) AND consumer_bootstrap=$3 AND consumer_work IS NOT NULL
-               AND semantic.public_filter_native_json(definition::jsonb)#>>'{data,capture,facetPopulation}'=$5
-             ON CONFLICT (partition_no,registration,build,generation) DO UPDATE SET build=EXCLUDED.build
-             WHERE public_filter_prepared.state='active' AND public_filter_prepared.segment_state='facet'
-               AND public_filter_prepared.rows=EXCLUDED.rows RETURNING build`,
-            [...key, encode(marker), input.property],
+            facetMarker.sql,
+            nativeQueryValues(facetMarker, { ...key, marker: encode(marker), property: input.property }),
           );
-          if (saved.rowCount !== 1) throw new Failure('binding_mismatch');
-          const prior = await sql(
-            client,
-            meter,
-            `SELECT queried,covered,prepared_rows,state FROM search.public_filter_observation
-             WHERE (partition_no,registration,prepared_build,prepared_generation)=($1,$2,$3,1)
-             ORDER BY observation DESC LIMIT 1`,
-            key,
-          );
-          const row = prior.rows[0];
-          if (row) {
+          if (saved.rowCount !== 1 || typeof saved.rows[0]?.created !== 'boolean')
+            throw new Failure('binding_mismatch');
+          if (!saved.rows[0]!.created) {
+            const row = await nativeSourceQuery(meteredQueries(client, meter), facetReceipt, {
+              ...key,
+              now_ms: String(Date.now()),
+            });
+            if (!row) throw new Failure('observation_lost');
             const value = decode<PublicFilterQueriedObservation>(row.queried);
             queried(value);
             if (
-              row.state !== 'open' ||
               row.covered !== encode(input.covered) ||
               row.prepared_rows !== encode(marker) ||
               !isDeepStrictEqual(value.consumer, consumer) ||
