@@ -13,7 +13,7 @@ import {
   useParams,
   useSearch,
 } from '@tanstack/react-router';
-import { serializeDocument } from '@rezics/document';
+import { fromPlainText, serializeDocument } from '@rezics/document';
 import {
   KnowledgePrivateAccessEntry,
   type KnowledgePrivateOperations,
@@ -97,6 +97,11 @@ type Scenario =
 /** Contract-shaped examples for interface review; these callbacks are not a native publisher or proof. */
 function exampleSources(scenario: Scenario) {
   const linked = scenario === 'linked' || scenario === 'backlinks';
+  const signal = crypto.randomUUID();
+  const sceneVersion = (text: string, signalLine: number) => {
+    let line = 0;
+    return fromPlainText(text, 'text', () => (line++ === signalLine ? signal : crypto.randomUUID()));
+  };
   const base: KnowledgePrivateHead = {
     accountId: viewer,
     notebookId,
@@ -108,29 +113,30 @@ function exampleSources(scenario: Scenario) {
     licence: 'CC-BY-SA-4.0',
     subjectIds: [knowledgeSubjectId],
     references: [],
-    body: knowledgeBody(
-      'A promise changes what Mara is willing to risk. The decision remains hers, even when the ferry horn makes the cost of waiting audible.\nThe private scene notes remain independent of this selected analysis.',
-    ),
+    body:
+      scenario === 'backlinks'
+        ? sceneVersion(
+            'Two flashes mean her sister is waiting.\nMara folds the letter into her pocket.\nThe keeper has left the gate open.\nA bell sounds from the quay.\nThe ticket is still dry.\nThe keeper watches from the tower.\nMara could stay. She boards the last ferry to keep her promise.',
+            0,
+          )
+        : knowledgeBody(
+            'A promise changes what Mara is willing to risk. The decision remains hers, even when the ferry horn makes the cost of waiting audible.\nThe private scene notes remain independent of this selected analysis.',
+          ),
   };
   const previous: KnowledgePrivateHead = {
     ...base,
     revisionId: knowledgeRevisionId,
     title: 'A promise at the lighthouse',
-    body: knowledgeBody(
-      'Mara leaves because the ferry is about to depart. The first draft treats the decision as inevitable.',
-    ),
+    body:
+      scenario === 'backlinks'
+        ? sceneVersion(
+            'The last ferry leaves in a minute. Mara has no choice but to run.\nOne lamp means the keeper is home.',
+            1,
+          )
+        : knowledgeBody(
+            'Mara leaves because the ferry is about to depart. The first draft treats the decision as inevitable.',
+          ),
   };
-  if (scenario === 'backlinks') {
-    const earlier = knowledgeBody(
-      'The last ferry leaves in a minute. Mara has no choice but to run.\nOne lamp means the keeper is home.',
-    );
-    previous.body.doc.content = earlier.doc.content!;
-    const draft = knowledgeBody(
-      'Two flashes mean her sister is waiting.\nMara folds the letter into her pocket.\nThe keeper has left the gate open.\nA bell sounds from the quay.\nThe ticket is still dry.\nThe keeper watches from the tower.\nMara could stay. She boards the last ferry to keep her promise.',
-    );
-    draft.doc.content![0]!.attrs = earlier.doc.content![1]!.attrs!;
-    base.body.doc.content = draft.doc.content!;
-  }
   const citation = { id: 'keeper', role: 'cites', target: { kind: 'document', documentId: secondDocumentId } } as const;
   const notebookDocument =
     scenario === 'publication'

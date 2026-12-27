@@ -1,12 +1,25 @@
 # Can Notes replace a writer’s backlink review?
 
-[Backlinks to a saved revision](../../knowledge/references.md#backlinks-to-a-saved-revision)
+[Current contract](../../knowledge/references.md#backlinks-to-a-saved-revision)
 
 **Use Notes to check which arguments still depend on an earlier draft. Keep a live
 notebook for discovery by name.** These jobs diverge as soon as an author rewrites a
 paragraph. A scene can still mention the page, link to its current version, quote the
 old version accurately or rely on a claim that no longer holds. Only the author can
 tell which quotation needs to move.
+
+## A public round trip
+
+On 27 December 2026 I followed the automatic-update link on Obsidian’s
+[Internal links](https://obsidian.md/help/links) page. It opened a
+[specific heading in Settings](https://obsidian.md/help/settings#Automatically+update+internal+links).
+I followed the Backlinks link from Settings. At the bottom of that
+[public note](https://obsidian.md/help/plugins/backlinks), I counted 15 referring
+pages, including Settings. Clicking that entry took me to
+[Settings](https://obsidian.md/help/settings) without a heading in the address.
+This was the published reader. It illustrates why knowing the source page and
+recovering a particular use are separate operations. The private plugin can show
+more context.
 
 ## What happens at the other end of a link?
 
@@ -25,7 +38,10 @@ private vault or test a signed-in competitor workspace.
 
 Start in **Notes → The lighthouse → The promise and its cost**. Keep an unfinished
 ending in the editor. The [outgoing visit](../reading-and-writing/references.md#how-can-a-writer-check-the-right-page-without-leaving-a-draft)
-lets the writer choose a note and check what it says. The reverse question is which
+lets the writer choose a note and check what it says. **Link a note** starts with
+a live document. To create an incoming reference for this review, the writer uses
+**Add reference → Exact revision** in the referring scene, chooses a source
+paragraph, applies the reference and saves the scene. The reverse question is which
 scenes still depend on *A promise at the lighthouse*, an earlier version of this page.
 
 1. Open **Saved revisions**, open the history and choose **Backlinks** on that
