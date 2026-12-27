@@ -11,6 +11,8 @@ export const PLATFORM_ADMIN_PROFILE = Object.freeze({
     'gate:account_authenticator',
     'gate:any',
     'gate:device_authorization',
+    'gate:realm_book_labels',
+    'gate:realm_discussion_classification',
     'gate:vault',
     'staff:read_audit',
   ]),
@@ -32,7 +34,14 @@ export function freshPlatformAdmin(proof: SessionProof, now: number): boolean {
   );
 }
 
-export type AdminProduct = 'vault' | 'device_authorization' | 'account_authenticator';
+const products = [
+  'vault',
+  'device_authorization',
+  'account_authenticator',
+  'realm_discussion_classification',
+  'realm_book_labels',
+] as const;
+export type AdminProduct = (typeof products)[number];
 export type AdminChange =
   | { operation: 'suspend' | 'reinstate'; reason: string }
   | { operation: 'grant' | 'revoke'; product: AdminProduct };
@@ -77,7 +86,7 @@ export type PlatformAdmin = (input: {
   deadline: number;
 }) => Promise<AdminResult>;
 
-function exact(body: Record<string, unknown>, fields: string[]) {
+function exact(body: Record<string, unknown>, fields: readonly string[]) {
   return Object.keys(body).length === fields.length && fields.every((key) => Object.hasOwn(body, key));
 }
 const uuid = (v: unknown): v is string =>
@@ -120,10 +129,13 @@ export function isAdminRequest(body: unknown): body is AdminRequest {
   return (
     (body.operation === 'grant' || body.operation === 'revoke') &&
     exact(body, [...change, 'product']) &&
-    (body.product === 'vault' ||
-      body.product === 'device_authorization' ||
-      (body.product === 'account_authenticator' && body.operation === 'grant'))
+    products.some((product) => body.product === product) &&
+    (body.operation === 'grant' || body.product !== 'account_authenticator')
   );
+}
+
+function isAdminGrants(value: unknown): value is AdminAccount['grants'] {
+  return record(value) && exact(value, products) && products.every((product) => typeof value[product] === 'boolean');
 }
 
 function isAdminAccount(a: unknown): a is AdminAccount {
@@ -137,11 +149,7 @@ function isAdminAccount(a: unknown): a is AdminAccount {
     typeof a.fenced === 'boolean' &&
     typeof a.governor === 'boolean' &&
     revision(a.revision) &&
-    record(a.grants) &&
-    exact(a.grants, ['vault', 'device_authorization', 'account_authenticator']) &&
-    typeof a.grants.vault === 'boolean' &&
-    typeof a.grants.device_authorization === 'boolean' &&
-    typeof a.grants.account_authenticator === 'boolean'
+    isAdminGrants(a.grants)
   );
 }
 
