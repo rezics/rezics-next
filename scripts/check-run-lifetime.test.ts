@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, expect, setSystemTime, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -15,6 +15,11 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { releaseCheckGit, stageCheckGit } from './check-git.ts';
+import {
+  checkRunPreparationJournalFile,
+  withCheckRunPreparationFence,
+  writePreparationJournal,
+} from './check-run-preparation.ts';
 import {
   discardRegisteredCheckRunFailedSnapshot,
   prepareCandidateSnapshot,
@@ -50,6 +55,7 @@ import {
   persistCheckRunPreparedInvocation,
   reconcileCheckRunInvocation,
   registerCheckRunInvocation,
+  retireLocalCheckCopy,
   stageCheckRunFinalSettlement,
   setCheckRunUnknown,
   withCheckRunSpawnPermit,
@@ -478,6 +484,181 @@ test('bounded maintenance resumes by checked UUID and releases only completed pr
   expect(second.cursor).toMatchObject({ output: ids[1], hasMore: false });
   expect(second.accounting.removed).toBe(1);
   expect(snapshots.every(({ workspace, scratch }) => !existsSync(workspace) && !existsSync(scratch))).toBe(true);
+});
+
+test('local copy retirement preserves rejected output and working inputs across interrupted Git removal', async () => {
+  const root = fixtureRoot();
+  const stateDirectory = privateDirectory(root, 'state');
+  const { candidate: repository } = gitCandidate(root);
+  writeFileSync(join(repository, '.gitignore'), '.temp/\n');
+  git(repository, ['add', '.gitignore']);
+  git(repository, ['commit', '-m', 'exclude run output']);
+  const head = git(repository, ['rev-parse', 'HEAD']);
+  git(repository, ['update-ref', 'refs/remotes/origin/dev', head]);
+  const caller = join(root, 'caller');
+  git(repository, ['worktree', 'add', '--detach', caller, head]);
+  const id = randomUUID();
+  const scratch = join(privateDirectory(repository, '.temp'), `check-run-${id}`);
+  const workspace = join(scratch, 'workspace');
+  const returns = ['.temp/observation'];
+  const path = '.temp/observation/frame';
+  const input = 'uncommitted diagnostic';
+  writeFileSync(join(caller, 'case.txt'), input);
+  const frozen = await prepareCandidateSnapshot(caller, head, dirname(scratch), returns, { scratch, workspace });
+  // Copying a tracked file again invalidates the index stat without changing its content.
+  writeFileSync(join(workspace, 'source.txt'), readFileSync(join(caller, 'source.txt')));
+  const registration = await registerCheckRunInvocation(
+    {
+      ...binding(),
+      indexTree: frozen.indexTree,
+      sourceRevision: head,
+      sourceSha256: frozen.sourceHash,
+      returnsSha256: digest(JSON.stringify(returns)),
+    },
+    {
+      invocationId: id,
+      stateDirectory,
+      candidateWorkspace: caller,
+      snapshot: { ...frozen, sourceSha256: frozen.sourceHash },
+      returns,
+    },
+  );
+  const output = 'original frame';
+  const final = maintenanceFinal(registration, {
+    status: 'failed',
+    declarationsSha256: registration.binding.returnsSha256,
+    entries: [{ path, sha256: digest(output), size: output.length }],
+    missing: [],
+    failures: ['publication withheld'],
+  });
+  await finishMaintenanceInvocation(registration, stateDirectory, final);
+  const original = await getCheckRunStatus(id, { stateDirectory });
+  const stage = join(scratch, 'returns', path);
+  for (const file of [join(workspace, path), stage]) {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, output);
+  }
+  const review = () => retireLocalCheckCopy(id, repository, { stateDirectory });
+  await expect(review()).rejects.toThrow('retired caller');
+  git(repository, ['worktree', 'remove', '--force', caller]);
+  writeFileSync(stage, 'other frame');
+  await expect(review()).rejects.toThrow('staged output');
+  writeFileSync(stage, output);
+  const { digest: apply, manifestPath } = await review();
+  expect(existsSync(manifestPath)).toBe(false);
+  const retire = () => retireLocalCheckCopy(id, repository, { stateDirectory, ownerEnded: true, apply });
+  await expect(
+    retireLocalCheckCopy(id, repository, { stateDirectory, ownerEnded: true, apply: '0'.repeat(64) }),
+  ).rejects.toThrow('review changed');
+  git(repository, ['worktree', 'lock', workspace]);
+  await expect(retire()).rejects.toThrow('worktree cleanup failed');
+  expect(readFileSync(join(dirname(manifestPath), digest(output)), 'utf8')).toBe(output);
+  expect(readFileSync(join(dirname(manifestPath), digest(input)), 'utf8')).toBe(input);
+  git(repository, ['worktree', 'unlock', workspace]);
+  // Simulate process loss after Git returned and before replicas or invocation state were retired.
+  git(repository, ['worktree', 'remove', '--force', workspace]);
+  writeFileSync(stage, 'stale');
+  await expect(retire()).rejects.toThrow('staged output');
+  expect(existsSync(stage)).toBe(true);
+  writeFileSync(stage, output);
+  expect((await retire()).disposition).toBe('removed');
+  expect(existsSync(scratch)).toBe(false);
+  expect((await retire()).disposition).toBe('removed');
+  const result = await reconcileRegisteredCheckRun(id, undefined, { stateDirectory });
+  expect(result).toEqual({
+    ...original,
+    updatedAt: result.updatedAt,
+    snapshotCustody: 'removed',
+    localRetirementSha256: apply,
+  });
+});
+
+test('local copy retirement distinguishes an interrupted copy from a completed or modified checkout', async () => {
+  const root = fixtureRoot();
+  const stateDirectory = privateDirectory(root, 'state');
+  const { candidate: repository, sourceRevision } = gitCandidate(root);
+  git(repository, ['update-ref', 'refs/remotes/origin/dev', sourceRevision]);
+  const id = randomUUID();
+  const { workspace, scratch } = gitSnapshot(repository, sourceRevision, id);
+  const review = () => retireLocalCheckCopy(id, repository, { stateDirectory });
+  await expect(review()).rejects.toThrow('maximum run lifetime');
+  setSystemTime(new Date(Date.now() + 3 * 60 * 60 * 1000));
+  try {
+    const receipt = join(scratch, 'caller-return-state.json');
+    writeFileSync(receipt, '{}');
+    await expect(review()).rejects.toThrow('scratch entry');
+    unlinkSync(receipt);
+    const { digest: apply } = await review();
+    const retire = () => retireLocalCheckCopy(id, repository, { stateDirectory, ownerEnded: true, apply });
+    writeFileSync(join(workspace, 'new.txt'), 'owner work');
+    await expect(retire()).rejects.toThrow('working inputs');
+    unlinkSync(join(workspace, 'new.txt'));
+    expect((await retire()).disposition).toBe('removed');
+    expect(existsSync(scratch)).toBe(false);
+    expect(existsSync(join(stateDirectory, `${id}.json`))).toBe(false);
+  } finally {
+    setSystemTime();
+  }
+});
+
+test('a cleaned run without a terminal receipt can release its copy without claiming a transport or native result', async () => {
+  const root = fixtureRoot();
+  const stateDirectory = privateDirectory(root, 'state');
+  const { candidate: repository, sourceRevision } = gitCandidate(root);
+  git(repository, ['update-ref', 'refs/remotes/origin/dev', sourceRevision]);
+  const caller = join(root, 'caller');
+  git(repository, ['worktree', 'add', '--detach', caller, sourceRevision]);
+  const id = randomUUID();
+  const scratch = join(privateDirectory(repository, '.temp'), `check-run-${id}`);
+  const workspace = join(scratch, 'workspace');
+  const snapshot = await prepareCandidateSnapshot(caller, sourceRevision, dirname(scratch), [], { scratch, workspace });
+  const registration = await registerCheckRunInvocation(
+    { ...binding(), indexTree: snapshot.indexTree, sourceRevision, sourceSha256: snapshot.sourceHash },
+    {
+      stateDirectory,
+      invocationId: id,
+      candidateWorkspace: caller,
+      snapshot: { ...snapshot, sourceSha256: snapshot.sourceHash },
+    },
+  );
+  const { nonce } = registration;
+  const options = { stateDirectory };
+  const physical = { host: 'a', run: 'original-run-1' };
+  await markCheckRunQueued(id, nonce, options);
+  await allocateCheckRunPhysical(id, nonce, physical.host, physical.run, options);
+  await setCheckRunUnknown(id, nonce, 'original transport outcome unknown', options);
+  git(repository, ['worktree', 'remove', caller]);
+  await expect(retireLocalCheckCopy(id, repository, options)).rejects.toThrow('verified cleanup');
+  const original = await acceptCheckRunPhysicalCleanup(
+    id,
+    {
+      schema: 1,
+      invocationId: id,
+      nonce,
+      binding: registration.binding,
+      physical,
+      remote: precommandCleanup().cleanup,
+      reconciliationTransportChildReaped: true,
+      transportIdentity: 'unknown',
+      transportChildReaped: false,
+    },
+    options,
+  );
+  setSystemTime(new Date(Date.now() + 3 * 60 * 60 * 1000));
+  try {
+    const { digest: apply } = await retireLocalCheckCopy(id, repository, options);
+    await retireLocalCheckCopy(id, repository, { ...options, ownerEnded: true, apply });
+    const after = await cancelCheckRunInvocation(id, nonce, 15, options);
+    expect(after).toEqual({
+      ...original,
+      updatedAt: after.updatedAt,
+      snapshotCustody: 'removed',
+      localRetirementSha256: apply,
+    });
+    expect(existsSync(workspace)).toBe(false);
+  } finally {
+    setSystemTime();
+  }
 });
 
 test('maintenance retains unknown custody and snapshots that still contain returned artifact evidence', async () => {
@@ -1244,6 +1425,50 @@ test('separate-process reconciliation removes only an unregistered original snap
   expect(existsSync(scratch)).toBe(false);
   expect(existsSync(decoyScratch)).toBe(true);
   expect(existsSync(checkRunPreparationIntentFile(descriptor))).toBe(false);
+});
+
+test('an interrupted copy can be released by ID after losing its caller and descriptor directory', async () => {
+  const root = fixtureRoot();
+  const { candidate: repository, sourceRevision } = gitCandidate(root);
+  const candidate = join(root, 'borrowed');
+  git(repository, ['worktree', 'add', '--detach', candidate, sourceRevision]);
+  const state = privateDirectory(root, 'state');
+  const temporary = privateDirectory(root, 'descriptor');
+  const invocationId = randomUUID();
+  const scratch = resolve(import.meta.dir, '..', '.temp', `check-run-${invocationId}`);
+  const journal = checkRunPreparationJournalFile(invocationId);
+  const workspace = join(scratch, 'workspace');
+  const intent = {
+    schema: 1 as const,
+    type: 'check-run-preparation-intent' as const,
+    invocationId,
+    descriptor: join(temporary, 'prepare.json'),
+    candidateWorkspace: candidate,
+    snapshot: { workspace, scratch, sourceSha256: null, inputFiles: [] },
+  };
+  fixtures.push(scratch, journal);
+  await withCheckRunPreparationFence(invocationId, () => {
+    writeCheckRunPreparationIntent(checkRunPreparationIntentFile(intent.descriptor), intent);
+    writePreparationJournal(intent, state, sourceRevision);
+    mkdirSync(scratch, { mode: 0o700 });
+    git(candidate, ['worktree', 'add', '--detach', workspace, sourceRevision]);
+    writeFileSync(join(workspace, 'source.txt'), 'partially copied input');
+  });
+  rmSync(temporary, { recursive: true });
+  git(repository, ['worktree', 'remove', candidate]);
+  const recover = (directory: string) =>
+    spawnSync(process.execPath, [settlementCli, 'reconcile', '--preparing', invocationId, '--state-dir', directory], {
+      encoding: 'utf8',
+      timeout: 10_000,
+    });
+  expect(recover(privateDirectory(root, 'other-state')).status).not.toBe(0);
+  expect(existsSync(workspace)).toBe(true);
+  const result = recover(state);
+  expect(result.status).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({ invocationId, snapshotCustody: 'removed' });
+  expect(existsSync(scratch)).toBe(false);
+  expect(existsSync(journal)).toBe(false);
+  expect(git(repository, ['worktree', 'list', '--porcelain'])).not.toContain(workspace);
 });
 
 test('a separate process reads the exposed descriptor record without replacing its allocation', async () => {

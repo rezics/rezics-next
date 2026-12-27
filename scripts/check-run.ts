@@ -85,7 +85,17 @@ import {
   type OutputTreeBinding,
 } from './check-output-tree.ts';
 import { environmentCommandIsSafe, performanceHosts } from './check-placement.ts';
-import { abandonUnpublishedCheckGit, hasCheckGitPublicationJournals } from './check-git.ts';
+import {
+  abandonUnpublishedCheckGit,
+  hasCheckGitPublicationJournals,
+  prepareCheckGitCacheForWorktreeRemoval,
+} from './check-git.ts';
+import {
+  checkRunPreparationJournalFile,
+  readPreparationJournal,
+  withCheckRunPreparationFence,
+  writePreparationJournal,
+} from './check-run-preparation.ts';
 import {
   acceptCheckRunPhysicalCleanup,
   allocateCheckRunPhysical,
@@ -122,6 +132,8 @@ import {
   setCheckRunUnknown,
   checkRunPreparationIntentFile,
   removeCheckRunPreparationIntentFile,
+  removePrivateFileReference,
+  CHECK_RUN_PREPARED_DESCRIPTOR_MAX_BYTES,
   writeCheckRunPreparationIntent,
   type CheckRunPreparationIntent,
   stageCheckRunFinalSettlement,
@@ -446,14 +458,18 @@ async function copyFrozenInput(sourceRoot: string, targetRoot: string, file: str
     throw new CheckRunUnavailable(`check-run: candidate input changed while preparing: ${file}`);
 }
 
+type SnapshotAllocation = { workspace: string; scratch: string; lockFd?: number };
+
 /** Freeze the exact tracked/untracked source bytes in an isolated native worktree before remote transfer. */
 export async function prepareCandidateSnapshot(
   workspace: string,
   sourceRevision: string,
   scratchParent?: string,
   excludedInputs: readonly string[] = [],
-  allocation?: { workspace: string; scratch: string },
+  allocation?: SnapshotAllocation,
+  signal?: AbortSignal,
 ): Promise<CandidateSnapshot> {
+  signal?.throwIfAborted();
   const declarations = [...excludedInputs];
   excludedInputs = outputTreeInputExclusions(excludedInputs);
   const root = resolve(workspace);
@@ -482,7 +498,8 @@ export async function prepareCandidateSnapshot(
     ...entry,
     source: preservesSource(entry.path),
   }));
-  const beforeFingerprint = await inputFingerprint(root, files, excludedInputs);
+  const beforeFingerprint = await inputFingerprint(root, files, excludedInputs, signal);
+  signal?.throwIfAborted();
   const indexTree = candidateIndexTree(root, head);
   const baseFiles = gitList(root, ['ls-tree', '-rz', '--name-only', sourceRevision]);
   const scratchBase = scratchParent ?? join(root, '.temp');
@@ -505,24 +522,29 @@ export async function prepareCandidateSnapshot(
   try {
     const add = Bun.spawnSync(
       ['git', '-c', 'core.hooksPath=/dev/null', '-C', root, 'worktree', 'add', '--detach', frozen, sourceRevision],
-      { cwd: root, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', timeout: 60_000 },
+      { cwd: root, stdin: allocation?.lockFd ?? 'ignore', stdout: 'pipe', stderr: 'pipe', timeout: 60_000 },
     );
     if (add.exitCode !== 0)
       throw new CheckRunUnavailable(
         `check-run: candidate worktree preparation failed: ${add.stderr.toString().trim()}`,
       );
     worktreeRegistered = true;
+    signal?.throwIfAborted();
     const selected = new Set(files);
     for (const tracked of baseFiles) if (!selected.has(tracked)) removeCandidateFile(frozen, tracked);
     for (const excluded of excludedInputs) removeCandidateFile(frozen, excluded);
-    for (const file of files) {
+    // Small cached file reads can resolve entirely in microtasks, starving the CLI's signal handler.
+    for (const [index, file] of files.entries()) {
+      if (signal && index % 128 === 0) await Bun.sleep(0);
+      signal?.throwIfAborted();
       if (excludedInputs.some((excluded) => file === excluded || file.startsWith(`${excluded}/`))) continue;
       await copyFrozenInput(root, frozen, file);
     }
+    signal?.throwIfAborted();
     const frozenIndex = git(frozen, ['rev-parse', '--path-format=absolute', '--git-path', 'index']);
     const readTree = Bun.spawnSync(['git', '-c', 'core.hooksPath=/dev/null', '-C', frozen, 'read-tree', indexTree], {
       cwd: frozen,
-      stdin: 'ignore',
+      stdin: allocation?.lockFd ?? 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
       timeout: 30_000,
@@ -533,8 +555,9 @@ export async function prepareCandidateSnapshot(
       );
     if (!existsSync(frozenIndex)) throw new CheckRunUnavailable('check-run: frozen native index is missing');
     assertCandidateInputs(frozen, excludedInputs);
-    const afterFingerprint = await inputFingerprint(root, files, excludedInputs);
-    const frozenFingerprint = await inputFingerprint(frozen, workspaceFiles(frozen), excludedInputs);
+    const afterFingerprint = await inputFingerprint(root, files, excludedInputs, signal);
+    const frozenFingerprint = await inputFingerprint(frozen, workspaceFiles(frozen), excludedInputs, signal);
+    signal?.throwIfAborted();
     if (beforeFingerprint !== afterFingerprint || beforeFingerprint !== frozenFingerprint)
       throw new CheckRunUnavailable('check-run: candidate source changed while preparing its frozen snapshot');
     assertArtifactPublicationState(root, callerOutputs);
@@ -553,7 +576,7 @@ export async function prepareCandidateSnapshot(
   } catch (error) {
     if (worktreeRegistered) {
       try {
-        cleanupWorktree(frozen, scratch);
+        cleanupWorktree(frozen, scratch, allocation?.lockFd);
       } catch (cleanupError) {
         process.stderr.write(`check-run: retaining incomplete snapshot ${frozen}: ${String(cleanupError)}\n`);
       }
@@ -778,7 +801,7 @@ export function parseCheckRunArguments(argv: readonly string[]): CheckRunArgumen
 
 const CHECK_RUN_SCRATCH_NAME = /^check-run-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:-[A-Za-z0-9]{6})?$/i;
 
-function cleanupWorktree(worktree: string, scratch: string): void {
+function removeRegisteredWorktree(worktree: string, scratch: string, lockFd?: number): void {
   const stats = lstatSync(scratch);
   if (
     worktree !== join(scratch, 'workspace') ||
@@ -801,9 +824,14 @@ function cleanupWorktree(worktree: string, scratch: string): void {
     throw new CheckRunUnavailable('check-run: frozen worktree registration differs from its scratch path');
   if (hasCheckGitPublicationJournals(worktree))
     throw new CheckRunUnavailable('check-run: frozen workspace still owns Git publication journals');
-  const result = gitResult(worktree, ['worktree', 'remove', '--force', worktree]);
+  prepareCheckGitCacheForWorktreeRemoval(worktree);
+  const result = gitResult(worktree, ['worktree', 'remove', '--force', worktree], {}, lockFd);
   if (result.exitCode !== 0)
     throw new CheckRunUnavailable(`check-run: frozen worktree cleanup failed: ${result.stderr.toString().trim()}`);
+}
+
+function cleanupWorktree(worktree: string, scratch: string, lockFd?: number): void {
+  removeRegisteredWorktree(worktree, scratch, lockFd);
   rmSync(scratch, { recursive: true, force: true });
 }
 
@@ -890,7 +918,10 @@ function snapshotRemovalHold(record: CheckRunInvocationRecord): { reason: string
   if (record.final?.returns.status !== undefined && record.final.returns.status !== 'empty')
     return {
       reason: 'the final settlement still references returned artifacts',
-      nextObservation: 'complete artifact delivery or repair before releasing the frozen source',
+      nextObservation:
+        record.final.returns.status === 'failed' && record.final.returns.entries.length
+          ? 'repair delivery or, after the caller retires, review the result files with retire-local-copy'
+          : 'complete artifact delivery or repair before releasing the frozen source',
     };
   if (record.physical && !record.final)
     return {
@@ -898,7 +929,7 @@ function snapshotRemovalHold(record: CheckRunInvocationRecord): { reason: string
         ? 'physical cleanup is recorded but the command result remains unresolved'
         : 'the original physical result or cleanup is unresolved',
       nextObservation: record.physicalCleanup
-        ? 'recover the original result or establish how the original local transport ended'
+        ? 'recover the original result or review an inactive copy with retire-local-copy after the caller retires'
         : `reconcile exact host ${record.physical.host} run ${record.physical.run} and local transport identity`,
     };
   if (record.final && record.final.native?.exitCode !== 0)
@@ -1183,7 +1214,7 @@ function frozenWorkingSourcePaths(snapshot: FrozenInputs, indexTree: string, all
     throw new CheckRunUnavailable('check-run: frozen index differs from its record or has hidden or untracked source');
 
   // Working-mode capture restores the caller's index after copying the caller's actual working bytes.
-  return sourceReplayPaths(workspace, [
+  const candidates = sourceReplayPaths(workspace, [
     '-c',
     'core.fsmonitor=false',
     '-c',
@@ -1199,6 +1230,7 @@ function frozenWorkingSourcePaths(snapshot: FrozenInputs, indexTree: string, all
     '-z',
     '--',
   ]).filter((path) => !omittedAtCapture(snapshot, path));
+  return candidates.length ? differingIndexPaths(workspace, candidates) : [];
 }
 
 const sourceReplayTree = ['--literal-pathspecs', 'ls-tree', '-r', '-z', '--full-tree'];
@@ -1238,31 +1270,33 @@ function hasPublishedWorkingPaths(workspace: string, published: string, paths: s
   });
 }
 
-function statCandidatesMatchIndex(workspace: string, paths: string[]): boolean {
+// read-tree can leave every stat uncached. Compare raw blobs in one batch so even a single real
+// edit among thousands of unchanged candidates has exact coverage without refreshing the index.
+function differingIndexPaths(workspace: string, paths: string[]): string[] {
   const remaining = new Set(paths);
+  const matches = new Set<string>();
   const files: { path: string; object: string }[] = [];
   for (const entry of sourceReplayPaths(workspace, ['ls-files', '--stage', '-z'])) {
     const tab = entry.indexOf('\t');
     const path = entry.slice(tab + 1);
     if (!remaining.delete(path)) continue;
     const [mode, object, stage] = entry.slice(0, tab).split(' ');
-    if (stage !== '0' || !gitObjectId.test(object ?? '')) return false;
+    if (stage !== '0' || !gitObjectId.test(object ?? '')) continue;
     const absolute = resolve(workspace, path);
     const stat = lstatSync(absolute, { throwIfNoEntry: false });
-    if (!stat || realpathSync(dirname(absolute)) !== dirname(absolute)) return false;
+    if (!stat || realpathSync(dirname(absolute)) !== dirname(absolute)) continue;
     if (mode === '120000' && stat.isSymbolicLink()) {
       const target = readlinkSync(absolute, { encoding: 'buffer' });
       const algorithm = object!.length === 40 ? 'sha1' : 'sha256';
       const hash = createHash(algorithm).update(`blob ${target.length}\0`).update(target).digest('hex');
-      if (hash !== object) return false;
+      if (hash === object) matches.add(path);
       continue;
     }
     const fileMode = (stat.mode & 0o100) === 0 ? '100644' : '100755';
-    if (!stat.isFile() || mode !== fileMode || /[\r\n]/.test(path) || path.startsWith('"')) return false;
+    if (!stat.isFile() || mode !== fileMode || /[\r\n]/.test(path) || path.startsWith('"')) continue;
     files.push({ path, object: object! });
   }
-  if (remaining.size > 0) return false;
-  if (files.length === 0) return true;
+  if (files.length === 0) return paths.filter((path) => !matches.has(path));
   const hashed = Bun.spawnSync(['git', '-C', workspace, 'hash-object', '--no-filters', '--stdin-paths'], {
     cwd: workspace,
     env: { ...process.env, ...sourceReplayGitEnv },
@@ -1271,7 +1305,11 @@ function statCandidatesMatchIndex(workspace: string, paths: string[]): boolean {
     stderr: 'pipe',
     timeout: 30_000,
   });
-  return hashed.exitCode === 0 && hashed.stdout.equals(Buffer.from(files.map((file) => `${file.object}\n`).join('')));
+  const objects = hashed.stdout.toString().trimEnd().split('\n');
+  if (hashed.exitCode !== 0 || objects.length !== files.length)
+    throw new CheckRunUnavailable('check-run: could not compare frozen working bytes with the index');
+  for (const [index, file] of files.entries()) if (objects[index] === file.object) matches.add(file.path);
+  return paths.filter((path) => !matches.has(path));
 }
 
 async function assertPublishedSourceReplay(record: CheckRunInvocationRecord, replay: string): Promise<void> {
@@ -1279,7 +1317,7 @@ async function assertPublishedSourceReplay(record: CheckRunInvocationRecord, rep
   const { sourceRevision, indexTree, sourceSha256 } = record.binding;
   const dev = ['--no-replace-objects', 'rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}'];
   const published = git(workspace, dev);
-  const workingCandidates = frozenWorkingSourcePaths(record.snapshot!, indexTree);
+  const working = frozenWorkingSourcePaths(record.snapshot!, indexTree);
   if (
     git(workspace, ['--no-replace-objects', 'rev-parse', '--verify', `${replay}^{commit}`]) !== replay ||
     gitResult(workspace, ['--no-replace-objects', 'merge-base', '--is-ancestor', replay, published]).exitCode !== 0 ||
@@ -1289,11 +1327,6 @@ async function assertPublishedSourceReplay(record: CheckRunInvocationRecord, rep
   const staged = changedSourcePaths(workspace, sourceRevision, indexTree);
   if ((await inputFingerprint(workspace, workspaceFiles(workspace))) !== sourceSha256)
     throw new CheckRunUnavailable('check-run: frozen source identity or published dev changed during replay proof');
-  // A frozen index can have uncached stat data for every path. Only raw identity proves a clean overlay.
-  const working =
-    staged.length === 0 && workingCandidates.length > 0 && statCandidatesMatchIndex(workspace, workingCandidates)
-      ? []
-      : workingCandidates;
   const changes = new Set([...staged, ...working]).size;
   if ((changes === 0 && replay === sourceRevision) || changes > CHECK_RUN_SOURCE_REPLAY_MAX_PATHS)
     throw new CheckRunUnavailable('check-run: frozen source path count is outside the published replay bound');
@@ -1303,8 +1336,8 @@ async function assertPublishedSourceReplay(record: CheckRunInvocationRecord, rep
     throw new CheckRunUnavailable('check-run: working source paths differ from the published dev tree');
   const currentWorking = frozenWorkingSourcePaths(record.snapshot!, indexTree);
   if (
-    currentWorking.length !== workingCandidates.length ||
-    currentWorking.some((path, index) => path !== workingCandidates[index]) ||
+    currentWorking.length !== working.length ||
+    currentWorking.some((path, index) => path !== working[index]) ||
     git(workspace, dev) !== published
   )
     throw new CheckRunUnavailable('check-run: frozen source identity or published dev changed during replay proof');
@@ -1736,7 +1769,7 @@ async function assertUnproducedReturnSnapshot(
 
   const assertFrozenIndex = () => {
     const working = frozenWorkingSourcePaths(snapshot, indexTree).filter((path) => !declarations.includes(path));
-    if (working.length > 0 && !statCandidatesMatchIndex(workspace, working))
+    if (working.length > 0)
       throw new CheckRunUnavailable('check-run: frozen workspace has changes outside its declared absent outputs');
   };
   if (git(workspace, ['rev-parse', `${sourceRevision}^{tree}`], sourceReplayGitEnv) !== indexTree)
@@ -1778,7 +1811,7 @@ async function assertHistoricalSnapshotSource(
         'check-run: original artifact-free caller state differs from the retained snapshot',
       );
     const working = frozenWorkingSourcePaths(snapshot, record.binding.indexTree);
-    if (working.length > 0 && !statCandidatesMatchIndex(snapshot.workspace, working))
+    if (working.length > 0)
       throw new CheckRunUnavailable('check-run: reviewed legacy snapshot has changes outside its recorded index');
   }
   if (decision.unproducedReturns) await assertUnproducedReturnSnapshot(record, decision);
@@ -1916,6 +1949,103 @@ export async function retireReviewedSnapshot(record: CheckRunInvocationRecord, c
   cleanupWorktree(workspace, scratch);
   if (existsSync(workspace) || existsSync(scratch))
     throw new CheckRunUnavailable('check-run: reviewed snapshot removal was not verified');
+}
+
+/** Inspect the local copy under its preparation and registration locks. Never infer a command outcome here. */
+export async function reviewLocalSnapshotSource(
+  repository: string,
+  invocationId: string,
+  record: CheckRunInvocationRecord | null,
+) {
+  const scratch = join(repository, '.temp', `check-run-${invocationId}`);
+  const workspace = join(scratch, 'workspace');
+  const snapshot = record?.snapshot;
+  const head = git(workspace, ['rev-parse', '--verify', 'HEAD^{commit}'], sourceReplayGitEnv);
+  const tree = git(workspace, ['rev-parse', `${head}^{tree}`], sourceReplayGitEnv);
+  const dev = 'refs/remotes/origin/dev';
+  const proveLocation = () => {
+    if (record) {
+      assertExactSnapshotWorktree(record, { allowMissingCandidate: true });
+      if (
+        !directoryIsAbsent(record.candidateWorkspace!) ||
+        snapshot?.workspace !== workspace ||
+        snapshot.scratch !== scratch ||
+        record.binding.indexTree !== tree
+      )
+        throw new CheckRunUnavailable('check-run: local retirement requires the exact copy and a retired caller');
+    }
+    if (
+      realpathSync(workspace) !== workspace ||
+      git(repository, ['rev-parse', '--show-toplevel']) !== repository ||
+      git(workspace, ['rev-parse', '--path-format=absolute', '--git-common-dir']) !==
+        git(repository, ['rev-parse', '--path-format=absolute', '--git-common-dir']) ||
+      git(workspace, ['rev-parse', '--verify', 'HEAD^{commit}'], sourceReplayGitEnv) !== head ||
+      gitResult(workspace, ['symbolic-ref', '-q', 'HEAD']).exitCode !== 1 ||
+      gitResult(workspace, ['merge-base', '--is-ancestor', head, dev], sourceReplayGitEnv).exitCode !== 0 ||
+      hasCheckGitPublicationJournals(workspace)
+    )
+      throw new CheckRunUnavailable('check-run: local copy must be detached, published and free of publication holds');
+  };
+  proveLocation();
+  const originals = snapshot ?? { workspace, inputFiles: [] };
+  if (
+    !record &&
+    gitResult(workspace, ['diff', '--quiet', '--no-ext-diff', '--no-textconv', '--'], sourceReplayGitEnv).exitCode !== 0
+  )
+    throw new CheckRunUnavailable(
+      'check-run: an unregistered copy must have no working inputs beyond its published revision',
+    );
+  const changes = () =>
+    [
+      ...frozenWorkingSourcePaths(originals, tree, true),
+      ...sourceReplayPaths(workspace, ['ls-files', '--others', '--exclude-standard', '-z']),
+    ].sort();
+  const working = changes();
+  if (working.length > CHECK_RUN_SOURCE_REPLAY_MAX_PATHS || (!record && working.length))
+    throw new CheckRunUnavailable('check-run: interrupted or oversized copy has unpublished working inputs');
+  if (record && snapshot) {
+    const receipt = readOutputTreeFile(scratch, 'caller-return-state.json', 64 * 1024).toString('utf8');
+    const outputs = callerReturnState(
+      { scratch, sourceHash: snapshot.sourceSha256 },
+      record.candidateWorkspace!,
+      record.returns,
+      record.physical!.run,
+      receipt,
+    );
+    if (
+      (outputs.length === 0 &&
+        receipt !==
+          JSON.stringify({
+            version: 1,
+            root: record.candidateWorkspace,
+            sourceHash: snapshot.sourceSha256,
+            declarations: [],
+            outputs: [],
+          })) ||
+      outputs.some((entry) => entry.source) ||
+      working.some((path) => !snapshot.inputFiles.includes(path) || sensitivePath(path)) ||
+      (await inputFingerprint(workspace, workspaceFiles(workspace), record.returns)) !== snapshot.sourceSha256
+    )
+      throw new CheckRunUnavailable('check-run: original caller, working inputs or frozen fingerprint changed');
+  }
+  const ignored = () =>
+    sourceReplayPaths(workspace, ['ls-files', '--others', '--ignored', '--exclude-standard', '-z']).sort();
+  const transient = ignored();
+  const assertCurrent = () => {
+    proveLocation();
+    if (!sameSourcePaths(changes(), working) || !sameSourcePaths(ignored(), transient))
+      throw new CheckRunUnavailable('check-run: local files changed during retirement');
+  };
+  return {
+    head,
+    working,
+    transient,
+    assertCurrent,
+    remove(lockFd: number) {
+      proveLocation();
+      removeRegisteredWorktree(workspace, scratch, lockFd);
+    },
+  };
 }
 
 /** Retire only the failed original snapshot after the caller explicitly abandons return recovery. */
@@ -2262,6 +2392,8 @@ async function copyReturnedOutputs(
 ): Promise<ReturnedOutputResult> {
   const result: ReturnedOutputResult = { missing: [], rejected: [], entries: [] };
   if (returns.length === 0) return result;
+  if (authenticated && authenticated.manifest.status !== 'complete')
+    throw new CheckRunUnavailable(`check-run: remote return catalogue is ${authenticated.manifest.status}`);
   mkdirSync(stageRoot, { recursive: true, mode: 0o700 });
   let totalFiles = 0;
   let totalBytes = 0;
@@ -2335,10 +2467,7 @@ async function copyReturnedOutputs(
       items
         .map(({ path, size, sha256, kind }) => ({ path, size, sha256, kind }))
         .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-    if (
-      authenticated.manifest.status !== 'complete' ||
-      JSON.stringify(order(authenticated.manifest.entries)) !== JSON.stringify(order(stagedEntries))
-    )
+    if (JSON.stringify(order(authenticated.manifest.entries)) !== JSON.stringify(order(stagedEntries)))
       throw new CheckRunUnavailable('check-run: entire returned catalogue differs from physical custody');
   }
   publishArtifactReturns(
@@ -2514,9 +2643,13 @@ function finalReturns(
   const restored = [...(local?.entries ?? [])].sort((left, right) => left.path.localeCompare(right.path));
   if (manifest.status === 'failed') failures.push('remote return inventory or copy failed');
   if (manifest.status === 'missing' && missing.length === 0) missing.push(...declarations);
-  if (manifest.status !== 'complete' || JSON.stringify(expected) !== JSON.stringify(restored)) {
-    if (manifest.status === 'complete' && JSON.stringify(expected) !== JSON.stringify(restored))
-      failures.push('locally restored returns differ from the authenticated remote manifest');
+  if (manifest.status !== 'complete' || !local || JSON.stringify(expected) !== JSON.stringify(restored)) {
+    if (manifest.status === 'complete' && !missing.length && !failures.length)
+      failures.push(
+        local
+          ? 'locally restored returns differ from the authenticated remote manifest'
+          : 'local return publication did not complete',
+      );
     return {
       status: missing.length ? 'missing' : failures.length ? 'failed' : 'unknown',
       declarationsSha256,
@@ -2632,7 +2765,8 @@ async function prepareFinalRun(
   processEnvironment: NodeJS.ProcessEnv,
   trustedRoot: string,
   includeReceiptChannel: boolean,
-  snapshotAllocation?: { workspace: string; scratch: string },
+  signal: AbortSignal | undefined,
+  snapshotAllocation?: SnapshotAllocation,
 ): Promise<PreparedFinalRun> {
   const candidateRoot = absoluteDirectory(args.workspace, '--workspace');
   if (realpathSync(candidateRoot) === realpathSync(trustedRoot))
@@ -2675,12 +2809,13 @@ async function prepareFinalRun(
     join(trustedRoot, '.temp'),
     returns,
     snapshotAllocation,
+    signal,
   );
   try {
     const overlay = resolveEnvironmentFileSettings(originalEnvironment, candidateRoot, snapshot.workspace, cwd);
     const preparation = preparationCommands(snapshot.workspace, cwd, frozenArgs, overlay);
     repositoryBun(snapshot.workspace, candidateRoot);
-    const sourceManifest = await buildCandidateSourceManifest(snapshot, returns);
+    const sourceManifest = await buildCandidateSourceManifest(snapshot, returns, signal);
     const hostConfigurationHash = await hashFile(hostsFile);
     const producerClosureSha256 = await trustedProducerClosureHash(trustedRoot);
     const semanticEnvironmentSha256 = createHash('sha256')
@@ -2733,7 +2868,7 @@ async function prepareFinalRun(
     };
   } catch (error) {
     try {
-      cleanupWorktree(snapshot.workspace, snapshot.scratch);
+      cleanupWorktree(snapshot.workspace, snapshot.scratch, snapshotAllocation?.lockFd);
     } catch (cleanupError) {
       process.stderr.write(
         `check-run: prepared snapshot cleanup failed; retaining workspace=${snapshot.workspace} source-sha256=${snapshot.sourceHash}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}\n`,
@@ -2791,6 +2926,7 @@ async function runCheckLegacy(
     join(trustedRoot, '.temp'),
     returns,
     undefined,
+    signal,
   );
   const receiptNonce = receiptChannel?.nonce;
   const writeReceipt = dependencies.receiptWriter ?? receiptChannel?.write;
@@ -2849,7 +2985,7 @@ async function runCheckLegacy(
       publishGitSnapshot: false,
       ...(preparation.length === 0 ? {} : { prepare: preparation }),
       expectedSourceSha256: snapshot.sourceHash,
-      expectedSourceManifest: await buildCandidateSourceManifest(snapshot, returns),
+      expectedSourceManifest: await buildCandidateSourceManifest(snapshot, returns, signal),
       settled: (settlement) => {
         legacySettlement = settlement;
       },
@@ -2997,8 +3133,14 @@ export async function runCheck(
     dependencies.transport === undefined ||
     dependencies.settlementWriter !== undefined ||
     processEnvironment.REMOTE_CHECK_INVOCATION_ID !== undefined;
-  if (!needsFinalProtocol) return runCheckLegacy(args, dependencies, signal, processEnvironment);
-  return runCheckWithFinalSettlement(args, dependencies, signal, processEnvironment);
+  try {
+    return await (needsFinalProtocol
+      ? runCheckWithFinalSettlement(args, dependencies, signal, processEnvironment)
+      : runCheckLegacy(args, dependencies, signal, processEnvironment));
+  } catch (error) {
+    if (signal.aborted && error === signal.reason) return 130;
+    throw error;
+  }
 }
 
 async function runCheckWithFinalSettlement(
@@ -3010,7 +3152,8 @@ async function runCheckWithFinalSettlement(
 ): Promise<number> {
   const trustedRoot = resolve(import.meta.dir, '..');
   if (signal.aborted && !claimedPrepared) return 130;
-  const prepared = claimedPrepared?.context ?? (await prepareFinalRun(args, processEnvironment, trustedRoot, true));
+  const prepared =
+    claimedPrepared?.context ?? (await prepareFinalRun(args, processEnvironment, trustedRoot, true, signal));
   const {
     candidateRoot,
     hostsFile,
@@ -3472,10 +3615,11 @@ async function runCheckWithFinalSettlement(
         checkpoint: (outputs) =>
           checkpointCallerReturns(snapshot, candidateRoot, returns, receivedReceipt!.run, outputs),
         validateSource: async () => {
+          if (runFailure !== undefined)
+            throw new CheckRunUnavailable('check-run: publication withheld after a producer or transport failure');
           if (
             preparedInputs.status !== 'verified' ||
             preparedInputs.sourceSha256 !== snapshot.sourceHash ||
-            runFailure ||
             !(await settlementSourceMatches(candidateRoot, snapshot, returns, Boolean(binding.sourceMode)))
           )
             throw new CheckRunUnavailable('check-run: source or physical custody changed before publication');
@@ -3825,6 +3969,7 @@ async function validatePreparedAuthorities(
 async function abandonClaimedPreparedInvocation(
   record: CheckRunInvocationRecord,
   stateOptions: CheckRunStateOptions,
+  lockFd?: number,
 ): Promise<void> {
   try {
     await cancelCheckRunInvocation(record.invocationId, record.nonce, 15, stateOptions);
@@ -3835,7 +3980,7 @@ async function abandonClaimedPreparedInvocation(
       reconciled.snapshot &&
       reconciled.candidateWorkspace
     ) {
-      cleanupWorktree(reconciled.snapshot.workspace, reconciled.snapshot.scratch);
+      cleanupWorktree(reconciled.snapshot.workspace, reconciled.snapshot.scratch, lockFd);
       if (existsSync(reconciled.snapshot.workspace) || existsSync(reconciled.snapshot.scratch))
         throw new CheckRunUnavailable('check-run: abandoned prepared snapshot removal was not verified');
       await markCheckRunPreparedSnapshotCustody(record.invocationId, record.nonce, 'removed', stateOptions);
@@ -3860,7 +4005,9 @@ export async function prepareCheckRunInvocation(
   descriptorFile: string,
   dependencies: CheckRunDependencies = {},
   processEnvironment: NodeJS.ProcessEnv = process.env,
+  signal?: AbortSignal,
 ): Promise<CheckRunPreparedDescriptor> {
+  signal?.throwIfAborted();
   if (!isAbsolute(descriptorFile)) throw new Error('--descriptor must be an absolute private JSON path');
   const stateOptions: CheckRunStateOptions = dependencies.stateDirectory
     ? { stateDirectory: dependencies.stateDirectory }
@@ -3906,58 +4053,67 @@ export async function prepareCheckRunInvocation(
     candidateWorkspace: candidateRoot,
     snapshot: { ...snapshotAllocation, sourceSha256: null, inputFiles: [] },
   };
-  const intentReference = writeCheckRunPreparationIntent(
-    checkRunPreparationIntentFile(absoluteDescriptor),
-    preparationIntent,
-  );
-  let state: PreparedFinalRun | undefined;
-  let registration: Awaited<ReturnType<typeof registerCheckRunInvocation>> | undefined;
-  try {
-    state = await prepareFinalRun(args, processEnvironment, trustedRoot, false, snapshotAllocation);
-    registration = await registerCheckRunInvocation(state.binding, {
-      ...stateOptions,
-      invocationId,
-      candidateWorkspace: state.candidateRoot,
-      snapshot: {
-        workspace: state.snapshot.workspace,
-        scratch: state.snapshot.scratch,
-        sourceSha256: state.snapshot.sourceHash,
-        inputFiles: state.snapshot.inputFiles,
-      },
-      returns: state.returns,
-      preparationIntent: intentReference,
-      descriptorFile: absoluteDescriptor,
-    });
-    const descriptor = await persistCheckRunPreparedInvocation(registration, {
-      ...stateOptions,
-      candidateWorkspace: state.candidateRoot,
-      snapshot: {
-        workspace: state.snapshot.workspace,
-        scratch: state.snapshot.scratch,
-        sourceSha256: state.snapshot.sourceHash,
-        inputFiles: state.snapshot.inputFiles,
-      },
-      returns: state.returns,
-      descriptorFile: absoluteDescriptor,
-      execution: state,
-    });
-    await discardCheckRunPreparationIntent(registration.invocationId, registration.nonce, stateOptions);
-    return descriptor;
-  } catch (error) {
-    if (registration) {
-      const current = await getCheckRunStatus(registration.invocationId, stateOptions);
-      if (current.snapshot) await abandonClaimedPreparedInvocation(current, stateOptions);
-      else await reconcileCheckRunPreparationIntent(absoluteDescriptor, undefined, stateOptions).catch(() => undefined);
-    } else {
-      await reconcileCheckRunPreparationIntent(absoluteDescriptor, undefined, stateOptions).catch((cleanupError) => {
+  return withCheckRunPreparationFence(invocationId, async (lockFd) => {
+    if (!directoryIsAbsent(snapshotScratch) || !directoryIsAbsent(join(stateDirectory, `${invocationId}.json`)))
+      throw new CheckRunUnavailable('check-run: preparation id is already in use');
+    const intentReference = writeCheckRunPreparationIntent(
+      checkRunPreparationIntentFile(absoluteDescriptor),
+      preparationIntent,
+    );
+    let state: PreparedFinalRun | undefined;
+    let journal: ReturnType<typeof readPreparationJournal> | undefined;
+    let registration: Awaited<ReturnType<typeof registerCheckRunInvocation>> | undefined;
+    try {
+      writePreparationJournal(preparationIntent, stateDirectory, args.sourceRevision);
+      journal = readPreparationJournal(invocationId, stateDirectory);
+      state = await prepareFinalRun(args, processEnvironment, trustedRoot, false, signal, {
+        ...snapshotAllocation,
+        lockFd,
+      });
+      signal?.throwIfAborted();
+      const custody = {
+        ...stateOptions,
+        candidateWorkspace: state.candidateRoot,
+        snapshot: {
+          workspace: state.snapshot.workspace,
+          scratch: state.snapshot.scratch,
+          sourceSha256: state.snapshot.sourceHash,
+          inputFiles: state.snapshot.inputFiles,
+        },
+        returns: state.returns,
+        descriptorFile: absoluteDescriptor,
+      };
+      registration = await registerCheckRunInvocation(state.binding, {
+        ...custody,
+        invocationId,
+        preparationIntent: intentReference,
+      });
+      signal?.throwIfAborted();
+      const descriptor = await persistCheckRunPreparedInvocation(registration, { ...custody, execution: state });
+      await discardCheckRunPreparationIntent(invocationId, registration.nonce, stateOptions);
+      signal?.throwIfAborted();
+      journal.discard(stateOptions);
+      return descriptor;
+    } catch (error) {
+      try {
+        if (registration) {
+          const current = await getCheckRunStatus(invocationId, stateOptions);
+          await abandonClaimedPreparedInvocation(current, stateOptions, lockFd);
+          journal?.discard(stateOptions);
+        } else if (journal) {
+          removeUnregisteredPreparation(journal, stateDirectory, stateOptions, lockFd);
+        } else {
+          removeCheckRunPreparationIntentFile(intentReference, candidateRoot, stateOptions);
+        }
+      } catch (cleanupError) {
         if (state) dependencies.onRetainSnapshot?.(state.snapshot);
         process.stderr.write(
           `check-run: prepared snapshot cleanup failed; retaining workspace=${snapshotAllocation.workspace}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}\n`,
         );
-      });
+      }
+      throw error;
     }
-    throw error;
-  }
+  });
 }
 
 /** Claim and execute the exact durable preparation named by a matching caller-established FD 3 identity. */
@@ -4064,6 +4220,7 @@ export async function reconcileRegisteredCheckRun(
   dependencies: CheckRunPhysicalCleanupDependencies = {},
 ): Promise<CheckRunInvocationRecord> {
   let initial = await getCheckRunStatus(invocationId, stateOptions);
+  if (initial.localRetirementSha256) return initial;
   if (initial.physicalCleanup && (stateOptions.cleanupOnly || (!initial.native && !initial.final))) return initial;
   if (stateOptions.cleanupOnly) {
     if (initial.final?.cleanup.disposition === 'settled' || initial.finalCustody?.reconciliation === 'settled')
@@ -4317,33 +4474,168 @@ export async function reconcileRegisteredCheckRun(
   });
 }
 
+type PreparationJournal = ReturnType<typeof readPreparationJournal>;
+type PreparationIntent = ReturnType<typeof readCheckRunPreparationIntentReference>;
+
+function preparationRoot(scratch: string): string {
+  const parent = dirname(scratch);
+  return basename(parent) === '.temp' ? dirname(parent) : resolve(import.meta.dir, '..');
+}
+
+/** Called only while the producer's allocation fence is held. Re-read custody before deleting anything. */
+function removeUnregisteredPreparation(
+  preparation: PreparationJournal | PreparationIntent,
+  stateDirectory: string,
+  stateOptions: CheckRunStateOptions,
+  lockFd: number,
+) {
+  const { intent, reference } = preparation;
+  const { scratch, workspace } = intent.snapshot;
+  const journal = 'discard' in preparation ? preparation : undefined;
+  if (
+    !directoryIsAbsent(intent.descriptor) ||
+    ['.json', '.prepared.json', '.cancel.json'].some(
+      (suffix) => !directoryIsAbsent(join(stateDirectory, `${intent.invocationId}${suffix}`)),
+    )
+  )
+    throw new CheckRunUnavailable('check-run: registered or exposed preparation needs invocation reconciliation');
+  const hasIntent = !directoryIsAbsent(reference.file);
+  if (hasIntent) {
+    if (
+      !lstatSync(reference.file).isFile() ||
+      readCheckRunPreparationIntentReference(reference.file).reference.sha256 !== reference.sha256
+    )
+      throw new CheckRunUnavailable('check-run: preparation intent changed before cleanup');
+  } else if (!journal) throw new CheckRunUnavailable('check-run: preparation intent is unavailable');
+
+  const candidate = intent.candidateWorkspace;
+  if (!journal || !directoryIsAbsent(candidate)) {
+    absoluteDirectory(candidate, '--workspace');
+    if (
+      journal &&
+      (realpathSync(candidate) !== candidate ||
+        git(candidate, ['rev-parse', '--path-format=absolute', '--git-common-dir']) !== journal.common)
+    )
+      throw new CheckRunUnavailable('check-run: preparation candidate changed Git repository');
+  }
+  const inside = relative(candidate, scratch);
+  if (inside === '' || (!inside.startsWith(`..${sep}`) && inside !== '..' && !isAbsolute(inside)))
+    throw new CheckRunUnavailable('check-run: snapshot intent is inside its candidate workspace');
+  if (basename(scratch) !== `check-run-${intent.invocationId}` || resolve(scratch) !== scratch)
+    throw new CheckRunUnavailable('check-run: snapshot allocation differs from its preparation id');
+  const parent = dirname(scratch);
+  if (!directoryIsAbsent(parent) && (realpathSync(parent) !== parent || !lstatSync(parent).isDirectory()))
+    throw new CheckRunUnavailable('check-run: snapshot intent parent is not canonical');
+  if (!directoryIsAbsent(scratch)) {
+    const stats = lstatSync(scratch);
+    if (
+      !stats.isDirectory() ||
+      (stats.mode & 0o077) !== 0 ||
+      (typeof process.getuid === 'function' && stats.uid !== process.getuid()) ||
+      readdirSync(scratch).some((name) => name !== 'workspace' && name !== 'caller-return-state.json')
+    )
+      throw new CheckRunUnavailable('check-run: snapshot intent scratch directory is not the private allocation');
+    const marker = lstatSync(join(scratch, 'caller-return-state.json'), { throwIfNoEntry: false });
+    if (marker && (!marker.isFile() || marker.nlink !== 1 || marker.uid !== stats.uid || (marker.mode & 0o077) !== 0))
+      throw new CheckRunUnavailable('check-run: caller return marker is not an owner-private file');
+    if (!directoryIsAbsent(workspace)) {
+      if (
+        journal &&
+        (realpathSync(workspace) !== workspace ||
+          git(workspace, ['rev-parse', '--path-format=absolute', '--git-common-dir']) !== journal.common ||
+          git(workspace, ['rev-parse', '--verify', 'HEAD^{commit}']) !== journal.sourceRevision ||
+          gitResult(workspace, ['symbolic-ref', '--quiet', 'HEAD']).exitCode !== 1)
+      )
+        throw new CheckRunUnavailable('check-run: incomplete worktree differs from its preparation journal');
+      cleanupWorktree(workspace, scratch, lockFd);
+    } else {
+      rmSync(scratch, { recursive: true });
+    }
+  }
+  if (
+    !directoryIsAbsent(workspace) ||
+    !directoryIsAbsent(scratch) ||
+    (journal && gitList(journal.common, ['worktree', 'list', '--porcelain', '-z']).includes(`worktree ${workspace}`))
+  )
+    throw new CheckRunUnavailable('check-run: pre-exposure snapshot removal was not verified');
+  if (hasIntent) {
+    if (journal)
+      removePrivateFileReference(
+        reference,
+        CHECK_RUN_PREPARED_DESCRIPTOR_MAX_BYTES,
+        'preparation intent',
+        stateOptions,
+      );
+    else removeCheckRunPreparationIntentFile(reference, candidate, stateOptions);
+  }
+  journal?.discard(stateOptions);
+  return {
+    schema: 1,
+    type: 'check-run-preparation-reconciliation',
+    invocationId: intent.invocationId,
+    snapshotCustody: 'removed',
+    preparationIntent: 'removed',
+  } as const;
+}
+
+/** An interrupted registration can leave a second preparation reference. Only the record owns that snapshot. */
+function releaseRegisteredPreparation(
+  record: CheckRunInvocationRecord,
+  stateOptions: CheckRunStateOptions,
+  trustedRoot: string,
+): void {
+  if (directoryIsAbsent(checkRunPreparationJournalFile(record.invocationId, trustedRoot))) return;
+  const journal = readPreparationJournal(
+    record.invocationId,
+    checkRunSettlementStateDirectory(stateOptions),
+    trustedRoot,
+  );
+  if (
+    record.candidateWorkspace !== journal.intent.candidateWorkspace ||
+    record.snapshot?.scratch !== journal.intent.snapshot.scratch ||
+    record.snapshot.workspace !== journal.intent.snapshot.workspace ||
+    record.binding.sourceRevision !== journal.sourceRevision ||
+    (record.descriptor && record.descriptor.file !== journal.intent.descriptor) ||
+    (record.preparationIntent &&
+      (record.preparationIntent.file !== journal.reference.file ||
+        record.preparationIntent.sha256 !== journal.reference.sha256))
+  )
+    throw new CheckRunUnavailable('check-run: preparation journal differs from registered snapshot custody');
+  journal.discard(stateOptions);
+}
+
+/** The trusted driver's journal survives removal of the caller and its private descriptor directory. */
+export async function reconcileUnregisteredCheckRunPreparation(
+  invocationId: string,
+  stateOptions: CheckRunStateOptions = {},
+) {
+  const id = invocationId.toLowerCase();
+  return withCheckRunPreparationFence(id, async (lockFd) => {
+    const directory = checkRunSettlementStateDirectory(stateOptions);
+    if (!directoryIsAbsent(join(directory, `${id}.json`))) {
+      releaseRegisteredPreparation(
+        await getCheckRunStatus(id, stateOptions),
+        stateOptions,
+        resolve(import.meta.dir, '..'),
+      );
+      throw new CheckRunUnavailable(`check-run: preparation is registered; use reconcile ${id}`);
+    }
+    const journal = readPreparationJournal(id, directory);
+    return removeUnregisteredPreparation(journal, directory, stateOptions, lockFd);
+  });
+}
+
 /** Recover a pre-exposure snapshot intent, or route an exposed descriptor to its original invocation. */
 export async function reconcileCheckRunPreparationIntent(
   descriptorFile: string,
   hostsFile?: string,
   stateOptions: CheckRunStateOptions = {},
-): Promise<
-  | CheckRunInvocationRecord
-  | {
-      schema: 1;
-      type: 'check-run-preparation-reconciliation';
-      invocationId: string;
-      snapshotCustody: 'removed';
-      preparationIntent: 'removed';
-    }
-> {
+): Promise<CheckRunInvocationRecord | ReturnType<typeof removeUnregisteredPreparation>> {
   if (!isAbsolute(descriptorFile)) throw new Error('--descriptor must be an absolute private JSON path');
   const absoluteDescriptor = resolve(descriptorFile);
-  let descriptorExists = false;
-  try {
-    const stats = lstatSync(absoluteDescriptor);
-    descriptorExists = true;
-    if (!stats.isFile() || stats.isSymbolicLink())
+  if (!directoryIsAbsent(absoluteDescriptor)) {
+    if (!lstatSync(absoluteDescriptor).isFile())
       throw new CheckRunUnavailable('check-run: prepared descriptor is not a regular file');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-  }
-  if (descriptorExists) {
     const { descriptor, reference } = readCheckRunPreparedDescriptorReference(absoluteDescriptor);
     const record = await getCheckRunStatus(descriptor.invocationId, stateOptions);
     if (
@@ -4351,74 +4643,60 @@ export async function reconcileCheckRunPreparationIntent(
       checkRunBindingHash(record.binding) !== checkRunBindingHash(descriptor.binding) ||
       !record.descriptor ||
       record.descriptor.file !== reference.file ||
-      record.descriptor.sha256 !== reference.sha256
+      record.descriptor.sha256 !== reference.sha256 ||
+      !record.snapshot
     )
       throw new CheckRunUnavailable('check-run: exposed descriptor differs from the retained invocation');
+    const trustedRoot = preparationRoot(record.snapshot.scratch);
+    await withCheckRunPreparationFence(
+      record.invocationId,
+      () => {
+        if (readCheckRunPreparedDescriptorReference(absoluteDescriptor).reference.sha256 !== reference.sha256)
+          throw new CheckRunUnavailable('check-run: exposed descriptor changed before reconciliation');
+        releaseRegisteredPreparation(record, stateOptions, trustedRoot);
+      },
+      trustedRoot,
+    );
     return reconcileRegisteredCheckRun(descriptor.invocationId, hostsFile, stateOptions);
   }
 
   const intentFile = checkRunPreparationIntentFile(absoluteDescriptor);
-  const { intent, reference: intentReference } = readCheckRunPreparationIntentReference(intentFile);
-  if (intent.descriptor !== absoluteDescriptor)
-    throw new CheckRunUnavailable('check-run: preparation intent names a different descriptor');
-  const stateDirectory = checkRunSettlementStateDirectory(stateOptions);
-  const recordFile = join(stateDirectory, `${intent.invocationId}.json`);
-  if (existsSync(recordFile)) {
-    const record = await getCheckRunStatus(intent.invocationId, stateOptions);
-    if (
-      record.candidateWorkspace !== intent.candidateWorkspace ||
-      !record.preparationIntent ||
-      record.preparationIntent.file !== intentReference.file ||
-      record.preparationIntent.sha256 !== intentReference.sha256 ||
-      !record.snapshot ||
-      record.snapshot.workspace !== intent.snapshot.workspace ||
-      record.snapshot.scratch !== intent.snapshot.scratch ||
-      (intent.snapshot.sourceSha256 !== null && record.snapshot.sourceSha256 !== intent.snapshot.sourceSha256)
-    )
-      throw new CheckRunUnavailable('check-run: preparation intent differs from the durable snapshot custody');
-    return reconcileRegisteredCheckRun(intent.invocationId, hostsFile, stateOptions);
-  }
-
-  const candidateRoot = absoluteDirectory(intent.candidateWorkspace, '--workspace');
-  const scratchParent = resolve(dirname(intent.snapshot.scratch));
-  if (existsSync(scratchParent)) {
-    if (realpathSync(scratchParent) !== scratchParent)
-      throw new CheckRunUnavailable('check-run: snapshot intent parent is not canonical');
-    const scratchParentStats = lstatSync(scratchParent);
-    if (!scratchParentStats.isDirectory() || scratchParentStats.isSymbolicLink())
-      throw new CheckRunUnavailable('check-run: snapshot intent parent is not a real directory');
-  }
-  const scratchInside = relative(candidateRoot, intent.snapshot.scratch);
-  if (
-    scratchInside === '' ||
-    (!scratchInside.startsWith(`..${sep}`) && scratchInside !== '..' && !isAbsolute(scratchInside))
-  )
-    throw new CheckRunUnavailable('check-run: snapshot intent is inside its candidate workspace');
-  if (existsSync(intent.snapshot.scratch)) {
-    const scratchStats = lstatSync(intent.snapshot.scratch);
-    if (
-      !scratchStats.isDirectory() ||
-      scratchStats.isSymbolicLink() ||
-      (scratchStats.mode & 0o077) !== 0 ||
-      (typeof process.getuid === 'function' && scratchStats.uid !== process.getuid())
-    )
-      throw new CheckRunUnavailable('check-run: snapshot intent scratch directory is not owner-private');
-  }
-  if (existsSync(intent.snapshot.workspace)) {
-    cleanupWorktree(intent.snapshot.workspace, intent.snapshot.scratch);
-  } else {
-    rmSync(intent.snapshot.scratch, { recursive: true, force: true });
-  }
-  if (existsSync(intent.snapshot.workspace) || existsSync(intent.snapshot.scratch))
-    throw new CheckRunUnavailable('check-run: pre-exposure snapshot removal was not verified');
-  removeCheckRunPreparationIntentFile(intentReference, candidateRoot, stateOptions);
-  return {
-    schema: 1,
-    type: 'check-run-preparation-reconciliation',
-    invocationId: intent.invocationId,
-    snapshotCustody: 'removed',
-    preparationIntent: 'removed',
-  };
+  if (!lstatSync(intentFile).isFile()) throw new CheckRunUnavailable('check-run: invalid preparation intent file');
+  const original = readCheckRunPreparationIntentReference(intentFile);
+  const { intent, reference } = original;
+  const trustedRoot = preparationRoot(intent.snapshot.scratch);
+  const removed = await withCheckRunPreparationFence(
+    intent.invocationId,
+    async (lockFd) => {
+      if (readCheckRunPreparationIntentReference(intentFile).reference.sha256 !== reference.sha256)
+        throw new CheckRunUnavailable('check-run: preparation intent changed before reconciliation');
+      const directory = checkRunSettlementStateDirectory(stateOptions);
+      if (!directoryIsAbsent(join(directory, `${intent.invocationId}.json`))) {
+        const record = await getCheckRunStatus(intent.invocationId, stateOptions);
+        if (
+          record.candidateWorkspace !== intent.candidateWorkspace ||
+          !record.preparationIntent ||
+          record.preparationIntent.file !== reference.file ||
+          record.preparationIntent.sha256 !== reference.sha256 ||
+          !record.snapshot ||
+          record.snapshot.workspace !== intent.snapshot.workspace ||
+          record.snapshot.scratch !== intent.snapshot.scratch ||
+          (intent.snapshot.sourceSha256 !== null && record.snapshot.sourceSha256 !== intent.snapshot.sourceSha256)
+        )
+          throw new CheckRunUnavailable('check-run: preparation intent differs from the durable snapshot custody');
+        releaseRegisteredPreparation(record, stateOptions, trustedRoot);
+        return null;
+      }
+      const preparation = directoryIsAbsent(checkRunPreparationJournalFile(intent.invocationId, trustedRoot))
+        ? original
+        : readPreparationJournal(intent.invocationId, directory, trustedRoot);
+      if (preparation.reference.file !== reference.file || preparation.reference.sha256 !== reference.sha256)
+        throw new CheckRunUnavailable('check-run: preparation intent differs from the trusted driver journal');
+      return removeUnregisteredPreparation(preparation, directory, stateOptions, lockFd);
+    },
+    trustedRoot,
+  );
+  return removed ?? reconcileRegisteredCheckRun(intent.invocationId, hostsFile, stateOptions);
 }
 
 export type CheckRunTransportIdentityDependencies = {
@@ -4559,6 +4837,7 @@ export async function runCheckRunCli(
         descriptorFile,
         dependencies,
         processEnvironment,
+        signal,
       );
       process.stdout.write(`${JSON.stringify(descriptor)}\n`);
       return 0;

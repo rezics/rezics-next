@@ -180,6 +180,8 @@ export type CheckRunInvocationRecord = {
   /** The original controller returned from transport before entering the command runner. */
   cancelledBeforeCommand?: true;
   historicalSnapshotRetirement?: CheckRunHistoricalSnapshotRetirement;
+  /** Pinned local evidence. The original outcome stays unknown after ownership ends. */
+  localRetirementSha256?: string;
 };
 
 export type CheckRunFinalCustodyObservation = {
@@ -476,7 +478,7 @@ export function validateCheckRunPreparedDescriptor(value: unknown): CheckRunPrep
   };
 }
 
-function validateCheckRunPreparationIntent(value: unknown): CheckRunPreparationIntent {
+export function validateCheckRunPreparationIntent(value: unknown): CheckRunPreparationIntent {
   const item = closedObject(
     value,
     ['schema', 'type', 'invocationId', 'descriptor', 'candidateWorkspace', 'snapshot'],
@@ -504,7 +506,8 @@ function validateCheckRunPreparationIntent(value: unknown): CheckRunPreparationI
     !isAbsolute(workspace) ||
     !isAbsolute(scratch) ||
     workspace !== join(scratch, 'workspace') ||
-    !/^check-run-[0-9a-f-]{36}$/.test(basename(scratch))
+    resolve(scratch) !== scratch ||
+    basename(scratch) !== `check-run-${item.invocationId.toLowerCase()}`
   )
     throw new Error('check-run-settlement: preparation snapshot paths are invalid');
   const sourceSha256 =
@@ -549,7 +552,13 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
   );
   const { threadId, turnId, itemId, exitCode } = executor;
   const { kind, commit } = source;
-  if (exitCode !== REMOTE_TRANSPORT_FAILURE && exitCode !== 124 && exitCode !== 129 && exitCode !== 130 && exitCode !== 143)
+  if (
+    exitCode !== REMOTE_TRANSPORT_FAILURE &&
+    exitCode !== 124 &&
+    exitCode !== 129 &&
+    exitCode !== 130 &&
+    exitCode !== 143
+  )
     throw new Error('check-run-settlement: invalid historical snapshot retirement');
   const reviewedEquivalent = kind === 'reviewed-equivalent';
   const retainedOwnerHistory = kind === 'retained-owner-history';
@@ -686,7 +695,12 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     sourceCoverage = { kind, commit, evidence, working };
   } else if (retainedOwnerHistory) {
     sourceCoverage = { kind, commit, evidence, ref: boundedText(source.ref, 'retained owner branch', 255) };
-  } else if (kind === 'exact-history' || kind === 'exact-cherry-pick' || kind === 'reviewed-staged' || kind === 'reviewed-return-source') {
+  } else if (
+    kind === 'exact-history' ||
+    kind === 'exact-cherry-pick' ||
+    kind === 'reviewed-staged' ||
+    kind === 'reviewed-return-source'
+  ) {
     sourceCoverage = { kind, commit, evidence };
   } else {
     throw new Error('check-run-settlement: invalid historical snapshot retirement');
@@ -1240,7 +1254,7 @@ export function decodeCheckRunSettlement(raw: string, expected: CheckRunMessageE
   return message;
 }
 
-export function createCheckRunNativeTerminalMessage(
+function validatedNativeTerminalMessage(
   value: Omit<CheckRunNativeTerminalMessage, 'schema' | 'type'>,
 ): CheckRunNativeTerminalMessage {
   const receipt = validateNativeReceipt(value.receipt);
@@ -1257,7 +1271,17 @@ export function createCheckRunNativeTerminalMessage(
   };
   if (!UUID.test(message.invocationId) || !/^[a-f0-9]{64}$/.test(message.nonce))
     throw new Error('check-run-settlement: invalid native terminal invocation identity');
-  if (Buffer.byteLength(JSON.stringify(message)) > CHECK_RUN_SETTLEMENT_MAX_BYTES)
+  return message;
+}
+
+export function createCheckRunNativeTerminalMessage(
+  value: Omit<CheckRunNativeTerminalMessage, 'schema' | 'type'>,
+): CheckRunNativeTerminalMessage {
+  const message = validatedNativeTerminalMessage(value);
+  // Reserve the wire newline. The host keeps the full samples independently of the native result digest.
+  if (Buffer.byteLength(JSON.stringify(message)) < CHECK_RUN_SETTLEMENT_MAX_BYTES) return message;
+  message.receipt = { ...message.receipt, resources: null };
+  if (Buffer.byteLength(JSON.stringify(message)) >= CHECK_RUN_SETTLEMENT_MAX_BYTES)
     throw new Error('check-run-settlement: native terminal message exceeds its byte bound');
   return message;
 }
@@ -1361,13 +1385,15 @@ export function decodeCheckRunMessage(raw: string, expected: CheckRunMessageExpe
   const receipt = validateNativeReceipt(receiptValue);
   if (!receipt || receipt.host !== physical.host || receipt.run !== physical.run)
     throw new Error('check-run-settlement: malformed native receipt');
-  const message = createCheckRunNativeTerminalMessage({
+  const message = validatedNativeTerminalMessage({
     invocationId,
     nonce,
     binding,
     physical,
     receipt,
   });
+  if (Buffer.byteLength(JSON.stringify(message)) > CHECK_RUN_SETTLEMENT_MAX_BYTES)
+    throw new Error('check-run-settlement: native terminal message exceeds its byte bound');
   if (message.receipt.host !== physical.host) throw new Error('check-run-settlement: native host mismatch');
   return message;
 }
@@ -1476,7 +1502,7 @@ function assertCanonicalParent(path: string, label: string): void {
     throw new Error(`check-run-settlement: ${label} cannot use a symlinked parent directory`);
 }
 
-function writeNewPrivateFile(path: string, content: Buffer, maximumBytes: number, label: string): void {
+export function writeNewPrivateFile(path: string, content: Buffer, maximumBytes: number, label: string): void {
   if (content.byteLength > maximumBytes) throw new Error(`check-run-settlement: ${label} exceeds its byte bound`);
   const directory = resolve(path, '..');
   assertPrivateDirectory(directory, `${label} directory`);
@@ -1504,7 +1530,7 @@ function writeNewPrivateFile(path: string, content: Buffer, maximumBytes: number
   }
 }
 
-function readPrivateFile(path: string, maximumBytes: number, label: string): Buffer {
+export function readPrivateFile(path: string, maximumBytes: number, label: string): Buffer {
   const absolute = resolve(path);
   assertPrivateDirectory(resolve(absolute, '..'), `${label} directory`);
   let descriptor: number;
@@ -1588,7 +1614,7 @@ export function removeCheckRunPreparationIntentFile(
   removePrivateFileReference(reference, CHECK_RUN_PREPARED_DESCRIPTOR_MAX_BYTES, 'preparation intent', options);
 }
 
-function syncDirectory(directory: string): void {
+export function syncDirectory(directory: string): void {
   const descriptor = openSync(directory, 'r');
   try {
     fsyncSync(descriptor);
@@ -2046,6 +2072,7 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
       'physicalCleanup',
       'cancelledBeforeCommand',
       'historicalSnapshotRetirement',
+      'localRetirementSha256',
     ],
     'invocation record',
   );
@@ -2130,6 +2157,19 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
     item.historicalSnapshotRetirement === undefined
       ? undefined
       : validateHistoricalSnapshotRetirement(item.historicalSnapshotRetirement);
+  const localRetirementSha256 =
+    item.localRetirementSha256 === undefined
+      ? undefined
+      : boundedHash(item.localRetirementSha256, 'local retirement digest');
+  if (
+    localRetirementSha256 &&
+    (item.phase !== 'unknown' ||
+      snapshotCustody !== 'removed' ||
+      preparedExecution ||
+      preparationIntent ||
+      historicalSnapshotRetirement)
+  )
+    throw new Error('check-run-settlement: invalid local retirement custody');
   if (item.cancelledBeforeCommand !== undefined && item.cancelledBeforeCommand !== true)
     throw new Error('check-run-settlement: invalid pre-command cancellation observation');
   if (physicalCleanup)
@@ -2174,6 +2214,7 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
     ...(physicalCleanup ? { physicalCleanup } : {}),
     ...(item.cancelledBeforeCommand ? { cancelledBeforeCommand: true } : {}),
     ...(historicalSnapshotRetirement ? { historicalSnapshotRetirement } : {}),
+    ...(localRetirementSha256 ? { localRetirementSha256 } : {}),
   };
 }
 
@@ -2183,7 +2224,7 @@ function readRecord(directory: string, id: string): CheckRunInvocationRecord {
   return validateRecord(parseUniqueJson(raw.toString('utf8')));
 }
 
-function removePrivateFileReference(
+export function removePrivateFileReference(
   reference: { file: string; sha256: string },
   maximumBytes: number,
   label: string,
@@ -2370,6 +2411,7 @@ async function updateRecord(
   record: CheckRunInvocationRecord,
   update: Partial<CheckRunInvocationRecord>,
 ): Promise<CheckRunInvocationRecord> {
+  if (record.localRetirementSha256) return record;
   const next = validateRecord({ ...record, ...update, updatedAt: new Date().toISOString() });
   writeRecord(directory, next);
   return next;
@@ -2960,7 +3002,13 @@ export async function cancelCheckRunInvocation(
   if (![1, 2, 15].includes(signal)) throw new Error('check-run-settlement: invalid cancellation signal');
   return mutateRecord(invocationId, options, async (directory, record) => {
     if (record.nonce !== nonce) throw new Error('check-run-settlement: wrong invocation nonce');
-    if (record.final || record.cancelledBeforeCommand || record.historicalSnapshotRetirement) return record;
+    if (
+      record.final ||
+      record.cancelledBeforeCommand ||
+      record.historicalSnapshotRetirement ||
+      record.localRetirementSha256
+    )
+      return record;
     const selectedSignal = record.cancellation.signal ?? signal;
     const next = await updateRecord(directory, record, {
       // Keep the terminal native observation's phase so a racing authenticated final can still be admitted.
@@ -2977,7 +3025,7 @@ export async function reconcileCheckRunInvocation(
   options: CheckRunReconcileOptions = {},
 ): Promise<CheckRunInvocationRecord> {
   const before = await getCheckRunStatus(invocationId, options);
-  if (before.physicalCleanup && !before.native && !before.final) return before;
+  if (before.localRetirementSha256 || (before.physicalCleanup && !before.native && !before.final)) return before;
   if (before.final) {
     const custody = before.finalCustody ?? makeFinalCustody(before, before.final, 'unknown');
     const identityFailure = validateFinalCustodyIdentity(before, custody);
@@ -3519,6 +3567,129 @@ function failedUploadEnded(lines: string[], noCommandStart: boolean, host: strin
   return noCommandStart && exit && transfer?.[1] === host && lines.at(-2) === frozen && lines.at(-1) === failure;
 }
 
+/** Local storage is independent of the immutable verdict. A copied catalogue never becomes a delivery. */
+function localCopyReason(record: CheckRunInvocationRecord) {
+  const { final, finalCustody: custody, native, physicalCleanup: cleanup } = record;
+  if (
+    record.phase !== 'unknown' ||
+    record.snapshotCustody !== 'owned' ||
+    !record.snapshot ||
+    !record.physical ||
+    !record.candidateWorkspace ||
+    record.preparationIntent ||
+    record.historicalSnapshotRetirement ||
+    record.binding.returnsSha256 !== jsonSha256(record.returns)
+  )
+    throw new Error('check-run-settlement: expected a retained physical copy with no active caller');
+
+  if (
+    !final &&
+    !native &&
+    !custody &&
+    !record.transportChild &&
+    !record.returns.length &&
+    cleanup?.reconciliationTransportChildReaped &&
+    cleanup.transportIdentity === 'unknown'
+  )
+    return 'cleaned-without-result' as const;
+
+  if (
+    final &&
+    custody &&
+    native &&
+    final.invocationId === record.invocationId &&
+    final.nonce === record.nonce &&
+    jsonSha256(native) === jsonSha256(final.native) &&
+    !validateFinalCustodyIdentity(record, custody) &&
+    ['delivered', 'received', 'reconciled', 'not-required'].includes(custody.delivery) &&
+    custody.privateFiles === 'settled' &&
+    !record.preparedExecution &&
+    final.cleanup.localWorktree === 'retained' &&
+    final.cleanup.source === 'verified' &&
+    ((final.cleanup.remote === 'verified' && final.cleanup.transportChild === 'reaped') ||
+      cleanup?.transportChildReaped) &&
+    final.preparedInputs.status === 'verified' &&
+    final.preparedInputs.sourceSha256 === record.binding.sourceSha256 &&
+    final.returns.declarationsSha256 === record.binding.returnsSha256 &&
+    final.returns.status === 'failed' &&
+    final.returns.entries.length > 0 &&
+    !final.returns.missing.length &&
+    record.returns.length > 0 &&
+    record.returns.every((path) => path.startsWith('.temp/'))
+  )
+    return 'undelivered-outputs' as const;
+  throw new Error('check-run-settlement: local retirement lacks verified cleanup or an eligible original outcome');
+}
+
+export async function retireLocalCheckCopy(
+  invocationId: string,
+  repository: string,
+  options: CheckRunStateOptions & { apply?: string; ownerEnded?: boolean } = {},
+) {
+  if (
+    !UUID.test(invocationId) ||
+    invocationId.toLowerCase() !== invocationId ||
+    !isAbsolute(repository) ||
+    realpathSync(repository) !== repository ||
+    (options.apply !== undefined && !HASH.test(options.apply)) ||
+    (options.apply !== undefined) !== (options.ownerEnded === true)
+  )
+    throw new Error('check-run-settlement: review one exact local copy before confirming its owner has stopped');
+  const directory = checkRunSettlementStateDirectory(options);
+  assertOutsideCandidate(directory, repository);
+  const { withCheckRunPreparationFence, checkRunPreparationJournalFile } = await import('./check-run-preparation.ts');
+  const { retireLocalCopy } = await import('./check-local-copy.ts');
+  return withCheckRunPreparationFence(
+    invocationId,
+    (lockFd) =>
+      withCheckFence(directory, invocationId, async () => {
+        if (lstatSync(checkRunPreparationJournalFile(invocationId, repository), { throwIfNoEntry: false }))
+          throw new Error('check-run-settlement: use reconcile --preparing for the existing preparation journal');
+        const registered = lstatSync(recordPath(directory, invocationId), { throwIfNoEntry: false });
+        const record = registered ? readRecord(directory, invocationId) : null;
+        if (record && record.invocationId !== invocationId)
+          throw new Error('check-run-settlement: local copy and registered identity differ');
+        if (
+          !record &&
+          [preparedExecutionFile(directory, invocationId), cancellationFile(directory, invocationId)].some((file) =>
+            lstatSync(file, { throwIfNoEntry: false }),
+          )
+        )
+          throw new Error('check-run-settlement: interrupted registration has other durable state');
+
+        const result = await retireLocalCopy({
+          directory,
+          repository,
+          invocationId,
+          record,
+          reason: record ? (record.localRetirementSha256 ? 'removed' : localCopyReason(record)) : 'incomplete-copy',
+          lockFd,
+          apply: options.apply,
+        });
+        if (options.apply && record && !record.localRetirementSha256) {
+          // This contains a relocated environment. Never copy it into the evidence archive.
+          if (record.preparedExecution) {
+            if (record.preparedExecution.file !== preparedExecutionFile(directory, invocationId))
+              throw new Error('check-run-settlement: prepared execution does not belong to this invocation');
+            removePrivateFileReference(
+              record.preparedExecution,
+              CHECK_RUN_PREPARED_EXECUTION_MAX_BYTES,
+              'prepared execution',
+              options,
+            );
+          }
+          await updateRecord(directory, record, {
+            snapshotCustody: 'removed',
+            preparedExecution: null,
+            localRetirementSha256: options.apply,
+          });
+        }
+        return result;
+      }),
+    repository,
+  );
+}
+
 function assertRetiredRunEvidence(record: CheckRunInvocationRecord, transcript?: string): string | undefined {
   const { physical, physicalCleanup, final, finalCustody, snapshot, failure } = record;
   if (
@@ -3565,7 +3736,8 @@ function assertRetiredRunEvidence(record: CheckRunInvocationRecord, transcript?:
     throw new Error('check-run-settlement: missing terminal reconciliation');
   if (transcript) {
     const bytes = readPrivateFile(transcript, CHECK_RUN_SETTLEMENT_MAX_BYTES, 'upload log');
-    const lines = bytes.toString('utf8')
+    const lines = bytes
+      .toString('utf8')
       .split(/\r\n|\r|\n/)
       .filter(Boolean);
     const frozen = `check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${snapshot.workspace} source-sha256=${snapshot.sourceSha256}`;
@@ -3798,6 +3970,8 @@ function usage(): string {
     '  bun scripts/check-run-settlement.ts cancel <invocation-id> [--signal 1|2|15] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts reconcile <invocation-id> [--cleanup-only] [--hosts <absolute-hosts-json>] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts reconcile --descriptor <absolute-private-json> [--hosts <absolute-hosts-json>] [--state-dir <absolute-dir>]',
+    '  bun scripts/check-run-settlement.ts reconcile --preparing <invocation-id> [--state-dir <absolute-dir>]',
+    '  bun scripts/check-run-settlement.ts retire-local-copy <invocation-id> --repository <absolute-dir> [--state-dir <absolute-dir>] [--apply <review-digest> --owner-ended]',
     '  bun scripts/check-run-settlement.ts maintain [--cursor <invocation-id>] [--limit 1-64] [--published-replay-base <full-commit-id>] [--apply] [--max-removals 0-2] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts retire-reviewed-snapshot <invocation-id> [--upload-log <private-path>] [--published-at <commit>]... [--state-dir <absolute-dir>] [--apply <review-digest> --abandon-returns]',
     '  bun scripts/check-run-settlement.ts discard-failed-snapshot <invocation-id> --nonce <original-nonce> --abandon-returns [--published-source <full-commit-id>] [--state-dir <absolute-dir>]',
@@ -3840,6 +4014,17 @@ async function main(): Promise<void> {
       process.stdout.write(
         `${JSON.stringify(await cancelCheckRunInvocation(id, record.nonce, signal, stateOptions))}\n`,
       );
+    } else if (operation === 'reconcile' && args.includes('--preparing')) {
+      const { values } = parseArgs({
+        args,
+        options: { preparing: { type: 'string' }, 'state-dir': { type: 'string' } },
+      });
+      const id = values.preparing;
+      if (!id || !UUID.test(id) || (values['state-dir'] !== undefined && !isAbsolute(values['state-dir'])))
+        throw new Error('reconcile --preparing needs an invocation id and an optional absolute state directory');
+      const { reconcileUnregisteredCheckRunPreparation } = await import('./check-run.ts');
+      const result = await reconcileUnregisteredCheckRunPreparation(id, stateOptions);
+      process.stdout.write(JSON.stringify(result) + '\n');
     } else if (operation === 'reconcile') {
       const descriptorAt = args.indexOf('--descriptor');
       const descriptorFile = descriptorAt >= 0 ? args[descriptorAt + 1] : undefined;
@@ -3906,6 +4091,26 @@ async function main(): Promise<void> {
         ? { invocationId: retired.invocationId, snapshotCustody: retired.snapshotCustody }
         : retired;
       process.stdout.write(`${JSON.stringify(result)}\n`);
+    } else if (operation === 'retire-local-copy') {
+      const { values, positionals } = parseArgs({
+        args,
+        allowPositionals: true,
+        options: {
+          'state-dir': { type: 'string' },
+          repository: { type: 'string' },
+          'owner-ended': { type: 'boolean' },
+          apply: { type: 'string' },
+        },
+      });
+      const state = values['state-dir'];
+      if (positionals.length !== 1 || !values.repository || (state !== undefined && !isAbsolute(state)))
+        throw new Error('retire-local-copy needs one invocation id and the absolute driver repository');
+      const result = await retireLocalCheckCopy(positionals[0]!, values.repository, {
+        ...(state ? { stateDirectory: state } : {}),
+        ...(values.apply !== undefined && { apply: values.apply }),
+        ...(values['owner-ended'] !== undefined && { ownerEnded: values['owner-ended'] }),
+      });
+      process.stdout.write(JSON.stringify(result) + '\n');
     } else if (operation === 'retire-reviewed-snapshot') {
       const { values, positionals } = parseArgs({
         args,
