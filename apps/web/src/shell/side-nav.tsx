@@ -12,7 +12,7 @@ import { useOperationAdmission, useReaderCurrentOrigin } from '../session/reader
 import { navigationPathMatches, navigationPathname, type NavigationVisit } from './navigation';
 import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { ShellPathLink } from './path-link';
-import { useShellWorkspaceNavigation } from './contextual-navigation';
+import { useShellProduct, useShellWorkspaceNavigation } from './contextual-navigation';
 import { useLocation } from '@tanstack/react-router';
 import { SHELL_PIN_LIMIT, type ShellCommunity } from './community-navigation';
 import { allTitle, itemKey, sectionItems, sectionTitle, subscription, type SidebarSection } from './sidebar-model';
@@ -360,9 +360,10 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   const locale = getLocale();
   const { pathname, searchStr } = useLocation();
   const origin = useReaderCurrentOrigin(`shell-communities:${locale}`, operations);
-  const workspace = useShellWorkspaceNavigation();
+  const product = useShellProduct();
+  const showSources = !useShellWorkspaceNavigation() && !product;
   const enabled =
-    !workspace &&
+    showSources &&
     origin.session.state === 'signed-in' &&
     origin.hydrated &&
     !!origin.subject &&
@@ -370,7 +371,7 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   const controller = useSidebarSettings(origin, enabled);
   const following = useOperationAdmission('follow.list');
   // A fresh Home visit must not choose the built-in default while account preferences are still gated.
-  const preparing = !workspace && origin.session.state === 'signed-in' && following === 'unknown';
+  const preparing = showSources && origin.session.state === 'signed-in' && following === 'unknown';
   const { settings, enabled: visible } = controller;
   const types = settings.sections.flatMap((s) => {
     const kind = subscription(s.id);
@@ -404,7 +405,7 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   const guest = useQuery(
     {
       queryKey: shellGuestZonesQueryKey(locale),
-      enabled: !workspace && Boolean(defaults) && origin.hydrated,
+      enabled: showSources && Boolean(defaults) && origin.hydrated,
       queryFn: async ({ signal }) => {
         const { readShellGuestZones } = await import('./guest-zone-navigation-action');
         signal.throwIfAborted();

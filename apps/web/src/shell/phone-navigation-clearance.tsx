@@ -5,14 +5,14 @@ import { createContext, useLayoutEffect, useRef, useState, type ReactNode } from
 export const PhoneBarRef = createContext<((bar: HTMLElement | null) => void) | null>(null);
 
 /** Keeps phone content and keyboard focus clear of the shell's measured chrome. */
-export function PhoneNavigationClearance({ children }: { children: ReactNode }) {
+export function PhoneNavigationClearance({ children, tabs = true }: { children: ReactNode; tabs?: boolean }) {
   const setToastBottomInset = useSetToastBottomInset();
   const [replacement, setReplacement] = useState<HTMLElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const element = root.current!;
-    const navigation = replacement ?? element.querySelector<HTMLElement>('[data-phone-navigation]')!;
+    const navigation = replacement ?? (tabs ? element.querySelector<HTMLElement>('[data-phone-navigation]') : null);
     const header = element.querySelector<HTMLElement>('[data-shell-header]')!;
     const phone = window.matchMedia('(max-width: 767px)');
     const standalone = window.matchMedia('(display-mode: standalone)');
@@ -31,7 +31,7 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
         replacement.style.setProperty('--phone-bottom-inset', `${inset}px`);
       }
       const navigationHeight =
-        !phone.matches || (isStandalone && !replacement)
+        !navigation || !phone.matches || (isStandalone && !replacement)
           ? '0px'
           : `${Math.ceil(navigation.getBoundingClientRect().height + inset)}px`;
       const headerHeight = `${Math.ceil(header.getBoundingClientRect().height)}px`;
@@ -75,8 +75,8 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
 
         const margin = 4;
         const top = Math.max(0, header.getBoundingClientRect().bottom) + margin;
-        const nav = navigation.getBoundingClientRect();
-        const bottom = (nav.height ? Math.min(window.innerHeight, nav.top) : window.innerHeight) - margin;
+        const nav = navigation?.getBoundingClientRect();
+        const bottom = (nav?.height ? Math.min(window.innerHeight, nav.top) : window.innerHeight) - margin;
         const available = bottom - top;
         const bounds = target.getBoundingClientRect();
         if (available <= 0 || bounds.height <= 0) return;
@@ -105,7 +105,7 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
         update();
       });
     });
-    observer.observe(navigation);
+    if (navigation) observer.observe(navigation);
     observer.observe(header);
     if (replacement) {
       window.visualViewport?.addEventListener('resize', update);
@@ -136,12 +136,13 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
       element.style.removeProperty('--shell-header-height');
       delete element.dataset.standalone;
     };
-  }, [setToastBottomInset, replacement]);
+  }, [setToastBottomInset, replacement, tabs]);
 
   return (
     <div
       ref={root}
       data-phone-navigation-clearance
+      data-without-phone-tabs={!tabs || undefined}
       data-phone-bar={replacement ? '' : undefined}
       className="contents [--shell-header-height:3.5rem] md:[--shell-header-height:4rem]"
     >

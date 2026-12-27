@@ -6,6 +6,7 @@ import {
   FilePenLine,
   FileText,
   Folders,
+  Grid2X2,
   LayoutGrid,
   House,
   Inbox,
@@ -23,6 +24,7 @@ import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { threadsNavigation } from '../threads/navigation';
 import { knowledgeNavigation } from '../knowledge/navigation';
+import { productsPath, productName } from './product-navigation';
 import { ShellPathLink } from './path-link';
 import {
   createNavigation,
@@ -38,6 +40,15 @@ import {
 export const defaultNavigation = createNavigation([
   knowledgeNavigation,
   ...threadsNavigation,
+  {
+    id: 'shell.products',
+    kind: 'navigation',
+    group: 'primary',
+    order: 5,
+    href: productsPath,
+    label: ({ locale }) => productName('products', locale),
+    icon: Grid2X2,
+  },
   {
     id: 'shell.browse',
     kind: 'navigation',

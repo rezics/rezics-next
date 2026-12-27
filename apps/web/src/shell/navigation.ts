@@ -47,7 +47,14 @@ export type NavigationPlacement =
   | 'library-tools'
   | 'account-tools'
   | 'contextual';
-const shellEssentials = ['shell.home', 'shell.browse', 'content.discussions', 'shell.feeds', 'shell.library'];
+const shellEssentials = [
+  'shell.home',
+  'shell.products',
+  'shell.browse',
+  'content.discussions',
+  'shell.feeds',
+  'shell.library',
+];
 const work = ['shell.studio', 'shell.drafts', 'knowledge.owned'];
 
 function placementFor(entry: NavigationContribution) {

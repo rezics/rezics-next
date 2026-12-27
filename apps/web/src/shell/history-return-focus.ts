@@ -28,6 +28,7 @@ type ReturnScope =
   | 'subject-conversation'
   | 'work-rating-band'
   | 'public-collections'
+  | 'products'
   | 'zone-directory'
   | 'my-realms'
   | 'own-drafts'
@@ -72,6 +73,7 @@ const publicDirectories = new Set<ReturnScope>([
   'catalogue-directory',
   'global-discussions',
   'public-collections',
+  'products',
   'public-credit',
 ]);
 // A shortcut may lead to another directory whose own opener must survive a separate Back step.
@@ -178,6 +180,7 @@ export function rememberHistoryReturnTarget(
         scope === 'platform-overview' ||
         scope === 'platform-copies' ||
         scope === 'public-collections' ||
+        scope === 'products' ||
         scope === 'public-credit' ||
         scope === 'uploaded-media' ||
         scope === 'library-diary' ||

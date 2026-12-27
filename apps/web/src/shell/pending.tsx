@@ -20,6 +20,7 @@ const layouts: Readonly<Record<string, PendingLayout>> = {
   '/templates/$id': 'detail',
   '/library/': 'feed',
   '/collections/': 'feed',
+  '/collections/mine': 'feed',
   '/subjects/$id_/$slug': 'detail',
   '/subjects/$id_/$slug_/$view': 'detail',
   '/threads/$id_/$slug': 'detail',

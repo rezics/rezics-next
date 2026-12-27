@@ -16,7 +16,33 @@ Use a plain layout container inside `AppShell`, including in preview fixtures. A
 serves as a standalone page can use [PageContent](page-content.tsx) to supply a main landmark only
 when the host has none. Independent documents such as the script-free receipt own their own main.
 
+## Product navigation
+
+The displayed route selects one product inside the existing shell. Use [productForPath](product-navigation.ts)
+with the active locale and pathname. The [entry rules](../../../../docs/product-entries.md) supply the same
+ordinary addresses for links and [dedicated sites](../../docs/public-pages.md#product-addresses).
+Dialogue owns Studio conversations and public transcripts. Research owns published Knowledge documents,
+while private notebook documents belong to Notes. A Zone keeps its own identity regardless of its name or shortcut.
+The private Lists page at `/collections/mine` never publishes public reading metadata.
+Product identity conveys no permission. For installed windows see [Browser installation](../../docs/installation.md).
+
+The localized name links to the product start. The Products menu offers two related starts, All products and REZICS Home.
+Use `ShellPathLink` for these exits so the router can apply departure guards and select the destination origin.
+Start links carry no document, selection or query. The directory restores focus to the chosen link on Back.
+Use `productName`, `productPaths` and [productIcons](product-icons.ts) for the same labels, links and marks elsewhere.
+
+Product pages give the rail and phone drawer to admitted route navigation only. The page owns its main action.
+The header keeps search and account access, including Inbox for members. The account menu holds admitted
+Messages and guest Sign up. A scoped list keeps its editable field below the first row on phones. Product
+pages omit the global phone tabs and reserve zero tab clearance. A page-owned phone bar still reports its height.
+
 ## Storybook review
+
+In [Saved chapter](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--saved-chapter),
+change the title, choose Worlds from Products and stay. Confirm the edit survives reopening the chapter drawer
+or rail. The Studio name uses the same departure review. In
+[Browse collections](https://storybook.rezics.com/?path=/story/discover-directories-browse-collections--many),
+try the list filter, open All products, choose Lists and go Back to the same product link.
 
 Browse Site Shell → Errors and Recovery → Route Errors for [unavailable](https://storybook.rezics.com/?path=/story/pages-shell-errors--unavailable),
 [closed](https://storybook.rezics.com/?path=/story/pages-shell-errors--closed) and
@@ -37,7 +63,7 @@ use the ordinary route retry with its existing session, deadline and refusal che
 
 ## Global sidebar
 
-The desktop rail and phone drawer share Home, Browse by type, Discussions, signed-in Feeds and Library,
+The desktop rail and phone drawer share Home, Products, Browse by type, Discussions, signed-in Feeds and Library,
 More and the reader’s sections. More includes public Collection discovery, admitted Templates, Atlases,
 [Benchmarks](../benchmarks/README.md) and the encyclopedia. Primary contributions default to More so
 visitors can reach them without an account. Search stays in the header. Create and Inbox use the header
@@ -151,8 +177,8 @@ navigation checks. Add each contribution once here.
 [`shell/navigation-view.tsx`](navigation-view.tsx) exports `defaultNavigation`,
 `NavigationProvider({contributions?, children})`, `NavigationEntries({context, session, kind?, children})` (a render
 function receiving `ResolvedNavigationEntry`) and `NavigationLinks({context, session, kind?, label, className?})`.
-The default IDs include `shell.home`, `shell.feeds`, `shell.library` and `shell.orders`. Library and Orders retain their
-signed-in operation gates and descendant matching. Public static leaves render SSR anchors without JavaScript.
+The default IDs include `shell.home`, `shell.products`, `shell.feeds`, `shell.library` and `shell.orders`.
+Library and Orders retain their signed-in operation gates and descendant matching. Public static leaves render SSR anchors without JavaScript.
 Signed-in entries wait for hydration and session preparation; operations use existing Exposure and its bounded,
 private no-store viewer read. An offered entry grants no read or command permission. There is no user registry,
 account-menu fetch, new permission engine or private data in static configuration.
@@ -170,8 +196,9 @@ offer a creation action under its own operation.
 Declare `ShellContextNavigation` inside the route's permission, reader and data providers. By default, the
 expanded sidebar and open phone Menu place this region between global links and Following. Set `workspace`
 when the task needs dedicated navigation. The admitted region then takes the full rail or drawer. Include
-a way back to the source page. Leaving the workspace, losing access or placing the contents in the document
-restores browse links. Keep one sidebar and the current form or editor in the main canvas.
+a way back to the source page. Product routes always give the admitted region the full rail or drawer.
+Leaving the workspace, losing access or placing the contents in the document restores browse links
+outside products. Keep one sidebar and the current form or editor in the main canvas.
 
 The member menu leads with the current account and Switch account. On open, a private, uncached server read
 selects only the session account. Show its active public name over the handle, or the handle alone when unnamed.
@@ -318,7 +345,7 @@ authority. Preparing, signed-out and unavailable phone Create stories supplement
 
 ## Responsive header and shared recovery
 
-On phones the drawer button, search and admitted Messages or guest Sign in share one row.
+Outside [products](#product-navigation), the phone drawer button, search and admitted Messages or guest Sign in share one row.
 Below 24rem a scoped list uses the labelled Sign in icon to leave space for the query, scope,
 clear and submit controls. Keep the same links and tab order while typing. The bottom
 tabs own Create, Inbox and You. Longer labels use space from their shorter neighbours. Preserve the
@@ -326,7 +353,7 @@ touch area and allow wrapping at large text sizes. You opens account actions, la
 The compact search button names the query or scope. Show the visual shortcut only when the button
 has room for a typical query alongside it. Keyboard activation and the associated description work at every width. Session failures keep a separate row with a recovery link.
 
-Desktop and standalone windows retain account actions in the header. Members have Create, admitted
+Desktop and standalone windows retain account actions in the header. Outside products, members have Create, admitted
 Messages, Inbox and an account menu. Guests have Create, Sign up, Sign in and an account menu. Standalone phones
 place search below that row and retain the home mark even inside a workspace. Tablets use one row.
 

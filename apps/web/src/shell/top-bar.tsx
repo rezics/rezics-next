@@ -10,29 +10,31 @@ import { UnreadBadge, UnreadBadgeView, type UnreadCount } from '../inbox';
 import { websiteSignUpHref } from '../session/return-target';
 import { ShellCreationMenu, ShellInboxLink, shellSignInHref } from './phone-navigation';
 import { navigationPathMatches, type NavigationSession } from './navigation';
+import { useShellProduct } from './contextual-navigation';
 import { ShellPathLink } from './path-link';
+import { useHeaderSearchPreset } from '../search/header-search/preset';
 import { ShellSearch } from '../search/header-search/shell-search';
 import { useShellZoneHeader, ZoneHeaderBrand, ZoneHeaderTitle } from './zone-header';
 import './top-bar.css';
 import { useMessagingAdmission } from '../messaging/admission';
 
 /** Reserve room for the scoped chip and editable text after the local menu has taken its share. */
-function useZoneSearchWidth(replaced: boolean) {
+function useCompactSearchWidth(compact: boolean) {
   const space = useRef<HTMLDivElement>(null);
   const [icon, setIcon] = useState(true);
   const restoreFocus = useRef<Element | null>(null);
   useLayoutEffect(() => {
     const previous = restoreFocus.current;
     restoreFocus.current = null;
-    if (!replaced || !icon || !previous) return;
+    if (!compact || !icon || !previous) return;
     const { activeElement, body } = previous.ownerDocument;
     if (activeElement === previous || activeElement === body) {
       space.current?.querySelector<HTMLButtonElement>('.header-search-trigger')?.focus({ preventScroll: true });
     }
-  }, [replaced, icon]);
+  }, [compact, icon]);
   useLayoutEffect(() => {
     const slot = space.current;
-    if (!replaced || !slot) return;
+    if (!compact || !slot) return;
     const resize = () => {
       const minimum = parseFloat(getComputedStyle(slot).fontSize) * 15;
       const collapse = slot.getBoundingClientRect().width < minimum;
@@ -52,11 +54,11 @@ function useZoneSearchWidth(replaced: boolean) {
       observer.disconnect();
       slot.removeEventListener('focusout', resize);
     };
-  }, [replaced]);
-  return { space, icon: replaced && icon };
+  }, [compact]);
+  return { space, icon: compact && icon };
 }
 
-/** The full platform bar gives way to a compact Zone toolbar after its masthead passes. */
+/** The same search mount serves the site, product workspaces and compact Zone toolbar. */
 export function TopBar({
   skipNavigation,
   navigation,
@@ -69,12 +71,19 @@ export function TopBar({
   const state = zoneHeader?.state ?? 'normal';
   const compactZone = state === 'replaced' ? zone : null;
   const hidden = state === 'hidden';
-  const { space, icon } = useZoneSearchWidth(!!compactZone);
-  const searchPresentation = compactZone ? (icon ? 'icon' : 'field') : 'responsive';
+  const product = useShellProduct();
+  const compact = !!product || !!compactZone;
+  // A list search is part of the task. A jump dialog also needs its input to survive dismissal.
+  const list = useHeaderSearchPreset()?.list;
+  const productList = !!product && !!list;
+  const { space, icon } = useCompactSearchWidth(compact && !productList);
+  const searchPresentation = compact ? (icon ? 'icon' : 'field') : 'responsive';
   return (
     <header
       ref={zoneHeader?.setHeader}
       data-shell-header
+      data-product={product}
+      data-product-list={productList || undefined}
       data-zone-header-mode={zone?.mode}
       data-zone-header-state={state}
       inert={hidden}
@@ -89,7 +98,7 @@ export function TopBar({
         compact={!!compactZone}
         leading={
           <>
-            <div className="size-11 shrink-0 md:hidden">{navigation}</div>
+            {navigation && <div className="size-11 shrink-0 md:hidden">{navigation}</div>}
             {logo}
             {compactZone && (
               <div
@@ -111,7 +120,7 @@ export function TopBar({
         }
         actions={actions}
         actionsClassName={
-          compactZone
+          compact
             ? '[&_[data-account-unavailable]]:max-w-[min(35vw,18rem)]'
             : zone
               ? 'max-w-[calc(100vw-7rem)]'
@@ -124,14 +133,26 @@ export function TopBar({
           hidden={!compactZone}
           className="min-w-0 max-w-[calc(100%_-_2.75rem)] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
         />
-        <div ref={space} className={compactZone ? 'ui-touch-target ms-auto min-w-10 max-w-lg flex-1' : 'contents'}>
+        <div
+          ref={space}
+          className={
+            product
+              ? cn(
+                  'col-start-2 row-start-1 w-full min-w-0 max-w-lg justify-self-center',
+                  productList && 'max-md:col-span-full max-md:row-start-2 max-md:max-w-none',
+                )
+              : compactZone
+                ? 'ui-touch-target ms-auto min-w-10 max-w-lg flex-1'
+                : 'contents'
+          }
+        >
           <div
             data-shell-header-search
             data-search-presentation={searchPresentation}
             className={cn(
               'relative min-h-10',
               icon ? 'ui-touch-target ms-auto w-10' : 'min-w-0 w-full',
-              !compactZone && platformSearchClass,
+              !compact && platformSearchClass,
             )}
           >
             {search ?? <ShellSearch presentation={searchPresentation} />}
@@ -210,11 +231,12 @@ export function ShellTopActions({
   unread?: UnreadCount;
   notifications?: ReactNode;
 }) {
-  const compact = useShellZoneHeader()?.state === 'replaced';
+  const product = useShellProduct();
+  const compact = useShellZoneHeader()?.state === 'replaced' || !!product;
   const signIn = shellSignInHref(pathname, returnTo);
   return (
     <>
-      {session === 'signed-in' || session === 'signed-out' ? (
+      {!product && (session === 'signed-in' || session === 'signed-out') ? (
         <div data-tab-action className={compact ? 'hidden md:contents' : 'contents'}>
           <ShellCreationMenu
             pathname={pathname}
