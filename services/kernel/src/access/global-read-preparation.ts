@@ -14,6 +14,7 @@ type Page = {
   deadline: number;
   owner?: Access;
   inputs?: Inputs;
+  fixed?: true;
 };
 const pages = new WeakMap<ResourceEligibility, Page>();
 const preparations = new WeakMap<AccessContext['pool'], Inputs>();
@@ -132,10 +133,17 @@ export function retainGlobalReadPreparation(
   eligibility: ResourceEligibility,
   context: NonNullable<Inputs['context']> | null,
   clock: NonNullable<Inputs['clock']>,
+  openingDeadline?: number,
 ) {
   if (actor.kind !== 'anonymous') return;
-  const expires = Math.min(deadline, clock.observedAt + ACCESS_EVIDENCE_TTL_MS);
-  pages.set(eligibility, { actor, pool, deadline, inputs: { context, clock, deadline: expires } });
+  const expires = Math.min(deadline, clock.observedAt + ACCESS_EVIDENCE_TTL_MS, openingDeadline ?? Infinity);
+  pages.set(eligibility, {
+    actor,
+    pool,
+    deadline,
+    inputs: { context, clock, deadline: expires },
+    ...(openingDeadline !== undefined && { fixed: true as const }),
+  });
 }
 
 export function bindGlobalReadPreparation(
@@ -156,7 +164,9 @@ export function bindGlobalReadPreparation(
   )
     return;
   page.owner = owner;
-  if (!page.inputs || Date.now() >= page.inputs.deadline)
+  // A delayed Collection phase must fail on its original deadline. Reading
+  // fresh Context inputs here could not renew the accompanying gate observation.
+  if (!page.inputs || (!page.fixed && Date.now() >= page.inputs.deadline))
     page.inputs = { deadline: accessEvidenceDeadline(page.deadline) };
   // The factory creates a new bounded pool facade for each preparation.
   preparations.set(bounded.pool, page.inputs);

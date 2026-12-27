@@ -74,6 +74,7 @@ import {
   readSubjectCalendarFormat,
   readSubjectCalendarQueryFormat,
   readSubjectIndexUuid,
+  readSubjectSortAllocation,
   readSubjectSortFormat,
   SUBJECT_SORT_FORMAT,
   subjectGenerations,
@@ -1098,7 +1099,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 throw new ProblemError('search_restart_required');
               return release;
             },
-            async index(search) {
+            async index(search, guestTitle) {
+              if (guestTitle) {
+                const generation = await indexRequest(() => aliasGeneration(search));
+                const indexUuid = await indexRequest(() => readSubjectSortAllocation(search, prefix, generation));
+                return { generation, indexUuid };
+              }
               const generation = await discoveryGeneration(search);
               const indexUuid = await indexRequest(() => readSubjectIndexUuid(search, prefix, generation));
               return { generation, indexUuid };

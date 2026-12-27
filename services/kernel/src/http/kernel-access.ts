@@ -30,6 +30,7 @@ export function createKernelAccessResolver(options: {
   composedActions?: () => AccessConfig['actions'] | undefined;
 }): {
   resolveAccess: (config: AccessConfig) => Access;
+  installedAccess: () => Access | undefined;
   realmRoleReader: AccessRealmRoleReader;
 } {
   const factory = options.access ?? createAccess;
@@ -91,5 +92,5 @@ export function createKernelAccessResolver(options: {
       contentPostBuyerFactReader,
     }));
   };
-  return { resolveAccess, realmRoleReader };
+  return { resolveAccess, realmRoleReader, installedAccess: () => access };
 }

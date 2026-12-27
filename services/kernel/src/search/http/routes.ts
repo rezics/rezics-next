@@ -58,7 +58,11 @@ import {
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
 import { canShareBookGlobalRead, withBookGlobalPeerRead } from '../../access/global-read-preparation.ts';
-import { globalReadEligibility, observeAnonymousBookSearchOpening } from '../../semantic/eligibility.ts';
+import {
+  globalReadEligibility,
+  observeAnonymousBookSearchOpening,
+  observeGuestCollectionSearchOpening,
+} from '../../semantic/eligibility.ts';
 import { admitAnonymousGroups, admitGroup, PlatformClosedError } from '../../access/gates/admission.ts';
 import { GEO_READ_GATE, withCurrentExposureGroups } from '../../access/gates/catalogue.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
@@ -153,6 +157,7 @@ export function searchRoutes<App>(
     discoveryKinds,
     access,
     gateAccess,
+    installedAccess,
     collectionWorkClient,
     clock = systemClock,
     tokens,
@@ -164,6 +169,8 @@ export function searchRoutes<App>(
     discoveryKinds?: DiscoveryKindDirectoryRead;
     access?: Access | AccessFactory;
     gateAccess?: () => Access;
+    /** Passive lookup only. Never run a lazy factory to select a faster gate. */
+    installedAccess?: () => Access | undefined;
     collectionWorkClient?: () => Promise<import('../../work/client.ts').WorkClient>;
     clock?: KernelClock;
     tokens?: KeyRing;
@@ -435,6 +442,23 @@ export function searchRoutes<App>(
         const openedAt = { wall: Date.now(), monotonic: performance.now() };
         const { emptyRecoveryActions: _emptyRecoveryActions, geoClusters: _geoClusters, ...nativeBody } = body;
         const openSearchGroups = () => admitAnonymousGroups(pool, advancedSearchGroups, clock(), job.deadline);
+        function guestOpening(phase: 'advanced' | 'repeat') {
+          if (
+            !includeEligibility ||
+            actor.kind !== 'anonymous' ||
+            visit === null ||
+            body.representation !== undefined ||
+            body.geo !== undefined ||
+            geoClusters !== undefined ||
+            body.population !== undefined ||
+            body.text !== undefined ||
+            (body.sort !== undefined && body.sort !== 'name')
+          )
+            return;
+          const owner = installedAccess?.();
+          if (owner)
+            return observeGuestCollectionSearchOpening({ pool, deadline: job.deadline }, owner, actor, phase, clock);
+        }
         async function admitOpening(groupsOpened?: true, openBook: () => Promise<void> = openSearchGroups) {
           if (body.geo !== undefined || geoClusters !== undefined) {
             set.headers['cache-control'] = 'private, no-store';
@@ -505,8 +529,10 @@ export function searchRoutes<App>(
               (body.representation === 'discovery-v1'
                 ? requiresAdvancedDiscoverySearch({ ...body, representation: 'discovery-v1' })
                 : requiresAdvancedSearch(body)));
-          if (needsAdvanced && !bookOpening) await admitSearchGroup(actor, job, 'search_advanced');
-          return { needsAdvanced, publicBook };
+          const proposed = needsAdvanced && !bookOpening && guestOpening('advanced');
+          const opening = proposed ? await proposed : undefined;
+          if (needsAdvanced && !bookOpening && !opening) await admitSearchGroup(actor, job, 'search_advanced');
+          return { needsAdvanced, publicBook, opening };
         }
         function prepare(
           permit: AdmissionYield,
@@ -520,14 +546,17 @@ export function searchRoutes<App>(
             permit,
           );
         }
-        async function admitCatalogue(permit: AdmissionYield) {
-          const check = await prepare(permit);
-          if (
-            !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
-              deadlineError: () => new ProblemError('deadline_exceeded'),
-            }))
-          )
-            throw new ProblemError('forbidden');
+        async function admitCatalogue(permit: AdmissionYield, opening?: Awaited<ReturnType<typeof guestOpening>>) {
+          const check = await prepare(permit, opening?.eligibility);
+          opening?.requireLive();
+          const allowed = await withBoundedReadConnection(
+            pool,
+            opening?.deadline ?? job.deadline,
+            (client) => check(client),
+            { deadlineError: () => new ProblemError('deadline_exceeded') },
+          );
+          opening?.requireLive();
+          if (!allowed) throw new ProblemError('forbidden');
         }
         if (geoClusters !== undefined) {
           return admission.run('normal', job, async (permit) => {
@@ -1022,8 +1051,8 @@ export function searchRoutes<App>(
         }
         async function catalogue(): Promise<SearchHttpResponse> {
           return runBookCatalogueRead(admission, job, async (permit, composed) => {
-            const { publicBook, needsAdvanced } = await admitOpening();
-            await admitCatalogue(permit);
+            const { publicBook, needsAdvanced, opening } = await admitOpening();
+            await admitCatalogue(permit, opening);
             if (!search) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
             const realmAccess = body.population ? routeAccess() : undefined;
             if (body.population && !realmAccess)
@@ -1037,12 +1066,16 @@ export function searchRoutes<App>(
             async function authorizeCollection(requireLive?: () => void) {
               if (requireLive) checkReaderLifetime = requireLive;
               // Validation already chose both gates. Take a fresh observation for each late check.
-              if (actor.kind === 'anonymous' && needsAdvanced) await openSearchGroups();
-              else {
+              if (actor.kind === 'anonymous' && needsAdvanced) {
+                const proposed = guestOpening('repeat');
+                const current = proposed ? await proposed : undefined;
+                if (!current) await openSearchGroups();
+                await admitCatalogue(permit, current);
+              } else {
                 await admitSearchGroup(actor, job, 'search');
                 if (needsAdvanced) await admitSearchGroup(actor, job, 'search_advanced');
+                await admitCatalogue(permit);
               }
-              await admitCatalogue(permit);
               checkReaderLifetime?.();
             }
             const hasSpareCapacity = () =>

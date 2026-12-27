@@ -588,6 +588,55 @@ function decodeSubjectMapping(mappings: unknown, mode: 'current' | 'historical')
   };
 }
 
+// Every input to the current sort admission, including optional markers and the
+// whole match_atoms definition. A markerless malformed field must not look absent.
+const subjectSortAllocationFields = [
+  '*.settings.index.uuid',
+  '*.mappings._meta.name_sort_format',
+  '*.mappings._meta.activated_at',
+  '*.mappings._meta.match_atom_format',
+  '*.mappings._meta.calendar_range_format',
+  '*.mappings._meta.credit_search_format',
+  '*.mappings.properties.match_atoms',
+  '*.mappings.properties.credited_names.type',
+  '*.mappings.properties.credit_search_complete',
+  '*.mappings.properties.facts.type',
+  ...['year', 'month', 'day', 'time_lower', 'time_upper'].map(
+    (field) => '*.mappings.properties.facts.properties.' + field,
+  ),
+  'error',
+  'status',
+].join(',');
+
+function currentSortMapping(entry: Record<string, unknown>) {
+  const mapping = decodeSubjectMapping(entry.mappings, 'current');
+  if (mapping.sortFormat !== SUBJECT_SORT_FORMAT)
+    throw new SearchUnavailableError('Subject generation requires the current sort format');
+  return mapping;
+}
+
+/** One physical observation after independent alias inventory. The Collection
+ * supplies its metered transport on both the opening and the closing read. */
+export async function readSubjectSortAllocation(search: OpenSearch, prefix: string, generation: number): Promise<string> {
+  const index = subjectIndexName(prefix, generation);
+  let response: { status: number; body: unknown };
+  try {
+    response = await search.request('GET', `/${index}`, undefined, {
+      query: { filter_path: subjectSortAllocationFields },
+    });
+  } catch (error) {
+    if (error instanceof OpenSearchError)
+      throw new SearchUnavailableError('Subject generation allocation is unavailable', { cause: error });
+    throw error;
+  }
+  const entry = subjectIndexEntry(response, index);
+  currentSortMapping(entry);
+  const settings = record(entry.settings) ? entry.settings.index : undefined;
+  if (!record(settings) || typeof settings.uuid !== 'string' || !settings.uuid)
+    throw new SearchUnavailableError('Subject generation incarnation is missing or malformed');
+  return settings.uuid;
+}
+
 /** Admit the ordinary Catalogue format and its analyzer on the terminal reader's physical allocation. */
 export async function readSubjectTerminalTextMapping(
   search: OpenSearch,
@@ -605,10 +654,7 @@ export async function readSubjectTerminalTextMapping(
   const settings = record(entry.settings) ? entry.settings.index : undefined;
   if (!record(settings) || settings.uuid !== uuid)
     throw new SearchUnavailableError('Terminal Subject mapping changed physical allocation');
-  const mapping = decodeSubjectMapping(entry.mappings, 'current');
-  if (mapping.sortFormat !== SUBJECT_SORT_FORMAT)
-    throw new SearchUnavailableError('Subject generation requires the current sort format');
-  return mapping.searchTextMapping;
+  return currentSortMapping(entry).searchTextMapping;
 }
 
 /** An interrupted rebuild can reuse its checkpoints only for this physical writer format. */

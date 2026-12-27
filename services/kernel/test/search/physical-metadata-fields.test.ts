@@ -9,6 +9,7 @@ import {
   discoveryIndexUuid,
   readDiscoveryPhysicalIdentity,
   readSubjectIndexUuid,
+  readSubjectSortAllocation,
   subjectIndexDefinition,
   subjectIndexName,
 } from '../../src/search/indices.ts';
@@ -58,10 +59,10 @@ test('exact physical reads retain the UUID and all aliases at fixed wire cost as
   const readAlias = prefix + 'shared';
   const definition = subjectIndexDefinition() as {
     settings: { analysis: { analyzer: Record<string, unknown> } };
-    mappings: { properties: Record<string, unknown> };
+    mappings: { _meta: Record<string, unknown>; properties: Record<string, unknown> };
   };
   const created: string[] = [];
-  const sizes: { settings: number; physical: number; uuid: number; writer: number }[] = [];
+  const sizes: { settings: number; physical: number; uuid: number; writer: number; allocation: number }[] = [];
   try {
     for (const [i, width] of [1, 8, 64].entries()) {
       const index = subjectIndexName(prefix, i + 1);
@@ -98,6 +99,8 @@ test('exact physical reads retain the UUID and all aliases at fixed wire cost as
         '/' + index,
       ]);
       expect(await readSubjectIndexUuid(client, prefix, i + 1)).toBe(uuid);
+      expect(await readSubjectSortAllocation(client, prefix, i + 1)).toBe(uuid);
+      expect(calls.slice(6).map((call) => call.path)).toEqual(['/' + index]);
       const identity = { settings: { index: { uuid } } };
       expect(calls[2]!.body).toEqual({ [index]: identity });
       expect(calls[5]!.body).toEqual({ [index]: identity });
@@ -109,10 +112,12 @@ test('exact physical reads retain the UUID and all aliases at fixed wire cost as
         physical: calls[1]!.bytes,
         uuid: calls[2]!.bytes,
         writer: calls[4]!.bytes,
+        allocation: calls[6]!.bytes,
       });
     }
     expect(sizes.map((s) => s.uuid)).toEqual(Array(3).fill(sizes[0]!.uuid));
     expect(sizes.map((s) => s.writer)).toEqual(Array(3).fill(sizes[0]!.writer));
+    expect(sizes.map((s) => s.allocation)).toEqual(Array(3).fill(sizes[0]!.allocation));
     for (const [i, size] of sizes.entries()) {
       expect(size.settings).toBeGreaterThan(size.uuid);
       expect(size.physical).toBeGreaterThan(size.writer);
@@ -125,6 +130,10 @@ test('exact physical reads retain the UUID and all aliases at fixed wire cost as
     expect(inventory?.map((x) => x.physicalTarget)).toEqual(created);
     await expect(discoveryIndexUuid(search, readAlias)).rejects.toThrow();
     await expect(readDiscoveryPhysicalIdentity(search, readAlias)).rejects.toThrow();
+    // Removing just the marker must not hide the installed attributed field.
+    const { match_atom_format: _marker, ...meta } = definition.mappings._meta;
+    await search.request('PUT', '/' + created[0] + '/_mapping', { _meta: meta });
+    await expect(readSubjectSortAllocation(search, prefix, 1)).rejects.toThrow();
     const duplicate = created[0] + '-writer-' + randomUUID().replaceAll('-', '');
     await search.request('POST', '/_aliases', { actions: [{ add: { index: created[0], alias: duplicate } }] });
     await expect(readSearchWriterPhysicalTarget(search, created[0]!)).rejects.toThrow();
