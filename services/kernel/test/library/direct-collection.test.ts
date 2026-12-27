@@ -5,6 +5,8 @@ import {
   completeCollection,
   curatedSupports,
   eligiblePopulation,
+  publishedSupports,
+  visitorWindow,
   type Anchor,
 } from '../../src/library/direct-collection-proof.ts';
 
@@ -151,4 +153,76 @@ test('owner overflow is explicit and does not convert unrelated admission failur
   fails(() => admitPopulation(manual, full, 101, true), 'unsupported_query');
   fails(() => admitPopulation({ ...manual, membershipKind: 'dynamic' }, full, 100, true), 'unsupported_query');
   fails(() => admitPopulation(manual, { ...full, lostCurator: true }, 100, true), 'not_found');
+});
+
+test('a larger curated visitor seek preserves owner overflow and consistent mappings across packets', () => {
+  const full = { ...admission, memberCount: 150 };
+  for (const visibility of ['public', 'unlisted'] as const) {
+    const list = { ...manual, visibility };
+    expect(admitPopulation(list, full, 100, false, 151)).toEqual({ manual: true, count: 150, expanded: true });
+    fails(() => admitPopulation(list, full, 100, false, 150), 'unsupported_query');
+    expect(admitPopulation(list, full, 100, true, 151).overflow).toBe(true);
+  }
+  fails(() => admitPopulation(manual, full, 100, false, 151), 'unsupported_query');
+  const rows = Array.from({ length: 100 }, (_, i) => same(String(i)));
+  rows[0] = { ...same('alias'), terminal: 'result' };
+  const append = (original: string, terminal: string) =>
+    curatedSupports([...rows, { ...same('last'), original, terminal }], generation, 101);
+  expect(append('alias', 'result')).toHaveLength(101);
+  fails(() => append('alias', 'changed'), 'dependency_unavailable');
+  fails(() => append('result', 'changed'), 'dependency_unavailable');
+  fails(() => append('new', 'alias'), 'dependency_unavailable');
+});
+
+test('a sealed visitor pays both lookaheads and keeps selected keys separate from restored originals', () => {
+  const list = {
+    ...manual,
+    visibility: 'public',
+    membershipKind: 'dynamic',
+    authority: 'activated_output',
+    outputPublication: {
+      members: '149',
+      generation,
+      position: '2',
+      memberFence: '1',
+      sourceGeneration: '2',
+      nativeXid: '1',
+      transactionId: 'tx',
+    },
+  } as const;
+  const bound = visitorWindow(151, 600, true);
+  expect(bound).toBe(150);
+  expect(visitorWindow(151, 600, false)).toBe(151);
+  expect(admitPopulation(list, admission, 100, true, bound)).toEqual({ manual: false, count: 149, expanded: true });
+  fails(
+    () =>
+      admitPopulation(
+        { ...list, outputPublication: { ...list.outputPublication, members: '150' } },
+        admission,
+        100,
+        true,
+        bound,
+      ),
+    'unsupported_query',
+  );
+  fails(() => admitPopulation({ ...list, visibility: 'private' }, admission, 100, true, bound), 'unsupported_query');
+  fails(() => admitPopulation(list, admission, 100, true, visitorWindow(151, 597, true)), 'unsupported_query');
+  const selected = [
+    { original: 'retained', terminal: 'B' },
+    { original: 'alias', terminal: 'B' },
+  ];
+  const restored = [{ original: 'A', terminal: 'B' }, selected[1]!];
+  const supports = publishedSupports(selected, restored);
+  expect(supports[0]).toEqual({ occurrence: 'retained', original: 'A', terminal: 'B' });
+  const anchors = new Map([
+    ['A', point(false, 'B')],
+    ['B', point(true)],
+    ['alias', point(true, 'B')],
+  ]);
+  expect(eligiblePopulation({ source, supports }, anchors).subjectIds).toEqual(['B']);
+  anchors.set('alias', point(false, 'B'));
+  expect(eligiblePopulation({ source, supports }, anchors).subjectIds).toEqual([]);
+  fails(() => publishedSupports(selected, restored.slice(1)), 'dependency_unavailable');
+  fails(() => publishedSupports(selected, [{ original: 'A', terminal: 'X' }, restored[1]!]), 'dependency_unavailable');
+  fails(() => publishedSupports([selected[0]!, selected[0]!], restored), 'dependency_unavailable');
 });

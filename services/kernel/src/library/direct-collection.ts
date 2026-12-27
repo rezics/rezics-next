@@ -1,7 +1,8 @@
-/** Both paths start with the same current Collection authority. Small inputs repeat the complete
+/** Both paths start with the same current Collection authority. Direct reads repeat the complete
  * observation at close. Only owner overflow can open an ordered request. */
 import type { AuthoritativeTime } from '../command/command.ts';
 import type { CollectionPopulation } from './contract/ordered-collection.ts';
+import { visitorDisclosure } from './direct-collection-visitor.ts';
 import { openOrderedSource } from './direct-collection-ordered.ts';
 import { observeAnchors, visitCollection, type CollectionInput as Input } from './direct-collection-read.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
@@ -27,7 +28,9 @@ import {
   curatedSupports,
   digest,
   eligiblePopulation,
+  publishedSupports,
   unavailable,
+  visitorWindow,
 } from './direct-collection-proof.ts';
 
 export { guardOrderedCollectionSource } from './direct-collection-ordered.ts';
@@ -64,7 +67,13 @@ async function curated(
       ),
     (rows) => ({
       candidateKeys: rows[0]?.occurrence === null ? 0 : Math.min(limit, rows.length),
-      emptySeeks: 2 + Math.min(limit, rows.filter((row) => row.terminal === null).length),
+      // A non-Subject bypasses the reference lookup. An empty ordinal seek still counts.
+      emptySeeks:
+        2 +
+        Math.min(
+          limit,
+          rows.filter((row) => row.occurrence === null || (row.original !== null && row.terminal === null)).length,
+        ),
     }),
   );
   return {
@@ -78,6 +87,7 @@ async function published(
   ledger: CollectionSourceLedger,
   metadata: NativeCollectionMetadata,
   count: number,
+  expanded: boolean,
 ) {
   const { pool, deadline, collectionId } = input;
   const native = requireLibraryDomain().nativePublicOutput;
@@ -91,6 +101,7 @@ async function published(
         accountFree: metadata.curatorAccountId === null,
         after: null,
         limit: count,
+        ...(expanded && { visitorLimit: count + 1 }),
       },
       { deadline, allowance },
       native,
@@ -105,7 +116,7 @@ async function published(
     const rows = await readPublicDisclosureRows(pool, deadline, metadata.route, collectionId, page, work);
     return {
       source: digest([page.generation, page.digest, page.epoch, metadata.outputPublication]),
-      supports: rows.map((row, i) => ({ ...row, occurrence: page.rows[i]!.original })),
+      supports: publishedSupports(page.rows, rows),
     };
   } finally {
     ledger.take(work.receipt());
@@ -131,8 +142,23 @@ async function observeSource(
   if (!authorized) throw new ProblemError('not_found');
   if (metadata.createdAt === null) throw new ProblemError('unsupported_query');
   const curator = metadata.curatorAccountId;
+  // A published selection has no private-owner shortcut. Even its curator reads the
+  // same selected output and must authorize every restored supporting original.
+  const sealed = metadata.authority === 'activated_output';
+  const visitorLimit =
+    metadata.visibility !== 'private' &&
+    (sealed || (metadata.authority === 'curated' && (actor.kind === 'anonymous' || actor.accountId !== curator)))
+      ? visitorWindow(input.visitorLimit, input.allowance.remaining.candidateKeys, sealed)
+      : 0;
+  const viewer = visitorLimit && actor.kind === 'account' ? actor.accountId : null;
   const current = await ledger.bounded(
-    { nativePoints: 3, nativeRows: 8, emptySeeks: 2, statements: 1, bytes: Buffer.byteLength(admission.sql) + 512 },
+    {
+      nativePoints: viewer ? 5 : 3,
+      nativeRows: viewer ? 16 : 8,
+      emptySeeks: viewer ? 4 : 2,
+      statements: 1,
+      bytes: Buffer.byteLength(admission.sql) + 512,
+    },
     () =>
       withCollectionReadConnection(pool, deadline, (client) =>
         nativeSourceQuery(client, admission, {
@@ -141,6 +167,8 @@ async function observeSource(
           source_generation: metadata.sourceGeneration,
           revision: metadata.revision,
           incarnation: metadata.incarnation,
+          viewer_id: viewer,
+          viewer_route: viewer ? routeOf(viewer) : null,
           curator_id: curator,
           curator_route: curator ? routeOf(curator) : null,
         }),
@@ -148,11 +176,23 @@ async function observeSource(
   );
   if (!current) throw new ProblemError('stale_cursor');
   const owner = actor.kind === 'account' && actor.accountId === curator && routeOf(actor.accountId) === route;
-  const { manual, count, overflow } = admitPopulation(metadata, current, limit, allowOrdered && owner);
+  const { manual, count, overflow, expanded } = admitPopulation(
+    metadata,
+    current,
+    limit,
+    allowOrdered && owner,
+    visitorLimit,
+  );
+  const disclosure = count < visitorLimit ? visitorDisclosure(input, current.emptyInverse) : undefined;
+  if (expanded && !disclosure) throw new ProblemError('unsupported_query');
+  if (disclosure && count * 2 + Number(sealed) > ledger.allowance().remaining.candidateKeys)
+    throw new ProblemError('unsupported_query');
   if (overflow && actor.kind === 'account') {
     return { ordered: await openOrderedSource({ ...input, actor }, metadata, ledger) };
   }
-  const population = await (manual ? curated : published)(input, ledger, metadata, count);
+  const population = manual
+    ? await curated(input, ledger, metadata, count)
+    : await published(input, ledger, metadata, count, !!expanded);
   return {
     source: digest([
       collectionId,
@@ -167,6 +207,8 @@ async function observeSource(
       population.source,
     ]),
     supports: population.supports,
+    disclosure,
+    expanded,
   };
 }
 
@@ -174,9 +216,21 @@ async function observe(input: Input, allowance: WorkAllowance, allowOrdered: boo
   return visitCollection(input, allowance, async (ledger, at) => {
     const observation = await observeSource(input, ledger, at, allowOrdered);
     if (observation.ordered) return observation;
-    const ids = [...new Set(observation.supports.flatMap(({ original, terminal }) => [original, terminal]))];
-    const population = eligiblePopulation(observation, await observeAnchors(input, ledger, at, ids));
-    return { direct: { ...population, work: ledger.receipt() } };
+    const population = observation.disclosure
+      ? await observation.disclosure(observation, ledger, at)
+      : eligiblePopulation(
+          observation,
+          await observeAnchors(input, ledger, at, [
+            ...new Set(observation.supports.flatMap(({ original, terminal }) => [original, terminal])),
+          ]),
+        );
+    return {
+      direct: {
+        ...population,
+        ...(observation.expanded && { expanded: observation.expanded }),
+        work: ledger.receipt(),
+      },
+    };
   });
 }
 

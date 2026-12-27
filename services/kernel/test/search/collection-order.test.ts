@@ -332,64 +332,76 @@ test('inconclusive evidence for an excluded candidate withholds the entire page'
   await expect(read()).rejects.toMatchObject({ code: 'index_not_ready' });
 });
 
-test('genuine 50-slot pages use a complete cross-home terms batch and bind the requested limit', async () => {
-  const { input, subjects, population } = fixture();
-  const ids = Array.from({ length: 75 }, (_, index) => id(index + 10));
-  const source = createFakeSource();
-  for (const [i, key] of ids.entries()) {
-    const value = i === 0 ? 'Zulu' : i === 1 ? 'alpha' : 'Beta';
-    const subject = { ...subjects.get(unrated)!, id: key, labels: [{ language: 'en', value }], statements: [] };
-    subjects.set(key, subject);
-    source.put(subject);
-  }
-  const readHome = source.read;
-  const batches: number[] = [];
-  source.readCandidateTerms = async (keys) => {
-    batches.push(keys.length);
-    return new Map(
-      await Promise.all(
-        [...Map.groupBy(keys, subjectPartition)].map(
-          async ([home, group]) => [home, await readHome(home, group)] as const,
+for (const [limit, size, requirePacket] of [
+  [50, 75, false],
+  [100, 149, true],
+] as const) {
+  test(`${requirePacket ? 'visitor' : 'ordinary'} ${limit}-slot pages use one cross-home terms packet and bind the requested limit`, async () => {
+    const { input, subjects, population } = fixture();
+    const ids = Array.from({ length: size }, (_, index) => id(index + 10));
+    const source = createFakeSource();
+    for (const [i, key] of ids.entries()) {
+      const value = i === 0 ? 'Zulu' : i === 1 ? 'alpha' : 'Beta';
+      const subject = { ...subjects.get(unrated)!, id: key, labels: [{ language: 'en', value }], statements: [] };
+      subjects.set(key, subject);
+      source.put(subject);
+    }
+    const readHome = source.read;
+    const batches: number[] = [];
+    source.readCandidateTerms = async (keys) => {
+      batches.push(keys.length);
+      return new Map(
+        await Promise.all(
+          [...Map.groupBy(keys, subjectPartition)].map(
+            async ([home, group]) => [home, await readHome(home, group)] as const,
+          ),
         ),
-      ),
-    );
-  };
-  source.read = async () => {
-    throw new Error('unexpected per-home fallback');
-  };
-  population.subjectIds = ids;
-  input.source = source;
-  input.termsDeadline = options.now + 1;
-  input.order = { kind: 'name' };
-  input.normalizeNames = async (names) =>
-    names.map((name) => (name === 'Zulu' ? 'zulu' : name === 'Beta' ? 'beta' : name));
-  delete input.filter;
-  delete input.currentText;
-  const predicate = collectionPredicate(undefined, release);
-  function open(limit: number, cursor?: string) {
-    return openCollectionPage({
-      ...options,
-      limit,
-      binding: { ...options.binding, request: { filter: { collection: { id: tag } }, limit } },
-      ...(cursor && { cursor }),
-    });
-  }
-  const first = await (await open(50))(input, predicate, population);
-  expect(first.page).toHaveLength(50);
-  await first.finalize();
-  const next = first.next!;
-  await expect(open(20, next)).rejects.toMatchObject({ code: 'invalid_request' });
-  const last = await (await open(50, next))(input, predicate, population);
-  expect(last.page).toHaveLength(25);
-  expect(last.next).toBeNull();
-  expect([...first.page, ...last.page].map((point) => point.subject.id)).toEqual([
-    ids[1]!,
-    ...ids.slice(2).sort(),
-    ids[0]!,
-  ]);
-  await last.finalize();
-  expect(batches).toEqual([75, 75, 75, 75]);
-});
+      );
+    };
+    source.read = async () => {
+      throw new Error('unexpected per-home fallback');
+    };
+    population.subjectIds = ids;
+    input.source = source;
+    input.termsDeadline = options.now + 1;
+    input.requirePacket = requirePacket;
+    input.order = { kind: 'name' };
+    input.normalizeNames = async (names) =>
+      names.map((name) => (name === 'Zulu' ? 'zulu' : name === 'Beta' ? 'beta' : name));
+    delete input.filter;
+    delete input.currentText;
+    const predicate = collectionPredicate(undefined, release);
+    function open(limit: number, cursor?: string) {
+      return openCollectionPage({
+        ...options,
+        limit,
+        binding: { ...options.binding, request: { filter: { collection: { id: tag } }, limit } },
+        ...(cursor && { cursor }),
+      });
+    }
+    const first = await (await open(limit))(input, predicate, population);
+    expect(first.page).toHaveLength(limit);
+    await first.finalize();
+    const next = first.next!;
+    await expect(open(20, next)).rejects.toMatchObject({ code: 'invalid_request' });
+    const last = await (await open(limit, next))(input, predicate, population);
+    expect(last.page).toHaveLength(size - limit);
+    expect(last.next).toBeNull();
+    expect([...first.page, ...last.page].map((point) => point.subject.id)).toEqual([
+      ids[1]!,
+      ...ids.slice(2).sort(),
+      ids[0]!,
+    ]);
+    await last.finalize();
+    expect(batches).toEqual([size, size, size, size]);
+    if (requirePacket) {
+      source.readCandidateTerms = async () => null;
+      await expect((await open(limit))(input, predicate, population)).rejects.toMatchObject({
+        code: 'index_not_ready',
+      });
+    }
+  });
+}
 
 test('both complete passes, exhaustion probes and keyed relevance fit the original page allowance', () => {
   for (const slots of [1, 20, 50, 100]) {
@@ -420,4 +432,18 @@ test('an empty selected Realm still needs closing authority and a stable basis',
   expect(result.next).toBeNull();
   basis = 'changed';
   await expect(result.finalize()).rejects.toMatchObject({ code: 'search_restart_required' });
+});
+
+test('visitor windows fund the final seek before the last pair disclosure even after scoring', () => {
+  for (const relevance of [true, false]) {
+    for (let slots = 1; slots <= 100; slots++) {
+      const { visitorLimit, candidates } = collectionWindow(slots, relevance);
+      const n = visitorLimit - 1;
+      expect(visitorLimit).toBeLessThanOrEqual(2 * slots + 1);
+      const afterFirstAndScores = candidates - 2 * n - (relevance ? 2 * n : 0);
+      expect(afterFirstAndScores).toBeGreaterThanOrEqual(visitorLimit);
+      expect(afterFirstAndScores - n).toBeGreaterThanOrEqual(n);
+    }
+  }
+  expect(collectionWindow(100, false).visitorLimit).toBe(151);
 });

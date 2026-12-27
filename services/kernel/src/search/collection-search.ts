@@ -220,7 +220,10 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
     },
   });
 
-  const { candidates, bound } = collectionWindow(limit, sort === 'relevance');
+  const { candidates, bound, visitorLimit } = collectionWindow(limit, sort === 'relevance');
+  const expandable =
+    sort === 'name' && !hitOptions.properties?.length && source.readCandidateTerms && predicate.termsOnly;
+  const visitorWindow = expandable ? visitorLimit : Math.min(bound, visitorLimit);
   const reservation = randomUUID();
   let work = new ScopeWork(scopeAllowance(candidates, reservation));
   const route = reader.collectionPreparation;
@@ -239,13 +242,22 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
   }
 
   async function stage(rank?: RealmRankFigureScope): Promise<Staged> {
-    const requestSource = { ...deps, actor, collectionId, deadline, limit: bound, allowance: work.remaining() };
+    const requestSource = {
+      ...deps,
+      actor,
+      collectionId,
+      deadline,
+      limit: bound,
+      visitorLimit: visitorWindow,
+      allowance: work.remaining(),
+    };
     const population: CollectionPopulation = sourcePort.readPopulation
       ? await sourcePort.readPopulation(requestSource).catch(settleFailure)
       : { kind: 'direct', population: await sourcePort.readComplete(requestSource).catch(settleFailure) };
     if (population.kind === 'direct') {
       work.native(population.population.work);
-      if (population.population.subjectIds.length >= bound) unavailable();
+      const { expanded, subjectIds } = population.population;
+      if (subjectIds.length >= (expanded ? visitorWindow : bound) || (expanded && !expandable)) unavailable();
     } else {
       attempt.preparing = true;
       work = orderedWork(1000, reservation, population.source.work);
@@ -295,7 +307,7 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
 
     if (population.kind === 'direct') {
       const members = population.population;
-      const result = await page({ ...common, order }, predicate, {
+      const result = await page({ ...common, order, requirePacket: !!members.expanded }, predicate, {
         ...coordinates,
         digest: members.digest,
         subjectIds: members.subjectIds,

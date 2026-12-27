@@ -13,6 +13,25 @@ the original visit deadline; uncertain transaction clients are discarded without
 - Bound: The Collection point is `R` `O(1)`, `B` `O(L(N))`, `S` 1, plus the account read when the viewer is an account, the Access check, and begin and commit.
 - Growth check: `test/library/growth-collections.test.ts`: `Collection read has constant rows and statements as collections and its members grow`. Whole-operation rows and statements are constant and blocks logarithmic at scales 1, 4 and 16, including authorization. Other accounts' and the curator's own other Collections and members, Access rows, receipts, outbox and write-basis rows grow by 500 x scale per partition; each probe Collection has 250 x scale members (250, 1000 and 4000). Every run uses a fresh probe.
 
+## Direct Collection Search
+
+[Visitor admission](direct-collection.ts) derives a separate window for public and unlisted curated Collections
+viewed by someone else, and selected public outputs including their curator. The ordinary owner overflow decision
+is unchanged. Larger windows require name order, complete cross-home terms, at most Type predicates after the
+Collection anchor and no extra display properties. Both captures must cover every selected and rejected terminal.
+
+For n placements each observation pays one source seek of n+1 and up to n [pair decisions](direct-collection-visitor.ts).
+A successful curated seek settles n before disclosure. At 100 slots, 150 placements can consume all 600 candidates.
+Reserve both lookaheads for sealed output, allowing 149 originals. Restore actual source originals before disclosure.
+Use the same shrinking allowance after projection, including on an empty page. Earlier receipts authorize no work.
+
+Each batch takes at most 100 pairs. The anonymous statement charges one checkout, six points per distinct endpoint
+including inner misses, 16 fixed rows plus 20 per endpoint, and one possible empty packet.
+The [verified bearer](../semantic/private-subject-disclosure.ts) pays its own viewer and endpoint probes with current
+standing, complete empty membership inverse and local denials. Recheck Collection permission, live generation or
+seal, exact mappings, and all decisions. Additional [physical limits](../../../../docs/search/filtered-list-cost.md#budgets)
+still apply independently of compatibility accounting.
+
 ## Ordered Collection Search
 
 [Population admission](direct-collection.ts) uses the authorized count plus one key for direct exhaustion.

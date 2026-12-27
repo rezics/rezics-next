@@ -15,7 +15,7 @@ LEFT JOIN LATERAL (
 LEFT JOIN LATERAL (
   SELECT ref.canonical_subject_id
   FROM library.canonical_source_reference ref
-  WHERE (ref.route,ref.collection_id,ref.generation) = (h.route,h.collection_id,h.generation)
+  WHERE m.subject_id IS NOT NULL AND (ref.route,ref.collection_id,ref.generation) = (h.route,h.collection_id,h.generation)
     AND ref.driver = 0 AND (ref.stored_subject_id,ref.fact_id) = (m.subject_id,m.member_id)
   LIMIT 2
 ) r ON true

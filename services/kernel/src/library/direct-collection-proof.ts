@@ -13,6 +13,19 @@ export function unavailable(): never {
   throw new ProblemError('dependency_unavailable');
 }
 
+/** Two complete reads, each with a paid pair per placement. Preflight sealed
+ * reads with both lookahead reservations. Curated seeks settle actual occurrences before disclosure. */
+export function visitorWindow(limit: number | undefined, candidates: number, sealed: boolean) {
+  if (
+    limit === undefined ||
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > 2 * ORDINARY_COLLECTION_PAGE_LIMIT + 1
+  )
+    return 0;
+  return Math.min(limit, Math.floor((candidates - (sealed ? 2 : 0)) / 4) + 1);
+}
+
 export function admitPopulation(
   metadata: Pick<
     NativeCollectionMetadata,
@@ -21,6 +34,7 @@ export function admitPopulation(
   current: { lostCurator: boolean; memberCount: number },
   limit: number,
   allowOwnerOverflow = false,
+  visitorLimit = 0,
 ) {
   const { membershipKind, authority, visibility, curatorAccountId, outputPublication } = metadata;
   const lost = !curatorAccountId || current.lostCurator;
@@ -35,6 +49,13 @@ export function admitPopulation(
     throw new ProblemError('unsupported_query');
   if (count + 1 > limit) {
     if (allowOwnerOverflow && manual && !lost) return { manual, count, overflow: true };
+    if (
+      visibility !== 'private' &&
+      Number.isSafeInteger(visitorLimit) &&
+      visitorLimit <= 2 * ORDINARY_COLLECTION_PAGE_LIMIT + 1 &&
+      count + 1 <= visitorLimit
+    )
+      return { manual, count, expanded: true as const };
     throw new ProblemError('unsupported_query');
   }
   return { manual, count };
@@ -58,7 +79,40 @@ export function curatedSupports(
     if (!original || !terminal) unavailable();
     result.push({ occurrence, original, terminal });
   }
-  return result;
+  return consistentSupports(result);
+}
+
+type EndpointPair = Pick<Support, 'original' | 'terminal'>;
+
+/** The sealed key identifies the occurrence. A whole-query output may have a different
+ * supporting original. Disclosure uses that restored original and the sealed terminal. */
+export function publishedSupports(selected: readonly EndpointPair[], restored: readonly EndpointPair[]) {
+  if (selected.length !== restored.length) unavailable();
+  const seen = new Set<string>();
+  const supports = restored.map(({ original, terminal }, index) => {
+    const selectedKey = selected[index]!;
+    const occurrence = selectedKey.original;
+    if (!occurrence || seen.has(occurrence) || !original || !terminal || selectedKey.terminal !== terminal)
+      unavailable();
+    seen.add(occurrence);
+    return { occurrence, original, terminal };
+  });
+  return consistentSupports(supports);
+}
+
+function consistentSupports(supports: Support[]) {
+  const targets = new Map<string, string>();
+  for (const { original, terminal } of supports) {
+    // Even across disclosure packets a key has one destination. A terminal must resolve to itself.
+    if (
+      (targets.has(original) && targets.get(original) !== terminal) ||
+      (targets.has(terminal) && targets.get(terminal) !== terminal)
+    )
+      unavailable();
+    targets.set(original, terminal);
+    targets.set(terminal, terminal);
+  }
+  return supports;
 }
 
 export function readableSupport({ original, terminal }: Support, anchors: ReadonlyMap<string, Anchor>) {
