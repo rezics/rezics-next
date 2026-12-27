@@ -140,7 +140,9 @@ pairing. The gate has no effect on local unlock or offline use. See
 The [Platform administration page](../../apps/auth/home.md#platform-administration) on the Account origin
 lets a human who currently holds the direct Global `platform.governance` role verify with a passkey, review
 one account, change product admission and inspect recorded operator activity. The role allows management.
-The governor still needs a direct grant to use each closed product. The page cannot install or transfer
+The [Realm pilot](../realm-classification.md#change-a-classification) uses this dedicated profile to
+grant discussion classification and book label access separately. The default Website session lacks
+these grant actions. A governor still needs a direct grant to use each grant-only product. The page cannot install or transfer
 the governance role. [Native authority and data limits](../../services/kernel/src/access/management-contract.md#platform-administration)
 
 After a recorded open or close the reviewer can explicitly select another operation during the same

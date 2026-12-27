@@ -37,11 +37,13 @@ operation is available across all six surfaces. The resource owner still control
 1. Omit or invalidate `x-exposure`. Kernel construction must refuse the route. On a valid closed
    operation an anonymous and an ordinary caller both get HTTP 403 `platform_closed`.
 2. Grant `gate:<group>` on Global Context. Compare the direct and delegated recipients with a caller
-   holding `gate:any`. Staff with the latter can use every closed group and grant one to a tester.
-   Revoke the grant and check discovery and actual access again.
+   holding `gate:any`. This covers ordinary closed groups. For a grant-only product, require
+   the exact direct account grant. Revoke it and check discovery and actual access again.
 3. Open a group through the exposure catalogue without changing code. Close it and verify refusal.
    Keep the operator review bound to the session and immutable across retry. Withheld advice must
-   disable mutation. Follow the ordinary Global grant screen for individual tester access.
+   disable mutation. Use a scoped grantor for the Global grant screen. For the
+   [Realm pilot](../content/classification.md#pilot-public-feedback-in-one-realm), follow
+   Account Home to Platform administration. Verify each direct grant changes independently.
 4. Review the prepared Context owner, authoritative time and mounted delegation advice. Check fixed
    Global approval metadata, source refusal mapping, opaque source custody, rollback, HTTP replay
    and grant readback. Use Community's eligibility decision during live authorization.

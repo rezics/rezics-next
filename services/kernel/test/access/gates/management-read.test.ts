@@ -133,6 +133,8 @@ beforeAll(async () => {
     [groups[2], earlier, null],
     [groups[1], new Date(instant.getTime() + 1).toISOString(), null],
     [groups[3], earlier, instant.toISOString()],
+    // A historical opening cannot turn a grant-only product into an eligible public action.
+    ['realm_discussion_classification', earlier, null],
     ['management_unmounted', earlier, null],
     ['management_hidden', earlier, null],
   ]) {

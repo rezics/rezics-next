@@ -97,7 +97,12 @@ The ordinary grant routes manage `gate:<group>` and `gate:any` as direct actions
 receive `gate:any`, `access:grant`, `exposure:open`, and `exposure:close` through the additive
 `platform.governance` action list.
 
-The mounted operator page links to ordinary Global resource-access management for tester grant/revoke. That
+For individual Realm classification and book label access, follow the operator page to
+[Account administration](../management-contract.md#platform-administration). A governor verifies
+with a passkey on the Account origin, looks up one person and grants or revokes each product.
+The dedicated profile contains the exact gate actions. The default Website client does not.
+
+The operator page also links to ordinary Global resource-access management for scoped grantors. That
 reader prepares the current native Context owner, forwards authoritative T, and offers installed mounted gate
 actions, device authorization and hosted Vault when current native grant authority can delegate them, including the
 existing `gate:any` covering rule.
@@ -239,11 +244,11 @@ current viewer, query and immutable mounted catalogue digest; malformed, expired
 The catalogue combines nonhidden mounted gates and Studio admissions, sorted and deduplicated.
 The cursor binds the grant-only policy for each group. `grantOnly` describes how that group can
 be exposed, independently of the viewer’s grants. A grant-only row always has `open: false`.
-Direct operators to Global resource access for individual grants. Offer a platform-wide action
-only for an eligible row with current command advice. The command still checks current authority.
+Offer a platform-wide action only for an eligible row with current command advice.
+Both native and HTTP opening commands enforce the same grant-only restriction.
 
-Each selected
-group reads one genuine temporal opening at the same minted authoritative kernel T. The `at` string preserves that
+Each selected group reads one temporal opening at the same authoritative Kernel T.
+The `at` string preserves that
 database instant, including submillisecond precision; it is not an opening's change time. An absent opening means
 closed. Failed or moved sources return a typed 503, never a closed configuration. Checkouts are sequential and released
 before the final ordinary authority check. No group-specific account or role data is returned, and responses use
