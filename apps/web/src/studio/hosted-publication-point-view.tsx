@@ -279,12 +279,13 @@ export function HostedPublicationPointView({
   const selection = matched ?? chapter;
   const previousSelection = useRef(selection);
   useEffect(() => {
+    if (comparing) return;
     if (selection && selection !== previousSelection.current) {
       selected.current?.focus({ preventScroll: true });
       selected.current?.scrollIntoView?.({ block: 'start' });
     }
     previousSelection.current = selection;
-  }, [selection]);
+  }, [selection, comparing]);
   const options = { locale };
   const phase = state.kind === 'active' ? state.phase : 'ended';
   const { permissionPending, requestNavigation } = usePointDeparture(visit.sourceConsent, locale, () => {
@@ -377,488 +378,480 @@ export function HostedPublicationPointView({
           )}
           {!review && !comparing ? navigation : null}
         </header>
-        {!comparing && (
-          <div className="studio-stack gap-8">
-            {!review ? (
-              <>
-                {!state.owner.publicationId && (
-                  <p>
-                    {preparationHref
-                      ? m.studio_book_first_release_pending({}, options)
-                      : m.studio_point_first_release({}, options)}
-                  </p>
-                )}
-                <NativeDisclosure label={m.catalogue_technical_details({}, options)}>
-                  <dl className="grid min-w-0 gap-2 text-sm">
+        <div className={comparing ? 'hidden' : 'studio-stack gap-8'}>
+          {!review ? (
+            <>
+              {!state.owner.publicationId && (
+                <p>
+                  {preparationHref
+                    ? m.studio_book_first_release_pending({}, options)
+                    : m.studio_point_first_release({}, options)}
+                </p>
+              )}
+              <NativeDisclosure label={m.catalogue_technical_details({}, options)}>
+                <dl className="grid min-w-0 gap-2 text-sm">
+                  <IdentifierDetail
+                    label={m.studio_draft_point_head_label({}, options)}
+                    value={state.owner.headRevisionId}
+                  />
+                  {state.owner.publicationId && (
                     <IdentifierDetail
-                      label={m.studio_draft_point_head_label({}, options)}
-                      value={state.owner.headRevisionId}
+                      label={m.studio_point_public_outline({}, options)}
+                      value={state.owner.publicationId}
                     />
-                    {state.owner.publicationId && (
-                      <IdentifierDetail
-                        label={m.studio_point_public_outline({}, options)}
-                        value={state.owner.publicationId}
-                      />
-                    )}
-                  </dl>
-                </NativeDisclosure>
-                <section className="studio-stack" aria-label={m.studio_draft_point_operation({}, options)}>
-                  <h2 ref={operation} tabIndex={-1}>
-                    {m.studio_draft_point_operation({}, options)}
-                  </h2>
-                  <div className="studio-action-row">
-                    <Button
-                      className="ui-control"
-                      type="button"
-                      variant={state.operation === 'publish' ? 'default' : 'outline'}
-                      aria-pressed={state.operation === 'publish'}
-                      disabled={locked}
-                      onClick={() => visit.setOperation('publish')}
-                    >
-                      {m.studio_point_add_public({}, options)}
-                    </Button>
-                    <Button
-                      className="ui-control"
-                      type="button"
-                      variant={state.operation === 'replace' ? 'default' : 'outline'}
-                      aria-pressed={state.operation === 'replace'}
-                      disabled={locked}
-                      onClick={() => visit.setOperation('replace')}
-                    >
-                      {m.studio_point_replace_public({}, options)}
-                    </Button>
-                  </div>
-                  {state.operation === 'replace' ? <p>{m.arc_point_replace_help({}, options)}</p> : null}
-                  {chapter ? (
-                    <h3 className="scroll-mt-20 font-semibold" tabIndex={-1} ref={selected}>
-                      {matched ? copy.compare : m.studio_draft_point_version({}, options)}
-                    </h3>
-                  ) : null}
-                  {summary ?? (
-                    <Anchor locale={locale} anchor={chapter} empty={m.studio_point_choose_chapter({}, options)} />
                   )}
-                  {chapter?.item.kind === 'chapter' ? (
-                    <section className="studio-stack" aria-label={m.studio_draft_point_version({}, options)}>
-                      <div className="studio-action-row">
-                        <Button
-                          className="ui-control"
-                          type="button"
-                          variant="outline"
-                          disabled={locked}
-                          onClick={() => void visit.readVersion()}
-                        >
-                          {m.studio_draft_point_reread({}, options)}
-                        </Button>
-                      </div>
-                      {state.version ? (
-                        <HostedPointVersion current={visit.isCurrent} version={state.version} locale={locale} />
-                      ) : null}
-                    </section>
-                  ) : null}
-                  {readPublicPin &&
-                  visit.canEdit() &&
-                  state.owner.publicationId &&
-                  chapter?.item.kind === 'chapter' &&
-                  chapter.revisionId === state.owner.headRevisionId ? (
-                    <HostedPublicationPointComparison
-                      key={JSON.stringify([
-                        state.owner.catalogueId,
-                        state.owner.publicationId,
-                        state.observation,
-                        chapter.revisionId,
-                        chapter.item.occurrenceId,
-                      ])}
-                      visit={visit}
-                      catalogueId={state.owner.catalogueId}
-                      releaseRevisionId={state.owner.publicationId}
-                      chapter={chapter.item}
-                      paired={!!matched}
-                      read={readPublicPin}
-                      locale={locale}
-                    />
-                  ) : null}
-                  {state.operation === 'replace' && !matched && chapter ? (
-                    <p>{m.studio_point_choose_public({}, options)}</p>
-                  ) : null}
-                </section>
-                {state.draft ? (
-                  <Window
-                    visit={visit}
-                    window={state.draft}
-                    publicSnapshot={false}
-                    locked={locked}
-                    locale={locale}
-                    collapse={rootChapter ? m.studio_draft_point_outline({}, options) : undefined}
-                  />
-                ) : null}
-                {state.publication && (state.operation !== 'replace' || chapter) ? (
-                  <Window
-                    visit={visit}
-                    window={state.publication}
-                    publicSnapshot
-                    locked={locked}
-                    locale={locale}
-                    collapse={
-                      simpleAddition ? copy.position : matched ? m.studio_point_public_outline({}, options) : undefined
-                    }
-                  />
-                ) : null}
-                {state.operation === 'publish' ? (
-                  <section
-                    className="studio-stack"
-                    aria-label={
-                      simpleAddition ? m.studio_point_placement({}, options) : m.studio_point_ancestors({}, options)
-                    }
+                </dl>
+              </NativeDisclosure>
+              <section className="studio-stack" aria-label={m.studio_draft_point_operation({}, options)}>
+                <h2 ref={operation} tabIndex={-1}>
+                  {m.studio_draft_point_operation({}, options)}
+                </h2>
+                <div className="studio-action-row">
+                  <Button
+                    className="ui-control"
+                    type="button"
+                    variant={state.operation === 'publish' ? 'default' : 'outline'}
+                    aria-pressed={state.operation === 'publish'}
+                    disabled={locked}
+                    onClick={() => visit.setOperation('publish')}
                   >
-                    {!simpleAddition ? (
-                      <>
-                        <h2>{m.studio_point_ancestors({}, options)}</h2>
-                        <p className="studio-help">{m.studio_point_ancestor_help({}, options)}</p>
-                      </>
-                    ) : null}
-                    <ol className="studio-draft-list">
-                      {state.ancestors.map((a) => (
-                        <li className="studio-stack" key={a.draft.item.occurrenceId}>
-                          <Anchor locale={locale} anchor={a.draft} empty="" />
-                          {a.public && !a.include ? (
-                            <p>{m.studio_point_already_public({ title: a.public.item.title }, options)}</p>
-                          ) : null}
-                          <div className="studio-action-row">
-                            <Button
-                              className="ui-control-sm"
-                              size="sm"
-                              type="button"
-                              variant="outline"
-                              disabled={locked}
-                              aria-pressed={a.include}
-                              onClick={() => visit.includeAncestor(a.draft.item.occurrenceId, !a.include)}
-                            >
-                              {m.studio_point_include_ancestor({ title: a.draft.item.title }, options)}
-                            </Button>
-                            {a.include ? (
-                              <>
-                                <Button
-                                  className="ui-control-sm"
-                                  size="sm"
-                                  type="button"
-                                  variant="outline"
-                                  disabled={locked}
-                                  onClick={() => visit.useAncestorParent(a.draft.item.occurrenceId)}
-                                >
-                                  {m.studio_draft_point_use_parent({ title: a.draft.item.title }, options)}
-                                </Button>
-                                <Button
-                                  className="ui-control-sm"
-                                  size="sm"
-                                  type="button"
-                                  variant="outline"
-                                  disabled={locked}
-                                  aria-pressed={state.destination === a.draft.item.occurrenceId}
-                                  onClick={() => visit.destination(a.draft.item.occurrenceId)}
-                                >
-                                  {m.studio_point_place_ancestor({ title: a.draft.item.title }, options)}
-                                </Button>
-                                <Anchor
-                                  locale={locale}
-                                  anchor={a.before}
-                                  empty={m.studio_draft_point_end({}, options)}
-                                />
-                              </>
-                            ) : null}
-                          </div>
-                        </li>
-                      ))}
-                    </ol>
-                    <h3>{m.studio_point_placement({}, options)}</h3>
-                    <dl className="grid min-w-0 grid-cols-[auto_1fr] gap-x-4 gap-y-1 wrap-anywhere">
-                      <dt>{m.studio_draft_point_parent({}, options)}</dt>
-                      <dd>
-                        <Anchor locale={locale} anchor={state.parent} empty={m.studio_draft_point_root({}, options)} />
-                      </dd>
-                      <dt>{m.studio_draft_point_before({}, options)}</dt>
-                      <dd>
-                        <Anchor locale={locale} anchor={state.before} empty={m.studio_draft_point_end({}, options)} />
-                      </dd>
-                    </dl>
-                    <p className="studio-help wrap-anywhere">
-                      {activeParent && !destinationTitle ? (
-                        <ReferenceMessage
-                          value={activeParent}
-                          label={m.studio_draft_point_parent({}, options)}
-                          locale={locale}
-                          text={m.studio_point_anchor_destination({ parent: activeParent }, options)}
-                        />
-                      ) : (
-                        m.studio_point_anchor_destination(
-                          { parent: destinationTitle ?? m.studio_draft_point_root({}, options) },
-                          options,
-                        )
-                      )}
-                    </p>
+                    {m.studio_point_add_public({}, options)}
+                  </Button>
+                  <Button
+                    className="ui-control"
+                    type="button"
+                    variant={state.operation === 'replace' ? 'default' : 'outline'}
+                    aria-pressed={state.operation === 'replace'}
+                    disabled={locked}
+                    onClick={() => visit.setOperation('replace')}
+                  >
+                    {m.studio_point_replace_public({}, options)}
+                  </Button>
+                </div>
+                {state.operation === 'replace' ? <p>{m.arc_point_replace_help({}, options)}</p> : null}
+                {chapter ? (
+                  <h3 className="scroll-mt-20 font-semibold" tabIndex={-1} ref={selected}>
+                    {matched ? copy.compare : m.studio_draft_point_version({}, options)}
+                  </h3>
+                ) : null}
+                {summary ?? (
+                  <Anchor locale={locale} anchor={chapter} empty={m.studio_point_choose_chapter({}, options)} />
+                )}
+                {chapter?.item.kind === 'chapter' ? (
+                  <section className="studio-stack" aria-label={m.studio_draft_point_version({}, options)}>
                     <div className="studio-action-row">
                       <Button
                         className="ui-control"
                         type="button"
                         variant="outline"
                         disabled={locked}
-                        onClick={visit.root}
+                        onClick={() => void visit.readVersion()}
                       >
-                        {m.studio_draft_point_root({}, options)}
-                      </Button>
-                      <Button
-                        className="ui-control"
-                        type="button"
-                        variant="outline"
-                        disabled={locked}
-                        aria-pressed={state.destination === null}
-                        onClick={() => visit.destination(null)}
-                      >
-                        {m.studio_point_place_chapter({}, options)}
-                      </Button>
-                      <Button
-                        className="ui-control"
-                        type="button"
-                        variant="outline"
-                        disabled={locked}
-                        onClick={visit.end}
-                      >
-                        {m.studio_draft_point_end({}, options)}
+                        {m.studio_draft_point_reread({}, options)}
                       </Button>
                     </div>
-                  </section>
-                ) : null}
-              </>
-            ) : null}
-            <section
-              className="studio-stack"
-              aria-busy={phase === 'loading' || phase === 'selecting' || phase === 'submitting'}
-            >
-              <h2 ref={feedback} tabIndex={-1}>
-                {acknowledged
-                  ? m.studio_release_published_snapshot({}, options)
-                  : phase === 'stale'
-                    ? m.studio_draft_point_stale({}, options)
-                    : phase === 'uncertain'
-                      ? m.studio_article_uncertain({}, options)
-                      : review
-                        ? m.studio_release_review_heading({}, options)
-                        : m.studio_draft_point_review({}, options)}
-              </h2>
-              {phase === 'stale' ? <p role="alert">{m.studio_draft_point_stale_help({}, options)}</p> : null}
-              {phase === 'uncertain' ? <p role="alert">{m.studio_workspace_failure_uncertain({}, options)}</p> : null}
-              {phase === 'rejected' && state.error?.gamebook ? (
-                <GamebookReleaseError
-                  locale={locale}
-                  problem={state.error.gamebook}
-                  source={
-                    state.chapter?.item.occurrenceId === state.error.gamebook.occurrenceId &&
-                    state.chapter.revisionId === state.owner.headRevisionId
-                      ? {
-                          catalogueId: state.owner.catalogueId,
-                          revision: state.chapter.revisionId,
-                          viewer: visit.viewer,
-                          current: visit.isCurrent,
-                          bookHref:
-                            state.owner.threadId === null ? localizeHref(visit.editorHref, { locale }) : undefined,
-                        }
-                      : undefined
-                  }
-                  title={(id) => (state.chapter?.item.occurrenceId === id ? state.chapter.item.title : undefined)}
-                />
-              ) : phase === 'rejected' ? (
-                <p role="alert">
-                  {manuscript
-                    ? m.studio_point_manuscript_unavailable({}, options)
-                    : m.studio_point_eligibility_help({}, options)}
-                </p>
-              ) : null}
-              {state.error && phase !== 'uncertain' && phase !== 'rejected' ? (
-                <p role="alert">{m.studio_point_recovery({}, options)}</p>
-              ) : null}
-              {phase === 'uncertain' ? (
-                <div className="studio-action-row">
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    disabled={permissionPending}
-                    onClick={() => void visit.submit()}
-                  >
-                    {m.studio_workspace_retry({}, options)}
-                  </Button>
-                </div>
-              ) : null}
-              {review && state.intent ? (
-                <>
-                  <div className="studio-stack border-y py-4">
-                    {!acknowledged ? (
-                      <p className="studio-help">
-                        {replacement
-                          ? m.studio_point_replace_public({}, options)
-                          : m.studio_point_add_public({}, options)}
-                      </p>
-                    ) : null}
-                    {replacement ? (
-                      summary
-                    ) : acknowledged ? null : (
-                      <>
-                        {publicationPointAncestors(state)?.map(({ draft, include, before, public: existing }) => (
-                          <p key={draft.item.occurrenceId}>
-                            {include
-                              ? m.studio_point_include_ancestor({ title: draft.item.title }, options)
-                              : existing?.item.title}
-                            {include && before ? (
-                              <> · {m.studio_draft_point_use_before({ title: before.item.title }, options)}</>
-                            ) : null}
-                          </p>
-                        ))}
-                        <p>
-                          {state.parent?.item.title ?? m.studio_draft_point_root({}, options)} ·{' '}
-                          {state.before
-                            ? m.studio_draft_point_use_before({ title: state.before.item.title }, options)
-                            : m.studio_draft_point_end({}, options)}
-                        </p>
-                      </>
-                    )}
-                    {!replacement ? <h3>{chapter?.item.title}</h3> : null}
-                    {!acknowledged && state.version ? (
+                    {state.version ? (
                       <HostedPointVersion current={visit.isCurrent} version={state.version} locale={locale} />
                     ) : null}
-                  </div>
-                  {acknowledged ? (
-                    <>
-                      {state.readbackError ? <p role="alert">{m.studio_point_readback_help({}, options)}</p> : null}
-                      <HostedReleaseReaderLink binding={visit.readerLink} point={state} locale={locale} />
-                      {!reader ? (
-                        <Button
-                          className="ui-control"
-                          type="button"
-                          variant="outline"
-                          onClick={() => void visit.readback()}
-                        >
-                          {m.studio_draft_point_retry_read({}, options)}
-                        </Button>
-                      ) : null}
-                    </>
-                  ) : null}
-                  <NativeDisclosure label={m.studio_point_placement({}, options)}>
-                    <dl className="grid min-w-0 gap-2 wrap-anywhere">
-                      {acknowledged ? (
-                        <>
-                          <IdentifierDetail
-                            label={m.studio_release_published_snapshot({}, options)}
-                            value={state.receipt!.revisionId}
-                          />
-                        </>
-                      ) : null}
-                      <IdentifierDetail
-                        label={m.studio_draft_point_head_label({}, options)}
-                        value={state.intent.request.body.expectedRevisionId}
-                      />
-                      <IdentifierDetail
-                        label={m.studio_point_public_outline({}, options)}
-                        value={state.intent.request.body.expectedPublicationId}
-                      />
-                      {replacement?.kind === 'chapter' ? (
-                        <>
-                          <IdentifierDetail
-                            label={m.studio_draft_point_occurrence({}, options)}
-                            value={replacement.occurrenceId}
-                          />
-                          <div>
-                            <dt>{m.studio_draft_point_title({}, options)}</dt>
-                            <dd>{replacement.title}</dd>
-                          </div>
-                          <IdentifierDetail
-                            label={m.studio_book_history_pinned({}, options)}
-                            value={replacement.target.revisionId}
-                          />
-                        </>
-                      ) : (
-                        <>
-                          <IdentifierDetail
-                            label={m.studio_draft_point_occurrence({}, options)}
-                            value={state.intent.request.body.occurrenceId}
-                          />
-                          <div>
-                            <dt>{m.studio_draft_point_title({}, options)}</dt>
-                            <dd>{state.chapter?.item.title}</dd>
-                          </div>
-                        </>
-                      )}
-                      <IdentifierDetail
-                        label={m.studio_book_language_source({}, options)}
-                        value={state.intent.request.body.target.revisionId}
-                      />
-                    </dl>
-                  </NativeDisclosure>
-                </>
-              ) : null}
-              {review && !acknowledged ? (
-                <p>
-                  {manuscript
-                    ? m.arc_point_publish_manuscript({}, options)
-                    : releaseSelectionCopy[locale].languageScope}
-                </p>
-              ) : null}
-              {review && !manuscript && visit.sourceConsent ? (
-                <HostedSourceConsentView
-                  visit={visit.sourceConsent}
-                  bookTitle={state.owner.title ?? m.threads_untitled({}, options)}
+                  </section>
+                ) : null}
+                {readPublicPin &&
+                visit.canEdit() &&
+                state.owner.publicationId &&
+                chapter?.item.kind === 'chapter' &&
+                chapter.revisionId === state.owner.headRevisionId ? (
+                  <HostedPublicationPointComparison
+                    key={JSON.stringify([
+                      state.owner.catalogueId,
+                      state.owner.publicationId,
+                      state.observation,
+                      chapter.revisionId,
+                      chapter.item.occurrenceId,
+                    ])}
+                    visit={visit}
+                    catalogueId={state.owner.catalogueId}
+                    releaseRevisionId={state.owner.publicationId}
+                    chapter={chapter.item}
+                    paired={!!matched}
+                    read={readPublicPin}
+                    locale={locale}
+                  />
+                ) : null}
+                {state.operation === 'replace' && !matched && chapter ? (
+                  <p>{m.studio_point_choose_public({}, options)}</p>
+                ) : null}
+              </section>
+              {state.draft ? (
+                <Window
+                  visit={visit}
+                  window={state.draft}
+                  publicSnapshot={false}
+                  locked={locked}
                   locale={locale}
-                  disabled={phase === 'submitting'}
+                  collapse={rootChapter ? m.studio_draft_point_outline({}, options) : undefined}
                 />
               ) : null}
-              {['loading', 'selecting', 'submitting'].includes(phase) ? (
-                <p role="status">{m.studio_draft_point_loading({}, options)}</p>
+              {state.publication && (state.operation !== 'replace' || chapter) ? (
+                <Window
+                  visit={visit}
+                  window={state.publication}
+                  publicSnapshot
+                  locked={locked}
+                  locale={locale}
+                  collapse={
+                    simpleAddition ? copy.position : matched ? m.studio_point_public_outline({}, options) : undefined
+                  }
+                />
               ) : null}
-              {!locked && state.operation === 'publish' && !publicationPointReady(state) ? (
-                <p className="studio-help">{m.studio_point_ready_help({}, options)}</p>
+              {state.operation === 'publish' ? (
+                <section
+                  className="studio-stack"
+                  aria-label={
+                    simpleAddition ? m.studio_point_placement({}, options) : m.studio_point_ancestors({}, options)
+                  }
+                >
+                  {!simpleAddition ? (
+                    <>
+                      <h2>{m.studio_point_ancestors({}, options)}</h2>
+                      <p className="studio-help">{m.studio_point_ancestor_help({}, options)}</p>
+                    </>
+                  ) : null}
+                  <ol className="studio-draft-list">
+                    {state.ancestors.map((a) => (
+                      <li className="studio-stack" key={a.draft.item.occurrenceId}>
+                        <Anchor locale={locale} anchor={a.draft} empty="" />
+                        {a.public && !a.include ? (
+                          <p>{m.studio_point_already_public({ title: a.public.item.title }, options)}</p>
+                        ) : null}
+                        <div className="studio-action-row">
+                          <Button
+                            className="ui-control-sm"
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                            disabled={locked}
+                            aria-pressed={a.include}
+                            onClick={() => visit.includeAncestor(a.draft.item.occurrenceId, !a.include)}
+                          >
+                            {m.studio_point_include_ancestor({ title: a.draft.item.title }, options)}
+                          </Button>
+                          {a.include ? (
+                            <>
+                              <Button
+                                className="ui-control-sm"
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                                disabled={locked}
+                                onClick={() => visit.useAncestorParent(a.draft.item.occurrenceId)}
+                              >
+                                {m.studio_draft_point_use_parent({ title: a.draft.item.title }, options)}
+                              </Button>
+                              <Button
+                                className="ui-control-sm"
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                                disabled={locked}
+                                aria-pressed={state.destination === a.draft.item.occurrenceId}
+                                onClick={() => visit.destination(a.draft.item.occurrenceId)}
+                              >
+                                {m.studio_point_place_ancestor({ title: a.draft.item.title }, options)}
+                              </Button>
+                              <Anchor locale={locale} anchor={a.before} empty={m.studio_draft_point_end({}, options)} />
+                            </>
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                  <h3>{m.studio_point_placement({}, options)}</h3>
+                  <dl className="grid min-w-0 grid-cols-[auto_1fr] gap-x-4 gap-y-1 wrap-anywhere">
+                    <dt>{m.studio_draft_point_parent({}, options)}</dt>
+                    <dd>
+                      <Anchor locale={locale} anchor={state.parent} empty={m.studio_draft_point_root({}, options)} />
+                    </dd>
+                    <dt>{m.studio_draft_point_before({}, options)}</dt>
+                    <dd>
+                      <Anchor locale={locale} anchor={state.before} empty={m.studio_draft_point_end({}, options)} />
+                    </dd>
+                  </dl>
+                  <p className="studio-help wrap-anywhere">
+                    {activeParent && !destinationTitle ? (
+                      <ReferenceMessage
+                        value={activeParent}
+                        label={m.studio_draft_point_parent({}, options)}
+                        locale={locale}
+                        text={m.studio_point_anchor_destination({ parent: activeParent }, options)}
+                      />
+                    ) : (
+                      m.studio_point_anchor_destination(
+                        { parent: destinationTitle ?? m.studio_draft_point_root({}, options) },
+                        options,
+                      )
+                    )}
+                  </p>
+                  <div className="studio-action-row">
+                    <Button
+                      className="ui-control"
+                      type="button"
+                      variant="outline"
+                      disabled={locked}
+                      onClick={visit.root}
+                    >
+                      {m.studio_draft_point_root({}, options)}
+                    </Button>
+                    <Button
+                      className="ui-control"
+                      type="button"
+                      variant="outline"
+                      disabled={locked}
+                      aria-pressed={state.destination === null}
+                      onClick={() => visit.destination(null)}
+                    >
+                      {m.studio_point_place_chapter({}, options)}
+                    </Button>
+                    <Button
+                      className="ui-control"
+                      type="button"
+                      variant="outline"
+                      disabled={locked}
+                      onClick={visit.end}
+                    >
+                      {m.studio_draft_point_end({}, options)}
+                    </Button>
+                  </div>
+                </section>
               ) : null}
-              <div className="studio-action-row">
-                {!locked ? (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    disabled={!publicationPointReady(state)}
-                    onClick={visit.review}
-                  >
-                    {m.studio_draft_point_review({}, options)}
-                  </Button>
-                ) : null}
-                {phase === 'review' ? (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    disabled={permissionPending}
-                    onClick={() => void visit.submit()}
-                  >
-                    {m.studio_point_confirm({}, options)}
-                  </Button>
-                ) : null}
-                {phase === 'review' ? (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    variant="outline"
-                    disabled={permissionPending}
-                    onClick={visit.cancelReview}
-                  >
-                    {m.studio_draft_point_edit({}, options)}
-                  </Button>
-                ) : null}
-                {phase === 'stale' || !locked ? (
-                  <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.refresh()}>
-                    {m.studio_point_refresh({}, options)}
-                  </Button>
-                ) : null}
-              </div>
-            </section>
-            {acknowledged ? navigation : null}
-            {acknowledged && state.publication ? (
-              <Window visit={visit} window={state.publication} publicSnapshot locked locale={locale} />
+            </>
+          ) : null}
+          <section
+            className="studio-stack"
+            aria-busy={phase === 'loading' || phase === 'selecting' || phase === 'submitting'}
+          >
+            <h2 ref={feedback} tabIndex={-1}>
+              {acknowledged
+                ? m.studio_release_published_snapshot({}, options)
+                : phase === 'stale'
+                  ? m.studio_draft_point_stale({}, options)
+                  : phase === 'uncertain'
+                    ? m.studio_article_uncertain({}, options)
+                    : review
+                      ? m.studio_release_review_heading({}, options)
+                      : m.studio_draft_point_review({}, options)}
+            </h2>
+            {phase === 'stale' ? <p role="alert">{m.studio_draft_point_stale_help({}, options)}</p> : null}
+            {phase === 'uncertain' ? <p role="alert">{m.studio_workspace_failure_uncertain({}, options)}</p> : null}
+            {phase === 'rejected' && state.error?.gamebook ? (
+              <GamebookReleaseError
+                locale={locale}
+                problem={state.error.gamebook}
+                source={
+                  state.chapter?.item.occurrenceId === state.error.gamebook.occurrenceId &&
+                  state.chapter.revisionId === state.owner.headRevisionId
+                    ? {
+                        catalogueId: state.owner.catalogueId,
+                        revision: state.chapter.revisionId,
+                        viewer: visit.viewer,
+                        current: visit.isCurrent,
+                        bookHref:
+                          state.owner.threadId === null ? localizeHref(visit.editorHref, { locale }) : undefined,
+                      }
+                    : undefined
+                }
+                title={(id) => (state.chapter?.item.occurrenceId === id ? state.chapter.item.title : undefined)}
+              />
+            ) : phase === 'rejected' ? (
+              <p role="alert">
+                {manuscript
+                  ? m.studio_point_manuscript_unavailable({}, options)
+                  : m.studio_point_eligibility_help({}, options)}
+              </p>
             ) : null}
-          </div>
-        )}
+            {state.error && phase !== 'uncertain' && phase !== 'rejected' ? (
+              <p role="alert">{m.studio_point_recovery({}, options)}</p>
+            ) : null}
+            {phase === 'uncertain' ? (
+              <div className="studio-action-row">
+                <Button
+                  className="ui-control"
+                  type="button"
+                  disabled={permissionPending}
+                  onClick={() => void visit.submit()}
+                >
+                  {m.studio_workspace_retry({}, options)}
+                </Button>
+              </div>
+            ) : null}
+            {review && state.intent ? (
+              <>
+                <div className="studio-stack border-y py-4">
+                  {!acknowledged ? (
+                    <p className="studio-help">
+                      {replacement
+                        ? m.studio_point_replace_public({}, options)
+                        : m.studio_point_add_public({}, options)}
+                    </p>
+                  ) : null}
+                  {replacement ? (
+                    summary
+                  ) : acknowledged ? null : (
+                    <>
+                      {publicationPointAncestors(state)?.map(({ draft, include, before, public: existing }) => (
+                        <p key={draft.item.occurrenceId}>
+                          {include
+                            ? m.studio_point_include_ancestor({ title: draft.item.title }, options)
+                            : existing?.item.title}
+                          {include && before ? (
+                            <> · {m.studio_draft_point_use_before({ title: before.item.title }, options)}</>
+                          ) : null}
+                        </p>
+                      ))}
+                      <p>
+                        {state.parent?.item.title ?? m.studio_draft_point_root({}, options)} ·{' '}
+                        {state.before
+                          ? m.studio_draft_point_use_before({ title: state.before.item.title }, options)
+                          : m.studio_draft_point_end({}, options)}
+                      </p>
+                    </>
+                  )}
+                  {!replacement ? <h3>{chapter?.item.title}</h3> : null}
+                  {!acknowledged && state.version ? (
+                    <HostedPointVersion current={visit.isCurrent} version={state.version} locale={locale} />
+                  ) : null}
+                </div>
+                {acknowledged ? (
+                  <>
+                    {state.readbackError ? <p role="alert">{m.studio_point_readback_help({}, options)}</p> : null}
+                    <HostedReleaseReaderLink binding={visit.readerLink} point={state} locale={locale} />
+                    {!reader ? (
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        onClick={() => void visit.readback()}
+                      >
+                        {m.studio_draft_point_retry_read({}, options)}
+                      </Button>
+                    ) : null}
+                  </>
+                ) : null}
+                <NativeDisclosure label={m.studio_point_placement({}, options)}>
+                  <dl className="grid min-w-0 gap-2 wrap-anywhere">
+                    {acknowledged ? (
+                      <>
+                        <IdentifierDetail
+                          label={m.studio_release_published_snapshot({}, options)}
+                          value={state.receipt!.revisionId}
+                        />
+                      </>
+                    ) : null}
+                    <IdentifierDetail
+                      label={m.studio_draft_point_head_label({}, options)}
+                      value={state.intent.request.body.expectedRevisionId}
+                    />
+                    <IdentifierDetail
+                      label={m.studio_point_public_outline({}, options)}
+                      value={state.intent.request.body.expectedPublicationId}
+                    />
+                    {replacement?.kind === 'chapter' ? (
+                      <>
+                        <IdentifierDetail
+                          label={m.studio_draft_point_occurrence({}, options)}
+                          value={replacement.occurrenceId}
+                        />
+                        <div>
+                          <dt>{m.studio_draft_point_title({}, options)}</dt>
+                          <dd>{replacement.title}</dd>
+                        </div>
+                        <IdentifierDetail
+                          label={m.studio_book_history_pinned({}, options)}
+                          value={replacement.target.revisionId}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <IdentifierDetail
+                          label={m.studio_draft_point_occurrence({}, options)}
+                          value={state.intent.request.body.occurrenceId}
+                        />
+                        <div>
+                          <dt>{m.studio_draft_point_title({}, options)}</dt>
+                          <dd>{state.chapter?.item.title}</dd>
+                        </div>
+                      </>
+                    )}
+                    <IdentifierDetail
+                      label={m.studio_book_language_source({}, options)}
+                      value={state.intent.request.body.target.revisionId}
+                    />
+                  </dl>
+                </NativeDisclosure>
+              </>
+            ) : null}
+            {review && !acknowledged ? (
+              <p>
+                {manuscript ? m.arc_point_publish_manuscript({}, options) : releaseSelectionCopy[locale].languageScope}
+              </p>
+            ) : null}
+            {review && !manuscript && visit.sourceConsent ? (
+              <HostedSourceConsentView
+                visit={visit.sourceConsent}
+                bookTitle={state.owner.title ?? m.threads_untitled({}, options)}
+                locale={locale}
+                disabled={phase === 'submitting'}
+              />
+            ) : null}
+            {['loading', 'selecting', 'submitting'].includes(phase) ? (
+              <p role="status">{m.studio_draft_point_loading({}, options)}</p>
+            ) : null}
+            {!locked && state.operation === 'publish' && !publicationPointReady(state) ? (
+              <p className="studio-help">{m.studio_point_ready_help({}, options)}</p>
+            ) : null}
+            <div className="studio-action-row">
+              {!locked ? (
+                <Button
+                  className="ui-control"
+                  type="button"
+                  disabled={!publicationPointReady(state)}
+                  onClick={visit.review}
+                >
+                  {m.studio_draft_point_review({}, options)}
+                </Button>
+              ) : null}
+              {phase === 'review' ? (
+                <Button
+                  className="ui-control"
+                  type="button"
+                  disabled={permissionPending}
+                  onClick={() => void visit.submit()}
+                >
+                  {m.studio_point_confirm({}, options)}
+                </Button>
+              ) : null}
+              {phase === 'review' ? (
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  disabled={permissionPending}
+                  onClick={visit.cancelReview}
+                >
+                  {m.studio_draft_point_edit({}, options)}
+                </Button>
+              ) : null}
+              {phase === 'stale' || !locked ? (
+                <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.refresh()}>
+                  {m.studio_point_refresh({}, options)}
+                </Button>
+              ) : null}
+            </div>
+          </section>
+          {acknowledged ? navigation : null}
+          {acknowledged && state.publication ? (
+            <Window visit={visit} window={state.publication} publicSnapshot locked locale={locale} />
+          ) : null}
+        </div>
       </div>
     </div>
   );

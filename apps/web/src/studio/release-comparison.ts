@@ -1,9 +1,11 @@
 import { readHostedDraftLanguages } from './hosted-actions';
 import { readPublicPointLanguages } from './hosted-publication-point-public';
-import { hostedChapterFor, type HostedTarget } from './hosted-contract';
 import { readWithin } from '../kernel/read-deadline';
 import type { Locale } from '../paraglide/runtime.js';
 import {
+  hostedChapterFor,
+  hostedTargetId,
+  type HostedTarget,
   sameHostedSource,
   sameHostedTarget,
   type HostedOutlineWindowPage,
@@ -18,12 +20,21 @@ type Item = HostedOutlineWindowPage['items'][number];
 export type Chapter = Extract<Item, { kind: 'chapter'; availability: 'available' }>;
 export type Placement = { item: Item; number: number; cursor: string | null };
 type Side = 'draft' | 'release';
-export type Difference = 'added' | 'missing' | 'changed' | 'moved' | 'renamed' | 'privateEdit' | 'unknown';
+export type Difference =
+  | 'added'
+  | 'missing'
+  | 'changed'
+  | 'moved'
+  | 'renamed'
+  | 'privateEdit'
+  | 'languages'
+  | 'unknown';
 export type ComparisonRow = {
   id: string;
   draft: Placement | undefined;
   release: Placement | undefined;
   differences: Difference[];
+  peer?: number;
   saved: ManuscriptItem | undefined;
   operation: 'publish' | 'replace' | undefined;
 };
@@ -146,7 +157,20 @@ export class ReleaseComparison {
     if (!this.draft.done || !this.release.done || !docs.done) return;
     await this.verify(signal);
     await this.admit(signal);
-    for (const id of this.draft.rows.keys()) this.rows.push(this.compare(id));
+    const firstUse = new Map<string, ComparisonRow>();
+    for (const id of this.draft.rows.keys()) {
+      const row = this.compare(id);
+      this.rows.push(row);
+      const item = chapter(row.draft);
+      if (!item) continue;
+      const key = hostedTargetId(item.target);
+      const first = firstUse.get(key);
+      if (!first) firstUse.set(key, row);
+      else if (first.draft && row.draft) {
+        first.peer ??= row.draft.number;
+        row.peer = first.draft.number;
+      }
+    }
     for (const id of this.release.rows.keys()) if (!this.draft.rows.has(id)) this.rows.push(this.compare(id));
     this.complete = true;
   }
@@ -216,7 +240,14 @@ export class TranslationComparison {
   readonly release = stream<Language>();
   complete = false;
 
-  async load(audit: ReleaseComparison, occurrenceId: string, signal: AbortSignal) {
+  matches(code: string) {
+    const a = this.draft.rows.get(code),
+      b = this.release.rows.get(code);
+    return a && b && sameHostedTarget(a.target, b.target) && a.isDefault === b.isDefault && a.title === b.title;
+  }
+
+  async load(audit: ReleaseComparison, row: ComparisonRow, signal: AbortSignal) {
+    const occurrenceId = row.id;
     const { catalogueId, headRevisionId, publicationId } = audit.state.owner;
     if (!publicationId) throw new Changed();
     const add = (list: Stream<Language>, page: { items: Language[]; nextCursor: string | null }) => {
@@ -260,5 +291,15 @@ export class TranslationComparison {
     }
     await audit.verify(signal);
     this.complete = this.draft.done && this.release.done;
+    if (!this.complete) return;
+    if (
+      this.draft.rows.size !== this.release.rows.size ||
+      Array.from(this.draft.rows.keys()).some((code) => !this.matches(code))
+    ) {
+      if (!row.differences.includes('languages')) row.differences.push('languages');
+      const left = chapter(row.draft),
+        right = chapter(row.release);
+      if (left && right && sameHostedSource(left.target, right.target)) row.operation = 'replace';
+    }
   }
 }

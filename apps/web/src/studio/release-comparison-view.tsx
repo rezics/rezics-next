@@ -4,7 +4,7 @@ import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { languageName } from '../subject/language';
 import { manuscriptDraftLink } from './book-toc';
-import { hostedBookDocument, sameHostedTarget } from './hosted-contract';
+import { hostedBookDocument } from './hosted-contract';
 import type { HostedPublicationPointVisit, PublicationPointState } from './hosted-publication-point';
 import { ReaderChapter } from './hosted-release-reader-link-action';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
@@ -36,6 +36,7 @@ const filters = [
   'moved',
   'renamed',
   'privateEdit',
+  'languages',
   'unknown',
 ] as const;
 const control = 'ui-control h-auto max-w-full whitespace-normal wrap-anywhere';
@@ -55,13 +56,7 @@ function Translations({ data, locale }: { data: TranslationComparison; locale: L
       {Array.from(languages, (code) => {
         const a = data.draft.rows.get(code),
           b = data.release.rows.get(code);
-        const label = !a
-          ? copy.missing
-          : !b
-            ? copy.added
-            : sameHostedTarget(a.target, b.target) && a.isDefault === b.isDefault && a.title === b.title
-              ? copy.matching
-              : copy.different;
+        const label = !a ? copy.missing : !b ? copy.added : data.matches(code) ? copy.matching : copy.different;
         return (
           <li key={code}>
             <strong>
@@ -179,20 +174,23 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
             requestAnimationFrame(() => focus(top.current));
           }}
         >
-          {m.studio_workspace_preview_close({}, options)}
+          {copy.close}
         </Button>
       </div>
       {blocked ? (
-        <p role="alert">
-          {status === 'changed'
-            ? m.studio_draft_point_stale_help({}, options)
-            : m.studio_draft_point_ended({}, options)}
-        </p>
+        <p role="alert">{status === 'changed' ? copy.stale : m.studio_draft_point_ended({}, options)}</p>
       ) : (
         <>
-          <p className="studio-help tabular-nums">
-            {copy.draft} · {count(audit.draft.rows.size)}　{copy.release} · {count(audit.release.rows.size)}　
-            {copy.documents} · {count(audit.documents.rows.size)}
+          <p className="studio-help flex flex-wrap gap-x-4 tabular-nums">
+            <span>
+              {copy.draft} · {count(audit.draft.rows.size)}
+            </span>
+            <span>
+              {copy.release} · {count(audit.release.rows.size)}
+            </span>
+            <span>
+              {copy.documents} · {count(audit.documents.rows.size)}
+            </span>
           </p>
           {busy ? <p role="status">{m.studio_draft_point_loading({}, options)}</p> : null}
           {status === 'failed' ? (
@@ -272,13 +270,19 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
                           {release && (
                             <>
                               {copy.release} #{count(release.number)} {right?.selectedLanguage}{' '}
-                              {title(release) !== name && <bdi>{title(release)}</bdi>}
+                              {title(release) !== name && (
+                                <>
+                                  {' '}
+                                  · <bdi>{title(release)}</bdi>
+                                </>
+                              )}
                             </>
                           )}
                         </p>
                         <p>
                           {row.differences.length ? row.differences.map((d) => copy[d]).join(' · ') : copy.matching}
                         </p>
+                        {row.peer && <p className="studio-help">{copy.reuse.replace('{n}', count(row.peer))}</p>}
                         <div className="studio-help">
                           <ResourceIdentifier
                             label={m.studio_draft_point_occurrence({}, options)}
@@ -309,9 +313,7 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
                               );
                             }}
                           >
-                            {operation === 'publish'
-                              ? m.studio_point_add_public({}, options)
-                              : m.studio_point_replace_public({}, options)}
+                            {copy[operation]}
                             <span className="sr-only">
                               {' '}
                               · {name} #{draft?.number}
@@ -365,14 +367,10 @@ export function ReleaseComparisonView({ visit, state, locale, open, show }: Prop
                               }
                               const data = translated ?? new TranslationComparison();
                               setTranslations({ id, data });
-                              void run((signal) => data.load(audit, id, signal));
+                              void run((signal) => data.load(audit, row, signal));
                             }}
                           >
-                            {translated?.complete
-                              ? m.studio_workspace_preview_close({}, options)
-                              : translated
-                                ? copy.more
-                                : copy.translations}
+                            {translated?.complete ? copy.close : translated ? copy.more : copy.translations}
                             <span className="sr-only">
                               {' '}
                               · {name} #{draft?.number}
