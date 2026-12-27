@@ -778,8 +778,11 @@ const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     for (const { property, values } of facets) {
       if (property === 'type')
         values.set(entry.type, { value: entry.type, labels: definitions.release.types[entry.type].labels });
-      for (const fact of facts[property] ?? [])
+      for (const fact of facts[property] ?? []) {
         if (fact.kind === 'item') values.set(fact.id, { value: fact.id, labels: fact.labels });
+        else if (property === 'schema:inLanguage' && fact.kind === 'code')
+          values.set(fact.value, { value: fact.value, labels: {} });
+      }
     }
   }
   return {

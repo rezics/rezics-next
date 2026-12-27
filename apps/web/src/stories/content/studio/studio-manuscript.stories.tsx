@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { returnLiteraryReceipt } from '../../../features/catalogue/literary-return';
@@ -123,6 +124,7 @@ const fixtures = {
   returning: prepareManuscript('placed'),
   published: prepareManuscript('published'),
   update: prepareManuscript('opening-update'),
+  firstReferences: prepareManuscript('first-references'),
   withdrawn: prepareManuscript('share-withdrawn'),
   release: prepareManuscript('release'),
   serial: prepareManuscript('serial'),
@@ -574,6 +576,34 @@ export const OpeningUpdate: Story = {
     },
   },
   render: () => <ManuscriptPage scenario="update" />,
+};
+
+export const FirstReferences: Story = {
+  name: 'Review the first public references',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Compare two books called The Last Ferry. Retry the missing public name, then cancel to keep the references private or publish the saved opening.',
+      },
+    },
+  },
+  render: () => <ManuscriptPage scenario="firstReferences" />,
+  play: async ({ canvasElement }) => {
+    const workspace = await manuscript(canvasElement);
+    await click(workspace, copy().opening);
+    await click(workspace, copy().reviewUpdate);
+    const review = within(await workspace.findByRole('region', { name: copy().reviewUpdate }));
+    await expect(await review.findByRole('button', { name: copy().referenceRetry })).toBeVisible();
+    const links = review.getAllByRole('link', { name: new RegExp(opening.title) });
+    await expect(links).toHaveLength(2);
+    const ids = [...ferryEntries, newEntry];
+    for (const [index, id] of ferryEntries.entries()) {
+      await expect(links[index]).toHaveAccessibleName(expect.stringContaining(shortenIdentifier(id, ids)));
+      await expect(links[index]).toHaveAttribute('href', expect.stringContaining(id));
+    }
+    await expect(review.getByText(shortenIdentifier(newEntry, ids))).toBeVisible();
+  },
 };
 
 export const WithdrawOpening: Story = {
