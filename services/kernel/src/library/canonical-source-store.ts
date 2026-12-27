@@ -1293,20 +1293,24 @@ export async function advanceCanonicalSourceCapture(
       ]),
     );
     const observations = semanticObservations(input);
-    const registered = await observations.canonical.registerScope(pool, {
-      key: scopeKey(row.identity),
-      ...(predecessor?.frontier
-        ? {
-            replaces: {
-              key: scopeKey(predecessor.identity),
-              captureId: predecessor.capture,
-            },
-          }
-        : {}),
-      deadline: input.deadline,
-      capture: { kind: 'library', capture: completed.capture, frontier: row.frontier, allowance: l.allowance() },
+    const key = scopeKey(row.identity);
+    const frontier = row.frontier;
+    const { registered } = await l.run(async (allowance) => {
+      const registered = await observations.canonical.registerScope(pool, {
+        key,
+        ...(predecessor?.frontier
+          ? {
+              replaces: {
+                key: scopeKey(predecessor.identity),
+                captureId: predecessor.capture,
+              },
+            }
+          : {}),
+        deadline: input.deadline,
+        capture: { kind: 'library', capture: completed.capture, frontier, allowance },
+      });
+      return { registered, work: semanticObservationReceipt(registered.work, allowance.reservationId) };
     });
-    takeScopeWork(l, registered.work);
     if (registered.status === 'pending') {
       const progress = registered.progressTransaction;
       if (continueRegistration && metadata.createdAt === null && progress) {

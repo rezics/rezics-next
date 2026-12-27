@@ -1289,6 +1289,21 @@ export function nativeSourceCustodyOperationBound(operation: CustodyOperation): 
   return NATIVE_SOURCE_CUSTODY_OPERATION_PLAN().operations[operation].ceiling;
 }
 
+/** A curated registration can only take the member range. Keep the owner's exact
+ * checkout, fence, start/read, advance and terminal slots. Price the submitted
+ * LIMIT even when a replay or the final seek returns fewer rows. */
+export function nativeMemberCaptureBound(limit: number): WorkDimensions {
+  const page = operationDefinitions.capturePage;
+  const fixed = operationCost({
+    ...page,
+    optional: {},
+    choices: { startOrRead: page.choices.startOrRead! },
+  });
+  const member = specById().get('rawMember')!;
+  const raw = maximumCostFor({ ...member, maxOverrides: { ...member.maxOverrides, limit } });
+  return nativeSourceCustodyWorkDimensions(sumBounds(fixed.bound, raw.bound));
+}
+
 /** The Source-selected effect step invokes one raw page or its terminal finish path. */
 export function NATIVE_SOURCE_CUSTODY_CAPTURE_STEP_BOUND() {
   return memoizedValue(

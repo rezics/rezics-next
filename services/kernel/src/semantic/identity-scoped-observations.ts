@@ -44,6 +44,14 @@ import {
   type ForeignLibraryDriverManifest,
 } from '../library/identity-foreign-driver-manifest.ts';
 import type * as S from './identity-scope-types.ts';
+import {
+  canOpenMemberCapture,
+  captureMembers,
+  isCuratedRegistration,
+  memberCaptureLimit,
+  memberEntry,
+  memberFailure,
+} from './identity-scope-member-page.ts';
 import type { PublicIdentityOutputCapture } from './identity-public-output-types.ts';
 import {
   lockPublicIdentityOutputCaptureCurrent,
@@ -542,6 +550,15 @@ function charge(measured: Work, receipt: WorkReceipt) {
   measured.points += receipt.used.nativePoints;
   measured.statements += receipt.used.statements;
   measured.bytes += receipt.used.bytes;
+}
+// Association dispatch has a separate maintenance reservation. On refusal,
+// return only the Source work already spent to the calling Library ledger.
+function prepayRegistration(pool: Pool, deadline: number, member: NativeCollectionWork | undefined) {
+  try {
+    return prepayIdentityScopeNativeAssociation(pool, deadline);
+  } catch (error) {
+    return memberFailure(member)(error);
+  }
 }
 async function ownerCurrent(tx: CommandTransaction, key: S.IdentityScopeKey): Promise<boolean> {
   const a = identityScopeAddress(key);
@@ -1431,6 +1448,7 @@ export function createIdentityScopedObservations(
     deadline: number,
     measured: Work,
     allowance?: WorkAllowance,
+    { registration, repairLimit = 1 }: { registration?: NativeCollectionWork | undefined; repairLimit?: number } = {},
   ): Promise<S.IdentityScopeRegistrationResult> {
     const k = identityScopeAddress(key);
     if (key.source.kind === 'library' && key.source.identity.scope === 'public_output') {
@@ -1450,8 +1468,11 @@ export function createIdentityScopedObservations(
         work: measured,
       };
     }
-    let row = await withReadTransaction(pool, (tx) => head(tx, key, measured));
-    if (!row) return fail('summary_missing', measured);
+    let row = await withReadTransaction(pool, (tx) => head(tx, key, measured)).catch(memberFailure(registration));
+    if (!row) {
+      if (registration) measured.memberWork = registration.receipt();
+      return fail('summary_missing', measured);
+    }
     if (!same(row.source, key.source)) return fail('owner_moved', measured, 'stale');
     if (row.state === 'retired' || row.state === 'retiring') return fail('source_unready', measured);
     if (!row.scan_complete) {
@@ -1511,21 +1532,45 @@ export function createIdentityScopedObservations(
       const identity = key.source.identity;
       const captureAllowance = allowance;
       const owner = nativeCustody({ pool });
+      const frontier = row.frontier;
+      const member =
+        isCuratedRegistration(key) && (!frontier || frontier.driver === 'member')
+          ? (registration ?? memberEntry(captureAllowance, deadline, 'repair'))
+          : undefined;
+      if (member === null) return fail('source_unready', measured);
+      const limit = member ? memberCaptureLimit(frontier) : 1;
+      if (member) {
+        measured.memberWork = member.receipt();
+        if (
+          !limit ||
+          (frontier && row.capture_id !== frontier.captureId) ||
+          (!registration && limit > repairLimit) ||
+          !canOpenMemberCapture(member, limit)
+        )
+          return fail('source_unready', measured);
+      }
+      // A committed native page must still have a funded Source transfer.
+      const prepaid = member && prepayRegistration(pool, deadline, member);
+      const readPage = (allowance: WorkAllowance) =>
+        owner.capturePage({
+          identity,
+          frontier,
+          limit,
+          replayCommittedPage: true,
+          allowance,
+          deadline: prepaid?.deadline ?? deadline,
+        });
       const captured =
-        row.frontier?.driver === 'done'
-          ? await owner.finishCapture({ identity, frontier: row.frontier, allowance: captureAllowance, deadline })
-          : await owner.capturePage({
-              identity,
-              frontier: row.frontier,
-              limit: 1,
-              replayCommittedPage: true,
-              allowance: captureAllowance,
-              deadline,
-            });
+        frontier?.driver === 'done'
+          ? await owner.finishCapture({ identity, frontier, allowance: captureAllowance, deadline })
+          : member
+            ? await captureMembers(member, limit, readPage).catch(memberFailure(member))
+            : await readPage(captureAllowance);
+      if (member) measured.memberWork = member.receipt();
       charge(measured, captured.work);
       if (captured.status === 'unavailable') return fail('source_unready', measured);
       const prior = row;
-      const nativeAssociation2 = prepayIdentityScopeNativeAssociation(pool, deadline);
+      const nativeAssociation2 = prepaid ?? prepayIdentityScopeNativeAssociation(pool, deadline);
       const committed = await withSingleCommandAttempt(() =>
         runCommand(
           pool,
@@ -1608,7 +1653,7 @@ export function createIdentityScopedObservations(
             };
           },
         ),
-      );
+      ).catch(memberFailure(member));
       return {
         status: 'pending',
         ...(committed.value ? { progressTransaction: committed.transactionId } : {}),
@@ -2506,6 +2551,12 @@ export function createIdentityScopedObservations(
       )
         captureId = input.capture.capture.captureId;
       else return fail('source_unready', measured);
+      let registrationAllowance = input.capture.kind === 'library' ? input.capture.allowance : undefined;
+      const member =
+        registrationAllowance && isCuratedRegistration(input.key)
+          ? memberEntry(registrationAllowance, input.deadline, 'register')
+          : undefined;
+      if (member === null) return fail('source_unready', measured);
       // Only the named retained predecessor may enter retirement. A delayed producer
       // sees the successor's different source/capture and cannot make it unsafe.
       if (input.replaces) {
@@ -2516,7 +2567,9 @@ export function createIdentityScopedObservations(
           !same(identityScopeAddress(input.replaces.key), k)
         )
           return fail('source_unready', measured);
-        const prior = await withReadTransaction(pool, (tx) => head(tx, input.key, measured));
+        const prior = await withReadTransaction(pool, (tx) => head(tx, input.key, measured)).catch(
+          memberFailure(member),
+        );
         if (prior && prior.state !== 'retired' && !same(prior.source, input.key.source)) {
           if (
             !same(prior.source, input.replaces.key.source) ||
@@ -2537,8 +2590,7 @@ export function createIdentityScopedObservations(
           return { status: 'pending', work: measured };
         }
       }
-      let registrationAllowance = input.capture.kind === 'library' ? input.capture.allowance : undefined;
-      const nativeAssociation = prepayIdentityScopeNativeAssociation(pool, input.deadline);
+      const nativeAssociation = prepayRegistration(pool, input.deadline, member);
       await withSingleCommandAttempt(() =>
         runCommand(
           pool,
@@ -2552,7 +2604,7 @@ export function createIdentityScopedObservations(
               input.key.source.identity.scope !== 'public_output' &&
               input.capture.kind === 'library'
             ) {
-              const budget = new NativeCollectionWork(input.capture.allowance, input.deadline);
+              const budget = member ?? new NativeCollectionWork(input.capture.allowance, input.deadline);
               if (
                 !(await replacementCurrent(
                   tx,
@@ -2568,6 +2620,9 @@ export function createIdentityScopedObservations(
               for (const axis of Object.keys(remaining) as (keyof WorkDimensions)[]) remaining[axis] -= used[axis];
               registrationAllowance = { reservationId: input.capture.allowance.reservationId, remaining };
             }
+            // Never retain a smaller opening allowance on a fresh registration.
+            // Advance may still find an older, already open single-row cursor.
+            if (member && !canOpenMemberCapture(member)) return noEffect(null);
             if (capture.kind === 'public-locator' && !(await verifyPublicIdentitySourceCaptureLocator(tx, capture)))
               throw unavailable();
             const inserted = await query(
@@ -2609,8 +2664,8 @@ export function createIdentityScopedObservations(
             };
           },
         ),
-      );
-      return advance(input.key, nativeAssociation.deadline, measured, registrationAllowance);
+      ).catch(memberFailure(member));
+      return advance(input.key, nativeAssociation.deadline, measured, registrationAllowance, { registration: member });
     },
     async arm(input) {
       const measured = work();
@@ -2739,7 +2794,10 @@ export function createIdentityScopedObservations(
         // One actual native expected page per step; no unbounded all-attempt loop.
         return { status: 'pending', observation: null, work: measured };
       }
-      const result = await advance(input.key, input.deadline, measured, allowance ?? undefined);
+      // Historical capture hints cannot fund a wider maintenance turn.
+      const result = await advance(input.key, input.deadline, measured, allowance ?? undefined, {
+        repairLimit: input.allowance ? input.limit : 1,
+      });
       if (result.status === 'registered')
         return { status: 'repaired', observation: result.observation, work: measured };
       if (result.status === 'pending') return { status: 'pending', observation: null, work: measured };

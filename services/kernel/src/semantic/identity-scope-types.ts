@@ -28,6 +28,8 @@ export type IdentityScopeWork = Readonly<{
   bytes: number;
   /** Complete eight-axis debit for the explicit public-output branch, instead of its legacy projection. */
   outputWork?: WorkReceipt;
+  /** Full Source receipt for a curated member page, including its registration entry. */
+  memberWork?: WorkReceipt;
 }>;
 export type IdentityScopeFailure = Readonly<{
   status: 'unavailable' | 'stale';
