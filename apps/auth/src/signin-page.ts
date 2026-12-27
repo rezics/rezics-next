@@ -1,4 +1,5 @@
 import { developerReturn } from '@rezics/auth-contract';
+import { isProvider, type SocialProvider } from './social';
 import { signInTarget } from './sign-in';
 import { privateAuthRead } from './private-auth-read';
 import { readJsonBounded } from './private-auth-json';
@@ -7,6 +8,7 @@ export type SignInPageViewer = { kind: 'signed-out' } | { kind: 'signed-in'; acc
 
 export type SignInPage = {
   chooser?: boolean;
+  providers?: SocialProvider[];
   methods: { password: boolean; passkey: boolean };
   viewer: SignInPageViewer;
   continuation: { href: string; requires_sign_in: boolean };
@@ -66,6 +68,12 @@ export async function loadSignInPage(query: string, origin: string, caller?: Abo
           actual.startsWith('/developers?'))
       )
         return null;
+      const providers = response.headers
+        .get('X-Rezics-Social-Providers')
+        ?.split(',')
+        .map((value) => value.trim())
+        .filter(isProvider);
+      if (providers?.length) page.providers = [...new Set(providers)];
       return response.headers.get('X-Rezics-Account-Chooser') === '1' ? { ...page, chooser: true } : page;
     }, caller);
     return page ? { kind: 'ready', page } : { kind: 'unavailable' };

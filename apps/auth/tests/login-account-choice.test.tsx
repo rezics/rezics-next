@@ -26,7 +26,13 @@ const advice = (account: string | null = 'a', required = false, href = '/securit
     : { kind: 'signed-out' },
   continuation: { href, requires_sign_in: required },
 });
-async function setup(initial = advice(), query = '?return_to=%2Fsecurity', supported = true, chooser = false) {
+async function setup(
+  initial = advice(),
+  query = '?return_to=%2Fsecurity',
+  supported = true,
+  chooser = false,
+  providers = '',
+) {
   initializeDocumentLocale('en');
   window.history.replaceState(null, '', `/login${query}`);
   for (const spy of [
@@ -63,7 +69,14 @@ async function setup(initial = advice(), query = '?return_to=%2Fsecurity', suppo
     const response = Promise.withResolvers<Response>();
     reads.push({ body: JSON.parse(String(init?.body)), resolve: response.resolve });
     if (reads.length === 1)
-      response.resolve(Response.json(initial, { headers: chooser ? { 'X-Rezics-Account-Chooser': '1' } : {} }));
+      response.resolve(
+        Response.json(initial, {
+          headers: {
+            ...(chooser && { 'X-Rezics-Account-Chooser': '1' }),
+            ...(providers && { 'X-Rezics-Social-Providers': providers }),
+          },
+        }),
+      );
     return response.promise;
   }) as typeof fetch;
   const parent = createRootRoute();
@@ -84,7 +97,7 @@ async function setup(initial = advice(), query = '?return_to=%2Fsecurity', suppo
     expect(p.host.textContent).not.toContain('a@example.test');
     await flush(() => reads.at(-1)!.resolve(next ? Response.json(next) : new Response('', { status: 503 })));
   };
-  return { ...p, reads, assign, ceremony, passkey, click, enter, review };
+  return { ...p, reads, assign, ceremony, passkey, click, enter, review, history };
 }
 
 test.each(['password', 'passkey'])(
@@ -298,6 +311,47 @@ test('the password response waits for a second factor and only sends the selecte
   });
   await flush(() => p.calls[1]!.resolve(Response.json({ ...nativeSignInProof(profile), amr: ['pwd', 'otp', 'mfa'] })));
   expect(p.assign).toHaveBeenCalledWith('https://auth.test/security');
+});
+
+test('a provider callback consumes its tab flow once and preserves the original request through MFA', async () => {
+  const p = await setup(advice(null), '?scope=&scope=openid&prompt=login&sig=private', false, false, 'github');
+  expect(button(p.host, 'Google')).toBeUndefined();
+  await p.click('GitHub');
+  const start = p.calls[0]!;
+  expect(start.path).toBe('/signin/social/start');
+  expect(start.body).toEqual({
+    action: 'signin',
+    provider: 'github',
+    flow: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+  });
+  const url = 'https://github.com/login/oauth/authorize?state=opaque';
+  await flush(() => start.resolve(Response.json({ url })));
+  expect(p.assign).toHaveBeenCalledWith(url);
+  p.assign.mockClear();
+  await flush(() => p.history.push('/login?social=signin'));
+  expect(p.calls[1]).toMatchObject({ path: '/signin/social/finish', body: { flow: start.body.flow } });
+  const challenge = 'C'.repeat(43);
+  await flush(() =>
+    p.calls[1]!.resolve(Response.json({ status: 'second_factor_required', challenge_id: challenge }, { status: 202 })),
+  );
+  expect(p.assign).not.toHaveBeenCalled();
+  await p.click('Use a backup code');
+  await flush(() =>
+    fill(p.host.querySelector<HTMLInputElement>('[data-auth-factor-challenge] input')!, '1234-5678-9abc-def0-1234'),
+  );
+  await flush(() => send(p.host));
+  expect(p.calls[2]).toMatchObject({ path: '/signin/authenticator', body: { challenge_id: challenge } });
+  await flush(() =>
+    p.calls[2]!.resolve(
+      Response.json({
+        ...nativeSignInProof({ client_id: 'login', scope: [] }),
+        amr: ['federated', 'otp', 'mfa'],
+      }),
+    ),
+  );
+  expect(p.assign).toHaveBeenCalledWith('https://auth.test/authorize?scope=&scope=openid');
+  await flush(() => p.history.push('/login?social=signin'));
+  expect(p.calls.filter(({ path }) => path === '/signin/social/finish')).toHaveLength(1);
 });
 
 test('ordinary login can resume a reading review but never requests the private preview profile', async () => {

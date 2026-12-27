@@ -38,6 +38,7 @@ the account owns.
 | `/security#password` | Add or change a password |
 | `/security#authenticator` | Manage a phone authenticator and backup codes |
 | `/security#passkeys` | Review, add, rename or remove passkeys |
+| `/security#sign-in-providers` | Link a provider for sign-in or remove an existing link |
 | `/security#devices` | Review signed-in devices, Launcher permissions and sessions |
 | `/security#connections` | Review or remove access granted to applications |
 | `/security#applications` | Inspect owned applications and open the developer console |
@@ -48,6 +49,17 @@ One private BFF read of `GET /security-page` supplies the viewer, inventories an
 status and first pages of owned and connected applications. The checkup and section navigation add zero
 requests. An unavailable authenticator shows no factor state and offers an explicit Retry of the existing
 `POST /authenticator/status` for the same account and session. The view makes no kernel reads.
+
+## Sign-in providers
+
+Provider links are separate from app permissions. Read `GET /signin/social/providers` and
+`GET /signin/social/links` together, matching the account before showing actions. Each list contains at
+most five providers. Disabled providers remain removable. Every change requires an explicit review
+and fresh native authentication. Step-up returns to the provider section for a new decision. A link
+callback must match the account reviewed before leaving. `POST /signin/social/unlink` names that account
+and provider. Removal retires all provider sessions, so read the session inventory again after confirmed
+or uncertain removal. Refreshing links never repeats a change. Password recovery and switching to
+Enhanced also remove linked providers.
 
 ## Remove a specific credential or session
 

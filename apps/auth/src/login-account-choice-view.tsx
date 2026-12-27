@@ -18,6 +18,7 @@ export function LoginAccountChoiceView({
   pending,
   passkeyPending,
   accountPending,
+  socialPending,
   onContinue,
   loadingSaved,
   saved,
@@ -31,6 +32,7 @@ export function LoginAccountChoiceView({
   pending: boolean;
   passkeyPending: boolean;
   accountPending?: boolean;
+  socialPending?: string | undefined;
   onContinue: () => void;
   loadingSaved: boolean;
   saved: Awaited<ReturnType<typeof savedAccounts>> | undefined;
@@ -128,13 +130,15 @@ export function LoginAccountChoiceView({
         {choice.kind === 'ready' && choice.page.continuation.requires_sign_in ? (
           <p>{m.auth_login_sign_in_required()}</p>
         ) : null}
-        {pending ? (
+        {pending && choice.kind !== 'loading' ? (
           <p>
-            {accountPending
-              ? m.auth_inventory_loading()
-              : passkeyPending
-                ? m.auth_login_pending_passkey()
-                : m.auth_login_pending_password()}
+            {socialPending
+              ? m.auth_social_pending({ provider: socialPending })
+              : accountPending
+                ? m.auth_inventory_loading()
+                : passkeyPending
+                  ? m.auth_login_pending_passkey()
+                  : m.auth_login_pending_password()}
           </p>
         ) : null}
       </AuthNotice>

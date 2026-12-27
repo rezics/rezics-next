@@ -10,6 +10,8 @@ import {
 import { storyWebsite, websiteQuery } from '../../support/website-entry';
 import { RecoverySignInNavigation } from '../../../recovery-link';
 import { Route } from '../../../routes/login';
+import { installSignupFixture } from '../sign-up/route-fixture';
+import { Route as SignupRoute } from '../../../routes/signup';
 import { Route as RecoveryRoute } from '../../../routes/recovery';
 import { observeLocaleComponent } from '../../../locale-observation';
 import { AuthShell } from '../../../frame';
@@ -23,6 +25,8 @@ export default {
 };
 
 type Mode =
+  | 'providers'
+  | 'unlinked'
   | 'saved'
   | 'list-failed'
   | 'retained'
@@ -42,7 +46,7 @@ type Mode =
 // Presentation fixtures for the real route, not native/browser acceptance evidence.
 function Page({ mode }: { mode: Mode }) {
   const [installed, setInstalled] = useState(false);
-  const query = mode === 'saved' ? websiteQuery : '?return_to=%2Fsecurity';
+  const query = mode === 'unlinked' ? '?social=signin' : mode === 'saved' ? websiteQuery : '?return_to=%2Fsecurity';
   const router = useMemo(() => {
     const parent = createRootRoute({
       component: () => (
@@ -56,6 +60,11 @@ function Page({ mode }: { mode: Mode }) {
       path: '/login',
       component: observeLocaleComponent(Route.options.component!),
     });
+    const signup = createRoute({
+      getParentRoute: () => parent,
+      path: '/signup',
+      component: observeLocaleComponent(SignupRoute.options.component!),
+    });
     const recovery = createRoute({
       getParentRoute: () => parent,
       path: '/recovery',
@@ -63,12 +72,24 @@ function Page({ mode }: { mode: Mode }) {
     });
     return createRouter({
       history: createMemoryHistory({ initialEntries: ['/login' + query] }),
-      routeTree: parent.addChildren([login, recovery]),
+      routeTree: parent.addChildren(mode === 'unlinked' ? [login, recovery, signup] : [login, recovery]),
     });
-  }, [query]);
+  }, [query, mode]);
   useLayoutEffect(() => {
     const original = globalThis.fetch;
     let reads = 0;
+    const withProviders = mode === 'providers' || mode === 'unlinked';
+    if (mode === 'unlinked')
+      window.sessionStorage.setItem(
+        'auth.social.attempt',
+        JSON.stringify({
+          flow: 'F'.repeat(43),
+          action: 'signin',
+          provider: 'github',
+          query: websiteQuery,
+          expires: Date.now() + 60000,
+        }),
+      );
     const chooser = ['saved', 'retained', 'list-failed', 'interrupted'].includes(mode);
     const accounts = [
       {
@@ -97,6 +118,12 @@ function Page({ mode }: { mode: Mode }) {
     ];
     let current: (typeof accounts)[number] | null = mode === 'retained' ? null : accounts[0]!;
     globalThis.fetch = (async (input, init) => {
+      if (input === '/signin/social/finish' && mode === 'unlinked')
+        return Response.json(
+          { error: 'not_linked', provider: 'github', email: 'reader@example.test' },
+          { status: 404 },
+        );
+      if (input === '/signin/social/start') return Response.json({ error: 'unavailable' }, { status: 503 });
       if (input === '/signin/passkey/options') return new Response(null, { status: 503 });
       if (mode === 'list-failed' && input === '/signin/accounts' && reads === 1)
         return new Response(null, { status: 503 });
@@ -137,23 +164,26 @@ function Page({ mode }: { mode: Mode }) {
         reads++;
         if (mode === 'unavailable' || (mode === 'retry' && reads === 1))
           return Response.json({ error: 'unavailable' }, { status: 503 });
-        return Response.json({
-          methods: { password: true, passkey: mode === 'passkey' },
-          viewer:
-            mode === 'signed-out' || mode === 'passkey'
-              ? { kind: 'signed-out' }
-              : {
-                  kind: 'signed-in',
-                  account_id: reads > 1 && mode === 'changed' ? 'story-b' : readerAccount.account_id,
-                  email:
-                    mode === 'long-copy'
-                      ? 'international-reading-community.account-with-a-long-name@shared-library.example.test'
-                      : reads > 1 && mode === 'changed'
-                        ? 'second@example.test'
-                        : readerAccount.email,
-                },
-          continuation: { href: '/security', requires_sign_in: false },
-        });
+        return Response.json(
+          {
+            methods: { password: true, passkey: mode === 'passkey' },
+            viewer:
+              withProviders || mode === 'signed-out' || mode === 'passkey'
+                ? { kind: 'signed-out' }
+                : {
+                    kind: 'signed-in',
+                    account_id: reads > 1 && mode === 'changed' ? 'story-b' : readerAccount.account_id,
+                    email:
+                      mode === 'long-copy'
+                        ? 'international-reading-community.account-with-a-long-name@shared-library.example.test'
+                        : reads > 1 && mode === 'changed'
+                          ? 'second@example.test'
+                          : readerAccount.email,
+                  },
+            continuation: { href: '/security', requires_sign_in: false },
+          },
+          { headers: withProviders ? { 'X-Rezics-Social-Providers': 'google,github,microsoft,discord,x' } : {} },
+        );
       }
       if (input === '/recovery/page') return Response.json(recoveryStartAdvice);
       if (String(input).startsWith('/recovery/passkey/')) return recoveryKeyResponse(String(input));
@@ -167,9 +197,23 @@ function Page({ mode }: { mode: Mode }) {
       }
       return original(input, init);
     }) as typeof fetch;
+    const releaseSignup =
+      mode === 'unlinked'
+        ? installSignupFixture('ready', {
+            adviceReads: 0,
+            verificationReady: false,
+            registrations: [],
+            signIns: 0,
+          })
+        : undefined;
     setInstalled(true);
     return () => {
+      releaseSignup?.();
       globalThis.fetch = original;
+      if (mode === 'unlinked') {
+        window.sessionStorage.removeItem('auth.social.attempt');
+        window.sessionStorage.removeItem('auth.social.link');
+      }
     };
   }, [mode, query]);
   return installed ? (
@@ -260,6 +304,8 @@ export const UncertainReview = {
   },
 };
 
+export const SignInProviders = { render: () => <Page mode="providers" /> };
+export const UnlinkedProvider = { render: () => <Page mode="unlinked" /> };
 export const SignedOut = {
   render: () => <Page mode="signed-out" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {

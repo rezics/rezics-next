@@ -28,6 +28,7 @@ import {
   type SignupBody,
   type SignupPasswordLimits,
 } from '../signup';
+import { linkDestination, guidedLink, socialProviders, type LinkIntent } from '../social';
 import { signIn, signInTarget } from '../sign-in';
 import { readRegistrationPage, type RegistrationPage } from '../registration-page';
 import { RecoverySignInNavigation, WebsiteExit } from '../recovery-link';
@@ -52,6 +53,7 @@ type SignupJourney = {
   active: boolean;
   sequence: number;
   query: string;
+  link: LinkIntent | null;
   attempt: SignupAttemptController | null;
   freshAfterReturn: SignupReturnSummary['kind'] | null;
   requestBody: SignupBody | null;
@@ -137,7 +139,7 @@ async function finishSignupDispatch(
   if (!journey.active) return;
   if (signInResult.ok) {
     journey.attempt.finishSignIn(true);
-    window.location.assign(target);
+    window.location.assign(journey.link ? linkDestination(journey.link, target) : target);
   } else {
     journey.attempt.finishSignIn(false, explainSignIn(signInResult));
     onSignInFailure();
@@ -248,6 +250,7 @@ function SignupPage() {
         active: true,
         sequence: nextSequence,
         query,
+        link: guidedLink(query, history.location.hash),
         attempt,
         retainOutcome: () => {
           if (attempt) returnController.retain(attempt.phase);
@@ -519,7 +522,7 @@ function SignupActivePageState({
               ) : null}
               <a
                 className={authLinkClass(website ? 'default' : 'outline')}
-                href={`/login${journey.query}`}
+                href={signupLogin(journey.query, journey.link)}
                 onClick={follow}
               >
                 {website ? m.auth_login_choose() : m.auth_signup_sign_in()}
@@ -616,11 +619,16 @@ function isCompletionPhase(
   );
 }
 
+function signupLogin(query: string, link: LinkIntent | null) {
+  return '/login' + query + (link ? '#link-' + link.provider : '');
+}
+
 function SignupAuthLinks({ query, follow }: { query: string; follow: (event: MouseEvent<HTMLAnchorElement>) => void }) {
   const { websiteOrigin } = useContext(RecoverySignInNavigation);
+  const { history } = useRouter();
   return (
     <AuthHelp aria-label={m.auth_signup_sign_in()}>
-      <a href={`/login${query}`} onClick={follow}>
+      <a href={signupLogin(query, guidedLink(query, history.location.hash))} onClick={follow}>
         {m.auth_signup_sign_in()}
       </a>
       <a href={recoveryEntryHref(query, websiteOrigin)} onClick={follow}>
@@ -755,7 +763,7 @@ function SignupForm({
   const [errors, setErrors] = useState<SignupCredentialErrors>(emptyErrors);
   const [turnstileError, setTurnstileError] = useState('');
   const [retryClock, setRetryClock] = useState(Date.now());
-  const [passwordMode, setPasswordMode] = useState(false);
+  const [passwordMode, setPasswordMode] = useState(Boolean(journey.link));
   const [starting, setStarting] = useState(false);
   const returningFromCode = useRef(false);
   const [signup, setSignup] = useState<{ registration_id: string; email: string } | null>(null);
@@ -983,7 +991,15 @@ function SignupForm({
       >
         {draftForm && values ? (
           <section aria-label={`${m.auth_signup_handle()}, ${m.auth_signup_email()}`} className="grid min-w-0 gap-4">
-            {!passwordMode && <AuthNotice>{m.auth_kit_signup()}</AuthNotice>}
+            {journey.link && passwordMode && (
+              <AuthNotice>{m.auth_social_signup({ provider: socialProviders[journey.link.provider].name })}</AuthNotice>
+            )}
+            {!passwordMode && (
+              <AuthNotice>
+                <p>{m.auth_kit_signup()}</p>
+                {journey.link && <p>{m.auth_social_standard()}</p>}
+              </AuthNotice>
+            )}
             <SignupCredentials
               passwordMode={passwordMode}
               values={values}
@@ -1123,7 +1139,7 @@ function SignupForm({
       {phase.kind === 'uncertain' ? <SignupAuthLinks query={query} follow={follow} /> : null}
       {phase.kind === 'draft' || phase.kind === 'handle-unavailable' ? (
         <AuthHelp aria-label={m.auth_signup_sign_in()}>
-          <a href={`/login${query}`} onClick={follow}>
+          <a href={signupLogin(query, journey.link)} onClick={follow}>
             {m.auth_signup_sign_in()}
           </a>
           <WebsiteExit query={query} />

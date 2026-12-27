@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { WebAuthnAbortService } from '@simplewebauthn/browser';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { guidedLink, socialReturn, type SocialAttempt, type SocialProvider } from './social';
 import { retainLoginHistory, type LoginPhase, type LoginReturnRecord, type LoginReturnHistory } from './login-return';
 
 type Method = LoginReturnRecord['method'] | 'continue';
@@ -44,7 +45,7 @@ export class LoginAttempt {
     const observe = (phase: LoginPhase) => {
       if (!isCurrent() || method === 'continue') return;
       token.phase = phase;
-      if (method === 'saved' && phase === 'acknowledged') {
+      if ((method === 'saved' && phase === 'acknowledged') || (method === 'social' && phase === 'prompt')) {
         this.record = null;
         return;
       }
@@ -104,6 +105,9 @@ export function useLoginJourney(initialHistory: LoginReturnHistory = []) {
   const [journey, setJourney] = useState<{
     key: number;
     query: string;
+    social: SocialAttempt | null;
+    cancelled: boolean;
+    link: SocialProvider | null;
     attempt: LoginAttempt;
     restored: boolean;
   } | null>(null);
@@ -126,7 +130,18 @@ export function useLoginJourney(initialHistory: LoginReturnHistory = []) {
       current = new LoginAttempt((record) => {
         unresolved ??= record;
       });
-      setJourney({ key: ++sequence.current, query: history.location.search, attempt: current, restored });
+      const search = history.location.search;
+      const callback = search === '?social=signin' || search === '?social=error';
+      const social = restored ? null : socialReturn('signin', search);
+      setJourney({
+        key: ++sequence.current,
+        query: callback ? (social?.query ?? '') : search,
+        attempt: current,
+        restored,
+        social,
+        link: guidedLink(search, history.location.hash)?.provider ?? null,
+        cancelled: callback && (!social || search === '?social=error'),
+      });
     };
     const leave = () => {
       remember();
