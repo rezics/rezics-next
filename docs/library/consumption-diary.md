@@ -163,6 +163,11 @@ uses only disclosed completed sessions with the same retained work ID on one pag
 at row 26 belongs to the next page. The journal can separately open Progress
 discovery for that subject and completed state, 20 rows per explicit page across periods.
 
+[Planned films and viewing history](../research/product-visits/watchlist.md) use separate
+records. A planned Movie entry can coexist with completed sessions. The shelf owns the
+status and audience. Progress owns each version link and completion. A private reaction
+belongs to the addressed journal. A public log has its own publication action.
+
 The same summary batch makes at most 50 constant type comparisons and adds at most
 600 encoded bytes (`,"film":true` per displayed summary) inside the existing response bound.
 Web groups at most 25 rows in one pass and renders at most one comparison per film.
