@@ -8,7 +8,7 @@ import { gameSources } from './external';
 import { packageRequirement, readGameContent, versionRequirements } from './contents';
 
 export type PackageAddress = GameSlot & { id: string; context: string };
-const packageFields = ['rezics:packageKind', 'schema:inLanguage', 'rezics:versionLabel'] as const;
+const packageFields = ['rezics:versionLabel', 'rezics:packageKind', 'schema:inLanguage'] as const;
 
 function packageFacts({ subject, related }: SubjectRead, base: string, locale: string) {
   const fields = packageFields.map((property) => {
