@@ -30,6 +30,9 @@ export type KnowledgeDocumentPageProps = {
   page: KnowledgeReadState;
   subjectReturn?: string | undefined;
   onRetry?: () => void;
+  onRecheckReference?: ((referenceId: string) => void) | undefined;
+  returnReference?: string | undefined;
+  copyLocked?: boolean;
   onSourceLost?: () => void;
   retrying?: boolean;
   clipboard?: KnowledgeCitationClipboard | null;
@@ -225,6 +228,9 @@ export function KnowledgeDocumentPage({
   page,
   subjectReturn,
   onRetry,
+  onRecheckReference,
+  returnReference,
+  copyLocked = false,
   onSourceLost,
   retrying = false,
   clipboard,
@@ -246,15 +252,24 @@ export function KnowledgeDocumentPage({
   const preparing = displayed.state === 'preparing' || retrying;
   const body = useRef<HTMLDivElement>(null);
   const blockId = request.citation?.blockId;
+  const [inspecting, setInspecting] = useState(false);
   const [missingPassage, setMissingPassage] = useState(false);
   useLayoutEffect(() => {
     const region = body.current;
     setMissingPassage(false);
-    if (!region || !document || preparing || blockId === undefined) return;
-    if (region.ownerDocument.activeElement === region.ownerDocument.body) {
-      setMissingPassage(!focusPassage(region, blockId));
+    if (!region || !document || preparing || region.ownerDocument.activeElement !== region.ownerDocument.body) return;
+    if (returnReference !== undefined) {
+      const row = [...region.querySelectorAll<HTMLElement>('[data-reference-id]')].find(
+        (item) => item.dataset.referenceId === returnReference,
+      );
+      if (row) {
+        row.focus({ preventScroll: true });
+        row.scrollIntoView({ block: 'center' });
+        return;
+      }
     }
-  }, [blockId, document, preparing]);
+    if (blockId !== undefined) setMissingPassage(!focusPassage(region, blockId));
+  }, [blockId, document, preparing, returnReference]);
   const subject = document && !subjectReturn ? subjectHref({ id: document.subjectId, label: '' }, locale) : null;
   const liveHref = knowledgeVisitHref(knowledgeLiveHref(locale, request.documentId), subjectReturn);
   const exactHref = document
@@ -268,7 +283,10 @@ export function KnowledgeDocumentPage({
       : liveHref;
   const cite = noteAction && document ? (href: string) => noteAction(document.subjectId, href) : undefined;
   const retry =
-    (displayed.state === 'unavailable' || displayed.state === 'denied') && onRetry ? (
+    (displayed.state === 'unavailable' ||
+      displayed.state === 'denied' ||
+      (displayed.state === 'not-found' && returnReference !== undefined)) &&
+    onRetry ? (
       <Button type="button" className={controlClass()} disabled={retrying} onClick={onRetry}>
         {m.knowledge_retry()}
       </Button>
@@ -323,7 +341,7 @@ export function KnowledgeDocumentPage({
       {!preparing && displayed.state === 'not-found' ? (
         <div className="space-y-4">
           <p role="status">{m.knowledge_not_found()}</p>
-          {currentOpen ? <div className="flex flex-wrap items-center gap-3">{currentOpen}</div> : null}
+          {retry ?? currentOpen}
         </div>
       ) : null}
       {!preparing && displayed.state === 'denied' ? (
@@ -346,8 +364,11 @@ export function KnowledgeDocumentPage({
       ) : null}
       {!preparing && document ? (
         <KnowledgeReferenceBody
-          key={`${document.documentId}:${document.revisionId}`}
+          key={JSON.stringify([locale, document.documentId, document.revisionId, document.publicationId, blockId])}
           bodyRef={body}
+          onRecheckReference={onRecheckReference}
+          onInspecting={onRecheckReference && setInspecting}
+          copyLocked={copyLocked}
           document={document.body}
           references={document.references}
           locale={locale}
@@ -409,7 +430,11 @@ export function KnowledgeDocumentPage({
               clipboard={clipboard}
             />
           </div>
-          {transfer?.(document, loseSource)}
+          {transfer && (
+            <div className="contents" inert={inspecting}>
+              {transfer(document, loseSource)}
+            </div>
+          )}
           {exact ? (
             <a href={liveHref} className={knowledgeLink}>
               {m.knowledge_current_open()}

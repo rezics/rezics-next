@@ -64,6 +64,23 @@ links. Changing the field retires displayed and pending results immediately. Ret
 an earlier address requires a fresh inspection. Tall targets start below the shell and inspection controls.
 Short targets stay centered.
 
+In the public reader, **Whole document** and **Cited passage** distinguish two same-title sources.
+When label, role and scope coincide, a short code distinguishes revisions or separate blocks in one
+revision. The list uses only the admitted manifest and labels. Inspecting one document checks that
+target anonymously. An inconclusive read can retry the same target.
+
+If the target is missing or access is denied, the reader drops the old display and reads the citing
+analysis once more. Even a live entry now uses the displayed revision, publication, source digest,
+incoming passage and validated Subject return. The fresh analysis supplies the entire disclosure,
+including any unavailable markers. **Read again** on a marker repeats this pinned analysis read.
+Only a newly disclosed citation can reopen its source. An unavailable analysis can retry its exact
+address. A source check and an unresolved copy command or receipt cannot displace one another.
+
+The source-local reference ID carries focus through that one load in the current browser session.
+It stays out of the address. Focus returns to the same row unless the reader already moved elsewhere.
+**Back to passage** returns to the numbered marker in the argument. See
+[Conflicting sources and recovery](../stories/content/knowledge/knowledge-public-document-route.stories.tsx).
+
 An owner can choose a live document or saved revision from the same notebook. The picker reads one
 outline window at a time and excludes the current document. Confirmation checks the reviewed revision
 and digest again. Live references recheck the current document and store only the document address.
