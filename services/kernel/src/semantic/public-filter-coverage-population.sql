@@ -121,6 +121,14 @@ binding AS MATERIALIZED (
   WHERE ((SELECT plans FROM width)=1 OR (pg.id IS NOT NULL AND pg.deadline=i.deadline AND pg.deadline>i.now
       AND b.snapshot_kind='pit' AND b.coverage_publication IS NOT NULL
       AND semantic.public_filter_native_json(d.capture::jsonb)->'bookTypeList'='true'::jsonb))
+    /* semantic.fresh-original */
+    AND o.book_rank_copy_cut IS NULL AND b.book_rank_predicate IS NULL
+    AND (r.physical_target ~ 'discovery-g[1-9][0-9]*$' OR (
+      pg.id=i.start_id AND pg.deadline=i.deadline AND pg.deadline>i.now AND pg.ceiling/6<=$6::integer
+      AND b.snapshot_kind='pit' AND b.coverage_publication IS NOT NULL
+      AND b.book_withdrawals IS NULL AND b.book_request_capture IS NULL
+      AND semantic.public_filter_native_json(d.capture::jsonb)->'bookTypeList'='true'::jsonb))
+    /* semantic.end-fresh-original */
     AND o.state='open' AND o.expires_at>i.now AND o.queried=i.queried
     AND r.state='active' AND r.consumer=i.consumer AND r.physical_target=i.physical_target AND t.incarnation=i.incarnation
     AND b.state='adopted' AND b.queried=o.observation AND b.owner_epoch=p.epoch AND b.coverage_generation IS NOT NULL
@@ -238,6 +246,7 @@ binding AS MATERIALIZED (
         SELECT e.id,e.execution,e.consumer_window,e.page_ordinal,e.page_parent,e.page_consumed,e.page_size,e.page_raw,e.page_status
         FROM member b JOIN search.public_filter_execution e ON (e.partition_no,e.page_id)=(b.partition_no,b.page_id)
         WHERE b.page_id IS NOT NULL AND (SELECT execution_id FROM member) IS NOT NULL
+          /* semantic.fresh-original */ AND e.observation=b.observation /* semantic.end-fresh-original */
           AND NOT EXISTS(SELECT 1 FROM pending) AND NOT EXISTS(SELECT 1 FROM fenced) AND NOT EXISTS(SELECT 1 FROM heads)
         UNION ALL
         SELECT e.id,e.execution,e.consumer_window,e.page_ordinal,e.page_parent,e.page_consumed,e.page_size,e.page_raw,e.page_status
@@ -312,16 +321,11 @@ binding AS MATERIALIZED (
         substring(proof.live FROM 1+16*(h.source_home/32) FOR 16)
       ) IS TRUE AS unchanged
       FROM home_keys h LEFT JOIN book_head_proof proof ON true
-    ), budgeted AS MATERIALIZED (
+    ), priced AS MATERIALIZED (
       -- Reserve the actual distinct composite keys, including misses, before either
       -- native control relation is dispatched. No accepted prefix of an oversized
       -- window can become authority. The raw window itself remains fully charged.
-      SELECT * FROM member WHERE (SELECT execution_id FROM member) IS NOT NULL
-        AND NOT EXISTS (SELECT 1 FROM decoded WHERE jsonb_typeof(execution_value->'ownRows') IS DISTINCT FROM 'array')
-        AND (SELECT count(*) FROM decoded)=coalesce(page_rounds,1)
-        AND NOT EXISTS (SELECT 1 FROM decoded WHERE page_id IS NOT NULL AND page_status IS DISTINCT FROM 'complete')
-        AND NOT EXISTS (SELECT 1 FROM own_keys WHERE source_home IS NULL)
-        AND 64 /* semantic.discovery-withdrawal-cost */
+      SELECT member.*,64 /* semantic.discovery-withdrawal-cost */
           +CASE WHEN withdrawal_verified THEN 0 ELSE 4*coalesce(jsonb_array_length(book_withdrawals),0) END
           +CASE WHEN pending_verified THEN 0 ELSE cardinality(pending_keys) END
           +(SELECT CASE WHEN count(*)=0 THEN 0 WHEN member.physical_target ~ 'discovery-g[1-9][0-9]*$'
@@ -330,7 +334,14 @@ binding AS MATERIALIZED (
           +6*(SELECT count(*) FROM book_head_lookup)
           -(SELECT count(*) FROM home_keys_with_proof WHERE unchanged)
           -(SELECT count(*) FROM home_keys WHERE EXISTS (SELECT 1 FROM book_baseline))
-          +(CASE WHEN book_withdrawals IS NULL THEN 2 ELSE 6 END)*(SELECT count(*) FROM own_keys WHERE NOT account)<=1000
+          +(CASE WHEN book_withdrawals IS NULL THEN 2 ELSE 6 END)*(SELECT count(*) FROM own_keys WHERE NOT account) AS keys_used
+      FROM member WHERE (SELECT execution_id FROM member) IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM decoded WHERE jsonb_typeof(execution_value->'ownRows') IS DISTINCT FROM 'array')
+        AND (SELECT count(*) FROM decoded)=coalesce(page_rounds,1)
+        AND NOT EXISTS (SELECT 1 FROM decoded WHERE page_id IS NOT NULL AND page_status IS DISTINCT FROM 'complete')
+        AND NOT EXISTS (SELECT 1 FROM own_keys WHERE source_home IS NULL)
+    ), budgeted AS MATERIALIZED (
+      SELECT * FROM priced WHERE keys_used<=1000
     ), baselines(source_home,source_epoch,native_revision,native_claim_revision,source_position) AS MATERIALIZED (
       SELECT h.source_home,cut.epochs[h.source_home+1],NULL::bigint,NULL::bigint,cut.positions[h.source_home+1]
       FROM budgeted CROSS JOIN book_baseline cut CROSS JOIN home_keys h
@@ -350,14 +361,14 @@ binding AS MATERIALIZED (
         WHERE b.physical_target !~ 'discovery-g[1-9][0-9]*$'
       ) base
     ), home_control AS MATERIALIZED (
-      SELECT h.source_home,
+      SELECT h.source_home,n.position,
         CASE WHEN h.unchanged THEN base.source_epoch ELSE n.owner_epoch END AS owner_epoch,
         CASE WHEN h.unchanged THEN false ELSE n.population_fenced END AS population_fenced,
         base.source_epoch,base.native_revision,base.native_claim_revision,base.source_position,h.unchanged
       FROM home_keys_with_proof h CROSS JOIN budgeted b
       LEFT JOIN baselines base ON base.source_home=h.source_home
       LEFT JOIN LATERAL (
-        SELECT owner_epoch,population_fenced FROM semantic.public_filter_privacy_head n
+        SELECT owner_epoch,position,population_fenced FROM semantic.public_filter_privacy_head n
         WHERE NOT h.unchanged AND n.partition_no=h.source_home OFFSET 0
       ) n ON true
     ), subject_control AS MATERIALIZED (
@@ -369,7 +380,52 @@ binding AS MATERIALIZED (
         WHERE (v.partition_no,v.subject_id)=(k.source_home,k.id::uuid) OFFSET 0
       ) v ON true
       WHERE NOT k.account
-    ), admitted AS MATERIALIZED (
+    )
+    /* semantic.fresh-original */
+    , newer AS MATERIALIZED (
+      SELECT s.*,s.subject_epoch AS owner_epoch FROM subject_control s WHERE s.position>s.source_position
+    ), copy_budget AS MATERIALIZED (
+      -- A missing input, damaged receipt or unsuccessful lookup still consumes its
+      -- full reservation. No partial roster can authorize a page over budget.
+      SELECT b.*,n.total FROM budgeted b CROSS JOIN (SELECT count(*)::integer AS total FROM newer) n
+      WHERE n.total>0 AND b.keys_used+5+14*n.total<=1000
+        AND b.snapshot_kind='pit' AND b.coverage_bootstrap<>b.bootstrap AND b.book_withdrawals IS NULL
+        AND b.book_request_capture IS NULL AND b.bootstrap=$8::uuid
+        AND b.page_state='sealed' AND b.boundary IS NULL AND b.boundary_window IS NULL AND b.boundary_consumed=0
+    ), opening AS MATERIALIZED (
+      -- Reopen the exact snapshot recorded before physical PIT dispatch, never
+      -- the later START transaction. Verify the exact bounded opening bytes and store.
+      SELECT b.physical_target AS target,b.incarnation,b.release_digest AS digest,cut.native_snapshot AS opened
+      FROM copy_budget b CROSS JOIN LATERAL (
+        SELECT native_snapshot FROM semantic.public_filter_bootstrap
+        WHERE (partition_no,bootstrap)=(b.partition_no,b.bootstrap) AND coverage_publication IS NOT NULL
+          AND (/* semantic.store-lineage */ SELECT NULL::text)=$7::text
+          AND (SELECT digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1)=b.release_digest
+        LIMIT 1
+      ) cut
+    ), raw_subjects AS MATERIALIZED (
+      SELECT hit.value AS hit,own.value->>'original' AS id
+      FROM decoded d CROSS JOIN LATERAL jsonb_array_elements(d.window_value->'raw') WITH ORDINALITY hit(value,ordinality)
+      CROSS JOIN LATERAL (SELECT d.execution_value->'ownRows'->(hit.ordinality::integer-1)) own(value)
+      WHERE own.value->>'original'=own.value->>'terminal' AND EXISTS(SELECT FROM opening)
+    ), copies AS MATERIALIZED (
+      SELECT s.id FROM opening i CROSS JOIN newer s JOIN home_control h ON h.source_home=s.source_home
+      CROSS JOIN LATERAL (SELECT s.source_home AS home,s.id::uuid AS id) k
+      WHERE EXISTS (
+        /* semantic.positioned-original */ SELECT FROM semantic.subject t WHERE false
+        AND EXISTS (
+          SELECT FROM raw_subjects r WHERE r.id=s.id AND r.hit->>'index'=i.target
+            AND CASE WHEN i.target ~ 'discovery-g[1-9][0-9]*$'
+              THEN r.hit->'key' @> jsonb_build_object('owner','semantic','id',k.id,'kind',t.type,'route',t.route)
+                AND r.hit->>'revision'=t.security_revision::text
+              ELSE r.hit->>'id'=s.id AND r.hit->>'partition'=k.home::text
+                AND r.hit->>'securityRevision'=t.security_revision::text END
+        )
+        OFFSET 0
+      )
+    )
+    /* semantic.end-fresh-original */
+    , admitted AS MATERIALIZED (
       SELECT b.* FROM member b WHERE NOT EXISTS(SELECT 1 FROM pending) AND NOT EXISTS(SELECT 1 FROM fenced)
         AND NOT EXISTS(SELECT 1 FROM heads) AND ((SELECT execution_id FROM member) IS NULL
           OR EXISTS(SELECT 1 FROM budgeted))
@@ -386,7 +442,11 @@ binding AS MATERIALIZED (
             JOIN editorial.write_basis birth ON (birth.partition_no,birth.transaction_id)=(w.home,s.recorded_transaction_id)
             WHERE (w.home,w.epoch,w.position)=(subject_control.source_home,subject_epoch,subject_control.position)
               AND birth.epoch=w.epoch AND birth.position>w.command
-          )))
+          )
+          /* semantic.fresh-original */
+          AND NOT EXISTS (SELECT FROM copies WHERE copies.id=subject_control.id)
+          /* semantic.end-fresh-original */
+          ))
     )
     SELECT EXISTS(SELECT 1 FROM admitted) AS admitted,
       coalesce((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.page_ordinal) FROM children c),'[]'::jsonb) AS page_children,
@@ -396,6 +456,9 @@ binding AS MATERIALIZED (
       EXISTS (SELECT 1 FROM book_head_lookup) AS own_book_head_lookup,
       (SELECT count(*)::integer FROM home_control WHERE unchanged) AS own_book_heads_reused,
       (SELECT count(*)::integer FROM subject_control) AS own_subjects,
+      /* semantic.fresh-original */
+      coalesce((SELECT total FROM copy_budget),0) AS own_copies,
+      /* semantic.end-fresh-original */
       (SELECT count(*)::integer FROM subject_control WHERE b.book_withdrawals IS NOT NULL AND position>source_position) AS own_births
   ) checks WHERE EXISTS (SELECT 1 FROM population)
 )

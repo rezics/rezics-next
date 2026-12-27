@@ -6,6 +6,7 @@ import * as start from '../.storybook/react-start';
 import { PlatformClosedError, withPlatformClosedRecognition } from '../src/kernel/platform-closed';
 import { parseSearch, stringifySearch } from '../src/router-search';
 import { diaryRouteSearch, diarySearch, diaryReturnContext, historyReturn } from '../src/library/private-diary/address';
+import { recordedDayLabel } from '../src/library/private-diary/timeline';
 import {
   readDiaryPage,
   readReportedYearSummary,
@@ -698,7 +699,7 @@ test('bucket return restores exact frontier/focus and rejects old bucket or chan
     versionSubject: null,
   };
   for (const cursor of [undefined, 'middle/+==']) {
-    const address = { year: 2020, month: 2, ...(cursor ? { cursor } : {}), focus: id };
+    const address = { year: 2020, month: 2, ...(cursor ? { cursor, focus: id } : { startAt: id }) };
     const value: PrivateDiaryLoad = {
       ...loaded,
       address,
@@ -719,9 +720,18 @@ test('bucket return restores exact frontier/focus and rejects old bucket or chan
       await h.show(value);
       const open = h.host.querySelector<HTMLAnchorElement>('[id="diary-occurrence-' + id + '"]')!;
       expect(document.activeElement).toBe(open);
+      const timeline = open.closest('[aria-labelledby="library-diary-occurrences"]')!;
+      expect(timeline.textContent).toContain(m.library_diary_period_order());
+      expect(timeline.textContent?.includes(m.library_diary_anchored())).toBe(!cursor);
+      const day = timeline.querySelector('time[datetime="2021-01-01"]')!;
+      expect(day.textContent).toContain(m.library_diary_recorded_start());
+      expect(day.textContent).toContain('UTC');
+      const finish = open.closest('li')!.querySelector('dl')!;
+      expect(finish.textContent).toContain(m.library_diary_reported_finish_month());
+      expect(finish.textContent).toContain('2020-02');
       expect(new URL(open.href).pathname).toBe('/library/progress/' + id);
       const returned = historyReturn(new URL(open.href).searchParams.get('history'))!;
-      expect(returned).toMatchObject({ ...address, snapshot: summary.currentness.revision });
+      expect(returned).toMatchObject({ ...address, focus: id, snapshot: summary.currentness.revision });
       await h.navigate(returned);
       await h.show({ ...value, address: returned });
       expect(h.host.querySelector('ol')).not.toBeNull();
@@ -1100,7 +1110,9 @@ test('history groups supplied occurrences by recorded day and distinguishes spar
     const review = await body.findByRole('dialog', { name: m.library_diary_review_details() });
     expect(chooser.open).toBe(false);
     expect(review.textContent).toContain('00000000-0000-4000-8000-000000000012');
-    const back = within(review).getByRole('button', { name: m.rwdiaryspot_back({ date: chooser.closest('section')!.getAttribute('aria-label')! }) });
+    const back = within(review).getByRole('button', {
+      name: m.rwdiaryspot_back({ date: recordedDayLabel('2026-11-13', 'en') }),
+    });
     await act(async () => back.click());
     expect(chooser.open).toBe(true);
     expect(document.activeElement).toBe(choices[1]!);

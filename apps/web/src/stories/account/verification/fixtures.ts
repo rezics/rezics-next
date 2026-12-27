@@ -208,21 +208,22 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/subjects/${subjectId}`,
-    story: () =>
-      scenario
-        ? {
-            status: 200,
-            subject: {
-              id: subjectId,
-              type: 'schema:Person',
-              labels: { en: 'Mira Okabe' },
-              statements: {},
-              descriptions: {},
-              aliases: {},
-            },
-            related: {},
-          }
-        : undefined,
+    story: () => {
+      if (!scenario) return;
+      if (scenario === 'rejected') return { status: 404, code: 'not_found' };
+      return {
+        status: 200,
+        subject: {
+          id: subjectId,
+          type: 'schema:Person',
+          labels: { en: 'Mira Okabe' },
+          statements: {},
+          descriptions: {},
+          aliases: {},
+        },
+        related: {},
+      };
+    },
   },
   {
     method: 'POST',

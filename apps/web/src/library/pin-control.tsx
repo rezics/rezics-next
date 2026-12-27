@@ -8,6 +8,7 @@ import { m } from '../paraglide/messages.js';
 import * as exposure from '../kernel/exposure';
 import * as sessionCache from '../session';
 import { useLibraryWorkspaceAdmission } from './library-workspace-admission';
+import type { PinLabel } from './collection-browser';
 import type { AcceptedPinsOrigin } from './pins-current';
 import { csrfHeaders } from '../threads/composer';
 import { pinCollection, unpinCollection } from './pins-actions';
@@ -468,7 +469,7 @@ export function PinControl({
   mode,
   origin,
   target,
-}: PinControlInput & { target?: string | undefined }) {
+}: PinControlInput & { target?: PinLabel | undefined }) {
   const control = usePinControlActions({ collectionId, pins, mode, ...(origin ? { origin } : {}) });
   return <PinControlView control={control} target={target} />;
 }
@@ -479,18 +480,26 @@ export function PinControlView({
   target,
 }: {
   control: ReturnType<typeof usePinControlActions>;
-  target?: string | undefined;
+  target?: PinLabel | undefined;
 }) {
   if (!control.canUpdate && !control.notice) return null;
   return (
     <span className="inline-flex flex-col items-end gap-1">
       {control.canUpdate ? (
         <Menu
-          title={target ?? m.library_pin_actions()}
+          title={m.library_pin_actions()}
+          sheetDescription={
+            target ? (
+              <>
+                <bdi className="line-clamp-3 font-medium text-foreground">{target.title}</bdi>
+                {target.detail ? <bdi className="block">{target.detail}</bdi> : null}
+              </>
+            ) : undefined
+          }
           trigger={
             <Button
               className="ui-touch-target"
-              aria-label={target ? m.library_pin_actions() + ' · ' + target : m.library_pin_actions()}
+              aria-label={[m.library_pin_actions(), target?.title, target?.detail].filter(Boolean).join(' · ')}
               disabled={control.pending}
               size="icon-sm"
               variant="ghost"

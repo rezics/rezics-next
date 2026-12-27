@@ -3,6 +3,8 @@ import pg from 'pg';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { nativeSourceQuery } from '../../src/database/native-source-query.ts';
+import mixedBookRenewal from '../../src/semantic/public-filter-mixed-book-renewal.sql';
 import { newId } from '../../src/route/route.ts';
 import { decode, encode, encodeRetainedWindow, tree } from '../../src/search/public-filter-codec.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
@@ -806,6 +808,35 @@ async function exerciseMixedCoverage(
       await q('SAVEPOINT shelf_evidence');
       await selection('schema:illustrator');
       assert.equal(await alreadyEnrolled(), true);
+      // An unrelated selection leaves the published population current, but
+      // its retained projection can no longer attest the original home head.
+      const renewal = (execution: string, position = BigInt(head.position) - 1n) =>
+        nativeSourceQuery(client, mixedBookRenewal, {
+          physical_target: physicalTarget,
+          incarnation: target.uuid,
+          read_definition: namedId,
+          bootstrap: parent,
+          consumer: clauses(namedId),
+          registration,
+          observation,
+          execution,
+          source_home: changed,
+          source_epoch: head.owner_epoch,
+          source_position: position.toString(),
+        });
+      assert.equal((await renewal('execution'))?.renew, false);
+      await q(
+        `UPDATE search.public_filter_coverage_home SET behind=false,relevant_position=acknowledged_position
+         WHERE (partition_no,registration,source_home)=(0,$1,$2)`,
+        registration,
+        changed,
+      );
+      assert.equal(await alreadyEnrolled(), true);
+      assert.deepEqual(await renewal('execution'), { renew: true, superseded: false });
+      assert.equal((await renewal('other'))?.renew, false);
+      assert.equal((await renewal('execution', BigInt(head.position)))?.renew, false);
+      await q('UPDATE search.discovery_book_view SET bootstrap=$2 WHERE prefix=$1', target.prefix, uid());
+      assert.deepEqual(await renewal('execution'), { renew: false, superseded: true });
       await q('ROLLBACK TO shelf_evidence');
       await selection('schema:keywords');
       assert.equal(await alreadyEnrolled(), false);

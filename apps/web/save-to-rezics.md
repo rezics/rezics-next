@@ -32,10 +32,11 @@ It uses only the ID from that URL. Look up ISBNs and external catalogue records 
 ## Reader experience
 
 The short link resolves the current public Subject, including merged records. Once the review names
-a Subject, sign-in returns to that same ID. A later merge or withdrawal stops that review. The reader
-can search for another edition and make a new choice. Opening the
-link or signing in makes no Library change. Readers need JavaScript to review their current state and confirm
-a new one. They can discard the choice or keep their current state. Some Subjects have no available states.
+a Subject, sign-in returns to that same ID. A later merge or withdrawal stops that review. After a merge, the
+reader can open the current public page without the save request and make a fresh choice there. If the item
+was withdrawn, they can search for another edition. Opening the link or signing in makes no Library change.
+Readers need JavaScript to review their current state and confirm a new one. They can discard the choice
+or keep their current state. Some Subjects have no available states.
 
 The reader sees the result on REZICS. There is no callback, redirect to your site, or message to the opening
 window. A click tells your site only that the reader followed a link. Never mark an item as saved on that basis.

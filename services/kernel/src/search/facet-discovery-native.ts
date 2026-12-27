@@ -91,6 +91,16 @@ export type FacetNativePlan = Readonly<{
   scope?: ScopedFacetAdmission;
 }>;
 
+/** Only an admitted unscoped facet can bind a purpose to its prepared capture. */
+export function facetCapturePurpose(
+  plan: FacetNativePlan,
+  snapshot: 'prepared' | 'pit',
+): { typeFacet?: true; facetPopulation?: string } {
+  if ((plan.property === 'type') !== (plan.valueKind === 'type')) throw new TypeError('Facet kind mismatch');
+  if (snapshot !== 'prepared' || plan.scope !== undefined) return {};
+  return plan.valueKind === 'type' ? { typeFacet: true } : { facetPopulation: plan.property };
+}
+
 export type FacetNativeRead = Readonly<{
   plan: FacetNativePlan;
   queried: PublicFilterQueriedObservation;

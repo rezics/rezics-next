@@ -13,7 +13,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import type { DiaryOccurrence, DiaryPage } from '@rezics/client';
 import { displayLibraryTitle } from '../title';
 import { diaryReturnContext, type DiaryAddress } from './address';
-import { recordedDay, recordedDayLabel } from './timeline';
+import { recordedDayLabel } from './timeline';
 
 type ReportedDate = Extract<DiaryOccurrence['reportedDates'], { availability: 'available' }>['startDate'];
 
@@ -105,7 +105,8 @@ export function ReadingDay({
   const date = recordedDayLabel(group.date, locale);
   const clock =
     group.rows.length > 1 ? new Intl.DateTimeFormat(locale, { timeZone: 'UTC', timeStyle: 'medium' }) : null;
-  const day = <time dateTime={group.date}>{date} · UTC</time>;
+  const dayLabel = `${m.library_diary_recorded_start()} · ${date} (UTC)`;
+  const day = <time dateTime={group.date}>{dayLabel}</time>;
   useLayoutEffect(() => {
     const node = chooser.current;
     return () => {
@@ -113,7 +114,7 @@ export function ReadingDay({
     };
   }, [reading.page]);
   return (
-    <section aria-label={date} className="min-w-0 space-y-3">
+    <section aria-label={dayLabel} className="min-w-0 space-y-3">
       {clock ? (
         <details ref={chooser} className="min-w-0 border-b text-sm">
           <LibraryDisclosureSummary className="font-medium">
@@ -172,6 +173,7 @@ export function ReadingDay({
             key={`${index}:${occurrence.id}`}
             occurrence={occurrence}
             position={group.offset + index + 1}
+            dayLabel={dayLabel}
             open={review?.page === reading.page && review?.index === index}
             onOpenChange={(open) => setReview(open ? { page: reading.page, index } : undefined)}
             day={clock ? { date, prefix, index } : undefined}
@@ -193,12 +195,14 @@ function ReadingOccurrence({
   onOpenChange,
   canOpenSession,
   onOpen,
+  dayLabel,
   day,
 }: ReadingWindow & {
   occurrence: DiaryOccurrence;
   position: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  dayLabel: string;
   day: { date: string; prefix: string; index: number } | undefined;
 }) {
   const choiceId = day ? `${day.prefix}-choice-${day.index}` : undefined;
@@ -216,13 +220,21 @@ function ReadingOccurrence({
     ? m.library_diary_version_not_attached()
     : (occurrence.versionSubject?.label ?? m.library_diary_version_unavailable());
   const dates = occurrence.reportedDates;
+  const started = new Intl.DateTimeFormat(getLocale(), { timeZone: 'UTC', timeStyle: 'medium' }).format(
+    new Date(occurrence.recordedStartedAt),
+  );
   const startDate = dateReading(occurrence, dates.availability === 'available' ? dates.startDate : null);
-  const finishDate = dateReading(occurrence, dates.availability === 'available' ? dates.finishDate : null);
+  const finish = dates.availability === 'available' ? dates.finishDate : null;
+  const finishDate = dateReading(occurrence, finish);
+  const finishLabel =
+    finish?.month !== undefined && finish.day === undefined
+      ? m.library_diary_reported_finish_month()
+      : m.library_diary_reported_finish();
   const facts = [
     [m.library_diary_recorded_start(), nativeTime(occurrence.recordedStartedAt)],
     [m.library_diary_recorded_completion(), nativeTime(occurrence.recordedCompletedAt)],
     [m.library_diary_reported_start(), startDate],
-    [m.library_diary_reported_finish(), finishDate],
+    [finishLabel, finishDate],
   ] as const;
   const technical = [
     [m.library_diary_subject_language(), subjectLanguage],
@@ -283,10 +295,8 @@ function ReadingOccurrence({
                 aria-label={[
                   title.text,
                   stateLabel(occurrence.state),
-                  recordedDayLabel(recordedDay(occurrence.recordedStartedAt), getLocale()),
-                  new Intl.DateTimeFormat(getLocale(), { timeZone: 'UTC', timeStyle: 'medium' }).format(
-                    new Date(occurrence.recordedStartedAt),
-                  ) + ' UTC',
+                  dayLabel,
+                  started,
                   m.library_diary_open_occurrence(),
                 ].join(' · ')}
                 id={occurrenceId}
@@ -312,26 +322,19 @@ function ReadingOccurrence({
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
             <span className="font-medium text-foreground">{stateLabel(occurrence.state)}</span>
             <time dateTime={occurrence.recordedStartedAt} className="tabular-nums">
-              {new Intl.DateTimeFormat(getLocale(), { timeZone: 'UTC', timeStyle: 'medium' }).format(
-                new Date(occurrence.recordedStartedAt),
-              )}{' '}
-              UTC
+              {m.library_diary_start_time({ time: started })}
             </time>
           </div>
         </div>
       </div>
-      <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-2 text-sm">
-        <div className="min-w-0">
-          <dt className="h-auto min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
-            {m.library_diary_reported_start()}
-          </dt>
-          <dd className="h-auto mt-0.5 min-w-0 [overflow-wrap:anywhere]">{startDate}</dd>
+      <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-0.5 text-sm [overflow-wrap:anywhere]">
+        <div className="row-span-2 grid min-w-0 grid-rows-subgrid">
+          <dt className="self-end text-muted-foreground">{m.library_diary_reported_start()}</dt>
+          <dd>{startDate}</dd>
         </div>
-        <div className="min-w-0">
-          <dt className="h-auto min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
-            {m.library_diary_reported_finish()}
-          </dt>
-          <dd className="h-auto mt-0.5 min-w-0 [overflow-wrap:anywhere]">{finishDate}</dd>
+        <div className="row-span-2 grid min-w-0 grid-rows-subgrid">
+          <dt className="self-end text-muted-foreground">{finishLabel}</dt>
+          <dd>{finishDate}</dd>
         </div>
       </dl>
       <div className="flex flex-wrap items-center gap-x-5">

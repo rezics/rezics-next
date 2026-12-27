@@ -424,22 +424,27 @@ export function PrivateDiaryPage({
           timeline={
             visiblePage ? (
               <section aria-labelledby="library-diary-occurrences" className="min-w-0 space-y-4">
-                <h2
-                  id="library-diary-occurrences"
-                  ref={occurrencesHeading}
-                  tabIndex={-1}
-                  className="h-auto min-w-0 text-xl font-semibold [overflow-wrap:anywhere]"
-                >
-                  {m.library_diary_occurrences()}
-                </h2>
-                {address.startAt && visiblePage.occurrences.length ? (
-                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
-                    <p className="min-w-0 font-medium">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <h2
+                      id="library-diary-occurrences"
+                      ref={occurrencesHeading}
+                      tabIndex={-1}
+                      className="h-auto min-w-0 text-xl font-semibold [overflow-wrap:anywhere]"
+                    >
+                      {m.library_diary_occurrences()}
+                    </h2>
+                    {address.startAt && visiblePage.occurrences.length ? firstPage : null}
+                  </div>
+                  {address.startAt && visiblePage.occurrences.length ? (
+                    <p className="text-sm font-medium">
                       {diaryPeriodTitle(address)} · {m.library_diary_anchored()}
                     </p>
-                    {firstPage}
-                  </div>
-                ) : null}
+                  ) : null}
+                  {visiblePage.occurrences.length ? (
+                    <p className="text-sm text-muted-foreground">{m.library_diary_period_order()}</p>
+                  ) : null}
+                </div>
                 {visiblePage.occurrences.length === 0 ? (
                   <EmptyState
                     title={address.startAt ? m.library_diary_anchor_missing() : m.library_diary_page_empty()}
@@ -477,9 +482,6 @@ export function PrivateDiaryPage({
                   />
                 ) : (
                   <div className="min-w-0 space-y-7">
-                    {!address.startAt ? (
-                      <p className="text-sm text-muted-foreground">{m.library_diary_period_order()}</p>
-                    ) : null}
                     {chronologicalGroups(visiblePage.occurrences, (row) => row.recordedStartedAt).map((group) => (
                       <ReadingDay
                         key={`${group.date}:${group.offset}`}
