@@ -387,9 +387,12 @@ export const RemovedDefinitionRetainsCitation: Story = {
     const root = first(canvasElement);
     await submitUrl(root);
     const group = within(fact(root, 'schema:url'));
-    await expect(group.findByText(m.correction_stale())).resolves.toBeVisible();
-    await expect(group.getByRole('heading', { level: 3 })).toHaveTextContent(m.candidate_value_unavailable());
+    await expect(group.findByText(m.initial_field_unavailable())).resolves.toBeVisible();
+    await expect(group.getByRole('heading', { level: 3 })).toHaveTextContent(m.correction_url());
+    await expect(group.getByText(longUrl)).toBeVisible();
     await expect(group.getByText(longCitation, { exact: false })).toBeVisible();
+    await userEvent.click(group.getByRole('button', { name: m.people_profile_remove_fact() }));
+    await expect(group.getByRole('button', { name: m.candidate_cancel() })).toHaveFocus();
     await userEvent.click(group.getByRole('button', { name: m.people_profile_remove_fact() }));
     await expect(fact(root, 'schema:url')).toBeNull();
   },

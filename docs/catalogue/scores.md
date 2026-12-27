@@ -44,8 +44,11 @@ review total independently. The initial Overview and Reviews reads request the b
 Keep the published average and distribution together. On phones use one row of ten bars beside the
 standard score when they fit. The ticks mark upper bounds. The first covers 0–1 and the ninth covers
 8.5–9. Keep the exact range and vote count in the accessible label and show the selected range in Reviews.
-A bar finds reviews that cite a score in that range. Its height counts votes, including votes without
-a review. At wider sizes print the intervals, counts and shares. Custom questions keep their original scale.
+A bar finds reviews that cite a score in that range. Selecting the active bar clears the range.
+Its height counts votes, including votes without a review. At wider sizes print the intervals,
+counts and shares. Let readers expand the ranges to inspect the count at each half point and see
+that each eligible vote has equal weight in the average. On Reviews offer a jump from the score
+to the first matching review. Custom questions keep their original scale.
 
 Compare Global with named Realm members side by side for the standard Work question. Show each score,
 scale and vote count together. Keep other questions separate with their own wording and native scale.

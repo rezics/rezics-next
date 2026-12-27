@@ -30,6 +30,7 @@ type BookEntry = {
   initial?: 'drafts' | 'new' | undefined;
   bookHref?: string | undefined;
   observation?: OpeningObservation | undefined;
+  onPlaced?: (owner: HostedOwnedBook) => void;
   onOpening?: (observation: OpeningObservation) => void;
 };
 
@@ -205,7 +206,16 @@ function ManuscriptWorkspace(props: WorkspaceProps) {
 }
 
 /** Only open a private chapter list or a document when the author chooses that task. */
-function ManuscriptTools({ owner, point, initial, bookHref, observation, onOpening, ...props }: WorkspaceProps) {
+function ManuscriptTools({
+  owner,
+  point,
+  initial,
+  bookHref,
+  observation,
+  onOpening,
+  onPlaced,
+  ...props
+}: WorkspaceProps) {
   const [binding] = useState<ManuscriptBinding>(props);
   const { locale, source } = binding;
   const copy = manuscriptCopy[locale];
@@ -251,6 +261,13 @@ function ManuscriptTools({ owner, point, initial, bookHref, observation, onOpeni
           bookHref={bookHref}
           current={point?.current ?? current}
           onOpening={onOpening}
+          onPlaced={onPlaced}
+          offerChapterReview={
+            owner?.item.threadId === null &&
+            owner.item.publicationId !== null &&
+            summary?.visibility === 'published' &&
+            summary.publishedRevisionId === owner.item.publishedRevisionId
+          }
           onBack={
             point?.back ??
             ((refresh: boolean, revisionId?: string, documentId?: string) => {

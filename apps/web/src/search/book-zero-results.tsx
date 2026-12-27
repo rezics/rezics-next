@@ -23,6 +23,17 @@ function simpleFirstQuery(state: SearchLoaderDeps) {
   );
 }
 
+/** Offer a separate exact lookup beside a plain Book or unscoped title, including successful searches. */
+export function originalOpeningTitle(state: SearchLoaderDeps) {
+  const title = state.query.trim();
+  if (!simpleFirstQuery(state) || !title || [...title].length > 256 || catalogueIsbn(title)) return;
+  if (
+    bookCatalogueSelection(state)?.includes('schema:Book') ||
+    !hasResultSearchIntent({ ...state, query: '', languages: undefined })
+  )
+    return title;
+}
+
 // A separate public Edition lookup can take a whole ISBN, never a scoped query or a refinement.
 export function bookIsbnLookupHref(state: SearchLoaderDeps, locale: string) {
   if (!simpleFirstQuery(state)) return;

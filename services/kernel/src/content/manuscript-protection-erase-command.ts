@@ -1,3 +1,4 @@
+import { retireDiscovery } from './manuscript-discovery-events.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import { principalCommandIdentity, runCommand, type CommandAuthorization } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
@@ -109,6 +110,7 @@ export async function eraseManuscript(
       return {
         value: { securityRevision: changed.rows[0].security_revision },
         events: [
+          ...(catalogueId === documentId ? await retireDiscovery(tx, catalogueId) : []),
           {
             type: 'com.rezics.content.manuscript.erasure-requested.v1',
             subject: documentId,

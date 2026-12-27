@@ -21,6 +21,7 @@ import { publicFilterCoverageKeys } from '../../src/semantic/public-filter-cover
 import {
   readPublicFilterPagePopulations,
   readPublicFilterPopulation,
+  readStatementSupportFinal,
 } from '../../src/semantic/public-filter-coverage-population.ts';
 import type {
   PrivacyReductionObservation,
@@ -211,6 +212,74 @@ function populationFixture(
   };
   return { routeKey, startId, executionId, start, queried, request, startRequest, row };
 }
+
+test('independent statement support checks both item pairs against their exact original execution', async () => {
+  const property = 'schema:keywords';
+  const fixture = populationFixture({ facetPopulation: property, sort: 'name' }, [{ kind: 'property', property }]);
+  const queried = {
+    ...fixture.queried,
+    snapshot: { kind: 'prepared' as const, observation: fixture.row.observation, build: 'build', generation: 1n },
+  };
+  const serialize = (value: unknown) =>
+    JSON.stringify(value, (_key, item) => (typeof item === 'bigint' ? String(item) : item));
+  const adapter = {
+    ...search,
+    encodeState: serialize,
+    encodedStateByteLength: (value: unknown) => Buffer.byteLength(serialize(value)),
+  };
+  const original = { ...fixture.request(Date.now() + 2000), queried };
+  const support = { ...original, start: fixture.start, execution: randomUUID() };
+  const rows = [1, 2, 3, 4].map((home) => {
+    const id = newId(home * 16);
+    return { original: id, terminal: id };
+  });
+  const { own_book_heads_reused: _book, ...fixed } = fixture.row;
+  const row = {
+    ...fixed,
+    queried: serialize(queried),
+    page_id: null,
+    coverage_bootstrap: fixed.bootstrap,
+    snapshot_kind: 'prepared',
+  };
+  let calls = 0;
+  const db = pool(async () =>
+    client(
+      async ({ text }) => {
+        const initial = ++calls === 1;
+        if (!initial) {
+          assert.match(text, /^\/\* semantic\.privacy-final \*\//);
+          assert.match(text, /c\.ack_protocol=0/);
+          assert.match(text, /NOT EXISTS\(SELECT FROM core\.subject_subscription_v1/);
+        }
+        const execution = encode({
+          id: initial ? fixture.executionId : support.execution,
+          start: fixture.start,
+          facetPopulation: property,
+          ownRows: initial ? [] : rows,
+        });
+        return {
+          rows: [
+            initial
+              ? { ...row, execution, own_book_heads_reused: 0 }
+              : { ...row, execution, own_homes: 4, own_subjects: 4 },
+          ],
+        };
+      },
+      () => {},
+    ),
+  );
+  assert.equal((await readPublicFilterPopulation(db, fixture.routeKey, original, adapter, access)).status, 'observed');
+  assert.equal(
+    await readStatementSupportFinal(db, fixture.routeKey, { ...support, context: { ...support.context } }),
+    undefined,
+  );
+  const final = await readStatementSupportFinal(db, fixture.routeKey, support);
+  assert.equal(final?.observed.status, 'observed');
+  assert.equal(final?.observed.cost.dependencyPoints, 19 + 4 * 3);
+  assert.equal(Object.values(final!.observed.cost).every(Number.isSafeInteger), true);
+  assert.equal(await readStatementSupportFinal(db, fixture.routeKey, support), undefined);
+  assert.equal(calls, 2);
+});
 
 test('each physical target keeps its native family predicate in the prepared population statement', async () => {
   const { routeKey, startRequest } = populationFixture();

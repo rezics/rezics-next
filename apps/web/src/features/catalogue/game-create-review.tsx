@@ -50,6 +50,7 @@ export function GameCreateReview({
   const grain = gameCreateGrain(read.release, item.type);
   const bases = type?.bases ?? [];
   const unsupported = gameCreateUnsupported(item, read.release);
+  if (unsupported.length) return <p role="status">{m.game_profile_review_unsupported({}, o)}</p>;
   const context: StatementFieldsRead = {
     release: read.release,
     source: null,
@@ -101,13 +102,11 @@ export function GameCreateReview({
         <h3 className="text-sm font-semibold">{m.game_profile_review_facts({}, o)}</h3>
         {Object.entries(item.statements).map(([property, statements]) => {
           const name = pickText(read.release.properties[property]?.labels ?? {}, locale);
-          const retired = unsupported.includes(property);
           return (
             <ContentItemFrame key={property} as="div" className="min-w-0 space-y-3 rounded-xl bg-muted/30 p-4">
               <ContentItemHeading level={3} className="text-base font-semibold" lang={name.lang ?? undefined}>
                 {name.text || property}
               </ContentItemHeading>
-              {retired && <p className="text-sm">{m.game_profile_review_unsupported({}, o)}</p>}
               {statements.map((statement, index) => {
                 const row = holders.get(property)?.[index];
                 return (
@@ -146,7 +145,9 @@ export function GameCreateReview({
               release={read.release}
               locale={locale}
               detail={(part) => {
-                const datatype = read.release.properties[part.property.id]?.datatype;
+                const field = read.release.properties[part.property.id];
+                if (!field || field.disclosure) return null;
+                const datatype = field.datatype;
                 const native = gameCreateNativeContent(part, datatype);
                 return (
                   <>
