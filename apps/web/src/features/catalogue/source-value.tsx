@@ -92,6 +92,7 @@ export function FactCitations({
   locale,
   link,
   numbers,
+  selected,
   openInNewTab = false,
 }: {
   fact: SourceFact;
@@ -99,6 +100,7 @@ export function FactCitations({
   locale: string;
   link: PageLink;
   openInNewTab?: boolean;
+  selected?: number | undefined;
   numbers?: Pick<Map<SourcePart[], number>, 'get'>;
 }) {
   const o = { locale: isLocale(locale) ? locale : getLocale() };
@@ -108,7 +110,15 @@ export function FactCitations({
       className="min-w-0 list-decimal space-y-2 ps-5 marker:text-muted-foreground"
     >
       {fact.citations.map((citation, i) => (
-        <li key={i} value={numbers?.get(citation)} className="min-w-0">
+        <li
+          key={i}
+          value={numbers?.get(citation)}
+          aria-current={i === selected && fact.citations.length > 1 ? 'true' : undefined}
+          className="min-w-0 aria-[current=true]:border-s-2 aria-[current=true]:border-primary aria-[current=true]:ps-3"
+        >
+          {i === selected && fact.citations.length > 1 && (
+            <p className="font-medium">{m.sources_selected_citation({}, o)}</p>
+          )}
           {citation.map((part, j) => (
             <CitationPart
               key={j}

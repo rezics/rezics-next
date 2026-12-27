@@ -7,7 +7,12 @@ import { ownVoteScale, ownVoteSubjectLabel } from './presentation';
 import type { OwnVoteEntry } from './types';
 
 export type OwnVoteReferences = VoteReferences & { realms?: readonly string[] };
-type Identity = { entry: OwnVoteEntry; references: OwnVoteReferences; locale: string };
+type Identity = { entry: OwnVoteEntry; references: OwnVoteReferences; locale: string; expanded: boolean };
+
+// Keep ordinary edition notes and prompts intact. A middle ellipsis can hide their only difference.
+function detail(text: string, expanded: boolean) {
+  return expanded || text.length <= 160 ? text : meaningExcerpt(text);
+}
 
 function merged(entry: OwnVoteEntry) {
   return (
@@ -16,7 +21,7 @@ function merged(entry: OwnVoteEntry) {
   );
 }
 
-export function voteDescription(entry: OwnVoteEntry, locale: string) {
+function voteDescription(entry: OwnVoteEntry, locale: string) {
   if (merged(entry) || entry.question.grain !== 'release') return;
   const description = entry.subject.description;
   const value = description?.value.trim();
@@ -24,7 +29,7 @@ export function voteDescription(entry: OwnVoteEntry, locale: string) {
 }
 
 /** A terminal summary names the destination only. Its details cannot describe the original vote. */
-export function OwnVoteSubject({ entry, references, locale, children }: Identity & { children: ReactNode }) {
+export function OwnVoteSubject({ entry, references, locale, expanded, children }: Identity & { children: ReactNode }) {
   const redirected = merged(entry);
   const description = voteDescription(entry, locale);
   return (
@@ -44,32 +49,28 @@ export function OwnVoteSubject({ entry, references, locale, children }: Identity
       )}
       {description && (
         <bdi className="block text-sm font-normal text-muted-foreground" lang={description.language}>
-          {meaningExcerpt(description.value)}
+          {detail(description.value, expanded)}
         </bdi>
       )}
     </>
   );
 }
 
-export function voteMeaning(entry: OwnVoteEntry, references: OwnVoteReferences) {
-  const { label, meaning, realmId } = entry.question;
-  if ((realmId || references.questions) && meaning && meaning !== label) return meaning;
-}
-
 /** Use the same visible distinctions when inspecting a pair and confirming its removal. */
-export function OwnVoteQuestion({ entry, references, locale }: Identity) {
-  const { label, grain, realmId } = entry.question;
-  const meaning = voteMeaning(entry, references);
+export function OwnVoteQuestion({ entry, references, locale, expanded }: Identity) {
+  const { label, grain, realmId, meaning } = entry.question;
   const title = entry.realmTitle?.trim();
   const excerpt = title && meaningExcerpt(title);
   return (
     <>
       <bdi>{label}</bdi>
-      {meaning && <bdi className="mt-1 block text-sm">{meaningExcerpt(meaning)}</bdi>}
+      {meaning && meaning !== label && (expanded || realmId || references.questions) && (
+        <bdi className="mt-1 block text-sm">{detail(meaning, expanded)}</bdi>
+      )}
       {realmId && (
         <span className="flex flex-wrap items-baseline gap-x-2 text-sm">
           <span className="text-muted-foreground">{m.realm_resource_label()}</span>
-          {excerpt && <bdi className="min-w-0 font-medium">{excerpt}</bdi>}
+          {excerpt && <bdi className="min-w-0 font-medium">{expanded ? title : excerpt}</bdi>}
           {(!title || excerpt !== title || references.realms) && (
             <ResourceIdentifier
               label={m.realm_resource_label()}

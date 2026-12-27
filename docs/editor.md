@@ -177,6 +177,35 @@ Each finding jumps to the current heading by its stable block ID, including insi
 shows up to 256 findings in document order and reports the total when it exceeds that display bound. These
 advisories are available independently of saving and publication review.
 
+### Move a passage within the draft
+
+In a private Knowledge document or a Studio chapter, put the caret in a paragraph or select across
+several paragraphs. Open **More tools → Block actions → Move whole blocks**. The same action appears
+in **Commands** (Ctrl/⌘ Shift K by default) and the selection menu when available. The source numbers
+and excerpt describe the whole top-level range. Selecting a line in a list or table moves its container.
+
+Choose the block that should follow the passage, or **Move to end**. Search by text or block number.
+The original numbers distinguish repeated excerpts. Positions inside the range and its unchanged
+position are omitted. A range covering the entire document cannot move. Escape cancels. One Undo
+restores the prior order. Either way the writer returns to the editor with the selection direction
+intact. The host retains the draft, save decision and return route.
+
+The first move across two siblings otherwise takes two commands and two undo steps. The chooser
+reads the mounted document on demand and filters in document order, rendering up to 20 destinations
+per page. Search work and temporary text are bounded by that draft. No sibling chapter or notebook
+is loaded. A changed document, selection or editing visit invalidates the destination. One transaction
+moves the original nodes and maps the insertion gap across removal. The existing editor selection
+restoration shifts both endpoints by the same distance.
+
+[Craft’s shortcuts](https://support.craft.do/en/introduction/shortcuts) distinguish adjacent moves,
+boundary moves and a destination command. [Notion’s guide](https://www.notion.com/help/keyboard-shortcuts)
+describes one action menu for selected blocks and keyboard movement. [BlockNote’s API](https://www.blocknotejs.org/docs/reference/editor/manipulating-content)
+distinguishes moving a named block from moving a selection. Its [movement implementation](https://github.com/TypeCellOS/BlockNote/blob/3675d75ce0d1de2ad709d58a40746cee26360bae/packages/core/src/api/blockManipulation/commands/moveBlocks/moveBlocks.ts)
+tracks text and cell endpoints separately and handles node selections. REZICS keeps adjacent actions
+and uses a searchable destination for longer moves. A pair of boundary shortcuts would miss a landing
+between passages. Cross-document moves would require two save authorities and recovery across both
+drafts. The chooser stays within one undo history and uses the existing command preferences.
+
 ### Bounded bulk text execution
 
 Bulk replacement retains the maintained native steps, maps and history semantics. It must not retain a complete

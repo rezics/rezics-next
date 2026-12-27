@@ -3,9 +3,9 @@ import type { OwnVoteEntry } from './types';
 import { citationScore } from '../../threads/review-rating-display';
 import { m } from '../../paraglide/messages.js';
 
-export function ownVoteValue(entry: OwnVoteEntry, locale: string): string {
+export function ownVoteValue(entry: OwnVoteEntry, locale: string, units = entry.own.units): string {
   const display = voteDisplayNumber(locale, entry.question);
-  return `${display.value(entry.own.units)} / ${display.max}`;
+  return `${display.value(units)} / ${display.max}`;
 }
 
 export function ownVoteScale(entry: OwnVoteEntry, locale: string): string {

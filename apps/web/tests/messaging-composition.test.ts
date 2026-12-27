@@ -21,6 +21,7 @@ test('returning to one reader keeps its own draft and exact retry identity only 
   const visit = new MessagingCompositions();
   visit.save(thread.id, thread.membershipId, 'First line\nSecond line', [attempt]);
   visit.reconcile({ ...thread, unreadCount: 0 });
+  expect(visit.status(thread)).toEqual({ draft: true, delivery: 'unconfirmed' });
   expect(visit.read(thread.id, thread.membershipId)).toEqual({
     draft: 'First line\nSecond line',
     membershipId: thread.membershipId,
@@ -42,6 +43,8 @@ test('withdrawal, replacement and loss of either grant retire text even if the e
     { canSend: false },
   ]) {
     visit.save(thread.id, thread.membershipId, 'Private', [attempt]);
+    // The directory renders the new grant before the layout effect retires the old composition.
+    expect(visit.status({ ...thread, ...change })).toBeUndefined();
     visit.reconcile({ ...thread, ...change });
     visit.reconcile(thread);
     expect(visit.read(thread.id, thread.membershipId)).toBeUndefined();

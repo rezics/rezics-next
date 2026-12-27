@@ -21,3 +21,14 @@ export function observeCommandActiveDescendants(root: HTMLElement): () => void {
   synchronize();
   return () => observer.disconnect();
 }
+
+/** A keyboard opener should be able to type immediately. Leave touch and later focus choices alone. */
+export function focusCommandSearch(input: HTMLInputElement | null) {
+  const dialog = input?.closest('[role="dialog"]');
+  const active = input?.ownerDocument.activeElement;
+  if (
+    active?.matches('[data-responsive-control-id="responsive-dialog-close"]:focus-visible') &&
+    dialog?.contains(active)
+  )
+    input?.focus({ preventScroll: true });
+}

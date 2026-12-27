@@ -19,12 +19,28 @@ wording and scale, then save your answer. Changing the 6 leaves the 8 beside the
 cover intact. To rate a translation, open the exact edition and choose
 **Rate this edition** if a suitable question is available.
 
-Revisit your answers in **Library** under **My ratings**.
+## Change a saved rating
 
-If two answers have the same title and question, use the short reference beside the
-title or question to tell them apart. Choose **Manage answer** and open the information
-button to copy the original references. Two older answers may now open the same work
-after a merge. The original answers stay separate.
+Open **Library → My ratings**. Suppose you gave a French paperback two scores for
+*Translation quality*. One group asked about the captain’s letters, another about
+the dialogue on the pier. Match the edition, Realm and wording.
+Choose **Manage answer** to read the full question and edition details when available.
+
+Choose **Edit score and visibility**. Your saved score and audience stay above the
+draft. Check both before you save. Public ratings can appear on your profile.
+Changing either setting leaves the scores quoted in published reviews alone.
+
+If you change your mind after a confirmed save, look for **Before this edit** on
+the same row. **Use previous answer** puts the earlier score and visibility back
+in the editor. Check the audience, especially if the old score was public. Save
+again to apply the change or cancel to keep the current answer. This option lasts
+only while you stay on that answer. If a change in visibility moves it out of
+your filter, open **All** to find the current answer.
+
+If titles and questions still look alike, compare their short references.
+The information button under **Manage answer** or **View answer** shows the
+original references for copying. After a merge, two older answers can lead to
+the same work and still belong to different originals.
 
 ## Compare books on your own question
 

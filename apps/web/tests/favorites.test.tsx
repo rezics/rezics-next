@@ -48,6 +48,26 @@ test('a withheld favorite keeps the private note and groups only admitted manage
   expect(editable).not.toContain(m.favorites_remove());
 });
 
+test('an unavailable save is identified by its own minute and a reference only when that minute ties', () => {
+  const html = render(
+    [
+      { ...entry, id: 'save-a', note: null },
+      { ...entry, id: 'save-b', note: null, addedAt: '2026-12-02T00:00:58Z' },
+      { ...entry, id: 'save-c', note: null, addedAt: '2026-12-02T00:01:00Z' },
+    ],
+    { manual: true, remove: true },
+  );
+  const rows = html.match(/<li\b[\s\S]*?<\/li>/g)!;
+  for (const [index, id] of ['save-a', 'save-b'].entries()) {
+    const row = rows[index]!;
+    expect(row.replace(/<[^>]*>/g, '')).toContain(id);
+    expect(row.match(/aria-label="[^"]+"/g)?.some((label) => label.includes('UTC · ' + id))).toBe(true);
+    expect(row).not.toContain('href=');
+  }
+  expect(rows[2]).toContain('UTC');
+  expect(rows[2]).not.toContain('UTC · save-c');
+});
+
 test('date order groups by save day and a same-reader refresh retains the exact post link', () => {
   const entries = [
     {

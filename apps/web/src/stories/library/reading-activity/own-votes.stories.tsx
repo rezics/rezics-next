@@ -27,6 +27,7 @@ type Mode =
   | 'personal-embedded'
   | 'personal-uncertain'
   | 'release'
+  | 'translation'
   | 'separate'
   | 'indistinguishable'
   | 'rich'
@@ -147,6 +148,24 @@ function release(target: string, question: string): OwnVoteEntry {
 }
 
 function fixture(mode: Mode, cursor: string | null = null): OwnVotesPage {
+  if (mode === 'translation') {
+    const serial = release(targetA, questionA);
+    const paperback = release(targetB, questionA);
+    const dialogue = release(targetB, questionB);
+    for (const vote of [paperback, dialogue]) {
+      vote.subject.description = {
+        value: 'The Lantern Ferry in French, translated by Louise Vidal. Revised pocket edition with a new glossary of nautical terms.',
+        language: 'en',
+      };
+    }
+    for (const vote of [serial, paperback, dialogue]) {
+      const passage = vote.questionId === questionA ? 'letters from the captain' : 'conversations on the pier';
+      vote.question.meaning = `How well does the translation preserve the tone of the ${passage} in the closing chapters?`;
+    }
+    serial.own.units = 4;
+    paperback.own.units = 2;
+    return { viewer: { accountId: subjectId }, votes: [serial, paperback, dialogue], next: null };
+  }
   if (mode === 'release')
     return {
       viewer: { accountId: subjectId },
@@ -486,20 +505,28 @@ export const RecoverOriginalAfterMerge: StoryType = {
   },
 };
 export const Ready: StoryType = { render: () => <Story mode="ready" /> };
+export const ReconsiderTranslation: StoryType = { render: () => <Story mode="translation" /> };
 export const EditionsAndRealms: StoryType = { render: () => <Story mode="release" /> };
 export const ChooseExactEditionAndRealm: StoryType = {
   tags: ['!dev', 'interaction'],
-  render: () => <Story mode="release" />,
+  render: () => <Story mode="translation" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const description = /French pocket paperback.*original tone.*Ferry translators/;
+    const description = /Revised pocket edition.*conversations on the pier.*Ferry translators/;
     const manage = await canvas.findByRole('button', { name: m.library_my_ratings_inspect(), description });
     await userEvent.click(manage);
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_edit(), description }));
+    const score = canvas.getByRole('spinbutton', { description });
+    await expect(score).toHaveValue(0);
+    await userEvent.clear(score);
+    await userEvent.type(score, '3');
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_save() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_my_ratings_use_previous(), description }));
     await expect(canvas.getByRole('spinbutton', { description })).toHaveValue(0);
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_cancel() }));
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_clear(), description }));
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog'));
+    await expect(dialog.getByText(/3 \/ 4/)).toBeVisible();
     await expect(dialog.getByText(shortenIdentifier(targetB))).toBeVisible();
     await expect(dialog.getByText(shortenIdentifier(questionB))).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: m.library_my_ratings_confirm_clear(), description }));
@@ -513,7 +540,7 @@ export const ChooseExactEditionAndRealm: StoryType = {
     await expect(
       canvas.getByRole('button', {
         name: m.library_my_ratings_inspect(),
-        description: /French pocket paperback.*Harbour readers/,
+        description: /Revised pocket edition.*letters from the captain.*Harbour readers/,
       }),
     ).toBeVisible();
   },
@@ -864,6 +891,7 @@ export const UncertainMatchingCurrentRead: StoryType = {
     );
     await expect(canvas.getByText(m.subject_rating_control_read_separate())).toBeVisible();
     await expect(canvas.queryByText(m.library_my_ratings_saved())).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_my_ratings_use_previous() })).toBeNull();
     await expect(canvas.getByRole('button', { name: m.subject_rating_control_retry_save() })).toBeEnabled();
   },
 };

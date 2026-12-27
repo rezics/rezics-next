@@ -1,6 +1,6 @@
 import { Link, createLink, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { ArrowLeft, Check, MessageCircle, Plus, Users } from 'lucide-react';
 import { ListRowLink } from '@rezics/ui/list-row';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -60,7 +60,8 @@ export function MessagingWorkspace({
   subscribeDeliveryRetirement?: ((retire: () => void) => () => void) | undefined;
 }) {
   const [scope] = useState(() => ['messaging', crypto.randomUUID()] as const);
-  const [compositions] = useState(() => new MessagingCompositions());
+  const [, refreshDirectory] = useReducer((revision: number) => revision + 1, 0);
+  const [compositions] = useState(() => new MessagingCompositions(refreshDirectory));
   const list = useMessagingWindow([...scope, 'list'], port.list);
   const listed = distinctById(list.data.flatMap((page) => page.items));
   const selected = listed.find((item) => item.id === conversationId);
@@ -428,6 +429,7 @@ export function MessagingWorkspace({
         >
           <MessagingDirectory
             conversations={conversations}
+            replyStatus={(conversation) => compositions.status(conversation)}
             selectedId={conversationId}
             locale={locale}
             link={(conversation, { children, className, 'aria-current': current }) => (

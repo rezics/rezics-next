@@ -27,8 +27,22 @@ new period of membership, with a new starting point for history.
 A group can have up to 32 people, including pending invitations. Its owner can invite people,
 remove members and transfer ownership to an active member.
 
+## Finish a reply
+
+While writing a reply, choose **Messages** to return to the list.
+**Unfinished** appears when a loaded conversation has a draft or a send awaiting confirmation.
+Select it and narrow the list by name, group or handle. The preview still shows the latest
+message. Your unsent text stays inside the conversation.
+
+Open a conversation marked **Draft** to keep writing. Clear the text to discard it.
+If you see **Send unconfirmed**, open the conversation and choose **Retry sending**.
+This retries the original message so you can avoid sending it twice. A newer draft in the
+same conversation stays separate.
+
+Finish before leaving Messages or reloading. Drafts and retries last only for this visit.
+Losing access to the conversation also clears them.
+
 ## Return after a break
 
 Opening the directory leaves your read position alone. It advances when the newest message
-is visible in the active conversation. If a send is still unconfirmed after reconnecting,
-retry that message to avoid posting the text twice.
+is visible in the active conversation.

@@ -88,6 +88,28 @@ export function publicationPointAncestors(state: Active): readonly Ancestor[] | 
   }
   return chain;
 }
+export function matchesPublicChapter(state: Active, item: HostedOutlineWindowPage['items'][number]) {
+  const { chapter } = state;
+  return (
+    currentAnchor(state, chapter) &&
+    chapter?.item.kind === 'chapter' &&
+    item.kind === 'chapter' &&
+    item.availability === 'available' &&
+    item.occurrenceId === chapter.item.occurrenceId &&
+    sameHostedSource(item.target, chapter.item.target)
+  );
+}
+
+export function publicationPointReplacement(state: Active) {
+  const { replacement } = state;
+  return state.operation === 'replace' &&
+    replacement &&
+    currentAnchor(state, replacement, true) &&
+    matchesPublicChapter(state, replacement.item)
+    ? replacement
+    : null;
+}
+
 export function publicationPointReady(state: Active): boolean {
   const { chapter, version } = state;
   if (
@@ -99,13 +121,7 @@ export function publicationPointReady(state: Active): boolean {
     !sameBookDocument(version.exact, chapter.item.target)
   )
     return false;
-  if (state.operation === 'replace')
-    return (
-      currentAnchor(state, state.replacement, true) &&
-      state.replacement?.item.kind === 'chapter' &&
-      state.replacement.item.occurrenceId === chapter.item.occurrenceId &&
-      sameHostedSource(state.replacement.item.target, chapter.item.target)
-    );
+  if (state.operation === 'replace') return publicationPointReplacement(state) !== null;
   if (state.parent && !currentAnchor(state, state.parent, state.parent.revisionId === state.owner.publicationId))
     return false;
   if (

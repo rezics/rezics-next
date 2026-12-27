@@ -99,7 +99,15 @@ type Props = {
 };
 
 const preferenceCommandIds = new Set<string>(editorCommandIds);
-const selectionCommandIds = new Set(['ruby', 'footnote', 'language', 'textStyle', 'textEmphasis', ...blockActionNames]);
+const selectionCommandIds = new Set([
+  'ruby',
+  'footnote',
+  'language',
+  'textStyle',
+  'textEmphasis',
+  'moveBlocksTo',
+  ...blockActionNames,
+]);
 
 /** Tools subscribe locally; the editor root never renders on ordinary document transactions. */
 export function EditorWorkbench({

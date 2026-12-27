@@ -49,6 +49,42 @@ record correction preserves the platform cursor, including after an exact retry.
 timeline before locating a correction. Return focus to the corrected row or, if it left the page, to
 the timeline heading. After removal, focus the changed list's heading even across a cursor restart.
 
+### Finding a record from Usage footprints
+
+[Usage footprints](../../apps/web/src/routes/subjects/-overview.tsx) opens an application as Software or
+a product model as Device. The first missed record can be that exact application stored as the activity
+subject. The [timeline](../../apps/web/src/footprint/page.tsx) lets the reader move the disclosed Subject
+to a free role without another catalogue lookup. Never overwrite an occupied role. Use the full filter
+form to require one Subject in two roles. Removing one role or date bound leaves the others and the
+progress session intact. Restart the timeline with an exact scope and keep the independent platform
+cursor while the target stays the same. The same indexed read reaches matches beyond the first twenty.
+Do not scan pages or infer an absent match from a displayed page.
+
+Compare a user report and a Launcher interval crossing midnight. Keep the UTC occurrence and measurement
+visible when the editor changes to local time. Show seconds when an endpoint falls between minutes.
+When the displayed information on the page ties, carry the private record reference through editing.
+Preserve unchanged instants even if a daylight saving transition repeats the local hour. Cancelling a
+mistaken selection returns to the same Edit button without changing the record. Check the [software and overnight examples](../../apps/web/src/stories/account/footprints/footprints.stories.tsx)
+with the wrong role, an empty combination and a correction of just one interval.
+
+### Reference decisions
+
+The [ActivityWatch guide](https://docs.activitywatch.net/en/latest/features/user-interface.html#web-interface)
+separates chronological review from editing individual events in Data. Its
+[desktop and Android timelines](https://activitywatch.net/screenshots/) align several sources against
+one clock. On the Android example, source labels take most of the chart width. The
+[Timeline controls](https://github.com/ActivityWatch/aw-webui/blob/dd48b4b0d853394191e6d8426a849146f160b88b/src/views/Timeline.vue)
+combine a date range with host, client and duration filters. The
+[Bucket view](https://github.com/ActivityWatch/aw-webui/blob/dd48b4b0d853394191e6d8426a849146f160b88b/src/views/Bucket.vue)
+pairs an editable event list with the chart and can show recent events when the requested period is empty.
+[Search](https://github.com/ActivityWatch/aw-webui/blob/dd48b4b0d853394191e6d8426a849146f160b88b/src/views/Search.vue)
+instead offers an explicit extension by a week.
+
+For Footprints, keep the source and time together in text. Day-only and undated entries have no truthful
+position on an hourly axis. Keep records outside the chosen period out of the results until the reader
+changes a bound. A match on duration or clock time alone cannot establish a duplicate. No watcher,
+window title, local device inventory or automatic reconciliation is needed.
+
 ## Local game capture
 
 Launcher can record completed, Subject-linked process runs with explicit opt-in. It persists one record per

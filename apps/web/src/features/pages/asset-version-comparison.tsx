@@ -1,9 +1,11 @@
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { ArrowLeftRight, GitCompareArrows, ListFilter } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { defaultReader, type Reader } from '../../subject/reader';
 import { subjectViewHref } from '../../subject/subject-href';
 import { loadVersionComparison } from './asset-version-comparison-actions';
@@ -71,6 +73,31 @@ export function AssetVersionComparison({
   );
 }
 
+type Choice = VersionComparison['choices'][number];
+type Result = VersionComparison & { references: Map<string, ReturnType<typeof identifierPreview>> };
+
+function named(item: Choice) {
+  return item.label !== item.id && !!item.label.trim();
+}
+
+// A link summary has a title, but only the two selected records have verified version facts.
+function distinguish(body: VersionComparison, previous?: Result): Result {
+  const peers = identityPeers(
+    body.choices,
+    (item) => item.id,
+    (item) => [named(item) ? item.label : ''],
+  );
+  const references: Result['references'] = new Map();
+  for (const item of body.choices) {
+    const group = peers.get(item.id);
+    const selected = body.selection.some(({ id }) => id === item.id);
+    const retained = selected && previous?.references.get(item.id);
+    if (group || !named(item)) references.set(item.id, identifierPreview(item.id, group ?? []));
+    else if (retained) references.set(item.id, retained);
+  }
+  return { ...body, references };
+}
+
 const button = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere';
 
 function Comparison({
@@ -89,7 +116,7 @@ function Comparison({
   const panel = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController | null>(null);
-  const [result, setResult] = useState<VersionComparison>();
+  const [result, setResult] = useState<Result>();
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [cursor, setCursor] = useState<string>();
@@ -113,7 +140,7 @@ function Comparison({
       });
       if (controller.signal.aborted || !current()) return;
       if (!body) throw new Error('Comparison unavailable');
-      setResult(body);
+      setResult(distinguish(body, result));
       setCursor(page);
     } catch {
       if (!controller.signal.aborted && current()) {
@@ -141,20 +168,50 @@ function Comparison({
   const rows = result?.rows.filter((row) => !differences || row.different) ?? [];
   const paired = result?.selection.length === 2;
   const side = [m.asset_versions_a({}, o), m.asset_versions_b({}, o)];
-  const visit = (item: VersionComparison['selection'][number]) =>
-    item.id === address.id ? (
-      <bdi lang={item.lang} aria-current="page" className="inline-block min-h-11 content-center">
-        {item.label}
-      </bdi>
-    ) : (
-      <Link
-        href={subjectViewHref(item, locale, 'overview', realm ? 'realm=' + encodeURIComponent(realm) : '')}
-        lang={item.lang}
-        className="inline-block min-h-11 content-center text-destination underline underline-offset-4 wrap-anywhere"
-      >
-        <bdi>{item.label}</bdi>
-      </Link>
+  const pick = paired && !!result && result.choices.length > 2;
+  function optionLabel(item: Choice) {
+    const reference = result?.references.get(item.id);
+    return (
+      <span className="block min-w-0">
+        {named(item) && <bdi lang={item.lang}>{item.label}</bdi>}
+        {reference && (
+          <bdi dir="ltr" className="block text-xs tabular-nums">
+            {reference.text}
+          </bdi>
+        )}
+      </span>
     );
+  }
+  function visit(item: Choice, column?: string) {
+    const here = item.id === address.id;
+    const reference = result?.references.get(item.id);
+    const label = named(item) ? item.label : reference?.text;
+    return (
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        {here ? (
+          <bdi lang={pick ? undefined : item.lang} aria-current="page" className="inline-block min-h-11 content-center">
+            {pick ? m.subject_connections_current_page({}, o) : label}
+          </bdi>
+        ) : (
+          <Link
+            href={subjectViewHref(item, locale, 'overview', realm ? 'realm=' + encodeURIComponent(realm) : '')}
+            className="inline-block min-h-11 content-center text-destination underline underline-offset-4 wrap-anywhere"
+          >
+            {pick ? m.asset_inspect_open({}, o) : <bdi lang={item.lang}>{label}</bdi>}
+            {pick && (
+              <span className="sr-only">
+                {' '}
+                · {column} · {item.label}
+              </span>
+            )}
+          </Link>
+        )}
+        {reference && !pick && named(item) && (
+          <ResourceIdentifier value={item.id} preview={reference} label={column ?? item.label} locale={locale} />
+        )}
+      </div>
+    );
+  }
   return (
     <>
       <Button
@@ -282,8 +339,9 @@ function Comparison({
                           <th key={index} scope="col" className="w-1/2 p-2 text-start align-top font-medium">
                             <div className="space-y-2">
                               <p className="text-xs text-muted-foreground">{side[index]}</p>
-                              {result.choices.length > 2 && (
+                              {pick && (
                                 <ChoiceField
+                                  wrap
                                   aria-label={side[index]!}
                                   value={item.id}
                                   disabled={loading}
@@ -295,13 +353,12 @@ function Comparison({
                                   }
                                   items={result.choices.map((option) => ({
                                     value: option.id,
-                                    lang: option.lang,
-                                    label: option.label,
+                                    label: optionLabel(option),
                                     disabled: option.id === ids?.[1 - index],
                                   }))}
                                 />
                               )}
-                              <div>{visit(item)}</div>
+                              {visit(item, side[index])}
                             </div>
                           </th>
                         ))}
