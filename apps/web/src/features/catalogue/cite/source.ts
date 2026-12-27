@@ -9,18 +9,13 @@ import { subjectBody } from '../../pages/subject-read';
 import { citationFields, editionCitation, type EditionCitationInput } from '../literary-reader/edition-citation';
 import { literaryGrain } from '../literary-reader/model';
 import { sourceFact } from '../source-fields';
-import { citationPath, fits, line, type CitationIdentity, type CitationText } from './format';
+import { citationPath } from './format';
+import { fits, fitsSource, line, type CitationIdentity, type Source } from './render';
+
+export type { Source } from './render';
 
 type Reading = NonNullable<ReturnType<typeof subjectBody>>;
 type Item = ReturnType<typeof editionCitation>;
-export type Source = CitationText & {
-  isbn?: string;
-  csl?: ReturnType<typeof citationMetadata>;
-  subjectType: string;
-  sourcesHref: string;
-  missing: { name: string; label: string }[];
-  evidence: { label: string; supported: number; total: number }[];
-};
 
 /** The presence of edit advice alone says nothing about disclosure on this reading. */
 export function publicCitationReading(page: SubjectPageData, read: Reading) {
@@ -167,9 +162,9 @@ export function projectSource(input: EditionCitationInput): Source | undefined {
     evidence,
   };
   const projected = { ...source, csl: citationMetadata(item, recording) };
-  if (fits(JSON.stringify(projected), 32768)) return projected;
+  if (fitsSource(projected)) return projected;
   // Never trim credits to fit. Keep the existing text option when only the structured fields overflow.
-  return fits(JSON.stringify(source), 32768) ? source : undefined;
+  return fitsSource(source) ? source : undefined;
 }
 
 export function publicSource(page: SubjectPageData, expected: string, locale: string) {
