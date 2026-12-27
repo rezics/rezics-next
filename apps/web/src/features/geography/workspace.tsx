@@ -1,3 +1,4 @@
+import { identifierPreview } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
 import type { GeoCluster } from '@rezics/geo-contract';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
@@ -46,6 +47,7 @@ import {
   geoQueryLimit,
   geoSearch,
   queryForSearch,
+  subjectMap,
   withoutGeoCursor,
   type GeoFilterChange,
   type GeoLayer,
@@ -102,6 +104,7 @@ function areaLabel(page: GeoPage, area: string) {
 
 function AreaFollow({
   area,
+  preview,
   page,
   port,
   locale,
@@ -109,6 +112,7 @@ function AreaFollow({
   linkRef,
 }: Pick<GeographyWorkspaceProps, 'port' | 'onDenied'> & {
   area: string;
+  preview: ReturnType<typeof identifierPreview> | undefined;
   page: GeoPage;
   locale: ReturnType<typeof getLocale>;
   linkRef: RefObject<HTMLAnchorElement | null>;
@@ -146,8 +150,9 @@ function AreaFollow({
           {m.geo_subscription_fixed_area({}, { locale })}
         </span>{' '}
         <bdi id={nameId} className="font-semibold">
-          {label ?? resolved ?? (
-            <ResourceIdentifier value={area} label={m.geo_subscription_fixed_area({}, { locale })} />
+          {label ?? resolved}{' '}
+          {((!label && !resolved) || preview?.value === area) && (
+            <ResourceIdentifier value={area} preview={preview} label={m.geo_subscription_fixed_area({}, { locale })} />
           )}
         </bdi>
       </div>
@@ -172,6 +177,7 @@ export function GeographyWorkspace({
   const arrivalSelection = useRef<string | undefined>(undefined);
   const focusSelection = useRef<string | undefined>(undefined);
   const followTarget = useRef<HTMLAnchorElement>(null);
+  const [areaPreview, setAreaPreview] = useState<ReturnType<typeof identifierPreview>>();
   const openingArea = useRef<string | undefined>(undefined);
   const { q, subject, area, zone, layer, bounds, cursor, searchVisit } = search;
   const sourceQuery = useMemo(() => (searchVisit ? readGeoSearchVisit(searchVisit)?.query : undefined), [searchVisit]);
@@ -522,10 +528,14 @@ export function GeographyWorkspace({
     }
   }
 
+  // A later page cannot be reconstructed without the original viewer's cursor.
+  const sharedLocation = cursor && selected && !visible?.nearby ? subjectMap(selected, zone) : undefined;
+  const copyLabel = (sharedLocation ? m.geography_copy_location : m.geography_copy_link)({}, localized);
+
   async function copyMapLink() {
     try {
       await navigator.clipboard.writeText(
-        new URL(geoAddress(withoutGeoCursor(search), locale), window.location.origin).href,
+        new URL(geoAddress(sharedLocation ?? withoutGeoCursor(search), locale), window.location.origin).href,
       );
       setClipboard('copied');
     } catch {
@@ -652,6 +662,7 @@ export function GeographyWorkspace({
         <AreaFollow
           key={scope}
           area={activeArea}
+          preview={areaPreview}
           page={page}
           port={port}
           locale={locale}
@@ -737,12 +748,12 @@ export function GeographyWorkspace({
               type="button"
               variant="ghost"
               onClick={copyMapLink}
-              aria-label={m.geography_copy_link({}, localized)}
-              title={m.geography_copy_link({}, localized)}
-              disabled={!!visible?.nearby || replacing}
+              aria-label={copyLabel}
+              title={copyLabel}
+              disabled={!!visible?.nearby || replacing || busy}
             >
               <LinkIcon aria-hidden="true" />
-              <span className="hidden @xl:inline">{m.geography_copy_link({}, localized)}</span>
+              <span className="hidden @xl:inline">{copyLabel}</span>
             </Button>
             {clipboard && (
               <span role="status" className="text-sm text-muted-foreground">
@@ -835,7 +846,14 @@ export function GeographyWorkspace({
             const { longitude: lon, latitude: lat, zoom: z } = cameraForGeometry([row.geometry]);
             onSearch(geoSearch({ ...search, selected: id, lon, lat, z }), true);
           }}
-          onArea={searchVisit || fixedScope ? undefined : (id) => changeFilters({ area: id })}
+          onArea={
+            searchVisit || fixedScope
+              ? undefined
+              : (id, peers) => {
+                  setAreaPreview(peers ? identifierPreview(id, peers) : undefined);
+                  changeFilters({ area: id });
+                }
+          }
           onPage={(next) => {
             cursorTrail.current = next;
             onSearch(geoSearch({ ...search, cursor: next.at(-1), selected: undefined }));
