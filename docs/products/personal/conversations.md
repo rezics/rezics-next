@@ -14,11 +14,14 @@ from **Private drafts**. The review runs on this device. Leaving the page clears
 1. Select a local export or paste JSON or a transcript with `## User` and `## Assistant` headings.
    For a Perplexity answer, choose that option under
    **Supported exports and limits** first.
-2. For a batch, search by title or source. Check the message count and excerpt to distinguish
-   similar conversations. **Import details** explains skipped records and missing content.
-   If a file is too large, extract the conversation data and choose smaller batches.
-3. Check the selected messages. A source branch includes its parent chain. If there are several
-   possible branches and the export gives no current one, select a branch or individual messages.
+2. For a batch, search by title or source, enter words under **Search visible message text**,
+   or use both fields. A phrase finds messages on other branches too. Check the date and
+   message number beside the excerpt. **Import details** explains skips and limits. Try
+   smaller batches if an entry is missing.
+3. Open a matching message. **Back** returns to that result. Use **Go to message** with its
+   number to read it in context. Nothing starts selected for a message match. **Select branch
+   through** that number includes earlier messages on that path too. For a conversation opened
+   without a phrase, check the initial selection. The export may indicate a different branch.
    Open **Edit title, hide names or replace text** to change the title or remove a phrase.
    **Anonymous** starts on for visitors. Aliases hide speaker names, but the title, message text,
    topics and model details can still identify someone.
@@ -32,7 +35,9 @@ continues to sign-in. Choose the downloaded file again when you return. **Clear 
 discard the local review without leaving the page. Your original files stay unchanged.
 
 After signing in, **Open in draft editor** starts an unsaved copy. **Save privately** and publishing
-are separate actions. A new import leaves saved drafts untouched.
+are separate actions. If the result is uncertain, choose **Retry the same operation**.
+The saved copy opens with its private draft ID. Use that ID in **Private drafts** when
+titles and message counts repeat. A new import leaves saved drafts untouched.
 
 ## Compare branches
 

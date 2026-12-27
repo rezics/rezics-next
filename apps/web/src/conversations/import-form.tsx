@@ -4,13 +4,12 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { ChevronRight, FileUp, LockKeyhole, Search } from 'lucide-react';
+import { FileUp, LockKeyhole } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
+import { ArchiveList } from './archive-list';
 import type { ArchivePage, ArchiveRequest, ArchiveResult } from './archive.worker';
 import { field, help, row } from './common';
 import { CheckField } from './fields';
@@ -114,7 +113,7 @@ export function ImportForm({ start, visitor }: ImportProps) {
   }, [page, chosen, busy, problem, text]);
 
   function back() {
-    if (page) returning.current = chosen!.index;
+    if (page) returning.current = chosen!.position;
     else {
       reader.stop();
       returning.current = text ? 'paste' : 'file';
@@ -179,7 +178,8 @@ export function ImportForm({ start, visitor }: ImportProps) {
       {chosen ? (
         <ImportReview
           item={chosen.item}
-          index={page ? chosen.index : undefined}
+          entry={page?.rows.find((entry) => entry.position === chosen.position)}
+          matched={!!page?.phrase}
           warnings={warnings}
           back={back}
           action={
@@ -331,118 +331,5 @@ export function ImportForm({ start, visitor }: ImportProps) {
         </FormSection>
       )}
     </div>
-  );
-}
-
-function ArchiveList({
-  page,
-  warnings,
-  disabled,
-  read,
-  clear,
-}: {
-  page: ArchivePage;
-  warnings: string[];
-  disabled: boolean;
-  read: (request: ArchiveRequest) => void;
-  clear: () => void;
-}) {
-  const [query, search] = useState(page.query);
-  const title = m.conversation_import_choose();
-  return (
-    <FormSection>
-      <header className={row + ' justify-between'}>
-        <h2 data-import-status tabIndex={-1} className="scroll-mt-24 text-base font-semibold outline-none sm:text-lg">
-          {title} · {page.total}
-        </h2>
-        <Button type="button" variant="ghost" onClick={clear}>
-          {disabled ? m.action_cancel() : m.conversation_import_clear()}
-        </Button>
-      </header>
-      <ImportWarnings warnings={warnings} />
-      <form
-        className="flex min-w-0 items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          read({ kind: 'page', query, page: 1 });
-        }}
-      >
-        <label className={field + ' grow'}>
-          {m.conversation_import_find()}
-          <Input
-            type="search"
-            disabled={disabled}
-            autoComplete="off"
-            maxLength={512}
-            value={query}
-            onChange={(event) => search(event.currentTarget.value)}
-          />
-        </label>
-        <Button type="submit" disabled={disabled} aria-label={m.search_submit()}>
-          <Search aria-hidden />
-        </Button>
-      </form>
-      {page.query && (
-        <div className={row}>
-          <bdi className="text-sm">{page.query}</bdi>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={disabled}
-            onClick={() => {
-              search('');
-              read({ kind: 'page', query: '', page: 1 });
-            }}
-          >
-            {m.header_search_clear()}
-          </Button>
-        </div>
-      )}
-      {!page.total && <p role="status">{m.search_no_results()}</p>}
-      <ol className="min-w-0 divide-y">
-        {page.rows.map(({ index, title, source, count, excerpt, date }) => (
-          <li key={index}>
-            <Button
-              type="button"
-              variant="ghost"
-              data-entry={index}
-              disabled={disabled}
-              className="h-auto w-full justify-start gap-3 rounded-lg px-2 py-3 text-start whitespace-normal"
-              onClick={() => read({ kind: 'open', index })}
-            >
-              <span className="self-start shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
-                #{index + 1}
-              </span>
-              <span className="grid min-w-0 grow gap-1">
-                <bdi className="text-base font-semibold">{title}</bdi>
-                {excerpt && <bdi className="font-normal">{excerpt}</bdi>}
-                <span className={help + ' font-normal'}>
-                  {source && (
-                    <>
-                      <bdi>{source}</bdi> ·{' '}
-                    </>
-                  )}
-                  {m.conversation_count({ count: String(count) })}
-                  {date && <time dateTime={date}> · {new Date(date).toLocaleDateString(getLocale())}</time>}
-                </span>
-              </span>
-              <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-            </Button>
-          </li>
-        ))}
-      </ol>
-      <CataloguePageNavigation
-        page={page.page}
-        pages={page.pages}
-        disabled={disabled}
-        onPageChange={(number) => read({ kind: 'page', query: page.query, page: number })}
-        labels={{
-          navigation: title,
-          previous: m.av_previous_page(),
-          next: m.av_next_page(),
-          page: (number) => m.library_import_numbered_page({ number }),
-        }}
-      />
-    </FormSection>
   );
 }

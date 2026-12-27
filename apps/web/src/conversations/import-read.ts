@@ -9,6 +9,9 @@ export function archiveReader() {
     worker = undefined;
   }
   function read(request: ArchiveRequest, receive: (result: ArchiveResult) => void) {
+    // A second submit before the controls disable must not replace the
+    // receiver for a pending page or resolve a row against another filter.
+    if (worker?.onmessage) return;
     try {
       worker ??= new Worker(new URL('./archive.worker.ts', import.meta.url), { type: 'module' });
       const current = worker;

@@ -70,10 +70,31 @@ function tideTable(number: number) {
 
 export const PartialArchive: Story = {
   play: async ({ canvas, canvasElement }) => {
-    const siblings = Array.from({ length: 15 }, (_, i) => tideTable(i + 1));
-    await userEvent.upload(await fileInput(canvasElement), exportFile([{}, ...siblings]));
+    const siblings = Array.from({ length: 15 }, (_, i) => {
+      const item = tideTable(i + 1);
+      const reply = item.mapping.west.message;
+      reply.content.parts = ['Private landing instructions for boat ' + (i + 1)];
+      return {
+        ...item,
+        mapping: {
+          ...item.mapping,
+          west: { ...item.mapping.west, message: { ...reply, create_time: Date.UTC(2025, 3, i + 1, 10) / 1000 } },
+        },
+      };
+    });
+    const unreadable = new File([new Uint8Array([0xff])], 'truncated.json');
+    await userEvent.upload(await fileInput(canvasElement), [exportFile([{}, ...siblings]), unreadable]);
     await userEvent.click(await canvas.findByRole('button', { name: m.av_next_page() }, { timeout: 15000 }));
     await expect(await canvas.findByRole('button', { name: /Marta, use pier 14\./ })).toBeVisible();
+    await userEvent.type(canvas.getByLabelText(m.conversation_archive_text()), 'landing{Enter}');
+    await canvas.findByRole('heading', { name: m.conversation_archive_hits() + ' · 15' });
+    await userEvent.click(canvas.getByRole('button', { name: m.av_next_page() }));
+    const other = await canvas.findByRole('button', { name: /#14.*Private landing/ });
+    await userEvent.click(other);
+    await expect(await canvas.findByRole('button', { name: m.conversation_local_preview() })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.conversation_archive_select({ number: '2' }) }));
+    await expect(canvas.getByRole('checkbox', { name: m.conversation_include({ number: '3' }) })).not.toBeChecked();
+    await expect(canvas.getByRole('checkbox', { name: m.conversation_include({ number: '2' }) })).toBeChecked();
   },
 };
 

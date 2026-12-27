@@ -1,6 +1,7 @@
 import { documentTextWithoutSpoilers } from '@rezics/document';
 import { readConversations, type ReadOptions } from '@rezics/conversation-export';
 import {
+  branchIds,
   parseConversation,
   projectConversation,
   type Conversation,
@@ -16,33 +17,37 @@ export type Imported = {
   media: number;
 };
 
-type Row = {
+export type ArchiveRow = {
+  position: number;
+  turn: number;
+  current?: boolean;
   index: number;
   title: string;
   source?: string;
   count: number;
-  excerpt: string;
+  excerpt: { before: string; match?: string; after?: string };
   date?: string;
 };
 
 export type ArchivePage = {
   query: string;
+  phrase: string;
   page: number;
   total: number;
   pages: number;
-  rows: Row[];
+  rows: ArchiveRow[];
 };
 
 export type ArchiveRequest =
   | { kind: 'read'; files: File[]; options: ReadOptions }
-  | { kind: 'page'; query: string; page: number }
-  | { kind: 'open'; index: number }
+  | { kind: 'page'; query: string; phrase: string; page: number }
+  | { kind: 'open'; position: number }
   | { kind: 'transcript'; conversation: Conversation; selection: ConversationSelection; labels: TranscriptLabels }
   | { kind: 'preview'; conversation: Conversation; selection: ConversationSelection };
 
 export type ArchiveResult =
   | { kind: 'list'; page: ArchivePage; warnings: string[] }
-  | { kind: 'item'; item: Imported; index: number; warnings: string[] }
+  | { kind: 'item'; item: Imported; position: number; warnings: string[] }
   | { kind: 'preview'; conversation: Conversation }
   | { kind: 'transcript'; text: string; numbers: string }
   | { kind: 'failed' };
@@ -51,34 +56,71 @@ export type ArchiveResult =
 // summaries or a single chosen native record crosses the worker boundary.
 let items: Imported[] = [];
 let warnings: string[] = [];
-let filter: { term: string; indices: number[] } | undefined;
-function page(query: string, page: number): ArchivePage {
+type Hit = { index: number; turn?: number };
+let filter: { term: string; phrase: string; hits: Hit[] } | undefined;
+
+function visibleText(turn: Conversation['messages'][number]) {
+  return documentTextWithoutSpoilers(turn.body).trim().replace(/\s+/g, ' ');
+}
+
+// Keep the matched words in context even when both ends of a long message are identical.
+function excerpt(text: string, pattern: RegExp | undefined) {
+  const match = pattern?.exec(text);
+  if (!match) return { before: passageLabel(text) };
+  const start = Math.max(0, match.index - 32);
+  const end = match.index + match[0].length;
+  return {
+    before: (start ? '…' : '') + text.slice(start, match.index).replace(/^[\uDC00-\uDFFF]/u, ''),
+    match: match[0],
+    after: text.slice(end, end + 48).replace(/[\uD800-\uDBFF]$/u, '') + (end + 48 < text.length ? '…' : ''),
+  };
+}
+
+function page(query: string, phrase: string, page: number): ArchivePage {
   const size = 12;
   const term = query.trim().toLowerCase();
-  const rows: Row[] = [];
-  if (filter?.term !== term) {
-    const indices: number[] = [];
-    items.forEach(({ conversation: { title, source } }, index) => {
-      if (!term || title.toLowerCase().includes(term) || source?.toLowerCase().includes(term)) indices.push(index);
+  const words = phrase.trim().replace(/\s+/g, ' ');
+  const pattern = words ? new RegExp(RegExp.escape(words), 'iu') : undefined;
+  // Cache positions, never a second copy of the archive's text. A repeated
+  // phrase in one message is one result. Siblings are separate decisions.
+  if (filter?.term !== term || filter.phrase !== words) {
+    const hits: Hit[] = [];
+    items.forEach(({ conversation: { title, source, messages } }, index) => {
+      if (term && !title.toLowerCase().includes(term) && !source?.toLowerCase().includes(term)) return;
+      if (!pattern) {
+        hits.push({ index });
+        return;
+      }
+      messages.forEach((message, turn) => {
+        if (pattern.test(visibleText(message))) hits.push({ index, turn });
+      });
     });
-    filter = { term, indices };
+    filter = { term, phrase: words, hits };
   }
-  const total = filter.indices.length;
-  for (const index of filter.indices.slice((page - 1) * size, page * size)) {
-    const { conversation, currentId } = items[index]!;
-    const { title, source, messages } = conversation;
-    const turn = messages.find((m) => m.id === currentId) ?? messages[0]!;
-    const text = documentTextWithoutSpoilers(turn.body).trim().replace(/\s+/g, ' ');
-    rows.push({
+  const total = filter.hits.length;
+  const start = (page - 1) * size;
+  const rows = filter.hits.slice(start, start + size).map(({ index, turn: matched }, offset) => {
+    const {
+      conversation: { title, source, messages },
+      currentId,
+    } = items[index]!;
+    // Resolve the default excerpt only for the displayed page.
+    const target = matched ?? messages.findIndex((message) => message.id === currentId);
+    const turn = Math.max(0, target);
+    const message = messages[turn]!;
+    return {
+      position: start + offset,
       index,
+      turn,
       title,
       count: messages.length,
-      excerpt: passageLabel(text),
+      excerpt: excerpt(visibleText(message), pattern),
+      ...(currentId && { current: !pattern || branchIds(messages, currentId).includes(message.id) }),
       ...(source && { source }),
-      ...(turn.createdAt && { date: turn.createdAt }),
-    });
-  }
-  return { query, page, total, pages: Math.ceil(total / size), rows };
+      ...(message.createdAt && { date: message.createdAt }),
+    };
+  });
+  return { query, phrase: words, page, total, pages: Math.ceil(total / size), rows };
 }
 
 async function respond(request: ArchiveRequest): Promise<ArchiveResult> {
@@ -88,14 +130,15 @@ async function respond(request: ArchiveRequest): Promise<ArchiveResult> {
       filter = undefined;
       warnings = result.warnings;
       items = result.items.map(({ media, ...item }) => ({ ...item, media: media?.length ?? 0 }));
-      if (items.length === 1) return { kind: 'item', item: items[0]!, index: 0, warnings };
-      return { kind: 'list', page: page('', 1), warnings };
+      if (items.length === 1) return { kind: 'item', item: items[0]!, position: 0, warnings };
+      return { kind: 'list', page: page('', '', 1), warnings };
     }
     case 'page':
-      return { kind: 'list', page: page(request.query, request.page), warnings };
+      return { kind: 'list', page: page(request.query, request.phrase, request.page), warnings };
     case 'open': {
-      const item = items[request.index];
-      return item ? { kind: 'item', item, index: request.index, warnings } : { kind: 'failed' };
+      const hit = filter?.hits[request.position];
+      const item = hit && items[hit.index];
+      return item ? { kind: 'item', item, position: request.position, warnings } : { kind: 'failed' };
     }
     case 'transcript':
       return { kind: 'transcript', ...transcriptFile(request.conversation, request.selection, request.labels) };
