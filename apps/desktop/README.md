@@ -125,9 +125,13 @@ window for another attempt. Web owns the preview, bytes and import checks. In a 
 cancel a [Study transfer](../../docs/products/applications/desktop.md#move-study-cards-to-another-device),
 retry it, save to a private folder and reopen the file under the same account.
 
-The first user request per launch for a browser-only Cite bibliography, memo template or research
-CSV gets specific recovery guidance. Each notice requires the matching product page, exact object URL,
-name and media type, Chromium user gesture and visible, focused main frame in the active window.
+The first user request per launch for a browser-only Cite bibliography, memo template, research
+CSV or [reading report](../web/src/library/passage-notebook/report-view.tsx) gets specific recovery guidance.
+Memo templates are available from the Notes home, Templates and Journal entries. Reading reports
+belong to Library’s Continue page, including the direct Account bookmarks entry. The report notice
+points to **Select full report** in the preview so the reader can keep the draft before leaving.
+Each notice requires the matching product page, exact object URL, name and media type,
+a Chromium user gesture and the visible, focused main frame in the active window.
 The notice contains only fixed instructions. It never opens a browser or transfers data.
 Cancelling Save and unrelated blocked downloads stay silent.
 

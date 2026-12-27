@@ -93,6 +93,19 @@ test('only explains known browser exports on the matching product page', () => {
   expect(browserExportHelp(webOrigin, webOrigin + '/knowledge', file)).toBeUndefined();
   expect(browserExportHelp(webOrigin, table, { ...file, filename: 'private.csv' })).toBeUndefined();
   expect(browserExportHelp(webOrigin, table, { ...file, urlChain: [blob, blob] })).toBeUndefined();
+
+  const report = { ...library, mediaType: 'text/plain', filename: 'rezics-reading-report.txt' };
+  const bookmarks = webOrigin + '/en/library/continue?section=bookmarks';
+  expect(admittedExportFilename(webOrigin, report)).toBeUndefined();
+  expect(browserExportHelp(webOrigin, bookmarks, report)).toBeDefined();
+  expect(browserExportHelp(webOrigin, webOrigin + '/library/continue#account-bookmarks', report)).toBeDefined();
+  expect(browserExportHelp(webOrigin, webOrigin + '/library', report)).toBeUndefined();
+
+  const template = { ...report, filename: 'memo-template.txt' };
+  for (const view of ['templates', 'journal']) {
+    expect(browserExportHelp(webOrigin, webOrigin + '/knowledge?view=' + view, template)).toBeDefined();
+  }
+  expect(browserExportHelp(webOrigin, table, template)).toBeUndefined();
 });
 
 test('keeps the baked loopback origin and port exact', () => {
