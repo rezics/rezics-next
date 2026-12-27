@@ -76,6 +76,19 @@ apply and save. In the original chapter’s outline menu, open **Chapter body la
 and attach the saved translation. Check both languages before
 [releasing the Gamebook](publishing.md#release-a-gamebook).
 
+## Check another chapter while writing
+
+Choose **Reference** (the open book) in a chapter. Pick another saved draft in the same
+Book. Compare the document IDs if two chapters have the same name. **Next drafts** goes
+beyond the current page. **Versions** lets you choose an older save.
+
+Search the chapter text and use the arrows for repeated words. **Write** returns to your
+sentence with the reference still open. On a phone, choose **Reference** to return to it.
+**Check again** checks the selected version and tells you if a newer save exists.
+If it’s unavailable, retry or choose **Change chapter**. Close the panel to put it away.
+The reference shows text, including spoilers. It can differ from the outline and the
+published book.
+
 ## Find a passage
 
 Remember a line, but not the chapter? In **Overview**, choose **Chapter drafts** beside the
