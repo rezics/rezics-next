@@ -1,6 +1,7 @@
+import { Changed, chapter, type ComparisonRow } from './release-comparison';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { readPointVersion, type PointVersion, type PointVersionReader } from './hosted-draft-point-version';
-import { sameHostedSource } from './hosted-contract';
+import { sameHostedSource, sameHostedTarget } from './hosted-contract';
 import { sameBookDocument, type StudioFailure, type StudioResult, type StudioRevision } from './contract';
 import type {
   HostedCommandReceipt,
@@ -400,6 +401,60 @@ export class HostedPublicationPointVisit {
       if (this.request === request) this.request = null;
     }
   };
+
+  get comparisonReader(): Pick<PublicationPointTransport, 'readOwn' | 'readOutlineWindow'> {
+    return this.options.native;
+  }
+
+  /** Reopen the exact observed pages and discard all prior destination choices before selecting a row. */
+  async selectComparison(row: ComparisonRow, observation: number, signal: AbortSignal) {
+    const state = this.state;
+    if (
+      !this.current() ||
+      state.kind !== 'active' ||
+      state.observation !== observation ||
+      !state.draft ||
+      !state.publication ||
+      !row.operation ||
+      !row.draft ||
+      !this.canEdit() ||
+      state.phase === 'review'
+    )
+      throw new Changed();
+    await Promise.all([state.draft.load(row.draft.cursor), state.publication.load(row.release?.cursor ?? null)]);
+    signal.throwIfAborted();
+    if (this.state !== state || !this.current()) throw new Changed();
+    const match = (outline: HostedOutlineWindow, expected: ReturnType<typeof chapter>) => {
+      const anchor = this.row(outline, row.id);
+      if (
+        !expected ||
+        !anchor ||
+        anchor.item.kind !== 'chapter' ||
+        !sameHostedTarget(anchor.item.target, expected.target) ||
+        anchor.item.title !== expected.title ||
+        anchor.item.parentId !== expected.parentId ||
+        anchor.item.position !== expected.position ||
+        anchor.item.selectedLanguage !== expected.selectedLanguage
+      )
+        throw new Changed();
+      return anchor;
+    };
+    const selected = match(state.draft, chapter(row.draft));
+    const replacement = row.release ? match(state.publication, chapter(row.release)) : null;
+    const operation = row.operation;
+    this.edit((current) => ({
+      ...current,
+      chapter: selected,
+      replacement,
+      operation,
+      version: null,
+      versionObservation: null,
+      ancestors: [],
+      parent: null,
+      before: null,
+      destination: null,
+    }));
+  }
 
   /** Explicit refresh retires review even when a concurrent change returns the same pointers. */
   refresh = async () => {

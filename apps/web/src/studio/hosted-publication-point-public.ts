@@ -46,3 +46,33 @@ export const readPublicPointPin = createServerFn({ method: 'GET' })
       return null;
     return { title: occurrence.title, target: occurrence.target, selectedLanguage: selection.bodyLanguage ?? null };
   });
+
+/** Public alternatives use the current anonymous namespace. Never fall back to a historical snapshot. */
+export const readPublicPointLanguages = createServerFn({ method: 'GET' })
+  .validator((input: unknown) =>
+    v.parse(
+      v.strictObject({ ...address.entries, cursor: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))) }),
+      input,
+    ),
+  )
+  .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    if (!hasKernelOrigin()) return null;
+    const api = createHostedCatalogueApi(kernelClient(), null, getRequest().signal);
+    const { catalogueId, releaseRevisionId, occurrenceId, cursor } = data;
+    const page = await api.languages?.(catalogueId, occurrenceId, {
+      kind: 'publication',
+      limit: '20',
+      ...(cursor ? { cursor } : {}),
+    });
+    if (
+      page?.state !== 'ready' ||
+      page.value.kind !== 'publication' ||
+      page.value.catalogueId !== catalogueId ||
+      page.value.revisionId !== releaseRevisionId ||
+      page.value.occurrenceId !== occurrenceId ||
+      !page.value.sourceRevisionId
+    )
+      return null;
+    return page.value;
+  });

@@ -130,6 +130,7 @@ const fixtures = {
   withdrawn: prepareManuscript('share-withdrawn'),
   release: prepareManuscript('release'),
   serial: prepareManuscript('serial'),
+  comparison: prepareManuscript('release-audit'),
   correction: prepareManuscript('correction'),
   gamebook: prepareManuscript('gamebook'),
   repeated: prepareManuscript('repeated-entry'),
@@ -415,6 +416,11 @@ export const ChapterRelease: Story = {
 export const NextChapter: Story = {
   name: 'Release 201, keep edits to 42 private',
   render: () => <ManuscriptPage scenario="serial" />,
+};
+
+export const ReleaseAudit: Story = {
+  name: 'Compare a serial before correcting one placement',
+  render: () => <ManuscriptPage scenario="comparison" />,
 };
 
 export const GamebookRelease: Story = {
