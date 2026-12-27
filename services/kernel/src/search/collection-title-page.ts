@@ -25,7 +25,8 @@ type Input = {
   verify(point: CollectionTitleKey, original: string | null): string | null;
   project(points: CollectionSelection['point'][], next: string | null): Promise<PublicSearchPage>;
   checkCatalogue(): Promise<void>;
-  authorize(requireLive: () => void): Promise<void>;
+  /** Close this index and its source, then reauthorize the visit. */
+  authorize(requireLive: () => void, index: CollectionTitleIndex): Promise<void>;
   settleFailure(error: unknown): never;
 };
 
@@ -205,8 +206,7 @@ export async function readTitlePage(input: Input) {
   let settling = false;
   async function close(requireLive: () => void) {
     requireLive();
-    coverage.work.native(await index.close(coverage.work.remaining()).catch(input.settleFailure));
-    await input.authorize(requireLive);
+    await input.authorize(requireLive, index);
     settling = true;
   }
   async function advance(next: TitleWindowState, requireLive: () => void) {

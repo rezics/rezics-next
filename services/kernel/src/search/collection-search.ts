@@ -308,6 +308,17 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
   }
 
   async function stage(rank?: RealmRankFigureScope): Promise<Staged> {
+    const wantsTitles =
+      !!visit && !selected && sort === 'name' && (!page.cursor || titlePage) && (!previous || previous.title);
+    let hintedFormat: string | undefined;
+    function visitorTitleFormat() {
+      try {
+        return (hintedFormat = collectionTitleFormat(options.prefix, release));
+      } catch {
+        // Invalid configuration must still fail in its original slot after parent admission.
+        return undefined;
+      }
+    }
     const requestSource = {
       ...deps,
       actor,
@@ -315,6 +326,7 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
       deadline,
       limit: bound,
       visitorLimit: visitorWindow,
+      ...(wantsTitles && actor.kind === 'anonymous' && !text && { visitorTitleFormat }),
       allowance: work.remaining(),
     };
     const population: CollectionPopulation | UnbuiltCollectionSource = sourcePort.readPopulation
@@ -357,16 +369,8 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
     if (population.kind === 'visitor' && page.cursor && !visitorPage && !titlePage) restart();
     const textIndex = text ? await options.index(search, guestTitle) : undefined;
     let title: { index: CollectionTitleIndex; format: string } | undefined;
-    if (
-      population.kind === 'visitor' &&
-      population.source.titles &&
-      visit &&
-      !selected &&
-      sort === 'name' &&
-      (!page.cursor || titlePage) &&
-      (!previous || previous.title)
-    ) {
-      const format = collectionTitleFormat(options.prefix, release);
+    if (population.kind === 'visitor' && population.source.titles && wantsTitles) {
+      const format = hintedFormat ?? collectionTitleFormat(options.prefix, release);
       const installation = textIndex && collectionTitleInstallation(options.prefix, textIndex, release);
       const opening = await population.source.titles(format, work.remaining(), installation).catch(settleFailure);
       work.native(opening.work);
@@ -638,17 +642,22 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
     };
   }
 
-  async function authorize(requireLive: () => void) {
+  async function authorize(requireLive: () => void, title?: CollectionTitleIndex) {
     if (attempt.visitor) {
       if (!visit) unavailable();
+      const { source } = attempt.visitor;
+      if (title?.closeWithSource) visit.signal?.throwIfAborted();
+      const joint = title?.closeWithSource?.(source, work.remaining());
+      if (joint) work.native(await joint.catch(settleFailure));
+      else if (title) work.native(await title.close(work.remaining()).catch(settleFailure));
       visit.signal?.throwIfAborted();
       requireLive();
-      work.native(await attempt.visitor.source.close(work.remaining()).catch(settleFailure));
+      if (!joint) work.native(await source.close(work.remaining()).catch(settleFailure));
       await visit.authorize(requireLive);
       visit.signal?.throwIfAborted();
       requireLive();
     } else {
-      if (!route) unavailable();
+      if (title || !route) unavailable();
       await route.authorize(requireLive);
     }
   }

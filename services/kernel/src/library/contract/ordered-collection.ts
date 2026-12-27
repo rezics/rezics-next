@@ -80,6 +80,9 @@ export type CollectionTitleIndex = Readonly<{
     reader: OrderedCollectionReader,
   ): Promise<Readonly<{ witnesses: readonly CollectionTitleRow[]; work: WorkReceipt }>>;
   close(allowance: WorkAllowance): Promise<WorkReceipt>;
+  /** Close this index and its exact source once. Only a synchronous decline
+   * before dispatch leaves the two independent closes available. */
+  closeWithSource?(source: VisitorCollectionSource, allowance: WorkAllowance): Promise<WorkReceipt> | undefined;
 }>;
 
 /** Structural keys for one exact installation. Visibility is always proved at read time. */

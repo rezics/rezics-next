@@ -153,7 +153,7 @@ admission and the canonical cut when the raw population requires an ordered visi
 [locator](direct-collection-guest-key.sql) pays two points to derive the native keys. The
 [decision](direct-collection-guest.sql) repeats the live header and home checks within the eight
 canonical points and adds the Global partition and temporal opening. Both statements share one
-lease. After projection and reproof, repeat the decision alone on a fresh lease. Each page,
+lease. After projection and reproof, repeat the decision on a fresh lease. Each page,
 including a continuation, pays these [charges](direct-collection-guest.ts) independently.
 
 | Parent and canonical work | Statements | Points including lease | Rows reserved | Empty seeks reserved |
@@ -177,6 +177,24 @@ statement with both database timestamps.
 A ready curated [title order](direct-collection-title.ts) pays three points at open and close for the header,
 shared publication and absence of outstanding repairs. Pin the format, installation, publication epoch, build,
 revision and lineage across reads and closure. A live engine consumer also supplies the required installation.
+
+A no-text name visit on the guest path above can [pair the two title heads](direct-collection-guest-title.ts)
+with the corresponding parent decisions. The locator and opening pair then use two statements on one
+lease for 16 points and 72 rows. Close both on one new lease after the final coverage and reader checks
+for one statement, 14 points and 64 rows. Neither head consumes candidates or witnesses. Count the
+three opening header points once when estimating page width.
+
+- After the locator settles, hold ten opening misses. Only a complete, eligible parent can probe the
+  title, with one fence miss and up to three header misses. At close hold thirteen, since the original
+  generation and basis must be checked even if parent authority was withdrawn. Charge four for each
+  complete pair, including a missing header.
+- Keep the tagged standalone header plus 1 KiB per attempt. The tagged combined SQL plus 8 KiB of
+  fixed parent data must fit the ordinary decision price. A Global handoff precludes an opening attempt,
+  so reserve the larger of the opening header and the usual groups of six locator bytes. At close
+  subtract the header before sizing the locator. Keep the full bound on uncertain dispatch.
+- A tight allowance or oversized SQL selects separate reads before dispatch. An admitted missing
+  header needs no second probe. Either close path must complete before the visit can settle.
+
 Each [range](direct-collection-title-range.sql) uses one statement under that header. The seed costs up to
 six points including the publication and dirty guard. At most 100 further steps each seek the next
 support, then on exhaustion the next title and its first support, and verify the live member. Each probe

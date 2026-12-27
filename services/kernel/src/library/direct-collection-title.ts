@@ -18,6 +18,14 @@ import {
 } from './direct-collection-title-page.ts';
 import range from './direct-collection-title-range.sql';
 
+export type TitleHead = Awaited<ReturnType<typeof head.run>>;
+export const titleHeadCost = {
+  nativePoints: 3,
+  nativeRows: 8,
+  emptySeeks: 3,
+  statements: 1,
+  bytes: statementBytes(head) + 1024,
+};
 type Pin = { digest: string; generation: string; basis: { digest: string } };
 const hex = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
 const uuid = (v: unknown): v is string =>
@@ -37,6 +45,7 @@ export async function openTitleOrder(
   format: string,
   opening: CollectionSourceLedger,
   requiredInstallation?: string,
+  prepaid?: { format: string; row: TitleHead },
 ) {
   if (!hex(format) || (requiredInstallation !== undefined && !hex(requiredInstallation))) unavailable();
   const { pool, deadline, collectionId } = input;
@@ -50,11 +59,11 @@ export async function openTitleOrder(
     format,
   };
   const read = (ledger: CollectionSourceLedger) =>
-    ledger.bounded(
-      { nativePoints: 3, nativeRows: 8, emptySeeks: 3, statements: 1, bytes: statementBytes(head) + 1024 },
-      () => withCollectionReadConnection(pool, deadline, (client) => nativeSourceQuery(client, head, ref)),
+    ledger.bounded(titleHeadCost, () =>
+      withCollectionReadConnection(pool, deadline, (client) => nativeSourceQuery(client, head, ref)),
     );
-  const initial = await read(opening);
+  if (prepaid && prepaid.format !== format) unavailable();
+  const initial = prepaid ? prepaid.row : await read(opening);
   if (!initial) return null;
   const { build, revision, installation, publication, lineage, stamp } = initial;
   if (
@@ -78,6 +87,19 @@ export async function openTitleOrder(
     revision,
     lineage,
   ]);
+  function verify(current: TitleHead) {
+    if (
+      !current ||
+      current.installation !== installation ||
+      current.publication !== publication ||
+      current.build !== build ||
+      current.revision !== revision ||
+      current.lineage !== lineage ||
+      !decimal(current.stamp) ||
+      BigInt(current.stamp) < BigInt(stamp)
+    )
+      stale();
+  }
   const snapshot = { ...ref, build, revision, installation, publication, lineage, stamp };
   return {
     build,
@@ -153,19 +175,9 @@ export async function openTitleOrder(
         () => ({ candidateKeys: 0 }),
       );
     },
+    verify,
     async close(ledger: CollectionSourceLedger) {
-      const current = await read(ledger);
-      if (
-        !current ||
-        current.installation !== installation ||
-        current.publication !== publication ||
-        current.build !== build ||
-        current.revision !== revision ||
-        current.lineage !== lineage ||
-        !decimal(current.stamp) ||
-        BigInt(current.stamp) < BigInt(stamp)
-      )
-        stale();
+      verify(await read(ledger));
     },
   };
 }
