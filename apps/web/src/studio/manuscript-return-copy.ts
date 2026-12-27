@@ -15,6 +15,7 @@ const en = {
   invalid:
     'Choose a chapter review .txt file with its original header, title and numbered paragraphs. Keep each paragraph on one line.',
   unsupported: 'Review copies need plain paragraphs. Use the manuscript export to read a formatted chapter.',
+  unmarked: 'Too much text to highlight. Review both versions before deciding.',
   limit: 'The review file must fit in 1 MiB and the resulting draft in 2 MiB.',
 };
 
@@ -34,6 +35,7 @@ export const returnCopy: Record<Locale, typeof en> = {
     mismatch: '此副本来自其他章节或版本。请检查原下载文件。',
     invalid: '请选择保留原文件头、标题和编号的章节审阅 .txt 文件。每段单独一行。',
     unsupported: '审阅副本仅支持纯文本段落。要阅读有格式的章节，请导出书稿。',
+    unmarked: '文字较多，未标出差异。请先阅读两个版本再决定。',
     limit: '审阅文件上限为 1 MiB，修改后的草稿上限为 2 MiB。',
   },
   'zh-Hant': {
@@ -50,6 +52,7 @@ export const returnCopy: Record<Locale, typeof en> = {
     mismatch: '此副本來自其他章節或版本。請檢查原下載檔案。',
     invalid: '請選擇保留原檔頭、標題和編號的章節審閱 .txt 檔案。每段單獨一行。',
     unsupported: '審閱副本僅支援純文字段落。要閱讀有格式的章節，請匯出書稿。',
+    unmarked: '文字較多，未標出差異。請先閱讀兩個版本再決定。',
     limit: '審閱檔案上限為 1 MiB，修改後的草稿上限為 2 MiB。',
   },
   ja: {
@@ -66,6 +69,7 @@ export const returnCopy: Record<Locale, typeof en> = {
     mismatch: '別の章または版のコピーです。ダウンロードした元のファイルを確認してください。',
     invalid: '元のヘッダー、タイトル、段落番号がある校正用 .txt を選んでください。各段落は1行にしてください。',
     unsupported: '校正用コピーは書式なしの段落のみ対応します。書式のある章を読むには原稿をエクスポートしてください。',
+    unmarked: '文章が長いため差分を強調表示できません。両方の版を確認してから判断してください。',
     limit: '校正用ファイルは 1 MiB、変更後の下書きは 2 MiB までです。',
   },
   ko: {
@@ -82,6 +86,7 @@ export const returnCopy: Record<Locale, typeof en> = {
     mismatch: '다른 장이나 버전의 사본입니다. 원래 다운로드한 파일을 확인하세요.',
     invalid: '원래 머리글, 제목과 번호가 있는 검토용 .txt 파일을 선택하세요. 단락마다 한 줄을 사용하세요.',
     unsupported: '검토용 사본은 일반 텍스트 단락만 지원합니다. 서식이 있는 장을 읽으려면 원고를 내보내세요.',
+    unmarked: '텍스트가 길어 차이를 강조하지 않았습니다. 두 버전을 모두 검토한 후 결정하세요.',
     limit: '검토 파일은 최대 1 MiB, 수정된 초안은 최대 2 MiB입니다.',
   },
   de: {
@@ -103,6 +108,7 @@ export const returnCopy: Record<Locale, typeof en> = {
     invalid:
       'Wähle eine .txt-Korrekturkopie mit ursprünglicher Kopfzeile, Titel und nummerierten Absätzen. Jeder Absatz braucht eine eigene Zeile.',
     unsupported: 'Korrekturkopien erfordern einfache Textabsätze. Nutze für formatierte Kapitel den Manuskriptexport.',
+    unmarked: 'Zu viel Text zum Hervorheben. Prüfe beide Fassungen, bevor du dich entscheidest.',
     limit: 'Die Kopie darf höchstens 1 MiB und der geänderte Entwurf höchstens 2 MiB groß sein.',
   },
   fr: {
@@ -123,6 +129,7 @@ export const returnCopy: Record<Locale, typeof en> = {
       'Choisissez une copie .txt avec l’en-tête, le titre et les numéros d’origine. Gardez un paragraphe par ligne.',
     unsupported:
       'La relecture exige des paragraphes en texte brut. Pour lire un chapitre mis en forme, exportez le manuscrit.',
+    unmarked: 'Texte trop long pour le surlignage. Relisez les deux versions avant de décider.',
     limit: 'La copie est limitée à 1 Mio et le brouillon modifié à 2 Mio.',
   },
   es: {
@@ -140,6 +147,7 @@ export const returnCopy: Record<Locale, typeof en> = {
     mismatch: 'La copia corresponde a otro capítulo o versión. Comprueba la descarga original.',
     invalid: 'Elige una copia .txt con la cabecera, el título y los números originales. Mantén un párrafo por línea.',
     unsupported: 'La revisión requiere párrafos sin formato. Para leer un capítulo con formato, exporta el manuscrito.',
+    unmarked: 'Hay demasiado texto para resaltar los cambios. Revisa ambas versiones antes de decidir.',
     limit: 'La copia admite hasta 1 MiB y el borrador modificado hasta 2 MiB.',
   },
 };
