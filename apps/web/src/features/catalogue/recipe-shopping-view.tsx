@@ -91,11 +91,12 @@ export function RecipeShopping({
   const heading = useRef<HTMLHeadingElement>(null);
   const [current] = useState(() => shoppingDish(input, active));
   const [picking, setPicking] = useState(!dishes.length);
-  const [omit, setOmit] = useState(new Set<string>());
+  const [omit, setOmit] = useState(() => new Set<string>());
   const [remaining, setRemaining] = useState(false);
   const [remove, setRemove] = useState<string>();
   const [notice, setNotice] = useState('');
   const [opening, setOpening] = useState(false);
+  const filter = useRef<HTMLSpanElement>(null);
   const lines = dishes.flatMap((item) => item.lines);
   const done = lines.filter((row) => row.bought).length;
   const selected = current.lines.filter((row) => row.name && !omit.has(row.statement));
@@ -107,7 +108,14 @@ export function RecipeShopping({
     setRemove(undefined);
     setNotice('');
     heading.current?.focus();
-    heading.current?.scrollIntoView({ block: 'center' });
+    heading.current?.scrollIntoView({ block: 'start' });
+  }
+  function togglePurchase(item: Dish, id: string) {
+    if (opening) return;
+    const lines = item.lines.map((row) => (row.statement === id ? { ...row, bought: !row.bought } : row));
+    change(dishes.map((other) => (other === item ? { ...item, lines } : other)));
+    // Filtering retires the focused row. Keep the way back to checked items reachable.
+    if (remaining && document.activeElement?.matches(':focus-visible')) filter.current?.focus();
   }
   function append(items: Dish[]) {
     const result = combineShopping(dishes, items);
@@ -142,7 +150,7 @@ export function RecipeShopping({
   return (
     <div className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 ref={heading} tabIndex={-1} className="font-semibold">
+        <h3 ref={heading} tabIndex={-1} className="scroll-mt-20 font-semibold">
           {m.recipe_shop_title({}, o)}
         </h3>
         <Button type="button" autoFocus className="ui-control" variant="outline" disabled={opening} onClick={back}>
@@ -241,7 +249,15 @@ export function RecipeShopping({
               {m.recipe_cook_progress({ done, total: lines.length }, o)}
             </span>
             <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-              <Checkbox className="size-5" checked={remaining} onCheckedChange={(value) => setRemaining(!!value)} />
+              <Checkbox
+                ref={filter}
+                className="size-5"
+                checked={remaining}
+                onCheckedChange={(value) => {
+                  setRemove(undefined);
+                  setRemaining(!!value);
+                }}
+              />
               {m.recipe_shop_remaining({}, o)}
             </label>
           </div>
@@ -258,6 +274,9 @@ export function RecipeShopping({
                     <p className="text-sm text-muted-foreground">
                       {m.recipe_adapt_revision({ revision: item.revision }, o)}
                       {item.base && ' · ' + m.recipe_cook_base({ count: item.base }, o)}
+                      {dishes.some((other) => other !== item && other.title === item.title) && (
+                        <bdi className="block">{item.recipe}</bdi>
+                      )}
                     </p>
                   </div>
                   {!remaining && (
@@ -290,21 +309,7 @@ export function RecipeShopping({
                   item={item}
                   locale={locale}
                   remaining={remaining}
-                  toggle={(id) => {
-                    if (opening) return;
-                    change(
-                      dishes.map((other) =>
-                        other !== item
-                          ? other
-                          : {
-                              ...item,
-                              lines: item.lines.map((row) =>
-                                row.statement === id ? { ...row, bought: !row.bought } : row,
-                              ),
-                            },
-                      ),
-                    );
-                  }}
+                  toggle={(id) => togglePurchase(item, id)}
                 />
               </section>
             );

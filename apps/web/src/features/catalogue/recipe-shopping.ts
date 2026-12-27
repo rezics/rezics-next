@@ -8,20 +8,26 @@ import { adjustedAmount, ingredientWording, validServings, type Side, type Versi
 const bytes = 1024 * 1024;
 const id = v.pipe(v.string(), v.uuid(), v.toLowerCase());
 const text = v.pipe(v.string(), v.maxLength(16384));
+const label = v.pipe(
+  v.string(),
+  v.maxLength(16384),
+  v.check((value) => !!value.trim()),
+);
 const count = v.nullable(v.pipe(v.string(), v.check(validServings)));
 const line = v.strictObject({
   statement: id,
   position: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(512)),
-  name: v.pipe(text, v.nonEmpty()),
+  name: label,
   details: text,
   original: text,
+  units: v.array(text),
   amount: text,
   bought: v.boolean(),
 });
 const dish = v.strictObject({
   recipe: id,
   revision: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
-  title: v.pipe(text, v.nonEmpty()),
+  title: label,
   version: v.pipe(v.string(), v.maxLength(84)),
   servings: count,
   base: count,
@@ -69,19 +75,23 @@ export function shoppingDish({ recipe, list, versions, servings, locale }: Versi
       const { row, scalable } = entry;
       const details: string[] = [];
       const quantities: string[] = [];
+      const units: string[] = [];
       for (const part of row.qualifiers) {
         if (['rezics:listSection', 'rezics:note', 'wdt:P1932'].includes(part.property.id))
           details.push(ingredientWording(part, recipe, locale) || unavailable);
         if (part.property.id !== 'wdt:P1114') continue;
         const value = part.value.type === 'value' && part.value.content;
         const q = quantityPresentation(value, recipe.related, locale);
-        if (!q || !value || typeof value !== 'object' || !('unit' in value)) quantities.push(unavailable);
-        else
-          quantities.push(
-            [q.numbers, q.unitLabel ?? m.quantity_unit_unavailable({}, o) + ' (' + value.unit + ')']
-              .filter(Boolean)
-              .join(' '),
-          );
+        if (!q || !value || typeof value !== 'object' || !('unit' in value) || typeof value.unit !== 'string') {
+          quantities.push(unavailable);
+          continue;
+        }
+        units.push(value.unit);
+        quantities.push(
+          [q.numbers, q.unitLabel ?? m.quantity_unit_unavailable({}, o) + ' (' + value.unit + ')']
+            .filter(Boolean)
+            .join(' '),
+        );
       }
       const adjusted =
         servings && list.base && scalable && (servings !== list.base || family?.amounts[row.id])
@@ -93,6 +103,7 @@ export function shoppingDish({ recipe, list, versions, servings, locale }: Versi
         name: ingredientWording(row, recipe, locale) ?? '',
         details: details.join(' · '),
         original: quantities.join(' / '),
+        units,
         amount: adjusted ?? '',
         bought: false,
       };
@@ -109,7 +120,7 @@ export function shoppingBlob(dishes: Dish[]) {
 export async function openShopping(file: File) {
   if (file.size > bytes) throw new Error('Oversized shopping list');
   const json = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-  return v.parse(shoppingFile, JSON.parse(json)).dishes;
+  return v.parse(shoppingFile, JSON.parse(json), { abortEarly: true }).dishes;
 }
 
 // Validate the entire result before accepting a change so it can always be reopened.
@@ -117,7 +128,9 @@ export function combineShopping(current: Dish[], additions: Dish[]) {
   if (additions.some((item) => current.some((other) => other.recipe === item.recipe))) return 'duplicate';
   const dishes = [...current, ...additions];
   const result = v.safeParse(shoppingFile, { format: 'rezics-shopping-list', version: 1, dishes });
-  if (!result.success || shoppingBlob(dishes).size > bytes) return 'limit';
+  // Each undone check changes JSON true to false, one additional byte.
+  const checked = dishes.reduce((sum, item) => sum + item.lines.filter((row) => row.bought).length, 0);
+  if (!result.success || shoppingBlob(dishes).size + checked > bytes) return 'limit';
   return result.output.dishes;
 }
 
