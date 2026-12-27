@@ -1,8 +1,12 @@
+.studio-chapter-canvas:has(.studio-reference) {
+  max-inline-size: 76rem;
+}
+
 .studio-manuscript:has(.studio-reference) {
   container-type: inline-size;
 }
 
-.studio-reference {
+.studio-reference.studio-stack {
   max-block-size: max(22rem, 48dvh);
   overflow-y: auto;
   gap: 0.5rem;
@@ -27,7 +31,7 @@
     align-items: start;
   }
 
-  .studio-reference {
+  .studio-reference.studio-stack {
     grid-column: 2;
     grid-row: 1;
     position: sticky;
