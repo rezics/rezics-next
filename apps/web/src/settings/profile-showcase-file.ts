@@ -1,12 +1,12 @@
 import * as v from 'valibot';
 import type { ProfileLink } from './profile-model';
-import { profileFieldErrors } from './profile-write';
+import { profileLinkErrors } from './profile-write';
 
 const limit = 128 * 1024;
 const list = v.pipe(
   v.array(v.strictObject({ label: v.string(), url: v.string() })),
   v.maxLength(5),
-  v.check((links) => !Object.keys(profileFieldErrors({ displayName: null, biography: null, links })).length),
+  v.check((links) => !Object.keys(profileLinkErrors(links, true)).length),
 );
 const format = 'rezics.profile-links.v1';
 const schema = v.strictObject({

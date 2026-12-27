@@ -105,16 +105,21 @@ export function rebaseProfile(base: ProfileValues, draft: ProfileValues, current
   };
 }
 
-export function profileFieldErrors(
-  profile: Pick<ProfileValues, 'displayName' | 'biography' | 'links'>,
-): Record<string, 'text' | 'label' | 'url' | 'links'> {
+export function profileFieldErrors(profile: ProfileValues): Record<string, 'text' | 'label' | 'url' | 'links'> {
   const errors: ReturnType<typeof profileFieldErrors> = {};
   if ((profile.displayName?.length ?? 0) > 4096) errors.displayName = 'text';
   if ((profile.biography?.length ?? 0) > 4096) errors.biography = 'text';
-  if (profile.links.length > 5) errors.links = 'links';
-  profile.links.forEach((link, index) => {
+  return { ...errors, ...profileLinkErrors(profile.links) };
+}
+
+export function profileLinkErrors(links: ProfileValues['links'], allowEmptyFields = false) {
+  const errors: Record<string, 'label' | 'url' | 'links'> = {};
+  if (links.length > 5) errors.links = 'links';
+  links.forEach((link, index) => {
     // A label must name the link; keep its exact text in the draft when validation fails.
-    if (!link.label.trim() || Array.from(link.label).length > 64) errors[`label-${index}`] = 'label';
+    if ((!allowEmptyFields && !link.label.trim()) || Array.from(link.label).length > 64)
+      errors[`label-${index}`] = 'label';
+    if (allowEmptyFields && !link.url) return;
     try {
       const url = new URL(link.url);
       if (

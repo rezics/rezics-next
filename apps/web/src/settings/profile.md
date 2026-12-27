@@ -62,6 +62,33 @@ The second link is the first case where placement matters. Retyping two fields r
 A move now rearranges at most five rows in memory, with no extra reads or writes. The existing links
 patch carries the ordered pairs through advice, acknowledgement and readback.
 
+## Keep a private alternative
+
+On a personal profile, open **Link drafts** to download the editor’s ordered links and
+the last saved links. Keep the unencrypted file private. It includes the account ID.
+A blank label or address can travel in the file. Finish it before publishing.
+An interruption before download can still lose edits. The profile stores no hidden
+list. [Why keep alternatives in a file?](../../../../docs/research/product-visits/showdraft.md)
+
+Open the file in the same account. Compare any changed saved links and pending edits.
+Choose the whole file, add one choice or replace a specific row. Apply changes to the
+editor, then reorder there. To return to the saved links, discard the link edits and apply.
+Other profile fields stay in the editor. Delete unwanted files on the device separately.
+
+**Preview profile** shows a local, inactive guest simulation. **Preview as signed out**
+reads the published overview. Save profile with changed links opens a review of the last
+saved list, all proposed public pairs and any other changed profile fields. Confirm to send.
+To withdraw every link, remove all rows and confirm the empty list. A destination that has
+gone private can disappear from the guest simulation while its saved address remains public.
+
+The first interrupted visit previously required retyping each pair. Read one strict JSON
+file up to 128 KiB and compare two lists of at most five pairs each in memory. Opening it
+does no lookup. Applying uses the usual anonymous checks. Review refreshes at most five
+distinct native targets. The existing Web advice read rejects a changed link list before
+dispatch unless the exact proposal is already current, so an original retry can still obtain
+its receipt. A matching read alone never acknowledges a save. A later concurrent change
+can race the write. Reload and compare before submitting a new choice.
+
 ## Return from Watches
 
 Encode the original command key as a Structured Field. A Save Retry-After applies

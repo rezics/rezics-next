@@ -24,9 +24,10 @@ export function LinkList({
         {links.map(({ label, url }, i) => (
           <li key={i} className="flex items-center gap-2 py-2">
             <span className="min-w-0 flex-1 wrap-anywhere">
-              {i + 1}. <bdi className="font-medium">{label}</bdi>
+              {i + 1}.{' '}
+              <bdi className="font-medium">{label.trim() || m.settings_profile_link_row({ number: i + 1 })}</bdi>
               <bdi dir="ltr" className="block text-muted-foreground">
-                {url}
+                {url || m.settings_profile_https_link()}
               </bdi>
             </span>
             {action?.(i)}
