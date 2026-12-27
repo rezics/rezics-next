@@ -2,7 +2,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { AssetShop } from '../../../economy/asset-shop-view';
-import type { ShopOrder } from '../../../economy/asset-shop';
+import type { MembershipPage, ShopOrder, ShopPage } from '../../../economy/asset-shop';
 import { EconomyFrame } from '../../../economy/frame';
 import { storyViewerId } from '../../../kernel/fake/identities';
 import { m } from '../../../paraglide/messages.js';
@@ -36,7 +36,112 @@ const transactions = ['80000000-0000-4000-8a00-000000000002', '80000000-0000-400
 const subscriptionId = '01a1a000-0000-7000-8000-000000000301';
 const createdAt = '2026-11-22T07:00:00Z';
 
-function ShopRecords() {
+const refund: ShopOrder = {
+  offer,
+  orderId: '01a1a000-0000-7000-8000-000000000203',
+  revision: 2,
+  createdAt,
+  paid: offer.price,
+  discount: '0',
+  promotion: null,
+  refunded: offer.price,
+  fee: '0',
+  proceeds: '0',
+  ownShare: null,
+  status: 'refunded',
+  downloadable: false,
+  transactions,
+};
+const expired: MembershipPage['subscriptions'][number] = {
+  subscriptionId,
+  revision: 1,
+  plan: {
+    id: 'paper-club',
+    title: 'Paper club',
+    terms: 'One month of studio textures.',
+    cadence: 'month',
+    price: '125',
+    access: [offer.id],
+    keep: 0,
+    discountTargets: [],
+    discountBps: 0,
+    credits: '0',
+  },
+  contents: [offer],
+  review: 'b'.repeat(64),
+  periodId: '01a1a000-0000-7000-8000-000000000302',
+  transactionId: '80000000-0000-4000-8000-000000000003',
+  startsAt: createdAt,
+  endsAt: '2026-12-22T07:00:00Z',
+  renewing: false,
+  active: false,
+  due: false,
+  remainingClaims: 0,
+  remainingCredits: '0',
+  claimed: [],
+  downloadable: [],
+  claimable: [],
+};
+const studio: ShopOrder['offer'] = {
+  ...offer,
+  id: 'team-textures',
+  license: {
+    ...offer.license,
+    name: 'Studio use',
+    seats: 5,
+    commercial: true,
+    terms: 'Include these textures in finished client work. Keep the source files within your team.',
+  },
+};
+const offers: ShopPage['offers'] = [offer, studio].map((item, index) => ({
+  ...item,
+  owned: true,
+  active: true,
+  stamp: String(index).repeat(64),
+  sale: null,
+}));
+const earlierRefund: ShopOrder = {
+  ...refund,
+  offer: {
+    ...offer,
+    license: {
+      ...offer.license,
+      name: 'Personal use (first edition)',
+      terms: 'Use this texture in a single personal project.',
+    },
+  },
+};
+const purchase: ShopOrder = {
+  ...refund,
+  orderId: '01a1a000-0000-7000-8100-000000000203',
+  createdAt: '2026-12-01T07:00:00Z',
+  status: 'settled',
+  downloadable: true,
+  refunded: '0',
+  proceeds: offer.price,
+  transactions: ['80000000-0000-4000-8c00-000000000002'],
+};
+const older = Array.from({ length: 11 }, (_, index): ShopOrder => ({
+  ...refund,
+  orderId: '01a1a000-0000-7000-8000-000000000' + (202 - index),
+  createdAt: new Date(Date.parse(createdAt) - (index + 1) * 86400000).toISOString(),
+  offer: {
+    ...offer,
+    id: 'paper-' + index,
+    targetId: '01a1a000-0000-7000-8000-000000000' + (401 + index),
+    version: 'Archive ' + (11 - index),
+  },
+  transactions: [0, 1].map((n) => '80000000-0000-4000-8000-000000000' + (200 - index * 2 - n)),
+}));
+const club = {
+  ...expired,
+  plan: { ...expired.plan, access: [offer.id, studio.id], keep: 1 },
+  contents: [offer, studio],
+  claimed: [studio.id],
+  downloadable: [studio.id],
+};
+
+function ShopRecords({ compare = false }: { compare?: boolean }) {
   const locale = getLocale();
   return (
     <PatternStory visitor="Signed In" path="/economy/wallet">
@@ -63,71 +168,27 @@ function ShopRecords() {
             stillOwns={() => true}
             refreshWallet={() => {}}
             request={async (request) => {
-              if (request.kind === 'page')
+              if (request.kind === 'page' && !request.seller) {
+                if (request.before && request.before !== older[9]!.orderId) throw new Error('Unknown order cursor.');
+                const more = compare && !request.before;
                 return {
                   kind: 'page',
                   page: {
                     ...currency,
-                    offers: [],
-                    orders: [
-                      {
-                        offer,
-                        orderId: '01a1a000-0000-7000-8000-000000000203',
-                        revision: 2,
-                        createdAt,
-                        paid: offer.price,
-                        discount: '0',
-                        promotion: null,
-                        refunded: offer.price,
-                        fee: '0',
-                        proceeds: '0',
-                        ownShare: null,
-                        status: 'refunded',
-                        downloadable: false,
-                        transactions,
-                      },
-                    ],
+                    offers: compare ? offers : [],
+                    orders: more
+                      ? [purchase, earlierRefund, ...older.slice(0, 10)]
+                      : compare
+                        ? older.slice(10)
+                        : [refund],
+                    next: more ? older[9]!.orderId : null,
                   },
                 };
+              }
               if (request.kind === 'subscriptions')
                 return {
                   kind: 'subscriptions',
-                  page: {
-                    ...currency,
-                    plans: [],
-                    subscriptions: [
-                      {
-                        subscriptionId,
-                        revision: 1,
-                        plan: {
-                          id: 'paper-club',
-                          title: 'Paper club',
-                          terms: 'One month of studio textures.',
-                          cadence: 'month',
-                          price: '125',
-                          access: [offer.id],
-                          keep: 0,
-                          discountTargets: [],
-                          discountBps: 0,
-                          credits: '0',
-                        },
-                        contents: [offer],
-                        review: 'b'.repeat(64),
-                        periodId: '01a1a000-0000-7000-8000-000000000302',
-                        transactionId: '80000000-0000-4000-8000-000000000003',
-                        startsAt: createdAt,
-                        endsAt: '2026-12-22T07:00:00Z',
-                        renewing: false,
-                        active: false,
-                        due: false,
-                        remainingClaims: 0,
-                        remainingCredits: '0',
-                        claimed: [],
-                        downloadable: [],
-                        claimable: [],
-                      },
-                    ],
-                  },
+                  page: { ...currency, plans: [], subscriptions: [compare ? club : expired] },
                 };
               throw new Error('Receipt inspection must be read-only.');
             }}
@@ -166,5 +227,23 @@ export const ExpiredSubscription: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.economy_membership_title() }));
     await expect(await canvas.findByText(shortenIdentifier(subscriptionId))).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.economy_membership_cancel() })).toBeNull();
+  },
+};
+
+export const ReleaseLicences: Story = {
+  args: { compare: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.economy_open_listings() }));
+  },
+};
+
+export const ClaimAfterExpiry: Story = {
+  args: { compare: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.economy_membership_title() }));
+    await userEvent.click(await canvas.findByText(m.economy_membership_claimed()));
+    await expect(await canvas.findByText(studio.license.terms)).toBeVisible();
   },
 };

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { reviewedLines } from '@rezics/client';
@@ -6,7 +7,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { formatEconomyAmount } from './amount';
 import {
@@ -124,9 +125,58 @@ export function Terms({
   );
 }
 
+export function BuyerTerms({
+  offer,
+  locale,
+  membership,
+}: {
+  offer: ShopOrder['offer'];
+  locale: string;
+  membership?: 'plan' | 'period' | 'claimed';
+}) {
+  return (
+    <details className="space-y-2 text-sm">
+      <NativeDisclosureSummary className="w-fit min-h-8 py-1">
+        <span>
+          {membership && (
+            <span className="block font-semibold">
+              {offer.title} · {offer.version}
+            </span>
+          )}
+          <span className="font-medium">{offer.license.name}</span> ·{' '}
+          {offer.license.seats === 1
+            ? m.economy_shop_one_seat()
+            : m.economy_shop_seat_count({ count: offer.license.seats })}
+          {membership && membership !== 'plan' && (
+            <>
+              {' '}
+              ·{' '}
+              <span className="font-medium">
+                {membership === 'claimed' ? m.economy_membership_claimed() : m.economy_membership_period_only()}
+              </span>
+            </>
+          )}
+          <span className={membership && membership !== 'plan' ? 'sr-only' : 'text-muted-foreground'}>
+            {' '}
+            · {m.economy_shop_terms()}
+          </span>
+          {!membership && (
+            <span className="sr-only">
+              {' '}
+              · {offer.title} · {offer.version}
+            </span>
+          )}
+        </span>
+      </NativeDisclosureSummary>
+      <Terms offer={offer} locale={locale} />
+    </details>
+  );
+}
+
 export function ShopOffers({
   page,
   shopSubject,
+  orderHistory,
   locale,
   seller,
   canEdit,
@@ -136,6 +186,7 @@ export function ShopOffers({
 }: {
   page: ShopPage;
   shopSubject: string | undefined;
+  orderHistory: (offer: Offer) => ReactNode;
   locale: string;
   seller: boolean;
   canEdit: boolean;
@@ -366,10 +417,17 @@ export function ShopOffers({
                 </span>
               </div>
               {offer.sale && <SaleSchedule sale={offer.sale} locale={locale} />}
-              <details>
-                <summary className="cursor-pointer py-1 text-sm font-medium">{m.economy_shop_terms()}</summary>
-                <Terms offer={offer} locale={locale} />
-              </details>
+              {seller ? (
+                <details>
+                  <summary className="cursor-pointer py-1 text-sm font-medium">{m.economy_shop_terms()}</summary>
+                  <Terms offer={offer} locale={locale} />
+                </details>
+              ) : (
+                <>
+                  <BuyerTerms offer={offer} locale={locale} />
+                  {orderHistory(offer)}
+                </>
+              )}
               {seller && canEdit && <Listing offer={offer} submit={submit} locale={locale} currency={page} />}
             </li>
           );
