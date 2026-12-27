@@ -12972,6 +12972,7 @@
   "notes_daily_empty": "이날 작성한 메모가 없습니다.",
   "notes_daily_search": "이 날짜에서 검색",
   "notes_daily_copy": "새 메모로 복사",
+  "notes_form_fill": "빈칸 채우기",
   "notes_form_title": "서식",
   "notes_form_scope": "‘날씨: 맑음’ 같은 줄이 있는 메모나 ‘날씨:’ 같은 빈 항목을 한 줄에 하나씩 적은 텍스트 파일을 선택하세요.",
   "notes_form_file": ".txt 서식 열기",

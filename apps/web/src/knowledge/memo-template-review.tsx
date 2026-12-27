@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Download } from 'lucide-react';
+import { ArrowLeft, Check, Download } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -38,7 +38,7 @@ export function TemplateReview({
     start.current?.scrollIntoView({ block: 'start' });
   }, []);
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <Button ref={start} variant="ghost" className={knowledgeControl} onClick={back}>
           <ArrowLeft aria-hidden />
@@ -89,7 +89,7 @@ export function TemplateReview({
         ))}
       </fieldset>
       {!!template.tags.length && (
-        <fieldset className="flex flex-wrap items-center gap-x-2" disabled={busy}>
+        <fieldset className="flex flex-wrap items-center gap-2" disabled={busy}>
           <legend className="sr-only">{m.notes_workspace_tags()}</legend>
           <span className="text-muted-foreground">{m.notes_workspace_tags()}</span>
           {template.tags.map((tag) => (
@@ -101,12 +101,13 @@ export function TemplateReview({
               disabled={busy}
               onClick={() => setTags(tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag])}
             >
+              {tags.includes(tag) && <Check aria-hidden />}
               <bdi className="min-w-0 whitespace-normal">{tag}</bdi>
             </Button>
           ))}
         </fieldset>
       )}
-      <div className="sticky bottom-0 space-y-1 border-t border-border bg-popover py-2">
+      <div className="space-y-1 border-t border-border bg-popover py-2">
         {notice && <p role="status">{notice}</p>}
         <div className="flex flex-wrap items-center justify-between gap-1">
           <Button

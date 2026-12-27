@@ -12972,6 +12972,7 @@
   "notes_daily_empty": "No memos on this day.",
   "notes_daily_search": "Search this day",
   "notes_daily_copy": "Copy to new memo",
+  "notes_form_fill": "Fill blank",
   "notes_form_title": "Templates",
   "notes_form_scope": "Choose a memo with lines like “Weather: sunny” or a text file with one blank label per line, like “Weather:”.",
   "notes_form_file": "Open .txt template",

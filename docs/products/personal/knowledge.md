@@ -66,7 +66,8 @@ use **Find by memo ID**.
 
 Select the labels and any tags to reuse. Fields that already have answers
 start unchecked. Set the local observation time, choose **Open in editor**
-and type over the blanks. **Save** creates a new private memo under today's
+and type over the selected blank. **Fill blank** selects the first remaining
+`___`. **Save** creates a new private memo under today's
 date. The heading keeps the observation time. The original stays in place.
 
 **Download labels** keeps only the checked field names and blanks. Anyone

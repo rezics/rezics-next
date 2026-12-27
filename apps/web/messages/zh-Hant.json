@@ -12972,6 +12972,7 @@
   "notes_daily_empty": "這一天沒有備忘錄。",
   "notes_daily_search": "搜尋當天內容",
   "notes_daily_copy": "複製到新備忘錄",
+  "notes_form_fill": "填寫空白",
   "notes_form_title": "範本",
   "notes_form_scope": "選擇含有「天氣：晴」這類內容的備忘錄，或選擇每行一個空白欄位（如「天氣：」）的文字檔。",
   "notes_form_file": "開啟 .txt 範本",

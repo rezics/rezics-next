@@ -12972,6 +12972,7 @@
   "notes_daily_empty": "この日のメモはありません。",
   "notes_daily_search": "この日を検索",
   "notes_daily_copy": "新しいメモにコピー",
+  "notes_form_fill": "空欄へ",
   "notes_form_title": "テンプレート",
   "notes_form_scope": "「天気：晴れ」のような行を含むメモか、「天気：」のような空欄を1行に1つずつ書いたテキストファイルを選んでください。",
   "notes_form_file": ".txt テンプレートを開く",

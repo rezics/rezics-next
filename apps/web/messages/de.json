@@ -12972,6 +12972,7 @@
   "notes_daily_empty": "Keine Memos an diesem Tag.",
   "notes_daily_search": "Diesen Tag durchsuchen",
   "notes_daily_copy": "In neues Memo kopieren",
+  "notes_form_fill": "Lücke füllen",
   "notes_form_title": "Vorlagen",
   "notes_form_scope": "Wähle ein Memo mit Zeilen wie „Wetter: sonnig“ oder eine Textdatei mit einem leeren Feld pro Zeile, etwa „Wetter:“.",
   "notes_form_file": ".txt-Vorlage öffnen",
