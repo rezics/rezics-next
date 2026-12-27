@@ -4,6 +4,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { releaseDigest } from '@rezics/definitions';
 import { useRef } from 'react';
 import { candidateContext } from '../../../features/catalogue/candidate-context';
+import { comparisonHref } from '../../../features/catalogue/subject-comparison/address';
 import { SubjectComparison } from '../../../features/catalogue/subject-comparison/entry';
 import { comparisonRecord } from '../../../features/catalogue/subject-comparison/model';
 import type { Evidence } from '../../../features/catalogue/subject-comparison/table';
@@ -14,9 +15,12 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { GREGORIAN_CALENDAR } from '../../../subject/time-presentation';
 import { pollSubjectLookup } from '../../../threads/community-poll-subject';
+import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
+import { bookEditions } from '../../../kernel/fixtures/book-showcase';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { musicSubjects } from '../../../kernel/fake/music-showcase';
-import { PageStory, PatternStory } from '../../page';
+import { PageStory, PatternStory, type PageStoryContext } from '../../page';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const id = (n: number) => '01939240-28a1-7c61-870c-' + String(n).padStart(12, '0');
 const release = releaseDigest(bundledRelease);
@@ -237,6 +241,10 @@ export const AlbumAndConcert: Story = {
     await userEvent.click(option);
     const table = await compare.findByRole('table', {}, { timeout: 8000 });
     await expect(within(table).getAllByText('Mina Kato')).toHaveLength(2);
+    await expect(compare.getByRole('link', { name: m.subject_compare_link() })).toHaveAttribute(
+      'href',
+      comparisonHref(getLocale(), { left: musicSubjects.album.id, right: musicSubjects.event.id }),
+    );
     await userEvent.click(compare.getByRole('button', { name: m.screen_episode_reader_inspect() }));
     const performer = () => compare.getByRole('link', { name: /An Evening at North Quay.*Mina Kato/ });
     const destination = performer().getAttribute('href');
@@ -246,5 +254,119 @@ export const AlbumAndConcert: Story = {
     await userEvent.click(within(dialog).getByRole('button', { name: m.subject_compare_return() }));
     await waitFor(() => expect(performer()).toHaveFocus(), { timeout: 8000 });
     await expect(performer()).toHaveAttribute('href', destination);
+  },
+};
+
+export const DirectEditions: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      prepareFixture={prepareBookShowcase}
+      audienceFixture="book"
+      ratingsFixture="book-showcase-ratings"
+      path={comparisonHref(getLocale(), {
+        left: bookEditions[2]!.id,
+        right: bookEditions[3]!.id,
+        view: 'different',
+      })}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const table = await within(canvasElement).findByRole('table', {}, { timeout: 12000 });
+    await expect(within(table).getByText('352')).toBeVisible();
+    await expect(within(table).getByText('368')).toBeVisible();
+    await expect(within(table).queryByText('Mara Chen')).toBeNull();
+  },
+};
+
+export const DirectCredits: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      audienceFixture="music"
+      ratingsFixture="subject-ratings-global"
+      path={comparisonHref(getLocale(), {
+        left: musicSubjects.album.id,
+        right: musicSubjects.event.id,
+        view: 'shared',
+      })}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const table = await within(canvasElement).findByRole('table', {}, { timeout: 12000 });
+    await expect(within(table).getAllByText('Mina Kato')).toHaveLength(2);
+  },
+};
+
+let comparisonVisit: PageStoryContext | undefined;
+function observeVisit(context: PageStoryContext) {
+  comparisonVisit = context;
+  return () => {
+    if (comparisonVisit === context) comparisonVisit = undefined;
+  };
+}
+
+/** History carries the two admitted IDs and view. Neither the picker draft nor a statement is a route. */
+export const ChangeAndReturn: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      onReady={observeVisit}
+      audienceFixture="music"
+      ratingsFixture="subject-ratings-global"
+      path={comparisonHref(getLocale(), { left: musicSubjects.album.id, right: musicSubjects.event.id })}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await canvas.findByRole('table', {}, { timeout: 12000 });
+    const visit = comparisonVisit;
+    if (!visit) throw new Error('Comparison route did not mount.');
+    const { album, event, recording } = musicSubjects;
+    const atPair = (left: string, right: string) =>
+      waitFor(
+        () => {
+          expect(visit.router.state.location.publicHref).toBe(
+            comparisonHref(getLocale(), { left, right, view: 'shared' }),
+          );
+          const columns = within(canvas.getByRole('table')).getAllByRole('columnheader');
+          expect(columns[0]!.querySelector('a')?.href).toContain(left);
+          expect(columns[1]!.querySelector('a')?.href).toContain(right);
+        },
+        { timeout: 8000 },
+      );
+    await chooseSelectOptionByName(
+      canvas.getByRole('combobox', { name: m.subject_compare_view() }),
+      m.subject_compare_shared(),
+    );
+    await atPair(album.id, event.id);
+    await userEvent.click(canvas.getByRole('button', { name: m.screen_episode_reader_inspect() }));
+    const credit = () => canvas.getByRole('link', { name: /An Evening at North Quay.*Mina Kato/ });
+    await userEvent.click(credit());
+    const inspection = await body.findByRole('dialog');
+    await within(inspection).findByText('Mina Kato', {}, { timeout: 8000 });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(credit()).toHaveFocus(), { timeout: 8000 });
+    await atPair(album.id, event.id);
+    async function replace(label: string, target: string) {
+      await userEvent.click(canvas.getByRole('button', { name: label }));
+      const dialog = await body.findByRole('dialog');
+      await userEvent.type(within(dialog).getByRole('combobox'), target);
+      await userEvent.click(await within(dialog).findByRole('option', {}, { timeout: 8000 }));
+    }
+    await replace(m.subject_compare_change_first(), recording.id);
+    await atPair(recording.id, event.id);
+    await replace(m.subject_compare_change_second(), album.id);
+    await atPair(recording.id, album.id);
+    visit.router.history.back();
+    await atPair(recording.id, event.id);
+    visit.router.history.back();
+    await atPair(album.id, event.id);
+    visit.router.history.push(visit.router.state.location.publicHref + '&realm=' + id(4));
+    await canvas.findByRole('heading', { name: m.not_found_heading() }, { timeout: 8000 });
+    await expect(canvas.queryByRole('table')).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.report_copy() })).toBeNull();
   },
 };

@@ -103,10 +103,23 @@ calendar, and quantities retain units and bounds. A one-sided row describes only
 Relation previews can be incomplete. Spoilers, inaccessible targets, unsupported values and fields
 without a disclosed label stay out. Each side is limited to 512 facts and 512 KiB.
 
-**Show sources** exposes a **Why this value** link for every occurrence. Returning from its dialog
-reads both entries again and restores focus to the same statement if it remains visible. Try the
-[album and concert](../../stories/catalogue/work-relationships/subject-comparison.stories.tsx)
-for a complete overview visit and the film and recording for two people with the same name.
+**Open comparison** leads from an admitted Global pair to the [comparison page](subject-comparison/page.tsx).
+The [address](subject-comparison/address.ts) carries two distinct, ordered Subject IDs and an optional
+view (`shared`, `different` or `single`). A Realm reading supplies no public sharing decision. Keep
+it inline and reject scoped, duplicate or unexpected parameters on the Global route. Picker text,
+evidence, viewer details and results stay out of this address. **Copy link** includes the selected view.
+
+Entry, Back, retry, resuming the document and returning from **Why this value** each request the two
+current overviews in parallel. Global rows use anonymous admission even for members. Suggestions and
+value inspections retain their own reader checks. **Change** keeps the opposite column and view,
+then admits the new pair before pushing its address. Cancel preserves the old reading. Filter the two
+bounded projections in memory. Switching views replaces the URL without reading again. If either
+entry fails, retire the whole result including its titles, links and copy action.
+
+**Show sources** exposes a **Why this value** link for each displayed occurrence. Closing the dialog
+restores focus to that Subject, property and statement if still shown. Otherwise the view selector
+or the overview picker receives focus. Try the [direct editions and music examples](../../stories/catalogue/work-relationships/subject-comparison.stories.tsx)
+for a filtered arrival, two different roles and a return to a specific credit.
 
 ## Choosing a fact to correct
 

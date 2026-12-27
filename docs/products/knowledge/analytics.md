@@ -37,8 +37,15 @@ From a Catalogue overview, choose **Compare with another entry**. Search by name
 REZICS link or exact ID. A film and its soundtrack can share a performer. Check the role on
 each side. Two namesakes can have different entries, even with identical credits.
 
-Open **Show sources**, then **Why this value** to inspect the statement. Closing it returns
-to the comparison. A value shown on only one side can mean that the other entry is incomplete.
+On a site-wide comparison choose **Open comparison**. For two editions, try **Different
+values** to compare page counts, then **Both entries** to check the translation credits.
+**Copy link** keeps the order and view. Each visitor sees the current public facts.
+Comparisons within a Realm stay on the original overview.
+
+Choose **Show sources**, then **Why this value** beside the credit. **Back to comparison**
+checks both entries again. A value shown on one side tells you only what appears here.
+Use **Change** under either title to try another entry. Browser Back returns to the previous
+pair.
 
 ## Count the right thing
 
