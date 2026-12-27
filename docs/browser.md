@@ -100,11 +100,19 @@ the page and choose **Selected passage**, or preview an article, citation or sit
 A context menu request selects the next action. An open clip stays in place until you close it.
 Check the source address and words, edit the citation or add a private annotation. **Save on
 device** keeps them in this browser profile. **Saved clips** returns to that entry.
-Search **Saved** by title, source, passage, note, tag or linked Subject. **Find passage**
-rechecks the address and quote. Context helps distinguish repeated passages. Ambiguity leaves
-the page unchanged. Use **Copy for Knowledge, share or download** to review the Markdown and
-choose whether to include the source URL and your annotation. To create a note, choose
-**Copy Markdown**, then **New Knowledge note**. Paste and save on the website.
+
+Search **Saved** by original or edited title, source, passage, identifier, note,
+tag or linked Subject. **Find passage** rechecks the address and quote on the
+source tab. Ambiguity leaves the page unchanged. **Open in tab** opens the
+device library without reading a page. Select clips across pages and filters,
+then choose **Review** to put them in order. **Save set** keeps the ordered
+selection for later. Follow the [research set guide](products/applications/connect.md#build-a-research-set).
+
+For one clip, choose **Copy for Notes, share or download**. Review the Markdown
+before copying. Annotations, full article text and URLs with queries or fragments
+start excluded. **New private memo** opens `/knowledge/new`. With a common
+explicitly linked Subject, **New notebook note** opens its notebook route with
+the Subject ID. Paste and save on the website. Opening Notes sends no clip.
 See [capture and templates](../packages/web-clipper/README.md).
 
 Use **Web clipper → Subjects → Use this page** to propose a query from the Google Search

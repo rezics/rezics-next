@@ -13,28 +13,58 @@ can read saved material.
 
 1. Highlight text on a page and choose **Web clipper → New clip → Selected passage**.
    Check the words and source address, add a note and choose **Save on device**.
-2. From **Saved**, open the clip and choose **Find passage**. If the page
-   changed or several passages still match, check the source yourself.
+   If Connect finds the same content at that address, open the saved clip or
+   choose **Save another copy** to keep both.
+2. From **Saved**, open the clip and follow the source link. On that page,
+   open Connect in the side panel and choose **Find passage**. If the words
+   changed or several places match, the saved text is still available offline.
 3. To connect the clip to a work, choose **Link a Subject**. **Search this device**
    checks local material. **Look up** sends the reviewed query to REZICS. Compare
    titles and editions in the [Catalogue](../knowledge/catalogue.md) before linking.
 
 Opening [Library](../personal/library.md) or a discussion leaves the clip on your device.
 
-## Use a passage in a Knowledge note
+## Build a research set
 
-1. Open the passage in **Saved** and check its source. Choose
-   **Copy for Knowledge, share or download**. If the address contains a query or
-   fragment, the citation leaves out the whole URL by default. You can include
-   or omit the address without changing the saved clip.
-2. Review the Markdown. Your private annotation starts unchecked each time you
-   open a clip. Tags and surrounding text stay on this device. Choose
-   **Copy Markdown** or copy the selected text manually if the clipboard is
-   unavailable. After a correction, copy again.
-3. Choose **New Knowledge note**. Opening [Knowledge](../personal/knowledge.md)
-   sends only the linked Subject ID if there is one. Sign in if asked, choose a
-   notebook, then paste and save on the website. If you lose your place, reopen
-   the saved clip and review the copy again.
+Open **Web clipper → Saved**. Choose **Open in tab** for a wider view of
+the same device library. Capture new material in the side panel. Refresh the
+library to pick up changes from another window.
+
+1. Search by original or edited title, site, source address, author, passage,
+   identifier, annotation, tag or linked Subject. Use **Filters** to narrow by
+   clip type, a whole tag or the presence of an annotation.
+2. Check clips in the order you want. **Select page** affects only the visible
+   page. Changing pages, searching or opening a clip keeps your selection.
+   With a keyboard, use Tab to reach a checkbox and Space to change it.
+3. Choose **Review** to see all selected clips, including those hidden by a
+   filter. Move clips up or down, or remove them from the selection.
+   **Save set** keeps the name and order of up to 32 clips on this device.
+   Save before closing the view or switching to another window.
+4. Return through **Sets** in the panel or **Research sets** in the tab.
+   A set opens the latest saved copies. Choose **Back to clips** to add more,
+   then **Review → Update set**. To keep the old order too, use **Save as new**.
+   Deleting a set leaves its clips intact.
+
+If a clip is missing, retry the read or remove that entry before exporting.
+Update the set to keep your change. If another window changed the set first,
+save your selection under a new name or reopen the latest set.
+
+## Use clips in Notes
+
+For a single clip, choose **Copy for Notes, share or download**. For a set,
+use the Markdown preview in **Review**. On narrow screens **Preview** jumps
+to the copy.
+
+- Check each citation and passage. A URL containing a query or fragment starts
+  excluded in full. Annotations and full article or template text with embedded
+  links are also opt-in for each clip. Set names, tags and surrounding text stay
+  on this device. Opening a set again resets export choices.
+- Choose **Copy Markdown** or **Save .md**. If clipboard access fails, copy
+  the selected text manually. After a correction, copy again.
+- **New private memo** opens [Notes](../personal/knowledge.md) at
+  `/knowledge/new`. When every clip is explicitly linked to the same Subject,
+  **New notebook note** opens its notebook route with only the Subject ID.
+  Neither link sends the clips. Sign in if asked, paste and save on the website.
 
 ## Compare model answers
 

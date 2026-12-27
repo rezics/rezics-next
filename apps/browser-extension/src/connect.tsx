@@ -13,6 +13,7 @@ export type Intent = {
 
 export type ConnectProps = {
   workspace?: boolean;
+  clipLibrary?: boolean;
   section?: 'chats' | 'help' | 'clip';
   mark: string;
   library?: ComponentProps<typeof Library>;
@@ -23,6 +24,7 @@ export type ConnectProps = {
 
 export function Connect({
   workspace: full = false,
+  clipLibrary,
   section: initial = 'chats',
   mark,
   library,
@@ -30,15 +32,15 @@ export function Connect({
   openWorkspace,
   subscribe,
 }: ConnectProps) {
-  const [section, show] = useState(initial);
+  const [section, show] = useState(clipLibrary ? 'clip' : initial);
   const [pending, queue] = useState<Intent>();
   useEffect(() => {
-    if (full || !subscribe) return;
+    if (full || clipLibrary || !subscribe) return;
     return subscribe((value) => {
       queue(value);
       show('clip');
     });
-  }, [full, subscribe]);
+  }, [full, clipLibrary, subscribe]);
   return (
     <div className="connect-app">
       <div className="shell">
@@ -53,11 +55,11 @@ export function Connect({
             variant="ghost"
             aria-label="Help and permissions"
             aria-pressed={section === 'help'}
-            onClick={() => show('help')}
+            onClick={() => show(clipLibrary && section === 'help' ? 'clip' : 'help')}
           >
             <CircleHelp />
           </Button>
-          {!full && (
+          {!full && !clipLibrary && section !== 'clip' && (
             <Button
               size="icon-sm"
               variant="ghost"
@@ -69,31 +71,36 @@ export function Connect({
             </Button>
           )}
         </header>
-        <nav className="modes" aria-label="Tools">
-          <Button variant="ghost" aria-pressed={section === 'chats'} onClick={() => show('chats')}>
-            <MessagesSquare />
-            Conversations
-          </Button>
-          {!full && (
-            <Button variant="ghost" aria-pressed={section === 'clip'} onClick={() => show('clip')}>
-              <Scissors />
-              Web clipper
-            </Button>
-          )}
-          {full && (
-            <span className="inline-flex items-center gap-2">
-              <HardDrive size={15} />
-              On this device
-            </span>
-          )}
-        </nav>
-        <main hidden={section !== 'chats'}>
-          <Library {...library} />
-        </main>
+        {!clipLibrary && (
+          <>
+            <nav className="modes" aria-label="Tools">
+              <Button variant="ghost" aria-pressed={section === 'chats'} onClick={() => show('chats')}>
+                <MessagesSquare />
+                Conversations
+              </Button>
+              {!full && (
+                <Button variant="ghost" aria-pressed={section === 'clip'} onClick={() => show('clip')}>
+                  <Scissors />
+                  Web clipper
+                </Button>
+              )}
+              {full && (
+                <span className="inline-flex items-center gap-2">
+                  <HardDrive size={15} />
+                  On this device
+                </span>
+              )}
+            </nav>
+            <main hidden={section !== 'chats'}>
+              <Library {...library} />
+            </main>
+          </>
+        )}
         <main hidden={section !== 'clip'}>
           {!full && (
             <Capture
               {...capture}
+              libraryOnly={clipLibrary}
               webOrigin={import.meta.env.REZICS_WEB_ORIGIN}
               request={pending}
               onHandled={() => queue(undefined)}
@@ -102,6 +109,11 @@ export function Connect({
         </main>
         {section === 'help' && (
           <main className="stack">
+            {clipLibrary && (
+              <Button size="sm" variant="outline" onClick={() => show('clip')}>
+                Back to clip library
+              </Button>
+            )}
             <h1>Using Connect</h1>
             <WebLinks />
             <h2>What stays on this device?</h2>

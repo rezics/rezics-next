@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useConversations } from '../conversation-services';
 import { recordDetails, type Summary } from '../library-store';
@@ -15,15 +15,22 @@ export function Related({ term }: { term: string }) {
   const [error, fail] = useState('');
   const [busy, wait] = useState(false);
 
+  const search = useRef<AbortController>(null);
+  useEffect(() => () => search.current?.abort(), []);
+
   async function read(id?: string) {
     wait(true);
     fail('');
     select(undefined);
     try {
       if (id) return select(await getClip(id));
-      const [page, saved] = await Promise.all([listClips(term, 0), listSaved()]);
+      search.current = new AbortController();
+      const [page, saved] = await Promise.all([
+        listClips(term, undefined, undefined, search.current.signal),
+        listSaved(),
+      ]);
       const chats = saved.filter((r) => (r.title + ' ' + r.source).toLowerCase().includes(term.toLowerCase()));
-      show({ clips: page.entries, chats: chats.slice(0, 20), more: page.more || chats.length > 20 });
+      show({ clips: page.entries, chats: chats.slice(0, 20), more: !!page.next || chats.length > 20 });
     } catch {
       fail('Could not read a saved item. Search again to refresh local results.');
     } finally {
