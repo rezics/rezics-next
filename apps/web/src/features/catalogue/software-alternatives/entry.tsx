@@ -52,7 +52,7 @@ function Entry({
         <Search aria-hidden />
         {m.software_alt_find({}, o)}
       </DialogTrigger>
-      <DialogContent className="max-h-[92dvh] grid-rows-[auto_minmax(0,1fr)] p-4 sm:max-w-2xl sm:p-6">
+      <DialogContent className="overflow-clip grid-rows-[auto_minmax(0,1fr)] gap-3 p-4 sm:max-w-2xl sm:p-6">
         <div className="min-w-0 pe-9">
           <DialogTitle>{m.software_alt_find({}, o)}</DialogTitle>
           <DialogDescription className="mt-1 line-clamp-2 wrap-anywhere">

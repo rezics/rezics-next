@@ -1084,25 +1084,26 @@ export function SubjectPage({
           realm={realm}
           returnTo={readingOrigin}
           sourcesInFooter
-        />
-        {ratingTarget &&
-          read?.subject.type === 'rezics:SoftwareRelease' &&
-          !framed &&
-          !readerPreferencesPending &&
-          !realm &&
-          !page.requestedBoard &&
-          !page.requestedReader &&
-          page.context?.population.kind !== 'realm' &&
-          read.subject.context === candidateContext && (
-            <SoftwareAlternatives
-              source={page}
-              queryKey={communityQueryKey}
-              id={ratingTarget.id}
-              title={ratingTarget.title}
-              fields={softwareFacts}
-              locale={locale}
-            />
-          )}
+        >
+          {ratingTarget &&
+            read?.subject.type === 'rezics:SoftwareRelease' &&
+            !framed &&
+            !readerPreferencesPending &&
+            !realm &&
+            !page.requestedBoard &&
+            !page.requestedReader &&
+            page.context?.population.kind !== 'realm' &&
+            read.subject.context === candidateContext && (
+              <SoftwareAlternatives
+                source={page}
+                queryKey={communityQueryKey}
+                id={ratingTarget.id}
+                title={ratingTarget.title}
+                fields={softwareFacts}
+                locale={locale}
+              />
+            )}
+        </SoftwareReleaseFacts>
         {ratingTarget && read?.subject.type === 'rezics:SoftwareRelease' && (
           <ReleaseRatings
             target={{ ...ratingTarget, type: read.subject.type, facts: softwareRatingFacts(softwareFacts, locale) }}
