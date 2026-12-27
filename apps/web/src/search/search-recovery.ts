@@ -20,6 +20,7 @@ export type SearchWireResponse = {
 };
 export type SearchRecoveryState =
   | { status: 'ready' }
+  | { status: 'collection-order-unsupported'; collectionId: string }
   | { status: 'sparse' | 'exhausted'; asOf?: string }
   | {
       status:

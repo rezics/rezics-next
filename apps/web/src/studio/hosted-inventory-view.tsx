@@ -21,6 +21,7 @@ import {
 import { HostedHistoryDisclosure } from './hosted-history-view';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { titleCopy } from './manuscript-title-copy';
+import { orderCopy } from './manuscript-order-copy';
 import {
   type HostedInventoryVisit,
   hostedBookAnchor,
@@ -215,6 +216,14 @@ function BookRow({
               </a>
               <NativeDisclosure label={m.studio_book_organize({}, options)}>
                 <div className="grid gap-1">
+                  <a
+                    className={bookActionClass}
+                    href={localizeHref('/studio?orderEditor=' + book.catalogueId, options)}
+                    onClick={preserveReturn}
+                  >
+                    {orderCopy[locale].manage}
+                    <span className="sr-only"> — {label}</span>
+                  </a>
                   <a className={bookActionClass} href={localizeHref(`${href}&points=1`, options)}>
                     {m.studio_draft_point_entry({}, options)}
                   </a>

@@ -29,20 +29,25 @@ function RatingOrderHelp({
   id,
   locale,
   ratingPopulation,
+  collection,
 }: {
   id: string;
   locale: string;
   ratingPopulation?: string | undefined;
+  collection: boolean;
 }) {
   const options = { locale: locale as never };
+  const explanation = !ratingPopulation
+    ? m.rating_public_ordering
+    : collection
+      ? m.search_population_collection_unsupported
+      : m.search_population_order_help;
   return (
     <>
       <p id={id} className="mt-2 max-w-prose px-2">
         {m.search_population_help({}, options)}
       </p>
-      <p className="mt-1 max-w-prose px-2 text-muted-foreground">
-        {ratingPopulation ? m.search_population_order_help({}, options) : m.rating_public_ordering({}, options)}
-      </p>
+      <p className="mt-1 max-w-prose px-2 text-muted-foreground">{explanation({}, options)}</p>
     </>
   );
 }
@@ -201,7 +206,12 @@ export function SearchSort({
           <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm px-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
             {m.search_reader_rating_help_title({}, messageLocale)}
           </NativeDisclosureSummary>
-          <RatingOrderHelp id={populationHelpId} locale={locale} ratingPopulation={ratingPopulation} />
+          <RatingOrderHelp
+            id={populationHelpId}
+            locale={locale}
+            ratingPopulation={ratingPopulation}
+            collection={state?.resourceScope?.kind === 'collection'}
+          />
         </details>
       )}
     </form>

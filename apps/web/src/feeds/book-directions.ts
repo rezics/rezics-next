@@ -42,13 +42,22 @@ export function bookSearchChoices(settings: SidebarSettings) {
 /** Spread repeated titles and similar openings across a bounded preview. No labels or inferred genres. */
 function sampleBooks(books: TopicBook[], day: number) {
   if (!books.length) return books;
-  const offset = day % books.length;
+  // Space the first picks across the page and move them together each day.
+  // Keep the remaining ranks for substitutions and the rest of a final page.
+  const ranks = new Set<number>();
+  let start = 0;
+  for (let left = Math.min(shelfSize, books.length); left > 0; left--) {
+    ranks.add(start);
+    start += Math.floor((books.length - start) / left);
+  }
+  for (const rank of books.keys()) ranks.add(rank);
   const titles = new Set<string>();
   const openings = new Set<string>();
   const first: TopicBook[] = [],
     similar: TopicBook[] = [],
     repeats: TopicBook[] = [];
-  for (const book of [...books.slice(offset), ...books.slice(0, offset)]) {
+  for (const rank of ranks) {
+    const book = books.at((day + rank) % books.length)!;
     const title = normalize(book.title);
     const opening = words(book.summary?.description?.value ?? '')
       .slice(0, 4)

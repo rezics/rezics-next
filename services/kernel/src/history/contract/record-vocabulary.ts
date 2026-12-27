@@ -30,6 +30,8 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'content.favorite.change': 2002,
   'content.manuscript.set_title_editor': 2003,
   'content.manuscript.edit_title': 2004,
+  'content.manuscript.set_order_editor': 2005,
+  'content.manuscript.reorder_chapters': 2006,
   'context.create': 3000,
   'context:delete': 3001,
   'context:restore': 3002,

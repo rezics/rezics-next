@@ -11,9 +11,9 @@ WITH selected AS MATERIALIZED (
         SELECT 1 FROM access.erasure e WHERE e.route = i.route AND e.account_id = :owner_id::uuid
       )
     ))
-    AND g.grant_role = 'content.manuscript.title_editor'
-  ORDER BY g.erasure_key LIMIT 2
+    AND g.grant_role IN ('content.manuscript.title_editor', 'content.manuscript.order_editor')
+  ORDER BY g.erasure_key LIMIT 3
 )
 DELETE FROM access.resource_role_grant g USING selected s
 WHERE g.route = s.route AND g.erasure_key = s.erasure_key
-RETURNING g.erasure_key;
+RETURNING g.grant_role;

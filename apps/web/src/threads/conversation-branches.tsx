@@ -444,7 +444,7 @@ export function ConversationBranches({
     if (!id || !current || (opening ? !first : !row.ancestors.length && !nextBranch.has(row.index))) return;
     return {
       type: 'item',
-      label: opening ? m.conversation_scope() : m.conversation_reply_path(),
+      label: opening || !row.ancestors.length ? m.conversation_scope() : m.conversation_show_reply_chain(),
       icon: opening ? <ListTreeIcon /> : <GitBranchIcon />,
       onSelect: () => {
         const list = listRef.current;

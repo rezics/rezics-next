@@ -66,9 +66,10 @@ export function ConversationPath({
 }) {
   // A closed path never inspects the text of its ancestors.
   const [open, setOpen] = useState(false);
+  const label = row.ancestors.length ? m.conversation_reply_path() : m.conversation_scope();
   return (
     <ConversationTool
-      label={`#${row.index + 1} ${m.conversation_reply_path()}`}
+      label={`#${row.index + 1} ${label}`}
       icon={GitBranchIcon}
       menuId={menuId}
       onOpenChange={setOpen}
@@ -76,7 +77,7 @@ export function ConversationPath({
       {open ? (
         <>
           <nav
-            aria-label={`${m.conversation_reply_path()} · ${m.thread_branch_position({ position: row.index + 1 })}`}
+            aria-label={`${label} · ${m.thread_branch_position({ position: row.index + 1 })}`}
             className="min-w-0 divide-y border-y"
           >
             {row.ancestors.length ? (

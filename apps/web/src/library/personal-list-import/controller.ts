@@ -148,9 +148,8 @@ function unappliedEffects(rows: VndbRow[], outcomes: Map<string, VndbOutcome>): 
 
 function effectsFromCommands(
   commands: readonly Extract<VndbCommand, { kind: 'apply' }>[],
-  rows: readonly VndbRow[],
+  byOrdinal: ReadonlyMap<number, VndbRow>,
 ): VndbEffect[] {
-  const byOrdinal = new Map(rows.map((row) => [row.ordinal, row]));
   return commands.flatMap((command) =>
     command.body.rows.flatMap((row) => {
       const effects: VndbEffect[] = [];
@@ -322,6 +321,13 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
     }
   }
 
+  function pendingBatch(): VndbEffect[] {
+    if (!currentApply) return [];
+    return effectsFromCommands([currentApply], rows).filter(
+      (effect) => !outcomes.has(effectKey(effect.ordinal, effect.reviewId, effect.kind)),
+    );
+  }
+
   function snapshot(): VndbJourneySnapshot {
     if (!live()) clearForReplacement();
     const receipts = [...outcomes.values()].sort((a, b) => a.ordinal - b.ordinal);
@@ -329,11 +335,7 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
     const unattemptedEffects = selected.length
       ? unappliedEffects(selected, outcomes)
       : retiredUnattempted.filter((effect) => !outcomes.has(effectKey(effect.ordinal, effect.reviewId, effect.kind)));
-    const pendingEffects = currentApply
-      ? effectsFromCommands([currentApply], selected).filter(
-          (effect) => !outcomes.has(effectKey(effect.ordinal, effect.reviewId, effect.kind)),
-        )
-      : [];
+    const pendingEffects = pendingBatch();
     for (const effect of pendingEffects) {
       const remembered = effectReferences.get(effectKey(effect.ordinal, effect.reviewId, effect.kind));
       if (remembered) Object.assign(effect, remembered);
@@ -468,8 +470,14 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
     if (ticket !== generation) return snapshot();
     if (response && 'status' in response && ['denied', 'not-found', 'conflict'].includes(response.kind)) {
       generation += 1;
-      retirePrivateReview();
-      stage = 'results';
+      if (response.kind === 'not-found' && !page && !limits) {
+        // A missing retained address grants no authority to replace, cancel or discard that upload.
+        clearForReplacement();
+        notice = response;
+      } else {
+        retirePrivateReview();
+        stage = 'results';
+      }
     }
     if (!response || response.kind !== 'page' || !live()) return snapshot();
     if (
@@ -818,6 +826,9 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
   async function backToReview(): Promise<VndbJourneySnapshot> {
     if (stage === 'applying' || !uploadId || unknown || sourceRetired || cancelled) return snapshot();
     confirmed = [];
+    applyQueue = [];
+    currentApply = null;
+    stopped = null;
     stage = 'results';
     return loadPage(pageOffset);
   }
@@ -869,10 +880,25 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
   }
 
   async function resume(): Promise<VndbJourneySnapshot> {
-    if (stopped !== 'deadline' || !currentApply || !live() || pending > 0) return snapshot();
+    if (
+      stage !== 'results' ||
+      stopped !== 'deadline' ||
+      !currentApply ||
+      !live() ||
+      sourceRetired ||
+      unknown ||
+      pending > 0
+    )
+      return snapshot();
+    // A deadline acknowledges a prefix. Keep the remaining confirmed IDs and all later batches in order.
+    const remaining = pendingBatch().map(effectRow);
+    if (remaining.length) applyQueue[0] = freezeVndbCommand({ ...currentApply, body: { rows: remaining } });
+    else applyQueue.shift();
+    currentApply = applyQueue[0] ?? null;
+    stopApply = false;
     stopped = null;
     stage = 'applying';
-    return continueApply(currentApply);
+    return continueApply();
   }
 
   async function cancelAdmission(): Promise<VndbJourneySnapshot> {
