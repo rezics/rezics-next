@@ -921,14 +921,11 @@ test('overlapping ordered grants pair initial inverse and Page membership with i
       (
         await admin.query(
           `SELECT order_key,target_revision,present FROM semantic.outbound_link
-           WHERE subject_id=$1 AND target_subject_id=$2 ORDER BY present`,
+           WHERE subject_id=$1 AND target_subject_id=$2`,
           [holders.get(delayed), target],
         )
       ).rows,
-    ).toEqual([
-      { order_key: labelOrderKey(originalLabels), target_revision: 0, present: false },
-      { order_key: labelOrderKey(labels), target_revision: 2, present: true },
-    ]);
+    ).toEqual([{ order_key: labelOrderKey(labels), target_revision: 2, present: true }]);
   } finally {
     relays.resume();
   }

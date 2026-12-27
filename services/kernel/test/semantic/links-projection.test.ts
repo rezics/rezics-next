@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { withQueryAccounting } from '../../src/database/pool.ts';
 import { LINKS_PROJECTED } from '../../src/semantic/events.ts';
-import { LINKS_CONSUMER, linkProjection } from '../../src/semantic/links.ts';
+import { applyRelationProjection, LINKS_CONSUMER, linkProjection } from '../../src/semantic/links.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import deleteMovedAgentLinks from '../../src/semantic/account-agent-reversal-delete-links.sql';
@@ -314,7 +314,7 @@ test('the relay writes mixed Context layers in one batch per receiver', async ()
   }
 });
 
-test('outbound mirror re-emission retires moved Context keys and ignores stale revisions', async () => {
+test('one Context membership survives reordering, endpoint replacement and replay after removal', async () => {
   const sourcePartition = nextPartition++;
   const route = sourcePartition << 4;
   const source = newId(route);
@@ -418,7 +418,6 @@ test('outbound mirror re-emission retires moved Context keys and ignores stale r
     })),
   ).toEqual([
     { context_id: GLOBAL_CONTEXT, target_subject_id: globalTarget, order_key: '0base', present: true },
-    { context_id: context, target_subject_id: oldContextTarget, order_key: '0context', present: false },
     { context_id: context, target_subject_id: oldContextTarget, order_key: '0new-context', present: true },
   ]);
 
@@ -441,12 +440,43 @@ test('outbound mirror re-emission retires moved Context keys and ignores stale r
   });
   expect(await globalCount()).toBe(1);
 
-  await append(sourcePartition, [change(6, oldContextTarget, '0new-context', false)]);
+  // A target-sorted diff can put the positive first and split the old inverse
+  // removal into the next event of the same envelope.
+  const replacement = newId(route);
+  await append(sourcePartition, [
+    change(6, replacement, '0context'),
+    change(6, oldContextTarget, '0new-context', false),
+  ]);
   await projection.run(sourcePartition);
-  expect((await readRows()).find((row) => row.order_key === '0new-context')).toMatchObject({
-    present: false,
-    source_revision: 6,
-  });
+  rows = await readRows();
+  expect(rows.filter((row) => row.context_id === context)).toMatchObject([
+    { target_subject_id: replacement, order_key: '0context', present: true, source_revision: 6 },
+  ]);
+  const inverses = await admin.query(
+    `SELECT subject_id::text, present FROM semantic.inbound_link
+     WHERE route=$1 AND source_subject_id=$2 AND context_id=$3 AND statement_id=$4 ORDER BY present`,
+    [route, source, context, statement],
+  );
+  expect(inverses.rows).toEqual([
+    { subject_id: oldContextTarget, present: false },
+    { subject_id: replacement, present: true },
+  ]);
+
+  await append(sourcePartition, [change(7, replacement, '0context', false)]);
+  await projection.run(sourcePartition);
+  await append(sourcePartition, [change(6, oldContextTarget, '0late')]);
+  await projection.run(sourcePartition);
+  rows = await readRows();
+  expect(rows.filter((row) => row.context_id === context)).toMatchObject([
+    { target_subject_id: replacement, order_key: '0context', present: false, source_revision: 7 },
+  ]);
+  const first = change(8, replacement, '0first');
+  const conflict = change(8, oldContextTarget, '0other');
+  const conflictingBatch = () => applyRelationProjection(pool, [{ position: 1n, events: [first, conflict] }]);
+  await expect(conflictingBatch()).rejects.toThrow('Conflicting outbound membership values');
+  conflict.data.changes[0]!.slot_id = newId(route);
+  await expect(conflictingBatch()).rejects.toThrow('Outbound membership cannot change slot');
+  expect(await readRows()).toEqual(rows);
   expect(await globalCount()).toBe(1);
 });
 

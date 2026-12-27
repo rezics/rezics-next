@@ -17830,7 +17830,7 @@ ALTER TABLE ONLY semantic.outbound_link_count
 --
 
 ALTER TABLE ONLY semantic.outbound_link
-    ADD CONSTRAINT outbound_link_pkey PRIMARY KEY (route, subject_id, context_id, property, filter_value, order_key, target_subject_id, statement_id);
+    ADD CONSTRAINT outbound_link_pkey PRIMARY KEY (route, subject_id, context_id, property, filter_value, statement_id);
 
 
 --
@@ -19873,13 +19873,6 @@ CREATE INDEX outbound_link_present ON semantic.outbound_link USING btree (route,
 --
 
 CREATE INDEX outbound_link_source_rows ON semantic.outbound_link USING btree (route, subject_id, statement_id, erasure_key);
-
-
---
--- Name: outbound_link_statement; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX outbound_link_statement ON semantic.outbound_link USING btree (route, subject_id, context_id, property, filter_value, statement_id, source_revision DESC, source_security_revision DESC, present DESC, target_date_version DESC, target_revision DESC);
 
 
 --

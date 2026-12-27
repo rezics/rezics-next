@@ -15,6 +15,25 @@ distinct Quotation holders in one statement, using at most 100 exact route and S
 It makes no such read for other holders. Group local writes once by route. Match erasure roles
 by original page position before filtering redirected rows. A forwarded page resolves its own roles.
 
+### Outbound membership
+
+The [holder writer](../upsert-outbound-links.sql) and [mapping writer](../identity-epoch-mapping-outbound.sql)
+share one primary key across present and absent rows. It contains route, holder, Context, property,
+filter and statement. A continuing assertion keeps its slot and erasure key. Display order and target
+can move. Live reads still break order ties by target and statement.
+
+[Fold the forward diff](../links.ts) before receiver paging and role assignment. Compare source revision,
+security revision and envelope position. Keep the final occurrence for the same address. A replacement
+can sort ahead of its removal in the same envelope. Install the new address once and deliver both inverse
+addresses independently. Conflicting slots or simultaneous positive destinations for one membership
+invalidate the batch.
+
+Each serializable command gates the Source and updates an existing member or inserts a missing member,
+including an initial absence. An insert collision on the membership key rolls back capture and the page
+claim. [Retry the command](../outbound-membership.ts) within its existing deadline. Only applied Global
+changes contribute the difference between the new and previous live relation flags. Holder and target
+refreshes require the observed slot and membership, advance only their own key and cannot create a row.
+
 ### Date order and membership
 
 For a date-ordered inverse such as a Work's editions, the earliest disclosed, nondeprecated Global publication date of each holder determines its position. A missing date sorts last. The forward order uses the target's corresponding key. The [native Page diff](../subject-page-publication-native.ts) advances the owning Subject's date clock with the public minimum. Whole-Subject visibility changes and the first delivery of a relevant imported Source withdrawal also advance that clock. Removal of an already fenced date covers a concurrent loss of the reverse dependency. Creation starts at zero.

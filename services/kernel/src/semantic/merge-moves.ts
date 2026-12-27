@@ -21,7 +21,7 @@ import readMember from './merge-moves-read-member.sql';
 import updateMember from './merge-moves-update-member.sql';
 import upsertInboundLinks from './upsert-inbound-links.sql';
 import recordMovedAgentLinks from './account-agent-record-moved-links.sql';
-import upsertOutboundLinks from './upsert-outbound-links.sql';
+import { writeOutboundLinks } from './outbound-membership.ts';
 import pageOutbound from './list-outbound-merge.sql';
 import readLatestRevision from './merges-read-latest-revision.sql';
 import clearProjectionPending from './merge-clear-projection-pending.sql';
@@ -305,7 +305,7 @@ export async function moveMergePage(
       pool,
       { maintenance: true, partition: partitionOf(sourceRoute) },
       async (tx, { transactionId }) => {
-        await upsertOutboundLinks.run(tx, {
+        await writeOutboundLinks(tx, {
           route: sourceRoute,
           transaction_id: transactionId,
           changes: page.value.outbound.map((link) => ({
