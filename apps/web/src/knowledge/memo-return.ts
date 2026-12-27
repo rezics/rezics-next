@@ -9,7 +9,7 @@ type Position = {
   resume?: { cursor: string; examined: number; windows: number };
   filters: MemoFilters;
 };
-export type MemoPosition = Position & { beforeJournal?: Position };
+export type MemoPosition = Position & { beforeJournal?: Position; beforeTag?: Position };
 
 export function firstMemos(filters: MemoFilters = {}): MemoPosition {
   return { cursor: undefined, trail: startTrail(undefined), filters };

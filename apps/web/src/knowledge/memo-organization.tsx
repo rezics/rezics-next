@@ -5,6 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { memoTag, validMemoTag, type MemoOrganization } from './memo';
+import { MemoTagChoices, type TagReader } from './memo-tag-choices';
 import { knowledgeControl } from './workspace';
 
 export function MemoHelp({
@@ -112,20 +113,23 @@ export function MemoOrganizationEditor({
   value,
   update,
   changed,
+  reader,
   disabled,
 }: {
   value: OrganizationDraft;
   update: (value: OrganizationDraft) => void;
   changed: boolean;
+  reader?: TagReader | undefined;
   disabled: boolean;
 }) {
+  const [composing, setComposing] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const error = useId();
   const field = useRef<HTMLInputElement>(null);
   const tag = pendingTag(value);
-  const add = () => {
-    if (!tag || disabled) return;
-    update({ ...value, tags: [...value.tags, tag], input: '' });
+  const add = (label = tag) => {
+    if (!label || disabled || !pendingTag({ ...value, input: label })) return;
+    update({ ...value, tags: [...value.tags, label], input: '' });
     field.current?.focus();
   };
   return (
@@ -170,11 +174,11 @@ export function MemoOrganizationEditor({
                 field.current?.focus();
               }}
             >
-              <bdi className="truncate">{entry}</bdi>
+              <bdi className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{entry}</bdi>
               <X aria-hidden />
             </Button>
           ) : (
-            <bdi key={entry} className="rounded-md bg-muted px-2 py-1 text-sm">
+            <bdi key={entry} className="max-w-full rounded-md bg-muted px-2 py-1 text-sm [overflow-wrap:anywhere]">
               {entry}
             </bdi>
           ),
@@ -196,6 +200,8 @@ export function MemoOrganizationEditor({
             aria-describedby={tag === null ? error : undefined}
             value={value.input}
             disabled={disabled || value.tags.length >= 12}
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={() => setComposing(false)}
             onChange={(event) => update({ ...value, input: event.currentTarget.value })}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) return;
@@ -217,14 +223,21 @@ export function MemoOrganizationEditor({
             className="ui-touch-target"
             disabled={disabled || !tag}
             aria-label={m.notes_workspace_add()}
-            onClick={add}
+            onClick={() => add()}
           >
             <Plus aria-hidden />
           </Button>
         </div>
         <p id={error} role={tag === null ? 'alert' : undefined} className="py-1 text-sm text-muted-foreground">
-          {tag === null || value.tags.length === 12 ? m.notes_workspace_tag_error() : m.notes_workspace_organize()}
+          {tag === null || value.tags.length === 12
+            ? m.notes_workspace_tag_error()
+            : reader && tag
+              ? m.notes_tag_choose()
+              : m.notes_workspace_organize()}
         </p>
+        {reader && expanded && !disabled && !composing && value.tags.length < 12 && (
+          <MemoTagChoices reader={reader} input={value.input} selected={value.tags} choose={add} />
+        )}
       </div>
     </div>
   );
