@@ -67,13 +67,15 @@ export type FigureRow = {
   agrees: boolean;
 };
 
+export const FIGURE_KEY_LIMIT = 256;
+
 export function figureKeys(input: Request, partition?: number) {
   if (
     routeOf(input.realmId) === null ||
     input.realmId === GLOBAL_CONTEXT ||
     routeOf(input.questionId) === null ||
     !Array.isArray(input.subjectIds) ||
-    input.subjectIds.length > 256 ||
+    input.subjectIds.length > FIGURE_KEY_LIMIT ||
     new Set(input.subjectIds).size !== input.subjectIds.length
   )
     throw new ProblemError('invalid_request');

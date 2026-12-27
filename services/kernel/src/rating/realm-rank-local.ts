@@ -7,9 +7,10 @@ import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { snapshotReadActor, type Actor, type SubjectCanonicalNameKey } from './dependencies.ts';
 import { storedScore, validName } from './realm-rank-canonical-order.ts';
-import { figureKeys, proveFigureRows, type FigureRow } from './realm-rank-figures.ts';
+import { proveFigureRows } from './realm-rank-figures.ts';
 import homesStatement from './realm-rank-local-homes.sql';
 import { checkSelection, type SelectionEvidence } from './realm-rank-observation.ts';
+import { figurePackets, type Figures } from './realm-rank-packets.ts';
 import { readRankTailBatch } from './realm-rank-tail.ts';
 import type { RealmRankOrderObservation, RealmRankOrderSource, RealmRankScoredHome } from './realm-rank.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
@@ -155,7 +156,6 @@ async function seek(client: PoolClient, scope: SelectionEvidence, input: Input) 
 }
 
 type Proof = (ids: string[]) => Promise<Map<string, Point>>;
-type Figures = (client: PoolClient, keys: ReturnType<typeof figureKeys>) => Promise<readonly FigureRow[]>;
 
 /** Reuse exact routed evidence at the very same snapshot as the ordering keys. */
 function proofs(
@@ -169,13 +169,7 @@ function proofs(
   const publications = 'occupied' in observed ? null : new Map(observed.scoredHomes.map((h) => [h.partition, h]));
   return async (ids) => {
     const result = new Map<string, Point>();
-    for (let i = 0; i < ids.length; i += 256) {
-      const keys = figureKeys({
-        realmId: scope.populationId,
-        questionId: scope.question.id,
-        subjectIds: ids.slice(i, i + 256),
-      });
-      const rows = await read(client, keys);
+    for await (const { keys, rows } of figurePackets(client, scope, ids, read)) {
       const positions = new Map<number, string>();
       for (const row of rows) {
         // The cut and these route-first points read the same rows on the same
@@ -242,7 +236,7 @@ async function complement(
     for (const home of observed.canonicalPopulation.homes) occupied.push(home.partition);
     for (const home of observed.scoredHomes) publications.add(home.partition);
   }
-  type Head = { batch: Point[]; offset: number };
+  type Head = { batch: Point[]; offset: number; exhausted: boolean };
   const compare = (a: Head, b: Head) => compareNames(keyOf(a.batch[a.offset]!), keyOf(b.batch[b.offset]!));
   const fill = async (partitions: number[], lower: Key | null, size: number) => {
     for (const _ of partitions) reserve(size);
@@ -258,7 +252,8 @@ async function complement(
           throw unavailable();
         return point;
       });
-      if (batch.length) heads.push({ batch, offset: 0 });
+      // validateWalk requires an explicit empty successor for every short batch.
+      if (batch.length) heads.push({ batch, offset: 0, exhausted: batch.length < size });
     }
     return heads;
   };
@@ -270,6 +265,7 @@ async function complement(
     const next = head.batch[head.offset++]!;
     points.push(next);
     if (points.length === limit) break;
+    if (head.exhausted && head.offset === head.batch.length) continue;
     const refill =
       head.offset === head.batch.length
         ? (await fill([next.partition], keyOf(next), Math.min(16, limit - points.length)))[0]

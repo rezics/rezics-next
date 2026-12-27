@@ -32,14 +32,8 @@ import { createRankTailSource, readRankTail } from './realm-rank-tail.ts';
 import readRankPrior from './realm-rank-prior.sql';
 import readStandardQuestion from './realm-rank-standard-question.sql';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
-import figureStatement from './realm-rank-figures.sql';
-import {
-  createFigureSource,
-  figureKeys,
-  proveFigureRows,
-  type FigureRow,
-  type RealmRankFigureSource,
-} from './realm-rank-figures.ts';
+import { readRankFigures } from './realm-rank-packets.ts';
+import { createFigureSource, figureKeys, proveFigureRows, type RealmRankFigureSource } from './realm-rank-figures.ts';
 import {
   createRankCatalogue,
   withLocalRankPage,
@@ -727,8 +721,7 @@ function catalogueIO(deps: Dependencies) {
     snapshot<T>(deadline: number, read: (client: PoolClient) => Promise<T>) {
       return withBoundedReadOnlyTransaction(deps.pool, deadline, read, readOptions);
     },
-    figures: async (client: PoolClient, keys: ReturnType<typeof figureKeys>) =>
-      (await client.query<FigureRow>(figureStatement.sql, nativeQueryValues(figureStatement, keys))).rows,
+    figures: readRankFigures,
   };
 }
 

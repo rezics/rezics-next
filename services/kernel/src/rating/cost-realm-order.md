@@ -303,8 +303,10 @@ One standalone [local window](realm-rank-local.ts) costs two captures, BEGIN and
   Each source row has one extra B-tree entry and corresponding maintenance on key changes and removal.
   No additional projection or cross-home writer exists.
 - Difficult active complement, possibly after the name seek. One lateral [walk](realm-rank-tail.ts)
-  opens one survivor per occupied home. Charge up to 2P steps and 3P proof IDs, with one statement per
-  256 proof IDs rounded up. Sort at most P heads and retain the first B for merging. Every other home
+  opens one survivor per occupied home. Charge up to 2P steps and 3P proof IDs, in logical batches of
+  up to 256 proof IDs. [Pack](realm-rank-packets.ts) at most four batches per statement, rounded
+  up. Each batch retains its own home checks. The request carries at most 1,024 IDs with routes
+  and holds at most that many returned figures at a time before reconciliation. Sort at most P heads and retain the first B for merging. Every other home
   already has B earlier competitors. Each consumed buffer can trigger one more walk and at most one
   point batch, with at most B−1 refills of b ≤ 16. The local run bounds above apply to each walk.
   For each exact batch add four home points per distinct home in that batch, then three points per ID.
@@ -333,7 +335,9 @@ Each window also pays for BEGIN, COMMIT and three selection points within its sn
 Realm head rows, four question rows and three prior rows. Total statements are
 `2(T+1) + 6W` plus ordered reads, exact batches and local walks as above. For A = A_R + A_Q,
 one nonempty direct window costs `14 + 2A`, down from `22 + 6A`. One dense probe with 4,096
-walks, both jump endpoints and a survivor per home adds 49 statements for that shape.
+walks, both jump endpoints and a survivor per home adds 13 statements for that shape
+(one walk and 12 packed reads for 12,288 proof IDs, previously one walk and 48 reads).
+Packing does not reduce the number of index probes or certified facts.
 Refills and terminal probes pay their own window and key costs. Charge closing selection on
 failure too. Search generation, Subject access, predicates, hydration and other owners remain
 additional. This does not establish the [full page budgets](../../../../docs/search/filtered-list-cost.md#budgets).

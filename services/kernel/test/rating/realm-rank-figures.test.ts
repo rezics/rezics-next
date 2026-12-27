@@ -1,6 +1,14 @@
 import { expect, test } from 'bun:test';
+import type { PoolClient } from 'pg';
+import { readRankFigures } from '../../src/rating/realm-rank-packets.ts';
 import { ProblemError } from '../../src/http/problem-error.ts';
-import { createFigureSource, type FigureRow, type RealmRankFigureScope } from '../../src/rating/realm-rank-figures.ts';
+import {
+  createFigureSource,
+  figureKeys,
+  proveFigureRows,
+  type FigureRow,
+  type RealmRankFigureScope,
+} from '../../src/rating/realm-rank-figures.ts';
 import type { SelectionEvidence } from '../../src/rating/realm-rank-observation.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
@@ -333,4 +341,23 @@ test('prepared equality keeps a raw prior change even if both live selections ar
       rawPrior = { ...rawPrior, active: true };
     }),
   ).rejects.toMatchObject({ code: 'search_restart_required' });
+});
+
+test('packed tail proofs accept reordered packets but never replace a key from another packet', async () => {
+  const first = figureKeys({ ...selected, subjectIds: [mira.subjectId, siege.subjectId] });
+  const second = figureKeys({ ...selected, subjectIds: [eric.subjectId] });
+  const m = { ...mira, packet: 1 };
+  const s = { ...siege, packet: 1 };
+  const e = { ...eric, packet: 2 };
+  async function prove(rows: (FigureRow & { packet: number })[]) {
+    const client = { query: async () => ({ rows }) } as unknown as PoolClient;
+    const proof = await readRankFigures(client, first, [second]);
+    return [...proveFigureRows(first, proof.slice(0, 2), scope), ...proveFigureRows(second, proof.slice(2), scope)].map(
+      (point) => point.subjectId,
+    );
+  }
+  expect(await prove([e, s, m])).toEqual([mira.subjectId, siege.subjectId, eric.subjectId]);
+  await expect(prove([s, m])).rejects.toMatchObject({ code: 'index_not_ready' });
+  await expect(prove([e, m, m])).rejects.toMatchObject({ code: 'index_not_ready' });
+  await expect(prove([{ ...e, packet: 1 }, { ...s, packet: 2 }, m])).rejects.toMatchObject({ code: 'index_not_ready' });
 });
