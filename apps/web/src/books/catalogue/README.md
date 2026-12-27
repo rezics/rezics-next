@@ -167,10 +167,10 @@ The [Books journey stories](../../stories/feeds/home/book-interests.stories.tsx)
 signed-in choices, filtered lists, an empty shelf, saved chapter return and a withdrawn Zone source.
 `feeds-book-interests--guest-without-facets` and `--without-facets` use only titles and synopses for
 their selection. `--pin-literal-search` exercises the compact save, pin and unpin controls by keyboard.
-The **Library → Reading → Book Library Visit** stories use the actual application router.
+The **Book → Catalogue** stories use the actual application router.
 `pages-books-catalogue--public-entry` opens `/books?view=catalogue` and `--member-shelf-handoff` presents the signed-in shelf handoff.
 The preview follows the entry's links and GET forms in its mounted router. The public entry uses sourced classics for Book and separate illustrative records for BookSeries and Edition.
-[Book Library visit stories](../../stories/library/reading/book-library-catalogue.stories.tsx)
+[Book catalogue stories](../../stories/library/reading/book-library-catalogue.stories.tsx)
 
 In **Discover → Search → Book Results**, `discover-search-book-results--complete-book-list` opens the global Book results.
 `--empty`, `--sparse` and `--unavailable-recovery` cover Search recovery. `--large-book-list` supplies 240 Book

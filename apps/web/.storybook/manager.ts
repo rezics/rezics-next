@@ -12,11 +12,12 @@ addons.setConfig({
     collapsedRoots: [
       'zones',
       'book',
+      'library',
+      'studio',
       'feeds',
       'lists',
       'discover',
       'realms',
-      'library',
       'subjects',
       'community',
       'commerce',
@@ -26,9 +27,7 @@ addons.setConfig({
       'moderation',
       'staff',
       'site-shell',
-      'creator-center',
       'geography',
-      'studio',
     ],
   },
 });

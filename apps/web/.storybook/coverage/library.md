@@ -132,6 +132,9 @@ Shortcut patterns supply the links directly in a guest preview. Use the Library 
 
 | Route | Outcome | Viewer | Story |
 | --- | --- | --- | --- |
+| apps/web/src/routes/library/index.tsx | Resume a saved chapter or inspect progress alongside tracked books | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#MixedShelf |
+| apps/web/src/routes/library/index.tsx | Browse a large shelf in table view | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#MemberLarge |
+| apps/web/src/routes/library/index.tsx | Review a shelf filtered by status and type | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#MemberFiltered |
 | apps/web/src/routes/library/index.tsx | Open the personal shelf and select entries | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#SignedIn |
 | apps/web/src/routes/library/index.tsx | First use, no Continue rows, with a link to browse | member | apps/web/src/stories/library/personal-library/library-page-states.stories.tsx#Empty |
 | apps/web/src/routes/library/index.tsx | Twelve entries | member | apps/web/src/stories/library/personal-library/library-page-states.stories.tsx#LongContent |

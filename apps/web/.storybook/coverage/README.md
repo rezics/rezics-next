@@ -4,7 +4,7 @@ Locate a story by outcome. The tables distinguish available fixtures from missin
 
 ## Find a page
 
-- **[Books, Search and presentation](discovery.md)** [Refine a book search](discovery.md#search-results), [compare editions or share a Studio opening](discovery.md#book-editions-and-studio). Check Home and curation.
+- **[Books, Search and presentation](discovery.md)** [Refine a book search](discovery.md#search-results), [compare editions or write a chapter in Studio](discovery.md#book-editions-and-studio). Check Home and curation.
 - **[Accounts, organizations and staff](accounts.md)** Check the active viewer, account recovery, route guards and privileged actions.
 - **[Discussions, notices and messages](community.md)** Trace publication and return paths across posts, the Inbox and direct messages.
 - **[Check-in and economy](economy.md)** Check participation rewards, private auctions, Wallet access, offers and orders.
@@ -40,6 +40,8 @@ starting point. The source links identify what to review. They carry no claim of
 | Visit | Starting point | What to follow |
 | --- | --- | --- |
 | Find a book | apps/web/src/stories/zones/discovery/books.stories.tsx#Home | Open a chapter from a serial. In apps/web/src/stories/zones/discovery/books.stories.tsx#CataloguePageReturn return to the same catalogue page and row. |
+| Manage a shelf | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#MixedShelf | Compare the same shelf with active filters in apps/web/src/stories/library/personal-library/library-entries.stories.tsx#MemberFiltered. |
+| Write a chapter | apps/web/src/stories/content/studio/studio-entry.stories.tsx#Overview | Open The Last Ferry. Use apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#PlacedChapter to continue from its outline. |
 | Pick a screening | apps/web/src/stories/zones/discovery/anime.stories.tsx#WeeklyBroadcasts | Follow a broadcast to airing works and back in apps/web/src/stories/zones/discovery/anime.stories.tsx#AiringReturn. Compare the runtime filter in apps/web/src/stories/zones/discovery/anime.stories.tsx#FilmReturn. |
 | Read about a series | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#Series | Find a director and open the selected synopsis from Sources in apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#SeriesInteractions. Inspect a specific episode at apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#Episode. |
 | Trace a fictional event | apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx#Timeline | Follow the hearing to its cited chapter and return in apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx#TraceSource. Compare the separate reading sequence in apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx#FollowReadingOrder. |

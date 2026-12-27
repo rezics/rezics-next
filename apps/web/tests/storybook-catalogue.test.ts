@@ -184,12 +184,22 @@ describe('Storybook catalogue', () => {
     // Phone can also refer to a credential device. Match sizes on the outcome, not the product area.
     const sizeAlias = /(?:^|[-\s])(?:phone|desktop|tablet|mobile|narrow)(?:[-\s]?\d{3,4}(?:px)?)?$/i;
     const width = /^\d{3,4}(?:px)?$|(?:^|[-\s])\d{3,4}px(?:$|[-\s])/i;
+    // Each of these original release bookmarks is the sole URL for an outcome at both widths.
+    const releaseBookmarks = new Set([
+      'content-studio-private-selected-book-release--two-pages-then-freeze-desktop',
+      'content-studio-private-selected-book-release--lost-batch-then-freeze-phone',
+      'content-studio-private-whole-book-release--interrupted-then-sealed-desktop',
+      'content-studio-private-whole-book-release--expired-stage-phone',
+    ]);
+    for (const id of releaseBookmarks) {
+      expect(web[id]?.type, id).toBe('story');
+      expect(web[id.replace(sizeAlias, '')], id).toBeUndefined();
+    }
     for (const entry of Object.values(indexes).flatMap((index) => Object.values(index))) {
       const outcome = entry.id.split('--').at(-1)!;
-      for (const label of [outcome, entry.name]) {
-        expect(label, entry.id).not.toMatch(sizeAlias);
-        expect(label, entry.id).not.toMatch(width);
-      }
+      if (entry !== web[entry.id] || !releaseBookmarks.has(entry.id)) expect(outcome, entry.id).not.toMatch(sizeAlias);
+      expect(entry.name, entry.id).not.toMatch(sizeAlias);
+      for (const label of [outcome, entry.name]) expect(label, entry.id).not.toMatch(width);
     }
   });
 
@@ -234,6 +244,24 @@ describe('Storybook catalogue', () => {
     expect(first.get(books[0]!)?.id).toBe('book-works-dream-of-the-red-chamber--signed-out');
     expect(web['book-works-ratings-and-reviews--member-readback']?.title).toBe('Book/Works/Ratings and Reviews');
     expect(web['pages-library-books--editions']?.title).toBe('Book/Works/The Atlas of Borrowed Days');
+    expect(first.get('Book/Catalogue')?.id).toBe('pages-books-catalogue--public-entry');
+    expect(stories.find((entry) => entry.title.startsWith('Library/'))?.id).toBe('pages-library-entries--mixed-shelf');
+    expect(first.get('Library/Shelf/Team asset purchases')?.id).toBe(
+      'patterns-library-team-asset-purchases--choose-license',
+    );
+    expect(first.get('Discover/Collections/Public collection filters')?.id).toBe(
+      'pages-library-public-collection-filters--browse',
+    );
+    const studio = stories.filter((entry) => entry.title.startsWith('Studio/'));
+    expect(studio.slice(0, 2).map((entry) => entry.id)).toEqual([
+      'pages-studio-entry--overview',
+      'pages-studio-entry--works',
+    ]);
+    expect(studio.find((entry) => entry.title.startsWith('Studio/Books/'))?.id).toBe(
+      'pages-studio-manuscript--placed-chapter',
+    );
+    expect(first.get('Studio/Replies to my writing')?.id).toBe('creator-center-replies-to-my-writing--discussions');
+    expect(first.get('Studio/Insights')?.id).toBe('studio-insights-operational-activity--author-choosing-a-book');
     for (const entry of stories) {
       if (entry.title.startsWith('Book/Works/') && entry.name === 'Home')
         expect(first.get(entry.title)?.id, entry.title).toBe(entry.id);
@@ -244,6 +272,7 @@ describe('Storybook catalogue', () => {
       const tree = page.locator('#storybook-explorer-tree');
       const sidebar = (await tree.innerText()).split('\n');
       const roots = new Set(stories.map((entry) => entry.title.split('/')[0]!));
+      expect([...roots].slice(0, 4)).toEqual(['Zones', 'Book', 'Library', 'Studio']);
       let previous = sidebar.indexOf('Overview');
       expect(previous).toBeGreaterThanOrEqual(0);
       for (const area of roots) {
@@ -296,6 +325,12 @@ describe('Storybook catalogue', () => {
         '/story/book-works-dream-of-the-red-chamber--signed-out',
         '/story/book-works-dream-of-the-red-chamber--home',
         '/story/pages-library-books--home',
+        '/story/pages-library-entries--mixed-shelf',
+        '/story/pages-studio-entry--overview',
+        '/story/pages-studio-entry--works',
+        '/story/pages-studio-manuscript--placed-chapter',
+        '/story/pages-studio-manuscript--append-review',
+        '/story/pages-studio-manuscript--chapter-release',
         '/story/book-works-review-composer--write-a-review',
         '/story/patterns-collection-editor--details',
         '/story/zones-books--home',

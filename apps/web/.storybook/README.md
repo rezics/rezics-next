@@ -130,7 +130,9 @@ story-specific arguments stay out of this handoff. On the directory's `nav`, use
 `ref={restoreCatalogueLink}` to return focus to the selected example on Back. This requires
 a same-origin manager, tab storage and a Navigation API entry key.
 
-- **Web → Clear a shelf filter** opens a member's shelf with no planned titles. Clear the filter to find
+- **Web → Write a chapter in Studio** opens the author’s saved chapter in the outline of The Last Ferry.
+  Filter for **Studio** to find the book list, a new book and the release review.
+- **Organize a library → Clear a shelf filter** opens a member's shelf with no planned titles. Clear the filter to find
   Kokoro, I Am a Cat and The Tale of Genji in the same list layout.
 - **Account Web → Review app access** opens Connected Applications. Choose account-tools and inspect
   removing one permission. Cancel to return to that app. The read-only example is a separate authority.
@@ -209,6 +211,8 @@ Use the same fixture for related destinations and link to the shared component f
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Zones    | `Zones/Discovery/Books/Home`, `Zones/Discovery/Anime/Catalogue`, `Zones/Encyclopedia/The Siltglass Meridian/Home` | Field discovery, a work’s encyclopedia and each site’s navigation. |
 | Book     | `Book/Works/Dream of the Red Chamber`, `Book/Reader/Hosted Book Reader`                                                                         | Reader tasks across editions, series, ratings and reading formats.             |
+| Library  | `Library/Shelf/Books and reading progress`, `Library/Continue/Continue Page`, `Library/Collections/My Collections` | Personal shelves, saved reading positions, progress and collection management. |
+| Studio   | `Studio/Home`, `Studio/Books/Write chapters`, `Studio/Books/Outline` | Author’s books, chapter drafts, releases, replies and insights. |
 | Feeds    | `Feeds/Home/Home Feed`, `Feeds/Items/Content Cards`                                                                                  | An evolving stream and its source, order, actions and page boundaries.                |
 | Lists    | `Lists/Type Lists/Configured Preview and Continuation`, `Lists/Member Lists/Composed Members`, `Lists/Collections/Collection Page` | Configured result windows and ordered or curated occurrences.                         |
 | Discover | `Discover/Browse by Type`, `Discover/Search/Results`, `Discover/Components/Discovery Card`                                                            | Search, query recovery, model benchmarks and the shared directory card.              |
@@ -218,7 +222,17 @@ Use the same fixture for related destinations and link to the shared component f
 | Catalogue | `Catalogue/Encyclopedia` | Browse existing entries before opening correction and creation tools. |
 | Commerce | `Commerce/Offers/Offer Review`, `Commerce/Orders/Order History`, `Commerce/Creator Offers/Offer History` | Buyer decisions and receipts, then selling and royalties. |
 | Staff    | `Staff/Workspace/Overview`, `Staff/Moderation/My Tasks`, `Staff/Platform/Activity Log` | Authorized review, account intervention, catalogue operations, grants and platform changes. |
-| Library  | `Library/Collections/My Collections`, `Library/Reading/Book Library Visit`                                                         | Collection ownership and authoring, personal shelves, saved queries and reader state. |
+
+Keep reading a book, saving it and writing it in separate areas. Browse the public catalogue in
+**Book → Catalogue**. Open **Library → Shelf** for the signed-in visit, followed by layouts and preferences.
+Public collection filters belong beside the directory in **Discover → Collections**.
+
+Use **Studio → Home** to start at [Studio home](https://storybook.rezics.com/?path=/story/pages-studio-entry--overview)
+or [My books](https://storybook.rezics.com/?path=/story/pages-studio-entry--works). Open
+**Studio → Books → Write chapters** for the [chapter editor](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--placed-chapter).
+Keep outline editing, chapter release, book release and editing permissions under Books. Gamebooks, drafts,
+the shared editor, replies and insights are adjacent tasks in Studio. Keep the populated visit ahead
+of first use, unavailable data and recovery.
 
 Keep operator journeys in [Staff](../src/stories/staff/README.md). The affected reader's report or
 appeal belongs in Moderation, the applicant's verification in Account and local Realm management in Realms.
@@ -339,11 +353,14 @@ Set literal CSF `title` values and keep the sidebar order in `storySorts` in the
 [UI config](../../../packages/ui/.storybook/main.ts), [Launcher config](../../launcher/.storybook/main.ts),
 [Vault config](../../vault/.storybook/main.ts), [Account Web config](../../auth/.storybook/main.ts) and
 [REZICS Browser config](../../browser-extension/.storybook/main.ts).
-All six catalogues alphabetize titles within their ordered
-sections. The Web catalogue uses export order within a title. Set the explicit CSF `id` when a continuing
+All six catalogues alphabetize titles within their ordered sections. Web uses export order within a title
+unless the second sorter names starting examples for that title. Keep those labels in sync with CSF
+`name` and check the first visible story after a rename. Set the explicit CSF `id` when a continuing
 story moves to a different title. When splitting a file across components, keep the old prefix with
 one owner. Route moved bookmarks through the [link resolver](story-link-redirect.js). Reusing a
 component ID across files causes the manifest to publish only one file's description and props.
+Keep the original IDs for Studio’s chapter selection and whole-book preparation examples. Their
+historical size suffixes share one responsive story per outcome. Use the toolbar to change width.
 [Storybook 11 sorting](https://storybook.js.org/docs/11/api/main-config/main-config-story-sorts),
 [Storybook permalinks](https://storybook.js.org/docs/11/configure/user-interface/sidebar-and-urls#permalinks).
 
@@ -371,6 +388,9 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 | ----------------- | ------------------------------------------------------------------------ |
 | Anime discovery | `apps/web/src/stories/zones/discovery/anime.stories.tsx` |
 | Work encyclopedia | `apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx` |
+| Personal shelf | `apps/web/src/stories/library/personal-library/library-entries.stories.tsx` |
+| Studio home and My books | `apps/web/src/stories/content/studio/studio-entry.stories.tsx` |
+| Write chapters | `apps/web/src/stories/content/studio/studio-manuscript.stories.tsx` |
 | Installed games | `apps/launcher/src/renderer/installed-games.stories.tsx` |
 | Vault device sync | `apps/vault/src/stories/sync.stories.tsx` |
 | Browser new tab | `apps/browser-extension/src/stories/workspace.stories.tsx` |
