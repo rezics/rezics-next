@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { useFavoritesReader } from '../favorites/current';
 import { SavedItem, savedIdentity, SavedItemVisual } from '../favorites/saved-item';
 import { RecordNavigation, useRecordPages } from './record-pages';
 import { resourceHref } from '../shell/resource-href';
-import { useOperationAdmission } from '../kernel/exposure';
+import { type OperationAdmission, useOperationAdmission } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
@@ -43,6 +45,63 @@ function savedLink(target: SavedTarget) {
   };
 }
 
+function followRestriction(value: RecordAudience, transactionId: string | undefined, access: OperationAdmission) {
+  if (value === 'private') return m.library_follow_private_only();
+  if (access === 'denied') return m.library_follow_visibility_denied();
+  if (access !== 'available') return m.library_follow_visibility_unavailable();
+  if (!transactionId) return m.library_follow_unverified();
+  return null;
+}
+
+function MakeFollowPrivate({
+  id,
+  name,
+  disabled,
+  onConfirm,
+}: {
+  id: string;
+  name: string;
+  disabled: boolean;
+  onConfirm: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open && !disabled} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={<Button type="button" className="ui-control" variant="outline" disabled={disabled} />}
+        data-record-id={id}
+        aria-label={m.library_follow_make_private() + ' · ' + name}
+      >
+        {m.library_follow_make_private()}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="w-80 max-w-[calc(100vw-2rem)] max-h-[var(--available-height)] gap-3 overflow-y-auto wrap-anywhere"
+      >
+        <PopoverTitle>
+          <bdi>{name}</bdi>
+        </PopoverTitle>
+        <PopoverDescription>{m.library_follow_make_private_help()}</PopoverDescription>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              setOpen(false);
+              onConfirm();
+            }}
+          >
+            {m.library_follow_make_private()}
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            {m.action_cancel()}
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export function SavedRecords({ kind, accountId, audience }: Selection) {
   const reader = useFavoritesReader();
   const session = useSession();
@@ -56,9 +115,9 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   const canVerify = useOperationAdmission('follow.get', undefined, true);
   const flight = useRef(false);
   const [saving, setSaving] = useState(false);
-  const [outcome, setOutcome] = useState<{ id: string; audience: RecordAudience; observed: number } | 'failed' | null>(
-    null,
-  );
+  const [outcome, setOutcome] = useState<
+    { id: string; audience: RecordAudience; observed: number; reference?: string } | 'failed' | null
+  >(null);
   const position = useRecordPages(() => setOutcome(null));
   const { cursor } = position;
   const query = useQuery({
@@ -79,7 +138,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   const busy = saving || query.isFetching;
 
   const focus = useRecordReturn(busy);
-  async function change(id: string, next: RecordAudience, transactionId?: string) {
+  async function change(id: string, next: RecordAudience, transactionId?: string, reference?: string) {
     if (publicView || flight.current || !reader?.csrfToken || !reader.current() || busy || canEdit !== 'available')
       return;
     focus.remember(id);
@@ -114,7 +173,11 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
         ? actual.transactionId === transactionId && actual.audience === next
         : kind === 'favorites' && saved && audience !== 'all';
       if (audience !== 'all' && !listed) position.discardLaterPages();
-      setOutcome(confirmed ? { id, audience: next, observed: latest.dataUpdatedAt } : 'failed');
+      setOutcome(
+        confirmed
+          ? { id, audience: next, observed: latest.dataUpdatedAt, ...(!listed && reference ? { reference } : {}) }
+          : 'failed',
+      );
     } finally {
       flight.current = false;
       setSaving(false);
@@ -174,7 +237,13 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
       )}
       {result && !entries.some((entry) => entry.id === result.id) && (
         <p role="status" tabIndex={-1} className="text-sm">
-          {m.settings_saved()} · <ChangedRecordLink selection={{ kind, audience }} audience={result.audience} />
+          {m.settings_saved()} ·{' '}
+          {result.reference && (
+            <>
+              <bdi>{result.reference}</bdi> ·{' '}
+            </>
+          )}
+          <ChangedRecordLink selection={{ kind, audience }} audience={result.audience} />
         </p>
       )}
       {!entries.length && (
@@ -183,7 +252,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
         </p>
       )}
       <ul className="divide-y">
-        {entries.map(({ id, audience: value, transactionId, target }, index) => {
+        {entries.map(({ id, audience: value, transactionId, target, unavailableFollow }, index) => {
           const key = transactionId && id ? id + '/' + transactionId : id;
           const link = links[index];
           const reference = references[index];
@@ -193,6 +262,11 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
           const title = identity?.label ?? link?.title ?? m.favorites_content_unavailable();
           const name = reference ? title + ' · ' + reference : title;
           const date = savedDates[index];
+          const withheld = !publicView && kind === 'following' && unavailableFollow;
+          const reason =
+            withheld && value
+              ? followRestriction(value, transactionId, reader?.csrfToken ? canEdit : 'unavailable')
+              : null;
           return (
             <li
               key={key ?? index}
@@ -201,17 +275,26 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
             >
               {!category ? (
                 <SavedItem
-                  identity={identity ?? { title: name, label: name }}
+                  identity={identity ?? { title: withheld ? title : name, label: name }}
                   target={item.target}
                   onVisit={key && !publicView ? (event) => position.visit(event, key, index) : undefined}
                   detail={
-                    item.savedAt &&
-                    date &&
-                    !identity?.saved && (
-                      <time dateTime={item.savedAt} title={date} className="tabular-nums">
-                        {m.favorites_saved()} ·{' '}
-                        {new Date(item.savedAt).toLocaleDateString(getLocale(), { dateStyle: 'medium' })}
-                      </time>
+                    withheld && value ? (
+                      <span>
+                        <span className="font-medium text-foreground">{audienceLabel(value)}</span>
+                        {' · '}
+                        <bdi className="inline-block max-w-full tabular-nums">{reference}</bdi>
+                        {reason && ' · ' + reason}
+                      </span>
+                    ) : (
+                      item.savedAt &&
+                      date &&
+                      !identity?.saved && (
+                        <time dateTime={item.savedAt} title={date} className="tabular-nums">
+                          {m.favorites_saved()} ·{' '}
+                          {new Date(item.savedAt).toLocaleDateString(getLocale(), { dateStyle: 'medium' })}
+                        </time>
+                      )
                     )
                   }
                 />
@@ -228,7 +311,15 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
                   </a>
                 )
               )}
-              {!publicView && id && value && (
+              {withheld && id && value === 'public' && reason === null && (
+                <MakeFollowPrivate
+                  id={id}
+                  name={name}
+                  disabled={busy}
+                  onConfirm={() => void change(id, 'private', transactionId, reference)}
+                />
+              )}
+              {!publicView && !withheld && id && value && (
                 <RecordVisibility
                   id={id}
                   title={name}

@@ -77,6 +77,8 @@ export function Reader({
   const pending = useRef<AbortController | undefined>(undefined);
   // A tab ID alone survives navigation. Never silently retarget a saved question.
   const current = selected.map((item) => item && pages.find((tab) => tab.id === item.id && tab.url === item.url));
+  // Keep the removal controls for a multi-page draft even when all its tabs become unavailable.
+  const sourceRows = pages.length || selected.length > 1 ? current : [];
   const active = assistant ? pages.find((t) => t.active) : undefined;
   const canAdd = !current.includes(active) && (current.includes(undefined) || current.length < 4);
   const available = current.every(Boolean);
@@ -349,14 +351,24 @@ export function Reader({
             }}
           />
         )}
-        {current.map((tab, index) => (
+        {!pages.length && (
+          <div role="status" className="grid gap-1 wrap-anywhere">
+            <h3>{selected.some(Boolean) ? 'Your selection is unavailable' : 'Choose a reading page'}</h3>
+            <p>
+              Open a public HTTPS page in another tab in this window’s <bdi>{space.name}</bdi> workspace. Choose an
+              address without <code>?</code> or <code>#</code>. After the page loads, return to{' '}
+              {assistant ? 'Ask REZICS' : 'Agents'} and select the tab.
+            </p>
+          </div>
+        )}
+        {sourceRows.map((tab, index) => (
           <div key={index} className="reader-row">
             <ChoiceField
               label={'Open page ' + (index + 1)}
               value={String(tab?.id ?? '')}
-              disabled={!!busy}
+              disabled={!!busy || !pages.length}
               items={[
-                { value: '', label: pages.length ? 'Choose an HTTPS tab' : 'Open a public HTTPS page first' },
+                { value: '', label: pages.length ? 'Choose an HTTPS tab' : 'No available tabs' },
                 ...pages.map((page) => ({
                   value: String(page.id),
                   label: page.url,
@@ -393,7 +405,7 @@ export function Reader({
                 <X />
               </Button>
             )}
-            {!tab && selected[index] && (
+            {!tab && selected[index] && !!pages.length && (
               <p className="w-full" role="status">
                 This page is no longer available here. Choose a loaded tab.
               </p>
@@ -565,8 +577,8 @@ export function Reader({
           </>
         )}
         <p>
-          Site access covers all ports until revoked. Use a trusted Ollama service at <code>{endpoint}</code>. Disable
-          cloud features there for offline use.
+          Site access covers all ports until revoked. You can preview text without a model. Use a trusted Ollama service
+          at <code>{endpoint}</code>. Disable its cloud features for offline answers.
         </p>
         {failure && <div role="alert">{failure}</div>}
         {busy && <div role="status">{busy}</div>}
