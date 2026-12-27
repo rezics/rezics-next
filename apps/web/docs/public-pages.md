@@ -48,9 +48,12 @@ checks withdrawal between requests and refusal before the read.
 [Worker configuration](../cloudflare.config.ts) also passes through the optional [Zone home settings](../../../docs/zones.md#public-directory)
 and `GUEST_SIDEBAR_ZONE_IDS`. Omit unused Zone IDs entirely. A blank value counts as an explicit selection.
 
-The [hosted release](../../../tools/release/README.md#adding-main) currently binds the main site only.
-Activation requires separate release support for the optional bindings, verified ownership and HTTPS routing
-of just the dedicated roots to Web. Keep these origins out of `SITE_ORIGINS` and Account registration.
+The [hosted release](../../../tools/release/README.md#optional-zone-homes) accepts the five optional Zone
+settings on the main site and rejects `PRODUCT_ENTRIES`. Dedicated addresses still need verified ownership
+and HTTPS ingress that sends only GET and HEAD at the exact roots above to Web, including requests with
+queries. Verify that other methods and paths cannot reach the site and that withdrawing a route stops
+access through that address. Never route an entire second host to Web or add it to `SITE_ORIGINS` or
+Account registration.
 
 ## Signed-in routes
 
