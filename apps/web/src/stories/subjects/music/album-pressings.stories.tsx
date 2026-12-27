@@ -24,9 +24,12 @@ const meta = {
   id: 'pages-subjects-album-pressings',
   component: Pressings,
   beforeEach() {
-    preparePressings();
+    const clear = preparePressings();
     setLoansStoryMode('copy');
-    return resetLoansStoryMode;
+    return () => {
+      clear();
+      resetLoansStoryMode();
+    };
   },
   parameters: {
     layout: 'fullscreen',
