@@ -85,6 +85,18 @@ export const Daily: Story = {
   },
   render: screen('daily'),
 };
+export const WeeklyReview: Story = {
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: {
+        story:
+          'Open Journal on November 1, 2026. Review the week. Select the first memo and the imported one on page two. Retry an interrupted read and check the changed first memo before starting a draft.',
+      },
+    },
+  },
+  render: screen('week'),
+};
 export const LostResponse: Story = {
   parameters: {
     docs: {

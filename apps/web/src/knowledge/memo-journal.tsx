@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -12,11 +12,13 @@ export function MemoJournal({
   date,
   locale,
   choose,
+  review,
   operations,
 }: {
   date: string;
   locale: string;
   choose: (date: string) => void;
+  review?: ReactNode;
   operations: Pick<MemoOperations, 'read' | 'current'>;
 }) {
   const today = day(new Date().toISOString());
@@ -129,19 +131,20 @@ export function MemoJournal({
           );
         })}
       </div>
-      <div className="flex flex-wrap justify-between">
+      <div className={review ? 'grid grid-cols-[1fr_auto_1fr] items-center gap-1' : 'flex flex-wrap justify-between'}>
         <Button
           type="button"
-          className={knowledgeControl}
+          className={knowledgeControl + ' min-w-0 px-1'}
           variant="ghost"
           aria-disabled={busy}
           onClick={() => void seek(false)}
         >
           <ChevronLeft aria-hidden /> {m.notes_daily_earlier()}
         </Button>
+        {review}
         <Button
           type="button"
-          className={knowledgeControl}
+          className={knowledgeControl + ' min-w-0 px-1'}
           variant="ghost"
           aria-disabled={busy}
           onClick={() => void seek(true)}

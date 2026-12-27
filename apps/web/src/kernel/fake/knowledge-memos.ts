@@ -77,7 +77,7 @@ function row(memo: Entry) {
 function receipt(item: Entry) {
   return { memoId: item.memoId, revisionId: item.revisions[0]!.revisionId, versionId: item.versionId };
 }
-type Scenario = 'daily' | 'removed' | 'archive' | 'recent' | 'lost' | 'conflict' | 'list-failed';
+type Scenario = 'daily' | 'week' | 'removed' | 'archive' | 'recent' | 'lost' | 'conflict' | 'list-failed';
 function setup(mode: Scenario) {
   const items =
     mode === 'lost'
@@ -120,6 +120,17 @@ function setup(mode: Scenario) {
     original.tags = ['Reading group'];
     items.push(original);
   }
+  if (mode === 'week') {
+    const start = new Date(2026, 9, 26).toISOString();
+    items.forEach((memo, index) => {
+      const stamp = new Date(2026, 10, 1, 18, -index * 60 * 7).toISOString();
+      memo.createdAt = stamp;
+      memo.revisions[0]!.savedAt = stamp;
+    });
+    items[20]!.originalCapturedAt = start;
+    const outside = new Date(Date.parse(start) - 1).toISOString();
+    items.push(entry(version(fromPlainText('Outside this week.'), [], outside)));
+  }
   if (mode === 'archive') {
     for (let i = 21; i < 137; i++) {
       const thought =
@@ -137,7 +148,8 @@ function setup(mode: Scenario) {
   return {
     items,
     lost: mode === 'lost',
-    failedRead: mode === 'lost',
+    failedRead: mode === 'lost' || mode === 'week',
+    newRevision: mode === 'week' ? items[0]?.memoId : undefined,
     conflict: mode === 'conflict',
     removed: mode === 'removed',
     failedPage: mode === 'list-failed',
@@ -191,6 +203,11 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     if (visit.failedRead) {
       visit.failedRead = false;
       return unavailable;
+    }
+    if (visit.newRevision === id) {
+      visit.newRevision = undefined;
+      item.versionId = crypto.randomUUID();
+      item.revisions.unshift(version(fromPlainText('Study the box illustration in both editions.'), []));
     }
     if (action === '/history') return page(item.revisions.map(summary), query);
     const rev = query.get('revisionId');

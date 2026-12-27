@@ -131,7 +131,7 @@ release readiness.
 | --- | --- | --- |
 | [Topic notes](research/reading-and-writing/references.md) | While writing, find two notebook pages with the same name, read their openings and link one | A link leaves the page in its original notebook |
 | [Quick capture](products/personal/knowledge.md) | Save one untitled memo, find a day with earlier entries and reuse a passage | Downloading a guest draft and saving to an account have different lifetimes |
-| [Journal](../apps/web/src/knowledge/writing.md) | Move across days with entries, then use yesterday's writing to start today's reflection | Only saving the new entry gives it a date. Editing the original preserves its day |
+| [Journal](../apps/web/src/knowledge/writing.md) | Jump to a day with entries. Choose memos from the seven days ending there and edit a private weekly note | Only saving the new entry gives it a date. Editing the original preserves its day |
 | [Web clipping](products/applications/connect.md) | Check the selected words and address, then save the passage to the extension | A citation alone contains no reading copy |
 | [Highlight review](../apps/web/src/library/continue/study.md) | Reopen an account bookmark, check the excerpt against the exact chapter and revisit the original block | A missing or changed source needs review before credit |
 | [Read later](../apps/browser-extension/README.md#read-later) | Resume a saved article without contacting the site. Review one passage before moving it by file | The queue and position live in the browser profile. A transferred copy has its own lifetime |
