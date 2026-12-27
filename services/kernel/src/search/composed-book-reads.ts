@@ -257,7 +257,7 @@ const catalogue = new AsyncLocalStorage<{ child: Child; yieldPermit: AdmissionYi
 export function runBookCatalogueRead<T>(
   admission: Admission,
   job: JobContext,
-  run: (permit: AdmissionYield) => Promise<T>,
+  run: (permit: AdmissionYield, composed: boolean) => Promise<T>,
 ) {
   const child = active.getStore();
   return admission.run('normal', job, (yieldPermit) =>
@@ -265,10 +265,10 @@ export function runBookCatalogueRead<T>(
       ? catalogue.run({ child, yieldPermit, admit: (work) => admission.run('normal', job, work) }, () =>
           withBookBindingSteps(
             (step, offer) => bookReadStages().bindingStages[step].offer(offer),
-            () => run(yieldPermit),
+            () => run(yieldPermit, true),
           ),
         )
-      : run(yieldPermit),
+      : run(yieldPermit, false),
   );
 }
 

@@ -31,14 +31,17 @@ owners. A pending caption move keeps the same question’s last labels visible w
 New selections, denial and retirement cannot reuse that display. Check manager, read-only and denied visits,
 long captions, independent paging, conflicting revisions and uncertain retries at desktop and phone widths.
 
-Keep the exact Realm ID behind Realm reference. No public name is inferred from the address.
-New definitions start at 0–10 in whole points. Preview the actual scores before review and publication,
-and when inspecting a definition. A custom 0–20 scale keeps its values. When the step cannot reach
-the maximum, remove the preview and identify the invalid scale before review.
+The directory keeps the exact Realm ID under Realm reference. During [creation and review](definition.tsx),
+show the admitted ID in full and offer its Realm home in a separate tab. Never infer a name from the address.
+Review the caption as the question title, followed by the rated object, fixed meaning and scale. Publication
+adds the question to this Realm’s active list. Only the caption can change later. Existing answers stay with
+the same question. A different meaning, target type or scale requires a [new definition](../../../../../services/kernel/src/rating/docs/questions.md).
 
-The publication review isolates the new caption, fixed meaning, target and scale from the directory.
-Publication activates the question in this Realm. Existing answers belong to their question and survive
-caption changes. A cleared minimum is missing until explicitly filled, even when zero is allowed.
+New definitions start at 0–10 in whole points. Preview the actual scores before review and publication,
+and when inspecting a definition. A custom 0–20 scale keeps its values. Explain the low and high endpoints
+in the fixed meaning. [Realm rankings](../../../../../services/kernel/src/rating/docs/realm-order.md#search-order-and-evidence)
+put higher scores first. A cleared minimum is missing even when zero is allowed. When the step cannot reach
+the maximum, remove the preview and identify the invalid scale before review.
 
 An uncertain command keeps its review locked to the original request. A stale caption returns to editing.
 Keep the proposed text for the same admitted question, compare it with the latest caption and require a

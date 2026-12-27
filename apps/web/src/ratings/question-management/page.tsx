@@ -12,7 +12,7 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { DefinitionReview, DefinitionTextField, QuestionPublication, ScoreChoices } from './definition';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
@@ -102,31 +102,6 @@ async function digest(value: string): Promise<string> {
 }
 
 const newScale = { min: 0, max: 10, displayStep: 1 };
-
-function ScoreChoices({ scale }: { scale: QuestionDefinitionInput['scale'] }) {
-  const { min, max, displayStep } = scale;
-  const count = (max - min) / displayStep + 1;
-  const number = new Intl.NumberFormat(getLocale());
-  if (!Number.isSafeInteger(count) || count < 1 || count > 21) {
-    return m.rating_native_scale({
-      min: number.format(min),
-      max: number.format(max),
-      step: number.format(displayStep),
-    });
-  }
-  return (
-    <ol
-      aria-label={m.realm_question_management_units()}
-      className="flex w-fit max-w-full flex-wrap gap-y-1 rounded-md bg-muted p-1 text-sm font-medium tabular-nums"
-    >
-      {Array.from({ length: count }, (_, index) => (
-        <li className="min-w-7 px-1 py-0.5 text-center" key={index}>
-          {number.format(min + index * displayStep)}
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 function captionAuthor(author: NonNullable<QuestionLabel['author']>) {
   if (author.state === 'deleted') return m.realm_question_author_deleted();
@@ -516,12 +491,14 @@ export function QuestionManagementContent({
       <header className="space-y-2 border-b pb-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <GovernanceReturn realmId={page.realmId} section={canManage ? 'publishing' : undefined} />
-          <details className="min-w-0 text-xs text-muted-foreground">
-            <NativeDisclosureSummary className="min-h-9 w-fit cursor-pointer">
-              {m.realm_review_realm()}
-            </NativeDisclosureSummary>
-            <ResourceIdentifier full value={page.realmId} label={m.realm_resource_label()} />
-          </details>
+          {!createOpen && (
+            <details className="min-w-0 text-xs text-muted-foreground">
+              <NativeDisclosureSummary className="min-h-9 w-fit cursor-pointer">
+                {m.realm_review_realm()}
+              </NativeDisclosureSummary>
+              <ResourceIdentifier full value={page.realmId} label={m.realm_resource_label()} />
+            </details>
+          )}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeading className="text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -573,34 +550,8 @@ export function QuestionManagementContent({
             >
               {createReview ? m.realm_question_review_definition() : m.realm_question_create()}
             </h2>
-            {createReview ? (
-              <div className="space-y-4 border-y py-4">
-                <div className="space-y-1">
-                  <h3 className="text-xl font-semibold leading-snug sm:text-2xl">
-                    <bdi>{definition.label}</bdi>
-                  </h3>
-                  <p className="max-w-prose whitespace-pre-wrap leading-relaxed" dir="auto">
-                    {definition.meaning}
-                  </p>
-                </div>
-                <dl className="flex flex-wrap gap-x-10 gap-y-2">
-                  <div>
-                    <dt className="text-sm text-muted-foreground">{m.realm_question_grain()}</dt>
-                    <dd>{grainLabel(definition.grain)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-muted-foreground">{m.realm_question_management_units()}</dt>
-                    <dd className="mt-1">
-                      <ScoreChoices scale={definition.scale} />
-                    </dd>
-                  </div>
-                </dl>
-                {definition.scale.min === 0 ? (
-                  <p className="text-sm text-muted-foreground">{m.realm_question_management_zero()}</p>
-                ) : null}
-              </div>
-            ) : null}
-            <p className="max-w-prose text-sm leading-6">{m.realm_question_immutable_notice()}</p>
+            {createReview && <DefinitionReview definition={definition} />}
+            <QuestionPublication realmId={page.realmId} />
             {!createReview ? (
               <form
                 className="grid min-w-0 gap-4 sm:grid-cols-2"
@@ -609,35 +560,12 @@ export function QuestionManagementContent({
                   if (createValid && !actionBusy && !requireFreshInspection) setCreateReview(true);
                 }}
               >
-                <label className="space-y-1 sm:col-span-2">
-                  <span className="block text-sm font-medium">{m.realm_question_management_meaning()}</span>
-                  <Textarea
-                    required
-                    maxLength={4000}
-                    rows={4}
-                    className="w-full"
-                    value={definition.meaning}
-                    disabled={createState === 'uncertain' || requireFreshInspection}
-                    onChange={(event) => {
-                      const meaning = event.currentTarget.value;
-                      setDefinition((current) => ({ ...current, meaning }));
-                    }}
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="block text-sm font-medium">{m.home_question_label()}</span>
-                  <Input
-                    required
-                    maxLength={400}
-                    className="w-full"
-                    value={definition.label}
-                    disabled={createState === 'uncertain' || requireFreshInspection}
-                    onChange={(event) => {
-                      const label = event.currentTarget.value;
-                      setDefinition((current) => ({ ...current, label }));
-                    }}
-                  />
-                </label>
+                <DefinitionTextField
+                  field="label"
+                  value={definition.label}
+                  disabled={createState === 'uncertain' || requireFreshInspection}
+                  onChange={(label) => setDefinition((current) => ({ ...current, label }))}
+                />
                 <Field className="gap-1">
                   <FieldLabel htmlFor="question-management-grain">{m.realm_question_grain()}</FieldLabel>
                   <SharedSelect.Select
@@ -670,6 +598,14 @@ export function QuestionManagementContent({
                     </SharedSelect.SelectContent>
                   </SharedSelect.Select>
                 </Field>
+                <div className="sm:col-span-2">
+                  <DefinitionTextField
+                    field="meaning"
+                    value={definition.meaning}
+                    disabled={createState === 'uncertain' || requireFreshInspection}
+                    onChange={(meaning) => setDefinition((current) => ({ ...current, meaning }))}
+                  />
+                </div>
                 <fieldset
                   className="grid min-w-0 gap-3 sm:col-span-2 @min-[18rem]:grid-cols-3"
                   aria-describedby="question-scale-hint"
@@ -715,6 +651,7 @@ export function QuestionManagementContent({
                   ))}
                   <div className="space-y-2 @min-[18rem]:col-span-3" aria-live="polite">
                     {scaleValid && <ScoreChoices scale={definition.scale} />}
+                    <p className="text-sm">{m.realm_question_scale_direction()}</p>
                     <p
                       id="question-scale-hint"
                       className={scaleValid ? 'text-sm text-muted-foreground' : 'text-sm font-medium text-destructive'}

@@ -1,0 +1,26 @@
+-- Search supplies at most two primary keys, never a coverage decision. Resolve the
+-- current original for each key before invoking the pinned mixed proof. A NULL
+-- bootstrap would instead search every active registration on this allocation.
+WITH pins AS MATERIALIZED (
+  SELECT h.registration,h.baseline_bootstrap,k.priority
+  FROM unnest(($5::text[])[1:2]) WITH ORDINALITY k(id,priority)
+  CROSS JOIN LATERAL (
+    SELECT registration,baseline_bootstrap FROM search.public_filter_coverage_home
+    WHERE (partition_no,registration,source_home)=(0,k.id,0)
+      AND baseline_bootstrap IS NOT NULL AND acknowledged_baseline=baseline_bootstrap AND NOT behind
+    LIMIT 1
+  ) h
+  WHERE EXISTS (
+    SELECT FROM search.discovery_generation g
+    WHERE (g.partition_no,g.prefix,g.generation)=(0,regexp_replace($1,'discovery-g[1-9][0-9]*$',''),
+      substring($1 FROM 'discovery-g([1-9][0-9]{0,17})$')::bigint)
+      AND g.index_uuid=$2 AND g.state='active'
+  )
+)
+SELECT p.* FROM pins h
+CROSS JOIN LATERAL semantic.public_filter_mixed_coverage($1,$2,$3,h.baseline_bootstrap,$4) p
+WHERE (p.registration,p.bootstrap)=(h.registration,h.baseline_bootstrap)
+  AND NOT EXISTS (SELECT FROM semantic.public_filter_effective_homes(p.registration,p.bootstrap,NULL,1))
+  AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(p.coverage_keys))
+  AND NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(p.registration,p.generation))
+ORDER BY h.priority LIMIT 1
