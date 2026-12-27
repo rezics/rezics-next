@@ -219,6 +219,7 @@ function ReadingSide({
           <Button
             variant="outline"
             size="sm"
+            className="aria-disabled:opacity-50"
             aria-disabled={opening}
             onClick={() =>
               !opening &&

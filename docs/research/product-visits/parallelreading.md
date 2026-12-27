@@ -46,7 +46,7 @@ require different inputs. A device quotation does not enter the account director
 in *Low Water*, choose Compare, turn the page and inspect both *The key* entries. Choose
 *The last boat*. Now replace A with *The locksmith*. On desktop the chapters and passages
 sit side by side. On a phone read them in sequence or swap the order. The [mounted story
-fixture](../../../apps/web/src/kernel/fake/library-passage-directory.ts) supplies six
+fixture](../../../apps/web/src/kernel/fake/library-passage-directory.ts) supplies seven
 publications, with the two matching names beyond the first four. This exercises choosing
 two known passages. Someone looking for every mention of a key across the library would
 still need a way to find and group them.
@@ -60,9 +60,9 @@ from a separate [study card](../../../apps/web/src/library/continue/study.md). L
 the text here says nothing about whether the reader remembered it.
 
 **Export a reference.** The [Passage Notebook](../../library/passage-notebook.md) carries
-private names and frozen addresses for recovery. The reading pair has no saved order
-outside this visit. Neither the pair nor a notebook file gives anyone the right to read a
-chapter. A Markdown collection of quotations or a continuously synced notebook would
+private names and frozen addresses for recovery. A [comparison note](readingnotes.md) can keep
+the chosen order for this browser only. Neither the pair nor a notebook file gives
+anyone the right to read a chapter. A Markdown collection of quotations or a continuously synced notebook would
 require a separate decision about copying text.
 
 ## A case that changes the recommendation
@@ -70,7 +70,7 @@ require a separate decision about copying text.
 A translator corrects “third” to “bottom” in KOReader’s highlight list, exports the
 edited line and later checks the original page. If preserving both the editorial change
 and the original is the job, the Library pair fails even while both books are readable.
-It can show the discrepancy but cannot record or export that change. If the publisher
+A personal observation can describe the change but cannot export an edited line. If the publisher
 then withdraws one chapter, the corresponding excerpt is unavailable on the next read.
 Keep the translator’s authorized working copy and annotation workflow. Reconsider
 replacement when a round trip can preserve the correction, distinguish it from the
