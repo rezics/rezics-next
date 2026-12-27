@@ -47,7 +47,9 @@ the clear-filter action, the originating shelf and its current permissions.
 
 **Discover** opens on `/{locale}/books` and uses the same predicate for each shelf's preview,
 saved feed and destination. [Phrase searches and the catalogue sample](../../../../../docs/book-discovery.md#visiting-the-books-zone)
-work without tags. A sample uses ID order and links to the complete catalogue in title order.
+work without tags. **All books** requests title order explicitly on each page, with ID breaking ties.
+It rotates the sample by UTC day and spreads repeated titles within the page.
+The complete catalogue uses the default title order.
 Refreshing a literal shelf retains its ranked sequence. Back from a work, Search or an opened feed
 rechecks the selected windows and restores the opener.
 

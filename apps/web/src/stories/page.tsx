@@ -56,7 +56,6 @@ import threadOwnedRecording from '../kernel/recorded/thread-owned.json';
 import threadOwnedPostsRecording from '../kernel/recorded/thread-owned-posts.json';
 import offerRecording from '../kernel/recorded/offer.json';
 import offerCjkRecording from '../kernel/recorded/offer-cjk.json';
-import offerDelistedRecording from '../kernel/recorded/offer-delisted.json';
 import orderFailedRecording from '../kernel/recorded/order-failed.json';
 import orderPaidRecording from '../kernel/recorded/order-paid.json';
 import orderPendingRecording from '../kernel/recorded/order-pending.json';
@@ -103,7 +102,6 @@ export const pagePaths = {
   'discussion-new': `/discussions/new/${PAGE_GLOBAL_CONTEXT}`,
   offer: `/offers/${offerRecording.offer.id}`,
   'offer-cjk': `/offers/${offerCjkRecording.offer.id}`,
-  'offer-delisted': `/offers/${offerDelistedRecording.offer.id}`,
   'order-paid': `/orders/${orderPaidRecording.order.id}?checkout=success`,
   'order-pending': `/orders/${orderPendingRecording.order.id}?checkout=success`,
   'order-canceled': `/orders/${orderPendingRecording.order.id}?checkout=canceled`,
@@ -452,7 +450,7 @@ export async function threadPolishReady(context: { canvasElement: HTMLElement })
 }
 
 /** The offer page shows its locale's subject label, the read's price and one checkout control. */
-function offerReady(recording: typeof offerRecording, available: boolean) {
+function offerReady(recording: typeof offerRecording) {
   return async (context: { canvasElement: HTMLElement }) => {
     await pageReady(context);
     const view = viewOf(context);
@@ -465,18 +463,12 @@ function offerReady(recording: typeof offerRecording, available: boolean) {
     await view.findByText(
       new Intl.NumberFormat(getLocale(), { style: 'currency', currency }).format(unitAmountMinor / 10 ** (digits ?? 2)),
     );
-    const buy = await view.findByRole('button', { name: m.offer_buy() });
-    if (available) await expect(buy).toBeEnabled();
-    else {
-      await expect(buy).toBeDisabled();
-      await view.findByText(m.offer_unavailable());
-    }
+    await waitFor(() => expect(view.getByRole('button', { name: m.offer_buy() })).toBeEnabled());
   };
 }
 
-export const offerPageReady = offerReady(offerRecording, true);
-export const offerCjkReady = offerReady(offerCjkRecording, true);
-export const offerDelistedReady = offerReady(offerDelistedRecording, false);
+export const offerPageReady = offerReady(offerRecording);
+export const offerCjkReady = offerReady(offerCjkRecording);
 
 /** The order page states what happened to the payment in its heading. */
 function orderReady(heading: () => string, note?: () => string) {

@@ -17,6 +17,10 @@ on an instance’s **Overview**. REZICS sign-in and Minecraft authorization are 
   the default when none is selected. A new Microsoft sign-in keeps an explicitly selected offline
   player. **Settings → Instance account** can pin a different player to a particular instance.
   Select **Default** to follow the global choice again.
+- **Choose player** replaces Play on a prepared instance when Launcher confirms the player is
+  missing. With no default, choose a player on Overview. If the player pinned to the instance
+  was removed, choose another in **Settings → Instance account** or explicitly select **Default**.
+  If no players remain, add one on Overview first. Use **Play** when ready.
 - **Playing now** identifies the launched process. Changing the default leaves that session alone.
   **Edit player** changes an offline name or owner while retaining the same player ID. Removing and
   recreating a name creates a new identity. Some worlds and mods associate progress with a player

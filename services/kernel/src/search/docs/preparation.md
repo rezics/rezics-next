@@ -21,14 +21,16 @@ so an expired attempt cannot overwrite a successor frontier. Due discovery re-en
 revision; only a claim, an advance, or expired-lease recovery changes that dispatchable frontier. Ordinary Subject
 repairs can run up to four independently bounded repair steps per delivery before yielding the queue.
 The same four-turn limit applies to ordinary population with an active Subject alias.
-When native inventory observes no alias, a progressing stock Subject publication can run up to
-64 turns per delivery. After the fourth, another turn requires fresh evidence of a cold target
-from the last committed native step or advancing fence drain. This hint only controls scheduling.
-It cannot authorize alias changes or prove coverage. Twice the longest turn must still
-fit inside the first two seconds of the delivery. This limits new starts. Each turn claims and
-commits its own revision, checks the target, and runs the same metered native operation under
-the original deadline and one-second handoff reserve. Interruption leaves a discoverable
-committed successor. Source progress keeps its existing scheduling rules.
+A cold Subject publication or a prepared repair can run up to 64 turns per delivery. After
+the fourth, twice the longest turn must fit inside the first two seconds of the delivery.
+Publication requires fresh evidence of a cold target from its last committed step or
+advancing fence drain. It commits a separate revision per turn. A prepared repair can
+hold its lease only while the same job commits enrollment, a facet repair page or a
+settlement advance. Recovery resumes the durable native frontier when the lease expires.
+A retry or a handoff to the Book value builder gets its own revision. Each continuation
+checks the target again and spends its own bounded allowance under the original deadline
+with one second reserved for handoff. Scheduling hints cannot authorize alias changes
+or prove coverage. Source progress keeps its existing scheduling rules.
 Unchanged failure reasons back off from one second up to 30 seconds across restarts. A delayed delivery can resume
 immediately when it observes actual progress. An expired adopted serving build retires its exact input PIT and
 observation through native custody before its scheduler releases the repair locator. Maintenance locators expire after 24 hours; this does
@@ -110,7 +112,7 @@ shelf registrations. Each shelf executes its exact filter with its own PIT, posi
 disclosure and final verification. Ready and retiring allocations retain the named Book
 rules. [Cost and refusal conditions](../../../../../docs/development/performance/search-service.md#prepare-public-lists)
 
-[Maintenance](../runner.ts) schedules three fixed populations for each eligible Discovery allocation.
+[Maintenance](../runner.ts) schedules the three Home and Book populations for each eligible Discovery allocation.
 On initial installation it schedules Book filters first, followed by the default Home Subject
 introductions and the mixed Home scope. Later turns prioritize previously untried work. A retained
 retiring allocation receives only Book maintenance. Each population has its own 30-second retry
@@ -118,6 +120,16 @@ interval and shares the existing bounded maintenance turn. Pending foreign Accou
 [defer the first population](../initial-discovery-population.ts) for up to 60 seconds. Consuming
 a claim advances the Account revision and can invalidate a baseline. An empty queue, elapsed
 budget or the end of population restores ordinary scheduling. Later claims require full receiver proof.
+
+On the active allocation with both asset types, maintenance also enrolls one independent
+[numeric asset population](../asset-population.ts) under the same turn and retry limits.
+It needs all six released facets and the serving owner capabilities. Its consumer generation
+isolates this work from Home, Books and type-only lists. Name-ordered model triangle ceilings
+and exact four-field sprite grids without text can [look up](../../semantic/public-filter-asset-coverage.sql-fragment)
+the fixed registration and their own registration. Only a settled original with the full
+mixed coverage proof can lend its change history. Each reader opens its own PIT with the
+original predicate and disclosure checks. Without a usable proof the ordinary preparation
+and retry path remains available. The worker has no role in activation or facet preparation.
 
 The two Home openings use the same descending identifier plans as their readers. Each unfiltered
 opening enrolls labels, aliases and descriptions so a focused request and its complement can use

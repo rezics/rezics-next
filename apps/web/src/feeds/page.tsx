@@ -341,6 +341,41 @@ function batchContext(order: ActivityOrder | 'default') {
   }
 }
 
+function activityLabel(item: Activity) {
+  if (item.chapter) return m.book_reader_chapter();
+  switch (item.event) {
+    case 'releases': {
+      const release = item.bookRelease;
+      if (!release) return m.discovery_work_context_kind_release();
+      const kind =
+        release.kind === 'edition'
+          ? m.bd_list_edition()
+          : release.kind === 'series'
+            ? m.work_franchise_kind_book_series()
+            : m.discovery_work_context_kind_work();
+      return (
+        <>
+          {m.book_overview_published()} · {kind}
+          {release.kind === 'edition' && release.format && (
+            <>
+              {' '}
+              · <bdi>{release.format}</bdi>
+            </>
+          )}
+        </>
+      );
+    }
+    case 'posts':
+      return m.exact_revision_post();
+    case 'replies':
+      return m.home_card_kind_reply();
+    case 'discussions':
+      return m.home_card_kind_discussion();
+    default:
+      return eventLabel(item.event);
+  }
+}
+
 function Entry({
   item,
   boundary,
@@ -351,7 +386,9 @@ function Entry({
   followingOnly: boolean;
 }) {
   const boundaryId = useId();
+  const releaseId = useId();
   const { chapter } = item;
+  const description = [boundary && boundaryId, item.bookRelease && releaseId].filter(Boolean).join(' ');
   const titles = chapter
     ? [...new Set([chapter.book, chapter.publication])].filter(
         (title) => title && title !== item.source.title && title !== item.title,
@@ -362,7 +399,17 @@ function Entry({
     <div className="flex flex-wrap items-baseline gap-x-2 text-sm empty:hidden" key={source.kind + source.id}>
       {item.href !== source.href && (
         <a className="font-medium hover:underline" href={source.href}>
-          <bdi>{source.title}</bdi>
+          {item.bookRelease?.kind === 'edition' && source.type === 'schema:Book' && source.title === item.title ? (
+            <>
+              {m.related_work_source()}
+              <span className="sr-only">
+                {' '}
+                · <bdi>{source.title}</bdi>
+              </span>
+            </>
+          ) : (
+            <bdi>{source.title}</bdi>
+          )}
         </a>
       )}
       <SourceContext source={source} followingOnly={followingOnly} />
@@ -376,18 +423,8 @@ function Entry({
         </p>
       )}
       <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
-        <span>
-          {chapter
-            ? m.book_reader_chapter()
-            : item.event === 'releases'
-              ? m.discovery_work_context_kind_release()
-              : item.event === 'posts'
-                ? m.exact_revision_post()
-                : item.event === 'replies'
-                  ? m.home_card_kind_reply()
-                  : item.event === 'discussions'
-                    ? m.home_card_kind_discussion()
-                    : eventLabel(item.event)}
+        <span id={item.bookRelease ? releaseId : undefined}>
+          {activityLabel(item)}
           {chapter?.language && (
             <>
               {' '}
@@ -407,7 +444,7 @@ function Entry({
         <a
           className={chapter ? 'grid w-fit gap-1 hover:underline' : 'hover:underline'}
           href={item.href}
-          aria-describedby={boundary ? boundaryId : undefined}
+          aria-describedby={description || undefined}
         >
           {titles.length > 0 && (
             <span className="text-sm font-normal text-muted-foreground">

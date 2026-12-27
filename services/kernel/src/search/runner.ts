@@ -1,4 +1,5 @@
 import { discoveryFailureObservation } from './discovery-finalization-trace.ts';
+import { hasAssetTypes } from './asset-population.ts';
 import { initialClaimDrain } from './initial-discovery-population.ts';
 import { SUBJECT_BIRTH_WINDOW } from './subject-birth-window.ts';
 import { RELATION_SUBJECT_BUDGET, type SubjectExecutor } from './subject-placement.ts';
@@ -871,7 +872,10 @@ export function startDiscoveryIndexing(options: {
             !publishedHomeTarget && target.generation === 1
               ? (['book-filters', 'home', 'mixed-home'] as const)
               : (['home', 'book-filters', 'mixed-home'] as const);
-          return order.map((population) => ({ target, population }));
+          const plans = order.map((population) => ({ target, population }));
+          return target.state === 'active' && hasAssetTypes(target.kinds)
+            ? [...plans, { target, population: 'asset-numbers' as const }]
+            : plans;
         }),
         ...relayTargets
           .filter(({ state }) => state === 'retiring')

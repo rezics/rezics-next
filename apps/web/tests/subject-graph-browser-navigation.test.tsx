@@ -783,7 +783,7 @@ test('incoming evidence returns to the exact parallel statement and retires on a
       expansion.resolve(changed);
       await expansion.promise;
     });
-    expect(ui.host.textContent).toContain('This selection is no longer current');
+    expect(ui.host.textContent).toContain('couldn’t confirm this branch');
     expect(ui.host.querySelector('table button[aria-controls]')).toBeNull();
     expect(ui.host.querySelector('[data-graph-detail]')).toBeNull();
     expect(ui.host.textContent).not.toContain('Propose a correction');
@@ -829,11 +829,71 @@ test('a returned edge cannot expose evidence from another context or an omitted 
   }
 });
 
+test('a continued neighbour stays off the route and needs the same statement on recheck', async () => {
+  const ui = await mounted();
+  const route = { property, direction: 'both', depth: 2, node: first };
+  const initial = reading(route);
+  initial.graph.nodes = initial.graph.nodes.slice(0, 2);
+  initial.graph.edges = initial.graph.edges.slice(0, 1);
+  const calls: ReadInput[] = [];
+  const visits: GraphBrowserRouteState[] = [];
+  const transport: GraphBrowserTransport = {
+    read: async (query) => {
+      calls.push(query);
+      if (!query.expansion) return initial;
+      const page = reading(query, { expanded: true });
+      // The same node moves to a different connection between expansion and preview.
+      const removed = query.node === second ? edgeBetween : edgeSecond;
+      page.graph.edges = page.graph.edges.filter((edge) => edge.statement !== removed);
+      return page;
+    },
+  };
+  try {
+    await ui.show(
+      h(ui.GraphBrowserPage, {
+        ...route,
+        id: anchor,
+        locale: 'en',
+        initial,
+        transport,
+        onNavigate: (next) => {
+          visits.push(next);
+        },
+      }),
+    );
+    const action = (label: string) =>
+      [...ui.host.querySelectorAll('button')].find((button) => button.textContent === label) ?? null;
+    await ui.click(action('Choose a branch'));
+    expect(ui.window.document.activeElement?.textContent).toBe('Branches with more pages');
+    expect(calls).toHaveLength(0);
+    await ui.click(action('Continue this branch'));
+    await ui.flush();
+    const target = ui.host.querySelector<HTMLButtonElement>(`table [data-graph-selection="node:${second}"]`);
+    expect(ui.window.document.activeElement).toBe(target);
+    await ui.click(target);
+    await ui.flush();
+    expect(calls[1]).toMatchObject({ ...route, node: second, expansion: initial.graph.truncated[0] });
+    expect(visits).toEqual([]);
+    expect(ui.host.querySelector('[role="alert"]')).toBeTruthy();
+    expect(ui.host.querySelector('[data-graph-detail]')).toBeNull();
+    expect(ui.host.textContent).not.toContain('Second neighbour');
+    expect(action('Retry this view')).toBeNull();
+    await ui.click(action('Reload original graph'));
+    await ui.flush();
+    expect(calls[2]).toMatchObject(route);
+    expect(calls[2]?.expansion).toBeUndefined();
+    expect(ui.host.querySelector('[data-graph-detail]')?.getAttribute('data-graph-detail')).toBe(`node:${first}`);
+  } finally {
+    await ui.close();
+  }
+});
+
 test('a sparse native branch stays explicit and retries its exact cursor before replacing the current graph', async () => {
   const ui = await mounted();
   const initial = reading();
   initial.graph.nodes = [initial.graph.nodes[0]!];
   initial.graph.edges = [];
+  initial.graph.truncated[0]!.node = anchor;
   const calls: ReadInput[] = [];
   const expanded = reading({}, { expanded: true });
   expanded.graph.nodes = [expanded.graph.nodes[2]!];

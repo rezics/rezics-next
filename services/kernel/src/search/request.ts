@@ -41,6 +41,29 @@ export function hasPublicBookSearchShape(request: { filter?: unknown; sort?: unk
   );
 }
 
+/** The preview explicitly requests index order. The ordinary Catalogue omits sort. */
+export function isBookTopicSample(request: object): boolean {
+  if (!isRecord(request) || !hasPublicBookSearchShape(request)) return false;
+  const { filter, sort, descriptions, languages, cursor, text, limit = 20 } = request;
+  return (
+    sort === 'name' &&
+    descriptions === true &&
+    cursor === undefined &&
+    text === undefined &&
+    Array.isArray(languages) &&
+    languages.length === 1 &&
+    typeof limit === 'number' &&
+    Number.isInteger(limit) &&
+    limit >= 1 &&
+    limit <= 20 &&
+    isRecord(filter) &&
+    isRecord(filter.type) &&
+    Array.isArray(filter.type.in) &&
+    filter.type.in.length === 1 &&
+    filter.type.in[0] === 'schema:Book'
+  );
+}
+
 /** Only the closed descriptor emitted by an installed, name-ordered Book TypeList. */
 export function bookTypeListRequest(body: object, cursor?: string): SearchRequest | undefined {
   if (

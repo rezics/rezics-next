@@ -11,6 +11,7 @@ export type PrivateDiaryScenario =
   | 'reading'
   | 'busy'
   | 'deep'
+  | 'backdated'
   | 'first-use'
   | 'long-note'
   | 'subject-unavailable'
@@ -152,7 +153,7 @@ export function privateDiaryStoryActivity() {
 }
 // Both months have a full page before the paperback and another after it. The
 // morning reading of the same work must remain distinct when its dates change.
-function pastReadings(rows: DiaryOccurrence[]): DiaryOccurrence[] {
+function pastReadings(rows: DiaryOccurrence[], finishYear: number): DiaryOccurrence[] {
   const paperback = rows[0]!;
   const titles = [
     'The Left Hand of Darkness',
@@ -200,7 +201,12 @@ function pastReadings(rows: DiaryOccurrence[]): DiaryOccurrence[] {
         versionSubject: null,
         recordedStartedAt: new Date(time).toISOString(),
         recordedCompletedAt: new Date(time + 3600000).toISOString(),
-        reportedDates: { availability: 'available', revision: 1, startDate: null, finishDate: { year: 2026, month } },
+        reportedDates: {
+          availability: 'available',
+          revision: 1,
+          startDate: null,
+          finishDate: { year: finishYear, month },
+        },
       });
     }
   }
@@ -209,7 +215,7 @@ function pastReadings(rows: DiaryOccurrence[]): DiaryOccurrence[] {
 
 function scenarioRows(scenario?: PrivateDiaryScenario) {
   const rows = originalRows();
-  if (scenario === 'deep') return pastReadings(rows);
+  if (scenario === 'deep' || scenario === 'backdated') return pastReadings(rows, scenario === 'deep' ? 2026 : 2025);
   if (scenario !== 'busy') return rows;
   const additional = [
     ['The Left Hand of Darkness', 'en', '2026-11-13T16:30:00.000Z'],
@@ -391,7 +397,12 @@ export const routes: FakeRoute[] = [
               : row.reportedDates.finishDate?.month === Number(query.get('month'))),
         );
       const sparse = state.scenario === 'sparse' && !cursor;
-      const limit = state.scenario === 'deep' ? Number(query.get('limit') ?? 20) : state.scenario === 'busy' ? 10 : 3;
+      const limit =
+        state.scenario === 'deep' || state.scenario === 'backdated'
+          ? Number(query.get('limit') ?? 20)
+          : state.scenario === 'busy'
+            ? 10
+            : 3;
       const startAt = query.get('startAt');
       let start = 0;
       if (cursor === diaryOlderCursor) start = limit;
