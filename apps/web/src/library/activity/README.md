@@ -187,7 +187,23 @@ replacing the reader retires it. A stale save offers a refresh and a transport f
 [Saved updates](../../stories/library/continue/library-continue.stories.tsx) follows a same-title revision and
 the return to the original link.
 
-**Find another book.** Only a confirmed end in that comparison can offer catalogue links. The end
+**Follow a serial.** At the end of a hosted publication, **Save position** makes that chapter
+available in Saved chapters. Only an exact, disclosed match with the live checkpoint offers
+**Updates and following** there. The ending shares the reader’s observation and replacement
+review. It performs no extra private read until opened. **Saved chapters** returns to the original
+Continue page when its return is still valid. Check any available row again with **Updates**.
+
+After a successful comparison, one optional Subject preview identifies the follow target. Reuse the
+same preview at a confirmed end for catalogue discovery. Omit Follow on missing, redirected or
+ambiguous identity. Read one [follow](../follow-target-control.tsx) under its own admission.
+Name the book and editions, series and volumes or individual edition. Choose the audience before
+writing. Following and unfollowing preserve the checkpoint. The
+[Book updates feed](../../feeds/README.md#reading-book-updates) can include other publications.
+Use the comparison for the immediate next chapter in the saved language. Never turn an end into
+a completion, a notification or a reading history entry.
+[Serial reader comparison](../../../../../docs/research/product-visits/serials.md)
+
+**Find another book.** Only a confirmed end in that comparison can offer sequels or a series. The end
 describes the current publication. It says nothing about completion or the reader's preferred edition.
 [Resolve one saved Subject](../continue/hosted-checkpoint-books-read.ts) under the same credentials. For an edition,
 require a single disclosed Book on a current, unfiltered Work page with a two-row lookahead. Stop on
