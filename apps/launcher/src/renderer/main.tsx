@@ -60,7 +60,7 @@ import { CreativeTools, useCreativeTools } from '../plugins/creative-tools';
 import { ArchivedInstances } from './archived-instances';
 import { ConfirmAction } from './confirm-action';
 import { ImportGame } from './create-instance';
-import { GameIcon, instanceMetadata } from './library/shelf/installed-games';
+import { GameIcon, installationMetadata, instanceMetadata } from './library/shelf/installed-games';
 import { GameAtlasPanel } from './game-atlas';
 import { GameArt } from './library/shelf/library-covers';
 import { CloudWorkspace } from './cloud-workspace';
@@ -1002,6 +1002,7 @@ function GameWorkspace({
   }, [setup?.issue, launchError, launchRevision]);
   const activeSession = session?.instanceId === instance.id ? session : null;
   const localGame = instance.kind === 'local' && !instance.openSource;
+  const edition = library.index.editionLabels.get(instance.id);
   const checkingGame = localGame && (library.pending || !!library.error);
   const presentation = bundledInstancePresentation(instance);
   const LaunchRecovery = presentation?.LaunchRecovery;
@@ -1089,6 +1090,7 @@ function GameWorkspace({
       content: (
         <Saves
           key={activeSession?.sessionId ?? 'closed'}
+          edition={edition}
           instance={instance}
           running={activeSession !== null}
           automatic={automaticBackup}
@@ -1148,7 +1150,7 @@ function GameWorkspace({
           {instance.kind !== 'minecraft' && (
             <ConfirmAction
               label="Archive instance"
-              title={`Archive ${instance.name}?`}
+              title={`Archive ${[instance.name, edition].filter(Boolean).join(' · ')}?`}
               description="This removes the instance from Installed and keeps its REZICS link and backup history. The game and its saves stay in their current folders."
               disabled={action.pending || repair.pending || activeSession !== null || backingUp}
               confirm={async () => {
@@ -1177,13 +1179,9 @@ function GameWorkspace({
         </span>
         <div className="game-title">
           <h1>{instance.name}</h1>
-          {library.index.editionLabels.has(instance.id) &&
-            !instanceMetadata(instance).some((part) => part === library.index.editionLabels.get(instance.id)) && (
-              <small className="installation-id">{library.index.editionLabels.get(instance.id)}</small>
-            )}
           <div className="game-subtitle">
             <GameIcon instance={instance} />
-            <MetaLine className="muted" items={instanceMetadata(instance)} />
+            <MetaLine className="muted" items={installationMetadata(instance, edition)} />
             {!offline && instance.subjectId && (
               <Button
                 variant="link"
