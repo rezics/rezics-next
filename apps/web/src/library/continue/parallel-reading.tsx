@@ -97,6 +97,7 @@ export function ParallelReading(props: Props) {
           <Button
             variant="outline"
             size="sm"
+            className="max-sm:min-w-11"
             title={m.subject_compare_swap()}
             disabled={opening}
             onClick={() => change([pair[1], pair[0]])}
@@ -197,6 +198,7 @@ function ReadingSide({
           <Button
             variant="ghost"
             size="icon-sm"
+            className="max-sm:min-w-11"
             disabled={opening}
             aria-label={m.library_copy_compare_remove() + ' · ' + label}
             onClick={() => change(without(pair, index))}
