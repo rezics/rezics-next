@@ -78,7 +78,7 @@
     "satori": "0.67.1",
     "tailwindcss": "4.3.5",
     "three": "0.188.0",
-    "typebox": "1.4.12",
+    "typebox": "1.4.13",
     "valibot": "1.6.0"
   },
   "devDependencies": {

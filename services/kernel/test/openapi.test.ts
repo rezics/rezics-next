@@ -458,10 +458,10 @@ describe('mounted Kernel OpenAPI', () => {
       required: ['type', 'labels'],
       properties: {
         type: { type: 'string' },
-        labels: { type: 'object', patternProperties: { '^.*$': {} } },
-        descriptions: { type: 'object', patternProperties: { '^.*$': {} } },
-        aliases: { type: 'object', patternProperties: { '^.*$': {} } },
-        statements: { type: 'object', patternProperties: { '^.*$': {} } },
+        labels: { type: 'object', patternProperties: { '^[\\s\\S]*$': {} } },
+        descriptions: { type: 'object', patternProperties: { '^[\\s\\S]*$': {} } },
+        aliases: { type: 'object', patternProperties: { '^[\\s\\S]*$': {} } },
+        statements: { type: 'object', patternProperties: { '^[\\s\\S]*$': {} } },
       },
     });
     const search = paths['/v1/subjects:search'].post.requestBody.content['application/json'].schema;

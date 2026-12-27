@@ -360,7 +360,7 @@
         "satori": "0.67.1",
         "tailwindcss": "4.3.5",
         "three": "0.188.0",
-        "typebox": "1.4.12",
+        "typebox": "1.4.13",
         "valibot": "1.6.0",
       },
       "devDependencies": {
@@ -457,7 +457,7 @@
         "@rezics/search-text": "workspace:*",
         "elysia": "2.0.0-rc.13",
         "jose": "6.3.1",
-        "typebox": "1.4.12",
+        "typebox": "1.4.13",
       },
       "devDependencies": {
         "@types/bun": "1.5.0",
@@ -470,7 +470,7 @@
         "@rezics/filter": "workspace:*",
         "@rezics/geo-contract": "workspace:*",
         "canonicalize": "5.1.0",
-        "typebox": "1.4.12",
+        "typebox": "1.4.13",
       },
       "devDependencies": {
         "@types/bun": "1.5.0",
@@ -509,7 +509,7 @@
         "canonicalize": "5.1.0",
         "recheck": "4.6.2",
         "spdx-license-ids": "3.0.24",
-        "typebox": "1.4.12",
+        "typebox": "1.4.13",
       },
       "devDependencies": {
         "@rezics/composition": "workspace:*",
@@ -543,7 +543,7 @@
         "prosemirror-schema-basic": "1.2.5",
         "prosemirror-schema-list": "1.6.1",
         "prosemirror-tables": "1.8.5",
-        "typebox": "1.4.12",
+        "typebox": "1.4.13",
       },
       "devDependencies": {
         "@types/bun": "1.5.0",
@@ -646,7 +646,7 @@
       "name": "@rezics/narrata",
       "dependencies": {
         "@rezics/document": "workspace:*",
-        "typebox": "1.4.12",
+        "typebox": "1.4.13",
       },
     },
     "packages/operations": {
@@ -793,7 +793,7 @@
         "@rezics/client": "workspace:*",
         "@rezics/conversion": "workspace:*",
         "@rezics/definitions": "workspace:*",
-        "typebox": "1.4.12",
+        "typebox": "1.4.13",
       },
       "devDependencies": {
         "@types/bun": "1.5.0",
@@ -845,7 +845,7 @@
         "stripe": "23.4.0",
         "structured-headers": "2.1.2",
         "thumbhash": "0.1.1",
-        "typebox": "1.4.12",
+        "typebox": "1.4.13",
       },
       "devDependencies": {
         "@rezics/client": "workspace:*",
@@ -877,7 +877,7 @@
         "openapi-types": "13.1.1",
         "openid-client": "6.9.1",
         "pg": "8.23.1",
-        "typebox": "1.4.12",
+        "typebox": "1.4.13",
       },
       "devDependencies": {
         "@types/bun": "1.5.0",
@@ -887,12 +887,12 @@
   },
   "patchedDependencies": {
     "storybook@11.1.0": "patches/storybook@11.1.0.patch",
-    "typebox@1.4.12": "patches/typebox@1.4.12.patch",
+    "@xmcl/unzip@2.2.0": "patches/@xmcl%2Funzip@2.2.0.patch",
     "@xmcl/file-transfer@2.1.4": "patches/@xmcl%2Ffile-transfer@2.1.4.patch",
     "elysia@2.0.0-rc.13": "patches/elysia@2.0.0-rc.13.patch",
-    "@xmcl/unzip@2.2.0": "patches/@xmcl%2Funzip@2.2.0.patch",
     "@better-auth/oauth-provider@1.8.0-beta.13": "patches/@better-auth%2Foauth-provider@1.8.0-beta.13.patch",
     "@dbos-inc/dbos-sdk@5.9.0": "patches/@dbos-inc%2Fdbos-sdk@5.9.0.patch",
+    "typebox@1.4.13": "patches/typebox@1.4.13.patch",
   },
   "overrides": {
     "@xmcl/unzip": "2.2.0",
@@ -3976,7 +3976,7 @@
 
     "type-is": ["type-is@2.1.0", "", { "dependencies": { "content-type": "^2.0.0", "media-typer": "^1.1.0", "mime-types": "^3.0.0" } }, "sha512-faYHw0anBbc/kWF3zFTEnxSFOAGUX9GFbOBthvDdLsIlEoWOFOtS0zgCiQYwIskL9iGXZL3kAXD8OoZ4GmMATA=="],
 
-    "typebox": ["typebox@1.4.12", "", {}, "sha512-zHVc+dPJxfHkGwU5A04vR4cVxp2VYfsKGoio2ULDfQqj3/gFqk+ywQC2LGwF9r3IRdjxdb8irqf5KT2p3vOcWA=="],
+    "typebox": ["typebox@1.4.13", "", {}, "sha512-8yHx/kHpgzmk1hBFHGkx6ok2Ncsr2Y34Hm1jCxgVVw1ZsQvWT9x5bbRQN4u/YzD5qFTF9Bi64UlEEeaAljXsRQ=="],
 
     "typebox-historical": ["typebox@1.4.3", "", {}, "sha512-u3nyf7ZciAv1GOijVpI0TDt9At5wmEi7lSHSlRrnjuThv1DcB7fgGBqqrz+fGZ54jAfTpOOX0JXwxSIg3pnxQA=="],
 
