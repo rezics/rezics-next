@@ -1,0 +1,120 @@
+import * as v from 'valibot';
+import { hostedId } from '../../books/reader/native-api';
+import type { PassageKey } from './passage-directory-read';
+
+export const cardLimit = 256;
+export const promptLimit = 360;
+const minute = 60_000;
+const day = 1440 * minute;
+const count = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
+const card = v.strictObject({
+  target: v.strictObject({ catalogueId: hostedId, publicationRevisionId: hostedId, id: hostedId }),
+  prompt: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(promptLimit)),
+  due: v.pipe(count, v.maxValue(8_640_000_000_000_000)),
+  days: v.pipe(count, v.maxValue(365)),
+  reviews: count,
+  misses: count,
+});
+export type StudyCard = v.InferOutput<typeof card>;
+export function passageId({ catalogueId, publicationRevisionId, id }: PassageKey) {
+  return [catalogueId, publicationRevisionId, id].join('/');
+}
+const deck = v.strictObject({
+  version: v.nullable(v.pipe(v.string(), v.uuid())),
+  cards: v.pipe(
+    v.array(card),
+    v.maxLength(cardLimit),
+    v.check((cards) => new Set(cards.map(({ target }) => passageId(target))).size === cards.length),
+  ),
+});
+export type Deck = v.InferOutput<typeof deck>;
+
+export function newCard(target: PassageKey, prompt: string): StudyCard {
+  return { target, prompt, due: Date.now(), days: 0, reviews: 0, misses: 0 };
+}
+
+/** Preview and commit share the interval. A miss restarts the sequence. */
+export function schedule(card: StudyCard) {
+  return [0, Math.min(180, card.days * 2 || 1), Math.min(365, card.days * 3 || 3)].map((days) => {
+    const delay = days ? days * day : 10 * minute;
+    return {
+      days,
+      delay,
+      apply: (): StudyCard => ({
+        ...card,
+        days,
+        due: Date.now() + delay,
+        reviews: card.reviews + 1,
+        misses: card.misses + Number(!days),
+      }),
+    };
+  });
+}
+
+function connect(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('rezics-reader-study', 1);
+    let blocked = false;
+    request.onupgradeneeded = () => request.result.createObjectStore('decks');
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => {
+      blocked = true;
+      reject();
+    };
+    request.onsuccess = () => (blocked ? request.result.close() : resolve(request.result));
+  });
+}
+
+type Result = { state: 'ready'; deck: Deck } | { state: 'unavailable' | 'conflict' };
+
+/** Compare and replace one bounded, reader-owned set in one transaction, including for Undo. */
+export async function studyDeck(reader: string, signal: AbortSignal, change?: Deck): Promise<Result> {
+  const unavailable = { state: 'unavailable' } as const;
+  if (!reader || signal.aborted) return unavailable;
+  try {
+    const database = await connect();
+    try {
+      if (signal.aborted) return unavailable;
+      return await new Promise<Result>((resolve) => {
+        const tx = database.transaction('decks', change ? 'readwrite' : 'readonly');
+        const store = tx.objectStore('decks');
+        const request = store.get(reader);
+        const abort = () => {
+          try {
+            tx.abort();
+          } catch {
+            // Already committed when the session retired.
+          }
+        };
+        signal.addEventListener('abort', abort, { once: true });
+        let result: Result = unavailable;
+        const finish = (value: Result) => {
+          signal.removeEventListener('abort', abort);
+          resolve(value);
+        };
+        tx.onabort = () => finish(unavailable);
+        tx.oncomplete = () => finish(signal.aborted ? unavailable : result);
+        request.onsuccess = () => {
+          const saved = v.safeParse(deck, request.result === undefined ? { version: null, cards: [] } : request.result);
+          if (!saved.success) return;
+          if (!change) {
+            result = { state: 'ready', deck: saved.output };
+            return;
+          }
+          if (change.version !== saved.output.version) {
+            result = { state: 'conflict' };
+            return;
+          }
+          const next = v.safeParse(deck, { version: crypto.randomUUID(), cards: change.cards });
+          if (!next.success) return;
+          store.put(next.output, reader);
+          result = { state: 'ready', deck: next.output };
+        };
+      });
+    } finally {
+      database.close();
+    }
+  } catch {
+    return unavailable;
+  }
+}

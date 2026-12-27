@@ -28,6 +28,61 @@ position. No page, target list or draft enters route state, persistent storage o
 entry using an in-memory account. See [Knowledge workspaces](../../../../docs/knowledge-workspaces.md)
 for native ownership and deletion.
 
+## Journal in Notes
+
+The [Journal](memo-journal.tsx) is a view of the active personal timeline at
+`/knowledge`. It requires both list and search. Only the main timeline offers
+it. Selecting a day leaves the single editor intact. A new memo always uses
+the server's creation time. Copying an open, clean memo uses the reviewed Text
+snapshot in a fresh draft and requires create access. Only an explicit save
+creates a new identity. A revision keeps the original capture date.
+
+[Local dates](memo-days.ts) use two local midnights converted separately to
+instants. A day can last 23 or 25 hours. Use the same boundaries for range
+filters. The half-open interval includes each boundary memo exactly once,
+using the effective capture time, including a reviewed import date. Keep one
+prior archive position under the current Journal position in the same
+[short return](memo-return.ts). Clear the day's text search on date changes.
+
+**Read cost.** A day may contain 21 entries and the previous occupied day
+may be years away. Walking recent pages misses both cases at the first limit.
+The native [search](../../../../services/kernel/src/content/memos/search.ts)
+seeks in the active owner's capture index. To go earlier, seek descending
+strictly before the start. To go later, seek ascending from the exclusive end.
+Ask for one row plus native lookahead. Open the resulting day with a separate
+20-row page and explicit continuations. A failed seek leaves the day in place.
+Only an empty, complete seek establishes the end. There is no background scan,
+month total or inferred absence from a partial page.
+
+### Design evidence
+
+Public source and help reviewed on 2026-12-27. These observations describe
+the published material. They do not establish live app behavior or timing.
+
+- Memos [CalendarView](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/web/src/components/CalendarView/CalendarView.tsx)
+  puts day detail beside the calendar on wide screens and below it on phones.
+  The [month reader](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/web/src/components/CalendarView/useMonthMemos.ts)
+  drains 500-item pages before building [daily summaries](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/web/src/components/CalendarView/dayModel.ts).
+  Its [activity calendar](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/web/src/components/ActivityCalendar/MonthCalendar.tsx)
+  uses short weekday captions and full spoken dates.
+  [MIT licence](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/LICENSE).
+  We keep day choice close to entries and use seven touch targets. Reading
+  every memo to show a month would make opening one day depend on unrelated
+  writing. Private coordinates stay out of URLs. Memos can also
+  [derive a capture time](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/web/src/components/MemoEditor/edit/utils/deriveDefaultCreateTime.ts)
+  from the selected day. We reserve original dates for reviewed imports so
+  browsing last year cannot silently backdate a new thought.
+- Obsidian [Daily notes](https://help.obsidian.md/plugins/daily-notes) opens
+  or creates today's file and can seed it with a template. We keep direct
+  access to today and let a writer reuse an existing entry as a starting
+  point. One file per day would combine independent revision histories and
+  automatically creating it would turn a visit into a write.
+- Craft [Daily notes](https://support.craft.do/en/plan-and-do/daily-notes)
+  distinguishes applying a template once from setting one for every day.
+  Its [Calendar](https://support.craft.do/en/plan-and-do/calendar) can also
+  show events and scheduled tasks. We borrow the one-time choice for repeated
+  writing. Copying a memo sets no future default and needs no calendar access.
+
 ## From notebook discovery to writing
 
 Your notebooks opens `/knowledge?view=notebooks`. Its New private note action opens
