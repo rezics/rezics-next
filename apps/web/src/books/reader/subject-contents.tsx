@@ -330,7 +330,11 @@ function ContentsSession({ source, subjectId, locale, workReturn, discovery, oth
         id={id}
         tabIndex={-1}
         aria-busy={publications.pending}
-        className={otherThan && selected ? 'sticky top-0 z-10 max-h-[30dvh] overflow-y-auto bg-popover' : undefined}
+        className={
+          otherThan && selected
+            ? 'sticky top-0 z-10 max-h-[30dvh] overflow-y-auto bg-popover shadow-[0_-1.5rem_0_var(--popover)]'
+            : undefined
+        }
       >
         {resume && (from || (!chosen && !publications.pending)) && (
           <Button
