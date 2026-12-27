@@ -22,7 +22,7 @@ import {
   type ZoneList,
   type BookFacet,
   type BookFacets,
-  type CatalogueQuery,
+  type CataloguePreviewQuery,
   type TopicBook,
   type TopicPage,
   type TopicQuery,
@@ -227,7 +227,7 @@ async function readFilteredBooks(
 
 export async function readCataloguePreview(
   reader: Reader,
-  query: CatalogueQuery,
+  query: CataloguePreviewQuery,
   language = reader.locale,
   cursor?: string,
 ): Promise<TopicPage> {
@@ -235,10 +235,9 @@ export async function readCataloguePreview(
   const state = catalogueSearch(query, language);
   if (query.kind !== 'all' && query.kind !== 'text') return readFilteredBooks(reader, state);
   const request = bookCatalogueSearchRequest({ ...state, cursor }, [locale])!;
-  // Select title order explicitly for every All books window, including continuations.
-  // Literal searches keep the native relevance order.
+  // The opaque cursor continues the opening order for this visit. Literal searches keep native relevance.
   const outcome = await readSearchOutcome(
-    query.kind === 'all' ? { ...request, sort: 'name' } : request,
+    query.kind === 'all' ? { ...request, bookPreviewDay: query.bookPreviewDay } : request,
     (body) =>
       client.subjects.$search.post(body, {
         fetch: { signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },

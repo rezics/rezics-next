@@ -705,6 +705,7 @@ export function NewOrganizationPage({
         </Field>
         <div className="grid gap-2">
           <OrganizationIdentity
+            compareInSecurity
             accountId={accountId}
             label={locked || restricted ? m.auth_members_initiator() : m.auth_organization_first_owner()}
           />

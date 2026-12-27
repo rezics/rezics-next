@@ -9,8 +9,11 @@ Organization membership and rename both require a fresh check of the selected ac
 Protect nonblank handles and unresolved creation with Stay/Leave and an unload warning; current refusal or loss of session authority retires controls but preserves the earlier unknown attempt and its departure protection. Only a known first mounted refusal releases its continuation; restored hints are conservatively unresolved, regardless of their submitted marker.
 
 `/organizations/new` reads the current session and asks for one handle, using sign-up's lowercase 3–64 ASCII
-claim rule. Show the initiating account and explain first ownership before submission. Keep the handle
-beside the request status during a send. Unavailable entry offers read-only Retry. Auth retains the organizations exposure gate, fresh-human
+claim rule. Explain first ownership before submission. Show the full personal account ID for the proposed
+owner, the requester while waiting or returning, and the confirmed owner on a private receipt. A separate
+link opens `/security` in a new tab without an opener or request details. Compare the signed-in account
+there without leaving the draft or changing which session must authorize creation. Keep the handle beside
+the request status during a send. Unavailable entry offers read-only Retry. Auth retains the organizations exposure gate, fresh-human
 proof, exact scope, approval resolution, preparation, uniqueness and native workflow/CAS authority. Success names
 `@<handle>` and links to membership only when the native opaque account ID passes the destination's existing
 validator; Security remains the fallback. Each deliberate submission preserves the original account/client/profile,
