@@ -223,6 +223,15 @@ files to object storage under their content digest and replaces the index only a
 The replacement uses the original index's HTTP ETag in R2's conditional `If-Match` header. A failed or stale
 publication leaves the current index public. A request never starts a scan.
 
+Each run stages one immutable copy of its flat index. The [scheduled publisher](../apps/web/src/server.ts)
+checks the referenced files in [bounded ranges](../apps/web/src/sitemap/inventory.ts) of that exact version
+before replacing the public index. A replay of the same run must agree with its staged bytes.
+[Cleanup](../apps/web/src/sitemap/workflow.ts) protects the current index independently and keeps shards
+referenced by runs in the last seven days. A retained publication marker pins the run's index ETag.
+The seven days start no earlier than the marker upload, even if the scheduled run started much earlier.
+An uncertain replacement may keep extra shards for that interval. Missing, changed or malformed inventories
+stop marking before any sweep. A newer public index stops the previous sweep.
+
 The single index admits at most 50,000 distinct shard keys. A feed or segment
 keeps at most one additional key while a cursor restart can still discard its
 prefix. A restart discards that key with the prefix. Once a walk completes,

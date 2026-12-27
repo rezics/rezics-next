@@ -89,5 +89,29 @@ Treat these as packing examples. Longer URLs and other feeds consume the same bu
 
 Use the [assembly cases](../../../apps/web/tests/sitemap-export.test.ts) to check
 repeated keys, cursor rejection, a restart and the first excess distinct key. Retain
-the previous [public index](../../seo.md) on overflow. A bounded final map leaves
-source reads, provisional uploads, segment storage, verification and cleanup to measure.
+the previous [public index](../../seo.md) on overflow. Source reads, provisional
+uploads and segment storage can still grow past the final union.
+
+The [scheduled caller](../../../apps/web/src/server.ts) pins each completed feed
+by ETag. Assembly reads one list at a time (up to 6.4 MB per registered feed),
+deduplicates keys and stages the flat XML once per run. For `S` distinct keys
+and `B` XML bytes, final verification costs `S` shard HEADs. The commit rereads
+the same staged version once, up to 40,000,000 bytes. An uncertain write can
+also read the public index once per attempt. Retries repeat the failed step.
+
+[Verification and retention](../../../apps/web/src/sitemap/inventory.ts) seek
+after the last complete entry, with one conditional range of at most 24,577 bytes
+and up to 100 HEADs or marks per step. The first 101 keys used to require 202
+entry parses during marking. At 50,000 keys this was 25 million per inventory.
+Each complete entry now advances the cursor once. Each nonfinal page either
+advances 100 entries or fills the byte window together with the following page.
+Allow `1 + floor(S / 100) + floor(2B / 24576)` pages for valid generated indexes.
+An entry that cannot fit the window stops the walk. Only the ETag, byte offset
+and count carry verification progress. Parent polling still consumes steps.
+
+[Cleanup](../../../apps/web/src/sitemap/workflow.ts) sums this linear work over
+the public index and each retained run independently. Count one private index
+of `B` bytes per run in addition to feed outputs, one temporary reference write
+per visited key, paged storage listings, sweep checks and reference removal.
+Charge all runs inside the seven-day window. A changed public ETag
+stops the sweep. These bounds give no measured daily completion time.
