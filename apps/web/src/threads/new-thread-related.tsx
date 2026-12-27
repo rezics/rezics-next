@@ -94,7 +94,6 @@ export function RelatedDiscussions(props: Comparison & Origin) {
   const visit = useThreadCreationVisit();
   if (!visit.lifetime || props.title.length > threadTitleCodeUnitLimit) return null;
   const title = normalize(props.title);
-  if (!title && !props.subjectIds.length) return null;
   const { placeId, visibility } = props;
   const locale = getLocale();
   const returnTo = publicationReturnForPlace(props.returnTo, placeId, locale);
@@ -128,7 +127,11 @@ export function RelatedDiscussions(props: Comparison & Origin) {
   }
   const filters = discussionFilters(Object.fromEntries(params));
   const selection = params.has('sort') ? { ...filters, sort: discussionSort(params.get('sort')) } : filters;
-  const sample = visibility !== 'protected' && !Object.keys(filters).length && (!props.returnTo || !!returnTo);
+  const sample =
+    (!!title || !!props.subjectIds.length) &&
+    visibility !== 'protected' &&
+    !Object.keys(filters).length &&
+    (!props.returnTo || !!returnTo);
   return (
     <div key={key} className="min-w-0 space-y-3">
       <SelectionSearch

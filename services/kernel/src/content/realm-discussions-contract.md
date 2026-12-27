@@ -233,7 +233,7 @@ varies pending discussions in unrelated Realms. Production throughput remains un
 
 ## Read a shared discussion link
 
-The `realm_discussion_directory` exposure group starts closed. The three read-only GETs under
+The `realm_discussion_directory` exposure group starts closed. The three GETs and the read-only search POST under
 `/v1/realms/{realmId}` check its current public opening before reading and again before returning.
 A personal grant alone cannot open the directory. The [Web exposure observation](../../../../apps/web/src/kernel/exposure.ts)
 uses the anonymous opening and, for signed-in readers, their own admission. Choose one directory
@@ -248,6 +248,8 @@ Responses carry `private, no-store`.
   `fieldsOnly=yes` returns the same visible paths and their Subjects, without reading the
   Thread index, fetching starters or supporting list filters. This says nothing about how
   many discussions use a choice.
+- `publicDiscussionSearch` [searches the selected discussions](managed-search.md#search-replies-privately)
+  one window at a time. The reply phrase stays in the request body.
 - `publicDiscussionLabels/{threadId}?openingRevisionId=…` returns the direct labels for that exact
   current opening. An approval also requires the same opening revision and its direct reference.
   A changed revision requires a new Thread read.

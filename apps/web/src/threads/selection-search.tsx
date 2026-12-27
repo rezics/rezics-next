@@ -40,7 +40,7 @@ export function SelectionSearch(props: Props) {
   return (
     <ConversationInspection
       label={title}
-      className="scroll-mt-24 [&>summary]:min-h-11 [&>summary]:content-center"
+      className={`scroll-mt-24 [&>summary]:min-h-11 [&>summary]:content-center ${props.onResume ? 'scroll-mb-[calc(var(--bottom-nav-height,0px)+8rem)]' : 'scroll-mb-[var(--bottom-nav-height,0px)]'}`}
       open={open}
       onOpenChange={toggle}
     >
@@ -105,6 +105,12 @@ function SearchWindow({
     if (!denied && !isCurrent()) retire();
   });
 
+  useLayoutEffect(() => {
+    const status = summary.current;
+    if (page && !busy && status && status.ownerDocument.activeElement === status)
+      status.closest('details')?.scrollIntoView?.({ block: 'nearest' });
+  }, [page, busy]);
+
   function edit(next: string) {
     cancel();
     setPage(null);
@@ -156,7 +162,6 @@ function SearchWindow({
     if (next && (next === position.cursor || position.previous.includes(next)))
       return setPage({ position, result: { state: 'expired' } });
     setPage({ position, result: { state: 'ready', matches, next, coverage } });
-    summary.current?.scrollIntoView?.({ block: 'nearest' });
   }
 
   if (denied) return <p role="alert">{m.discussion_reply_search_denied()}</p>;

@@ -36,12 +36,37 @@ The [cursor](../tokens/list-cursor.ts) binds the SHA-256 digest of the whitespac
 case-preserving phrase alongside the existing audience, filters and source revisions. A sparse page
 can have a continuation. An empty page describes only that window.
 
-[Reply search](../../../../apps/web/src/threads/discussion-reply-search.tsx) is a separate action.
-After an empty page, **Choose discussions** removes the opening phrase and position and offers the
-phrase once to the same reader on the resulting first page. The reader selects up to four displayed
-discussions and submits explicitly. Each selected Thread gets one [current reading window](../../../../apps/web/src/threads/reply-search-read.ts)
-of at most twenty replies per step. This search uses its own [visible runs and NFKC normalization](../../../../apps/web/src/threads/reply-search-projection.ts).
-It sends the reply phrase by private POST. No reply scan runs during a directory read.
+## Search replies privately
+
+[Search replies](../../../../apps/web/src/threads/selection-search.tsx) starts at the beginning of
+the selection, even on a later or empty list page. A submitted opening query still narrows that
+selection. After an empty page, **Search replies instead** removes the opening query and list
+position, retains the other filters and offers the text once to the same reader. Both paths wait
+for explicit submission. The reply phrase, excerpts and search positions stay out of addresses,
+history, bookmarks and watches. Closing the search or leaving the visit discards its state.
+
+The [read-only POSTs](routes.ts) under `/v1/realms/{realmId}` accept `selection`, `phrase`, an
+optional `cursor` and optional `includeOpenings`. Choose `publicDiscussionSearch` for the public
+directory or `discussionSearch` for the admitted directory. [Both](managed-search.ts) use the
+corresponding list reader with the actual visitor's credential, selection and order. A directory
+cursor, a field-only request or a single Thread cannot substitute for selection criteria.
+[Composer discovery](../../../../apps/web/src/threads/authoring.md) also matches titles and
+opening Posts when the writer submits the editable search phrase.
+
+The [executor](selection-search.ts) checks the current Post chain before reading canonical bytes.
+It matches a single literal run after NFKC normalization, whitespace collapse and lowercasing.
+Spoilers, atomic nodes and paragraph boundaries separate [runs](../../../../packages/document/src/snapshot.ts).
+A match can be a direct or nested reply. Returning a short excerpt and its Post and revision IDs
+requires the exact Post read as well as the reading-list disclosure. The selected window and
+matching heads are checked again before returning links.
+
+Each step reads one directory window, examines at most 24 raw Post keys and returns at most 12
+matches. After 2 MiB of input the step stops before starting another document. The final document
+can add at most another 2 MiB. The request deadline can shorten a step. A Thread's last key on
+entry bounds ongoing appends. An opaque cursor binds the visitor, source, selection, search mode
+and normalized phrase to the next directory or raw Post position. If the window changes while
+resuming inside it, restart. Continue past empty windows with a next cursor. Incomplete coverage
+persists through continuation and cannot establish absence. Restart to refresh the selection.
 
 See the [route stories](../../../../apps/web/src/stories/realms/readers-across-languages/managed-classification.stories.tsx)
 and [public read cases](../../test/content/public-discussions-http.test.ts).

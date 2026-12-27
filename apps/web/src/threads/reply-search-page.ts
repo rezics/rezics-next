@@ -6,7 +6,7 @@ import type { ReplyPosition } from './reply-search-results';
 
 export function replySearchTerm(text: string) {
   const query = normalizeReplyText(text).toLowerCase();
-  const invalid = text.length > 256 || query.length > 256 || !text.isWellFormed() || /\p{Cc}/u.test(query);
+  const invalid = text.length > 256 || query.length > 256 || !text.isWellFormed() || /\p{Cc}/u.test(text);
   return { query, invalid };
 }
 

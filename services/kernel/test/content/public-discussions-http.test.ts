@@ -313,7 +313,7 @@ test('a reader finds a late nested reply in the fifth discussion selected by sec
     await reply((await publish('Other model', bugs.id, other)).id, request.phrase, { subjectIds: [model] });
     await reply((await publish('Setup', help.id)).id, request.phrase);
     const first = await publish('Cache recovery');
-    await reply(first.id, 'Try 42AXfix 甲 instead. >!42%_fix 甲!<');
+    await reply(first.id, 'Try 42AXfix 甲 instead. >!42%_fix 甲!< Or 42%_fix >!never join!< 甲.');
     for (let index = 2; index <= 4; index++) await publish('Failure ' + index);
     const fifth = await publish('Resume after a crash');
     const parent = await reply(fifth.id, 'Has anyone recovered a partial run?');
@@ -347,7 +347,20 @@ test('a reader finds a late nested reply in the fifth discussion selected by sec
     expect(page.nextCursor).toBeString();
     const next = { ...request, cursor: page.nextCursor };
     expect((await w.checked('POST', search, next, 400, viewer)).code).toBe('invalid_cursor');
-    const found = await guest(page.nextCursor!);
+    // A short deadline can stop a page before the maximum number of posts. Even a
+    // sparse step must advance across the 31 raw posts in these five discussions.
+    async function collect(cursor: string, read: (position: string) => Promise<SelectionSearchPage>) {
+      const matches: SelectionSearchPage['matches'] = [];
+      for (let step = 0; step < 31; step++) {
+        const result = await read(cursor);
+        expect(result.coverage).toBe('current');
+        matches.push(...result.matches);
+        if (!result.nextCursor) return { ...result, matches };
+        cursor = result.nextCursor;
+      }
+      throw new Error('Search did not finish within the selected Post count');
+    }
+    const found = await collect(page.nextCursor!, guest);
     expect(found).toEqual({
       coverage: 'current',
       nextCursor: null,
@@ -381,9 +394,11 @@ test('a reader finds a late nested reply in the fifth discussion selected by sec
     const resume = { ...request, cursor: signed.nextCursor };
     for (const change of [{ phrase: 'another phrase' }, { selection: { ...selection, subjectId: other } }])
       expect((await w.checked('POST', search, { ...resume, ...change }, 400, viewer)).code).toBe('invalid_cursor');
-    expect((await w.checked('POST', search, resume, 200, viewer)).matches).toEqual(found.matches);
+    const read = async (cursor: string) =>
+      (await w.checked('POST', search, { ...request, cursor }, 200, viewer)) as SelectionSearchPage;
+    expect(await collect(signed.nextCursor, read)).toEqual(found);
     await seedResourceDenial(w.db.admin, routeOf(child.id)!, child.id, reader.accountId, ['post:read']);
-    expect(await w.checked('POST', search, resume, 200, viewer)).toEqual({
+    expect(await collect(signed.nextCursor, read)).toEqual({
       coverage: 'current',
       matches: [],
       nextCursor: null,

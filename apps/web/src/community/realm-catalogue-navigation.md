@@ -190,7 +190,9 @@ page even when the current window is empty. The Thread breadcrumb restores the p
 and disclosed discussion row. A missing row returns focus to the results heading.
 
 A submitted `query` matches a [literal phrase](../../../../services/kernel/src/content/managed-search.md)
-in a visible title or opening. The reply picker needs a separate selection and submission.
+in a visible title or opening. [Search replies](../../../../services/kernel/src/content/managed-search.md#search-replies-privately)
+covers the full selection with a separate private phrase. Results open the reply in context or its
+matched revision. The Thread return preserves the original list position and filters.
 See [selection semantics](../../../../services/kernel/src/content/realm-discussions-contract.md#combine-filters).
 
 The [list](realm-community/managed-discussions.tsx) shows the current filters above the
