@@ -154,73 +154,31 @@ when the failure is specific to that page. Representation does not determine sem
 ### Reusing the common index
 
 Follow an identity [across languages and sources](overview.md#one-centre-of-knowledge).
-Keep a matched alias and its recorded language distinct from the display fallback. Bind each
-[listing](../packages/definitions/docs/software.md#platforms-and-distribution) to its actual platform,
-holder and qualifiers. An external ID needs its namespace. A common name alone cannot merge two
-records. Withdrawing one source removes its contribution from affected views while independently
-supported facts retain their own evidence and disclosure rules.
+Keep the matched alias and its language distinct from the display fallback. External IDs require
+a namespace. Bind each [listing](../packages/definitions/docs/software.md#platforms-and-distribution)
+to its platform, holder and qualifiers. A shared name cannot establish identity.
 
-For each new kind of information, identify what a person can classify, rate, review or discuss.
-If a meaningful action requires a second taxonomy, voting system or review store solely because of the
-kind of target, fix the shared contract. When the contract already fits, identify the missing type
-declaration, integration or interface and plan that work with its owner.
-Record any deliberate restriction with its product or access rule. [Launch scope](scope.md) governs
-availability independently of this design check.
+For a new Type, trace what people can classify, rate, review and discuss. Use the
+[relationship model](relationships.md) to identify the target, occurrence, authority and
+meaning of a change. Extend a shared capability where necessary. Record deliberate limits
+with the product or access rule. [Release scope](scope.md) governs availability.
 
-Start with the target's stable identity and owner. Keep the thing, a particular release, a reference
-to it and the place showing it distinct. A review of a software release in a Realm concerns the release.
-A review of the Realm itself would need the Realm's identity and disclosure rules. A route, a synthetic
-catalogue entry or a copy in a private Library cannot stand in for either target.
-
-- **Classification.** Reuse the [Concept and scheme vocabulary](../packages/definitions/catalogue/classification.yaml).
-  The owner of the classified thing records the assignment and its evidence. Classifying a private copy
-  leaves the shared entry unchanged.
-- **Rating.** Check that the [question](../services/kernel/src/rating/docs/votes.md#questions-votes-and-populations)
-  applies to the target. Preserve its scale and revision. Identify whose votes each aggregate counts.
-  A release vote stays separate from the application's score.
-- **Reviews and replies.** Preserve the review's target, author and publication place. A reply addresses
-  the conversation. Discovery through another page preserves the [original moderation and access rules](../services/kernel/src/content/discussions-contract.md#subject-community-feed).
-
-When extending a capability, trace the supported paths from a contribution through an independent read,
-[discovery](search/conditions.md#one-request-and-configured-kinds), correction and withdrawal.
-Check each supported kind alone and then together. A mixed query can succeed when only
-one kind supports a condition. Check [current disclosure](filtered-lists.md#meaning-and-indexed-observations)
-for results, counts and ordering, including private state. The [cross-kind audit](research/index/shared-index.md)
-shows how to locate the first missing capability.
+Trace a contribution through independent reading, [discovery](search/conditions.md#one-request-and-configured-kinds),
+correction and withdrawal. Exercise each kind separately and together. A mixed query may hide
+a missing capability. Check [current disclosure](filtered-lists.md#meaning-and-indexed-observations)
+for rows, counts and order. [Cross-kind audit](research/index/shared-index.md)
 
 ### Resource identity
 
 A [Resource](../packages/operations/src/resource.ts) has an owner-defined family and a stable key.
-The owner controls lifecycle, access and the current address. A Subject is the catalogue family.
-Book and Video Game are catalogue types. Viewing a Book as a generic Subject keeps the same identity.
-A Post, its Thread and a work discussed in the Post can each change independently. Their keys stay
-distinct even when two owners happen to use the same UUID.
+The owner controls lifecycle, access and the current address. Book and Video Game are Types in
+the Subject family. Two owners can use the same UUID for different resources.
 
-[Paths](paths.md#how-names-resolve) map an exact local name in a selected namespace to one Resource.
-One Resource can have several names. A namespace has its own ID and optional names in Root.
-Public syntax selects one fixed boundary before looking up the complete local key. Ownership,
-membership and access come from current authority. A shared prefix grants no rights.
-
-Each action admits its own families and selectors. Wire fields such as `targetType` on a Follow or
-`targetKind` on a reaction select a family within that action. Viewer action names stay with the
-operation catalogue. Reporter history shares Content's routed Post lookup, then checks disclosure
-and report-specific evidence independently. A live Collection member stores the original
-`{ family, id }`. A Post's containing Thread comes from Content. A published Conversation uses its
-public locator. After a Subject merge the original key survives canonical presentation and can resolve
-independently again after a split. A citation that binds a revision or passage must verify that exact
-selector. Resolving a title grants no permission to edit, publish, follow or rate the target.
-
-A curated member has its own ID, order and note. Adding a reply twice creates two independently
-editable occurrences. Favorites keeps one personal membership per original key, with its own privacy
-and removal rules. Changing either list leaves the underlying resource under its owner's authority.
-
-The [Kernel reader](../services/kernel/src/resource/reader.ts) takes up to 100 references before
-deduplication. It groups full keys by owner and restores occurrence order, including withheld slots.
-[Native readers](../services/kernel/src/resource/native.ts) check the viewer at the source. They read
-a referenced Collection's title without descending into its members. Content batches parent lookups,
-checks exact Posts and their ancestry, then rechecks each shared opening. Withhold a lost source from
-shared projections, including captions and counts. Propagate a failed authority check as a retryable
-failure when the owner cannot establish visibility.
+[Paths](paths.md#how-names-resolve) map one exact local name in a namespace to one Resource.
+A Resource may have several names. Each namespace has an ID and optional names in Root. Resolve
+the public boundary before the full local key. Neither the prefix nor a resolved link grants
+authority. Follow the [original key and exact selector](relationships.md#identify-the-occurrence)
+through edits, merges and disclosure.
 
 ### Serving a shared Subject
 

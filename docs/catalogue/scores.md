@@ -1,9 +1,30 @@
 # Scores, populations and classification assessments
 
-A score describes a particular question and population. Before comparing two figures, inspect the scale,
-number of observations and audience. A personal judgment about a classification has its own target and evidence.
+Compare scores for the same Subject and question. Read the scale, population, vote count and
+freshness beside each figure. A vote's audience controls who can see the reader's own answer.
 
 [Catalogue guide](README.md) · [Analysis rules](../entity-analysis.md) · [Review windows](community.md) · [Source observations](imports.md)
+
+## Which book rating changes?
+
+A reader gives a novel **8 overall** and **6 for characterization**. The cover uses the standard
+question. A manager of a book club has [defined a second question](../../services/kernel/src/rating/docs/questions.md)
+about how convincingly the novel portrays its characters, on a 1–10 scale. Both questions concern
+the whole work. Asking how much the reader likes one particular character would change the target too.
+
+| Change one thing | Check the result |
+| --- | --- |
+| Raise characterization to 7 | Reopen both [answers](../../services/kernel/src/rating/docs/votes.md#questions-votes-and-populations) by question ID. The cover still shows 8. Each question keeps its own distribution. |
+| Correct the characterization caption | The answer stays with the same question. A different meaning, target grain or scale needs a new question, even if the caption matches. |
+| Make a public answer private | Check [profile visibility](../library/visibility.md#profiles-and-publication). The vote still counts where eligible. A quotation already published in a review stays visible to its permitted readers. |
+| Leave the club | After the [recount](../../services/kernel/src/rating/docs/membership.md#voter-realm-membership), a previously counted answer drops out of the club's figure. Its Global contribution and original answer remain. Recheck access to protected questions. |
+| Support “hard science fiction” | Inspect the [exact tag assignment](#classification-assessment-on-pages). The ballot changes neither score nor the catalogue's choice of tags. |
+
+The club named on a question tells the reader where it was defined. The group beside an average
+identifies whose answers it counts. To see [what changes with context](../relationships.md#what-changes-with-context),
+compare the **same** overall question for Global and club members. The
+[page configuration](../../apps/web/src/ratings/work-sources-config.ts) determines which additional
+question can appear. Creating one does not put it on every work.
 
 ## Scores on pages
 
@@ -14,11 +35,10 @@ field accepts the nearest half point in range, rounding ties up. Escape or inval
 previous draft. Only Clear removes the answer. Zero is a valid vote. Custom questions retain their own scales.
 
 On a work, choose **Answer this question** beside a community's question to see your own answer.
-The named members are the population for that figure. Following the community or answering a question
-does not establish that your vote counts in that population. An admitted question can have zero ratings.
+Following the community or answering a question does not establish that your vote counts among
+its members. An admitted question can have zero ratings.
 Choose a point by touch or use Tab, Space and the arrow keys. Save the value and visibility together.
-Reopen that question to edit or confirm a clear. The cover keeps the separate overall rating.
-For example, 8.5/10 for a book and 4/4 for how distinct its two narrators sound can coexist.
+Reopen that question to edit or confirm a clear.
 
 To rate a translation, open its edition and choose **Rate this edition**. Check the translator,
 ISBN or Subject identifier. For software, open the precise version and choose **Rate this release**.
@@ -182,9 +202,9 @@ Keep the source weight and citation beside the originating tag. **Inspect this a
 original statement's value explanation. Changes and the original references remain under Association
 and provenance.
 
-Association identity binds subject, candidate (`associationId`), released property, concept target, Global
-context, qualifier key (including spoiler) and supplied statement release and revision. Wait for the reader's
-own answer before enabling changes. Leave an empty ballot unselected.
+Use the [exact Global association](../../services/kernel/src/rating/docs/assessments.md#what-a-ballot-establishes)
+for the displayed property and assertion. Wait for the reader's own answer before enabling changes.
+Leave an empty ballot unselected.
 
 The work page and private inventory share [assessment controls](../../apps/web/src/ratings/classification-ballot.tsx).
 Show the saved vote and flag together. Changing Support to Oppose or vice versa keeps the independent
@@ -194,42 +214,23 @@ retry only the original request. After a successful request on the work page, re
 and aggregate once.
 A disclosed retained answer links to My classification assessments when the private inventory is available.
 
-Installed typed methods, bound after the native ballots and SourceStatistics producers landed:
+Use the generated [ballot methods](../../services/kernel/src/rating/docs/assessments.md#write-and-read-a-ballot).
+Check read and write access independently. Acknowledgement and the reader's own pending state
+give no assurance that the published count has changed. For a suppressed result, omit counts,
+fractions, progress and ordering hints. For a published result show the supplied counts, support
+fraction, independent flag count and observation time. Public pending is unknown. Do not infer
+that the result is current or add an updating indicator.
 
-- `PUT /v1/subjects/{id}/classification-associations/{associationId}/assessment` (`classification_ballot:set`) with
-  `{ assessment: "support" | "oppose", falsePositive: boolean }`. Response `{ associationId, revision, delivery }` where
-  `delivery` is `enqueued` or `unchanged`. Acknowledgement does not establish committed own state or a new aggregate.
-- `DELETE` on the same path withdraws the whole ballot (`204`).
-- `GET` on the same path (`classification_ballot:read_own`) returns only the authenticated person's slot:
-  `{ associationId, hasBallot, assessment, falsePositive, revision, pending }`. Own `pending` compares that person's slot
-  revision with their retained contribution.
-- `GET /v1/subjects/{id}/classification-associations/{associationId}/aggregate`
-  (`classification_ballot:read_aggregate`). Below five eligible ballots the aggregate is `{ associationId, state:
-  "suppressed", pending: "unknown" }` with no count, denominator, fraction, flag count, progress or ordering hint.
-  Missing numbers are not zero. At five or more, `state: "published"` includes support and oppose counts, an independent
-  false-positive count, `supportFraction = supportCount / (supportCount + opposeCount)`, `asOf`, `generation` and
-  `pending: "unknown"`. Public pending is unknown, never a current published aggregate. The native suppression threshold
-  stays five; Web invents no confidence, weighting or threshold adaptation.
-- `GET /v1/subjects/{id}/source-statistics` remains the independent provider array, now bounded to at most VNDB and
-  Bangumi. Each row keeps provider, alias, record, scale, mean/count, asOf, licence and attribution. Additive optional
-  `observation={kind:"unversioned",digest}` is provenance, not a version promise. Bangumi uses canonical numeric IDs and
-  a 0–10 scale. A valid zero mean differs from a missing or cleared figure. An absent provider is not a zero count.
-  Providers are never averaged, normalized into native enjoyment units, turned into classification votes or treated as
-  per-person ballots. A concealed VNDB row cannot remove an independently disclosed Bangumi row. Record links use the
-  admitted Subject Sources route, never an arbitrary URL.
-
-The Web receiver binds the generated classification-associations methods. Native authorization admits
-the read and write independently. Ballots do not affect enjoyment ratings or public rankings.
+Keep each [provider figure](../../services/kernel/src/rating/docs/provider-figures.md) on its own scale
+with its source, observation date, licence and attribution. A valid zero mean differs from a missing
+or cleared figure. A concealed VNDB row cannot remove an independently disclosed Bangumi row.
+Record links use the admitted Subject Sources route. Treat the observation digest as provenance.
 
 Own states: preparing, signed-out, absent, acknowledged, actor-local pending, denied, concealed, unavailable, conflict
 and stale. Subject, association, viewer or session replacement retires public/private rows, callbacks and effects.
 Concealment never leaves a stale own ballot or public aggregate visible. An uncertain write keeps the original sender,
 credentials, idempotency key and operands; explicit retry replays that command. A new edit is deliberate only after
 native outcome is reconciled.
-
-Native classification aggregates have no delivered `updating` state; public `pending` stays `"unknown"` as
-installed, and write-pending is actor-local only. Source statistics retain the existing independent array
-bounded to VNDB and Bangumi, with optional unversioned observation provenance.
 
 Cost: for one selected disclosed association the fixed installed components C are current-reading, own-ballot, native
 aggregate and source-statistics. The provider array has at most two independent rows. Web projection/retention is

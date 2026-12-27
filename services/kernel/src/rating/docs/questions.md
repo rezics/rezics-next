@@ -2,26 +2,50 @@
 
 [Kernel Rating](../README.md)
 
-[Author a question](../question-authoring.ts), manage its [caption](../question-label.ts) or [retire and restore it](question-lifecycle.md). Changing its meaning requires a new question.
+[Author a question](../question-authoring.ts), manage its [caption](#question-caption-maintenance)
+or [retire and restore it](question-lifecycle.md).
 
-`owner_id` remains the creating account; separate `realm_id` records Realm provenance, and explicit
-`?realm=` selects that Realm's definitions without changing the default Global directory or its cursor binding.
+## Define a question for a club
 
-`POST /v1/realms/{realmId}/rating-questions` accepts strict JSON
-`{ meaning, label, grain, scale: { min, max, displayStep } }` with `Idempotency-Key`. `meaning` is the exact
-immutable opinion being asked (1–2,000 Unicode code points); `label` is its distinct nonblank display name
-(1–200 code points). Text is retained exactly, including intentional whitespace, and rejects NUL. Grain is
-`work`, `release`, `episode` or `character`. A changed meaning, grain or scale requires a new identity.
-Creation wording stays immutable; the separate caption command below corrects presentation. Creation exposes
-no retirement or Global authoring command. Native Realm grants keep their existing owner.
+For the [book example](../../../../../docs/catalogue/scores.md#which-book-rating-changes), use the
+standard question to compare overall enjoyment among club members. To ask about characterization,
+first check the club's active definitions. Reuse the exact question if it fits. Otherwise a manager
+can send the following body to `POST /v1/realms/{realmId}/rating-questions` with an `Idempotency-Key`.
+
+```json
+{
+  "meaning": "How convincingly does this work portray its characters? 1 means poorly and 10 means exceptionally well.",
+  "label": "Characterization",
+  "grain": "work",
+  "scale": { "min": 1, "max": 10, "displayStep": 1 }
+}
+```
+
+Keep the returned question ID. The [writer](../question-authoring.ts) records the creating account
+in `owner_id` and the club in `realm_id`. The former identifies who acted. The latter determines
+the definition's directory and read authority. Neither establishes that the creator is a counted
+member. [Population selection](votes.md#audience-and-population) is a separate operation.
+
+**Personal question authoring is a proposal.** The current creation route supports Realm definitions
+only. A private answer to an existing question can still count in an aggregate. A personal definition
+would need its own rules for who may read or reuse it and when answers may be pooled. Matching a
+caption cannot establish consent to share an answer.
+
+## Create and read a definition
+
+The creation body is strict JSON. `meaning` fixes what is being judged (1–2,000 Unicode code points).
+`label` supplies the initial caption (1–200 code points). Both must contain nonblank text and exclude
+NUL. The writer preserves intentional whitespace. Grain is `work`, `release`, `episode` or `character`.
+A changed meaning, grain or scale requires a new ID. Correct the caption separately to preserve
+the question and its existing answers.
 
 The creator must be a current authenticated account with ordinary native `realm:manage` authority on that
 selected active Realm. Membership and role names are not substitute authorizations. `resourceAuthorization`
 prepares and verifies current Access for each command attempt before receipt lookup; revoking manage denies
 an exact replay before it discloses the earlier result. The command writes one question, receipt and registered
 `com.rezics.rating.question.created.v1` event in the Realm's single native partition. Its generated ID encodes
-that Realm's route. `owner_id` records the creator, rather than a Realm ID or permission shortcut. The receipt
-digest binds principal, operation and the complete definition; changed inputs with the same key conflict.
+that Realm's route. The receipt digest binds the principal, operation and complete definition.
+Changed inputs with the same key conflict.
 
 Success, including an authorized exact replay, returns HTTP `201` with
 `{ id, realmId, meaning, revision: 1, lifecycle: { state: "active", revision: 1 }, label, canonicalLabel: label, labelRevision: 1, grain, scale }` and ordinary session progress. Meaning, provenance,
@@ -35,8 +59,9 @@ inherit the standard question's half-point display mapping. [Storage and event d
 Authoring and [protected ranking](realm-order.md) admit only 0..20. A definition alone gives no
 evidence of population readiness.
 
-`GET /v1/rating-questions/{id}` refreshes the exact selected definition. Legacy definitions keep their exact wire
-shape; Realm definitions add `realmId`, `meaning`, `canonicalLabel`, `labelRevision` and lifecycle state; `label` is the current caption. `GET /v1/rating-questions?realm={realmId}&limit=1..20`
+`GET /v1/rating-questions/{id}` refreshes the exact selected definition. Realm definitions add
+`realmId`, `meaning`, `canonicalLabel`, `labelRevision` and lifecycle state to the [Global shape](votes.md#http).
+`label` is the current caption. `GET /v1/rating-questions?realm={realmId}&limit=1..20`
 uses the existing `{ ratingQuestions, next }` capability with explicit native Realm selection. It does not merge
 or infer Realm choices from Global pages. Its opaque continuation binds the exact selection, limit and every
 verified viewer/credential authority field, with sorted distinct scopes, the Realm lifecycle generation, the

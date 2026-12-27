@@ -1,7 +1,48 @@
 # Protect Realm discussions during lifecycle changes
 
-Trace [the selected discussion](realm-subject-disclosure.ts) back to its [census](realm-subject-census.ts) and
-[lifecycle events](realm-subject-lifecycle.ts). A historical reference cannot attest current ancestry.
+For a missing discussion, first identify the list. The [Realm list](../../../../apps/web/src/community/realm-community/discussion-reader.ts)
+selects a publication place. [Subject threads](discussions-contract.md#subject-threads) additionally
+require a direct opening reference. The [mixed Subject feed](discussions-contract.md#subject-community-feed)
+can include a dedicated Realm's other discussions. Each list has its own query and continuation.
+
+## Realm discussion tags
+
+The [Tags view](../../../../apps/web/src/community/realm-catalogue-navigation.md#realm-discussion-tags)
+calls [`GET /v1/realms/{realmId}/threadTags`](routes.ts). The [reader](realm-thread-tags.ts) requires
+a signed-in account, the platform grant `gate:realm_thread_tags` and a Realm readable both by that
+account and anonymously. Membership alone is insufficient. The response is private and uncached.
+
+A tag means the current published opening of a discussion in this Realm explicitly references a
+public, labelled, terminal `skos:Concept`. [Creation](commands.ts) includes any primary `subjectId`
+in the opening's `subjectIds`. [Replacing the additional references](../../test/content/realm-subject-discussion.test.ts)
+in an opening revision preserves that primary Subject. Body links, reply references, redirected IDs,
+other Subject types and [catalogue adoptions](../community/docs/publications.md#realm-home-publication-shelf)
+supply no tag.
+[Review themes](discussions-contract.md#review-themes) have separate sources.
+
+Trace the [lifecycle event](realm-subject-lifecycle.ts) or [census](realm-subject-census.ts)
+to the candidate's original Subject, Thread, opening and revision. The [directory](realm-thread-tag-keys.sql)
+and [matching threads](realm-thread-tag-threads.sql) select only active discussion candidates with a
+public Concept marker and equal original and terminal IDs. Recheck the label, policy, Realm and
+published opening. Its Post ID, revision ID and reference must still match. A stale row left after
+deletion, withdrawal or a public revision restriction must contribute neither a link nor a count.
+See the [HTTP cases](../../test/content/realm-thread-tags-http.test.ts).
+
+### Cost for Realm discussion tags
+
+- The [limits](realm-thread-tag-schemas.ts) allow six displayed tags and twelve discussions for
+  one selected `tag`, even when the Concept is outside the directory page. Inspect at most eight
+  candidate Concepts and seven openings per Concept. `minimumTopicCount` counts only those that
+  still qualify. Selection examines up to thirteen candidates and, on continuation, up to six
+  leading candidates to confirm the label. Reads use metadata without bodies or history scans.
+- `tagCursor` binds the viewer, Realm and epoch. `threadCursor` also binds the selected Concept.
+  Each list advances from its last displayed ID only if a further visible row survived its scan.
+  **A missing cursor cannot establish coverage.** With fourteen matching candidates and one
+  stale opening among the first thirteen, twelve titles appear without a cursor to the last one.
+  A Concept whose first seven openings are stale can be absent from the directory even when a
+  direct selection finds the eighth.
+- For growth evidence, vary unrelated Realms, tags and withdrawn openings at three scales.
+  Inspect native index work on first, deep, sparse and denied reads. Measurements are pending.
 
 ## Realm Subject exact-candidate disclosure
 
@@ -90,29 +131,6 @@ released before another home or disclosure work. Generation/revision/native home
 and disclosure dependencies are rechecked after pages; changes refuse the page. Deadlines
 and exact LeafOptions reach both capabilities; bigint positions and epochs remain lossless.
 Production lifecycle registration belongs to live maintenance.
-
-### Realm discussion tags
-
-`GET /v1/realms/{realmId}/threadTags` requires current Realm read authority and the exact `gate:realm_thread_tags`
-platform grant. It projects explicit published discussion opening references to current public terminal `skos:Concept`
-Subjects. Replies, prose mentions, other Subject types, redirected references and private opening or container data
-supply no tag or topic count. The existing Thread authoring and revision commands add and withdraw the references.
-The Realm candidate writer projects a Concept marker from the current published opening and original Subject type.
-Its selective index supplies locators. Current exact disclosure determines which associations reach the caller.
-Each directory tag reports a lower bound from currently disclosed discussion openings. The count carries no
-information about candidate exhaustion. Selection uses the exact tag and Realm, including when the tag is outside
-the visible directory page. Independent sealed cursors require a confirmed visible lookahead.
-
-### Cost for Realm discussion tags
-
-- Touches: the Realm's tag keyset and optional selected tag's Thread keyset, the current Concept summaries, bounded
-  exact Board and opening metadata, and current Realm and platform authority.
-- Bound: eight directory keys including lookahead, seven count witnesses per key, and twelve selected
-  discussion witnesses plus one lookahead. A resumed selection may examine six leading witnesses for current tag
-  disclosure. The output is capped at six tags and twelve selected discussions. Bodies and revision histories are
-  never read.
-- Growth check: vary unrelated Realms, unrelated tags and hidden or withdrawn source rows while holding the requested
-  keyset fixed. Measure native index work for first, deep, sparse and denied reads at three scales. Evidence is pending.
 
 ## Realm Subject live lifecycle and ancestor observations
 

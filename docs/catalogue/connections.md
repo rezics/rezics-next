@@ -20,12 +20,14 @@ Ordinary relation readers and Subject history share one exact node, property, di
 on retry and return. Omitted native counts stay unknown. Franchise navigation stays with the existing
 franchise journey.
 
-Relations are shown from the reader's side of the fact: on a sequel the original appears under "Prequel", using the
-property's inverse label. Symmetric relations appear on both sides under the same label. A relation group shows its
-count, and the full Relations view pages through each group.
+The later book holds the [`follows` statement](../../packages/definitions/docs/relations.md#choose-direction-and-multiplicity)
+that names the earlier book. From the earlier book, **Sequel** uses the inverse label for that same
+statement. Correct it on the later book. Symmetric relations use the same label on both sides.
+Page through each group in Relations and show a count only when the native read supplies one.
 
-Characters, credits and relations come from the subject's facts on every page; they never depend on a wiki Zone,
-a Realm or any other site having been set up for the subject.
+Global characters, credits and relations need no Realm or Zone. When a Realm publishes a book,
+follow the [selected Context](context.md#realm-context) for its facts and links. A suppressed credit
+can disappear from both directions in that Context while remaining visible in Global.
 
 Characters and credits retain native order within each role. A credited name
 that differs from the subject's display name is shown with the credit. Spoiler-level qualifiers hide the
@@ -266,13 +268,17 @@ A subject header offers additive companion routes `/graph`, `/quotations`, `/con
 do not widen the shared composition View enum and do not replace the generic `$view` route. Ordinary finite
 relations, credits and appearance lists remain the basic catalogue journey.
 
-On a readable work, released item-valued facets that point to readable Concepts appear as tag chips. Each chip opens
-that Concept on the existing `/subjects/:id/:slug/concepts` host and carries its exact property and the work's safe
-overview return path. The visit keeps Concept identity, source meaning and hierarchy fixed while composing admitted
-work types, descendant selection, spoiler threshold and additional conditions through native Search. It uses the sole
-readable source scheme automatically only when the Concept has exactly one source scheme; multiple schemes require
-an explicit choice. A tag chip carries its exact released property, and a source scheme is auto-selected
-only when it is the Concept's sole readable source scheme.
+On a readable work, show tag chips for released item-valued facets that point to readable Concepts.
+A chip opens the disclosed Concept at `/subjects/:id/:slug/concepts`.
+It carries the exact released property and the work’s safe overview return path. A genre and a
+keyword can name the same Concept. To [assess or inspect the assertion](scores.md#classification-assessment-on-pages),
+keep the original work, property and statement ID.
+
+The Concept visit keeps identity, source meaning and hierarchy fixed while composing admitted
+work types, descendant selection, spoiler threshold and additional conditions through native Search.
+[Select a source scheme automatically](../../apps/web/src/features/pages/source-concept-reading/navigation.ts)
+only when the Concept has exactly one scheme and the reader can open it. With several schemes,
+ask the reader to choose.
 
 ### Open a concept and return
 
