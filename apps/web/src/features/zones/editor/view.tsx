@@ -1093,7 +1093,7 @@ export function ZoneConfigurationEditor({
               )}
               {page && review && review.links.length > 0 && (
                 <GuideReferences
-                  key={state.generation + ':' + page.id}
+                  key={state.generation + ':references:' + page.id}
                   review={review}
                   selected={page}
                   disabled={disabled}
