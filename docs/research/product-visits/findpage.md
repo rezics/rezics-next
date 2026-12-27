@@ -30,6 +30,14 @@ provider request to its scope. The member path checks filter authority and
 uses the user search provider. Both pass an offset and limit. This explains
 why the public walkthrough cannot establish the results a member would see.
 
+I entered the same term in [Notion Help](https://www.notion.com/help/results?q=history).
+One result opened [Page analytics](https://www.notion.com/help/page-analytics#view-page-analytics)
+where the relevant history was who viewed the page. Browser Back restored
+`history` in the search field. I then followed a different match to the
+[Confluence import table](https://www.notion.com/help/import-from-confluence#what-imports-(and-what-doesn't)).
+The common word linked very different tasks. Returning to the same query
+made it possible to check the second meaning without reconstructing the search.
+
 I also read [Notion's workspace search instructions](https://www.notion.com/help/search).
 From sidebar Search, combine **Title only** and **In** to include subpages
 under the chosen page. Quotes can narrow a phrase. The same guide describes
