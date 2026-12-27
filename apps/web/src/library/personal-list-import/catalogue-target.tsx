@@ -99,7 +99,7 @@ export function ImportTarget({
                 <bdi className="font-semibold">
                   {edition ??
                     record?.title ??
-                    (record === null ? m.library_subject_unavailable() : m.library_copy_lookup_loading())}
+                    (record === null ? m.library_archive_present_title_unavailable() : m.library_copy_lookup_loading())}
                 </bdi>
                 <span className="sr-only">
                   {context && context + ' · '}

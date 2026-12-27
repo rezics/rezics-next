@@ -60,7 +60,9 @@ export function VndbReviewPage({
       stage="review"
       actions={
         <div className="min-w-0 space-y-3">
-          <p className="text-sm font-medium tabular-nums">{m.rw_portability_reviewed({ count: recorded.size })}</p>
+          <p role="status" className="text-sm font-medium tabular-nums">
+            {m.library_vndb_rows_reviewed({ count: recorded.size })}
+          </p>
           <VndbPendingReview snap={snap} />
           {!pages.numbered && snap.offset > 0 ? (
             <ImportAction type="button" variant="outline" disabled={busy} onClick={onPrevious}>
@@ -74,6 +76,9 @@ export function VndbReviewPage({
             <ImportAction type="button" variant="outline" disabled={busy} onClick={onNext}>
               {m.library_vndb_next_page()}
             </ImportAction>
+          ) : null}
+          {snap.selectedEffects > snap.selection.length ? (
+            <p className="text-sm text-muted-foreground">{m.library_vndb_count_help()}</p>
           ) : null}
           <ImportAction
             type="button"
