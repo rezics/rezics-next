@@ -16,6 +16,7 @@ import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeSearchCursor, encodeSearchCursor, type SearchCursorBinding } from './cursor.ts';
 import { collectionOpening } from './collection-candidates.ts';
+import { openTitleCards } from './collection-title-cards.ts';
 import { checkHits, type CurrentRelationRelease, type Hit } from './disclosure/check.ts';
 import { compileFilter } from './filter.ts';
 import { normalizePublicRatingFigure, type PublicRatingEpoch } from './rating-source.ts';
@@ -35,7 +36,13 @@ function changed(): never {
 
 type Figure = Readonly<{ figure: PublicFigureView; revision: string }>;
 type RealmFigure = RealmRankFigureProof & Readonly<{ name: string | null; securityRevision: number }>;
-type Point = { subject: IndexedSubject; figure: PublicFigureView; name: string | null; score: number | null };
+type Point = {
+  subject: IndexedSubject;
+  figure: PublicFigureView;
+  name: string | null;
+  score: number | null;
+  cardTargets?: ReadonlyMap<string, IndexedSubject>;
+};
 type Key = (string | number | null)[];
 export type CollectionSelection = Readonly<{ point: Point; key: Key }>;
 type Order =
@@ -65,7 +72,7 @@ export type CollectionOrderInput = {
   source: SubjectSource;
   termsDeadline?: number;
   displayProperties?: readonly string[];
-  lookahead?: boolean;
+  titleCards?: Awaited<ReturnType<typeof openTitleCards>>;
   requirePacket?: boolean;
   prepared?: ReturnType<typeof orderedSelectionInputs>;
   filter?: FilterDocument;
@@ -163,6 +170,32 @@ export function orderedSelectionInputs(
   };
 }
 
+/** Only a title capture can supply this complete, authorized set. Reopen it on every phase. */
+async function titleCardInput(
+  input: CollectionOrderInput,
+  predicate: ReturnType<typeof collectionPredicate>,
+  ids: readonly string[],
+): Promise<CollectionOrderInput> {
+  if (
+    input.order.kind !== 'name' ||
+    !input.displayProperties?.length ||
+    input.termsDeadline === undefined ||
+    input.currentText ||
+    input.prepared?.properties.size ||
+    input.spoilerThreshold !== undefined ||
+    !predicate.useTerms(false)
+  )
+    return input;
+  const titleCards = await openTitleCards(
+    input.source,
+    ids,
+    input.release,
+    input.displayProperties,
+    input.termsDeadline,
+  );
+  return { ...input, titleCards };
+}
+
 /** Start from every authorized terminal, including manual-only members and current negatives.
  * The first disclosure read consumes that exact snapshot. Any closing read must be fresh. */
 async function select(
@@ -174,7 +207,11 @@ async function select(
   const homes = Map.groupBy(ids, subjectPartition);
   const properties = input.prepared?.properties;
   const reader = properties?.size ? source.forOrderedSelection?.(properties) : source;
-  const read = (partition: number, keys: readonly string[]) => (reader ?? unready()).read(partition, keys);
+  const { titleCards } = input;
+  const read = (partition: number, keys: readonly string[]) =>
+    titleCards === null && source.readTitleSubjects
+      ? source.readTitleSubjects(partition, keys)
+      : (reader ?? unready()).read(partition, keys);
   // A terms snapshot covers labels, aliases, descriptions and language fallback across homes.
   // Keep display facts on the full reader when no projection deadline was supplied.
   const useTerms = !input.displayProperties?.length && predicate.useTerms(input.order.kind === 'global');
@@ -183,7 +220,7 @@ async function select(
       ? await reader?.readCandidateTerms?.(ids, input.termsDeadline)
       : undefined;
   const projection =
-    terms || (useTerms && input.requirePacket)
+    titleCards || terms || (useTerms && input.requirePacket)
       ? undefined
       : await collectionOpening(
           source,
@@ -195,12 +232,13 @@ async function select(
           spoilerThreshold,
           input.displayProperties,
         );
-  const snapshots = terms ?? projection?.page.snapshots;
+  const snapshots = titleCards?.snapshots(homes) ?? terms ?? projection?.page.snapshots;
+  const revisions = titleCards?.revisions ?? projection?.page.revisions;
   if (input.requirePacket && ids.length && !snapshots) unready();
   if (snapshots && snapshots.size !== homes.size) unready();
   const openings = new Map<number, Awaited<ReturnType<SubjectSource['read']>>>();
   const hits: Hit[] = [];
-  const anchors = [];
+  const anchors: unknown[] = titleCards ? [titleCards.anchor] : [];
   for (const [partition, keys] of homes) {
     const snapshot = snapshots ? (snapshots.get(partition) ?? unready()) : await read(partition, keys);
     const subjects = validateRequestSourceSnapshot(snapshot, partition, keys);
@@ -209,7 +247,7 @@ async function select(
       const subject = subjects.get(id);
       if (!subject || subject.visibility !== 'visible' || subject.redirect !== null) changed();
       hits.push({ id, partition, securityRevision: subject.securityRevision, matched: [] });
-      anchors.push([snapshot.epoch ?? null, subject, ...(projection ? [projection.page.revisions.get(id)!] : [])]);
+      anchors.push([snapshot.epoch ?? null, subject, ...(revisions ? [revisions.get(id)!] : [])]);
     }
   }
   const observed: SubjectSource = {
@@ -221,7 +259,7 @@ async function select(
       if (!opening || !isDeepStrictEqual(keys, homes.get(partition))) {
         // An advanced anchor needs another complete cut. A full home read has
         // different coverage and cannot certify this projection on its own.
-        if (projection || input.requirePacket) unready();
+        if (titleCards || projection || input.requirePacket) unready();
         return read(partition, keys);
       }
       openings.delete(partition);
@@ -328,7 +366,13 @@ async function present(input: CollectionOrderInput, subjects: readonly IndexedSu
       )
         unready();
     }
-    return { subject, name, score, figure: view.figure };
+    return {
+      subject,
+      name,
+      score,
+      figure: view.figure,
+      ...(input.titleCards && { cardTargets: input.titleCards.targets }),
+    };
   });
   return { points, rating: realm?.basis ?? global ?? null };
 }
@@ -394,8 +438,8 @@ type TitlePopulation = Omit<Population, 'subjectIds'> & {
   batches: readonly (readonly string[])[];
 };
 
-/** A title lookahead has its own Source limits and outcomes. Share only the
- * selected subjects' presentation, once on either side of projection. */
+/** A title lookahead keeps its own outcomes and order. Current cards may share
+ * one complete cut. Ordinary Source limits still apply to each packet. */
 export function captureTitlePackets(
   input: CollectionOrderInput,
   predicate: ReturnType<typeof collectionPredicate>,
@@ -435,12 +479,11 @@ async function capturePackets(
   if (!population.digest || new Set(all).size !== all.length) unready();
   const opening: [string, number][][] = [];
   async function capture() {
-    const input = originalInput;
+    const input = 'batches' in population ? await titleCardInput(originalInput, predicate, all) : originalInput;
     const selections = [];
     for (const [i, batch] of ids.entries()) {
-      // A predicate rejection in the first packet can promote the next match onto the page.
-      const lookahead = i === 1 && batch.length === 1 && opening[0]!.length === ids[0]!.length;
-      const selection = await select(lookahead ? { ...input, lookahead } : input, batch, predicate);
+      // A rejection in the displayed packet can promote the next match. Always retain its full selection.
+      const selection = await select(input, batch, predicate);
       const keys = selection.selected.map(({ id, securityRevision }): [string, number] => [id, securityRevision]);
       if (opening[i] && !isDeepStrictEqual(opening[i], keys)) changed();
       opening[i] = keys;

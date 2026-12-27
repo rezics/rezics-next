@@ -4,8 +4,9 @@
 
 ## Shared Collection title pages
 
-A [title seek](../collection-title-page.ts) with 100 matches and one extra keeps the two
-Source packets separate. [Selection](../collection-order.ts) still checks 100 then 1,
+A [title seek](../collection-title-page.ts) with 100 matches and one extra can read their
+[card facts together](cost-queries.md#current-book-cards-in-a-shared-title-order).
+[Selection](../collection-order.ts) still checks 100 then 1,
 both before and after projection. Each phase reads [public figures](../../rating/public-figure-http.ts)
 once for the selected IDs and [normalizes](../bounded-sort-keys.ts) the distinct labels together.
 It splits the result at the number of **passing** rows in the first packet before sorting

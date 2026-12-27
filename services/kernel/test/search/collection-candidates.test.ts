@@ -7,6 +7,8 @@ import {
   orderedSelectionInputs,
   type CollectionOrderInput,
 } from '../../src/search/collection-order.ts';
+import { openTitleCards } from '../../src/search/collection-title-cards.ts';
+import { projectFacts } from '../../src/search/hits.ts';
 import { SEARCH_GLOBAL_CONTEXT } from '../../src/search/global-context.ts';
 import {
   subjectPartition,
@@ -219,4 +221,65 @@ test('a scalar visitor filter and excluded tag keep the last rated Book first ac
   input.source.readCollectionCandidates = async () => null;
   await expect(read()).rejects.toMatchObject({ code: 'index_not_ready' });
   expect(cost.home).toBe(0);
+});
+
+test('current cards require the fourth item and its qualifier witness even after three labels fill the display', async () => {
+  const keyword = 'schema:keywords';
+  const qualifier = 'role';
+  const active = {
+    ...release,
+    release: {
+      ...release.release,
+      properties: {
+        [keyword]: { datatype: 'wikibase-item', relation: { group: 'classification' }, qualifiers: [qualifier] },
+        [qualifier]: { datatype: 'wikibase-item' },
+      },
+    },
+  };
+  const ids = [key(1), key(2), key(3), key(4)];
+  const role = key(5);
+  let includeRole = false;
+  let label = 'first';
+  function records(keys: string[], holder = false) {
+    const snapshots = new Map<number, SubjectSnapshot>();
+    for (const id of keys) {
+      const partition = subjectPartition(id);
+      const subject: IndexedSubject = {
+        id,
+        type: holder ? 'schema:Book' : 'skos:Concept',
+        securityRevision: 1,
+        visibility: 'visible',
+        redirect: null,
+        labels: [{ language: 'en', value: id === role ? label : id }],
+        descriptions: [],
+        aliases: [],
+        statements: holder
+          ? ids.map((value, index) => ({
+              property: keyword,
+              value,
+              facet: { kind: 'item' as const },
+              ...(index === 3 && { qualifiers: [{ property: qualifier, value: role }] }),
+            }))
+          : [],
+      };
+      snapshots.set(partition, { epoch: 1, partition, position: 1n, subjects: [subject] });
+    }
+    return { snapshots, revisions: new Map(keys.map((id) => [id, 1])) };
+  }
+  const { input } = fixture(1);
+  input.source.readTitleCards = async (keys, coverage) => ({
+    coverage,
+    selection: 'a'.repeat(64),
+    holders: records([...keys], true),
+    targets: records(includeRole ? [...ids, role] : ids),
+  });
+  const open = () => openTitleCards(input.source, [key(0)], active, [keyword], Date.now() + 1000);
+  await expect(open()).rejects.toMatchObject({ code: 'index_not_ready' });
+  includeRole = true;
+  const cards = (await open())!;
+  const subjects = cards.snapshots(new Map([[0, [key(0)]]])).get(0)!.subjects;
+  const facts = await projectFacts(input.source, subjects, [keyword], ['en'], cards.targets);
+  expect(facts[0]![keyword]!.map((fact) => fact.kind === 'item' && fact.id)).toEqual(ids.slice(0, 3));
+  label = 'renamed';
+  expect((await open())!.anchor).not.toEqual(cards.anchor);
 });

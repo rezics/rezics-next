@@ -1,4 +1,12 @@
-import { canonicalQuantityDecimal, compareDecimals, type FilterQualifier, type SpoilerThreshold } from '@rezics/filter';
+import {
+  canonicalQuantityDecimal,
+  compareDecimals,
+  facetProperties,
+  relationFacetProperty,
+  type FilterQualifier,
+  type FilterRelease,
+  type SpoilerThreshold,
+} from '@rezics/filter';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { CalendarDate } from '@rezics/filter';
 import type { AccessClient } from '../request/access.ts';
@@ -193,6 +201,32 @@ export type CollectionCandidatePage = Readonly<{
   /** Aligned to the original ID list, including negative witnesses. */
   keyword?: RetainedBookKeywordPage;
 }>;
+/** Presentation only. Both sets are direct originals from the same current snapshot. */
+export type TitleCardProjection = Readonly<{ activation: ReleaseActivation; properties: readonly string[] }>;
+export type TitleCardRecords = Pick<CollectionCandidatePage, 'snapshots' | 'revisions'>;
+export type TitleCardPage = Readonly<{
+  coverage: TitleCardProjection;
+  holders: TitleCardRecords;
+  targets: TitleCardRecords;
+  selection: string;
+}>;
+
+/** Only declared item facets and ordinary dates can use this presentation cut. */
+export function titleCardFields(release: FilterRelease, properties: readonly string[]) {
+  if (!properties.length || properties.length > 4 || new Set(properties).size !== properties.length) return;
+  const facets = new Set(facetProperties(release, ['schema:Book']));
+  const items = new Set<string>();
+  const dates: string[] = [];
+  for (const property of properties) {
+    const definition = release.properties[property];
+    if (definition?.datatype === 'wikibase-item' && facets.has(property) && relationFacetProperty(release, property))
+      items.add(property);
+    else if (definition?.datatype === 'time' && !definition.relation) dates.push(property);
+    else return;
+  }
+  if (items.size) return { items, dates };
+}
+
 export const BOOK_INDEX_COHORT_WIDTH = 4;
 export type SubjectAnchor = Pick<IndexedSubject, 'id' | 'type' | 'visibility' | 'redirect' | 'securityRevision'>;
 export type BookSourcePosition = Readonly<{ epoch: number; position: bigint }>;
@@ -244,6 +278,14 @@ export interface SubjectSource {
   /** Require published or Global ancestry for the named selection inputs, even
    * when a current value would be discarded. The bounded packet already proves roots. */
   forOrderedSelection?(properties: ReadonlySet<string>): Pick<SubjectSource, 'read' | 'readCandidateTerms'> | null;
+  /** A complete requested display on the name-ordered title path. Never a relation predicate proof. */
+  readTitleCards?(
+    ids: readonly string[],
+    projection: TitleCardProjection,
+    deadline: number,
+  ): Promise<TitleCardPage | null>;
+  /** Full rated fallback with per-holder relation admission even when a sibling exhausts the group. */
+  readTitleSubjects?(partition: number, ids: readonly string[]): Promise<SubjectSnapshot>;
   /** One routed cut including every requested scalar. Null requires the complete ordinary reader. */
   readCollectionCandidates?(
     ids: readonly string[],

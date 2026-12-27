@@ -80,12 +80,15 @@ read. The separate relation extractor retains its existing 1,000-key and 128-val
 per-property controls.
 
 Index writers also require the same document at one native position when a population page, a keyed replay
-and a reconciliation page contain different neighbors. For indexing only, the relation reader bisects a
+and a reconciliation page contain different neighbors. For indexing and the full rated fallback for
+[shared title cards](../search/docs/cost-queries.md#current-book-cards-in-a-shared-title-order),
+the relation reader bisects a
 multi-Subject group if the next property would exceed 1,000 admitted keys or if the selected rows fill
 the 1,000-row window. The child reads use the same owner transaction and outer deadline. A full singleton
 keeps its conservative overflow result. At most `2B−1` probes run for a nonempty batch, each with the original
-window, and at most `B` disjoint leaf results enter disclosure after the owner is released. Ordinary Search
-requests keep their single bounded probe.
+window, and at most `B` disjoint leaf results enter disclosure after the owner is released.
+Other ordinary Search requests keep their single bounded probe. An overflow indication
+cannot establish absence of an unexamined relation.
 
 ## Cold fold
 

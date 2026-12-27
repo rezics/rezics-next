@@ -152,12 +152,15 @@ async function project(
   page: readonly CollectionSelection['point'][],
   next: string | null,
 ): Promise<PublicSearchPage> {
+  const cardTargets = page[0]?.cardTargets;
+  if (page.some((point) => point.cardTargets !== cardTargets)) restart();
   const facts = hitOptions.properties
     ? await projectFacts(
         source,
         page.map(({ subject }) => subject),
         hitOptions.properties,
         hitOptions.languages,
+        cardTargets,
       )
     : undefined;
   const response: PublicSearchPage = {
@@ -172,7 +175,9 @@ async function project(
     freshness: { state: 'unavailable' },
   };
   await reader.complete(response);
+  // Title captures re-read both populations after completion, including withheld dependencies.
   if (
+    !cardTargets &&
     facts &&
     hitOptions.properties?.length &&
     facts.some((row) => Object.values(row).some((values) => values.some((fact) => fact.kind === 'item')))
