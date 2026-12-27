@@ -169,20 +169,26 @@ export function atlasIndex(definition: AtlasDefinition, time: Time, context: Rea
       sheets.get(sheet)?.bindings.find((item) => item.marker === marker),
     );
   }
+  function sheetBlock(key: string, then: Time = time): TimelineBlock | undefined {
+    const gate = gates.get(key);
+    if (gate) return { kind: 'reveal', owner: 'sheet', item: gate };
+    const outside = paths.get(key)?.find((part) => !inWindow(part, then));
+    if (outside) return { kind: 'window', owner: 'sheet', item: outside };
+  }
+  function markerBlock(sheet: AtlasSheet, marker: string, then: Time = time): TimelineBlock | undefined {
+    const binding = sheet.bindings.find((item) => item.marker === marker);
+    if (binding && !inWindow(binding, then)) return { kind: 'window', owner: 'marker', item: binding };
+    if (binding && !disclosed(binding, context)) return { kind: 'reveal', owner: 'marker', item: binding };
+  }
   // Test the display period now and the destination at the event's effective date.
   function blocked(event: AtlasEvent): TimelineBlock | undefined {
     if (through !== undefined && (event.at === null || event.at > through)) return { kind: 'limit' };
     if (!inWindow(event, time)) return { kind: 'window', owner: 'event', item: event };
-    const gate = gates.get(event.sheet);
-    if (gate) return { kind: 'reveal', owner: 'sheet', item: gate };
     const sheet = sheets.get(event.sheet);
     if (!sheet) return { kind: 'window', owner: 'sheet', item: event };
     const then = { at: event.at ?? time.at, branch: time.branch };
-    const outside = paths.get(sheet.key)!.find((part) => !inWindow(part, then));
-    if (outside) return { kind: 'window', owner: 'sheet', item: outside };
-    const binding = event.marker && sheet.bindings.find((item) => item.marker === event.marker);
-    if (binding && !inWindow(binding, then)) return { kind: 'window', owner: 'marker', item: binding };
-    if (binding && !disclosed(binding, context)) return { kind: 'reveal', owner: 'marker', item: binding };
+    const block = sheetBlock(sheet.key, then) ?? (event.marker ? markerBlock(sheet, event.marker, then) : undefined);
+    if (block) return block;
     if (!disclosed(event, context)) return { kind: 'reveal', owner: 'event', item: event };
   }
   const readable: AtlasEvent[] = [];
@@ -202,6 +208,8 @@ export function atlasIndex(definition: AtlasDefinition, time: Time, context: Rea
     available,
     visible,
     blocked,
+    sheetBlock,
+    markerBlock,
     target,
     events: readable,
     byPlace: Map.groupBy(

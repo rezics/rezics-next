@@ -19,17 +19,71 @@ import { chronology, prepareParticipants } from './lantern-chronology';
 import { crossings, routes } from './lantern-transfer';
 import { atlas as originalAtlas, drawings as originals } from './lantern-atlas';
 
+// Both entrances are called Old Town. Only the station plan waits for chapter five.
+const comparison: AtlasDetail = {
+  ...crossings,
+  definition: {
+    ...crossings.definition,
+    sheets: crossings.definition.sheets.map((sheet) => ({
+      ...sheet,
+      bindings: sheet.bindings.map((binding) =>
+        binding.marker === 'hall'
+          ? { ...binding, chapter: 5 }
+          : binding.marker === 'central'
+            ? { ...binding, from: -5 }
+            : binding,
+      ),
+    })),
+    events: [
+      ...crossings.definition.events.filter((item) => item.key !== 'signal'),
+      {
+        key: 'city-key',
+        at: -5,
+        title: 'The spare key',
+        sheet: 'bay',
+        marker: 'central',
+        note: 'Mira finds it under the clock.',
+      },
+      {
+        key: 'station-key',
+        at: -5,
+        title: 'The spare key',
+        sheet: 'old-town',
+        marker: 'hall',
+        note: 'The porter opens the locker.',
+      },
+      ...Array.from({ length: 9 }, (_, i) => ({
+        key: 'shift-' + i,
+        at: -4 + i,
+        sheet: 'bay',
+        title: 'Watch change ' + (i + 1),
+      })),
+    ],
+  },
+};
+const comparisonDrawings = routes.map((drawing) => ({
+  ...drawing,
+  map: {
+    ...drawing.map,
+    markers: drawing.map.markers.map((pin) => (pin.key === 'hall' ? { ...pin, label: 'Old Town' } : pin)),
+  },
+}));
+
 const prepareBooks = prepareManuscript('trial');
 
-function Editor({ mode }: { mode: 'copy' | 'edit' | 'new' | 'conflict' | 'empty' | 'transfer' | 'timeline' }) {
+function Editor({
+  mode,
+}: {
+  mode: 'copy' | 'edit' | 'new' | 'conflict' | 'empty' | 'transfer' | 'timeline' | 'compare';
+}) {
   useEffect(prepareBooks, []);
   useEffect(() => (mode === 'timeline' ? prepareParticipants() : undefined), [mode]);
-  const transfer = mode === 'transfer' || mode === 'timeline';
+  const transfer = mode === 'transfer' || mode === 'timeline' || mode === 'compare';
   const atlas = {
-    ...(mode === 'timeline' ? chronology : transfer ? crossings : originalAtlas),
+    ...(mode === 'compare' ? comparison : mode === 'timeline' ? chronology : transfer ? crossings : originalAtlas),
     ownerId: author.accountId,
   };
-  const drawings = transfer ? routes : originals;
+  const drawings = mode === 'compare' ? comparisonDrawings : transfer ? routes : originals;
   const [error, report] = useState<string | null>(null);
   const [saved, save] = useState<AtlasDetail | null>(null);
   const [destination, arrive] = useState<AtlasReference>();
@@ -188,3 +242,4 @@ export const FromPost: Story = { args: { mode: 'new' } };
 export const MissingMapAndConflict: Story = { args: { mode: 'conflict' } };
 export const TransferPreview: Story = { args: { mode: 'transfer' } };
 export const SubjectTimeline: Story = { args: { mode: 'timeline' } };
+export const RevealComparison: Story = { args: { mode: 'compare' } };

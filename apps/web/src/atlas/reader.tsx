@@ -46,6 +46,7 @@ import {
   viewReference,
   visitSheet,
   type Visit,
+  type ReadingContext,
 } from './reader-model';
 import {
   action,
@@ -58,7 +59,13 @@ import {
 } from './reader-navigation';
 import { sourceHref, useAtlasSource } from './sources';
 
-export type PreviewScene = { visit: Visit; index: ReturnType<typeof atlasIndex> };
+export type PreviewScene = {
+  visit: Visit;
+  index: ReturnType<typeof atlasIndex>;
+  context: ReadingContext;
+  address: AtlasReference;
+  source: ReturnType<typeof useAtlasSource>;
+};
 
 type ReaderProps = {
   header?: (ref: AtlasReference, hasDrawing: boolean) => React.ReactNode;
@@ -229,7 +236,7 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   return (
     <>
       {header?.(ref, !!drawing)}
-      {studio?.review({ visit, index })}
+      {studio?.review({ visit, index, context, address: ref, source })}
       <PreviewScope identity={source.data}>
         <MapFrame
           title={title}
