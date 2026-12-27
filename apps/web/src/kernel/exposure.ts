@@ -86,6 +86,7 @@ export const operationGroups = {
   'geo.place_candidate': 'geo_manage',
   'rating.personal_questions': 'personal_library',
   'rating.personal_question_create': 'personal_library',
+  'rating.personal_question_lifecycle': 'personal_library',
   'rating.personal_answer_set': 'personal_library',
   'rating.own_votes_page': 'personal_library',
   'rating.vote_get': 'personal_library',

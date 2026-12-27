@@ -9,10 +9,19 @@ import { prepareExpectedReader, validExpectedReader, type ExpectedReader } from 
 type Questions = KernelClient['me']['rating-questions'];
 export type PersonalQuestionPage = NonNullable<Awaited<ReturnType<Questions['get']>>['data']>;
 export type PersonalQuestion = PersonalQuestionPage['questions'][number];
+export type PersonalState = PersonalQuestion['lifecycle']['state'];
 export type QuestionAction =
-  | { kind: 'read'; cursor?: string; questionId?: string }
+  | { kind: 'read'; cursor?: string; questionId?: string; state?: PersonalState }
   | { kind: 'create'; key: string; label: string; meaning: string }
-  | { kind: 'answer'; key: string; questionId: string; units: number | null; expectedRevision: number | null };
+  | { kind: 'lifecycle'; key: string; questionId: string; state: PersonalState; expectedLifecycleRevision: number }
+  | {
+      kind: 'answer';
+      key: string;
+      expectedLifecycleRevision: number;
+      questionId: string;
+      units: number | null;
+      expectedRevision: number | null;
+    };
 type Request = ExpectedReader & { targetId: string; action: QuestionAction };
 export type QuestionResult =
   | { kind: 'page'; page: PersonalQuestionPage }
@@ -30,19 +39,34 @@ function text(value: unknown, max: number) {
 function units(value: number | null) {
   return value === null || (Number.isInteger(value) && value >= 0 && value <= 10);
 }
+function validState(state: unknown): state is PersonalState {
+  return state === 'active' || state === 'retired';
+}
 function validate(input: Request) {
   const action = input?.action;
   if (validExpectedReader(input) && id(input.targetId) && action) {
     if (
       action.kind === 'read' &&
       (action.cursor === undefined || text(action.cursor, 4096)) &&
-      (action.questionId === undefined || (action.cursor === undefined && id(action.questionId)))
+      (action.state === undefined || validState(action.state)) &&
+      (action.questionId === undefined ||
+        (action.cursor === undefined && action.state === undefined && id(action.questionId)))
     )
       return input;
     if (action.kind === 'create' && id(action.key) && text(action.label, 200) && text(action.meaning, 2000))
       return input;
     if (
+      action.kind === 'lifecycle' &&
+      id(action.key) &&
+      id(action.questionId) &&
+      validState(action.state) &&
+      validVoteRevision(action.expectedLifecycleRevision) &&
+      action.expectedLifecycleRevision < 2_147_483_647
+    )
+      return input;
+    if (
       action.kind === 'answer' &&
+      validVoteRevision(action.expectedLifecycleRevision) &&
       id(action.key) &&
       id(action.questionId) &&
       units(action.units) &&
@@ -69,10 +93,28 @@ export async function resolvePersonalQuestions(
         const result = await questions.post({ label: action.label, meaning: action.meaning }, options);
         if (result.status === 201 && id(result.data?.id)) selected = result.data.id;
         else return failure(result.status);
+      } else if (action.kind === 'lifecycle') {
+        const result = await questions({ questionId: action.questionId }).lifecycle.put(
+          { state: action.state, expectedLifecycleRevision: action.expectedLifecycleRevision },
+          options,
+        );
+        if (
+          result.status === 200 &&
+          result.data?.questionId === action.questionId &&
+          result.data.lifecycle.state === action.state &&
+          result.data.lifecycle.revision === action.expectedLifecycleRevision + 1
+        )
+          selected = action.questionId;
+        else return failure(result.status);
       } else {
-        const result = await questions({ questionId: action.questionId })
-          .answers({ targetId })
-          .put({ units: action.units, expectedRevision: action.expectedRevision }, options);
+        const result = await questions({ questionId: action.questionId }).answers({ targetId }).put(
+          {
+            units: action.units,
+            expectedRevision: action.expectedRevision,
+            expectedLifecycleRevision: action.expectedLifecycleRevision,
+          },
+          options,
+        );
         if (result.status === 200 && result.data?.revision === (action.expectedRevision ?? 0) + 1)
           selected = action.questionId;
         else return failure(result.status);
@@ -86,6 +128,7 @@ export async function resolvePersonalQuestions(
     action.kind === 'read'
       ? {
           targetId,
+          ...(action.state && { state: action.state }),
           ...(action.cursor && { cursor: action.cursor }),
           ...(action.questionId && { questionId: action.questionId }),
         }
@@ -109,6 +152,10 @@ export async function resolvePersonalQuestions(
           text(q.label, 200) &&
           text(q.meaning, 2000) &&
           q.grain === 'work' &&
+          validState(q.lifecycle?.state) &&
+          validVoteRevision(q.lifecycle.revision) &&
+          (query.questionId ||
+            q.lifecycle.state === (action.kind === 'read' ? (action.state ?? 'active') : 'active')) &&
           q.scale?.min === 0 &&
           q.scale.max === 10 &&
           q.scale.displayStep === 1 &&

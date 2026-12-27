@@ -75,6 +75,7 @@ import {
 import { readAggregateFigure, readRatingPopulationPage } from './aggregate-read.ts';
 import { personalQuestions } from './personal-questions.ts';
 import {
+  PersonalQuestionTransition,
   PersonalQuestionInput,
   PersonalQuestionCreated,
   PersonalQuestionQuery,
@@ -316,6 +317,20 @@ export function ratingRouteDeclarations() {
           ...failures(),
         },
         detail: detail('rating.personal_question_create', true),
+      },
+    },
+    personalLifecycle: {
+      method: 'PUT' as const,
+      path: '/v1/me/rating-questions/:questionId/lifecycle' as const,
+      options: {
+        params: t.Object({ questionId: id }, closed),
+        headers: headers(),
+        body: PersonalQuestionTransition,
+        response: {
+          200: withHeaders(RatingQuestionLifecycleResultSchema(), { [SESSION_HEADER]: t.Optional(t.String()) }),
+          ...failures(),
+        },
+        detail: detail('rating.personal_question_lifecycle', true),
       },
     },
     personalAnswer: {
@@ -699,6 +714,22 @@ export function ratingRoutes(
         );
         session.record({ partition: result.partition, epoch: result.epoch, position: result.position });
         set.status = 201;
+        return result.value;
+      },
+    )
+    .put(
+      declarations.personalLifecycle.path,
+      declarations.personalLifecycle.options,
+      async ({ actor, params, body, headers, admission, job, session, set }) => {
+        requirePersonalScope(actor, params.questionId);
+        set.headers['cache-control'] = 'private, no-store';
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const result = await admission.run('normal', job, () =>
+          command(() =>
+            personalQuestions(config()).lifecycle(actor, { ...params, ...body }, { key, deadline: job.deadline }),
+          ),
+        );
+        session.record({ partition: result.partition, epoch: result.epoch, position: result.position });
         return result.value;
       },
     )

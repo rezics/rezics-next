@@ -5,7 +5,14 @@ import { book, bookId } from '../fixtures/book-showcase';
 export function bookPersonalQuestions() {
   const id = bookId(9740);
   return {
-    questions: [{ id, label: 'Characterization', meaning: 'Do their choices make sense as the characters change?' }],
+    questions: [
+      {
+        id,
+        lifecycle: { state: 'active', revision: 1 },
+        label: 'Characterization',
+        meaning: 'Do their choices make sense as the characters change?',
+      },
+    ],
     answers: new Map<string, { units: number | null; revision: number }>([[id + book.id, { units: 8, revision: 1 }]]),
     receipts: new Map<string, KernelRecording>(),
   };
@@ -25,7 +32,8 @@ export function bookPersonalQuestionRoutes(current: () => ReturnType<typeof book
         const targetId = query.get('targetId')!;
         const id = query.get('questionId');
         const { questions, answers } = current();
-        const page = questions.filter((q) => !id || q.id === id);
+        const state = query.get('state') ?? 'active';
+        const page = questions.filter((q) => (id ? q.id === id : q.lifecycle.state === state));
         if (id && !page.length) return missing;
         return {
           status: 200,
@@ -50,8 +58,30 @@ export function bookPersonalQuestionRoutes(current: () => ReturnType<typeof book
         if (receipts.has(key)) return receipts.get(key);
         const { label, meaning } = (await request.json()) as { label: string; meaning: string };
         const id = bookId(9740 + questions.length);
-        questions.push({ id, label, meaning });
+        questions.push({ id, label, meaning, lifecycle: { state: 'active', revision: 1 } });
         const saved = { status: 201, id };
+        receipts.set(key, saved);
+        return saved;
+      },
+    },
+    {
+      method: 'PUT',
+      path: /^\/v1\/me\/rating-questions\/([^/]+)\/lifecycle$/,
+      story: async ({ request, match }) => {
+        if (!request.headers.has('authorization')) return denied;
+        const { questions, receipts } = current();
+        const question = questions.find((q) => q.id === match?.[1]);
+        if (!question) return missing;
+        const key = request.headers.get('idempotency-key')!;
+        if (receipts.has(key)) return receipts.get(key);
+        const { state, expectedLifecycleRevision } = (await request.json()) as {
+          state: 'active' | 'retired';
+          expectedLifecycleRevision: number;
+        };
+        if (question.lifecycle.state === state || question.lifecycle.revision !== expectedLifecycleRevision)
+          return { status: 409, code: 'conflict' };
+        question.lifecycle = { state, revision: expectedLifecycleRevision + 1 };
+        const saved = { status: 200, questionId: question.id, lifecycle: question.lifecycle };
         receipts.set(key, saved);
         return saved;
       },
@@ -62,15 +92,22 @@ export function bookPersonalQuestionRoutes(current: () => ReturnType<typeof book
       story: async ({ request, match }) => {
         if (!request.headers.has('authorization')) return denied;
         const { questions, answers, receipts } = current();
-        if (!questions.some((q) => q.id === match?.[1])) return missing;
+        const question = questions.find((q) => q.id === match?.[1]);
+        if (!question) return missing;
         const key = request.headers.get('idempotency-key')!;
         if (receipts.has(key)) return receipts.get(key);
         const pair = match![1]! + match![2]!;
-        const { units, expectedRevision } = (await request.json()) as {
+        const { units, expectedRevision, expectedLifecycleRevision } = (await request.json()) as {
+          expectedLifecycleRevision: number;
           units: number | null;
           expectedRevision: number | null;
         };
-        if ((answers.get(pair)?.revision ?? null) !== expectedRevision) return { status: 409, code: 'conflict' };
+        if (
+          question.lifecycle.revision !== expectedLifecycleRevision ||
+          (question.lifecycle.state === 'retired' && units !== null) ||
+          (answers.get(pair)?.revision ?? null) !== expectedRevision
+        )
+          return { status: 409, code: 'conflict' };
         const revision = (expectedRevision ?? 0) + 1;
         answers.set(pair, { units, revision });
         const saved = { status: 200, revision };

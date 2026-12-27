@@ -59,14 +59,24 @@ CREATE FUNCTION rating.initialize_vote_counting() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF TG_OP = 'UPDATE' AND (OLD.personal OR NEW.personal) AND
+      (NEW.personal, NEW.voter_id, NEW.question_id, NEW.target_id) IS DISTINCT FROM
+      (OLD.personal, OLD.voter_id, OLD.question_id, OLD.target_id) THEN
+    RAISE EXCEPTION 'Personal answer identity is immutable' USING ERRCODE = '23514';
+  END IF;
   IF NEW.personal THEN
-    IF NOT EXISTS (SELECT FROM rating.question WHERE id = NEW.question_id AND personal AND owner_id = NEW.voter_id) THEN
-      RAISE EXCEPTION 'Personal rating answer must belong to the question owner' USING ERRCODE = '23514';
+    PERFORM 1 FROM rating.question
+      WHERE id = NEW.question_id AND personal AND owner_id = NEW.voter_id
+        AND (NEW.units IS NULL OR personal_state = 'active') FOR SHARE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Personal answer requires the owner and an available question' USING ERRCODE = '23514';
     END IF;
   ELSIF TG_OP = 'INSERT' AND NEW.counted_target IS NULL THEN
     NEW.counted_target := NEW.target_id;
   END IF;
-  NEW.counted_revision := GREATEST(NEW.counted_revision, NEW.revision);
+  IF TG_OP = 'INSERT' THEN
+    NEW.counted_revision := GREATEST(NEW.counted_revision, NEW.revision);
+  END IF;
   RETURN NEW;
 END;
 $$;
@@ -75,8 +85,18 @@ CREATE FUNCTION rating.keep_question_definition() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF (OLD.personal OR NEW.personal OR OLD.realm_id IS NOT NULL OR NEW.realm_id IS NOT NULL) AND NEW IS DISTINCT FROM OLD THEN
+  -- A BEFORE trigger cannot compare the generated shared_id. Only authored definition fields are immutable.
+  IF (OLD.personal OR NEW.personal OR OLD.realm_id IS NOT NULL OR NEW.realm_id IS NOT NULL) AND
+      (NEW.id, NEW.owner_id, NEW.personal, NEW.realm_id, NEW.revision, NEW.label, NEW.meaning,
+       NEW.grain, NEW.minimum_units, NEW.maximum_units, NEW.step_units) IS DISTINCT FROM
+      (OLD.id, OLD.owner_id, OLD.personal, OLD.realm_id, OLD.revision, OLD.label, OLD.meaning,
+       OLD.grain, OLD.minimum_units, OLD.maximum_units, OLD.step_units) THEN
     RAISE EXCEPTION 'Authored question definitions are immutable; create another question';
+  END IF;
+  IF OLD.personal AND (NEW.personal_state, NEW.personal_lifecycle_revision) IS DISTINCT FROM
+      (OLD.personal_state, OLD.personal_lifecycle_revision) AND
+      (NEW.personal_state = OLD.personal_state OR NEW.personal_lifecycle_revision <> OLD.personal_lifecycle_revision + 1) THEN
+    RAISE EXCEPTION 'Invalid personal question transition' USING ERRCODE = '23514';
   END IF;
   RETURN NEW;
 END;
@@ -628,6 +648,13 @@ CREATE TABLE rating.question (
     realm_id uuid,
     meaning text,
     personal boolean DEFAULT false NOT NULL,
+    personal_state text,
+    personal_lifecycle_revision integer,
+    CONSTRAINT question_personal_lifecycle_check CHECK (
+      (personal AND personal_state IS NOT NULL AND personal_state IN ('active', 'retired')
+        AND personal_lifecycle_revision IS NOT NULL AND personal_lifecycle_revision >= 1)
+      OR (NOT personal AND personal_state IS NULL AND personal_lifecycle_revision IS NULL)
+    ),
     -- Shared projections can reference only a population question. A private deletion
     -- has no referenced shared key and requires no probe of population histories.
     shared_id uuid GENERATED ALWAYS AS (CASE WHEN NOT personal THEN id END) STORED UNIQUE,
@@ -978,7 +1005,8 @@ CREATE INDEX public_figure_prior_pending_idx ON rating.public_figure (partition_
 
 CREATE INDEX public_figure_rank_pending_idx ON rating.public_figure (partition_no, question_id, population_id, question_identity, published_prior_generation, prior_epoch) WHERE ((pending_position IS NOT NULL) AND (score IS NOT NULL));
 
-CREATE INDEX question_personal_directory_idx ON rating.question (owner_id, id) WHERE personal;
+CREATE INDEX question_personal_directory_idx ON rating.question (owner_id, personal_state, id) WHERE personal;
+CREATE INDEX question_personal_erasure_idx ON rating.question (owner_id, id) WHERE personal;
 CREATE INDEX question_global_directory_idx ON rating.question (id) WHERE realm_id IS NULL AND NOT personal;
 CREATE INDEX vote_question_idx ON rating.vote (question_id, personal);
 CREATE INDEX vote_population_page_idx ON rating.vote (route, voter_id, question_id, target_id) WHERE NOT personal;
@@ -1041,7 +1069,7 @@ CREATE TRIGGER realm_rank_canonical_name BEFORE INSERT OR UPDATE ON rating.realm
 CREATE TRIGGER realm_rank_publication_generation AFTER INSERT OR DELETE OR UPDATE ON rating.realm_rank_generation
     FOR EACH ROW EXECUTE FUNCTION rating.bump_realm_rank_publication_generation();
 
-CREATE TRIGGER vote_initialize_counting BEFORE INSERT OR UPDATE OF voter_id, question_id, personal ON rating.vote
+CREATE TRIGGER vote_initialize_counting BEFORE INSERT OR UPDATE OF voter_id, question_id, target_id, personal, units ON rating.vote
     FOR EACH ROW EXECUTE FUNCTION rating.initialize_vote_counting();
 
 -- Foreign keys

@@ -20,13 +20,26 @@ import { IdentityRatingAdmissionPendingError } from './vote-admission.ts';
 import createQuestion from './personal-question-create.sql';
 import selectQuestions from './personal-question-page.sql';
 import lockQuestion from './personal-question-lock.sql';
+import type { QuestionLifecycleState } from './question-lifecycle.ts';
+import transition from './personal-question-transition.sql';
 import setAnswer from './personal-answer-set.sql';
 
 type Dependencies = RatingCapabilityOptions & { pool: Pool; access: Access; tokens: KeyRing };
 type Context = { key: string; deadline: number };
-type Answer = { targetId: string; questionId: string; units: number | null; expectedRevision: number | null };
+type Lifecycle = { questionId: string; expectedLifecycleRevision: number };
+type Answer = Lifecycle & { targetId: string; units: number | null; expectedRevision: number | null };
+type Transition = Lifecycle & { state: QuestionLifecycleState };
+type Page = { targetId: string; questionId?: string; cursor?: string; state?: QuestionLifecycleState };
 const first = '00000000-0000-0000-0000-000000000000';
-const last = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+
+function validState(value: string): value is QuestionLifecycleState {
+  return value === 'active' || value === 'retired';
+}
+
+function checkLifecycleRevision(revision: number, transition = false) {
+  if (!Number.isSafeInteger(revision) || revision < 1 || revision > (transition ? 2_147_483_646 : 2_147_483_647))
+    throw new VoteInvalidError('expectedLifecycleRevision');
+}
 
 function changed(voterId: string) {
   return [{ type: 'com.rezics.rating.personal.changed.v1', subject: voterId, data: { voterId } }];
@@ -71,21 +84,21 @@ export function personalQuestions(deps: Dependencies) {
       );
     },
 
-    async page(
-      actor: Actor,
-      { targetId, questionId, cursor }: { targetId: string; questionId?: string; cursor?: string },
-      deadline: number,
-    ) {
+    async page(actor: Actor, { targetId, questionId, cursor, state: filter }: Page, deadline: number) {
       const owner = ownerOf(actor);
       const { accountId, clientId, requestedBy, authnEpoch } = owner;
       const route = routeOf(accountId)!;
       const home = partitionOf(route);
-      if (questionId !== undefined && cursor !== undefined) throw new ProblemError('invalid_request');
+      if (questionId !== undefined && (cursor !== undefined || filter !== undefined))
+        throw new ProblemError('invalid_request');
+      const selectedState = filter ?? 'active';
+      if (!validState(selectedState)) throw new ProblemError('invalid_request');
       const binding: CursorBinding = {
         operation: 'rating.personal-questions',
         parameters: {
           accountId,
           targetId,
+          state: selectedState,
           clientId,
           delegator: requestedBy ?? null,
           authnEpoch,
@@ -124,14 +137,15 @@ export function personalQuestions(deps: Dependencies) {
             owner_id: accountId,
             target_id: targetId,
             after_id: after,
-            first_id: questionId ?? first,
-            last_id: questionId ?? last,
+            question_id: questionId ?? null,
+            state: selectedState,
           });
           if (questionId !== undefined && !rows.length) throw new ProblemError('not_found');
           const questions = rows.slice(0, 20).map((row) => ({
             id: row.id,
             label: row.label,
             meaning: row.meaning!,
+            lifecycle: { state: row.state as QuestionLifecycleState, revision: row.lifecycleRevision! },
             grain: 'work' as const,
             scale: { min: 0, max: 10, displayStep: 1 } as const,
             answer: row.revision === null ? null : { units: row.units, revision: row.revision },
@@ -149,9 +163,48 @@ export function personalQuestions(deps: Dependencies) {
       );
     },
 
+    async lifecycle(
+      actor: Actor,
+      { questionId, state, expectedLifecycleRevision }: Transition,
+      { key, deadline }: Context,
+    ) {
+      const { accountId } = ownerOf(actor);
+      if (routeOf(questionId) !== routeOf(accountId)) throw new ProblemError('not_found');
+      if (!validState(state)) throw new VoteInvalidError('state');
+      checkLifecycleRevision(expectedLifecycleRevision, true);
+      const owner = { owner_id: accountId, question_id: questionId };
+      return runner.ownAccount<{ questionId: string; lifecycle: { state: QuestionLifecycleState; revision: number } }>(
+        actor,
+        {
+          action: VOTE_SCOPE,
+          kind: 'rating.personal.lifecycle',
+          requestKey: key,
+          deadline,
+          input: { questionId, state, expectedLifecycleRevision },
+        },
+        async (tx) => {
+          // The update serializes against the answer command’s SHARE lock on the same definition.
+          const result = await transition.run(tx, {
+            ...owner,
+            state,
+            expected_lifecycle_revision: expectedLifecycleRevision,
+          });
+          if (!result) {
+            if (!(await lockQuestion.run(tx, owner))) throw new ProblemError('not_found');
+            throw new VoteReviewStaleError('question_changed');
+          }
+          return {
+            value: { questionId, lifecycle: { state, revision: result.revision! } },
+            events: changed(accountId),
+          };
+        },
+      );
+    },
+
     async answer(actor: Actor, input: Answer, { key, deadline }: Context) {
       const { accountId } = ownerOf(actor);
-      const { questionId, targetId, units, expectedRevision } = input;
+      const { questionId, targetId, units, expectedRevision, expectedLifecycleRevision } = input;
+      checkLifecycleRevision(expectedLifecycleRevision);
       if (routeOf(questionId) !== routeOf(accountId)) throw new ProblemError('not_found');
       if (units !== null && (!Number.isSafeInteger(units) || units < 0 || units > 10))
         throw new VoteInvalidError('units');
@@ -164,7 +217,7 @@ export function personalQuestions(deps: Dependencies) {
           kind: 'rating.personal.answer',
           requestKey: key,
           deadline,
-          input: { targetId, questionId, units, expectedRevision },
+          input: { targetId, questionId, units, expectedRevision, expectedLifecycleRevision },
           prepare: (attempt) => resolve(actor, targetId, commandAttemptDeadline(attempt)),
         },
         async (tx, command, terminal) => {
@@ -185,6 +238,7 @@ export function personalQuestions(deps: Dependencies) {
               question_id: questionId,
               units,
               expected_revision: expectedRevision,
+              expected_lifecycle_revision: expectedLifecycleRevision,
               changed_at: authoritativeTimeValue(command.time),
               transaction_id: command.transactionId,
             }),

@@ -46,7 +46,7 @@ test('a personal criterion keeps its meaning and independent, uncounted answers 
       return page.questions[0].answer;
     };
     expect(await read()).toBeNull();
-    const zero = { units: 0, expectedRevision: null };
+    const zero = { units: 0, expectedLifecycleRevision: 1, expectedRevision: null };
     expect((await call('PUT', answer, outsider, zero)).status).toBe(404);
     expect((await call('PUT', `${path}/${STANDARD_QUESTION_ID}/answers/${subject.id}`, member, zero)).status).toBe(404);
     const key = randomUUID();
@@ -85,13 +85,20 @@ test('a personal criterion keeps its meaning and independent, uncounted answers 
     expect(
       (await json(await call('GET', `${path}?targetId=${second}&questionId=${id}`, member))).questions,
     ).toMatchObject([{ ...definition, answer: null }]);
-    expect(await json(await call('PUT', answer, member, { units: 8, expectedRevision: 1 }))).toEqual({ revision: 2 });
-    expect((await call('PUT', answer, member, { units: null, expectedRevision: 1 })).status).toBe(409);
+    expect(
+      await json(await call('PUT', answer, member, { units: 8, expectedLifecycleRevision: 1, expectedRevision: 1 })),
+    ).toEqual({ revision: 2 });
+    expect(
+      (await call('PUT', answer, member, { units: null, expectedLifecycleRevision: 1, expectedRevision: 1 })).status,
+    ).toBe(409);
     const clearKey = randomUUID();
-    const clear = () => call('PUT', answer, member, { units: null, expectedRevision: 2 }, clearKey);
+    const clear = () =>
+      call('PUT', answer, member, { units: null, expectedLifecycleRevision: 1, expectedRevision: 2 }, clearKey);
     expect(await json(await clear())).toEqual({ revision: 3 });
     expect(await read()).toEqual({ units: null, revision: 3 });
-    expect(await json(await call('PUT', answer, member, { units: 5, expectedRevision: 3 }))).toEqual({ revision: 4 });
+    expect(
+      await json(await call('PUT', answer, member, { units: 5, expectedLifecycleRevision: 1, expectedRevision: 3 })),
+    ).toEqual({ revision: 4 });
     expect(await json(await clear())).toEqual({ revision: 3 });
     expect(await json(await call('PUT', answer, member, zero, key))).toEqual({ revision: 1 });
     expect(await read()).toEqual({ units: 5, revision: 4 });
@@ -110,8 +117,8 @@ test('a personal criterion keeps its meaning and independent, uncounted answers 
     expect(events).toEqual(Array.from({ length: 5 }, () => ({ data: { voterId: member.id } })));
     // A sparse page must advance by definition even when none of the questions have scores on this book.
     await pool.query(
-      `INSERT INTO rating.question(id,owner_id,personal,revision,meaning,label,grain,minimum_units,maximum_units,step_units)
-      SELECT id,$1,true,1,'Distinct criterion','Characterization','work',0,10,1 FROM unnest($2::uuid[]) AS t(id)`,
+      `INSERT INTO rating.question(id,owner_id,personal,personal_state,personal_lifecycle_revision,revision,meaning,label,grain,minimum_units,maximum_units,step_units)
+      SELECT id,$1,true,'active',1,1,'Distinct criterion','Characterization','work',0,10,1 FROM unnest($2::uuid[]) AS t(id)`,
       [member.id, Array.from({ length: 20 }, () => newId(routeOf(member.id)!))],
     );
     const prefix = `${path}?targetId=${second}`;
@@ -119,10 +126,134 @@ test('a personal criterion keeps its meaning and independent, uncounted answers 
     expect(page.questions).toHaveLength(20);
     const suffix = `&cursor=${encodeURIComponent(page.next)}`;
     expect((await call('GET', prefix + suffix, outsider)).status).toBe(400);
+    expect((await call('GET', prefix + '&state=retired' + suffix, member)).status).toBe(400);
     expect((await call('GET', list + suffix, member)).status).toBe(400);
     const last = await json(await call('GET', prefix + suffix, member));
     expect(last.next).toBeNull();
     expect(new Set([...page.questions, ...last.questions].map((q) => q.id)).size).toBe(21);
+  } finally {
+    await driver.close();
+    await closeCommunityDrivers();
+  }
+}, 600_000);
+
+test('retiring one of two similarly named personal questions preserves answers across books and fences stale editors', async () => {
+  const driver = await createCommunityDriver();
+  try {
+    const { member, outsider, subject, subjectOwner } = await driver.provision();
+    const { system } = communityFixtureRuntime();
+    const pool = system.database.pool;
+    const path = '/v1/me/rating-questions';
+    const call = (method: Method, url: string, body?: unknown, key = randomUUID(), actor: Account = member) =>
+      driver.request({ method, path: url, actor, body, key: JSON.stringify(key) });
+    const json = async (response: Response, status = 200) => {
+      if (response.status !== status) throw new Error(`${response.status}: ${await response.text()}`);
+      return response.json();
+    };
+    const other = (
+      await json(
+        await call(
+          'POST',
+          '/v1/subjects',
+          { type: 'schema:Book', labels: { en: 'A second book' } },
+          randomUUID(),
+          subjectOwner,
+        ),
+        201,
+      )
+    ).subject.id;
+    const wording = { label: 'Characterization', meaning: 'Can I understand their choies?' };
+    const { id } = await json(await call('POST', path, wording), 201);
+    const corrected = await json(
+      await call('POST', path, { ...wording, meaning: 'Can I understand their choices?' }),
+      201,
+    );
+    const slot = (target: string) => `${path}/${id}/answers/${target}`;
+    const list = (target: string) => `${path}?targetId=${target}`;
+    const read = async (target: string) =>
+      (await json(await call('GET', `${list(target)}&questionId=${id}`))).questions[0];
+    const transition = `${path}/${id}/lifecycle`;
+    const retire = { state: 'retired', expectedLifecycleRevision: 1 };
+    const restore = { state: 'active', expectedLifecycleRevision: 2 };
+    const key = randomUUID();
+    const first = { units: 8, expectedLifecycleRevision: 1, expectedRevision: null };
+    const firstKey = randomUUID();
+    const answer = await json(await call('PUT', slot(subject.id), first, firstKey));
+    await json(await call('PUT', slot(other), { ...first, units: 0 }));
+    expect((await call('PUT', transition, retire, randomUUID(), outsider)).status).toBe(404);
+    expect((await call('PUT', `${path}/${STANDARD_QUESTION_ID}/lifecycle`, retire)).status).toBe(404);
+    expect((await call('POST', `/v1/rating-questions/${id}:retire`, { expectedLifecycleRevision: 1 })).status).toBe(
+      404,
+    );
+    const retired = await json(await call('PUT', transition, retire, key));
+    expect(retired).toEqual({ questionId: id, lifecycle: { state: 'retired', revision: 2 } });
+    expect(await json(await call('PUT', transition, retire, key))).toEqual(retired);
+    expect((await call('PUT', transition, retire)).status).toBe(409);
+    expect((await call('PUT', transition, restore, key)).status).toBe(422);
+    expect(await json(await call('PUT', slot(subject.id), first, firstKey))).toEqual(answer);
+    for (const [target, units] of [
+      [subject.id, 8],
+      [other, 0],
+    ] as const) {
+      const active = await json(await call('GET', list(target)));
+      expect(active.questions.map((q: { id: string }) => q.id)).toEqual([corrected.id]);
+      const original = await read(target);
+      expect(original).toMatchObject({ ...wording, id, lifecycle: retired.lifecycle, answer: { units, revision: 1 } });
+      expect((await json(await call('GET', list(target) + '&state=retired'))).questions).toEqual([original]);
+    }
+    const edit = { units: 7, expectedRevision: 1, expectedLifecycleRevision: 1 };
+    expect((await call('PUT', slot(subject.id), { ...edit, expectedLifecycleRevision: 2 })).status).toBe(409);
+    expect((await call('PUT', slot(other), { ...edit, units: null })).status).toBe(409);
+    expect(await json(await call('PUT', slot(other), { ...edit, units: null, expectedLifecycleRevision: 2 }))).toEqual({
+      revision: 2,
+    });
+    // A later writer cannot convert a personal answer to an aggregate vote or reassign the original Subject.
+    await expect(
+      pool.query('UPDATE rating.vote SET personal=false,question_id=$2,counted_target=target_id WHERE question_id=$1', [
+        id,
+        STANDARD_QUESTION_ID,
+      ]),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      pool.query('UPDATE rating.vote SET target_id=$2 WHERE question_id=$1', [id, newId(1)]),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(pool.query('UPDATE rating.vote SET units=7 WHERE question_id=$1', [id])).rejects.toMatchObject({
+      code: '23514',
+    });
+    await expect(pool.query("UPDATE rating.question SET meaning='Substituted' WHERE id=$1", [id])).rejects.toThrow(
+      'Authored question definitions are immutable',
+    );
+    const retiredList = list(subject.id) + '&state=retired';
+    await pool.query(
+      `INSERT INTO rating.question(id,owner_id,personal,personal_state,personal_lifecycle_revision,revision,meaning,label,grain,minimum_units,maximum_units,step_units)
+       SELECT id,$1,true,'retired',2,1,'Distinct criterion','Characterization','work',0,10,1 FROM unnest($2::uuid[]) AS t(id)`,
+      [member.id, Array.from({ length: 20 }, () => newId(routeOf(member.id)!))],
+    );
+    const page = await json(await call('GET', retiredList));
+    expect(page.questions).toHaveLength(20);
+    const suffix = '&cursor=' + encodeURIComponent(page.next);
+    expect((await call('GET', list(subject.id) + suffix)).status).toBe(400);
+    const last = await json(await call('GET', retiredList + suffix));
+    expect(last.questions).toHaveLength(1);
+    expect(last.next).toBeNull();
+    expect(await json(await call('PUT', transition, restore))).toEqual({
+      questionId: id,
+      lifecycle: { state: 'active', revision: 3 },
+    });
+    // An exact old acknowledgement cannot toggle state again. An earlier draft is still stale after restore.
+    expect(await json(await call('PUT', transition, retire, key))).toEqual(retired);
+    expect((await call('PUT', slot(subject.id), edit)).status).toBe(409);
+    expect(await read(subject.id)).toMatchObject({
+      ...wording,
+      lifecycle: { state: 'active', revision: 3 },
+      answer: { units: 8, revision: 1 },
+    });
+    expect((await read(other)).answer).toEqual({ units: null, revision: 2 });
+    expect(await json(await call('PUT', slot(subject.id), { ...edit, expectedLifecycleRevision: 3 }))).toEqual({
+      revision: 2,
+    });
+    expect((await pool.query('SELECT 1 FROM rating.question_lifecycle WHERE question_id=$1', [id])).rows).toEqual([]);
+    expect((await pool.query('SELECT 1 FROM rating.population_vote WHERE question_id=$1', [id])).rows).toEqual([]);
   } finally {
     await driver.close();
     await closeCommunityDrivers();

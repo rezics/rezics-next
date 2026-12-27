@@ -491,7 +491,8 @@ export function RatingControlView({
               onClick={() => {
                 if (locked || state.units === null) return;
                 editing.current = false;
-                setDraft(null);
+                // The personal dialog asks for confirmation and keeps this draft on cancel.
+                if (!personalQuestion) setDraft(null);
                 onClear();
               }}
               type="button"

@@ -26,7 +26,7 @@ alone cannot establish that a definition is personal.
 
 ## Reader operations
 
-All three routes require the current authenticated account with `rating:vote` and the
+All four routes require the current authenticated account with `rating:vote` and the
 `personal_library` exposure gate. The caller supplies no owner. Use private, no-store responses.
 The account command runner checks lifecycle, authentication epoch and scope before receipt replay.
 Reading or answering also checks Subject access. Answer commands lock the exact owned definition
@@ -36,24 +36,40 @@ body on uncertain retries. A fresh edit takes a fresh key.
 | Request | Input and result | Work after ordinary account and access checks |
 | --- | --- | --- |
 | POST `/v1/me/rating-questions` | Nonblank label (1–200 code points) and meaning (1–2,000). Returns 201 and the assigned ID. | One immutable definition, one receipt and one account event. No scan by name. |
-| GET `/v1/me/rating-questions` | Required `targetId`. Optional `questionId` for one exact readback or `cursor` for continuation. Returns definitions and current answers for that Subject. | [One owner keyset](../personal-question-page.sql) reads at most 21 definitions and 21 indexed answer probes including misses. Return 20 and bind the continuation to the last returned ID, account, credential scope, Subject and partition epoch. An exact ID reads at most one. |
-| PUT `/v1/me/rating-questions/{questionId}/answers/{targetId}` | Required `units` and `expectedRevision`. Returns the committed revision. | One question lock, an exact revision probe when supplied, one [conditional upsert](../personal-answer-set.sql), owner and foreign-key checks, one receipt and one account event. No Realm enumeration. |
+| GET `/v1/me/rating-questions` | Required `targetId`. List by `state` (default `active`) and optional `cursor`, or read exactly one `questionId` in either state. Returns definitions and current answers for that Subject. | [One owner keyset](../personal-question-page.sql) reads at most 21 definitions and 21 indexed answer probes including misses. Return 20 and bind the continuation to the last returned ID, account, credential scope, Subject, state and partition epoch. An exact ID reads at most one. |
+| PUT `/v1/me/rating-questions/{questionId}/lifecycle` | Required destination `state` and `expectedLifecycleRevision`. Returns the question ID and lifecycle. | One [conditional definition update](../personal-question-transition.sql), one receipt and one account event. A miss does one exact owner check for 404 or 409. No answer scans or population jobs. |
+| PUT `/v1/me/rating-questions/{questionId}/answers/{targetId}` | Required `units`, `expectedRevision` and `expectedLifecycleRevision`. Returns the committed revision. | One question lock, an exact revision probe when supplied, one [conditional upsert](../personal-answer-set.sql), owner and foreign-key checks, one receipt and one account event. No Realm enumeration. |
 
 Absent answers use `answer: null` and take `expectedRevision: null` on first save. Zero is an
 answer. To clear, send null units with the observed revision. Retain that tombstone and require
-its revision on re-answer. A competing edit gives 409. A different body under the original key
+its revision on re-answer. A competing edit, stale lifecycle or new score on a retired question gives 409. A different body under the original key
 gives 422. The [book dialog](../../../../../apps/web/src/features/pages/personal-questions.tsx)
 retains an uncertain command only for its mounted reader, credential and book. It uses the returned
 session progress for one exact readback. A successful write with unavailable readback offers a read.
-The private change event contains only the voter ID. Receipts return the new question ID or answer
-revision. Neither copies the reader’s wording, score or target into an event or response receipt.
+The private change event contains only the voter ID. Receipts return the new question ID, lifecycle result or answer revision. Neither copies the reader’s wording, score or target into an event or response receipt.
+
+## Retire and restore
+
+A misspelling in a criterion can change its meaning. Create the corrected question, inspect the
+original wording, then retire the unwanted one. Retirement removes that ID from the active list
+across all books. The owner can undo immediately or open **Retired questions** and restore it later.
+A retired question still shows the original answer for each book and permits a confirmed clear.
+
+The personal definition owns one mutable lifecycle beside its immutable fields. It starts active at
+lifecycle revision 1. Each transition requires the opposite state and the observed revision and
+increments it by one. The answer command holds the same definition for share and checks that revision
+on every fresh change, including clears. Retiring and restoring between a read and a save invalidates
+the old draft. Exact receipt replay can acknowledge an earlier transition, so show current state
+from the exact readback. A lifecycle change never rewrites answers, changes meaning, or advances
+Realm lifecycle generations. The directory seeks `(owner_id, personal_state, id)` so even a long
+retired history adds no rows to active page work.
 
 ## Erasure
 
 The [account tombstone job](../segment-job.ts) drains shared removal events first. Each subsequent
 command removes at most 100 [personal answer rows](../erasure-delete-personal-votes.sql), including
 clears. Only after that queue is empty can it delete up to 100 [owned personal definitions](../erasure-delete-personal-questions.sql),
-including unanswered ones. The reverse question index bounds the foreign-key check. The job then
+including unanswered and retired ones, using the all-state owner index. The reverse question index bounds the foreign-key check. The job then
 deletes at most 100 voter memberships. A full page stops that command and gives its successor a
 receipt key using the completed command’s transaction ID, even when the shared vote cursor is unchanged.
 No private answer generates a population removal. The [status query](../erasure-status-read.sql)
