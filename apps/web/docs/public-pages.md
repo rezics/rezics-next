@@ -69,11 +69,13 @@ includes public conversation reads. Research includes public document reads. Pri
 A Zone site admits only that ID's pages under `/zones/<id>`. The destination still checks route visibility and
 operation gates. Browser links to Home or another product open Main. The Worker and router use the same
 [public address checks](../src/product-entry-navigation.ts) to rebuild exits. Keep links under 32,768
-characters. Search text, comparison sides and view, a selected Cite source, publication and passage IDs,
-List occurrences, Zone visits, Atlas views and catalogue facts retain their native bounds. A Reader link
-keeps its release, chapter occurrence and exact body. A new note can receive the Reader’s canonical
-chapter address. Notebook navigation can request the directory or chooser without naming a private
-notebook. A return to a configured Zone must match its ID and language. The destination checks
+characters. Search text, comparison sides, view and requirements, a selected Cite source,
+publication and passage IDs, List occurrences, Zone visits, Atlas views and catalogue facts retain
+their native bounds. A Reader link keeps its release, chapter occurrence and exact body. A pinned
+chapter can request a fresh start with `start=chapter`. A new note can receive the Reader’s canonical
+chapter address without that preference. Notes can open the notebook directory, chooser or empty
+research table without naming a private notebook or file. A public notebook keeps the reviewed
+publication links in order. A return to a configured Zone must match its ID and language. The destination checks
 current access again.
 Private drafts, comments, revealed spoilers, session data and unrecognized parameters stay behind.
 An invalid publication pin ends the redirect instead of opening the latest revision.

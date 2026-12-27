@@ -184,12 +184,14 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
       'bodyRevision',
       'bodySha256',
       'bodyLanguage',
+      'start',
     );
     const visit = safeParse(hostedBookVisitSchema, { catalogueId: id, locale, search });
     if (!visit.success) return;
     const book = visit.output;
     const selection = exactChapter(book.search)?.search ?? book.search;
-    return new URL(hostedBookHref(book.catalogueId, book.locale, selection), localOrigin);
+    const reading = book.search.start ? { ...selection, start: book.search.start } : selection;
+    return new URL(hostedBookHref(book.catalogueId, book.locale, reading), localOrigin);
   } else if (path === '/knowledge') {
     const { view } = select(url, 'view');
     if (view === 'notebooks' || view === 'table') target.searchParams.set('view', view);
