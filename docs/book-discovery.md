@@ -54,10 +54,16 @@ A starter document supplies no live Zone ID. Following, pinning and unfollowing 
 Zone use the same native identity as any other Zone.
 
 The [selection planner](../apps/web/src/feeds/topics.ts) works before sign-in and before a reader
-chooses any interests. It selects at most three lists. The built-in host makes one public facet
+chooses any interests. It selects at most three lists. The built-in host opens with one public
 request for up to eight tags and eight genres. A facet supplies a property and a Concept.
 It carries no assertion of scheme membership, no count and no popularity claim. The order of
 candidate topics rotates by UTC day. Books never assumes that unfiltered rating order is available.
+
+If the combined page is still preparing, **Try again** requests each first page separately
+after the server's wait. Each complete page can supply choices as soon as it arrives.
+The next retry requests only a missing list and honors its own wait. A later result can
+fill a free slot or offer more choices through **Shuffle topics**. It leaves the current
+selection in place. A fresh visit starts with the combined page. Books never polls.
 
 **All books** works even when the catalogue has no tags or genres. It samples one public page
 of up to 20 works in native ID order. Within that page the [preview](../apps/web/src/feeds/book-directions.ts)

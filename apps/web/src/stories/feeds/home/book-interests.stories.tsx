@@ -412,6 +412,41 @@ export const PartialCatalogue: StoryObj<typeof meta> = {
     }
   },
 };
+export const RecoverOneList: StoryObj<typeof meta> = {
+  tags: ['!dev', 'interaction'],
+  name: 'Browse genres while tags are preparing',
+  render: () => guestBooks('recover'),
+  play: async ({ canvasElement, mount, userEvent }) => {
+    const reads: string[] = [];
+    await mount(guestBooks('recover', { reads }));
+    const page = within(canvasElement);
+    const sample = await page.findByRole('region', { name: m.feeds_topic_catalogue() });
+    const discovery = within(sample.parentElement!);
+    const retry = async () => {
+      const button = await discovery.findByRole('button', { name: m.search_facet_retry() });
+      await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
+      button.focus();
+      await userEvent.keyboard('{Enter}');
+    };
+    await discovery.findByText(m.books_discovery_topics_preparing(), { exact: false });
+    await expect(reads).toEqual(['facets']);
+    await retry();
+    await discovery.findByText(m.books_discovery_tags_preparing(), { exact: false });
+    await waitFor(() => expect(discovery.getAllByRole('region')).toHaveLength(2));
+    const genre = discovery.getAllByRole('region')[1]!;
+    const link = within(within(genre).getByRole('heading', { level: 2 })).getByRole('link');
+    await waitFor(() => expect(link).toHaveFocus());
+    const href = link.getAttribute('href')!;
+    await expect(new URL(href, canvasElement.baseURI).searchParams.get('f.schema:genre')).toBe(crossingId);
+    await expect(reads.slice(1).sort()).toEqual(['schema:genre', 'schema:keywords']);
+    await retry();
+    const shuffle = await discovery.findByRole('button', { name: m.books_discovery_shuffle() });
+    await waitFor(() => expect(shuffle).toHaveFocus());
+    await expect(reads.slice(3)).toEqual(['schema:keywords']);
+    await expect(sample).toBeInTheDocument();
+    await expect(link).toHaveAttribute('href', href);
+  },
+};
 export const PreparingShuffle: StoryObj<typeof meta> = {
   tags: ['!dev', 'interaction'],
   name: 'Try new topics while the sample is readable',

@@ -6,21 +6,22 @@ import { isRecord, languageList } from './languages';
 
 // Use the same fictional works as the Zone. An exact intersection can be empty.
 const works = catalogue.filter((entry) => entry.type === 'schema:Book');
-type Hold = { facets?: Promise<void>; books?: Promise<void> };
+type Hold = { facets?: Promise<void>; books?: Promise<void>; reads?: string[] };
 let visit: { plain: boolean; pending: Set<string>; hold: Hold; works: typeof works; started?: Set<string> } | undefined;
 export function prepareBookTopics(
-  mode: 'catalogue' | 'plain' | 'cold' | 'limited' | 'partial' | 'shuffle' = 'catalogue',
+  mode: 'catalogue' | 'plain' | 'cold' | 'limited' | 'partial' | 'shuffle' | 'recover' = 'catalogue',
   hold: Hold = {},
 ) {
   const pending = new Set<string>();
-  if (mode === 'cold' || mode === 'partial') pending.add('facets');
+  if (mode === 'cold' || mode === 'partial' || mode === 'recover') pending.add('facets');
+  if (mode === 'recover') pending.add('schema:keywords');
   if (mode === 'cold') pending.add('all');
   if (mode === 'limited') pending.add('crossing');
   const owner = (visit = {
     plain: mode === 'plain' || mode === 'cold' || mode === 'limited',
     pending,
     hold,
-    works: mode === 'partial' || mode === 'shuffle' ? works.slice(0, 4) : works,
+    works: mode === 'partial' || mode === 'shuffle' || mode === 'recover' ? works.slice(0, 4) : works,
     ...(mode === 'shuffle' ? { started: new Set<string>() } : {}),
   });
   return () => {
@@ -39,7 +40,9 @@ export const routes: FakeRoute[] = [
       if (!isRecord(input) || !Array.isArray(input.facets) || !isRecord(input.filter)) return;
       if (owner.hold.facets) await owner.hold.facets;
       if (visit !== owner) return;
-      if (owner.pending.delete('facets'))
+      const read = input.facets.length === 1 ? input.facets[0].property : 'facets';
+      owner.hold.reads?.push(read);
+      if (owner.pending.delete(read))
         return { status: 503, code: 'index_not_ready', headers: { 'retry-after': owner.plain ? '4' : '2' } };
       const filter = parsePublicPageFilter(input.filter);
       const entries = owner.plain ? [] : owner.works.filter((entry) => matches(entry, filter));
