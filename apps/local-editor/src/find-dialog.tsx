@@ -307,7 +307,7 @@ export function FindDialog({
                     }}
                   />
                   <Button
-                    className="ui-control aria-disabled:opacity-50"
+                    className="ui-control aria-disabled:pointer-events-none aria-disabled:opacity-50"
                     variant="outline"
                     disabled={!canReplace || !!chosen.size}
                     focusableWhenDisabled
