@@ -48,9 +48,14 @@ change.
 A fresh Book writes one [erasure index entry](cost-erasure.md#distinct-origins-in-the-erasure-source-directory)
 each for Subject and revision. Combining the former two entries per table adds one four-byte integer
 to each retained key and removes a two-field key per table. A label also avoids one statement retention
-entry. Both a single label and a label with a keyword and word count save three index entries with
-unchanged row counts. Additional statement Facts still pay for retention. These are logical key costs
-before tuple overhead, alignment and page occupancy.
+entry. These erasure and retention changes save three index entries for either Book example.
+Additional statement Facts still pay for retention.
+
+[Selection maintenance](../search-source-cost.md#selection-writes-and-cold-fold) writes one ready
+state row for either Book. A label alone needs no selection slots. A compact keyword and word count
+write two selected rows and avoid two empty slot rows and their two primary key entries. The omitted
+fields total 82 bytes of row data and 72 bytes of index keys before tuple overhead, alignment and
+page occupancy. A first expansion or Global adoption still writes a slot marker.
 
 Each [native Source set](lifecycle.md#native-command-record-sources) costs one insert and one UUID
 generation inside its existing trigger. A rolled-back attempt still pays that work. Receipt replay skips

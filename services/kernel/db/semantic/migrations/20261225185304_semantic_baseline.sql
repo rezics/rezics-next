@@ -7360,9 +7360,10 @@ CREATE FUNCTION semantic.search_project_adoption(a semantic.adoption) RETURNS vo
     AS $$
 BEGIN
   IF a.context_id <> '00000000-0000-8000-8000-000000000000'::uuid THEN RETURN; END IF;
-  INSERT INTO semantic.search_selection_slot (route, subject_id, slot_id, expanded, head)
-    VALUES (a.route, a.subject_id, a.slot_id, true, a.head)
-    ON CONFLICT (route, subject_id, slot_id) DO UPDATE SET expanded = true, head = EXCLUDED.head
+  -- Even an empty Global selection must fence older heads and compact replay.
+  INSERT INTO semantic.search_selection_slot (route, subject_id, slot_id, head)
+    VALUES (a.route, a.subject_id, a.slot_id, a.head)
+    ON CONFLICT (route, subject_id, slot_id) DO UPDATE SET head = EXCLUDED.head
       WHERE semantic.search_selection_slot.head < EXCLUDED.head;
   IF NOT FOUND THEN RETURN; END IF;
   DELETE FROM semantic.search_selected WHERE route = a.route AND subject_id = a.subject_id AND slot_id = a.slot_id;
@@ -7406,21 +7407,19 @@ CREATE TABLE semantic.fact (
 CREATE FUNCTION semantic.search_project_fact(f semantic.fact) RETURNS void
     LANGUAGE plpgsql
     AS $$
-DECLARE expanded_slot boolean; r semantic.revision%ROWTYPE;
+DECLARE r semantic.revision%ROWTYPE;
 BEGIN
   IF f.kind <> 'statement' THEN RETURN; END IF;
-  INSERT INTO semantic.search_selection_slot (route, subject_id, slot_id)
-    VALUES (f.route, f.subject_id, f.slot_id) ON CONFLICT DO NOTHING;
   IF f.operation = 'expand' THEN
-    UPDATE semantic.search_selection_slot SET expanded = true
-      WHERE route = f.route AND subject_id = f.subject_id AND slot_id = f.slot_id;
+    -- Only expanded slots have rows. Replaying expansion must preserve a later Global head.
+    INSERT INTO semantic.search_selection_slot (route, subject_id, slot_id)
+      VALUES (f.route, f.subject_id, f.slot_id) ON CONFLICT DO NOTHING;
     DELETE FROM semantic.search_selected WHERE route = f.route AND subject_id = f.subject_id
       AND slot_id = f.slot_id AND compact;
     RETURN;
   END IF;
-  SELECT expanded INTO expanded_slot FROM semantic.search_selection_slot
-    WHERE route = f.route AND subject_id = f.subject_id AND slot_id = f.slot_id;
-  IF expanded_slot THEN RETURN; END IF;
+  IF EXISTS (SELECT 1 FROM semantic.search_selection_slot
+    WHERE route = f.route AND subject_id = f.subject_id AND slot_id = f.slot_id) THEN RETURN; END IF;
   IF f.operation = 'retract' THEN
     INSERT INTO semantic.search_selection_retraction VALUES (f.route, f.subject_id, f.slot_id, f.statement_id, f.log_seq)
       ON CONFLICT (route, subject_id, slot_id, candidate_id) DO UPDATE
@@ -7457,10 +7456,14 @@ CREATE FUNCTION semantic.search_project_insert() RETURNS trigger
     AS $$
 DECLARE f semantic.fact%ROWTYPE; a semantic.adoption%ROWTYPE;
 BEGIN
-  INSERT INTO semantic.search_selection_state (route, subject_id)
-    VALUES (NEW.route, NEW.subject_id) ON CONFLICT DO NOTHING;
-  -- Serialize cold folding against only this source's native maintenance, never other homes.
+  -- Serialize with the cold fold before reading any slot. New Subjects already have a state row.
   PERFORM 1 FROM semantic.search_selection_state WHERE route = NEW.route AND subject_id = NEW.subject_id FOR UPDATE;
+  IF NOT FOUND THEN
+    INSERT INTO semantic.search_selection_state (route, subject_id)
+      VALUES (NEW.route, NEW.subject_id) ON CONFLICT DO NOTHING;
+    PERFORM 1 FROM semantic.search_selection_state WHERE route = NEW.route AND subject_id = NEW.subject_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'selection state changed during projection' USING ERRCODE = '40001'; END IF;
+  END IF;
   IF TG_ARGV[0] = 'fact' THEN f := NEW; PERFORM semantic.search_project_fact(f);
   ELSE a := NEW; PERFORM semantic.search_project_adoption(a); END IF;
   RETURN NEW;
@@ -7482,10 +7485,13 @@ CREATE FUNCTION semantic.search_rebuild_one(r integer, s uuid) RETURNS boolean
     AS $$
 DECLARE state semantic.search_selection_state%ROWTYPE; f semantic.fact%ROWTYPE; a semantic.adoption%ROWTYPE;
 BEGIN
-  INSERT INTO semantic.search_selection_state (route, subject_id)
-    SELECT r, s FROM semantic.subject WHERE route = r AND subject_id = s ON CONFLICT DO NOTHING;
   SELECT * INTO state FROM semantic.search_selection_state WHERE route = r AND subject_id = s FOR UPDATE;
-  IF NOT FOUND THEN RETURN false; END IF;
+  IF NOT FOUND THEN
+    INSERT INTO semantic.search_selection_state (route, subject_id)
+      SELECT r, s FROM semantic.subject WHERE route = r AND subject_id = s ON CONFLICT DO NOTHING;
+    SELECT * INTO state FROM semantic.search_selection_state WHERE route = r AND subject_id = s FOR UPDATE;
+    IF NOT FOUND THEN RETURN false; END IF;
+  END IF;
   IF state.ready THEN RETURN true; END IF;
   IF state.phase = 'facts' THEN
     SELECT * INTO f FROM semantic.fact WHERE route = r AND subject_id = s AND kind = 'statement'
@@ -12658,8 +12664,8 @@ CREATE TABLE semantic.search_selection_slot (
     route integer NOT NULL,
     subject_id uuid NOT NULL,
     slot_id uuid NOT NULL,
-    expanded boolean DEFAULT false NOT NULL,
     head integer DEFAULT 0 NOT NULL,
+    CONSTRAINT search_selection_slot_head_check CHECK ((head >= 0)),
     CONSTRAINT search_selection_slot_pkey PRIMARY KEY (route, subject_id, slot_id)
 );
 
