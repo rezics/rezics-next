@@ -55,6 +55,7 @@ import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { isDeepStrictEqual } from 'node:util';
 import {
   readSearchRepairWinner,
+  retainedFacetRepairWriterWinner,
   retainedRepairWriterWinner,
   verifyDiscoveryRepairWinners,
   readPublicFilterRepairPhysicalTarget,
@@ -855,6 +856,10 @@ export async function readPublicFilterRepairSettlement(
     const subjectPublication =
       publicationRepair.getStore()?.job === input.execution && !('representation' in initial.definition.capture);
     const q = input.queried;
+    const statementFacet =
+      !subjectPublication && q.snapshot.kind === 'prepared' && 'facetPopulation' in initial.definition.capture
+        ? initial.definition.capture.facetPopulation
+        : undefined;
     const home = partition(q.snapshot.observation);
     const targetLanes = repairLanes(q.consumer.physicalTarget);
     // Initialization plus both observations can be due in the same turn.
@@ -930,6 +935,7 @@ export async function readPublicFilterRepairSettlement(
         await requireReleaseAuthority(raw, meter, retained.definition.meaning.digest);
       const work = decode<{
         bootstrap: { id: string; covered: unknown };
+        facetPopulation?: string;
         execution: string;
         queried: PublicFilterQueriedObservation;
         repairPage: unknown;
@@ -940,6 +946,7 @@ export async function readPublicFilterRepairSettlement(
       }>(stateRow.consumer_work);
       if (
         work.bootstrap.id !== state.bootstrap ||
+        (statementFacet && work.facetPopulation !== statementFacet) ||
         !isDeepStrictEqual(work.bootstrap.covered, retained.covered) ||
         !isDeepStrictEqual(work.queried, q)
       )
@@ -1580,6 +1587,16 @@ export async function readPublicFilterRepairSettlement(
       }
       if (replacing) throw new Failure('identity_pending');
       let receipt = proof;
+      // Two independent statement properties can legitimately repair the same
+      // Subject. Keep the original Source proof and verify the later write
+      // under these shared locks before reading its exact live engine version.
+      if (
+        statementFacet &&
+        !isDiscoveryRepairWriterReceipt(receipt) &&
+        writer &&
+        writer.repair_locator !== receipt.locator
+      )
+        receipt = retainedFacetRepairWriterWinner(physical_target, receipt, gate, writer, owner);
       if (
         q.snapshot.kind === 'prepared' &&
         !isDiscoveryRepairWriterReceipt(receipt) &&

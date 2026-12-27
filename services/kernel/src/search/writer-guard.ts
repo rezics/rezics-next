@@ -116,6 +116,7 @@ import { assertNativeGenerationActionsVisible } from './generations.ts';
 import { parseDiscoveryDocumentId } from './discovery-documents.ts';
 import { validateDiscoveryWriteReceipt } from './write-actions.ts';
 import { assertCompleteSearch } from './complete-search.ts';
+import { decode, encode } from './public-filter-codec.ts';
 import { type HistoryBarrier } from '../history/contract/index.ts';
 import {
   createBookIndexSourceAdmission,
@@ -276,13 +277,18 @@ export async function readSearchRepairWinner(search: OpenSearch, index: string, 
     },
     { query: { allow_partial_search_results: false } },
   );
-  assertCompleteSearch(response.body);
-  const body = response.body as {
+  if (response.status !== 200) throw unavailable('Native repair winner changed or is not visible');
+  requireSearchRepairWinner(index, action, response.body);
+  return response.body;
+}
+
+function requireSearchRepairWinner(index: string, action: IndexAction, value: unknown) {
+  assertCompleteSearch(value);
+  const body = value as {
     hits?: { hits?: { _id: string; _index: string; _version: number; _source: unknown }[] };
   };
   const hits = body.hits?.hits;
   if (
-    response.status !== 200 ||
     !Array.isArray(hits) ||
     (action.op === 'delete'
       ? hits.length !== 0
@@ -294,7 +300,6 @@ export async function readSearchRepairWinner(search: OpenSearch, index: string, 
         !isDeepStrictEqual(hits[0]!._source, action.document))
   )
     throw unavailable('Native repair winner changed or is not visible');
-  return response.body;
 }
 
 /** Validate only a native record loaded by custody; this is not a settlement producer. */
@@ -441,6 +446,96 @@ function checkRepairOwner(receipt: PublicFilterRepairWriterReceipt, owner: Repai
     BigInt(owner.position) < receipt.completion.position
   )
     changedRepairFence();
+}
+
+function retainedFacetWrite(index: string, receipt: SearchRepairWriterReceipt) {
+  // Ordinary repair reads Source before the enrollment command. Only an
+  // indexed document can prove equality across two independent executions.
+  if (
+    receipt.action.op !== 'index' ||
+    typeof receipt.enrollment.position !== 'bigint' ||
+    typeof receipt.completion.position !== 'bigint' ||
+    typeof receipt.enrollment.transactionId !== 'string' ||
+    !receipt.enrollment.transactionId ||
+    typeof receipt.completion.transactionId !== 'string' ||
+    !receipt.completion.transactionId ||
+    typeof receipt.action.version !== 'bigint' ||
+    receipt.action.version < 1n ||
+    receipt.action.version >= receipt.enrollment.position ||
+    receipt.action.document.id !== receipt.subject ||
+    receipt.action.document.partition !== receipt.partition
+  )
+    changedRepairFence();
+  validatePublicFilterRepairWriterEvidence(index, receipt);
+  requireSearchRepairWinner(index, receipt.action, (receipt.native as { winner: unknown }).winner);
+  const { observation, execution, page, item } = decode<{
+    observation: string;
+    execution: string;
+    page: number;
+    item: number;
+  }>(receipt.locator);
+  if (
+    typeof observation !== 'string' ||
+    !observation ||
+    typeof execution !== 'string' ||
+    !execution ||
+    !Number.isSafeInteger(page) ||
+    page < 0 ||
+    !Number.isSafeInteger(item) ||
+    item < 0 ||
+    encode({ observation, execution, page, item }) !== receipt.locator
+  )
+    changedRepairFence();
+  return { observation, execution };
+}
+
+/** The statement consumer keeps its own verified repair and original cut.
+ * A different settled repair can supply only the current physical winner. */
+export function retainedFacetRepairWriterWinner(
+  index: string,
+  original: SearchRepairWriterReceipt,
+  gate: RepairGate | undefined,
+  writer: RetainedSearchRepairWriter,
+  owner: RepairOwner | undefined,
+): SearchRepairWriterReceipt {
+  checkRepairGate(original, gate);
+  checkRepairOwner(original, owner);
+  if (
+    !writer.repair_receipt ||
+    !writer.repair_action ||
+    writer.original_id !== original.subject ||
+    writer.repair_account !== null
+  )
+    changedRepairFence();
+  const next = decodeSearchRepairWriterReceipt(writer.repair_receipt);
+  if (
+    isDiscoveryRepairWriterReceipt(next) ||
+    next.subject !== original.subject ||
+    next.partition !== original.partition ||
+    next.epoch !== original.epoch ||
+    next.consumer !== original.consumer ||
+    next.incarnation !== original.incarnation ||
+    next.writeAlias !== original.writeAlias ||
+    next.enrollment.position <= original.completion.position ||
+    next.action.version < original.completion.position ||
+    next.action.version <= original.action.version ||
+    new Set([
+      original.enrollment.transactionId,
+      original.completion.transactionId,
+      next.enrollment.transactionId,
+      next.completion.transactionId,
+    ]).size !== 4 ||
+    !isDeepStrictEqual(JSON.parse(writer.repair_action, repairReviver), next.action) ||
+    !isDeepStrictEqual({ ...next.action, version: original.action.version }, original.action)
+  )
+    changedRepairFence();
+  checkRepairGate(next, gate);
+  checkRepairWriter(next, writer);
+  checkRepairOwner(next, owner);
+  const before = retainedFacetWrite(index, original);
+  const after = retainedFacetWrite(index, next);
+  if (after.observation === before.observation || after.execution === before.execution) changedRepairFence();
+  return next;
 }
 
 /** A later repair may carry the same public facts at a newer version. Verify both native writes
