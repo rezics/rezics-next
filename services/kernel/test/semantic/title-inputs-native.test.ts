@@ -83,11 +83,13 @@ test('ordered Collection changes exclude rolled back writes and preserve a repla
     expect((await readCollectionChanges(since)).changes.some((row) => row.id === id)).toBe(false);
 
     await setVisibility('hidden');
-    expect(await readCollectionTitlePoints(pool, [id], input.deadline)).toEqual([null]);
+    expect(await readCollectionTitlePoints(pool, [id], input.deadline)).toEqual([{ kind: 'withheld' }]);
     const closing = await openCollectionBarrier(input);
     if (!closing.stamp) throw new Error('Expected a drained writer');
     await setVisibility('visible');
-    expect(await readCollectionTitlePoints(pool, [id], input.deadline)).toEqual(['Mutation coverage']);
+    expect(await readCollectionTitlePoints(pool, [id], input.deadline)).toEqual([
+      { kind: 'visible', title: 'Mutation coverage' },
+    ]);
     const result = await readCollectionChanges(since);
     expect(result.reset).toBe(false);
     expect(result.lineage).toBe(opening.lineage);
@@ -418,7 +420,7 @@ test('native title currentness follows term and original-language writers', asyn
   expect(afterLanguage.entries[0]).toMatchObject({ originalLanguage: 'ja' });
   // The shared order follows the first language, independent of original-language presentation.
   expect(await readCollectionTitlePoints(driver.fixtures.pool, [subjectId], Date.now() + 10_000)).toEqual([
-    'Zweiter Titel',
+    { kind: 'visible', title: 'Zweiter Titel' },
   ]);
 });
 
