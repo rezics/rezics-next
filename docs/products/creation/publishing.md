@@ -21,7 +21,21 @@ and serialized novels hosted in REZICS.
    the same operation.
 
 After publishing or reopening the book in **Works**, choose **Share opening** → **Copy link**.
-Readers can use the link right away. Title searches in Books only find catalogue entries.
+Readers can use the link right away.
+
+## Help readers find an opening by title
+
+For an original with no references in the published opening, choose **Share opening** →
+**Full title lookup settings**. Check the published title and Book ID, then choose
+**Allow full title lookup**. This is off by default. Choose **Stop listing this opening**
+to remove it. Publishing the opening again requires a fresh choice.
+
+In Books, search for the complete title and choose **Find originals by full title** even
+if you see a catalogue work with that name. Keep the same capitalization and punctuation.
+Compare Book IDs and choose **Read opening**. Chapter availability depends on the current release.
+
+To check an existing catalogue record, choose **Check this title in Books** in the share dialog.
+Review the work and edition before adding a reference in **Book opening** → **Licence and optional references**.
 
 ## Correct the opening
 
