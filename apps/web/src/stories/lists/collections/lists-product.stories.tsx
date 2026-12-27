@@ -2,7 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { prepareCollectionDirectory } from '../../../kernel/fake/a-collection-review';
 import { interruptNextGuideNote, setCollectionStoryMode } from '../../../kernel/fake/collection-page-stories';
-import { exactCollectionShare, exactCollectionShareFixture } from '../../../kernel/fake/collection-exact-share';
+import {
+  exactCollectionShare,
+  exactCollectionShareFixture,
+  type CalendarCase,
+} from '../../../kernel/fake/collection-exact-share';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import { m } from '../../../paraglide/messages.js';
 import { productLink } from '../../../product-entry-navigation';
@@ -93,7 +97,7 @@ export const ClubByChapter: Story = {
   render: () => <PageStory visitor="Signed Out" path={list} prepareFixture={weekly.prepare} />,
 };
 
-function programmeStory(calendar: 'programme' | 'changed' | 'withdrawn' | 'interrupted' | 'revised' | 'last-minute'): Story {
+function programmeStory(calendar: CalendarCase): Story {
   const fixture = exactCollectionShareFixture({
     calendar,
     readings: [
@@ -109,6 +113,7 @@ export const RescheduledChapter: Story = programmeStory('changed');
 export const WithdrawnChapter: Story = programmeStory('withdrawn');
 export const RevisedProgramme: Story = programmeStory('revised');
 export const LastMinuteChange: Story = programmeStory('last-minute');
+export const RepeatedChapter: Story = programmeStory('twins');
 export const InterruptedAgenda: Story = programmeStory('interrupted');
 
 export const OpenClubEntry: Story = {
