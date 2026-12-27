@@ -35,10 +35,10 @@ import {
   type ShelfLabelIntent,
 } from './shelf-selection';
 import { currentShelfWorkContext } from './shelf-work-context/context';
+import { inventoryRow } from './inventory/csv';
 import { displayLibraryTitle } from '../title';
 import { mutateSubjectLabelAction } from '../subject-slot-actions';
 import type { LibraryLabelSummary } from '../subject-labels.ts';
-import { shelfTitleFilter, type ShelfSearch } from './shelf-params';
 import { useSession } from '../../session';
 import { readShelfLabelAssignment } from '../labels-actions';
 import {
@@ -60,7 +60,7 @@ import {
   type ShelfLabelOperation,
   type ShelfLabelTarget,
 } from './shelf-label-selection';
-import { readShelfLabelReviewPage, samePersonalLibraryAddress } from './personal-library-server';
+import { readSelectionPage } from './selection-page';
 import { ShelfSummaryAcknowledgement } from './shelf-summary-current';
 import { PersonalShelfOrigin } from './personal-shelf-origin';
 import {
@@ -577,6 +577,7 @@ export function useShelfRows(
   const commonStates = commonShelfStates(selectedRows.map((row) => row.entry));
   const captureTarget = (entry: PersonalLibraryEntry): ShelfLabelTarget => ({
     entry: captureShelfLabelEntry(entry),
+    inventory: inventoryRow(entry),
     context: currentShelfWorkContext(entry, locale),
     title: entry.subject ? displayLibraryTitle(entry.subject.label, locale).text : m.library_subject_unavailable(),
     cursor,
@@ -922,27 +923,21 @@ export function useShelfRows(
         ? labelSelection.current() && labelSelection.snapshot() === retainedSelection
         : labelSelectionIdentity === selectionIdentity(currentLabelTargets()));
   };
+  const inventoryCurrent = () =>
+    isCurrent() &&
+    listCurrent() &&
+    progressCurrent() &&
+    !busy.current &&
+    !labelWork.snapshot().running &&
+    (labelSelection
+      ? labelSelection.current() && labelSelection.snapshot() === retainedSelection
+      : labelSelectionIdentity === selectionIdentity(currentLabelTargets()));
   const recheckLabelTargets = (targets: readonly ShelfLabelTarget[], current: () => boolean) => {
     const viewer = shelfOrigin ? shelfOrigin.viewer() : session.subject;
     if (!labelSelection || !viewer || !current()) return Promise.resolve(undefined);
-    const { type, state, orderBy, direction } = labelSelection.address;
-    return reviewShelfLabelTargets(targets, current, async (position) => {
-      const cursor = typeof position === 'string' ? position : null;
-      const numbered = typeof position === 'number' ? { page: position } : {};
-      const requested = { ...labelSelection.address, cursor, ...numbered };
-      const search: ShelfSearch = {
-        orderBy,
-        direction,
-        ...shelfTitleFilter(labelSelection.address),
-        ...(type ? { type } : {}),
-        ...(state ? { state } : {}),
-        ...(cursor ? { cursor } : numbered.page ? { page: String(numbered.page) } : {}),
-      };
-      const page = await readShelfLabelReviewPage({ data: { search, viewer } });
-      return page?.sessionSubject === viewer && samePersonalLibraryAddress(page.requested, requested)
-        ? page.entries
-        : null;
-    });
+    return reviewShelfLabelTargets(targets, current, (position) =>
+      readSelectionPage(labelSelection.address, viewer, position),
+    );
   };
   const readAssignment = async (subjectId: string, labelId: string): Promise<ShelfAssignmentRead> => {
     if (!labelReadCurrent()) return { ok: false, reason: 'closed' };
@@ -1262,6 +1257,15 @@ export function useShelfRows(
     undoLabel: (intent: ShelfLabelIntent) => recoverLabel(intent.input.subjectId, intent),
     labelKind: labelView.kind,
     labelSelectionIdentity,
+    inventory:
+      labelContext && shelfOrigin && currentViewer && listCurrent() && progressCurrent()
+        ? {
+            viewer: currentViewer,
+            address: labelContext.address,
+            targets: visibleLabelTargets,
+            current: inventoryCurrent,
+          }
+        : null,
     labelTargets: visibleLabelTargets.map(({ entry, title, context }) => ({
       subjectId: entry.subjectId,
       title,

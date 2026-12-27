@@ -891,6 +891,29 @@ export const MemberSelected: Story = {
   },
 };
 
+export const ShelfInventory: Story = {
+  name: 'Inventory of two editions and a work',
+  parameters: ownerParameters,
+  beforeEach: () => memberShelf('inventory'),
+  render: () => (
+    <PageStory visitor="Signed In" accountId={chapterReaderId} credentialMode="session" path="/library?layout=list" />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_page() }));
+  },
+};
+
+export const ChangedInventory: Story = {
+  ...ShelfInventory,
+  name: 'An edition changed and another left the shelf',
+  play: async (context) => {
+    await ShelfInventory.play!(context);
+    setLibraryMemberStoryState('inventory-changed');
+  },
+};
+
 export const SelectedOnTwoShelfPages: Story = {
   name: 'Review status on the current page',
   parameters: ownerParameters,

@@ -1,3 +1,5 @@
+import { inventoryRow, type InventoryRow } from './inventory/csv';
+import { subjectOf } from '../reads';
 import { nameLibraryPage } from './shelf-page-labels';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -73,7 +75,7 @@ export type PersonalContinueRead = {
 export type ShelfLabelReviewPage = {
   sessionSubject: string;
   requested: PersonalLibraryAddress;
-  entries: { subjectId: string; revision: number; incarnationId?: string | null }[];
+  entries: { subjectId: string; revision: number; incarnationId?: string | null; inventory?: InventoryRow | null }[];
 };
 export type ShelfTitlePreparationReceipt = NonNullable<
   Awaited<ReturnType<KernelClient['libraryShelfTitlePreparation']['post']>>['data']
@@ -204,9 +206,9 @@ export const readPersonalLibraryCurrent = createServerFn({ method: 'GET' })
       : result;
   });
 
-/** Refresh the exact Shelf window for label review without restarting a rejected cursor. */
+/** Refresh the exact Shelf window for selection review without restarting a rejected cursor. */
 export const readShelfLabelReviewPage = createServerFn({ method: 'GET' })
-  .validator((input: { search: ShelfSearch; viewer: string }) => {
+  .validator((input: { search: ShelfSearch; viewer: string; inventory?: true }) => {
     if (
       !input ||
       typeof input.viewer !== 'string' ||
@@ -234,7 +236,7 @@ export const readShelfLabelReviewPage = createServerFn({ method: 'GET' })
       addressFields.some((field) => search[field] !== input.search[field])
     )
       return null;
-    return { search, viewer: input.viewer };
+    return { search, viewer: input.viewer, inventory: input.inventory === true };
   })
   .handler(async ({ data }): Promise<ShelfLabelReviewPage | null> => {
     setResponseHeader('cache-control', 'private, no-store');
@@ -263,7 +265,14 @@ export const readShelfLabelReviewPage = createServerFn({ method: 'GET' })
       const entries = page.libraryEntries.flatMap((row) => {
         if (!row.subject || row.subject.id !== row.subjectId) return [];
         const { subjectId, revision, incarnationId } = row;
-        return [{ subjectId, revision, ...(incarnationId === undefined ? {} : { incarnationId }) }];
+        return [
+          {
+            subjectId,
+            revision,
+            ...(incarnationId === undefined ? {} : { incarnationId }),
+            ...(data.inventory ? { inventory: inventoryRow({ ...row, subject: subjectOf(row.subject) }) } : {}),
+          },
+        ];
       });
       return { sessionSubject: origin.subject, requested, entries };
     } catch {

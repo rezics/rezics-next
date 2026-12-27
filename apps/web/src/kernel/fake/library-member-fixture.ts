@@ -14,6 +14,8 @@ export type MemberShelfState =
   | 'watchlist'
   | 'populated'
   | 'sparse'
+  | 'inventory'
+  | 'inventory-changed'
   | 'large'
   | 'extended'
   | 'first-use'
@@ -584,6 +586,40 @@ export function createMemberShelfFixture() {
       collectionCount = collections;
       titlePrepared = false;
       const original = next === null || next === 'first-use' ? [] : memberEntries();
+      if (next === 'inventory' || next === 'inventory-changed') {
+        const titles = ['Port of Glass', 'Port of Glass', 'Port of Glass', '000073', '＝2+3', 'North, "South"\nEast'];
+        population = titles.map((title, index) => {
+          const source = original[index % 4]!;
+          const type = index < 2 ? 'bf:Instance' : 'schema:Book';
+          const subjectId = id(2900 + index);
+          const date = new Date(Date.UTC(2026, 10, 22 - index)).toISOString();
+          return {
+            ...source,
+            subjectId,
+            incarnationId: id(3000 + index),
+            lastActivityAt: date,
+            activeProgressSession: null,
+            subject: {
+              ...source.subject,
+              id: subjectId,
+              type,
+              types: [type],
+              cover: null,
+              label: { value: title, language: 'en' },
+              ...(index === 0
+                ? {
+                    description: {
+                      value: next === 'inventory' ? 'Harbor Press, 2018' : 'Revised in 2020',
+                      language: 'en',
+                    },
+                  }
+                : {}),
+            },
+          };
+        });
+        if (next === 'inventory-changed') population.splice(1, 1);
+        return;
+      }
       if (next === 'watchlist') {
         const template = original.find((row) => row.subject.type === 'schema:Movie')!;
         population = watchlist.map((film, index) => ({
