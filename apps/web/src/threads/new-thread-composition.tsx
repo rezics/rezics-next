@@ -45,6 +45,7 @@ import { ShellPathLink } from '../shell/path-link';
 import { canSubmitThread } from './review-policy';
 import { ReviewThemePicker, type ThemeChoice } from './review-theme-picker';
 import { DiscussionSubjects } from './discussion-subjects';
+import { FilteredDiscussionSubject, openingSubjectFilter } from './filtered-discussion-subject';
 import { CommunityPollFields } from './community-poll-fields';
 import { pollInputFromDraft, type CommunityPollDraft, type CommunityPollInput } from './community-poll-draft';
 import {
@@ -199,6 +200,8 @@ function NewThreadEditor({
   const subjectId = origin.publication.kind === 'review' ? origin.publication.subjectId : origin.presetSubject;
   const [reviewTags, setReviewTags] = useState<ThemeChoice[]>([]);
   const [discussionSubjects, setDiscussionSubjects] = useState<Parameters<typeof DiscussionSubjects>[0]['value']>([]);
+  const [checkingSubject, setCheckingSubject] = useState(false);
+  const subjectsInputId = useId();
   const draftOptionId = useId();
   // Even an incomplete poll and a private save are mutually exclusive.
   const [mode, setMode] = useState<CommunityPollDraft | 'draft' | null>(null);
@@ -360,6 +363,39 @@ function NewThreadEditor({
       ? m.thread_review_publish()
       : m.own_drafts_publish();
   const admitted = current && canSubmitThread(origin.purpose, subjectId);
+  const subjectFilter =
+    bound &&
+    admitted &&
+    editable &&
+    !accountDraft &&
+    !review &&
+    !question &&
+    !subjectId &&
+    !primarySubject &&
+    !meeting &&
+    board.id === placeId &&
+    board.realmId === placeId &&
+    board.visibility === 'public'
+      ? openingSubjectFilter(origin.returnTo, placeId, getLocale())
+      : undefined;
+  const subjectSuggestion =
+    subjectFilter && form.observation?.result.kind === 'ready' ? (
+      <FilteredDiscussionSubject
+        realmId={placeId}
+        accountId={lifetime.accountId}
+        filter={subjectFilter}
+        inputId={subjectsInputId}
+        typeLabels={form.observation.result.typeLabels}
+        choices={form.observation.choices}
+        value={discussionSubjects}
+        checking={checkingSubject}
+        onChecking={setCheckingSubject}
+        onChange={(next) => {
+          if (lifetime.isEditable(ticket))
+            setDiscussionSubjects((previous) => (previous === discussionSubjects ? next : previous));
+        }}
+      />
+    ) : null;
   const draftChoice =
     bound && admitted && !review && origin.publication.kind === 'discussion' && pollDraft === null ? (
       <>
@@ -399,6 +435,7 @@ function NewThreadEditor({
         />
       ) : (
         <DiscussionSubjects
+          inputId={subjectsInputId}
           key={searchScope}
           value={discussionSubjects}
           onValueChange={(items) => {
@@ -648,6 +685,7 @@ function NewThreadEditor({
                           ? { subjectId: discussionTargets[0]!, placeId }
                           : undefined,
                       options,
+                      subjectSuggestion,
                       draftChoice,
                       delivery,
                       retainedDraft: !bound,
@@ -678,6 +716,7 @@ function NewThreadEditor({
                       admitted &&
                       !choosingPlace &&
                       !ratingPending &&
+                      !checkingSubject &&
                       (review || accountDraft || form.ready || lockedSubmissionContext.current.active) &&
                       (pollDraft === null || poll !== null)
                     }

@@ -810,6 +810,7 @@ type PostComposerProps<T, Context> = {
     reviewReminder?: ReactNode;
     reviewScope?: SubjectPublicationScope | undefined;
     options: ReactNode;
+    subjectSuggestion?: ReactNode;
     classificationChanged?: boolean;
     recheckClassification?: () => Promise<boolean>;
     draftChoice?: ReactNode;
@@ -1731,6 +1732,7 @@ function PostComposerContent<T, Context = undefined>({
       {replyContext}
       {isReply && publishing.control}
       {hasPreview && <div className="mb-4">{recovery}</div>}
+      {!publishing.author.publishingAs && opening?.subjectSuggestion}
       <form
         id={formId}
         className={titleRequired ? 'mb-3 min-w-0 wrap-anywhere' : 'min-w-0 wrap-anywhere'}
