@@ -27,7 +27,12 @@ export function ProfileAddress({ url }: { url: string }) {
       <summary className="cursor-pointer py-2 text-muted-foreground">
         {m.knowledge_series_title()} · {seriesCount(target.id)}
         <bdi dir="ltr" className="block font-mono text-xs">
-          {versions.map((id) => shortenIdentifier(id, versions)).join(' → ')}
+          {versions.map((version, index) => (
+            <span className="inline-block" key={index}>
+              {index ? ' → ' : ''}
+              {shortenIdentifier(version, versions)}
+            </span>
+          ))}
         </bdi>
       </summary>
       {address}
@@ -75,23 +80,23 @@ export function SeriesCheck({
         ) : (
           <ol className="space-y-1">
             {result.notes.map((note, index) => (
-              <li key={index} className="flex flex-wrap items-center gap-x-2">
+              <li key={index} className="flex flex-wrap items-start gap-x-2 gap-y-1">
                 <span className="tabular-nums text-muted-foreground">{index + 1}.</span>
-                <bdi className="min-w-0 flex-1">
+                <bdi className="min-w-0 grow basis-40">
                   {note.state === 'public'
                     ? note.title
                     : note.state === 'hidden'
                       ? m.knowledge_series_missing()
                       : m.profile_showcase_failed()}
                 </bdi>
-                <bdi dir="ltr" className="font-mono text-xs text-muted-foreground">
+                <bdi dir="ltr" className="font-mono text-xs leading-5 text-muted-foreground">
                   {shortenIdentifier(versions[index]!, versions)}
                 </bdi>
                 {edit && note.state === 'hidden' && requests.length > 2 && (
                   <Button
                     type="button"
                     variant="outline"
-                    className="ui-control"
+                    className="ui-control ms-auto"
                     onClick={() => {
                       const next = seriesHref(
                         locale,

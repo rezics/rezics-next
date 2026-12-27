@@ -1,12 +1,12 @@
+import type { KernelClient } from '@rezics/client';
 import { reviewedSeries } from '../knowledge/series/address';
 import { readKnowledgePublicDocument } from '../knowledge/research/evidence';
-import type { kernelClient } from '../kernel/client';
 import { readWithin } from '../kernel/read-deadline';
 import type { PublicationCheck, ShowcaseResult } from './profile-showcase';
 
 /** One body at a time across the entire batch. Retain only the checked title or the reason for a gap. */
 export async function checkProfileSeries(
-  client: ReturnType<typeof kernelClient>,
+  client: KernelClient,
   ids: string[],
   caller?: AbortSignal,
 ): Promise<Map<string, ShowcaseResult>> {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
@@ -87,7 +87,8 @@ export function useProfileShowcase(
     if (index < 0) return { target, result: { state: collections === 'unavailable' ? 'failed' : 'hidden' } };
     return { target, result: reading?.key === key ? reading.results[index] : undefined };
   });
-  return { rows, retry: () => retry((value) => value + 1) };
+  const recheck = useCallback(() => retry((value) => value + 1), []);
+  return { rows, retry: recheck };
 }
 
 export function availableLink(row: Row) {

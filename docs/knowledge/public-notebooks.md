@@ -22,6 +22,10 @@ and any later draft in place. Only a known published version supplies this actio
    **Edit selection** returns to the working order. Copy the link to keep or share it.
    If the clipboard is blocked, select the address manually.
 
+A curator can [put the reviewed link on a profile](../../apps/web/src/settings/profile.md#recommend-a-public-notebook).
+To offer a correction there, replace that profile link explicitly. The profile has no
+authority over the underlying publications.
+
 ## Check a correction
 
 Open an earlier link and choose **Make a new version**. Use **Check publication**

@@ -45,7 +45,7 @@ export function seriesHref(locale: string, requests: readonly KnowledgeReadReque
 }
 
 /** Accept only the complete, localized output of review, before any URL normalization. */
-export function reviewedSeries(path: string) {
+export function reviewedSeries(path: string): { locale: string; requests: KnowledgeReadRequest[] } | null {
   const locale = locales.find((value) => path.startsWith('/' + value + '/knowledge/series?notes='));
   if (!locale) return null;
   const notes = new URLSearchParams(path.slice(path.indexOf('?'))).get('notes');
