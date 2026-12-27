@@ -204,6 +204,7 @@ export function CommandBar({
           {query ? (
             <InputGroupButton
               size="icon-sm"
+              className="ui-touch-target"
               aria-label="Clear"
               onClick={() => {
                 input.current?.setCustomValidity('');
