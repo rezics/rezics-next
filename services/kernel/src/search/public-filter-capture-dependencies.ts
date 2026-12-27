@@ -3,6 +3,7 @@ import type { PublicFilterDependencyKey } from '../semantic/index.ts';
 import type { PublicFilterConsumerCaptureInput } from './public-filter-consumer-contract.ts';
 import type { compileFilter } from './filter.ts';
 import type { FilterRelease } from '@rezics/filter';
+import { admitFacets, codeFacet } from './facets.ts';
 import { publishedCatalogueProperties } from './catalogue-properties.ts';
 
 /** One dependency closure for the canonical compiler and the native Source binding. */
@@ -38,6 +39,23 @@ export function publicFilterCaptureDependencies(
 
 /** Only an unfiltered ID population can enroll the complete native catalogue. */
 export function validateCatalogueCoverage(input: PublicFilterConsumerCaptureInput, release: FilterRelease): void {
+  if (input.facetPopulation !== undefined) {
+    const property = input.facetPopulation;
+    if (
+      typeof property !== 'string' ||
+      property === 'type' ||
+      input.sort !== (codeFacet(release, property) ? 'id' : 'name') ||
+      input.size !== 1 ||
+      input.after !== undefined ||
+      input.pageSize !== undefined ||
+      input.bookTypeList !== undefined ||
+      input.catalogueCoverage !== undefined ||
+      !Array.isArray(input.overflowProperties) ||
+      !input.overflowProperties.includes(property)
+    )
+      throw new TypeError('A prepared facet requires its exact released property and dependencies');
+    admitFacets([{ property, size: 1 }], input.filterDocument, release);
+  }
   if (
     input.catalogueProperties !== undefined &&
     (input.catalogueCoverage !== true ||

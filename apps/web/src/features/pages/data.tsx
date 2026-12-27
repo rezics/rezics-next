@@ -95,6 +95,7 @@ import {
 import { DocumentValue } from './document-value';
 import { LanguageTag, SPOILER_PROPERTY, SpoilerBlur, type ValueLabels } from './values';
 import type { PublicationOverlayReading } from './subject-metadata';
+import { RecordedBookLength } from './recorded-book-length';
 
 type CoreMessages = {
   unknown: string;
@@ -667,6 +668,7 @@ function subjectHeader(
             {creators.length > 0 && (
               <CreatorByline creators={creators} locale={options.locale} creditsHref={options.bookLead.creditsHref} />
             )}
+            <RecordedBookLength subject={subject} reader={options.reader} locale={options.locale} />
             {options.bookLead.edition && publication}
             {options.bookLead.parentWork}
             <WorkRatingHeadline
@@ -1021,7 +1023,6 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
   const dates: Record<string, ReactNode> = {};
   const bookForms: string[] = [];
   const editionFacts: string[] = [];
-  let words: string | undefined;
 
   const presentable = (statement: Stmt): ReactNode => {
     const { value, property } = statement;
@@ -1154,17 +1155,6 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           }
         }
         if (options.bookLead && statement.rank !== 'deprecated') {
-          if (
-            property === 'schema:wordCount' &&
-            chosen.length === 1 &&
-            isRecord(content) &&
-            content.unit === '1' &&
-            typeof content.amount === 'string' &&
-            /^\+?\d+$/.test(content.amount) &&
-            !('lowerBound' in content || 'upperBound' in content)
-          ) {
-            words = new Intl.NumberFormat(options.locale).format(BigInt(content.amount));
-          }
           if (options.bookLead.edition && typeof content === 'string') {
             const datatype = statement.property.data_type;
             if (property === 'schema:inLanguage' && datatype === 'string') {
@@ -1367,7 +1357,6 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       options,
       options.bookLead && (
         <BookPublication
-          words={words}
           forms={options.bookLead.edition ? editionFacts : bookForms}
           published={dates['schema:datePublished']}
           edition={options.bookLead.edition}

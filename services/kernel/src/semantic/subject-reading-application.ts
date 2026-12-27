@@ -80,6 +80,7 @@ import { factDataTypes, isRelationProperty, resolveItem, type FactRow, type Item
 import { propertySlotViews, slotId, slotView, type GlobalPropertySlotReader } from './slots.ts';
 import { chooseLabel } from './language.ts';
 import readSummaries from './summaries-read.sql';
+import currentCountMaintenance from './book-count-maintenance-current.sql';
 import readRequestedLanguageSummaries from './summaries-requested-language.sql';
 import { boundedLabelLanguages, summaryLanguageProofKeys, summaryStatementName } from './summary-language-proof.ts';
 import {
@@ -213,6 +214,7 @@ type SubjectFence = SubjectReadingFenceTuple & { field_group: ContentImportedFie
 type YieldSubjectAdmission = <T>(wait: () => Promise<T>) => Promise<T>;
 
 export type SubjectReadOptions = {
+  includeCountMaintenance?: boolean;
   anonymousDetail?: boolean;
   batchPrimary?: boolean;
   readPublishedBookSummary?: (original: string, digest: string) => Promise<SubjectSummary | undefined>;
@@ -231,6 +233,7 @@ export type SubjectReadOptions = {
   yieldAdmission?: YieldSubjectAdmission;
 };
 export type SubjectReadResult = {
+  maintainedWordCount?: string;
   selectedSynopsis?: SelectedSynopsisResult;
   reviewedIdentity?: ReviewedPersonEndpoint | null;
   subject: Item;
@@ -258,11 +261,13 @@ export type SubjectReadingPageRequest = {
   selectedSynopsis?: SelectedSynopsisInput;
   reviewIdentity?: ReviewedPersonSource;
   includeViewerActions?: boolean;
+  includeCountMaintenance?: boolean;
   includeDocuments?: boolean;
   viewerActionBindings?: ViewerActionBindings;
 };
 export type SubjectReadingPageAnswer = {
   subject: Item;
+  maintainedWordCount?: string;
   selectedSynopsis?: SelectedSynopsisResult;
   reviewedIdentity?: ReviewedPersonEndpoint | null;
   account: { id: string } | null;
@@ -1426,6 +1431,29 @@ function currentTerms(facts: FactRow[]): FactRow[] {
 }
 
 type SupportedFact = { fact: FactRow; source: CandidateSource | null };
+
+/** One lookup on the editor's existing snapshot, only for the holder's own sourced word count. */
+async function maintainedWordCount(client: PoolClient, subject: string, facts: SupportedFact[]) {
+  const property = 'schema:wordCount';
+  const words = facts.filter(
+    ({ fact }) => fact.property === property && (fact.body as Statement).rank !== 'deprecated',
+  );
+  const selected = words.length === 1 ? words[0] : undefined;
+  if (!selected?.source || !('source' in selected.source)) return;
+  const { statement_id, fact_revision } = selected.fact;
+  if (!statement_id || !fact_revision) return;
+  const evidence = await currentCountMaintenance.run(client, {
+    route: routeOf(subject)!,
+    subject_id: subject,
+    context_id: GLOBAL_SUBJECT_CONTEXT,
+    slot_id: slotId(subject, property),
+    candidate_id: statement_id,
+    revision: fact_revision,
+    actor: null,
+    client_id: null,
+  });
+  if (evidence) return statement_id;
+}
 type SourceHolder = {
   row: Pick<SubjectReadRow, 'id' | 'redirect' | 'revision' | 'security_revision'>;
   epoch: number;
@@ -2189,6 +2217,13 @@ async function readSubjectNative(
           if (row.native_revision) sources.set(row.fact_revision, null);
           else if (row.fact_source != null) sources.set(row.fact_revision, row.fact_source);
         }
+        const supported = await supportedFacts(
+          client,
+          routeKey,
+          subjectId,
+          [...currentTerms(asFacts(rows)), ...statementFacts],
+          sources,
+        );
         return {
           freshnessRetry: false as const,
           active,
@@ -2197,13 +2232,14 @@ async function readSubjectNative(
               ? await observeReviewedPersonIdentity(client, subjectId, summaries.reviewIdentity, routeKey, release)
               : null,
           rows,
-          supported: await supportedFacts(
-            client,
-            routeKey,
-            subjectId,
-            [...currentTerms(asFacts(rows)), ...statementFacts],
-            sources,
-          ),
+          supported,
+          maintainedWordCount:
+            summaries.includeCountMaintenance &&
+            !terminal &&
+            context === GLOBAL_SUBJECT_CONTEXT &&
+            rows[0]!.type === 'schema:Book'
+              ? await maintainedWordCount(client, subjectId, supported)
+              : undefined,
           members:
             terminal || !rows[0]!.has_members
               ? []
@@ -2586,6 +2622,10 @@ async function readSubjectNative(
       : {}),
     result: {
       ...(selectedSynopsis ? { selectedSynopsis } : {}),
+      ...(snapshot.maintainedWordCount &&
+        subject.statements['schema:wordCount']?.some((value) => value.id === snapshot.maintainedWordCount) && {
+          maintainedWordCount: snapshot.maintainedWordCount,
+        }),
       ...(summaries.reviewIdentity ? { reviewedIdentity: snapshot.reviewedIdentity } : {}),
       account: rows[0]!.account === null ? null : { id: rows[0]!.account },
       summary,
@@ -2818,6 +2858,7 @@ async function readAdmittedSubjectPage(
   const synopsisAnchors: SubjectComponent[] = [];
   const plainAnonymousGlobal =
     reuseSnapshotEvidence &&
+    !input.includeCountMaintenance &&
     !input.includeViewerActions &&
     !input.includeDocuments &&
     !input.selectedSynopsis &&
@@ -2841,6 +2882,7 @@ async function readAdmittedSubjectPage(
           ),
       }),
     ...(input.reviewIdentity ? { reviewIdentity: input.reviewIdentity } : {}),
+    ...(input.includeCountMaintenance ? { includeCountMaintenance: true } : {}),
     ...(input.selectedSynopsis
       ? {
           selectedSynopsis: {
@@ -3027,6 +3069,7 @@ async function readAdmittedSubjectPage(
   ];
   const answer: SubjectReadingPageAnswer = {
     subject: result.subject,
+    ...(result.maintainedWordCount ? { maintainedWordCount: result.maintainedWordCount } : {}),
     ...(result.selectedSynopsis ? { selectedSynopsis: result.selectedSynopsis } : {}),
     ...(input.reviewIdentity ? { reviewedIdentity: result.reviewedIdentity ?? null } : {}),
     account: result.account,
@@ -3095,7 +3138,13 @@ async function readAdmittedSubjectPage(
     answer,
     revision: result.subject.revision,
     anchors,
-    private: Boolean(input.includeViewerActions || documentRead || input.reviewIdentity || input.selectedSynopsis),
+    private: Boolean(
+      input.includeViewerActions ||
+      input.includeCountMaintenance ||
+      documentRead ||
+      input.reviewIdentity ||
+      input.selectedSynopsis,
+    ),
   };
 }
 

@@ -141,7 +141,7 @@ async function selectParent({ canvasElement }: { canvasElement: HTMLElement }) {
   if (phone) {
     await expect(composer.closest('[data-reply-dock]')).toHaveStyle({ position: 'fixed' });
   } else {
-    await expect(parent.closest('[data-conversation-row]')?.nextElementSibling).toContainElement(composer);
+    await expect(parent.closest('[data-slot="conversation-reply"]')?.nextElementSibling).toContainElement(composer);
   }
   await within(composer).findByRole('button', { name: m.thread_reply_cancel_target() });
   await userEvent.keyboard(selectedReply);
@@ -168,7 +168,8 @@ export const CancelledParent: Story = {
   tags: ['interaction'],
   play: async (context) => {
     const { canvas, editor, composer, reply, phone } = await selectParent(context);
-    await userEvent.click(within(composer).getByRole('button', { name: m.action_cancel(), exact: true }));
+    within(composer).getByRole('button', { name: m.action_cancel(), exact: true }).focus();
+    await userEvent.keyboard('{Enter}');
     const resume = canvas.getByRole('button', { name: m.conversation_resume_reply() });
     await expect(phone ? resume : reply).toHaveFocus();
     await expect(canvas.queryByRole('textbox', { name: m.thread_reply_label() })).toBeNull();

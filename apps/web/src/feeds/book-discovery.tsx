@@ -4,7 +4,7 @@ import { cn } from '@rezics/ui/utils';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { ArrowRight, EyeOff, Pin, PinOff, RefreshCw, RotateCcw, Shuffle, X } from 'lucide-react';
-import { useContext, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { Fragment, useContext, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { discoverySearchHref } from '../search/search-params';
@@ -52,7 +52,7 @@ type View = {
   windows?: Record<string, PreviewPosition>;
 };
 const initial: View = { requested: [] };
-const returns = new WeakMap<AnyRouter, { owner: string; key: string; view: View; day: number }>();
+const returns = new WeakMap<AnyRouter, { owner: string; key: string; view: View; day: number; sampleFirst: boolean }>();
 const queryOptions = { networkMode: 'always', retry: false, gcTime: 0, refetchOnWindowFocus: false } as const;
 
 function previewKey(plan: BookPlan, locale: string) {
@@ -127,11 +127,13 @@ function Discovery({
     return last?.owner === owner && last.key === router.history.location.state.__TSR_key ? last : undefined;
   });
   const [view, setView] = useState<View>(resume?.view ?? initial);
+  const [sampleFirst, setSampleFirst] = useState(resume?.sampleFirst ?? false);
   const [day] = useState(() => resume?.day ?? Math.floor(Date.now() / 86_400_000));
   const [error, setError] = useState<{ key: string; message: string; pins: string; limit?: true }>();
   const pinIds = (sidebar.settings.bookShelfPins ?? []).join(',');
   const root = useRef<HTMLDivElement>(null);
   const capacity = useRef<HTMLDivElement>(null);
+  const shuffle = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (error?.limit) capacity.current?.scrollIntoView({ block: 'nearest' });
   }, [error]);
@@ -157,10 +159,17 @@ function Discovery({
   });
   // Start the guaranteed first window in parallel with metadata. Never speculate on an off-screen option.
   const pins = personal ? pinnedBookPlans(sidebar.settings, host) : [];
-  const { candidates, visible } = bookShelfWindow(choices, pins, view.requested);
+  const keepSample =
+    sampleFirst && !pins.length && !view.phrases?.length && (!view.requested.length || view.requested[0] === 'all');
+  const { candidates, visible } = bookShelfWindow(
+    choices,
+    pins,
+    keepSample && !view.requested.length ? ['all'] : view.requested,
+  );
+  const lead = keepSample && visible[0]?.kind === 'all' ? visible[0] : undefined;
   const movable = !waiting
     ? visible
-    : resume || pins.length || view.phrases?.length
+    : (resume && !lead) || pins.length || view.phrases?.length
       ? []
       : visible.filter(
           (plan, index) =>
@@ -227,12 +236,31 @@ function Discovery({
     }
     return { plan, page, query };
   });
+  const busy = (!host && facets.isFetching) || results.some((query) => query.isFetching);
+  // Once the catalogue is usable, a late topic must not absorb its covers or displace its reader.
+  // Only the unpersonalized opening can lead this way. Ties keep the planned topic order.
+  const earlySample =
+    busy &&
+    !sampleFirst &&
+    !resume &&
+    !host &&
+    !pins.length &&
+    !view.requested.length &&
+    visible.every(({ kind }) => kind === 'all' || kind === 'facet') &&
+    pages.find(({ page }) => page?.state === 'ready' && page.books.length)?.plan.kind === 'all';
+  useLayoutEffect(() => {
+    if (earlySample) setSampleFirst(true);
+  }, [earlySample]);
   const shelves = topicShelves(
     pages,
-    (plan) => !!plan.pin,
+    (plan) => !!plan.pin || plan === lead,
     (plan) => plan.kind === 'text',
   );
-  const busy = (!host && facets.isFetching) || results.some((query) => query.isFetching);
+  const leading = !!lead && shelves[0]?.[0]?.plan === lead;
+  useLayoutEffect(() => {
+    const button = shuffle.current;
+    if (button?.matches(':focus-visible')) button.scrollIntoView({ block: 'nearest' });
+  }, [leading]);
   useLayoutEffect(() => {
     // Moving a choice out of an overlapping group can replace the activated control.
     if (!nextFocus.current || !root.current || busy || sidebar.busy) return;
@@ -247,8 +275,8 @@ function Discovery({
     target?.focus();
   }, [busy, sidebar.busy, pinIds]);
   useLayoutEffect(() => {
-    if (!root.current || busy || !resume || returns.get(router) !== resume) return;
-    returns.delete(router);
+    if (!root.current || (busy && !leading) || !resume || returns.get(router) !== resume) return;
+    if (!busy) returns.delete(router);
     const element = root.current;
     restoreHistoryReturnFocus(router, 'book-directory', element, owner, (key) => {
       const link = [...element.querySelectorAll<HTMLAnchorElement>('a[href]')].find(
@@ -260,7 +288,7 @@ function Discovery({
       title.tabIndex = -1;
       return title;
     });
-  }, [busy, router, owner, resume]);
+  }, [busy, leading, router, owner, resume]);
   function capture(target: MouseEvent<HTMLAnchorElement> | string) {
     const key = router.history.location.state.__TSR_key;
     const href = typeof target === 'string' ? target : target.currentTarget.getAttribute('href');
@@ -274,7 +302,7 @@ function Discovery({
             key: target.currentTarget.dataset.historyReturnKey ?? href,
           });
     if (recorded) {
-      returns.set(router, { key, owner, day, view });
+      returns.set(router, { key, owner, day, view, sampleFirst });
       return href;
     }
   }
@@ -350,6 +378,7 @@ function Discovery({
   const empty = pages.filter(
     ({ page, plan }) =>
       !plan.pin &&
+      plan !== lead &&
       plan.kind !== 'text' &&
       page?.state === 'ready' &&
       !page.books.length &&
@@ -371,31 +400,35 @@ function Discovery({
       if (!requested.includes(key) && !pins.some((pin) => pin.key === key)) delete windows[key];
     setView({ phrases, requested, windows, active: requested[0] });
   }
-  return (
-    <div ref={root} data-slot="book-interests" className="min-w-0 space-y-4 pb-4">
-      {!host && (
-        <BookDirectionForm
-          settings={personal ? sidebar.settings : undefined}
-          pins={pins}
-          current={view.phrases}
-          apply={showText}
-        />
-      )}
+  // Key the toolbar alongside the shelves so shuffling them keeps keyboard focus.
+  const rows: ((typeof shelves)[number] | 'controls')[] = [...shelves];
+  rows.splice(leading ? 1 : 0, 0, 'controls');
+  const controls = (
+    <Fragment key="controls">
       {((host && personal) || temporary || (!waiting && alternatives.length > 0)) && (
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <div className="flex flex-wrap items-center gap-1">
             {!waiting && alternatives.length > 0 && (
               <Button
+                ref={shuffle}
                 variant="outline"
                 size="sm"
-                className="ui-touch-target"
+                className="ui-touch-target scroll-my-20"
                 onClick={() => setView({ ...view, requested: changePlans(candidates, visible) })}
               >
                 <Shuffle aria-hidden /> {m.books_discovery_shuffle()}
               </Button>
             )}
             {temporary && (
-              <Button variant="ghost" size="sm" className="ui-touch-target" onClick={() => setView(initial)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ui-touch-target"
+                onClick={(event) => {
+                  if (!event.detail) shuffle.current?.focus();
+                  setView(initial);
+                }}
+              >
                 <RotateCcw aria-hidden /> {m.books_discovery_reset()}
               </Button>
             )}
@@ -449,7 +482,20 @@ function Discovery({
           />
         );
       })}
-      {shelves.map((group) => {
+    </Fragment>
+  );
+  return (
+    <div ref={root} data-slot="book-interests" className="min-w-0 space-y-4 pb-4">
+      {!host && (
+        <BookDirectionForm
+          settings={personal ? sidebar.settings : undefined}
+          pins={pins}
+          current={view.phrases}
+          apply={showText}
+        />
+      )}
+      {rows.map((group) => {
+        if (group === 'controls') return controls;
         const { plan, books, source, shared } = group.find(({ plan }) => plan.key === view.active) ?? group[0]!;
         const name = nameOf(plan);
         const showScope = group.length > 1 || shared.length > 0;
@@ -482,10 +528,12 @@ function Discovery({
         const hideLabel = m.books_discovery_hide({ label: name });
         const current = pages.find((item) => item.plan === plan);
         const more = current?.more;
+        const canSwap = !more && !plan.pin && plan.kind !== 'text' && !waiting && alternatives.length > 0;
         const compactPin = plan.pin && !more && !books.length && shared.length > 0;
         const moreLabel = m.books_discovery_more({ label: name });
         const removeLabel = m.books_discovery_remove({ label: name });
-        const twoRows = plans.length === 1 && !plan.pin && plan.kind === 'all' && books.length === shelfSize;
+        const twoRows =
+          (plans.length === 1 || plan === lead) && !plan.pin && plan.kind === 'all' && books.length === shelfSize;
         return (
           <section
             key={group[0]!.plan.key}
@@ -585,7 +633,9 @@ function Discovery({
                     <X aria-hidden />
                   </Button>
                 )}
-                {!more && !plan.pin && plan.kind !== 'text' && !waiting && alternatives.length > 0 && (
+                {/* Keep the reason's line breaks stable while the swap action becomes available. */}
+                {plan === lead && !more && !canSwap && <span aria-hidden className="ui-control w-9" />}
+                {canSwap && (
                   <Button
                     variant="ghost"
                     size="icon"

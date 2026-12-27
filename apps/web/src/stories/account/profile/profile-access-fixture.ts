@@ -1,5 +1,5 @@
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
-import { storyFollowPoint } from '../../../kernel/fake/follow-point';
+import { storyFollowIsPublic, storyFollowPoint } from '../../../kernel/fake/follow-point';
 import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import recording from '../../../kernel/recorded/accounts.json';
 import { profilePage } from './fixtures';
@@ -10,7 +10,7 @@ export const profileReviewer = '0192f3a0-6c1e-7b2a-9d4e-000000000812';
 /** The same public page with independent native advice, lifecycle review and erasure decisions. */
 export function installProfileAccessFixture(
   role: 'owner' | 'reviewer' | 'visitor' | 'linked',
-  failFollowReadback = false,
+  { failFollowReadback = false, collections = true }: { failFollowReadback?: boolean; collections?: boolean } = {},
 ) {
   // Give the linked Subject a valid UUID distinct from both accounts for the owner visibility read.
   const subject = { id: '0192f3a0-6c1e-7b2a-8002-000000000013', label: 'Mira Okabe', type: 'schema:Person' };
@@ -44,6 +44,23 @@ export function installProfileAccessFixture(
     }
     if (request.method === 'GET' && pathname === '/v1/accounts' && searchParams.get('ids') === profileOwner)
       return Response.json({ accounts: [identity], next: null });
+    if (role === 'linked' && request.method === 'GET' && !request.headers.has('authorization')) {
+      const reader = { id: profileReviewer, kind: 'actor', handle: 'rowan', state: 'active' };
+      if (pathname === '/v1/accounts' && searchParams.get('ids') === profileReviewer)
+        return Response.json({ accounts: [reader], next: null });
+      if (pathname === '/v1/accounts' && searchParams.get('handle') === reader.handle)
+        return Response.json({ accounts: [{ ...reader, publicViews: { collections } }], next: null });
+      if (pathname === '/v1/publicFollowRecords' && searchParams.get('accountId') === profileReviewer) {
+        if (!collections) return Response.json({ code: 'not_found' }, { status: 404 });
+        return Response.json({
+          entries:
+            visit.following && storyFollowIsPublic(visit, subject.id)
+              ? [{ target: { resourceKind: 'subject', resourceId: subject.id, title: subject.label } }]
+              : [],
+          next: null,
+        });
+      }
+    }
     if (request.headers.get('authorization') === 'Bearer recorded-story-token') {
       const attribution = { id: identity.id, kind: 'actor', displayName: identity.displayName };
       if (

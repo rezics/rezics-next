@@ -244,13 +244,15 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
             })
           : undefined;
       const summaries = await (batch ?? read(ids, original));
-      // Typed Book candidates can contain terms alone. Read display credits once for the selected
+      // Typed Book and Edition candidates can contain terms alone. Read display facts once for the selected
       // originals, with the same native disclosure as mixed results, after ranking and pagination.
       const books =
         options.bookIdentity && options.authority
           ? page.subjects.flatMap(({ id, type }) => {
               const summary = summaries.get(id);
-              return type === 'schema:Book' && summary?.id === id && summary.type === type ? [id] : [];
+              return (type === 'schema:Book' || type === 'bf:Instance') && summary?.id === id && summary.type === type
+                ? [id]
+                : [];
             })
           : [];
       const identities =
@@ -258,7 +260,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
           ? await readListPresentationFacts(
               { pool, routeKey, ...options.authority, deadline: original, coLocatedHomes: true },
               books,
-              languages.length ? { languages } : {},
+              { ...(languages.length ? { languages } : {}), bookCounts: [] },
             ).catch((error: unknown) => {
               // A changing optional credit must not hide an otherwise readable result.
               if (error instanceof ProblemError && error.code === 'semantic_not_ready') return;
@@ -270,14 +272,19 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
         subjects: page.subjects.map((subject) => {
           const row = { ...subject, summary: summaries.get(subject.id) ?? null };
           const identity = identities?.get(subject.id);
-          if (identity?.id !== subject.id) return row;
-          const author = identity.facts['schema:author'];
-          const date = identity.facts['schema:datePublished'];
-          if (!author && !date) return row;
-          return {
-            ...row,
-            facts: { ...(author && { 'schema:author': author }), ...(date && { 'schema:datePublished': date }) },
-          };
+          if (identity?.id !== subject.id || 'facts' in subject) return row;
+          const facts = Object.fromEntries(
+            Object.entries(identity.facts).filter(
+              ([property]) =>
+                property === 'schema:author' ||
+                property === 'schema:datePublished' ||
+                (subject.type === 'bf:Instance' && property === 'schema:exampleOfWork') ||
+                property === 'rezics:characterCount' ||
+                property === 'rezics:chapterCount' ||
+                property === 'schema:wordCount',
+            ),
+          );
+          return Object.keys(facts).length ? { ...row, facts } : row;
         }),
       };
     });

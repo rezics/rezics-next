@@ -27,6 +27,8 @@ export type CopyWorkListPresentationDependencies = CopyWorkDisclosureDependencie
 export type CopyWorkListPresentationOptions = Readonly<{
   languages?: readonly string[];
   workContext?: boolean;
+  /** Search cards only. The supplied range properties come first among the three released counts. */
+  bookCounts?: readonly string[];
   /** Read Subject placements independently from optional creative work credits. */
   recommendation?: 'introductions' | 'authors';
 }>;

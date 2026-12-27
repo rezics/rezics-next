@@ -55,7 +55,8 @@ test('registered finite native population enumerates every anchored subject acro
     let request: FacetPopulationRequest = {
       population: joined.definition.readDefinition,
       frontier: null,
-      inputLimit: 1,
+      inputLimit: 512,
+      subjectLimit: 1,
       capture: { kind: 'population', queried: captured.queried, start: null, context: readContext() },
     };
     const found = new Set<string>();
@@ -73,6 +74,8 @@ test('registered finite native population enumerates every anchored subject acro
       expect(page.cost.inputKeys).toBeLessThanOrEqual(request.inputLimit);
       expect(page.cost.frontierWrites).toBeLessThanOrEqual(1);
       expect(page.frontier).not.toBe(request.frontier);
+      expect(page.subjects.length).toBeLessThanOrEqual(1);
+      expect(page.observation).toBe(captured.queried.snapshot.observation);
       observation ??= page.observation;
       expect(page.observation).toBe(observation);
       for (const row of page.subjects) {
@@ -134,7 +137,8 @@ test('native rejected and empty homes advance while an unavailable owner never f
     const request: FacetPopulationRequest = {
       population: binding.definition.readDefinition,
       frontier: null,
-      inputLimit: 16,
+      inputLimit: 512,
+      subjectLimit: 1,
       capture: { kind: 'population', queried: captured.queried, start: null, context: readContext() },
     };
     const first = await createFacetPopulationSource(f.config).readFacetPopulationPage(request);

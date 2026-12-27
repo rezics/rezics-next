@@ -1,3 +1,4 @@
+import { ShareOpening } from './manuscript-opening-share';
 import { IdentifierDetail } from '../resource-identifier';
 import { RevisionReference } from './version-reference';
 import { WritingTitle, ScrolledTitle } from './writing-title';
@@ -564,16 +565,25 @@ function Editor({
         >
           {published && !previewing && !stale ? (
             <div className="studio-stack">
-              <div className="studio-action-row">
-                <p className="studio-help">{copy.published}</p>
-                {readerOpening ? (
+              <p className="studio-help">{copy.published}</p>
+              {readerOpening ? (
+                <div className="studio-action-row">
+                  {saved.publishedRevisionId && (
+                    <ShareOpening
+                      catalogueId={saved.catalogueId}
+                      openingRevisionId={saved.publishedRevisionId}
+                      hasRelease={owner.item.publicationId !== null}
+                      current={() => visit.isCurrent() && visit.snapshot() === state}
+                      locale={locale}
+                    />
+                  )}
                   <OpeningReaderLink
                     locale={locale}
                     catalogueId={saved.catalogueId}
                     current={() => visit.isCurrent() && visit.snapshot() === state}
                   />
-                ) : null}
-              </div>
+                </div>
+              ) : null}
               {update && canReview ? (
                 <div className="studio-action-row">
                   {reviewControl}

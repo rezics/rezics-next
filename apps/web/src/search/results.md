@@ -48,10 +48,17 @@ keep their own targets. Put type, date and key facts before aliases. Keep qualif
 with the corresponding admitted statement. If details cover the list, repeat the selected title,
 available cover, type and short description.
 
-For Books, show the linked authors disclosed for that result. Typed catalogue cards with
-descriptions receive author and publication facts from one native list read over the selected
-Books. Mixed results already carry their released facts. Keep the original result when a
-credit is unavailable. Never borrow credits from an edition or another search hit.
+Keep the type and date below the title on both Books and Editions, including namesakes.
+Show the linked authors disclosed for that result. Let an Edition's parent link wrap with
+its own label. Typed catalogue cards with descriptions and mixed Search cards use the
+[same native facts](../../../../services/kernel/src/semantic/docs/lists.md) for the selected
+records. Keep the original result when a credit is unavailable.
+
+Compare [recorded lengths](https://storybook.rezics.com/?path=/story/discover-search-result-components--glass-almanac)
+below the credits. Distinguish characters, words and chapters. Preserve exact zero and leave
+missing or conflicting amounts out. The opened Book or Edition shows all its available totals
+under its own credits. Never borrow a count from another record or treat the chapter total
+as a count of chapters available to read.
 
 Compare visible titles in the current window. Include the displayed authors and recorded date
 in the accessible names of same-title links and shelf actions. Use the description if those

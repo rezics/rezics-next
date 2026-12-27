@@ -32,6 +32,7 @@ export function referenceCopy(locale: string) {
     digest: m.knowledge_reference_digest({}, options),
     blockId: m.knowledge_reference_blockId({}, options),
     sourceBlock: m.knowledge_reference_sourceBlock({}, options),
+    passage: m.knowledge_public_compare_passage({}, options),
     whole: m.knowledge_reference_whole({}, options),
     label: m.knowledge_reference_label({}, options),
     apply: m.knowledge_reference_apply({}, options),

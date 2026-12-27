@@ -211,7 +211,7 @@ export const CreditsAndReviewActions: Story = {
     await expect(lead.querySelector('[data-slot="work-rating-headline"]')).toHaveTextContent(
       m.subject_review_profile_reviews({ count: '181' }),
     );
-    await expect(lead.querySelector('[data-slot="book-publication"]')).toHaveTextContent(
+    await expect(lead.querySelector('[data-slot="book-length"]')).toHaveTextContent(
       m.book_overview_words({ count: new Intl.NumberFormat(getLocale()).format(128400) }),
     );
     const destinations = lead.querySelector<HTMLElement>('[data-slot="overview-fact-links"]')!;
@@ -374,6 +374,19 @@ export const ReadingEditions: Story = {
   render: () => <BookStory state="edition-reading" />,
 };
 
+export const EditionCoverage: Story = {
+  name: 'Japanese editions · catalogue record and online chapters',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'On page two, compare the Japanese editions. The paperback lists 120 chapters in the catalogue. Open Reading options for its three hosted chapters and for the 80-chapter serial with five extra letters.',
+      },
+    },
+  },
+  render: () => <BookStory state="edition-coverage" view="editions" member={false} />,
+};
+
 export const EditionReadingReturn: Story = {
   ...ReadingEditions,
   name: 'Interaction · two editions with a chapter of the same name',
@@ -408,7 +421,7 @@ export const EditionReadingReturn: Story = {
     await saveAndReturn('Web serial.');
 
     const bunko = await choose('Bunko edition.');
-    await userEvent.click(await bunko.findByRole('link', { name: m.book_reader_contents() }));
+    await userEvent.click(await bunko.findByRole('link', { name: m.literary_edition_online_contents() }));
     await canvas.findByRole('link', { name: /番外編/ });
     const last = await canvas.findByRole('link', { name: /出発/ });
     const end = new URL(linkHref(last), window.location.origin);
@@ -640,6 +653,13 @@ async function editionWorkLink(context: Context) {
   await expect(await canvas.findByRole('heading', { level: 1, name: edition.label.value })).toBeVisible();
   const workTitle = bookSummary(book.id, getLocale()).label.value;
   const publication = context.canvasElement.querySelector('[data-slot="book-publication"]')!;
+  const length = context.canvasElement.querySelector('[data-slot="book-length"]')!;
+  await expect(length).toHaveTextContent(
+    m.book_overview_characters({ count: new Intl.NumberFormat(getLocale()).format(687300) }),
+  );
+  await expect(length).not.toHaveTextContent(
+    m.book_overview_words({ count: new Intl.NumberFormat(getLocale()).format(128400) }),
+  );
   await expect(publication).toHaveTextContent(editionSpecs[2][4]);
   await expect(publication.querySelector('time')).toHaveAttribute('datetime', editionSpecs[2][2]);
   const workLink = await canvas.findByRole('link', { name: workTitle });

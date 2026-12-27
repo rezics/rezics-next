@@ -423,6 +423,9 @@ export function KnowledgeReferenceList({
                   ) : (
                     copy.exact
                   )}
+                  {actions && item.target?.kind === 'revision' && (
+                    <> · {item.target.blockId === undefined ? copy.whole : copy.passage}</>
+                  )}
                 </p>
                 {passage && <PassagePreview text={factPassage?.(item)} />}
               </div>

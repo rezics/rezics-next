@@ -24,6 +24,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Mous
 import { useId } from 'react';
 import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
+import { catalogueWebUrl } from '@rezics/definitions/contract';
 import { StatementConsentLink } from './statement-consent-view';
 import { useConsentFocus } from './statement-consent-focus';
 import { RelationEditorNavigation } from './relation-editor-navigation';
@@ -398,6 +399,7 @@ function RelationEditorLive({
   const spoilerPart = draft.qualifiers.find((item) => item.property.id === 'rezics:spoilerLevel');
   const spoilerValue = spoilerPart?.value.type === 'value' ? spoilerPart.value.content : undefined;
   const focusedPart = partHeading && propertyIds?.length === 1;
+  const addingChapter = !!focusedPart && field?.id === 'rezics:chapter';
   const positionField =
     partHeading && field?.qualifiers.find((q) => q.id === 'schema:position' && q.datatype === 'string');
   const positions = draft.qualifiers.filter((q) => q.property.id === 'schema:position');
@@ -666,7 +668,6 @@ function RelationEditorLive({
   const concealed = failure?.reason === 'denied' && !current;
   const consentField = field?.disclosure === 'sourceOrConsent';
   const reviewingConsent = consentField && confirmation === 'propose';
-  // A typed URL is still outside the proposal until the contributor explicitly adds it.
   const partSource =
     partHeading &&
     current?.descriptor?.properties['schema:citation']?.targets?.some(
@@ -693,6 +694,12 @@ function RelationEditorLive({
           typeof parts[1].value.content === 'string',
       )
     : undefined;
+  const needsSource = !draft.references.length && !(consentField && ownConsent);
+  const missingLocator =
+    addingChapter && ownSource?.parts[1]?.value.type === 'value' && !String(ownSource.parts[1].value.content).trim();
+  const validCitation = /^https?:\/\/\S+$/.test(citation) && (!addingChapter || !!catalogueWebUrl(citation));
+  const citationLimit = addingChapter && draft.references.length >= 16;
+  // A typed URL is still outside the proposal until the contributor explicitly adds it.
   const pendingCitation = !!(consentField || partHeading || chapterFact) && !!citation.trim();
   const uncertain = failure?.reason === 'unavailable' && !!request.current;
   const nativeFrozen = busy || targetChecking || !!confirmation || uncertain || failure?.reason === 'stale';
@@ -1388,8 +1395,20 @@ function RelationEditorLive({
     const destination = reading.current;
     void load(destination?.slot ?? slot, destination?.cursor, destination?.session ?? nativeSession.current, event);
   }
+  function viewRelations(event: MouseEvent<HTMLButtonElement>) {
+    if (addingChapter) {
+      consentFocus.begin(
+        event,
+        lifetime.active,
+        () => candidateReadFailure.current ?? candidatePageBoundary.current,
+        () => !nativeFrozenNow.current || !!candidateReadFailure.current,
+      );
+    }
+    if (slot) reload();
+    else void load(draftSlot());
+  }
   async function prepareProposal(event: MouseEvent<HTMLButtonElement>) {
-    if (pendingCitation || (consentField && !draft.references.length && !ownConsent)) return;
+    if (pendingCitation || missingLocator || (consentField && needsSource)) return;
     const address = draftSlot();
     if (invalidListing || !relationDraftWithinBounds(draft)) {
       setTargetFailure('invalid');
@@ -1576,7 +1595,9 @@ function RelationEditorLive({
     }[targetFailure];
   const action =
     confirmation === 'propose'
-      ? m.relation_propose({}, options)
+      ? addingChapter
+        ? m.correction_submit({}, options)
+        : m.relation_propose({}, options)
       : confirmation === 'accept'
         ? m.candidate_accept({}, options)
         : confirmation === 'reject'
@@ -1594,13 +1615,44 @@ function RelationEditorLive({
     isCurrent: () => lifetime.active() && !transferringDraft.current,
   };
   const departure = navigation?.(navigationState);
-  // A confirmed proposal can be outside the first results page. Keep its own exact address,
-  // never a different selected candidate or an unverified target from the draft.
   const actionsUnavailable =
     current &&
     (!current.authority ||
       current.authority.actions.state === 'unavailable' ||
       current.authority.disclosure === 'unavailable');
+  const canCreateRelatedWork =
+    !createdRelatedWork &&
+    !relationshipAttempted &&
+    !proposed &&
+    draft.value.type === 'somevalue' &&
+    !!field &&
+    isRelatedWorkGroup(field.group, field.id) &&
+    !!current?.descriptor &&
+    (!addingChapter || current.public.subject.context === candidateContext) &&
+    !!handoffReader &&
+    !!handoffReaderLive?.();
+  const draftAddress = draftSlot();
+  function chapterStep() {
+    if (!addingChapter || proposed || frozen || !allows('propose')) return;
+    if (!draftAddress)
+      return canCreateRelatedWork ? m.chapter_find_or_create({}, options) : m.chapter_choose({}, options);
+    if (pendingCitation) {
+      if (citationLimit) return m.chapter_citation_limit({}, options);
+      return validCitation
+        ? m.chapter_attach_url({ action: m.relation_add_citation({}, options) }, options)
+        : m.chapter_complete_url({}, options);
+    }
+    if (missingLocator) return m.chapter_complete_locator({}, options);
+    if (needsSource) return partSource ? m.chapter_cite({}, options) : m.chapter_cite_url({}, options);
+    return m.chapter_preview_hint({ action: m.correction_submit({}, options) }, options);
+  }
+  const step = chapterStep();
+  const secondaryAction = addingChapter
+    ? 'ui-control h-auto max-w-full px-0 whitespace-normal underline'
+    : 'ui-control';
+  const comparisonHeading = addingChapter ? m.chapter_relations({}, options) : m.relation_review_slot({}, options);
+  // A confirmed proposal can be outside the first results page. Keep its own exact address,
+  // never a different selected candidate or an unverified target from the draft.
   const consentEntry =
     proposedId &&
     consentField &&
@@ -1819,12 +1871,16 @@ function RelationEditorLive({
                   >
                     <legend className="mb-4 px-1">
                       <ContentItemHeading level={2} className="text-lg font-semibold">
-                        {artist ? m.facts_private({}, options) : m.relation_draft({}, options)}
+                        {addingChapter && embedded
+                          ? partHeading
+                          : artist
+                            ? m.facts_private({}, options)
+                            : m.relation_draft({}, options)}
                       </ContentItemHeading>
                     </legend>
                     {chapterFact ? (
                       <p className="text-sm text-muted-foreground">{m.chapter_edit_shared({}, options)}</p>
-                    ) : focusedPart ? (
+                    ) : addingChapter ? null : focusedPart ? (
                       <p className="text-sm text-muted-foreground">
                         {field?.id === 'schema:track'
                           ? m.catalogue_part_track_hint({}, options)
@@ -1936,11 +1992,16 @@ function RelationEditorLive({
                             )}
                           </>
                         )}
-                        <Field ref={creditSearch} className="gap-2">
+                        <Field ref={creditSearch} className={addingChapter ? 'gap-2 [&>button]:w-fit' : 'gap-2'}>
                           <FieldTitle>{targetLabel}</FieldTitle>
                           <EntityPicker
                             label={targetLabel}
-                            placeholder={m.classification_search({}, options)}
+                            inlineResults={addingChapter}
+                            placeholder={
+                              addingChapter
+                                ? m.book_chapter_search_open({}, options)
+                                : m.classification_search({}, options)
+                            }
                             search={targetChoices(search, field.targets)}
                             src={coverSrc}
                             disabled={frozen}
@@ -2085,27 +2146,19 @@ function RelationEditorLive({
                                 {m.relation_create_credit_target({}, options)}
                               </Button>
                             )}
-                          {!createdRelatedWork &&
-                            !relationshipAttempted &&
-                            !proposed &&
-                            draft.value.type === 'somevalue' &&
-                            !!field &&
-                            isRelatedWorkGroup(field.group, field.id) &&
-                            !!current?.descriptor &&
-                            !!handoffReader &&
-                            !!handoffReaderLive?.() && (
-                              <Button
-                                className="ui-control"
-                                type="button"
-                                variant="outline"
-                                disabled={!editable()}
-                                onClick={createMissingRelatedWork}
-                              >
-                                {partHeading
-                                  ? m.catalogue_part_create({}, options)
-                                  : m.relation_create_related_work({}, options)}
-                              </Button>
-                            )}
+                          {canCreateRelatedWork && (
+                            <Button
+                              className={secondaryAction}
+                              type="button"
+                              variant={addingChapter ? 'link' : 'outline'}
+                              disabled={!editable()}
+                              onClick={createMissingRelatedWork}
+                            >
+                              {partHeading
+                                ? m.catalogue_part_create({}, options)
+                                : m.relation_create_related_work({}, options)}
+                            </Button>
+                          )}
                         </Field>
                         {directSpoiler && (
                           <ChapterSpoilerField
@@ -2477,7 +2530,7 @@ function RelationEditorLive({
                               onChange={(event) => editable() && setCitation(event.target.value)}
                             />
                           </Field>
-                          {pendingCitation && (
+                          {pendingCitation && !addingChapter && (
                             <p role="status" className="text-sm">
                               {m.statement_consent_citation_pending({}, options)}
                             </p>
@@ -2508,9 +2561,11 @@ function RelationEditorLive({
                           <Button
                             className="ui-control"
                             variant="outline"
-                            disabled={!/^https?:\/\/\S+$/.test(citation)}
-                            onClick={() => {
+                            disabled={!validCitation || citationLimit}
+                            onClick={(event) => {
                               if (!editable()) return;
+                              if (addingChapter && event.detail === 0)
+                                consentFocus.begin(event, mount.active, () => consentOpener.current);
                               edit({
                                 ...draft,
                                 references: [
@@ -2532,29 +2587,40 @@ function RelationEditorLive({
                           </Button>
                         </details>
                         <div className="flex flex-wrap gap-2">
-                          <Button
-                            className="ui-control"
-                            variant="outline"
-                            disabled={!draftSlot()}
-                            onClick={() => (slot ? reload() : load(draftSlot()))}
-                          >
-                            {m.relation_review_slot({}, options)}
-                          </Button>
+                          {step && (
+                            <p id={`${formId}-chapter-step`} role="status" className="w-full text-sm">
+                              {step}
+                            </p>
+                          )}
+                          {(!addingChapter || draftAddress) && (
+                            <Button
+                              className={secondaryAction}
+                              variant={addingChapter ? 'link' : 'outline'}
+                              disabled={!draftAddress}
+                              onClick={viewRelations}
+                            >
+                              {addingChapter
+                                ? m.chapter_view_relations({}, options)
+                                : m.relation_review_slot({}, options)}
+                            </Button>
+                          )}
                           <Button
                             className="ui-control"
                             ref={consentOpener}
+                            aria-describedby={step ? `${formId}-chapter-step` : undefined}
                             disabled={
-                              !draftSlot() ||
+                              !draftAddress ||
                               pendingCitation ||
+                              missingLocator ||
                               (consentField && frozen) ||
                               invalidListing ||
-                              (!draft.references.length && !(field.disclosure === 'sourceOrConsent' && ownConsent)) ||
+                              needsSource ||
                               proposed ||
                               !hasOperation('propose')
                             }
                             onClick={(event) => void prepareProposal(event)}
                           >
-                            {m.relation_propose({}, options)}
+                            {addingChapter ? m.chapter_preview({}, options) : m.relation_propose({}, options)}
                           </Button>
                         </div>
                       </>
@@ -2566,12 +2632,16 @@ function RelationEditorLive({
                   <section
                     ref={candidatePageBoundary}
                     tabIndex={-1}
+                    onFocus={(event) => {
+                      if (addingChapter && event.target === event.currentTarget)
+                        event.currentTarget.scrollIntoView?.({ block: 'start' });
+                    }}
                     className="scroll-mt-24 space-y-4 border-t pt-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    aria-label={m.relation_review_slot({}, options)}
+                    aria-label={comparisonHeading}
                   >
                     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4">
                       <ContentItemHeading level={2} className="text-lg font-semibold">
-                        {m.relation_review_slot({}, options)}
+                        {comparisonHeading}
                       </ContentItemHeading>
                       {!composition?.reviewCandidate && (
                         <Button
@@ -2587,7 +2657,9 @@ function RelationEditorLive({
                     {publicRead?.subject.resolution[slot.property] === 'unresolved' && (
                       <p>{m.relation_unresolved_selection({}, options)}</p>
                     )}
-                    <p className="text-sm text-muted-foreground">{m.relation_slot_hint({}, options)}</p>
+                    {!addingChapter && (
+                      <p className="text-sm text-muted-foreground">{m.relation_slot_hint({}, options)}</p>
+                    )}
                     <p className="min-w-0 font-medium">
                       {artist ? targetLabel : field.label} ·{' '}
                       {slot.target
@@ -2898,7 +2970,9 @@ function RelationEditorLive({
                   ? m.candidate_confirm_accept({}, options)
                   : confirmation === 'reject'
                     ? m.relation_confirm_reject({}, options)
-                    : m.relation_confirm_propose({}, options)}
+                    : addingChapter
+                      ? m.chapter_confirm({}, options)
+                      : m.relation_confirm_propose({}, options)}
             </p>
           )}
           {confirmation === 'propose' && !reviewingConsent && publicRead && !!currentSlot?.length && (

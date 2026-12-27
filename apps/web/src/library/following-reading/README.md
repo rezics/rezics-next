@@ -27,8 +27,8 @@ On return, read the current viewer and edge before accepting a new action. Keep 
 private lists, owner controls and withheld identities behind their existing checks.
 
 One click on Follow, including in More, submits the displayed starting audience. Keep the button
-whole. At named destinations show the audience in words inside that action. Always name Public
-before a public write. A visitor has no known preference and sees only Follow.
+whole. At named destinations use Follow privately or Follow publicly so the choice clearly describes
+the reader's follow. Always name the audience before a public write. A visitor has no known preference and sees only Follow.
 A missing or unresolved preference starts private.
 Focus or pointer down holds that choice so a late preference cannot change the action under the reader.
 
@@ -41,7 +41,7 @@ names the chosen one on the confirmation button. Selection alone makes no change
 discards the draft and returns to the opener. An uncertain retry shows the captured audience and
 resends the original command. Menu actions expose that retry beside the trigger.
 
-At a named destination Following opens management with an explicit Unfollow action even if
+At a named destination Following opens Manage follow with an explicit Unfollow action even if
 the audience read fails. Retain direct removal for unavailable identities and sealed retries. The same shortcuts and Follow visibility in a resource or
 row menu open the exact target in place, including on later pages. Read its [owner point](../../../../../services/kernel/src/library/cost-follows.md#following-visibility)
 on opening. A missing or unavailable observation offers no editable choice. Save uses that follow's
@@ -50,6 +50,14 @@ Closing discards unsaved edits. A new-record preference never supplies a current
 An existing follow’s visibility panel outside Following links to its kind when the list is available
 and the editor has no unsaved change. An account attribution leads to People or Organizations.
 The link carries only the kind. Following reads its own current window on arrival.
+
+A saved Public choice allows [profile publication](../../../../../docs/library/visibility.md#profiles-and-publication).
+On opening that choice, check the follower's own Collections switch under Public activity independently
+of the follow read. Resolve the current handle by ID, then require the same active account and handle on
+the public profile. With Collections off, explain why this public choice stays hidden. With it on, offer
+View as a visitor for the follower's public Following records while there is no draft change. The visitor
+read still decides which targets appear. An unavailable switch leaves the conditional explanation in place
+without blocking an edit. No profile reads are needed for a new follow or a saved Private choice.
 
 Opening a review or post byline's Follow dialog resolves the active account's Subject and reads the
 signed-in viewer's edge. Check the current session, author ID and handle together. A concealed, deleted
@@ -266,7 +274,7 @@ target, direction, audience and key. Session preparation must still match that r
 
 A successful Unfollow leaves an in-place receipt for that visit. The removed row no longer counts,
 opens, offers Inspect or contributes to cross-Realm reading. If its destination was available, use
-Follow · Private to follow it again. This starts a fresh explicit follow with its own key. It does
+Follow privately to follow it again. This starts a fresh explicit follow with its own key. It does
 not recover membership, resume an implied source or inherit a public default. The server checks
 current target access again. A lost response keeps the same private command for retry.
 

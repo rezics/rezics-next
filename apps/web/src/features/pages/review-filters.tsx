@@ -23,8 +23,8 @@ import type { CommunityRegion } from './subject-community';
 import { actionClass } from './subject-community-feed';
 import { followReviewLink } from './subject-community-navigation';
 import { subjectRatingQuery } from './subject-queries';
-import { GLOBAL, type RatingQuestion } from './subject-ratings';
-import { ActiveReviewCriterion, ReviewCriteria } from './subject-review-criteria';
+import { GLOBAL } from './subject-ratings';
+import { CriterionLabel, ReviewCriteria, useReviewCriteria, type Criterion } from './subject-review-criteria';
 import { bookReviewBandLabel, workRatingBands, type BookReviewStarFilter } from './work-rating-distribution';
 
 /** The dedicated Reviews route shares the public rating cache with the Overview. */
@@ -63,7 +63,7 @@ type ReviewSearchProps = {
   region: CommunityRegion;
   summary: ReactNode;
   themes: ReactNode;
-  question?: Pick<RatingQuestion, 'id' | 'label'> | undefined;
+  question?: Criterion | undefined;
   locale: string;
   listControls: ReactNode;
   sources: ReviewSources;
@@ -133,6 +133,8 @@ function ReviewSearch({
   const unfiltered = new URLSearchParams(params);
   if (active?.q) unfiltered.set('q', active.q);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const questions = useReviewCriteria(filtersOpen, locale, question, active?.ratingQuestionId);
+  const custom = !!active?.ratingQuestionId && active.ratingQuestionId !== BOOK_REVIEW_QUESTION_ID;
   const criterionHref = (id?: string) => {
     const next = new URLSearchParams(unfiltered);
     if (id) next.set('ratingQuestionId', id);
@@ -164,10 +166,12 @@ function ReviewSearch({
   };
   const options = { locale: locale as never };
   const label = m.subject_book_review_search({}, options);
+  const chart = request?.place === PAGE_GLOBAL_CONTEXT && hasStarLinks(sources);
   const ratings = request?.place === PAGE_GLOBAL_CONTEXT && (
     <ReviewRatings
       locale={locale}
       starFilter={starFilter}
+      replacesQuestion={chart && custom}
       subjectId={request.id}
       sources={sources}
       {...(retryPage ? { retryPage } : {})}
@@ -178,7 +182,6 @@ function ReviewSearch({
     'h-auto min-h-9 max-w-full py-1.5 whitespace-normal pointer-coarse:min-h-11',
   );
   const introduction = <ReviewIntroduction ratings={ratings} themes={themes} summary={summary} />;
-  const chart = request?.place === PAGE_GLOBAL_CONTEXT && hasStarLinks(sources);
   const criterion = withCriterion.toString();
   const pathname = base.pathname;
   const emptyVisit = !active && !request?.cursor && !result?.threads.length && !result?.next;
@@ -309,16 +312,23 @@ function ReviewSearch({
               {chart ? m.rating_population_source_question({}, options) : m.search_filters({}, options)}
               <ChevronDown aria-hidden="true" className="size-4 group-open/criterion:rotate-180" />
             </DisclosureSummary>
+            {active?.stars !== undefined && (
+              <p className="mt-2 text-sm text-muted-foreground">{m.review_rating_replace_range({}, options)}</p>
+            )}
             <ReviewCriteria
-              open={filtersOpen}
-              key={locale}
+              {...questions}
               locale={locale}
-              question={question}
               active={active?.ratingQuestionId}
               href={criterionHref}
               follow={followFilter}
               actionClass={actionClass}
             />
+            {!chart && (
+              <p className="mt-3 text-sm font-medium">
+                {m.review_rating_overall({}, options)}
+                {custom && <span className="block font-normal">{m.review_rating_replace_question({}, options)}</span>}
+              </p>
+            )}
             {!chart && (
               <ul className="mt-2 flex flex-wrap gap-x-5 text-sm [&_a]:min-h-11 [&_a[aria-current=true]]:underline">
                 {BOOK_REVIEW_STAR_BANDS.map((stars) => (
@@ -340,13 +350,13 @@ function ReviewSearch({
         {active?.ratingQuestionId && (
           <a data-review-criterion="" className={removeClass} href={criterionHref()} onClick={followFilter}>
             <span className="sr-only">{m.subject_book_review_any_criterion({}, options)}</span>
-            <bdi className="min-w-0 wrap-anywhere">
-              {question && active.ratingQuestionId === question.id ? (
-                question.label
-              ) : (
-                <ActiveReviewCriterion key={active.ratingQuestionId} id={active.ratingQuestionId} locale={locale} />
-              )}
-            </bdi>
+            {questions.current ? (
+              <CriterionLabel item={questions.current} />
+            ) : active.ratingQuestionId === BOOK_REVIEW_QUESTION_ID ? (
+              m.review_rating_overall({}, options)
+            ) : (
+              m.subject_book_review_filtered({}, options)
+            )}
             <X aria-hidden="true" className="size-4 shrink-0" />
           </a>
         )}
