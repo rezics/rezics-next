@@ -182,8 +182,7 @@ then one source and can retain one exact retry payload. There is no recursive in
 
 ## Copy and portable export
 
-Launch export is one selected document, with an optional separately requested Markdown rendering. The primary
-artifact is a versioned `knowledge-document-export-v1` JSON envelope containing the existing Document version/profile
+Native export selects one document. The primary artifact is a versioned `knowledge-document-export-v1` JSON envelope containing the existing Document version/profile
 and snapshot, selected document/revision identity, language, licence, permitted provenance and a typed reference
 manifest preserving target kinds, exact revision/digest/block selections and relation roles. Serialize with the
 existing canonical JSON rules; validate the envelope and the contained Document independently. This wrapper is an
@@ -200,9 +199,9 @@ Single-document copy uses the same permitted selected representation, creates ne
 remaps source-local anchors, and retains exact external references and provenance. It never clones hidden revisions,
 target content, public grants or child documents. The copy starts private in the destination owner's notebook.
 
-Decision: native export uses canonical JSON only; Document currently provides Markdown import but no permitted
-Markdown exporter. Owner export requires an explicit revision ID; public export and copy use the same current
-publication disclosure as the public reader, even for the author. Copy requests pin an exact revision and use the
+Native export uses canonical JSON only. Owner export requires an explicit revision ID.
+Public export and copy use the same current publication disclosure as the public reader, even for the author.
+Copy requests pin an exact revision and use the
 destination notebook's existing account authority, structure CAS and receipt transaction. The versioned reference
 component is `rezics.knowledge.reference` version `1`, with only `{referenceId}` in its opaque payload; the revision
 stores the finite-role typed manifest separately. Missing targets become unavailable markers without target IDs.
@@ -256,6 +255,24 @@ refresh, review and confirmation. An unknown result keeps the exact source, dest
 credential for explicit replay. A separate exact copied-revision readback precedes editor resume. Source loss,
 session/CSRF/exposure replacement, locale/address change and departure retire callbacks, selections and bytes.
 Illustrative Transfer stories cover the six named states.
+
+### Export selected pages as Markdown
+
+The [Web notebook action](../products/personal/knowledge.md#take-selected-notebook-pages-with-you)
+projects up to eight admitted owner exports into a local Markdown ZIP. It requires outline,
+private reading, own export and collaboration access. The owner check and an empty account
+and realm grant page with no continuation bracket each pass. Review and download separately
+read the placements, current heads and exact authoring exports. A mismatched structure, title,
+revision, digest or manifest invalidates the selection. These are sequential observations.
+There is no atomic notebook snapshot or continuing control over a downloaded file.
+
+Number pages in outline order. Resolve a live reference only to its selected page and a
+revision reference only to the same selected revision and digest without a block locator.
+Do not follow targets. A link in Markdown no longer pins a revision. Only visible text,
+supported labels and generated relative links enter the files. Exclude native IDs,
+provenance fields, hidden content, media payloads and metadata. Authored text can itself
+contain private information. Reopen the ZIP locally through the folder reader to verify
+every file and link before offering delivery. The standard folder limits apply.
 
 ### Restore authoring files
 

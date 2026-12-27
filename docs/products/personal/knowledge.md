@@ -233,6 +233,32 @@ link from an earlier page, choose **Add a Links child page**. This keeps
 the original page intact. Open a saved page and choose **Read in this
 notebook** on a reference to follow it.
 
+### Take selected notebook pages with you
+
+Save your edits, then open an unshared notebook you own and choose
+**Export Markdown**. Expand branches and use **More** where needed.
+The filter searches loaded titles. Check up to eight pages individually.
+Selecting a parent leaves its children unchecked. Only saved pages travel.
+
+Choose **Review selection**. Check the numbered paths in outline order
+and the links below each file. A checked parent can be both a page and a
+folder. Unchecked parents have numbered folders without titles. Each
+Markdown file starts with the page title, including characters shortened
+or removed from the filename.
+
+**Download ZIP** checks the saved pages and current access again.
+If a page changed or a read failed, check the notebook and start again.
+Cancel before download to discard the selection. Keep the ZIP private.
+You can unzip it for a Markdown reader or review it in **Import folder**.
+Importing creates new pages. Numbered filenames and literal Markdown
+remain visible, and folders become separate parent pages.
+
+Use a [native backup](../../knowledge/references.md#restore-authoring-files)
+when you need to restore writing. Markdown keeps visible prose and
+matching links within the selection. Other references become text.
+Attachments, spoilers, formatting, revision history and exact citation
+semantics do not travel. See the [worked example](../../research/product-visits/notebookout.md).
+
 ## Follow the evidence
 
 Open **Research** at `/knowledge/research` or choose **Compare sources** in a published
