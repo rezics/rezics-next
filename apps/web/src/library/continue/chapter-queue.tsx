@@ -1,0 +1,405 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { useRouter } from '@tanstack/react-router';
+import { ArrowRight, Check } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type Ref } from 'react';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
+import { restoreHistoryReturnFocus } from '../../shell/history-return-focus';
+import { languageName } from '../../subject/language';
+import { chapterMarks, type ChapterMarks } from './chapter-marks';
+import { readChapterWindow, type ChapterWindow, type QueueChapter } from './chapter-queue-read';
+import type { AvailableChapter } from './hosted-checkpoint-comparison';
+import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointItem } from './hosted-checkpoint-source';
+
+type WindowPosition = { direction: 'next' | 'previous'; cursor: string | undefined; trail: PageTrail };
+export type ChapterQueueReturn = WindowPosition & { subjectId: string; revision: string; occurrence: string };
+export type QueueOwner = { viewer: string; current: () => boolean; returning?: ChapterQueueReturn | undefined };
+export type OpenChapter = (event: MouseEvent<HTMLAnchorElement>, queue?: ChapterQueueReturn) => void;
+
+type Props = {
+  locale: Locale;
+  bookHref: HostedCheckpointHref;
+  openChapter: OpenChapter;
+  owner: QueueOwner;
+  clue: (item: AvailableChapter) => React.ReactNode;
+};
+const first = (direction: WindowPosition['direction']): WindowPosition => ({
+  direction,
+  cursor: undefined,
+  trail: startTrail(undefined),
+});
+const control = {
+  type: 'button',
+  size: 'sm',
+  variant: 'outline',
+  className: 'ui-control-sm h-auto max-w-full whitespace-normal',
+} as const;
+const destination =
+  'ui-control-sm flex min-w-0 items-center gap-1 rounded-sm text-destination underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
+
+export function ChapterQueue({
+  items,
+  listRef,
+  ...props
+}: Props & {
+  items: HostedCheckpointItem[];
+  listRef: Ref<HTMLUListElement> | undefined;
+}) {
+  const options = { locale: props.locale };
+  const list = useRef<HTMLDivElement>(null);
+  const [start, setStart] = useState(() => {
+    const index = items.findIndex(
+      (item) => item.availability === 'available' && item.subjectId === props.owner.returning?.subjectId,
+    );
+    return Math.max(0, index - (index % 2));
+  });
+  const move = (offset: number) => {
+    setStart(start + offset);
+    list.current?.focus();
+    list.current?.scrollIntoView({ block: 'start' });
+  };
+  return (
+    <div ref={list} tabIndex={-1} className="scroll-mt-24 space-y-2 text-sm wrap-anywhere focus-visible:outline-ring">
+      <p className="text-muted-foreground">{m.chapterqueue_hint({}, options)}</p>
+      <ul ref={listRef} className="grid gap-x-8 lg:grid-cols-2">
+        {items.slice(start, start + 2).map((item, index) =>
+          item.availability === 'available' ? (
+            <Work key={item.subjectId + ':' + item.revision} {...props} item={item} />
+          ) : (
+            <li key={index} className="border-b py-3 text-muted-foreground">
+              {m.book_reader_checkpoint_withheld({}, options)}
+            </li>
+          ),
+        )}
+      </ul>
+      {items.length > 2 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {start > 0 && (
+            <Button {...control} onClick={() => move(-2)}>
+              {m.chapterqueue_previous({}, options)}
+            </Button>
+          )}
+          <span className="text-muted-foreground tabular-nums">
+            {start + 1}–{Math.min(items.length, start + 2)} / {items.length}
+          </span>
+          {start + 2 < items.length && (
+            <Button {...control} onClick={() => move(2)}>
+              {m.chapterqueue_more({}, options)}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { item: AvailableChapter }) {
+  const options = { locale };
+  const router = useRouter();
+  const host = useRef<HTMLLIElement>(null);
+  const { subjectId, revision } = item;
+  const { viewer, returning } = owner;
+  const language = item.bodyLanguage ?? item.resolvedLanguage;
+  const title = item.work?.value ?? item.title;
+  const [position, setPosition] = useState<WindowPosition>(() =>
+    returning?.subjectId === subjectId && returning.revision === revision ? returning : first('next'),
+  );
+  const { cursor, direction, trail } = position;
+  const searchBudget = useRef(0);
+  const [result, setResult] = useState<ChapterWindow>();
+  const [marks, setMarks] = useState<ChapterMarks | null>(null);
+  const [writing, setWriting] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  const scope = [viewer, subjectId, item.catalogueId, language ?? ''];
+  const chapters = (page: Extract<ChapterWindow, { state: 'ready' }>) => [
+    page.saved,
+    ...page.items.filter((row): row is QueueChapter => !!row),
+  ];
+
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    active.current = controller;
+    const { signal } = controller;
+    async function load() {
+      if (!owner.current()) return;
+      const page = await readChapterWindow({
+        data: {
+          viewer,
+          subjectId,
+          revision,
+          locale,
+          direction,
+          ...(cursor && { cursor }),
+        },
+        signal,
+      });
+      if (signal.aborted || !owner.current()) return;
+      const history = page.state === 'ready' ? await chapterMarks(scope, chapters(page), signal) : null;
+      if (signal.aborted || !owner.current()) return;
+      // Stop on an unknown slot, a correction, or the first unmarked text. Skip at most two whole windows.
+      if (
+        page.state === 'ready' &&
+        history &&
+        searchBudget.current > 0 &&
+        page.nextCursor &&
+        !trail.prior.includes(page.nextCursor) &&
+        page.items.length &&
+        page.items.every((row) => row && history.get(row.occurrence) === 'read')
+      ) {
+        searchBudget.current--;
+        setPosition({
+          direction,
+          cursor: page.nextCursor,
+          trail: advanceTrail(trail, cursor, page.nextCursor, 'next'),
+        });
+        return;
+      }
+      setResult(page);
+      setMarks(history);
+    }
+    void load().catch(() => {
+      if (!signal.aborted && owner.current()) setResult({ state: 'unavailable' });
+    });
+    return () => controller.abort();
+  }, [item, viewer, locale, position]);
+
+  useLayoutEffect(() => {
+    const node = host.current;
+    if (!result || !node || returning?.subjectId !== subjectId || !owner.current()) return;
+    restoreHistoryReturnFocus(
+      router,
+      'saved-chapters',
+      node,
+      viewer,
+      () =>
+        Array.from(node.querySelectorAll<HTMLAnchorElement>('a[href]')).find(
+          (link) => link.dataset.occurrence === returning.occurrence && revision === returning.revision,
+        ) ??
+        node.querySelector<HTMLAnchorElement>('a[href]') ??
+        undefined,
+    );
+  }, [result, returning, viewer, router, subjectId, revision]);
+
+  function move(next: WindowPosition, extraWindows = 0) {
+    if (writing || !owner.current()) return;
+    host.current?.focus({ preventScroll: true });
+    host.current?.scrollIntoView({ block: 'start' });
+    searchBudget.current = extraWindows;
+    setResult(undefined);
+    setPosition(next);
+  }
+  function open(event: MouseEvent<HTMLAnchorElement>, occurrence: string) {
+    if (writing) return event.preventDefault();
+    openChapter(event, { ...position, subjectId, revision, occurrence });
+  }
+  async function mark(chapter: QueueChapter, read: boolean) {
+    const signal = active.current?.signal;
+    if (!signal || signal.aborted || !owner.current() || writing || result?.state !== 'ready') return;
+    setWriting(true);
+    const next = await chapterMarks(scope, chapters(result), signal, { chapter, read });
+    if (signal.aborted || !owner.current()) return;
+    setMarks(next);
+    setWriting(false);
+  }
+
+  const earlier = direction === 'previous';
+  const page = result?.state === 'ready' ? result : null;
+  const rows = page ? (earlier ? [...page.items].reverse() : page.items) : [];
+  const available = rows.filter((row): row is QueueChapter => !!row);
+  const pending = available.filter((row) => marks?.get(row.occurrence) !== 'read');
+  const peers = identityPeers(
+    page ? [page.saved, ...available] : available,
+    (row) => row.occurrence,
+    (row) => [row.title],
+  );
+  const heading = earlier ? m.chapterqueue_before({}, options) : m.chapterqueue_after({}, options);
+  function toggle(row: QueueChapter) {
+    const read = marks?.get(row.occurrence) === 'read';
+    const tied = peers.get(row.occurrence);
+    return (
+      marks && (
+        <Button
+          {...control}
+          variant={read ? 'secondary' : 'outline'}
+          aria-pressed={read}
+          aria-disabled={writing}
+          onClick={() => void mark(row, !read)}
+        >
+          {read && <Check aria-hidden />}
+          {read ? m.chapterqueue_read({}, options) : m.chapterqueue_mark({}, options)}
+          <span className="sr-only">
+            {' '}
+            · {row.title} {tied && shortenIdentifier(row.occurrence, tied)}
+          </span>
+        </Button>
+      )
+    );
+  }
+  function link(row: QueueChapter) {
+    const tied = peers.get(row.occurrence);
+    return (
+      <a
+        className={destination}
+        href={row.href}
+        hrefLang={language}
+        data-history-return-key={subjectId}
+        data-occurrence={row.occurrence}
+        onClick={(event) => open(event, row.occurrence)}
+      >
+        {marks && row === pending[0] && <ArrowRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />}
+        <span className="min-w-0">
+          <bdi lang={language}>{row.title}</bdi>
+          {tied && <bdi dir="ltr"> · {shortenIdentifier(row.occurrence, tied)}</bdi>}
+          {marks?.get(row.occurrence) === 'changed' && (
+            <span className="block font-medium text-foreground">{m.chapterqueue_changed({}, options)}</span>
+          )}
+        </span>
+      </a>
+    );
+  }
+  const detail = clue(item);
+  return (
+    <li tabIndex={-1} ref={host} className="min-w-0 scroll-mt-24 space-y-2 border-b py-3 focus-visible:outline-ring">
+      <h3 className="text-base font-semibold">
+        <bdi lang={item.work?.language ?? language}>{title}</bdi>
+        {detail && <> · {detail}</>}
+        {language && (
+          <span className="text-sm font-normal text-muted-foreground">
+            {' '}
+            · {languageName(language, locale) ?? language}
+          </span>
+        )}
+      </h3>
+      <div className="flex items-center justify-between gap-2">
+        <a
+          href={hostedCheckpointHref(item, locale, bookHref)}
+          className={destination}
+          hrefLang={language}
+          data-history-return-key={subjectId}
+          data-occurrence="saved"
+          onClick={(event) => open(event, 'saved')}
+        >
+          <span className="min-w-0">
+            {m.book_reader_checkpoint_go({}, options)}
+            {item.work && (
+              <>
+                {' '}
+                · <bdi lang={language}>{item.title}</bdi>
+              </>
+            )}
+            {page && !page.revised && marks?.get(page.saved.occurrence) === 'changed' && (
+              <span className="block font-medium text-foreground">{m.chapterqueue_changed({}, options)}</span>
+            )}
+          </span>
+        </a>
+        {page && !page.revised && toggle(page.saved)}
+      </div>
+      {page ? (
+        <>
+          {page.revised && (
+            <div>
+              <p>{m.library_hosted_revised({}, options)}</p>
+              <div className="flex items-center justify-between gap-2">
+                {link(page.saved)}
+                {toggle(page.saved)}
+              </div>
+            </div>
+          )}
+          {!marks && (
+            <div role="status">
+              {m.chapterqueue_storage({}, options)}{' '}
+              <Button {...control} onClick={() => move({ ...position })}>
+                {m.gaprelease_retry({}, options)}
+              </Button>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-1 border-t pt-2">
+            <p aria-live="polite" className="font-medium">
+              {heading}
+              {marks && available.length > 0 && <> · {m.chapterqueue_left({ count: pending.length }, options)}</>}
+            </p>
+            <Button {...control} disabled={writing} onClick={() => move(first(earlier ? 'next' : 'previous'))}>
+              {earlier ? m.chapterqueue_after({}, options) : m.chapterqueue_before({}, options)}
+            </Button>
+          </div>
+          <ul className="divide-y">
+            {rows.map((row, i) =>
+              row ? (
+                <li key={row.occurrence} className="flex items-center justify-between gap-2 py-1">
+                  {link(row)}
+                  {toggle(row)}
+                </li>
+              ) : (
+                <li key={i} className="py-2 text-muted-foreground">
+                  {m.chapterqueue_withheld({}, options)}
+                </li>
+              ),
+            )}
+          </ul>
+          {!rows.length && (
+            <p className="text-muted-foreground">
+              {page.nextCursor || cursor
+                ? m.chapterqueue_sparse({}, options)
+                : earlier
+                  ? m.chapterqueue_start({}, options)
+                  : m.gaprelease_end({}, options)}
+            </p>
+          )}
+          {page.nextCursor && marks && pending.length === 0 && !trail.prior.includes(page.nextCursor) && (
+            <Button
+              {...control}
+              disabled={writing}
+              onClick={() =>
+                move(
+                  {
+                    direction,
+                    cursor: page.nextCursor ?? undefined,
+                    trail: advanceTrail(trail, cursor, page.nextCursor ?? undefined, 'next'),
+                  },
+                  2,
+                )
+              }
+            >
+              {m.chapterqueue_find({}, options)}
+            </Button>
+          )}
+          <VisitedPageNavigation
+            section={heading + ' · ' + title}
+            locale={locale}
+            current={cursor}
+            trail={trail}
+            offered={page.nextCursor}
+            busy={writing}
+            onSelect={(target, movement) =>
+              move({ direction, cursor: target, trail: advanceTrail(trail, cursor, target, movement) })
+            }
+          />
+        </>
+      ) : !result ? (
+        <p role="status">{m.gaprelease_checking({}, options)}</p>
+      ) : (
+        <div role="status" className="space-y-2">
+          <p>
+            {result.state === 'stale'
+              ? m.library_hosted_save_changed({}, options)
+              : result.state === 'language'
+                ? m.library_hosted_language_missing({}, options)
+                : result.state === 'changed'
+                  ? m.chapterqueue_refresh({}, options)
+                  : result.state === 'unavailable'
+                    ? m.gapedition_error({}, options)
+                    : m.gapedition_missing({}, options)}
+          </p>
+          {result.state !== 'stale' && (
+            <Button {...control} onClick={() => move(result.state === 'changed' ? first(direction) : { ...position })}>
+              {m.gaprelease_retry({}, options)}
+            </Button>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}

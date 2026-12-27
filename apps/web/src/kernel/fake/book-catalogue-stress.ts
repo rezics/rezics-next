@@ -216,7 +216,7 @@ const catalogueBySubject = new Map(catalogues.filter((book) => book.threadId).ma
 const originalBySubject = new Map(catalogues.filter((book) => !book.threadId).map((book) => [book.subject, book]));
 const catalogueById = new Map(catalogues.map((catalogue) => [catalogue.revision.catalogueId, catalogue]));
 
-export type SerialVisit = 'appended' | 'waiting' | 'withdrawn' | 'interrupted';
+export type SerialVisit = 'appended' | 'waiting' | 'withdrawn' | 'interrupted' | 'backlog';
 const serialSubject = catalogueStressVolumeSubject(novelCatalogueStress, 1).id;
 const serialBook = catalogueBySubject.get(serialSubject)!;
 const previousSerial = {
@@ -228,6 +228,7 @@ const previousSerial = {
   },
 };
 const extendedSerial = { ...serialBook };
+const backlog = { ...serialBook };
 let serialVisit: { mode: SerialVisit } | undefined;
 export function prepareSerialChapters(mode: SerialVisit) {
   const visit = { mode };
@@ -238,7 +239,8 @@ export function prepareSerialChapters(mode: SerialVisit) {
 }
 
 function storyCatalogue(subject: string) {
-  if (serialVisit && subject === serialSubject) return serialVisit.mode === 'waiting' ? previousSerial : extendedSerial;
+  if (serialVisit && subject === serialSubject)
+    return serialVisit.mode === 'waiting' ? previousSerial : serialVisit.mode === 'backlog' ? backlog : extendedSerial;
   const original = readingEditions?.originals ? originalBySubject.get(subject) : undefined;
   return original ?? catalogueBySubject.get(subject);
 }
@@ -574,7 +576,9 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
     catalogue =
       release === previousSerial.revision.revisionId || serialVisit.mode === 'waiting'
         ? previousSerial
-        : extendedSerial;
+        : serialVisit.mode === 'backlog'
+          ? backlog
+          : extendedSerial;
   }
   if (
     !catalogue ||
@@ -653,27 +657,37 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
   if (!placement) return { status: 404, code: 'not_found' };
   if (operation === 'navigation') {
     const index = placement.kind === 'chapter' ? placed.chapters.indexOf(placement) : -1;
-    const adjacent = placed.chapters[index + (query.get('direction') === 'previous' ? -1 : 1)];
-    if (catalogue === extendedSerial && serialVisit?.mode === 'withdrawn' && adjacent?.chapter === 5)
-      return {
-        status: 200,
-        ...identity,
-        items: [
-          {
+    const previous = query.get('direction') === 'previous';
+    const key = occurrenceId + '/' + query.get('direction');
+    const limit = Number(query.get('limit') ?? 1);
+    const cursor = query.get('cursor');
+    const coordinate = cursor ? cursors.get(cursor) : undefined;
+    if (cursor && (!coordinate || coordinate.catalogue !== catalogue || coordinate.parent !== key))
+      return { status: 400, code: 'invalid_page' };
+    const start = coordinate?.start ?? 0;
+    const chapters =
+      index < 0 ? [] : previous ? placed.chapters.slice(0, index).reverse() : placed.chapters.slice(index + 1);
+    const items = await Promise.all(
+      chapters.slice(start, start + limit).map(async (adjacent) => {
+        if (
+          (catalogue === extendedSerial && serialVisit?.mode === 'withdrawn' && adjacent.chapter === 5) ||
+          (catalogue === backlog && adjacent.chapter === 8)
+        )
+          return {
             kind: 'chapter',
             availability: 'unavailable',
             occurrenceId: adjacent.id,
             parentId: adjacent.parent,
             position: adjacent.ordinal,
-          },
-        ],
-        nextCursor: null,
-      };
+          };
+        return occurrence(catalogue, adjacent, request);
+      }),
+    );
     return {
       status: 200,
       ...identity,
-      items: index >= 0 && adjacent ? [await occurrence(catalogue, adjacent, request)] : [],
-      nextCursor: null,
+      items,
+      nextCursor: start + limit < chapters.length ? nextCursor(catalogue, key, start + limit) : null,
     };
   }
 

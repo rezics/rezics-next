@@ -25,6 +25,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../she
 import { languageName } from '../../subject/language';
 import { useLibraryApplication, useSession } from '../application';
 import { rememberSavedChapter, savedChapterOrigin } from './hosted-checkpoint-return';
+import { ChapterQueue, type OpenChapter, type QueueOwner } from './chapter-queue';
 import { SectionHeading } from '../section-heading';
 import { HostedCheckpointComparison, type AvailableChapter, type CheckChapter } from './hosted-checkpoint-comparison';
 import { checkLibraryHostedChapter, readLibraryHostedCheckpoints } from './hosted-checkpoint-read';
@@ -72,7 +73,30 @@ function CurrentHostedCheckpointBooks(props: Props) {
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getServerSnapshot);
   const list = useRef<HTMLUListElement>(null);
   const restored = useRef<string | null>(null);
-  const origin = preview ? savedChapterOrigin(router) : undefined;
+  const origin = savedChapterOrigin(router);
+  const { subject: viewer, identity } = observer.read();
+  const [queue, setQueue] = useState<{ identity: object; returning: QueueOwner['returning'] } | null>(() =>
+    !preview && origin?.queue && origin.current(client, locale, viewer) ? { identity, returning: origin.queue } : null,
+  );
+  useLayoutEffect(() => {
+    if (!queue) return;
+    if (queue.identity !== identity) {
+      setQueue(null);
+      return;
+    }
+    const close = () => setQueue(null);
+    window.addEventListener('pagehide', close);
+    return () => window.removeEventListener('pagehide', close);
+  }, [queue, identity]);
+  const showingQueue = queue?.identity === identity;
+  const queueOwner =
+    !preview && viewer && showingQueue
+      ? {
+          viewer,
+          current: () => controller.getSnapshot() === snapshot,
+          returning: queue.returning,
+        }
+      : undefined;
   const returningTo = origin?.current(client, locale, observer.read().subject) ? origin.subjectId : undefined;
   useLayoutEffect(() => {
     const previous = savedChapterOrigin(router);
@@ -103,6 +127,7 @@ function CurrentHostedCheckpointBooks(props: Props) {
       restored.current = null;
     }
     // One checkpoint belongs to each work. A deliberate replacement changes its address and order.
+    if (previous.queue && showingQueue) return;
     restoreHistoryReturnFocus(router, 'saved-chapters', rows, owner, (subject) =>
       Array.from(rows.querySelectorAll<HTMLAnchorElement>('a[href]')).find(
         (link) => link.dataset.historyReturnKey === subject,
@@ -127,11 +152,15 @@ function CurrentHostedCheckpointBooks(props: Props) {
     <HostedCheckpointBooksView
       {...props}
       checkChapter={checkChapter}
+      queueOwner={queueOwner}
+      toggleQueue={() => {
+        if (snapshot === controller.getSnapshot()) setQueue(showingQueue ? null : { identity, returning: undefined });
+      }}
       returningTo={returningTo}
       listRef={list}
       snapshot={snapshot}
       captureFocusScope={captureFocusScope}
-      openChapter={(event) => {
+      openChapter={(event, originQueue) => {
         if (event.defaultPrevented) return;
         if (controller.getSnapshot() !== snapshot) {
           event.preventDefault();
@@ -170,6 +199,7 @@ function CurrentHostedCheckpointBooks(props: Props) {
             key,
             page,
             subjectId,
+            ...(originQueue && { queue: originQueue }),
             preview: preview ?? false,
             current: (cache, language, viewer) =>
               cache === client && locale === language && viewer === subject && observer.read().identity === identity,
@@ -210,13 +240,17 @@ export function HostedCheckpointBooksView({
   captureFocusScope,
   openChapter,
   checkChapter,
+  queueOwner,
+  toggleQueue,
   listRef,
   returningTo,
 }: Props & {
   snapshot: HostedCheckpointWindowSnapshot;
   actions?: Actions;
   captureFocusScope?: CaptureFocusScope;
-  openChapter?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  openChapter?: OpenChapter;
+  queueOwner?: QueueOwner | undefined;
+  toggleQueue?: () => void;
   checkChapter?: CheckChapter;
   listRef?: Ref<HTMLUListElement>;
   returningTo?: string | undefined;
@@ -399,7 +433,24 @@ export function HostedCheckpointBooksView({
             {m.library_hosted_title({}, options)}
           </h2>
         ) : (
-          <SectionHeading id="library-hosted-books">{m.library_hosted_title({}, options)}</SectionHeading>
+          <>
+            <SectionHeading id="library-hosted-books">{m.library_hosted_title({}, options)}</SectionHeading>
+            {toggleQueue && items.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant={queueOwner ? 'default' : 'outline'}
+                className="ui-control-sm"
+                aria-pressed={!!queueOwner}
+                onClick={() => {
+                  setExpanded(null);
+                  toggleQueue();
+                }}
+              >
+                {m.chapterqueue_title({}, options)}
+              </Button>
+            )}
+          </>
         )}
       </div>
       <div aria-live="polite" aria-atomic="true" className="min-w-0 flex-1 wrap-anywhere empty:hidden">
@@ -410,7 +461,17 @@ export function HostedCheckpointBooksView({
           </p>
         ) : null}
       </div>
-      {items.length ? (
+      {items.length && queueOwner && openChapter ? (
+        <ChapterQueue
+          items={items}
+          owner={queueOwner}
+          bookHref={bookHref}
+          locale={locale}
+          clue={subjectClue}
+          openChapter={openChapter}
+          listRef={listRef}
+        />
+      ) : items.length ? (
         <ul
           ref={listRef}
           className={
