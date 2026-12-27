@@ -6,7 +6,14 @@ import { knowledgeEditorLabels } from './editor-labels';
 
 type Props = Pick<
   RichTextEditorProps,
-  'editPositionRef' | 'value' | 'onChange' | 'readOnly' | 'actions' | 'onSnapshotError' | 'onSnapshotPending'
+  | 'onEditPosition'
+  | 'editPositionRef'
+  | 'value'
+  | 'onChange'
+  | 'readOnly'
+  | 'actions'
+  | 'onSnapshotError'
+  | 'onSnapshotPending'
 > & {
   locale: string;
   onShortcut: () => void;

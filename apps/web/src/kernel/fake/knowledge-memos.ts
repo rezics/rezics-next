@@ -107,6 +107,7 @@ function fieldNotes() {
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.memoId.localeCompare(a.memoId));
 }
 type Scenario =
+  | 'pause'
   | 'tag-batch'
   | 'forms'
   | 'tags'
@@ -294,6 +295,8 @@ function setup(mode: Scenario) {
     slow: mode === 'find',
     changedMatch: mode === 'find' ? items[1152]?.memoId : mode === 'forms' ? items[0]?.memoId : undefined,
     inspected: false,
+    refuse: mode === 'pause',
+    expired: mode === 'pause' ? items[2]?.memoId : undefined,
     lost: mode === 'lost',
     failedRead: mode === 'lost' || mode === 'week' || mode === 'forms',
     newRevision: mode === 'week' ? items[0]?.memoId : undefined,
@@ -348,6 +351,7 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
       if (trash) rows.sort((a, b) => b.deletedAt!.localeCompare(a.deletedAt!));
       return page(rows.map(row), query);
     }
+    if (visit.expired === id) return { status: 403, code: 'forbidden', headers };
     if (!item || item.deletedAt) return missing;
     if (visit.failedRead) {
       visit.failedRead = false;
@@ -469,6 +473,10 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     return { status: 200, items, examined: at - offset, next: at < candidates.length ? String(at) : null, headers };
   }
   if (!key) return invalid;
+  if (visit.refuse) {
+    visit.refuse = false;
+    return invalid;
+  }
   const content = JSON.stringify([request.url, request.method, input]);
   const prior = visit.commands.get(key);
   if (prior)

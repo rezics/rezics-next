@@ -162,6 +162,18 @@ export const WeeklyReview: Story = {
   },
   render: screen('week'),
 };
+export const PauseDraft: Story = {
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: {
+        story:
+          'The first save is refused. Set aside the draft, edit the pilot memo, switch drafts, finish the first and return to the edit. Open the rose memo to lose access.',
+      },
+    },
+  },
+  render: screen('pause'),
+};
 export const LostResponse: Story = {
   parameters: {
     docs: {

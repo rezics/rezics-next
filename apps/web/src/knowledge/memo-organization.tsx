@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { CircleHelp, Pin, Plus, Tags, X } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -115,6 +115,7 @@ export function MemoOrganizationEditor({
   changed,
   reader,
   revision,
+  pause,
   disabled,
 }: {
   value: OrganizationDraft;
@@ -122,10 +123,11 @@ export function MemoOrganizationEditor({
   changed: boolean;
   reader?: TagReader | undefined;
   revision?: number;
+  pause?: ReactNode;
   disabled: boolean;
 }) {
   const [composing, setComposing] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(!!value.input);
   const error = useId();
   const field = useRef<HTMLInputElement>(null);
   const tag = pendingTag(value);
@@ -165,6 +167,7 @@ export function MemoOrganizationEditor({
           <Tags aria-hidden />
           {m.notes_workspace_tags()}
         </Button>
+        {pause}
         {value.tags.map((entry, index) =>
           expanded ? (
             <Button
