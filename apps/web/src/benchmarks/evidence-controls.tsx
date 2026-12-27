@@ -11,31 +11,66 @@ import {
   AlertDialogTrigger,
 } from '@rezics/ui/shadcn/alert-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useState } from 'react';
+import type { BenchmarkDetail } from '@rezics/document/benchmark-tasks';
+import type { BenchmarkReport } from '@rezics/document/benchmark-reports';
+import { useRef, useState, type ReactNode } from 'react';
+import type { Labels } from '../subject/public-labels';
+import { PublicationSummary } from './publication-summary';
 import { m } from '../paraglide/messages.js';
-import { help, link, Text, type Send } from './shared';
+import { help, link, taskName, Text, type Send } from './shared';
 
-type RemoveProps = { id: string; send: Send; locked: boolean; entryId?: string; report?: boolean };
-export function Remove({ id, send, locked, entryId, report }: RemoveProps) {
+type RemoveProps = { send: Send; locked: boolean } & (
+  | { report: BenchmarkReport; labels: Labels }
+  | { detail: BenchmarkDetail }
+  | { detail: BenchmarkDetail; entry: { id: string; task: number }; children: ReactNode }
+);
+export function Remove(props: RemoveProps) {
+  const { send, locked } = props;
+  const report = 'report' in props;
+  const item = report ? props.report : props.detail;
+  const id = item.id;
+  const entry = 'entry' in props ? props.entry : undefined;
   const [open, setOpen] = useState(false);
-  const title = report ? m.benchmark_withdraw_report() : entryId ? m.benchmark_retract() : m.benchmark_withdraw();
+  const cancel = useRef<HTMLButtonElement>(null);
+  const title = report ? m.benchmark_withdraw_report() : entry ? m.benchmark_retract() : m.benchmark_withdraw();
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={locked} />}>{title}</AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
+      <AlertDialogTrigger
+        render={<Button variant="outline" size="sm" className="ui-control-sm text-destructive" disabled={locked} />}
+      >
+        {title}
+      </AlertDialogTrigger>
+      <AlertDialogContent
+        initialFocus={cancel}
+        className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-y-auto wrap-anywhere"
+      >
+        <AlertDialogHeader className="min-w-0">
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogDescription className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-3">
+          <span className="grid min-w-0 gap-3 overflow-y-auto overscroll-contain">
+            <PublicationSummary item={item} labels={report ? props.labels : undefined} />
+            {'entry' in props && (
+              <span className="grid min-w-0 gap-1 border-t pt-3">
+                <strong className="text-foreground">{taskName(props.entry.task)}</strong>
+                {props.children}
+              </span>
+            )}
+          </span>
+          <span>
             {report
               ? m.benchmark_withdraw_report_help()
-              : entryId
+              : entry
                 ? m.benchmark_retract_help()
                 : m.benchmark_withdraw_help()}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
+          </span>
+        </AlertDialogDescription>
+        <AlertDialogFooter className="min-w-0 sm:flex-wrap">
+          <AlertDialogCancel ref={cancel} className="ui-control">
+            {m.action_cancel()}
+          </AlertDialogCancel>
           <AlertDialogAction
+            className="ui-control"
             variant="destructive"
             disabled={locked}
             onClick={() => {
@@ -43,8 +78,8 @@ export function Remove({ id, send, locked, entryId, report }: RemoveProps) {
               send(
                 report
                   ? { kind: 'withdrawReport', id }
-                  : entryId
-                    ? { kind: 'retract', id, entryId }
+                  : entry
+                    ? { kind: 'retract', id, entryId: entry.id }
                     : { kind: 'withdraw', id },
               );
             }}

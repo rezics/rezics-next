@@ -75,6 +75,7 @@ export function DropdownEntries({
         className={entryRowClassName}
         disabled={entry.disabled}
         aria-current={entry.current ? 'page' : undefined}
+        closeOnClick={!entry.keepOpen}
         variant={entry.type === 'destructive' ? 'destructive' : 'default'}
         onClick={() => select(entry)}
       >

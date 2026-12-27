@@ -1,4 +1,6 @@
 import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+import { sharedStateLabel } from '../profiles';
 import type {
   MalFailureKind,
   MalLabelOutcome,
@@ -92,6 +94,14 @@ export function malMatchLabel(match: MalMatch, skipped: boolean): string {
 
 export function malKindLabel(kind: MalPreviewRow['kind']): string {
   return kind === 'anime' ? m.library_mal_kind_anime() : m.library_mal_kind_manga();
+}
+
+export function malTargetFallback(peers: readonly string[] = []) {
+  return { loading: m.library_mal_target_loading(), unavailable: m.library_archive_present_title_unavailable(), peers };
+}
+
+export function malProposedState(id: string, role: MalPreviewRow['role']) {
+  return sharedStateLabel({ id, role }, getLocale())?.text ?? id;
 }
 
 export function malOutcomeLabel(status: MalOutcomeStatus): string {
