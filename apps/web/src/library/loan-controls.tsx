@@ -325,7 +325,13 @@ export function LoanControls({
           loan?.dueOn &&
           originating.isCurrent('copy.list') &&
           (loanCalendarDate(loan) ? (
-            <LoanEvent key={loan.id} item={item} origin={originating} disabled={disabled || checking} />
+            <LoanEvent
+              key={loan.id}
+              onRefresh={!exactRefresh && !inspectedCopy ? onRefresh : undefined}
+              item={item}
+              origin={originating}
+              disabled={disabled || checking}
+            />
           ) : loan.state === 'returned' || loan.state === 'voided' ? (
             <CalendarCorrection day={loan.dueOn} id={loan.id} />
           ) : null)}

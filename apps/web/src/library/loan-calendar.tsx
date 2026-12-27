@@ -15,13 +15,15 @@ import type { LoansPageData } from './loans-read';
 type Props = { origin: LoansOrigin; address: LoansAddress };
 
 export function LoanCalendar({ origin, address, disabled }: Props & { disabled: boolean }) {
-  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<'choose' | 'review'>();
+  const open = !!step;
+  const review = step === 'review';
   const [visit, setVisit] = useState(origin);
   const trigger = useRef<HTMLButtonElement>(null);
   const copy = loanCalendarCopy(address.locale);
   if (visit.isCurrent !== origin.isCurrent) {
     setVisit(origin);
-    setOpen(false);
+    setStep(undefined);
   }
   return (
     <>
@@ -32,20 +34,27 @@ export function LoanCalendar({ origin, address, disabled }: Props & { disabled: 
         ref={trigger}
         disabled={disabled}
         aria-haspopup="dialog"
-        onClick={() => origin.isCurrent('copy.list') && setOpen(true)}
+        onClick={() => origin.isCurrent('copy.list') && setStep('choose')}
       >
         {copy.calendar}
       </Button>
       <ResponsiveDialog
         open={open}
-        onOpenChange={setOpen}
-        title={copy.calendar}
-        description={copy.choose}
+        onOpenChange={(next) => setStep(next ? 'choose' : undefined)}
+        title={review ? copy.review : copy.calendar}
+        description={review ? copy.privacy : copy.choose}
         closeLabel={m.library_loans_close()}
         finalFocus={() => trigger.current ?? false}
         className="sm:max-w-2xl gap-3"
       >
-        {open && <Selection origin={origin} address={address} />}
+        {open && (
+          <Selection
+            origin={origin}
+            address={address}
+            review={review}
+            setReview={(next) => setStep(next ? 'review' : 'choose')}
+          />
+        )}
       </ResponsiveDialog>
     </>
   );
@@ -53,12 +62,16 @@ export function LoanCalendar({ origin, address, disabled }: Props & { disabled: 
 
 type Choice = { item: LoanItem; title: string };
 
-function Selection({ origin, address }: Props) {
+function Selection({
+  origin,
+  address,
+  review,
+  setReview,
+}: Props & { review: boolean; setReview: (next: boolean) => void }) {
   const copy = loanCalendarCopy(address.locale);
   const [request, setRequest] = useState(address);
   const [page, setPage] = useState<LoansPageData>();
   const [choices, setChoices] = useState(new Map<string, Choice>());
-  const [review, setReview] = useState(false);
   const { busy, changed, download, message, reset } = useLoanCalendarDownload(origin);
   const list = useRef<HTMLDivElement>(null);
   const { viewer, isCurrent } = origin;
@@ -132,7 +145,8 @@ function Selection({ origin, address }: Props) {
       className="min-w-0 text-sm text-foreground wrap-anywhere"
       onSubmit={(event) => {
         event.preventDefault();
-        if (review && !busy && choices.size && isCurrent('copy.list')) void download(event.currentTarget, selected);
+        if (review && !changed && !busy && choices.size && isCurrent('copy.list'))
+          void download(event.currentTarget, selected);
       }}
     >
       <div
@@ -140,11 +154,7 @@ function Selection({ origin, address }: Props) {
         tabIndex={-1}
         className="min-w-0 max-h-[48dvh] overflow-y-auto overscroll-contain outline-none sm:max-h-[54dvh]"
       >
-        {review ? (
-          <p className="pb-3 text-muted-foreground">
-            {copy.privacy} {copy.manual}
-          </p>
-        ) : (
+        {!review && (
           <>
             {(request.direction || request.dueThrough) && (
               <p className="flex flex-wrap gap-x-3 pb-2 font-medium">
@@ -185,7 +195,7 @@ function Selection({ origin, address }: Props) {
             const stale = changed?.has(loan.id);
             const renewed = changed?.get(loan.id);
             return (
-              <li key={loan.id} className="min-w-0 py-2 pe-2">
+              <li key={loan.id} className="min-w-0 py-1 pe-2">
                 <label className="flex min-h-11 items-start gap-3 py-1">
                   <input
                     type="checkbox"
@@ -200,7 +210,7 @@ function Selection({ origin, address }: Props) {
                         <bdi>{title.text}</bdi>
                       </strong>
                       {holding?.note && <span className="line-clamp-2">{holding.note}</span>}
-                      {holding?.location && (
+                      {holding?.location && (!review || !holding.note) && (
                         <span className="line-clamp-1 text-muted-foreground">{holding.location}</span>
                       )}
                     </span>
@@ -223,9 +233,11 @@ function Selection({ origin, address }: Props) {
                       )}
                     </p>
                   )}
-                  {review && choice && (
+                  {review && choice && !stale && (
                     <label className="mt-1 grid gap-1">
-                      <span className="text-xs font-medium">{m.library_loans_calendar_title()}</span>
+                      <span className="text-xs font-medium">
+                        {m.library_loans_calendar_title()} <span className="sr-only">{eventRef(loan.id)}</span>
+                      </span>
                       <Input
                         required
                         maxLength={120}
@@ -262,7 +274,22 @@ function Selection({ origin, address }: Props) {
           <span role="status" className="me-auto tabular-nums">
             {copy.selected} · {choices.size}
           </span>
-          {review ? (
+          {changed ? (
+            <Button
+              type="button"
+              className="ui-control"
+              onClick={() => {
+                const retained = new Map(choices);
+                for (const id of changed.keys()) retained.delete(id);
+                setChoices(retained);
+                reset();
+                setReview(false);
+                read(null);
+              }}
+            >
+              {m.library_loans_refresh()}
+            </Button>
+          ) : review ? (
             <>
               <Button
                 type="button"
@@ -271,12 +298,12 @@ function Selection({ origin, address }: Props) {
                 disabled={busy}
                 onClick={() => {
                   setReview(false);
-                  if (!changed) reset();
+                  reset();
                 }}
               >
                 {m.library_loans_back()}
               </Button>
-              <Button type="submit" className="ui-control" disabled={busy || !choices.size}>
+              <Button type="submit" className="ui-control" aria-disabled={busy} disabled={!choices.size}>
                 {copy.download}
               </Button>
             </>

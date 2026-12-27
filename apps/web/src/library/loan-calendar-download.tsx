@@ -95,7 +95,7 @@ export function CalendarCorrection({ day, next, id }: { day: string; next?: stri
   const copy = loanCalendarCopy(getLocale());
   return (
     <p className="text-sm">
-      <strong className="tabular-nums">
+      <strong className="block tabular-nums">
         {eventRef(id)} · <time dateTime={day}>{day}</time>
         {next && (
           <>
@@ -109,7 +109,17 @@ export function CalendarCorrection({ day, next, id }: { day: string; next?: stri
   );
 }
 
-export function LoanEvent({ item, origin, disabled }: { item: LoanItem; origin: LoansOrigin; disabled: boolean }) {
+export function LoanEvent({
+  item,
+  origin,
+  disabled,
+  onRefresh,
+}: {
+  item: LoanItem;
+  origin: LoansOrigin;
+  disabled: boolean;
+  onRefresh?: ((trigger: HTMLButtonElement) => void) | undefined;
+}) {
   const id = useId();
   const { loan } = item;
   const locale = getLocale();
@@ -124,7 +134,7 @@ export function LoanEvent({ item, origin, disabled }: { item: LoanItem; origin: 
       onChange={() => !changed && reset()}
       onSubmit={(event) => {
         event.preventDefault();
-        if (disabled || busy || event.currentTarget.closest('[hidden]')) return;
+        if (disabled || busy || changed || event.currentTarget.closest('[hidden]')) return;
         const values = new FormData(event.currentTarget);
         const title = values.get('title');
         if (typeof title === 'string' && title.trim())
@@ -165,19 +175,33 @@ export function LoanEvent({ item, origin, disabled }: { item: LoanItem; origin: 
           {m.library_loans_calendar_link_help()}
         </p>
       </div>
-      <Button
-        type="submit"
-        aria-describedby={id}
-        variant="outline"
-        className="ui-control h-auto whitespace-normal"
-        disabled={disabled || busy}
-      >
-        {m.library_loans_calendar_download()}
-      </Button>
+      {!changed && (
+        <Button
+          type="submit"
+          aria-describedby={id}
+          variant="outline"
+          className="ui-control h-auto whitespace-normal"
+          aria-disabled={busy}
+          disabled={disabled}
+        >
+          {m.library_loans_calendar_download()}
+        </Button>
+      )}
       {message && (
         <p role="status" className="text-sm">
           {changed ? copy.changed : message} {next && <time dateTime={next}>{next}</time>}
         </p>
+      )}
+      {changed && onRefresh && (
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control"
+          disabled={disabled}
+          onClick={(event) => origin.isCurrent('copy.list') && onRefresh(event.currentTarget)}
+        >
+          {m.library_loans_refresh()}
+        </Button>
       )}
     </form>
   );
