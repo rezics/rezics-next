@@ -605,6 +605,7 @@
   "auth_opening_unavailable": "Die Kontodaten sind nicht verfügbar. Das Öffnen ist deaktiviert.",
   "auth_opening_unknown": "Der Wechsel konnte nicht bestätigt werden. Prüfe zuerst, welches Konto aktiv ist. Ein neuer Wechsel erfordert eine erneute Anmeldung und Bestätigung.",
   "auth_opening_unknown_scopes": "Diese Seite kann nicht erklären, was diese Berechtigungscodes erlauben.",
+  "auth_organization_compare_account": "Mit dem angemeldeten Konto unter „Sicherheit“ vergleichen (neuer Tab)",
   "auth_organization_conflict": "Die Organisation konnte nicht erstellt werden. Der Benutzername ist möglicherweise bereits vergeben.",
   "auth_organization_create": "Organisation erstellen",
   "auth_organization_created": "Die Organisation @{handle} wurde erstellt.",

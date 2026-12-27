@@ -144,11 +144,16 @@ function returnNavigation() {
   return { router, go: (fromLocation: Location, toLocation: Location) => navigate({ fromLocation, toLocation }) };
 }
 
-test('only the original detail history entry restores its notification after opening the source', () => {
+test('a post retry preserves the original notification only across the same post and detail entries', () => {
   const inbox = { pathname: '/en/inbox', state: { key: 'list' } };
   const detail = { pathname: '/en/inbox/notice', state: { key: 'notice' } };
-  const source = { pathname: '/en/threads/item', state: { key: 'post' } };
-  for (const back of [detail, { ...detail, state: { key: 'other' } }]) {
+  const source = { pathname: '/en/threads/item', href: '/en/threads/item?post=a#post-a', state: { key: 'post' } };
+  for (const [retry, back] of [
+    [source, detail],
+    [{ ...source, state: { key: 'another-visit' } }, detail],
+    [{ ...source, href: '/en/threads/item?post=b#post-b' }, detail],
+    [source, { ...detail, state: { key: 'other' } }],
+  ] as const) {
     const { router, go } = returnNavigation();
     armInboxReturn(router, {
       historyKey: 'list', selection: 'unread', cursor: 'older', noticeId: 'reply', source: 'detail',
@@ -156,10 +161,11 @@ test('only the original detail history entry restores its notification after ope
     });
     go(inbox, detail);
     go(detail, source);
-    go(source, back);
+    go(source, retry);
+    go(retry, back);
     go(back, inbox);
     const receipt = inboxReturnFor(router, 'list');
-    expect(receipt?.noticeId).toBe(back === detail ? 'reply' : undefined);
+    expect(receipt?.noticeId).toBe(retry === source && back === detail ? 'reply' : undefined);
     if (receipt) completeInboxReturn(router, receipt.id);
   }
 });

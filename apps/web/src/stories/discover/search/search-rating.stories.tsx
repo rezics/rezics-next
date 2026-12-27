@@ -16,6 +16,7 @@ import {
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { sessionQuery } from '../../../session/query';
+import { filterApplicationCopy } from '../../../search/filter-application-copy';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import {
@@ -394,8 +395,8 @@ export const MoreKindMetadata: Story = {
 };
 
 // Mira facts supplies fixed hits. The cursor identifies the active Web visit.
-export const RestartTypeChoices: Story = {
-  tags: ['!dev'],
+export const SelectedAcrossTypePages: Story = {
+  name: 'Types selected across pages',
   render: () => (
     <SearchVisit visitor="Signed Out" path="/search?q=Mira%20facts&language=en&cursor=opaque-hits-page%2B%2F%3D" />
   ),
@@ -427,12 +428,51 @@ export const RestartTypeChoices: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(directory.getByRole('button', { name: m.discovery_more_kinds() })).toHaveFocus();
     await expect(directory.getByText('Atlas')).toBeVisible();
+    await expect(directory.getByText(m.search_result_kinds_selected({ count: '2' }))).toBeVisible();
+    await expect(directory.getByText(m.search_result_kinds_outside({ count: '1' }))).toBeVisible();
     await expect(atlas).not.toBeInTheDocument();
     await expect(choices()).toEqual(['catalogue:Atlas', 'schema:Book']);
     await expect(router.state.location.publicHref).toBe(publicHref);
     await expect(router.state.location.state.__TSR_key).toBe(state.__TSR_key);
     await expect(result).toBeInTheDocument();
     await expect(Math.abs(result.getBoundingClientRect().top - top)).toBeLessThan(1);
+  },
+};
+
+export const RestartTypeChoices: Story = {
+  tags: ['!dev'],
+  render: SelectedAcrossTypePages.render,
+  play: async (context) => {
+    await SelectedAcrossTypePages.play!(context);
+    const { canvasElement } = context;
+    const { router } = searchVisit(canvasElement);
+    const origin = router.state.location.publicHref;
+    const directory = within(canvasElement.ownerDocument.body).getByRole('region', { name: m.search_result_kinds() });
+    const form = directory.closest('form')!;
+    await userEvent.click(directory.querySelector<HTMLInputElement>('input[name="kinds"][value="schema:Book"]')!);
+    await expect(new FormData(form).getAll('kinds')).toEqual(['catalogue:Atlas']);
+    await expect(within(form).getByText(m.search_result_kinds_selected({ count: '1' }))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(form).not.toBeInTheDocument());
+
+    const reopened = await openStoryFilters(canvasElement);
+    const filters = within(reopened);
+    await expect(filters.getByText('Atlas')).toBeVisible();
+    await expect(filters.getByText(m.search_result_kinds_outside({ count: '1' }))).toBeVisible();
+    await userEvent.click(filters.getByRole('button', { name: m.search_result_kinds_use_all() }));
+    await expect(filters.getByText(m.search_all_kinds())).toBeVisible();
+    await expect(new FormData(reopened).getAll('kinds')).toEqual([]);
+    await expect(new FormData(reopened).getAll('language')).toEqual(['en']);
+    await expect(router.state.location.publicHref).toBe(origin);
+
+    await userEvent.click(filters.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
+    await waitFor(() => {
+      const applied = new URL(router.state.location.publicHref, 'https://rezics.invalid').searchParams;
+      expect(applied.get('q')).toBe('Mira facts');
+      expect(applied.getAll('language')).toEqual(['en']);
+      expect(applied.has('kinds')).toBe(false);
+      expect(applied.has('cursor')).toBe(false);
+    });
   },
 };
 

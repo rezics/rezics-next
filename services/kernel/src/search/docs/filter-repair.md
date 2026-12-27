@@ -35,7 +35,7 @@ fabricated job. Exact-execution final `readStatus` remains mandatory after respo
 
 ### Books preview in title order
 
-On the first PIT window of an anonymous [Books preview](../request.ts), including a
+On the first PIT window of an anonymous [Books preview](requests.md#public-all-books-preview), including a
 continuation, Search charges and checks disclosure for all returned hits. If every hit
 survives and all IDs are distinct, [identity resolution](../canonical-keyset.ts) can
 stop at the first `s + 1` originals when they all map to themselves. That covers the

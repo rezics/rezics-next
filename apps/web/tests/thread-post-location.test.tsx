@@ -212,6 +212,8 @@ test('Back repairs only the current focused reply after native scroll restoratio
     const { client } = native('available');
     const page = await loadThreadPage(client, request, {}, input, verification, 'anonymous');
     const host = window.document.createElement('main');
+    host.id = 'main-content';
+    host.tabIndex = -1;
     host.innerHTML = await render(page);
     window.document.body.append(host);
     const boundary = host.querySelector<HTMLElement>(`#post-${target.id}`)!;
@@ -243,7 +245,9 @@ test('Back repairs only the current focused reply after native scroll restoratio
     ]) {
       view.history.replaceState({ __TSR_key: 'opening' }, '', address);
       boundary.hidden = false;
-      boundary.focus();
+      // Route recovery hands focus to main before the post arrives.
+      if (reason === 'visible') host.focus();
+      else boundary.focus();
       let current = true;
       let scrolls = 0;
       boundary.scrollIntoView = () => scrolls++;
@@ -251,6 +255,7 @@ test('Back repairs only the current focused reply after native scroll restoratio
       boundary.getBoundingClientRect = () => new view.DOMRect(0, top, 120, 80);
       const arrival = beginPostArrival(view, target.id);
       focusThreadPostLocation(view.location.hash, thread.id, page.posts.posts, list, true, () => current, arrival);
+      expect(view.document.activeElement).toBe(boundary);
       expect(scrolls).toBe(1);
       expect(frames).toHaveLength(1);
       if (reason === 'displaced') {

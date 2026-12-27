@@ -50,7 +50,12 @@ question observation fails for retry at the same frontier, rather than combining
 
 Each entry includes the original `targetId`/`questionId`, current permitted `subject` summary and `subjectHref`
 (the native Subject GET), current `question` label/scale/lifecycle, and `own: {audience, units, revision, at}`. Units equal
-zero remain present. A merge can show multiple original votes with the same terminal summary; their source keys
+zero remain present. For a Realm question the owner row also carries the current `realmTitle` for
+`question.realmId`. The two existing checks per represented Realm supply this title. A changed title
+requires retry at the same frontier. A denied Realm still withholds the row. Global questions and the
+public profile omit this field. It identifies the question source, independent of membership or counting.
+
+A merge can show multiple original votes with the same terminal summary; their source keys
 never collapse into an invented canonical vote. A pending identity suppresses a row. Unavailable identity,
 release or authority work fails the complete request with a retryable problem, retaining the caller's unconsumed
 frontier. An empty or short eligible page keeps `next` when raw continuation exists; it never refills to twenty.

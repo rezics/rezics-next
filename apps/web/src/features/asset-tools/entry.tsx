@@ -2,11 +2,21 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { ArrowUpRight, X } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
-import { tools, toolHref, type Settings, type Tool } from './catalogue';
+import { tools, toolHref, type PreviewReference, type Settings, type Tool } from './catalogue';
 import { ToolWorkspace } from './workspace';
 
 /** The canvas needs the full phone width and its own drag gestures, including vertical orbit. */
-export function AssetToolEntry({ locale, tool, settings }: { locale: string; tool: Tool; settings: Settings }) {
+export function AssetToolEntry({
+  locale,
+  tool,
+  settings,
+  reference,
+}: {
+  locale: string;
+  tool: Tool;
+  settings: Settings;
+  reference?: PreviewReference | undefined;
+}) {
   const { icon: Icon, label } = tools[tool];
   const o = { locale: locale as never };
   return (
@@ -46,7 +56,7 @@ export function AssetToolEntry({ locale, tool, settings }: { locale: string; too
           </DialogClose>
         </div>
         <div className="min-w-0 space-y-4 overflow-y-auto overscroll-contain p-4 sm:px-6">
-          <ToolWorkspace tool={tool} locale={locale} settings={settings} startEmpty />
+          <ToolWorkspace tool={tool} locale={locale} settings={settings} reference={reference} startEmpty />
           <a className={buttonVariants({ variant: 'ghost', size: 'sm' })} href={toolHref(locale, tool)}>
             {m.asset_tool_all({}, o)}
             <ArrowUpRight aria-hidden />
