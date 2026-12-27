@@ -42,11 +42,11 @@ export function ThreadLinks({ realmId, threadId, title, openingRevisionId, publi
     });
   const visit = useClassificationVisit(realmId, {
     operation: 'realm.discussion_links',
+    publicRealm,
     target: JSON.stringify([threadId, openingRevisionId, cursor]),
     isCurrent,
     read: ({ subject, locale, signal }) => read(false, subject, locale, signal),
-    readPublic: async ({ subject, locale, signal }) =>
-      publicRealm ? read(true, subject, locale, signal) : { kind: 'denied' as const },
+    readPublic: ({ subject, locale, signal }) => read(true, subject, locale, signal),
   });
   const follow = useDiscussionVisit('thread');
   const write = useOperationAdmission('realm.discussion_links_set', undefined, true);

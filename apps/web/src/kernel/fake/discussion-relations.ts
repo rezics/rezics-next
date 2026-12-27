@@ -24,6 +24,7 @@ const fixed = id(4);
 const statusField = {
   id: id(2),
   name: 'Status',
+  status: true as const,
   source: 'assignment' as const,
   maximum: 1,
   required: false,
@@ -158,7 +159,7 @@ function classifications(visit: Visit, query: URLSearchParams, shared: boolean) 
   const page: DiscussionClassificationsPage = {
     realmId,
     coverage: 'current',
-    supportsAnswerStatus: !query.has('fieldsOnly'),
+    supportsAnswerStatus: !threadId && !query.has('fieldsOnly'),
     canManage: !shared,
     policyRevision: 1,
     subjects: subjectId === reportRelease.id ? [reportRelease] : [],
@@ -177,7 +178,7 @@ function classifications(visit: Visit, query: URLSearchParams, shared: boolean) 
       title,
       ...visit.assignments.get(item)!,
       openingRevisionId: firstPost.revisionId,
-      canClassify: !shared,
+      filingAs: shared ? null : 'manager',
       approvable: [],
     };
   } else if (!query.has('fieldsOnly')) {
@@ -186,6 +187,9 @@ function classifications(visit: Visit, query: URLSearchParams, shared: boolean) 
       const { choices } = visit.assignments.get(item)!;
       const question = item.thread.question === true;
       const answered = item === originalReport;
+      const last = item.replies.at(-1);
+      const replyStatus = answered ? 'answered' : last ? 'unaccepted' : 'no-replies';
+      if (query.has('replyStatus') && query.get('replyStatus') !== replyStatus) continue;
       if (subjectId && subjectId !== reportRelease.id) continue;
       if (query.has('questionsOnly') && !question) continue;
       if (query.has('answerStatus') && (query.get('answerStatus') === 'accepted') !== answered) continue;
@@ -201,10 +205,20 @@ function classifications(visit: Visit, query: URLSearchParams, shared: boolean) 
         publishedAt,
         choices,
         question,
-        ...(answered ? { hasAcceptedAnswer: true as const } : {}),
+        activity: { replyStatus, ...(last ? { latestReply: { postId: last.id, at: last.createdAt } } : {}) },
+        ...(answered
+          ? {
+              hasAcceptedAnswer: true as const,
+              acceptedAnswer: { postId: accepted.id, revisionId: accepted.revisionId },
+            }
+          : {}),
       });
     }
     if (query.get('sort') === 'oldest') page.discussions.reverse();
+    if (query.get('sort') === 'active')
+      page.discussions.sort((a, b) =>
+        (b.activity.latestReply?.at ?? b.publishedAt).localeCompare(a.activity.latestReply?.at ?? a.publishedAt),
+      );
     const start = after ? page.discussions.findIndex((row) => row.id === after) + 1 : 0;
     if (after && !start) return invalidCursor;
     const rows = page.discussions;
@@ -363,7 +377,7 @@ export const routes: FakeRoute[] = [
       const input = body as DiscussionAssignmentInput;
       const assignment = visit.assignments.get(item)!;
       if (
-        !input.asManager ||
+        input.filingAs !== 'manager' ||
         input.policyRevision !== 1 ||
         input.revision !== assignment.revision ||
         input.openingRevisionId !== item.thread.firstPost.revisionId

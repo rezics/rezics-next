@@ -88,7 +88,7 @@ export async function readDiscussionLinks(
     through = position.after[1];
   }
   const verify = directory
-    ? await prepareClassificationRead(deps, realm, context)
+    ? await prepareClassificationRead(deps, realm, context, 'public')
     : await prepareClassificationRealm(deps, realm, context);
   const disclose = await prepareDiscussionHeads(deps, context, realmId);
   const { anchor, value } = await snapshot(deps, realmId, context, async (client) => {

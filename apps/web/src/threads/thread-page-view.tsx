@@ -312,13 +312,16 @@ export function ThreadReadingHeader(
       {publicationReturnCurrent &&
       isCurrent &&
       publication?.kind === 'realm' &&
+      page.realm?.id === publication.id &&
       page.thread.kind === 'discussion' &&
+      page.thread.visibility === 'published' &&
       page.thread.availability === 'available' &&
       page.thread.firstPost.availability === 'available' &&
       page.thread.firstPost.visibility === 'published' ? (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
           <ThreadClassification
             realmId={publication.id}
+            publicRealm={page.realm.visibility === 'public'}
             threadId={page.thread.id}
             openingRevisionId={page.thread.firstPost.revisionId}
             isCurrent={isCurrent}
@@ -329,7 +332,7 @@ export function ThreadReadingHeader(
             threadId={page.thread.id}
             title={title}
             openingRevisionId={page.thread.firstPost.revisionId}
-            publicRealm={page.realm?.visibility === 'public'}
+            publicRealm={page.realm.visibility === 'public'}
             origin={origin}
             isCurrent={isCurrent}
           />
