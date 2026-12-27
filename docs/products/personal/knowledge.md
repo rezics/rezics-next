@@ -145,6 +145,12 @@ If another version is current, compare the text at the same passage. **Add curre
 keeps both versions. If the passage has disappeared, choose **Add whole version** and find
 the relevant passage yourself. Follow a title to read the exact selection in context.
 
+Choose **Trace references** to find a passage several documents refer to. Open a
+source title to see where the link occurs. **Read reference** follows it without
+adding it to your comparison. Follow another reference, then go back to the
+previous list or choose **Add source** to bring just that reading back. Returning
+checks the exact versions again. A missing reference can leave a gap in the argument.
+
 For a paper with a separate correction or retraction notice, add the notice as another
 source. An unavailable paper alone cannot tell you why it disappeared. The comparison
 link includes only the selected public references. Readers check availability again
