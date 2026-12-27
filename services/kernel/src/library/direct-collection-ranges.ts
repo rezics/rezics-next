@@ -116,11 +116,11 @@ export async function openVisitorSource(
     return limit;
   }
 
-  async function titles(format: string, allowance: WorkAllowance) {
+  async function titles(format: string, allowance: WorkAllowance, installation?: string) {
     if (!curated || titleState !== 'unused') unavailable();
     titleState = 'busy';
     const { result: order, work } = await visit('structure', allowance, (ledger) =>
-      openTitleOrder(input, metadata, curated.pinned, format, ledger),
+      openTitleOrder(input, metadata, curated.pinned, format, ledger, installation),
     );
     if (!order) {
       titleState = 'done';
@@ -128,6 +128,8 @@ export async function openVisitorSource(
     }
     titleState = 'open';
     const index: CollectionTitleIndex = {
+      build: order.build,
+      installation: order.installation,
       digest: order.digest,
       lineage: order.lineage,
       stamp: order.stamp,
@@ -136,11 +138,24 @@ export async function openVisitorSource(
         titleState = 'busy';
         const { result, work } = await visit('packet', allowance, async (ledger, at) => {
           const page = await order.range(ledger, start, width(requested, reader, at, ledger, true));
-          const readable = await observeVisitorPairs(input, ledger, at, page.rows, source, reader);
+          const readable = await observeVisitorPairs(input, ledger, at, page.pairs, source, reader);
           return page.settle(readable);
         });
         titleState = 'open';
         return { ...result, work };
+      },
+      async hydrate(witnesses, allowance, reader) {
+        if (titleState !== 'open') unavailable();
+        titleState = 'busy';
+        const { result, work } = await visit('packet', allowance, async (ledger, at) => {
+          const keys = collectionPoints(witnesses, metadata.route);
+          profile(reader, at);
+          const settle = await order.hydrate(ledger, keys);
+          const readable = await observeVisitorPairs(input, ledger, at, keys, source, reader);
+          return settle(readable);
+        });
+        titleState = 'open';
+        return { witnesses: result, work };
       },
       async close(allowance) {
         if (titleState !== 'open') unavailable();
