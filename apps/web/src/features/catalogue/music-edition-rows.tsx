@@ -18,6 +18,8 @@ import { albumEditionProperty, type AlbumEditionAddress, type AlbumEditionRead }
 import { isMusicRelease, musicReleaseEntry } from './music-release-reader/model';
 import { addressedMusicSubject } from './music-navigation';
 import { musicReleaseReturnHref } from './music-release-reader/navigation';
+import { PressingTracks, type Comparison, type RecordingChoice } from './music-release-reader/compare';
+import { EditionCopies } from './music-release-reader/copies';
 import { EditionValue } from './music-release-reader/edition-value';
 
 type Edition = Extract<AlbumEditionRead, { ok: true }>['rows'][number];
@@ -41,7 +43,9 @@ function EditionCheck({
   address,
   returnTo,
   title,
+  choice,
 }: {
+  choice: RecordingChoice;
   title: string;
   returnTo: string;
   row: Edition;
@@ -49,6 +53,7 @@ function EditionCheck({
   address: AlbumEditionAddress;
 }) {
   const instance = useId();
+  const [retired, setRetired] = useState(false);
   const { locale, cacheReader, releaseDigest, reader } = overview;
   const o = { locale: locale as never };
   const request = subjectPageQuery(row.subject, locale, 'overview', overview.realm, cacheReader ?? null);
@@ -96,13 +101,21 @@ function EditionCheck({
         s.value.content === address.id &&
         spoilerLevel(s) <= reader.spoilerLevel,
     );
-  if (!current)
+  if (!current || retired)
     return (
       <div className="flex flex-wrap items-center gap-2">
         <p role="status" className="text-sm text-muted-foreground">
           {m.literary_edition_compare_unavailable({}, o)}
         </p>
-        <Button type="button" variant="outline" className="ui-control" onClick={() => void read.refetch()}>
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control"
+          onClick={() => {
+            setRetired(false);
+            void read.refetch();
+          }}
+        >
           {m.catalogue_create_retry({}, o)}
         </Button>
       </div>
@@ -166,6 +179,28 @@ function EditionCheck({
       ) : (
         <p role="status">{m.music_edition_missing({}, o)}</p>
       )}
+      {membership === albumEditionProperty && (
+        <div className="space-y-2 pb-2">
+          {forward('schema:track') && (
+            <PressingTracks
+              {...choice}
+              title={title}
+              overview={overview}
+              membership={row.statement}
+              address={{
+                id: row.subject,
+                context: address.context,
+                stream: 'forward:schema:track',
+                expectedRevision: body.subject.revision,
+                expectedDigest: releaseDigest,
+              }}
+              returnTo={returnTo}
+              retire={() => setRetired(true)}
+            />
+          )}
+          <EditionCopies edition={row.subject} title={title} />
+        </div>
+      )}
       {track && (
         <a
           className="ui-touch-target inline-flex items-center text-sm font-medium text-destination hover:underline"
@@ -216,6 +251,7 @@ export function MusicEditionRows({
   address: AlbumEditionAddress | undefined;
 }) {
   const overview = useContext(OverviewContext);
+  const [comparison, choose] = useState<Comparison>();
   const [opened, setOpened] = useState<string[]>([]);
   const returnTo =
     subjectVisitReturn(overview?.currentHref, locale) ??
@@ -304,7 +340,14 @@ export function MusicEditionRows({
                   )}
                 </ListRow>
                 {active && canRead && (
-                  <EditionCheck title={title} row={row} overview={overview} address={address} returnTo={returnTo} />
+                  <EditionCheck
+                    choice={{ comparison, choose }}
+                    title={title}
+                    row={row}
+                    overview={overview}
+                    address={address}
+                    returnTo={returnTo}
+                  />
                 )}
               </MusicFact>
             </li>
