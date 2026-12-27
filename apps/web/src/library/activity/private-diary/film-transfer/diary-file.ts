@@ -9,6 +9,7 @@ export type Ticket = {
   rewatch: boolean;
   entry: string;
   duplicate?: number;
+  conflict?: true;
   similar?: number;
 };
 
@@ -49,6 +50,16 @@ export async function readDiaryFile(file: File) {
     const duplicate = entry ? seen.get(entry) : undefined;
     const similar = days.get(key);
     if (entry && !duplicate) seen.set(entry, number);
+    if (duplicate) {
+      const earlier = rows[duplicate - 1]!;
+      if (
+        earlier.name !== name ||
+        earlier.year !== year ||
+        earlier.watched !== watched ||
+        earlier.rewatch !== /^yes$/i.test(rewatch)
+      )
+        earlier.conflict = true;
+    }
     if (!similar) days.set(key, number);
     rows.push({
       number,

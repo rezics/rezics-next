@@ -13,6 +13,11 @@ import { PrivateJournalDraftNavigation } from '../draft-navigation';
 import { usePublicationNoteDraftNavigation } from '../../../publication-note-draft-navigation';
 import { Match, Reference } from './match';
 
+import { nextReview, queueWindow, initialView, Queue, Source } from './queue';
+import { restoreProgress, targetOf, type Decisions, type Decision } from './progress-file';
+import { ProgressDownload, ProgressUpload, SavedTarget } from './resume';
+import { CheckViewing } from './check';
+
 const operations = [
   'progress_session.list',
   'progress_session.create',
@@ -21,7 +26,6 @@ const operations = [
   'progress_session_journal.read',
   'progress_session_journal.update',
 ] as const;
-const pageSize = 8;
 type Props = { viewer: string; csrfToken: string; leave: (href: string) => void };
 
 export function FilmTransfer({ viewer, csrfToken, leave }: Props) {
@@ -42,31 +46,6 @@ export function FilmTransfer({ viewer, csrfToken, leave }: Props) {
   );
 }
 
-function Source({ row, detail = false }: { row: Ticket; detail?: boolean }) {
-  return (
-    <div className="min-w-0 text-start">
-      <div className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-muted-foreground">#{row.number}</span>
-        <bdi className="font-semibold">{row.name}</bdi>
-        {row.year}
-      </div>
-      <div className="text-muted-foreground">
-        {detail && <>{m.library_diary_film_date()} · </>}
-        <bdi>{row.watched || m.library_diary_reported_not_reported()}</bdi>
-        {row.rewatch && <> · {m.library_diary_transfer_rewatch()}</>}
-        {!row.entry ? (
-          <> · {m.library_diary_transfer_no_link()}</>
-        ) : row.duplicate ? (
-          <> · {m.library_diary_transfer_duplicate({ row: row.duplicate })}</>
-        ) : row.similar ? (
-          <> · {m.library_diary_transfer_similar({ row: row.similar })}</>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-type Receipt = { id: string; verified: boolean };
 function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
   const router = useRouter();
   const live = useRef(false);
@@ -82,28 +61,33 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
   const [name, setName] = useState('');
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const [filter, setFilter] = useState('');
+  const [view, move] = useState(initialView);
+  const [comparison, setComparison] = useState<Awaited<ReturnType<typeof restoreProgress>>>();
+  const [resumeError, setResumeError] = useState(false);
+  const [decisions, setDecisions] = useState<Decisions>(new Map());
+  const [last, setLast] = useState<{ row: Ticket; selection: Selection }>();
   const [row, select] = useState<Ticket>();
   const [draft, setDraft] = useState<Selection>();
   const [review, setReview] = useState<Selection>();
   const [command, setCommand] = useState<ReturnType<typeof adoptViewing>>();
   const [result, setResult] = useState<Outcome>();
-  const [receipts, setReceipts] = useState(new Map<number, Receipt>());
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<number | null>(null);
-  const list = useRef<HTMLOListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const lock = useRef(false);
-  const filtered = useMemo(
-    () =>
-      rows?.filter((item) =>
-        [item.name, item.year, item.watched, '#' + item.number]
-          .join(' ')
-          .toLowerCase()
-          .includes(filter.trim().toLowerCase()),
-      ) ?? [],
-    [rows, filter],
-  );
+  const queue = useMemo(() => queueWindow(rows ?? [], decisions, view), [rows, decisions, view]);
+  const decision = row && decisions.get(row.number);
+  const next = row && nextReview(queue.filtered, decisions, row, result === 'verified' || result === 'changed');
+  const reuse =
+    last &&
+    row &&
+    last.row.number !== row.number &&
+    last.row.name === row.name &&
+    last.row.year &&
+    last.row.year === row.year
+      ? { number: last.row.number, movie: last.selection.movie }
+      : undefined;
+  const written = Array.from(decisions.values()).some((item) => item.kind === 'verified' || item.kind === 'changed');
   useLayoutEffect(() => {
     if (!open) return;
     const target =
@@ -112,7 +96,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
     const focus = target instanceof HTMLButtonElement ? target : heading.current;
     focus?.focus();
     focus?.scrollIntoView({ block: 'nearest' });
-  }, [row, review, result, open, offset]);
+  }, [row, review, result, open, view.page]);
   const unresolved = !!command && (!result || result === 'uncertain');
   usePublicationNoteDraftNavigation({
     identity: reader,
@@ -135,13 +119,48 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
     setRows(tickets);
     setName(file.name);
     setError(!tickets);
-    setFilter('');
-    setOffset(0);
-    setReceipts(new Map());
+    move(initialView);
+    setDecisions(new Map());
+    setComparison(undefined);
+    setResumeError(false);
+    setLast(undefined);
     setBusy(false);
     lock.current = false;
   }
 
+  async function restore(file: File) {
+    if (lock.current || decisions.size || !rows || !reader.current()) return;
+    lock.current = true;
+    setBusy(true);
+    setResumeError(false);
+    const restored = await restoreProgress(reader, rows, file).catch(() => undefined);
+    if (!reader.current()) return;
+    setResumeError(!restored);
+    setComparison(restored);
+    if (restored) {
+      setDecisions(restored.decisions);
+      move(initialView);
+    }
+    setBusy(false);
+    lock.current = false;
+  }
+  function record(ticket: Ticket, choice: Decision) {
+    setDecisions((current) => new Map(current).set(ticket.number, choice));
+  }
+  function choose(ticket: Ticket) {
+    const item = decisions.get(ticket.number);
+    opener.current = ticket.number;
+    select(ticket);
+    setDraft(undefined);
+    setReview(item?.kind === 'draft' ? item.selection : undefined);
+    setCommand(undefined);
+    setResult(undefined);
+  }
+  function advance() {
+    if (!next) return back();
+    move({ ...view, page: next.page });
+    choose(next.ticket);
+  }
   function back() {
     setReview(undefined);
     setDraft(undefined);
@@ -150,7 +169,15 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
     setResult(undefined);
   }
   async function save(ticket: Ticket, choice: Selection) {
-    if (lock.current || !reader.current() || receipts.has(ticket.number)) return;
+    if (
+      lock.current ||
+      !reader.current() ||
+      !ticket.entry ||
+      ticket.duplicate ||
+      ticket.conflict ||
+      (decision && 'sessionId' in decision)
+    )
+      return;
     lock.current = true;
     setBusy(true);
     const attempt = command ?? adoptViewing(reader, ticket.entry, choice);
@@ -159,7 +186,8 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
     if (!reader.current()) return;
     setResult(outcome);
     if (outcome === 'verified' || outcome === 'changed') {
-      setReceipts(new Map(receipts).set(ticket.number, { id: attempt.sessionId(), verified: outcome === 'verified' }));
+      record(ticket, { kind: outcome, sessionId: attempt.sessionId(), target: targetOf(choice) });
+      if (outcome === 'verified') setLast({ row: ticket, selection: choice });
     }
     setBusy(false);
     lock.current = false;
@@ -173,13 +201,14 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
     if (!next && !uncertain) {
       back();
       opener.current = null;
-      if (receipts.size) void router.invalidate();
+      if (written) void router.invalidate();
     }
   }
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger render={<Button className="ui-control" variant="ghost" />}>{title}</DialogTrigger>
       <DialogContent
+        ref={list}
         showCloseButton={false}
         className="max-h-[90dvh] min-w-0 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto p-4 wrap-anywhere sm:max-w-2xl sm:p-6"
       >
@@ -202,11 +231,16 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
                 <Button
                   variant="outline"
                   className="ui-control"
+                  disabled={busy}
                   onClick={() => {
                     setRows(undefined);
+                    move(initialView);
                     setName('');
-                    setReceipts(new Map());
-                    if (receipts.size) void router.invalidate();
+                    setDecisions(new Map());
+                    setLast(undefined);
+                    setComparison(undefined);
+                    setResumeError(false);
+                    if (written) void router.invalidate();
                     heading.current?.focus();
                   }}
                 >
@@ -234,78 +268,35 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
             )}
             {rows && (
               <>
-                <Input
-                  type="search"
-                  maxLength={512}
-                  className="ui-control"
-                  placeholder={m.library_diary_transfer_filter()}
-                  aria-label={m.library_diary_transfer_filter()}
-                  value={filter}
-                  onChange={(event) => {
-                    setFilter(event.target.value);
-                    setOffset(0);
-                  }}
+                {rows.length > 0 &&
+                  (decisions.size ? (
+                    <ProgressDownload reader={reader} rows={rows} decisions={decisions} />
+                  ) : (
+                    <ProgressUpload busy={busy} restore={restore} />
+                  ))}
+                {resumeError && (
+                  <p role="alert" className="text-destructive">
+                    {m.library_film_queue_invalid()}
+                  </p>
+                )}
+                {comparison && (
+                  <p role="status">
+                    {m.library_film_queue_located({
+                      matched: comparison.total - comparison.missing - comparison.changed.size,
+                      changed: comparison.changed.size,
+                      missing: comparison.missing,
+                    })}
+                  </p>
+                )}
+                <Queue
+                  queue={queue}
+                  view={view}
+                  move={move}
+                  decisions={decisions}
+                  changed={comparison?.changed}
+                  choose={choose}
+                  busy={busy}
                 />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span role="status">
-                    {filtered.length ? offset + 1 : 0}–{Math.min(offset + pageSize, filtered.length)} /{' '}
-                    {filtered.length}
-                  </span>
-                  {filtered.length > pageSize && (
-                    <div className="flex gap-2">
-                      <Button
-                        className="ui-control"
-                        variant="outline"
-                        disabled={!offset}
-                        onClick={() => setOffset(offset - pageSize)}
-                      >
-                        {m.library_progress_index_previous()}
-                      </Button>
-                      <Button
-                        className="ui-control"
-                        variant="outline"
-                        disabled={offset + pageSize >= filtered.length}
-                        onClick={() => setOffset(offset + pageSize)}
-                      >
-                        {m.library_diary_next()}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-                {!filtered.length && <p>{m.library_diary_transfer_empty()}</p>}
-                <ol ref={list} className="divide-y border-t">
-                  {filtered.slice(offset, offset + pageSize).map((ticket) => {
-                    const receipt = receipts.get(ticket.number);
-                    return (
-                      <li
-                        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2"
-                        key={ticket.number}
-                        data-ticket={ticket.number}
-                      >
-                        <Source row={ticket} />
-                        {receipt ? (
-                          <Button className="ui-control" variant="outline" onClick={() => openSession(receipt.id)}>
-                            {receipt.verified ? m.library_diary_transfer_verified() : m.library_diary_open_occurrence()}
-                          </Button>
-                        ) : (
-                          ticket.entry &&
-                          !ticket.duplicate && (
-                            <Button
-                              className="ui-control"
-                              variant="outline"
-                              onClick={() => {
-                                opener.current = ticket.number;
-                                select(ticket);
-                              }}
-                            >
-                              {m.library_diary_transfer_match()}
-                            </Button>
-                          )
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
               </>
             )}
           </>
@@ -319,12 +310,51 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
                 </p>
               )}
             </div>
-            {!review ? (
+            {decision && 'sessionId' in decision && !result ? (
               <>
-                <Match row={row} reader={reader} initial={draft} review={setReview} />
+                <CheckViewing
+                  key={row.number}
+                  reader={reader}
+                  record={decision}
+                  update={(item) => record(row, item)}
+                  open={openSession}
+                />
                 <Button className="ui-control justify-self-start" variant="outline" onClick={back}>
                   {m.library_diary_transfer_rows()}
                 </Button>
+              </>
+            ) : !review ? (
+              <>
+                {decision?.kind === 'suggestion' && (
+                  <>
+                    <p>{m.library_film_queue_suggestion()}</p>
+                    <SavedTarget target={decision.target} />
+                  </>
+                )}
+                <Match
+                  key={row.number}
+                  row={row}
+                  reader={reader}
+                  initial={draft}
+                  review={setReview}
+                  suggestion={decision?.kind === 'suggestion' ? decision.target.date : undefined}
+                  reuse={reuse}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    className="ui-control"
+                    variant="outline"
+                    onClick={() => {
+                      record(row, { kind: 'skip' });
+                      advance();
+                    }}
+                  >
+                    {m.library_goodreads_skip()}
+                  </Button>
+                  <Button className="ui-control justify-self-start" variant="outline" onClick={back}>
+                    {m.library_diary_transfer_rows()}
+                  </Button>
+                </div>
               </>
             ) : (
               <>
@@ -349,6 +379,17 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
                             ? m.library_diary_transfer_refused()
                             : m.library_diary_transfer_consent()}
                 </p>
+                {uncertain && command && rows && (
+                  <ProgressDownload
+                    reader={reader}
+                    rows={rows}
+                    decisions={new Map(decisions).set(row.number, {
+                      kind: 'inspect',
+                      sessionId: command.sessionId() || null,
+                      target: targetOf(review),
+                    })}
+                  />
+                )}
                 {command?.sessionId() && (
                   <ResourceIdentifier label={m.library_progress_address_session()} value={command.sessionId()} />
                 )}
@@ -356,6 +397,20 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
                   {(!result || uncertain) && (
                     <Button className="ui-control" disabled={busy} onClick={() => save(row, review)}>
                       {uncertain ? m.library_occurrence_lifecycle_retry() : m.library_diary_transfer_save()}
+                    </Button>
+                  )}
+                  {!result && (
+                    <Button
+                      className="ui-control"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        record(row, { kind: 'draft', selection: review });
+                        setLast({ row, selection: review });
+                        advance();
+                      }}
+                    >
+                      {next ? m.library_film_queue_stage_next() : m.library_film_queue_stage()}
                     </Button>
                   )}
                   {(!result || result === 'refused') && (
@@ -375,7 +430,12 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
                   )}
                   {(result === 'verified' || result === 'changed') && command && (
                     <>
-                      <Button className="ui-control" onClick={back}>
+                      {next && (
+                        <Button className="ui-control" onClick={advance}>
+                          {m.library_film_queue_next({ number: next.ticket.number })}
+                        </Button>
+                      )}
+                      <Button className="ui-control" variant="outline" onClick={back}>
                         {m.library_diary_transfer_rows()}
                       </Button>
                       <Button variant="outline" className="ui-control" onClick={() => openSession(command.sessionId())}>

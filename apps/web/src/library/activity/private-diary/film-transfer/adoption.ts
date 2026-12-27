@@ -5,6 +5,7 @@ import { startProgressSession, finishProgressSession, readProgressSession } from
 
 export type Reader = { viewer: string; csrfToken: string; current: () => boolean };
 export type Selection = { movie: EntityPickerSubject; version: EntityPickerSubject | undefined; date: string };
+export type Target = { movieId: string; versionId: string | null; date: string };
 export type Outcome = 'refused' | 'uncertain' | 'changed' | 'verified';
 
 // UUIDv8 scoped to the viewer and source entry. Reopening the file can replay the original
@@ -29,6 +30,21 @@ export async function viewingJournal(reader: Reader, sessionId: string) {
   )
     throw new Error('Unavailable');
   return result.journal;
+}
+
+/** Compare a fresh owner observation. This does not acknowledge a lost command. */
+export async function matchesViewing(reader: Reader, id: string, target: Target) {
+  if (!reader.current()) throw new Error('Reader changed');
+  const [page, journal] = await Promise.all([readProgressSession({ data: { id } }), viewingJournal(reader, id)]);
+  if (!page.signedIn || !reader.current()) throw new Error('Unavailable');
+  const row = page.session;
+  return (
+    row.id === id &&
+    row.subjectId === target.movieId &&
+    row.versionSubjectId === target.versionId &&
+    row.state === 'completed' &&
+    formatJournalDate(journal.finishDate) === target.date
+  );
 }
 
 /** A single reviewed row. Each retry resumes at the first missing receipt or read. */
@@ -115,16 +131,8 @@ export function adoptViewing(reader: Reader, entry: string, selection: Selection
         patched = true;
       }
       if (!current()) return 'uncertain';
-      const [page, journal] = await Promise.all([readProgressSession({ data: { id } }), viewingJournal(reader, id)]);
-      if (!page.signedIn || !current()) return 'uncertain';
-      const row = page.session;
-      return row.id === id &&
-        row.subjectId === movie.id &&
-        row.versionSubjectId === (version?.id ?? null) &&
-        row.state === 'completed' &&
-        formatJournalDate(journal.finishDate) === date
-        ? 'verified'
-        : 'changed';
+      const target = { movieId: movie.id, versionId: version?.id ?? null, date };
+      return (await matchesViewing(reader, id, target)) ? 'verified' : 'changed';
     } catch {
       return 'uncertain';
     } finally {

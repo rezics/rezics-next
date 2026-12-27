@@ -69,16 +69,20 @@ export function Match({
   row,
   reader,
   initial,
+  suggestion,
+  reuse,
   review,
 }: {
   row: Ticket;
   reader: Reader;
   initial: Selection | undefined;
+  suggestion: string | undefined;
+  reuse: { number: number; movie: EntityPickerSubject } | undefined;
   review: (selection: Selection) => void;
 }) {
   const [movie, choose] = useState(initial?.movie);
   const [version, setVersion] = useState(initial?.version);
-  const [date, setDate] = useState(initial?.date ?? row.watched);
+  const [date, setDate] = useState(initial?.date ?? suggestion ?? row.watched);
   const [request, requestPage] = useState<{ cursor?: string }>({});
   const [prior, setPrior] = useState<ProgressIndex | null>();
   const invalid = !!date && !parseJournalDateText(date);
@@ -123,6 +127,22 @@ export function Match({
   }
   return (
     <div className="grid min-w-0 gap-4">
+      {!movie && reuse && (
+        <div className="space-y-1">
+          <Reference item={reuse.movie} />
+          <Button
+            className="ui-control"
+            variant="outline"
+            onClick={() => {
+              choose(reuse.movie);
+              setVersion(undefined);
+              load();
+            }}
+          >
+            {m.library_film_queue_reuse({ number: reuse.number })}
+          </Button>
+        </div>
+      )}
       <EntityPicker
         inlineResults
         label={m.library_diary_transfer_movie()}
