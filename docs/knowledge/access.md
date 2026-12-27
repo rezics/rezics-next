@@ -91,32 +91,59 @@ existing scopes.
 
 #### When a contributor leaves
 
-The notebook stays with its owner. In **Manage collaborators**, review both the direct account role
-and any roles for current Realm members. Follow **More** even if the first page shows only one kind.
-A saved revision belongs to the same notebook after a role ends. Removing a role cannot retrieve
-a copy someone already took.
+The notebook stays with its owner. The [manual handover study](../research/product-visits/handover.md)
+compares the pilot with Outline, Notion Wiki and Yuque.
 
-- For one person, review the exact account before removing or changing their direct role. Check
-  **Realm members** separately with the Realm manager. The [membership page](../accounts/memberships.md#remove-a-member-or-impose-a-ban)
-  checks its own authority. A direct Reader can still edit through a Realm's Editor role.
-- To stop sharing with the entire Realm, check its ID and confirm removal for all members. This
-  ends only that notebook role. Other Realms, individual roles and membership remain unchanged.
-  Creating or replacing a Realm role remains a native API operation.
-- To hand reading to someone else, look up the new account, review Reader access and send the
-  private notebook link. Check that the reader can open it. The link conveys no permission.
-  The notebook owner, pilot gate and account erasure limits stay the same.
+**Leave the work.** As a co-editor, open the right placement, read the working text and choose
+[Prepare handover](../../apps/web/src/knowledge/notebook-handover.tsx). Check the exact notebook
+and document. Enter the unfinished job in your own words. **Insert into draft** appends ordinary
+paragraphs to the current writing and opens the preview. Review the whole draft and save a
+revision. Everyone with notebook access can read it. A name in the text assigns no role and
+sends no message. Closing the dialog keeps the input only during this visit. After a successful
+readback, reopen the dialog to copy the private link for the owner. It opens the document's current
+draft. Only the notebook owner manages access.
 
-The [owner panel](../../apps/web/src/knowledge/notebook-collaboration-panel.tsx) used to discard the
-Realm portion of a [native page](../../services/kernel/src/content/knowledge-collaboration-routes.ts).
-One Realm alone could look like no sharing. Both groups now share a single continuation. The
-[grant seek](../../services/kernel/src/access/knowledge-collaboration-grants.ts) orders current roles
-by erasure key for the notebook and route. Each Web page requests 20 roles plus one native lookahead.
-It keeps one page, with at most one optional batch of direct identities and no Realm fan-out or
-membership scan. The list cannot establish a person's effective rights. Confirmation sends one
-owner command for the exact subject. An unknown result retains that request and key. An acknowledgement
-refreshes the first page. That read can fail independently of the command.
+The dialog accepts up to 4,000 characters. Insertion checks the combined document against the
+2 MiB limit and preserves existing block IDs, references and metadata. Only the ordinary
+[revision command](../../apps/web/src/knowledge/private-page.tsx) saves it. Until then, a
+preview remains local. The document link contains the notebook and document IDs only.
 
-**Reference decisions.** In [Outline's collection policy](https://github.com/outline/outline/blob/main/server/policies/collection.ts),
+**Check the successor.** As owner, match the notebook ID in **Manage collaborators**.
+**Review editors** shows direct Editor roles and Editor grants for current Realm members.
+Follow **More** even on a page with no editors. Use **Realm members** with the Realm manager.
+The [membership page](../accounts/memberships.md#remove-a-member-or-impose-a-ban) checks its
+own authority. A direct Reader can still edit through a Realm. Leave that question open if
+membership cannot be checked.
+
+Look up the exact account handle. Follow **Check next page** until the direct role appears or
+the last page has been read. Only then choose whether to change or assign a role. An Editor
+can revise all the notebook's drafts. For reading alone, choose Reader. Send the private link
+and ask the recipient to open it in their own session. For a successor, confirm that they can
+save and reopen a real correction before withdrawing the previous editor's access. Neither a
+successful grant nor the link proves that the recipient has the pilot gate and client scopes.
+
+**Review departure.** Remove only the intended direct role. Saved revisions stay in place.
+Independent Realm roles can still apply. To stop sharing with a whole Realm, check its ID
+and confirm the effect on all members. Other grants and Realm membership remain unchanged.
+Creating or replacing a Realm role requires the native API. Revocation cannot retrieve prior copies.
+
+The [owner panel](../../apps/web/src/knowledge/notebook-collaboration-panel.tsx) reads both
+kinds of grant with one [native continuation](../../services/kernel/src/content/knowledge-collaboration-routes.ts).
+The [grant seek](../../services/kernel/src/access/knowledge-collaboration-grants.ts) orders current
+roles by erasure key for the notebook and route. Each Web page requests 20 roles plus one native
+lookahead. Web keeps one page and one selected account at most. Each page uses at most one optional
+batch of direct identities and no membership scan. Role 21 needs a second read. Looking up a handle
+resolves an account, then starts a fresh walk by ID. With stable grants an absent account takes
+one page per 20 grants rounded up, with a minimum of one read. Each continuation is deliberate. Pages can observe
+different times. **Show latest** restarts the check after a change in another session.
+The role command replaces the current grant and has no previous-role precondition.
+
+Confirmation sends one owner command for the exact subject. An unknown result retains that
+request and key. An acknowledgement starts a new read at the beginning. For a direct change
+the selected account stays in view through verification. Retry a failed page independently.
+A denial closes the panel and clears private results. Reopen to check current access.
+
+**Reference decisions.** In [Outline's collection policy](https://github.com/outline/outline/blob/v1.14.1/server/policies/collection.ts),
 `includesMembership` checks both individual and group permissions for private document access.
 [BookStack](https://www.bookstackapp.com/docs/user/roles-and-permissions/) combines roles and supports
 content-specific overrides. [Notion's Enterprise handoff](https://www.notion.com/help/transfer-content-deprovisioned-user)
