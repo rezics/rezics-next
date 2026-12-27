@@ -63,9 +63,13 @@ revised file before deciding to take it.
 Library already owns the session and the exact passage reads. Rechecking the
 chosen blocks costs a bounded chapter read per distinct place, including places
 off the current directory page. [Notes file review](../../../apps/web/src/knowledge/memo-import.md)
-can receive the resulting text as one private memo. The trade is a manual file
-handoff. The user must keep the file private, choose it again and decide to
-save. No document service needs to resolve another product’s private bookmark.
+can receive the resulting text as one private memo. Where downloads are
+unavailable, **Select full report** offers the same text for a manual copy.
+Unlike Reader’s single clipboard action, selection leaves the actual copy to
+the user. A long address makes a partial selection easy to miss on a phone,
+so select the entire reference section with the observations. The reader must
+keep the transfer private and decide whether to save. No document service
+needs to resolve another product’s private bookmark.
 
 ## When the recommendation changes
 

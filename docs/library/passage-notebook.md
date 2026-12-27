@@ -43,12 +43,19 @@ addition has its own position in the report and its own optional comment.
   bookmark identities stay outside the link. A missing bookmark, inaccessible
   chapter or mismatched position keeps its place without a link. An interrupted
   directory read leaves the draft available for another preview.
-- **Download .txt** checks again. Changed output requires a new decision.
-  Keep this file private. It can include exact positions, references to missing
-  bookmarks and approved comments. Library adds neither source prose nor
-  bookmark names. In [Notes](../../apps/web/src/knowledge/memo-import.md), use **Import
-  & export → Import files** to review one private memo and decide whether to
-  save. The file cannot restore bookmarks or confer access to a chapter.
+- **Download .txt** offers a local file. In [Notes](../../apps/web/src/knowledge/memo-import.md),
+  use **Import & export → Import files** to review it as one private memo.
+- If downloads are unavailable, use **Select full report**. Copy the selected
+  text and paste it into a private memo. The read-only field includes the full
+  references even when the preview had them collapsed. **Edit** removes that
+  field and brings back your choices. Only your own copy command changes the
+  clipboard. Review the memo before saving.
+
+Both actions check access again. Changed output requires a new decision.
+Keep the file and clipboard contents private. They can include exact positions,
+references to missing bookmarks and approved comments. Library adds neither
+source prose nor bookmark names. The report cannot restore bookmarks or confer
+access to a chapter.
 
 The [report](../../apps/web/src/library/passage-notebook/report.ts) keeps at most
 ten entries, each with up to two positions and 240 UTF-16 units of commentary.

@@ -91,7 +91,7 @@ pair in this browser. Either source can become unavailable without removing the 
 
 [Collect a reading report](../../../../../docs/library/passage-notebook.md#reading-report)
 from individual bookmarks or ordered pairs. Review the chosen comments and exact
-references before downloading one private text file for Notes.
+references before downloading or manually copying the full text for Notes.
 
 [Study cards](../continue/study.md) turn a checked account bookmark into a local question.
 Each answer requires a fresh read of the exact saved passage.
