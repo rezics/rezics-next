@@ -109,7 +109,7 @@ function entryName(entry: ComparisonEntry) {
   return [entry.author?.trim(), entry.board.title.trim()].filter(Boolean).join(' · ');
 }
 
-function Movement({ delta }: { delta: number | null }) {
+export function Movement({ delta }: { delta: number | null }) {
   if (!delta) return <span className="block text-xs font-medium">{m.board_compare_changed()}</span>;
   const Icon = delta > 0 ? ArrowUpIcon : ArrowDownIcon;
   return (

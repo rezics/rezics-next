@@ -1,7 +1,7 @@
 import type { BoardItem, SubjectBoard } from '@rezics/document';
 import { m } from '../../paraglide/messages.js';
 import { createBoard } from './layout';
-import { groupedItems, placeItems } from './layout-model';
+import { groupedItems, placeItems, sameTierScale } from './layout-model';
 
 export function challengeFormat(board: SubjectBoard) {
   return board.kind === 'ranking' || board.kind === 'tier';
@@ -58,6 +58,16 @@ export function identity(item: BoardItem) {
   return JSON.stringify([item.subjectId ?? null, item.label?.trim().normalize('NFC') ?? '']);
 }
 
+// Only editable versions retain occurrence keys. Never infer lineage from a key in an independent answer.
+function occurrence(item: BoardItem) {
+  return JSON.stringify([item.key, identity(item)]);
+}
+
+export function sharesOccurrence(board: SubjectBoard, other: SubjectBoard) {
+  const keys = new Set(board.items.map(occurrence));
+  return other.items.some((item) => keys.has(occurrence(item)));
+}
+
 export function repeated(board: SubjectBoard) {
   return new Set(board.items.map(identity)).size !== board.items.length;
 }
@@ -100,11 +110,11 @@ export function relation(a: Match, b: Match) {
 
 // A missing entry can shift every absolute rank while leaving all shared preferences intact.
 // Retain only per-entry counts. Recover the affected peers on demand in one linear pass.
-export function compareAnswers(board: SubjectBoard, other: SubjectBoard) {
+export function compareAnswers(board: SubjectBoard, other: SubjectBoard, earlier: boolean) {
   const groups = new Map<string, { yours: Standing[]; theirs: Standing[] }>();
   function collect(side: 'yours' | 'theirs', source: SubjectBoard) {
     for (const standing of standings(source)) {
-      const key = identity(standing.item);
+      const key = earlier ? occurrence(standing.item) : identity(standing.item);
       const group = groups.get(key) ?? { yours: [], theirs: [] };
       group[side].push(standing);
       groups.set(key, group);
@@ -139,5 +149,15 @@ export function compareAnswers(board: SubjectBoard, other: SubjectBoard) {
       }
     }
   }
-  return { rows, counts, shared: shared.length };
+  const scale = (board.kind === 'ranking' && other.kind === 'ranking') || sameTierScale(board, other);
+  const changes = rows.map((row) => {
+    const before = row.theirs?.level;
+    const now = row.yours?.level;
+    const movement = scale && before != null && now != null ? before - now : null;
+    const missing = !row.ambiguous && (!row.yours || !row.theirs);
+    const unplaced = before === null || now === null;
+    const disputed = row.reversed + row.split;
+    return { ...row, movement, missing, unplaced, disputed };
+  });
+  return { rows: changes, counts, shared: shared.length, scale };
 }

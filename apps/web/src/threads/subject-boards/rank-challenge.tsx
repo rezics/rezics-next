@@ -6,7 +6,16 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../authoring-departure';
 import { ChallengeComparison, position } from './challenge-comparison';
-import { begin, challengeFile, challengeFormat, question, repeated, standings, type Round } from './challenge-model';
+import {
+  begin,
+  challengeFile,
+  challengeFormat,
+  question,
+  repeated,
+  sharesOccurrence,
+  standings,
+  type Round,
+} from './challenge-model';
 import { createBoard } from './layout';
 import { destinationName } from './layout-labels';
 import { boardNames, downloadBoardFile } from './model';
@@ -15,6 +24,7 @@ import { RankCircle } from './rank-circle';
 import { BoardFile } from './rank-files';
 
 type Props = { board: SubjectBoard; apply: (answer: SubjectBoard) => void };
+type Step = Round & { correction?: boolean };
 
 export function RankChallenge(props: Props) {
   const [active, setActive] = useState(false);
@@ -44,11 +54,11 @@ function ChallengeVisit({
   close,
 }: Props & { opener: RefObject<HTMLButtonElement | null>; close: () => void }) {
   const [open, setOpen] = useState(true);
-  const [history, setHistory] = useState(() => [begin(board)]);
+  const [history, setHistory] = useState<Step[]>(() => [begin(board)]);
   const [view, setView] = useState<'guide' | 'review' | 'blank' | 'compare' | 'circle'>('review');
   const [circleStarted, startCircle] = useState(false);
   const [blank, setBlank] = useState<SubjectBoard>();
-  const [other, setOther] = useState<{ board: SubjectBoard; filename: string }>();
+  const [other, setOther] = useState<{ board: SubjectBoard; filename: string; earlier: boolean }>();
   const round = history.at(-1)!;
   const draft = round.board;
   const changed = draft !== board;
@@ -78,18 +88,25 @@ function ChallengeVisit({
   const heading = useRef<HTMLHeadingElement>(null);
   const choice = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    (view === 'guide' ? choice : heading).current?.focus();
+    if (view !== 'compare') (view === 'guide' ? choice : heading).current?.focus();
   }, [view, round]);
   function advance(next: Round) {
     setHistory([...history.slice(-50), next]);
     if (!question(next).item) setView('review');
   }
   function undo() {
-    setHistory(history.slice(0, -1));
-    setView('guide');
+    const previous = history.slice(0, -1);
+    setHistory(previous);
+    if (!round.correction) setView(question(previous.at(-1)!).item ? 'guide' : 'review');
   }
-  function compare(value: SubjectBoard, filename: string) {
-    setOther({ board: value, filename });
+  function correct(next: SubjectBoard) {
+    // An edited order invalidates a narrowed range. Preserve skipped entries still in the pool.
+    const skipped = new Set(pool.slice(0, round.skipped).map((entry) => entry.key));
+    const remaining = next.items.filter((entry) => entry.cell === -1 && skipped.has(entry.key)).length;
+    setHistory([...history.slice(-50), { ...begin(next, remaining), correction: true }]);
+  }
+  function compare(value: SubjectBoard, filename: string, earlier = false) {
+    setOther({ board: value, filename, earlier });
     setView('compare');
   }
   const creating = view === 'blank';
@@ -227,12 +244,15 @@ function ChallengeVisit({
           </>
         ) : null}
         {view === 'compare' && other ? (
-          <>
-            <p>
-              {m.rank_challenge_friend()} · <bdi>{other.filename}</bdi>
-            </p>
-            <ChallengeComparison board={draft} other={other.board} name={name} />
-          </>
+          <ChallengeComparison
+            board={draft}
+            other={other.board}
+            earlier={other.earlier}
+            filename={other.filename}
+            name={name}
+            correct={correct}
+            undo={round.correction && history.length > 1 ? undo : undefined}
+          />
         ) : null}
         {circleStarted ? <RankCircle active={view === 'circle'} board={draft} name={name} /> : null}
         {reviewing || creating ? (
@@ -351,13 +371,21 @@ function ChallengeVisit({
             </div>
             {reviewing ? (
               <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-                {placed > 0 ? (
+                <BoardFile
+                  label={m.rank_challenge_compare()}
+                  onOpen={compare}
+                  validate={(value) => (challengeFormat(value) ? undefined : m.rank_challenge_format())}
+                />
+                <div className="min-w-0">
                   <BoardFile
-                    label={m.rank_challenge_compare()}
-                    onOpen={compare}
-                    validate={(value) => (challengeFormat(value) ? undefined : m.rank_challenge_format())}
+                    label={m.rank_history_compare()}
+                    onOpen={(value, file) => compare(value, file, true)}
+                    validate={(value) => {
+                      if (!challengeFormat(value)) return m.rank_challenge_format();
+                      return sharesOccurrence(draft, value) ? undefined : m.rank_history_unrelated();
+                    }}
                   />
-                ) : null}
+                </div>
                 <Button
                   type="button"
                   variant="outline"

@@ -5,6 +5,15 @@ export const axisLimit = { rows: 20, columns: 10 };
 export type Axis = keyof typeof axisLimit;
 export type DimensionEdit = 'append' | 'remove' | 'earlier' | 'later';
 
+export function sameTierScale(first: SubjectBoard, second: SubjectBoard) {
+  return (
+    first.kind === 'tier' &&
+    second.kind === 'tier' &&
+    first.rows.length === second.rows.length &&
+    first.rows.every((name, i) => name.trim().normalize('NFC') === second.rows[i]!.trim().normalize('NFC'))
+  );
+}
+
 export function boardCells(board: SubjectBoard) {
   if (board.kind === 'ranking') return 1;
   if (board.kind === 'tier') return board.rows.length;

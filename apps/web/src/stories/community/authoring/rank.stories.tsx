@@ -326,3 +326,29 @@ export const ChallengeGroup: Story = {
     await ctx.userEvent.click(visit.getByRole('button', { name: m.rank_circle_results() }));
   },
 };
+
+// A new book shifts Linen without reversing any of its shared pairs. The two Hollow editions trade places.
+export const EarlierVersion: Story = {
+  play: async (ctx) => {
+    const titles = ['Hollow', 'Hollow', 'Reeds', 'Blue quay', 'Linen', 'Anchor', 'Low sun', 'Sails', 'Pebble', 'Glass'];
+    function copy(month: string, order: number[], unplaced: number) {
+      const board = {
+        ...createBoard('ranking'),
+        title: month,
+        items: order.map((i) => ({
+          key: 'edition-' + i,
+          label: titles[i]!,
+          cell: i === unplaced ? -1 : 0,
+          ...(i < 2 && { note: i === 0 ? 'First edition' : 'Large print' }),
+        })),
+      };
+      return new File([JSON.stringify(boardInput(board))], month + '.json', { type: 'application/json' });
+    }
+    const visit = await challenge(ctx, copy('December', [2, 3, 1, 0, 4, 5, 6, 7], 7));
+    const compare = await visit.findByRole('button', { name: m.rank_history_compare() });
+    await ctx.userEvent.upload(
+      compare.parentElement!.querySelector<HTMLInputElement>('input[type=file]')!,
+      copy('September', [8, 0, 3, 2, 1, 4, 6, 7, 9], 6),
+    );
+  },
+};

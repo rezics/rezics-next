@@ -65,7 +65,7 @@ export function RankFinder({ selected, ...props }: Props & { selected: RefObject
 // Inclusive, zero-based insertion slots in the order with just this occurrence removed.
 type Range = { low: number; high: number };
 
-function RankChoices({ item, ranked, pool, renderItem, place, close }: Props & { close: () => void }) {
+export function RankChoices({ item, ranked, pool, renderItem, place, close }: Props & { close: () => void }) {
   const others = ranked.filter((entry) => entry !== item);
   const max = others.length + 1;
   const [choices, setChoices] = useState<Range[]>([]);
