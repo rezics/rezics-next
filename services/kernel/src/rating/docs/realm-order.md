@@ -30,7 +30,7 @@ The native observation binds the selected population, question measurement ident
 and explicit provenance (Global or the owning Realm), current Realm authority/revision, prior eligibility and
 publication generation, the population home's epoch/position and the canonical population observation.
 Rating reobserves all this evidence before and after a complete opening, single-home refill, partition
-inventory or figure proof, including empty requests. Within the opening, each seek checks current Realm and
+inventory or single-home figure proof, including empty requests. Within the opening, each seek checks current Realm and
 question authority and prior state on both sides of its own bounded transaction. That transaction validates
 local ownership, position, generation and coverage. Rating releases the pages together only after comparing
 both full inventories again. A changed caption, lifecycle, prior, publication or source home restarts the read.
@@ -62,6 +62,22 @@ invalid as a Realm selection. Question revision, grain and exact scale are froze
 its same-question, same-Realm prior, included in the ordered index prefix and cursor binding. Changing a
 measurement requires a new question ID: mutating an existing definition with retained votes withholds its old
 ranking rather than reinterpreting those votes or borrowing another scale's prior.
+
+## Exact Subject sets
+
+For a finite, separately authorized set, call `observeFigureScope` before enumeration with the selected Realm
+and standard question. Pass that scope and up to 256 distinct routed Subject IDs to
+[`proveFigureBatch`](../realm-rank-figures.ts). Both sides of the batch check live selection authority, even
+when the set is empty. The [keyed read](../realm-rank-figures.sql) observes only the requested homes together.
+It returns a proof per input ID in input order. Search must compare the opaque `basis` on recheck of the
+complete set, bind the same Subject names and security revisions, and enforce current disclosure itself.
+A different query order or join order preserves the basis. Keep the rows and their evidence private.
+
+Single-home and batch proofs check the stored score and canonical name against the exact figure and Subject.
+Count, mean, prior epoch and generation, revision, publication instant and question identity must agree
+within the publication. Deactivation advances generation without advancing the epoch. An intact earlier
+generation supplies no current score. A missing rank for an eligible figure, pending work or contradictory
+publication evidence withholds the result. Zero is a score. Four votes supply no figure.
 
 ## Scored-only results
 
