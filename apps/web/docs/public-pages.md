@@ -75,7 +75,11 @@ their native bounds. A Reader link keeps its release, chapter occurrence and exa
 chapter can request a fresh start with `start=chapter`. A new note can receive the Reader’s canonical
 chapter address without that preference. Notes can open the notebook directory, chooser or empty
 research table without naming a private notebook or file. A public notebook keeps the reviewed
-publication links in order. A return to a configured Zone must match its ID and language. The destination checks
+publication links in order. A thread can name an exact reply. The browser accepts a matching
+Post fragment or query. The Worker reconstructs the fragment from the query since fragments
+never reach it. Duplicate query selectors and conflicting Post IDs fail the address check.
+History tokens, visit returns and cursors stay with the original discussion.
+A return to a configured Zone must match its ID and language. The destination checks
 current access again.
 Private drafts, comments, revealed spoilers, session data and unrecognized parameters stay behind.
 An invalid publication pin ends the redirect instead of opening the latest revision.

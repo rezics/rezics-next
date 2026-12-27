@@ -17,6 +17,7 @@ import { seriesEntries, seriesSearch } from './knowledge/series/address';
 import { isWithinGlobalSearchQueryLimit } from './search/query-text-limit';
 import { collectionFindTarget, sharedCollectionMemberReturn } from './subject/collection-return';
 import { referenceId } from './subject/pasted-reference';
+import { postFromLink } from './threads/post-link';
 import { zoneSubjectVisitReturn, zoneVisitReturn } from './zones/visit';
 import { baseLocale, locales } from './paraglide/runtime.js';
 import { isApplicationDocument, routedIdPattern } from './paths/address';
@@ -156,6 +157,13 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
       if (!referenceId.test(source)) return;
       target.searchParams.set('source', source.toLowerCase());
     }
+  } else if (parts[1] === 'threads' && (url.searchParams.has('post') || url.hash.startsWith('#post-'))) {
+    // The Worker receives only the query. Rebuild both selectors so the same reply opens from either exit.
+    if (!id || !routedId.test(id)) return;
+    const post = postFromLink(url.href, url.origin);
+    if (!post) return;
+    target.searchParams.set('post', post);
+    target.hash = '#post-' + post;
   } else if (path === '/conversations') {
     const filters = select(url, 'subjectId', 'role');
     if (

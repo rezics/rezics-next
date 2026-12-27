@@ -129,13 +129,13 @@ release readiness.
 
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
-| [Topic notes](research/reading-and-writing/references.md) | While writing, find two notebook pages with the same name, read their openings and link one | A link leaves the page in its original notebook |
-| [Quick capture](products/personal/knowledge.md) | Save one untitled memo, find a day with earlier entries and reuse a passage | Downloading a guest draft and saving to an account have different lifetimes |
-| [Journal](../apps/web/src/knowledge/writing.md) | Move across days with entries, then use yesterday's writing to start today's reflection | Only saving the new entry gives it a date. Editing the original preserves its day |
+| [Topic notes](research/reading-and-writing/references.md) | Check which saved arguments cite an earlier draft. Read one source and return to the current edit | A link leaves the page in its original notebook |
+| [Quick capture](products/personal/knowledge.md) | Save an untitled memo. Before importing an older notebook, check an apparent match against its full text | Downloading a guest draft and saving to an account have different lifetimes |
+| [Journal](../apps/web/src/knowledge/writing.md) | Jump to a day with entries. Choose memos from the seven days ending there and edit a private weekly note | Only saving the new entry gives it a date. Editing the original preserves its day |
 | [Web clipping](products/applications/connect.md) | Check the selected words and address, then save the passage to the extension | A citation alone contains no reading copy |
-| [Highlight review](../apps/web/src/library/continue/study.md) | Reopen an account bookmark, check the excerpt against the exact chapter and revisit the original block | A missing or changed source needs review before credit |
+| [Highlight review](../apps/web/src/library/continue/study.md) | Compare two account bookmarks from different editions and open either passage in its own chapter | A missing or changed source needs review before credit |
 | [Read later](../apps/browser-extension/README.md#read-later) | Resume a saved article, mark two passages and take selected highlights away with or without personal notes | The queue and position live in the browser profile. A transferred copy has its own lifetime |
-| [Research](../apps/web/src/knowledge/public-reading.md) | Check selected publications and compare a changed passage before deciding which to cite | A matching block ID can contain different words. A private interpretation stays out of a shared link |
+| [Research](../apps/web/src/knowledge/public-reading.md) | Write separate interpretations of two passages and choose which public sources to share | A matching block ID can contain different words. A private interpretation stays out of a shared link |
 | [Conversation archive](conversations.md) | Identify a prompt and compare sibling replies across windows, then return to one exact turn | Sharing uses a reviewed publication. Authoring branches stay in the draft |
 | [Study cards](../apps/web/src/library/continue/study.md) | Recall, reveal and grade a due question. Replace an unavailable source or undo a mistaken grade | Scheduling belongs to this reader in this browser. Removing a card leaves its bookmark |
 | [Team knowledge](knowledge/access.md) | Review a contributor's direct role and Realm roles before removing a grant | Removing a direct grant cannot end group access, transfer ownership or recall exported copies |
@@ -146,7 +146,7 @@ release readiness.
 | --- | --- | --- |
 | [Books](book-discovery.md) | Choose a printing from a mixed Zone list and follow the edition to its published chapters. Return to the same occurrence | Each record still opens on its Subject. The theme grants no source access |
 | [Edition comparison](products/knowledge/analytics.md) | Require a particular translator and binding, swap editions and reopen the pair with the same criteria | Absence of a public value leaves the question open |
-| [Citations](products/knowledge/cite.md) | Cite two pages of one edition and the same page of another. Reorder the bibliography and copy the matching in-text references | A locator describes the writer's use. It adds no fact to a Subject |
+| [Citations](products/knowledge/cite.md) | Check an edition against the book in hand. Complete a missing byline once for two page citations and take the bibliography away | A local credit or locator stays with this project. It adds no fact to a Subject |
 | [Personal shelves](library/loans.md) | Find two copies of one printing, return one and reopen its receipt | The other copy keeps its own due date |
 | [Continue reading](../apps/web/src/books/reader/progress.md#reread-without-moving-a-saved-passage) | Resume the stored passage or reread the chapter from the start. Inspect an updated chapter before following it | A fresh start keeps the previous checkpoint available |
 | [Reading guides](products/personal/collections.md) | Follow the second occurrence of a work, open it, then return after the curator moves it | The occurrence owns its note. A reader's copy can diverge |

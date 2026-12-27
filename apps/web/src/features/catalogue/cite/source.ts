@@ -18,7 +18,7 @@ export type Source = CitationText & {
   csl?: ReturnType<typeof citationMetadata>;
   subjectType: string;
   sourcesHref: string;
-  missing: string[];
+  missing: { name: string; label: string }[];
   evidence: { label: string; supported: number; total: number }[];
 };
 
@@ -120,7 +120,7 @@ export function projectSource(input: EditionCitationInput): Source | undefined {
   const edition = literaryGrain(subject.type, definitions) === 'edition';
   const fields = citationFields(input);
   const recording = recordingCitation(input);
-  const missing: string[] = [];
+  const missing: Source['missing'] = [];
   const evidence: Source['evidence'] = [];
   const inspect = (name: string, present: boolean, expected = true) => {
     const property = `schema:${name}`;
@@ -128,7 +128,7 @@ export function projectSource(input: EditionCitationInput): Source | undefined {
     const label = propertyLabel(input, property);
     if (!definition || !label) return;
     if (!present) {
-      if (expected) missing.push(label);
+      if (expected) missing.push({ name, label });
       return;
     }
     const facts = fields

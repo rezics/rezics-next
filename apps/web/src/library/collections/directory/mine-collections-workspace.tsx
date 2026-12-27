@@ -60,6 +60,7 @@ function MineCollectionsPinManagement({
   const fallbackHeadingRef = useRef<HTMLHeadingElement>(null);
   const managerRef = useRef<HTMLElement>(null);
   const focusWithin = useRef(false);
+  const focusedPin = useRef<{ row: HTMLElement; index: number } | null>(null);
   const previousVisible = useRef(visible);
   const visibleNow = useRef(visible);
   const [showFallbackHeading, setShowFallbackHeading] = useState(false);
@@ -72,12 +73,27 @@ function MineCollectionsPinManagement({
       else setShowFallbackHeading(true);
     }
     if (visible) {
+      // A keyed move retains its trigger. A removed row leaves focus on the
+      // document until this commit, so continue at its former position.
+      const last = focusedPin.current;
+      if (last && !last.row.isConnected) {
+        focusedPin.current = null;
+        if (focusWithin.current && document.activeElement === document.body) {
+          const rows = managerRef.current?.querySelectorAll<HTMLElement>('[data-directory-pin]');
+          const row = rows?.[Math.min(last.index, rows.length - 1)];
+          (
+            row?.querySelector<HTMLElement>('[data-pin-trigger]') ??
+            row?.querySelector<HTMLElement>('a[href]') ??
+            openerRef.current
+          )?.focus();
+        }
+      }
       if (document.activeElement === fallbackHeadingRef.current && openerRef.current?.isConnected)
         openerRef.current.focus();
       setShowFallbackHeading(false);
     }
     previousVisible.current = visible;
-  }, [visible]);
+  }, [visible, pins]);
 
   useLayoutEffect(() => {
     if (!visible && showFallbackHeading) fallbackHeadingRef.current?.focus();
@@ -93,8 +109,13 @@ function MineCollectionsPinManagement({
       ref={managerRef}
       aria-label={m.library_pin_pinned_section()}
       data-library-pin-manager
-      onFocusCapture={() => {
+      onFocusCapture={(event) => {
         focusWithin.current = true;
+        if (!event.currentTarget.contains(event.target)) return;
+        const row = event.target.closest<HTMLElement>('[data-directory-pin]');
+        focusedPin.current = row
+          ? { row, index: availablePins.findIndex((pin) => pin.collectionId === row.dataset.directoryPin) }
+          : null;
       }}
       onBlurCapture={(event) => {
         if (previousVisible.current && !visibleNow.current) return;

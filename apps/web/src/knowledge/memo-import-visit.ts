@@ -1,4 +1,4 @@
-import { documentText } from '@rezics/document';
+import { compareExcerpts, compareText, indexExcerpts, type Comparison } from './memo-import-overlap';
 import type { MemoIntent, MemoOrganization, MemoOutcome } from './memo';
 import type { OrganizationDraft } from './memo-organization';
 import type { MemoOperations } from './memo-workspace';
@@ -20,11 +20,15 @@ type Copy = {
   organization?: MemoOrganization | null;
   originalCapturedAt?: string;
 };
+export type ImportScope = 'all' | 'overlap' | 'issues' | 'remaining' | 'saved';
 type State = {
+  scope: ImportScope;
+  batch?: ImportRow[] | undefined;
   review?: ImportReview;
   issue?: ImportIssue;
-  working?: 'reading' | 'comparing' | 'saving' | 'stopping' | undefined;
-  recent?: { checked: number; matches: ReadonlySet<number> } | 'failed';
+  working?: 'reading' | 'comparing' | 'checking' | 'saving' | 'stopping' | undefined;
+  comparison?: Comparison;
+  compareFailed?: boolean;
   saved: ReadonlyMap<number, Copy>;
   edits: ReadonlyMap<number, Edit>;
   selected: ReadonlySet<number>;
@@ -35,6 +39,7 @@ type State = {
   page: number;
 };
 const empty = (): State => ({
+  scope: 'all',
   page: 1,
   selected: new Set(),
   saved: new Map(),
@@ -45,18 +50,12 @@ const empty = (): State => ({
 type Access = Pick<MemoOperations, 'current' | 'can' | 'read' | 'prepare' | 'write'>;
 type Retry = { row: ImportRow; intent: MemoIntent };
 
-function recentMatch(excerpts: ReadonlySet<string>, row: ImportRow) {
-  if (!row.preview) return false;
-  // The native list exposes the first 160 code points. A match is a clue, never an identity.
-  const text = documentText(row.preview.body).trim();
-  return excerpts.has(Array.from(text.slice(0, 320)).slice(0, 160).join(''));
-}
-
 /** Each visit belongs to one admitted reader. Never place file contents or retry credentials in query state. */
 export class MemoImportVisit {
   private value = empty();
   private listeners = new Set<() => void>();
   private job: AbortController | undefined;
+  private excerpts: ReturnType<typeof indexExcerpts> | undefined;
   private retry: Retry | undefined;
   constructor(private readonly access: Access) {}
 
@@ -71,6 +70,7 @@ export class MemoImportVisit {
   }
 
   clear = () => {
+    this.excerpts = undefined;
     this.job?.abort();
     this.job = undefined;
     this.retry = undefined;
@@ -108,29 +108,73 @@ export class MemoImportVisit {
     }
   }
 
-  async compare() {
+  async compare(restart = false) {
     if (!this.editable() || !this.access.can('list')) return;
+    const prior = restart ? undefined : this.value.comparison;
+    if (prior && !prior.next) return;
     const job = new AbortController();
     this.job = job;
-    this.publish({ working: 'comparing' });
-    const result = await this.access.read({ kind: 'active' }).catch(() => ({ state: 'unavailable' as const }));
+    this.publish({ working: 'comparing', compareFailed: false });
+    const result = await this.access
+      .read({ kind: 'active', ...(prior?.next ? { cursor: prior.next } : {}) })
+      .catch(() => ({ state: 'unavailable' as const }));
     if (!this.owns(job)) return;
-    if (result.state === 'retired') return this.clear();
+    if (result.state === 'retired' || !this.access.can('list')) return this.clear();
     this.job = undefined;
-    if (result.state !== 'page') return this.publish({ recent: 'failed', working: undefined });
-    const excerpts = new Set(result.page.items.map((item) => item.excerpt));
-    const matches = new Set(
-      this.value.review!.rows.filter((row) => recentMatch(excerpts, row)).map((row) => row.number),
-    );
-    this.publish({ recent: { matches, checked: result.page.items.length }, working: undefined });
+    if (result.state !== 'page') return this.publish({ compareFailed: true, working: undefined });
+    this.excerpts ??= indexExcerpts(this.value.review!.rows);
+    const comparison = compareExcerpts(this.excerpts, result.page, prior);
+    this.publish({
+      comparison,
+      working: undefined,
+      ...(this.value.scope === 'overlap' && { scope: 'all', page: 1 }),
+    });
   }
 
+  async check(row: ImportRow) {
+    const comparison = this.value.comparison;
+    const candidate = comparison?.matches.get(row.number);
+    if (!comparison || !candidate || !this.editable() || !this.access.can('read')) return;
+    const job = new AbortController();
+    this.job = job;
+    this.publish({ working: 'checking', current: row.number });
+    const result = await this.access
+      .read({ kind: 'read', memoId: candidate.memo.memoId, resolveLinks: false })
+      .catch(() => ({ state: 'unavailable' as const }));
+    if (!this.owns(job)) return;
+    if (result.state === 'retired' || !this.access.can('read')) return this.clear();
+    this.job = undefined;
+    const matches = new Map(comparison.matches);
+    matches.set(row.number, compareText(row, candidate.memo, result));
+    this.publish({ comparison: { ...comparison, matches }, working: undefined, current: undefined });
+  }
+
+  scope(scope: ImportScope) {
+    if (this.editable()) this.publish({ scope, page: 1 });
+  }
+  rows(scope = this.value.scope) {
+    const { review, results, saved, comparison } = this.value;
+    const rows = review?.rows ?? [];
+    switch (scope) {
+      case 'all':
+        return rows;
+      case 'overlap':
+        return rows.filter((row) => row.duplicate || row.repeatedBy || comparison?.matches.has(row.number));
+      case 'issues':
+        return rows.filter((row) => row.issue || (results.has(row.number) && !saved.has(row.number)));
+      case 'remaining':
+        return rows.filter((row) => row.preview && !saved.has(row.number));
+      case 'saved':
+        return rows.filter((row) => saved.has(row.number));
+    }
+  }
   page(number: number) {
     if (this.editable()) this.publish({ page: number });
   }
   visible() {
+    if (this.value.batch) return this.value.batch;
     const start = (this.value.page - 1) * memoPortableLimit;
-    return this.value.review?.rows.slice(start, start + memoPortableLimit) ?? [];
+    return this.rows().slice(start, start + memoPortableLimit);
   }
   option(name: keyof ImportOptions, value: boolean) {
     if (this.editable()) this.publish({ options: { ...this.value.options, [name]: value } });
@@ -196,7 +240,8 @@ export class MemoImportVisit {
     const job = new AbortController();
     this.job = job;
     let changed = false;
-    this.publish({ working: 'saving', stopped: false });
+    // Filter membership can change with each acknowledgement. Keep the reviewed page through exact retry.
+    this.publish({ batch: this.visible(), working: 'saving', stopped: false });
     for (const row of rows) {
       if (!this.owns(job) || job.signal.aborted) break;
       this.publish({ current: row.number });
@@ -252,7 +297,17 @@ export class MemoImportVisit {
     }
     if (!this.owns(job)) return;
     this.job = undefined;
-    this.publish({ working: undefined, current: undefined, stopped: job.signal.aborted });
+    const count = this.rows().length;
+    this.publish({
+      working: undefined,
+      current: undefined,
+      stopped: job.signal.aborted,
+      ...(!this.retry && {
+        batch: undefined,
+        page: count ? Math.min(this.value.page, Math.ceil(count / memoPortableLimit)) : 1,
+        scope: count ? this.value.scope : 'all',
+      }),
+    });
     if (changed) onImported();
   }
 }

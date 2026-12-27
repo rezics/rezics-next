@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { documentText, fromPlainText } from '@rezics/document';
+import { prepareWeek } from '../src/knowledge/memo-week';
 import { savedMemoText, selectedMemoBody } from '../src/knowledge/memo-selection';
 import { createKernelClient } from '@rezics/client';
 import {
@@ -347,4 +348,31 @@ test('a notebook grant blocks a guarded insertion without claiming that the stru
     expectedStructureRevisionId: structureRevisionId,
   });
   expect(result).toEqual({ state: 'conflict', status: 412, reason: 'notebook_shared' });
+});
+
+test('a later edit cannot expose a concealed answer in the weekly replacement preview', async () => {
+  const selected = {
+    memoId: documentId,
+    revisionId,
+    versionId: structureRevisionId,
+    pinned: false,
+    tags: [],
+    createdAt,
+    savedAt: createdAt,
+    originalCapturedAt: null,
+    deletedAt: null,
+    restoreUntil: null,
+    excerpt: 'Question',
+  };
+  const body = structuredClone(fromPlainText('Rewritten answer'));
+  body.doc.content![0]!.content![0]!.marks = [{ type: 'spoiler' }];
+  const detail = { ...selected, versionId: nextStructureRevisionId, body, links: [] };
+  const access = { current: () => true, read: async () => ({ state: 'detail' as const, detail }) };
+  const review = () => prepareWeek([selected], 'This week', 'en', access, () => {});
+  expect(await review()).toEqual({ state: 'unsupported', index: 0 });
+  body.doc.content![0]!.content![0]!.marks = [];
+  expect(await review()).toMatchObject({
+    state: 'stale',
+    latest: { versionId: nextStructureRevisionId, excerpt: 'Rewritten answer' },
+  });
 });

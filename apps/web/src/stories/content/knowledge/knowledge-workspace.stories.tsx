@@ -13,7 +13,7 @@ import {
   useParams,
   useSearch,
 } from '@tanstack/react-router';
-import { serializeDocument } from '@rezics/document';
+import { fromPlainText, serializeDocument } from '@rezics/document';
 import {
   KnowledgePrivateAccessEntry,
   type KnowledgePrivateOperations,
@@ -21,6 +21,7 @@ import {
 } from '../../../knowledge/private-page';
 import { KnowledgeNavigationReturnLink, useKnowledgeNavigationReturn } from '../../../knowledge/navigation-return-link';
 import { KnowledgeNotebookCollaborationPanel } from '../../../knowledge/notebook-collaboration-panel';
+import { backlinkExample } from './backlinks-example';
 import { notebookAccessExample } from './notebook-access-example';
 import { KnowledgeNavigationEntry, type KnowledgeNavigationOperations } from '../../../knowledge/navigation-page';
 import { admitKnowledgeOutline } from '../../../knowledge/navigation';
@@ -92,6 +93,7 @@ type Scenario =
   | 'recovery'
   | 'closedHistory'
   | 'deniedHistory'
+  | 'backlinks'
   | 'linked'
   | 'branches'
   | 'publication';
@@ -100,6 +102,12 @@ type Scenario =
 function exampleSources(scenario: Scenario, sourceId = notebookId) {
   const manual = scenario === 'manuals' || scenario === 'handover';
   const archived = sourceId === archiveId;
+  const linked = scenario === 'linked' || scenario === 'backlinks';
+  const signal = crypto.randomUUID();
+  const sceneVersion = (text: string, signalLine: number) => {
+    let line = 0;
+    return fromPlainText(text, 'text', () => (line++ === signalLine ? signal : crypto.randomUUID()));
+  };
   const base: KnowledgePrivateHead = {
     accountId: viewer,
     notebookId: sourceId,
@@ -111,17 +119,29 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
     licence: 'CC-BY-SA-4.0',
     subjectIds: [knowledgeSubjectId],
     references: [],
-    body: knowledgeBody(
-      'A promise changes what Mara is willing to risk. The decision remains hers, even when the ferry horn makes the cost of waiting audible.\nThe private scene notes remain independent of this selected analysis.',
-    ),
+    body:
+      scenario === 'backlinks'
+        ? sceneVersion(
+            'Two flashes mean her sister is waiting.\nMara folds the letter into her pocket.\nThe keeper has left the gate open.\nA bell sounds from the quay.\nThe ticket is still dry.\nThe keeper watches from the tower.\nMara could stay. She boards the last ferry to keep her promise.',
+            0,
+          )
+        : knowledgeBody(
+            'A promise changes what Mara is willing to risk. The decision remains hers, even when the ferry horn makes the cost of waiting audible.\nThe private scene notes remain independent of this selected analysis.',
+          ),
   };
   const previous: KnowledgePrivateHead = {
     ...base,
     revisionId: knowledgeRevisionId,
     title: 'A promise at the lighthouse',
-    body: knowledgeBody(
-      'Mara leaves because the ferry is about to depart. The first draft treats the decision as inevitable.',
-    ),
+    body:
+      scenario === 'backlinks'
+        ? sceneVersion(
+            'The last ferry leaves in a minute. Mara has no choice but to run.\nOne lamp means the keeper is home.',
+            1,
+          )
+        : knowledgeBody(
+            'Mara leaves because the ferry is about to depart. The first draft treats the decision as inevitable.',
+          ),
   };
   const citation = { id: 'keeper', role: 'cites', target: { kind: 'document', documentId: secondDocumentId } } as const;
   const notebookDocument =
@@ -200,7 +220,7 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
   ].map((title, index) => {
     const id = (offset: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(offset + index).padStart(12, '0')}`;
     const documentId = id(100);
-    if (scenario === 'linked') {
+    if (linked) {
       heads.set(documentId, {
         ...base,
         documentId,
@@ -288,7 +308,7 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
         next: null,
       },
     }),
-    ...(scenario === 'linked'
+    ...(linked
       ? ({
           inspectReference: async ({ target, notebookId: requested }, binding) => {
             if (binding.viewer !== viewer || binding.csrfToken !== csrfToken) return { state: 'retired' };
@@ -314,8 +334,7 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
     readOutline: async (request, binding) => {
       if (binding.viewer !== viewer || binding.csrfToken !== csrfToken) return { state: 'retired' };
       if (request.notebookId !== sourceId) return { state: 'not-found', status: 404 };
-      const currentBranch =
-        (scenario === 'branches' || scenario === 'linked') && request.parentPlacementId === currentPlacementId;
+      const currentBranch = (scenario === 'branches' || linked) && request.parentPlacementId === currentPlacementId;
       const siblingBranch = scenario === 'branches' && request.parentPlacementId === siblingPlacementId;
       const continued = currentBranch && request.cursor === childCursor;
       if (request.cursor !== null && !continued) return { state: 'stale', status: 409 };
@@ -334,7 +353,7 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
           structureRevisionId,
           parentPlacementId: request.parentPlacementId,
           placements: request.parentPlacementId
-            ? scenario === 'linked'
+            ? linked
               ? currentBranch
                 ? continued
                   ? scenes.slice(20)
@@ -454,14 +473,16 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
           page: {
             documentId: knowledgeDocumentId,
             next: null,
-            revisions: [...saved.values()].map((head, index) => ({
-              revisionId: head.revisionId,
-              title: head.title,
-              language: head.language,
-              licence: head.licence,
-              sha256: historyRevision(head.revisionId).sha256,
-              createdAt: `2026-11-0${index + 1}T09:00:00Z`,
-            })),
+            revisions: [...saved.values()]
+              .filter((head) => head.documentId === knowledgeDocumentId)
+              .map((head, index) => ({
+                revisionId: head.revisionId,
+                title: head.title,
+                language: head.language,
+                licence: head.licence,
+                sha256: historyRevision(head.revisionId).sha256,
+                createdAt: `2026-11-0${index + 1}T09:00:00Z`,
+              })),
           },
         };
       },
@@ -492,7 +513,11 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
         : { state: 'unavailable' };
     },
   };
-  return { operations, navigation, publicSelections };
+  return {
+    operations: scenario === 'backlinks' ? backlinkExample(operations, heads, previous, base, scenes) : operations,
+    navigation,
+    publicSelections,
+  };
 }
 
 function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario; teamAccess?: boolean }) {
@@ -556,11 +581,13 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
                   history: 'denied',
                   compare: 'denied',
                 }
-              : scenario === 'closedHistory'
-                ? { ...access, history: 'unavailable' }
-                : scenario === 'deniedHistory'
-                  ? { ...access, history: 'denied' }
-                  : access
+              : scenario === 'backlinks' && params.documentId === knowledgeDocumentId
+                ? { ...access, backlinks: 'available' }
+                : scenario === 'closedHistory'
+                  ? { ...access, history: 'unavailable' }
+                  : scenario === 'deniedHistory'
+                    ? { ...access, history: 'denied' }
+                    : access
           }
           notebookReturn={
             <KnowledgeNavigationReturnLink address={params} locale={locale} binding="illustrative-workspace" embedded />
@@ -631,7 +658,7 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
     });
     const initial = manuals
       ? '/knowledge'
-      : scenario === 'notebook' || scenario === 'linked' || shared
+      : scenario === 'notebook' || scenario === 'linked' || scenario === 'backlinks' || shared
         ? `/knowledge/notebooks/${notebookId}`
         : scenario === 'reading'
           ? `/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeOtherRevisionId}`
@@ -670,6 +697,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const BacklinkVisit: Story = { args: { scenario: 'backlinks' } };
 export const LinkedNotes: Story = { args: { scenario: 'linked' } };
 export const Notebook: Story = { args: { scenario: 'notebook' } };
 export const CollaboratorList: Story = {

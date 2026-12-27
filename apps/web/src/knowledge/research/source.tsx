@@ -12,7 +12,7 @@ import { KnowledgeDetails, knowledgeControl, knowledgeLink } from '../workspace'
 import { KnowledgeReferenceList } from '../reference-view';
 import { knowledgeExactHref, type KnowledgePublicDocument } from '../public-read';
 import { VersionTrail, type VersionProps } from './versions';
-import { passages, sourceHref, type Finding } from './evidence';
+import { exactSource, passages, sourceHref, type Finding } from './evidence';
 
 export function findingLabels(): Record<Finding, string> {
   return { supports: m.research_supports(), challenges: m.research_challenges(), unclear: m.research_unclear() };
@@ -67,8 +67,10 @@ function SourcePassage({
   choices,
   blockId,
   onSelect,
+  adding = false,
 }: {
   choices: ReturnType<typeof passages>;
+  adding?: boolean;
   blockId: string | undefined;
   onSelect: (value: string) => void;
 }) {
@@ -83,29 +85,18 @@ function SourcePassage({
         ) / size,
       ) * size,
   );
-  const options = useMemo(
-    () =>
-      choices.map(({ id, text }, i) => ({
-        value: id,
-        label: (
-          <bdi>
-            {i + 1}. {passageLabel(text)}
-          </bdi>
-        ),
-        text,
-      })),
-    [choices],
-  );
   const matches = useMemo(() => {
     const term = filter.trim().toLocaleLowerCase();
-    return term ? options.filter((option) => option.text.toLocaleLowerCase().includes(term)) : options;
-  }, [options, filter]);
-  const page = matches.slice(start, start + size);
-  const current = options.find((item) => item.value === blockId);
+    return term ? choices.filter((choice) => choice.text.toLocaleLowerCase().includes(term)) : choices;
+  }, [choices, filter]);
+  // Another row can take the last remaining passage on this page.
+  const offset = start < matches.length ? start : 0;
+  const page = matches.slice(offset, offset + size);
+  const current = choices.find((item) => item.id === blockId);
   if (current && !page.includes(current)) page.unshift(current);
   return (
     <div className="min-w-0 space-y-2">
-      {choices.length > size && (
+      {(choices.length > size || filter) && (
         <Input
           type="search"
           maxLength={128}
@@ -121,7 +112,7 @@ function SourcePassage({
       {matches.length > size && (
         <ChoiceField
           aria-label={m.arc_reader_pages()}
-          value={String(start)}
+          value={String(offset)}
           items={Array.from({ length: Math.ceil(matches.length / size) }, (_, index) => ({
             value: String(index * size),
             label: index * size + 1 + '–' + Math.min(matches.length, (index + 1) * size) + ' / ' + matches.length,
@@ -131,10 +122,20 @@ function SourcePassage({
       )}
       <ChoiceField
         wrap
-        label={m.knowledge_block_citation_choose()}
+        {...(adding ? { 'aria-label': m.research_list_add() } : { label: m.knowledge_block_citation_choose() })}
         value={blockId ?? ''}
         onValueChange={onSelect}
-        items={[{ value: '', label: m.knowledge_reference_whole() }, ...page]}
+        items={[
+          { value: '', label: adding ? m.knowledge_block_citation_choose() : m.knowledge_reference_whole() },
+          ...page.map(({ id, text, ordinal }) => ({
+            value: id,
+            label: (
+              <bdi>
+                {ordinal}. {passageLabel(text)}
+              </bdi>
+            ),
+          })),
+        ]}
       />
       {!matches.length && (
         <p role="status" className="text-sm">
@@ -161,6 +162,13 @@ export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess
   const { document, request, finding, comment } = source;
   const blockId = request.citation?.blockId;
   const choices = useMemo(() => (document ? passages(document) : []), [document]);
+  const [adding, setAdding] = useState(false);
+  const used = sources.flatMap(({ request: other }) =>
+    other.documentId === request.documentId && other.revisionId === request.revisionId && other.citation?.blockId
+      ? [other.citation.blockId]
+      : [],
+  );
+  const available = (choice: { id: string }) => !used.includes(choice.id);
   const selected = blockId ? choices.find((p) => p.id === blockId) : undefined;
   const preview =
     selected?.text ??
@@ -242,6 +250,20 @@ export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess
               <p className="text-xs text-muted-foreground">{m.research_preview()}</p>
               <PassagePreview text={preview} />
             </div>
+          )}
+          {!review && onAdd && choices.some(available) && (
+            <KnowledgeDetails label={m.research_list_add()} onReveal={() => setAdding(true)}>
+              {adding && (
+                <SourcePassage
+                  choices={choices.filter(available)}
+                  blockId={undefined}
+                  adding
+                  onSelect={(id) => {
+                    if (id) onAdd(sourceHref(exactSource(document, request.locale, id)));
+                  }}
+                />
+              )}
+            </KnowledgeDetails>
           )}
           {!review && <VersionTrail {...trail} />}
           {!review && onAdd && <CitedSources add={onAdd} document={document} locale={request.locale} />}
