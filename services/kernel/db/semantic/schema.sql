@@ -22849,6 +22849,24 @@ CREATE TRIGGER subject_canonical_population AFTER INSERT OR DELETE OR UPDATE ON 
 
 
 --
+-- Name: partition_subjects subject_collection_rating; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER subject_collection_rating AFTER INSERT OR DELETE OR UPDATE OF partition_no, canonical_generation, canonical_count ON semantic.partition_subjects FOR EACH ROW EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE semantic.partition_subjects ENABLE ALWAYS TRIGGER subject_collection_rating;
+
+
+--
+-- Name: partition_subjects subject_collection_rating_truncate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER subject_collection_rating_truncate AFTER TRUNCATE ON semantic.partition_subjects FOR EACH STATEMENT EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE semantic.partition_subjects ENABLE ALWAYS TRIGGER subject_collection_rating_truncate;
+
+
+--
 -- Name: public_filter_privacy_head subject_cut_changed; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
