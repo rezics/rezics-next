@@ -497,6 +497,22 @@ export function HostedCheckpointBooksView({
                         </span>
                       </span>
                     </a>
+                    {!preview && item.hasSavedPosition && (
+                      <a
+                        data-history-return-key={item.subjectId}
+                        href={hostedCheckpointHref(item, locale, bookHref, 'chapter')}
+                        hrefLang={language}
+                        onClick={openChapter}
+                        className="ui-control-sm col-start-1 row-start-2 mb-1 inline-flex w-fit max-w-full items-center rounded-sm px-1 text-sm wrap-anywhere text-destination underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        {m.library_hosted_chapter_start({}, options)}
+                        <span className="sr-only">
+                          {' '}
+                          {item.work?.value ?? item.title}
+                          {clue && <> · {clue}</>}
+                        </span>
+                      </a>
+                    )}
                     {checkChapter && actions ? (
                       <>
                         <Button
