@@ -3,7 +3,13 @@ import { sameReadingTarget, type CheckpointAddress } from '../../books/reader/ch
 import type { HostedCheckpointPage } from '../../library/continue/hosted-checkpoint-source';
 import type { FakeRoute } from '../fake-modules';
 import { releaseStoryChapter, type ReleaseStoryEdition } from './hosted-book-release-story';
-import { prepareAtlasEditions, prepareNumberedChapters, savedStoryChapter } from './book-catalogue-stress';
+import {
+  prepareAtlasEditions,
+  prepareNumberedChapters,
+  prepareSerialChapters,
+  type SerialVisit,
+  savedStoryChapter,
+} from './book-catalogue-stress';
 import { storyAccountId } from './identities';
 import {
   catalogueStressVolumeSubject,
@@ -141,6 +147,24 @@ export function prepareReadingShelf(labelsUnavailable = false, size: 'short' | '
   const dispose = begin({ unavailable: false, revision: 1, chapters, labelsUnavailable });
   return () => {
     dispose();
+    release();
+  };
+}
+
+export function prepareSerialShelf(mode: SerialVisit) {
+  const release = prepareSerialChapters(mode);
+  const subject = volume(1).id;
+  const close = begin({
+    unavailable: false,
+    revision: 1,
+    chapters: new Map([
+      [subject, numberedCheckpoint(subject, 0, 4, 3)],
+      [harborBook.id, earlierCheckpoint()],
+      [withheld, numberedCheckpoint(withheld, 4)],
+    ]),
+  });
+  return () => {
+    close();
     release();
   };
 }

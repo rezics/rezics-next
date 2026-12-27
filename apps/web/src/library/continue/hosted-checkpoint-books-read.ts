@@ -15,19 +15,16 @@ const follows = 'wdt:P155';
 const limit = 4;
 
 /** One requested end, one work. A visible sequel need not be the next volume of a series. */
-export async function readRelatedBooks(client: KernelClient, subjectId: string, language: Locale, signal: AbortSignal) {
+export async function readRelatedBooks(
+  client: KernelClient,
+  subjectId: string,
+  kind: 'book' | 'edition',
+  language: Locale,
+  signal: AbortSignal,
+) {
   const fetch = { signal, cache: 'no-store', redirect: 'manual' } as const;
-  const source = await client.subjects.previews.get({ query: { ids: subjectId }, fetch });
-  const row = source.data?.previews[0];
-  if (
-    source.status !== 200 ||
-    source.data?.previews.length !== 1 ||
-    row?.original !== subjectId ||
-    row.summary.id !== subjectId
-  )
-    return [];
   let work = subjectId;
-  if (row.summary.type === 'bf:Instance') {
+  if (kind === 'edition') {
     // An unfiltered page with a lookahead keeps compilations and uncertain mappings out.
     const mapping = await client.subjects({ id: subjectId }).relations.get({
       query: { property: editionProperty, language, limit: 2 },
@@ -51,7 +48,7 @@ export async function readRelatedBooks(client: KernelClient, subjectId: string, 
     )
       return [];
     work = relation.target;
-  } else if (row.summary.type !== 'schema:Book') return [];
+  }
 
   const subject = client.subjects({ id: work });
   const [memberships, sequels] = await Promise.all([
