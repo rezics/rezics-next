@@ -1112,7 +1112,7 @@ export function HeaderSearchView({
             <Activity mode={editorOpen ? 'visible' : 'hidden'}>
               <div
                 data-search-advanced-fields
-                className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] lg:p-5"
+                className="min-h-0 min-w-0 flex-1 scroll-pb-20 overflow-y-auto overscroll-contain px-3 pt-3 lg:px-5 lg:pt-5"
               >
                 <div className="flow-root">{filters}</div>
               </div>

@@ -59,6 +59,7 @@ export function prepareReleaseRatings(pair: typeof editions, interrupt = false) 
     return { page, read };
   });
   const votes = new Map<string, Answer>();
+  const clearedRevisions = new Map<string, number>();
   let lost: { key: string; id: string; body: string } | undefined;
   const previous = globalThis.fetch;
   const recorded = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -102,6 +103,9 @@ export function prepareReleaseRatings(pair: typeof editions, interrupt = false) 
         const key = request.headers.get('idempotency-key');
         if (!key) return refused(400, 'invalid_request');
         if (request.method === 'DELETE') {
+          if (!before || searchParams.get('expectedRevision') !== String(before.revision))
+            return refused(409, 'vote_review_stale');
+          clearedRevisions.set(address, before.revision + 1);
           votes.delete(address);
           return new Response(null, { status: 204 });
         }
@@ -113,7 +117,7 @@ export function prepareReleaseRatings(pair: typeof editions, interrupt = false) 
         const saved = {
           units,
           audience: audience ?? before?.audience ?? 'private',
-          revision: (before?.revision ?? 0) + 1,
+          revision: (before?.revision ?? clearedRevisions.get(address) ?? 0) + 1,
           at: '2026-11-10T12:00:00.000Z',
         };
         votes.set(address, saved);

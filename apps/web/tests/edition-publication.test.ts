@@ -212,6 +212,10 @@ test('the assigned real current-authorized journey binds its native source while
   await controller.create();
   expect(controller.snapshot().intent).toBeNull();
   controller.chooseSubject(subject);
+  controller.setSourceLink(`/en/posts/${identity.postId}/revisions/${id(4)}`);
+  await controller.create();
+  expect(key).toBe(0); // An unread replacement blocks even a direct call, before allocating a command key.
+  controller.setSourceLink(null);
   await controller.create();
   const originalCreate = controller.snapshot().intent;
   expect(controller.snapshot().failure?.kind).toBe('uncertain');

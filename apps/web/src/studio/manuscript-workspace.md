@@ -57,8 +57,15 @@ The chapter title wraps as you type. When it scrolls out of view, choose its nam
 to the same editor. Outline placement controls stay in Write mode. The preview uses images available for the exact saved source. New local images
 remain in the editor until saved. An upload or an incomplete snapshot blocks preview.
 
-For a Gamebook, add a [reader choice](book-structure.md#interactive-chapter-choices) at the caret with **Reader choice**
-or `/choice`. Edit it directly in the passage. The chapter draft stores the options and their rules.
+**Choice wording** lists each option in manuscript order, including those hidden on some paths.
+To follow a decision, return to **Write** and [play the draft](#play-an-unpublished-chapter).
+
+For a Gamebook, insert a [reader choice](book-structure.md#interactive-chapter-choices) with
+**Reader choice** or `/choice`. You can create a private destination while editing the choice.
+**Add to Book** places that destination at the end of the outline immediately. Save and place
+the chapter that contains the choice separately.
+[Conditional passage](book-structure.md#write-a-conditional-passage) lets you vary the next paragraph
+based on a remembered option, flag or counter. The chapter draft holds the text and rules together.
 
 After saving, find **Review addition to outline** below the chapter text. This uses the saved title by default. Expand **Placement title** to give the
 chapter a different title in the outline. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
@@ -104,6 +111,48 @@ Use a plain text copy for bodies over 1 MiB or with unsupported links, media or 
 After changing a placement, **Find last edited chapter** looks up that occurrence
 in the current outline. If a chapter has become unavailable, you can still select its slot for removal.
 Confirming removes just that occurrence from the draft. Earlier releases keep their original outlines.
+
+## Play an unpublished chapter
+
+Open a chapter from its placement in the table of contents. Choose **Play draft** →
+**Play from opening**. Studio uses the Book’s current Gamebook opening when that placement
+is still available, or the first accessible chapter. If Studio cannot reach the current
+release, choose **Retry the same operation** to check its opening again. To try a different opening, choose
+**Route inspector**, find the chapter and choose **Use as trial opening**. This changes only
+the trial in this editor.
+
+The [trial](book-structure.md#draft-trials-and-route-inspection) includes your current text, even
+before you save. Other placements keep the versions in the draft outline, including other uses
+of the same chapter. Studio marks unsaved edits and a saved version newer than the outline.
+Retry a failed read at the same decision. A missing destination points back to the choice that
+led there.
+
+- Open **Story state** to see which values changed, why options are hidden or disabled and
+  where a detour returns. Select a decision to open its source or choose **Rewind here** to
+  try the other option.
+- Choose **Back to editing** to return to your text. **Resume trial** uses the same versions and
+  decisions as before. **Replay after edits** runs the most recent route against the edited draft.
+  If a step no longer works, choose **Go to source**, repair it and replay again.
+- Choose **Record this route** to keep the path so far and stay in the trial. **Record and open
+  inspector** keeps it and opens the list for replay or removal. With a recorded route, choose
+  **Open route inspector** to view the list. Returning to the editor or rewinding also keeps
+  a completed sequence of decisions.
+  Trials and routes last only while this editor is open. Playing here never publishes the Book or
+  changes your reader progress.
+- **Try this choice** starts a simulation at that decision. Set **Assumed values** to try a condition
+  such as a lamp already in hand. Simulations leave the paused trial and its coverage alone.
+
+In **Route inspector**, choose **Search entire outline** to find a chapter by number, title or part.
+Compare repeated titles by their placement and part path. **Check incoming links** reads up to 20
+additional chapters at a time. Follow an outgoing destination to inspect that chapter, or select
+the option text to edit its source. **References** lists the conditions that read a value in this
+chapter or use a value it changes. Select a condition to reach its exact rule in an option or an
+alternative passage. An appendix can intentionally have no incoming choice.
+
+**Sample routes** replays recorded paths first and then tries a limited set of paths from the trial
+opening. Check the coverage and any limits shown alongside the results. A warning means the sample
+encountered a problem or missed an exit. You can replay the inputs and try a different path.
+[Publication checks](#opening-visibility-and-publication) run separately on the exact release.
 
 ## Reuse an earlier version
 
@@ -192,8 +241,13 @@ For a complete release, check the working table of contents. Its numbered chapte
 placements, even when two titles match. Choose
 **Inspect version** to read the saved version used here. When an original chapter differs from the
 current release, **Compare versions** shows both texts at that placement. The latest private draft
-may differ from both. **Pinned version** shows the exact revision and digest. Inspection leaves
-the checkboxes unchanged.
+may differ from both. **Pinned version** shows the exact revision and digest.
+
+For repeated titles, a later chapter identifies the earlier placement with the same text, another
+version of the same source, or a different source. **Compare chapters** shows just the two different
+versions used in the table of contents. Inspection and comparison leave the checkboxes unchanged.
+In a partial review, a comparison with an excluded chapter uses the table of contents numbers and
+identifies the chapter outside this release.
 
 Select every chapter to include and choose **Review publication**. Studio checks the current release
 again. Review numbers follow the proposed reading order. When they differ, the table of contents
@@ -203,12 +257,14 @@ requires confirmation. Cancel to change the selection.
 To publish a Gamebook, include the chapter where readers should start and every chapter reached
 by a choice. Choose the numbered placement under **Gamebook starting chapter**. You can use the
 same document twice and choose either placement. The starting chapter needs at least one choice.
-Check the starting chapter and reading order again in **Review publication**.
+With all counters at zero, enough options must be visible and enabled to meet the first decision’s
+minimum. **Play starts here** marks the chosen placement in the list and in **Review publication**.
 
 A new Book starts in reading-only mode. The next review of a current Gamebook keeps its starting
 chapter visible even when you leave it out. Include it again, pick another selected chapter, or
-explicitly choose reading only to end play in the new release. Earlier releases retain their own
-starting chapters. Replacing or adding a single chapter preserves the current starting chapter.
+explicitly choose reading only to end play in the new release. Check the current starting chapter
+beside the confirmation. Earlier releases retain their own starting chapters and saved progress.
+Replacing or adding a single chapter preserves the current starting chapter.
 
 For a long Book, confirm the draft and publication versions in **Prepare the whole Book**. Enable
 **Let readers play this book** and choose the starting chapter from the draft pages before starting
@@ -217,9 +273,15 @@ in the submitted pages. A preparation keeps its original entry when resumed. To 
 a new preparation.
 
 If a choice prevents publication, check the indicated placement, destination and body language.
-Translations can change the prose and option text. They must keep the same choice and option IDs,
-order, conditions, effects and outcomes. After editing a body, use that saved version in the
-outline before preparing again. The previous release stays available.
+For an omitted chapter in a direct release, include the indicated destination in the selection and
+review again. For a broken link or a translation with different rules, choose **Go to source** where
+available. Studio opens the affected chapter in a separate tab and focuses the indicated field.
+Saving a translation leaves the default chapter in place.
+
+Open [Translate](book-structure.md#translate-decisions-and-passages) in the target draft to bring
+over the source decisions, conditions and effects while keeping existing translations. Fill in
+missing alternatives, save and [attach the new version](book-structure.md#chapter-body-language-associations)
+in **Chapter body languages**. Prepare the release again. The previous release stays available.
 
 For an original chapter, **Edit latest draft** opens the working document for the inspected placement.
 The working text can be newer. Leaving clears the selection. Save the correction, choose **Review outline change**,

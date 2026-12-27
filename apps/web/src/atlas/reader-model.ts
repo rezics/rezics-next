@@ -8,7 +8,7 @@ import {
   type AtlasWindow,
 } from '@rezics/document/atlas';
 import type { MapViewport } from '../threads/subject-boards/map-canvas';
-import { initialLayers, type MapView } from '../threads/subject-boards/map-reading';
+import { initialLayers, visibleMarkers, type MapView } from '../threads/subject-boards/map-reading';
 
 export type ReadingContext = {
   chapter?: number | undefined;
@@ -201,4 +201,15 @@ export function sheetMap(sheet: AtlasSheet, map: SubjectMap, visit: Visit, conte
     prompt,
     missing: !!view.selection && !selected,
   };
+}
+
+/** A manual reveal in the map does not count as a choice on the current path. */
+export function passageClues(drawing: ReturnType<typeof sheetMap>, choices: ReadingContext['choices']) {
+  if (!choices?.size) return [];
+  return visibleMarkers(drawing.map, drawing.view.layers)
+    .filter((marker) => {
+      const choice = drawing.bindings.get(marker.key)?.choice;
+      return marker.label?.trim() && choice && choices.has(choice);
+    })
+    .slice(0, 2);
 }

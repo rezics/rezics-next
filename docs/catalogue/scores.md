@@ -31,7 +31,9 @@ never transfers a vote between versions.
 The question menu in Reviews filters published citations. It grants no permission to vote.
 If a save conflicts with another edit, reload the question and your own rating. Reloading sends no vote.
 Compare the score and visibility, then keep the current answer or explicitly save your choice against
-the refreshed revision. A changed question or scale requires a fresh choice.
+the refreshed revision. A changed question or scale requires a fresh choice. If another tab changes
+an answer before you clear it, check the latest score and visibility. Clearing that answer needs a new
+confirmation, even if only its visibility changed.
 
 An uncertain personal score or clear retains one immutable original question/Subject/units/key envelope,
 sender, credential and owning mounted reader lease. Explicit replay uses that command even after question or answer

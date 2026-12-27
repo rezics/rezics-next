@@ -11,6 +11,8 @@ import {
   insertExtension,
   insertExtensionText,
   prepareBlockInsertion,
+  prepareRevision,
+  selectedProse,
   type EditorExtensionControls,
   type EditorExtensionTools,
 } from '../src/components/editor-extension-commands.ts';
@@ -72,6 +74,40 @@ test('a delayed result cannot redirect the insertion after typing, moving the ca
   live = false;
   expect(retired(blocks)).toBe(false);
   expect(editor.state.doc.textContent).toBe('Te{{field1}}xt');
+});
+
+test('reviewing a revision preserves live controls but does not overwrite a later edit', () => {
+  const fixture = editorStateFixture(fromPlainText('End', 'blocks').doc);
+  const { editor } = fixture;
+  expect(insertExtension(editor, board, current)).toBe(true);
+  const { node } = nodePositions(editor, 'extensionBlock')[0]!;
+  const controls = extensionControls(
+    {
+      editor,
+      node,
+      getPos: () => nodePositions(editor, 'extensionBlock')[0]!.pos,
+    },
+    current,
+  );
+  const review = prepareRevision(editor, current)!;
+  const intro = fromPlainText('Start', 'blocks').doc.content!;
+  const body = { ...review.body, doc: { type: 'doc', content: [...intro, ...review.body.doc.content!] } };
+  expect(review.apply(body)).toBe(true);
+  expect(controls.duplicate({ entries: [] }, 'Second')).not.toBeNull();
+  expect(review.apply(review.body)).toBe(false);
+  expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+  expect(fixture.snapshot()).toEqual(body);
+  expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+  expect(fixture.snapshot()).toEqual(review.body);
+});
+
+test('plain passage conversion rejects selections that would silently discard rich text', () => {
+  const fixture = editorStateFixture(fromPlainText('First\nSecond', 'blocks').doc);
+  const { editor } = fixture;
+  fixture.select(TextSelection.create(editor.state.doc, 1, editor.state.doc.content.size - 1));
+  expect(selectedProse(editor, current)).toBe('First\n\nSecond');
+  editor.view.dispatch(editor.state.tr.addMark(1, 3, editor.schema.marks.bold!.create()));
+  expect(selectedProse(editor, current)).toBeNull();
 });
 
 test('insert at the caret, revise only the selected occurrence, and undo each change', () => {

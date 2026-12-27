@@ -1,14 +1,16 @@
 import { expect, test } from 'bun:test';
-import { appendChapterPage, chapterIndex } from './narrata-choice';
+import { chapterDestinations } from './narrata-choice';
 
 test('a repeated chapter after a redacted page retains its own placement, number and nested path', () => {
   const revision = { catalogueId: 'book', revisionId: 'draft', kind: 'structure' as const, sourceRevisionId: null };
-  const initial = chapterIndex({
+  const source = chapterDestinations({
     catalogueId: revision.catalogueId,
     revision: revision.revisionId,
-    placements: [],
-    canOrganize: true,
-    limits: { maxDepth: 8, maxPlacements: 512 },
+    native: {
+      async readOutlineWindow() {
+        throw new Error('A caption cannot fetch the next page');
+      },
+    },
   });
   const crossing = {
     kind: 'chapter' as const,
@@ -18,7 +20,7 @@ test('a repeated chapter after a redacted page retains its own placement, number
     target: { catalogueId: 'book', documentId: 'chapter', revisionId: 'saved', sha256: 'f'.repeat(64) },
   };
   const part = { kind: 'part' as const, availability: 'available' as const, target: null };
-  const east = appendChapterPage(initial, {
+  source.rememberPage(null, {
     ...revision,
     items: [
       { ...part, occurrenceId: 'east', title: 'East bank', parentId: null, position: 0 },
@@ -28,18 +30,21 @@ test('a repeated chapter after a redacted page retains its own placement, number
     ],
     nextCursor: 'more',
   });
-  const middle = appendChapterPage(east, {
+  expect(source.titles().get('first')).toBe('1. Returning');
+  source.rememberPage('more', {
     ...revision,
     items: [{ kind: 'chapter', availability: 'unavailable', parentId: 'winter', position: 0, occurrenceId: 'private' }],
     nextCursor: 'last',
   });
-  expect(middle.next).toBe('last');
-  const west = appendChapterPage(middle, {
+  expect(source.loaded()?.next).toBe('last');
+  expect(source.titles().has('private')).toBe(false);
+  source.rememberPage('last', {
     ...revision,
     items: [{ ...crossing, occurrenceId: 'second', parentId: 'winter', position: 1 }],
     nextCursor: null,
   });
-  expect(west.chapters).toEqual([
+  expect(source.titles().get('second')).toBe('3. Returning');
+  expect(source.loaded()?.chapters).toEqual([
     { id: 'first', number: 1, title: 'Returning', path: 'East bank' },
     { id: 'second', number: 3, title: 'Returning', path: 'West bank / Winter' },
   ]);

@@ -141,29 +141,129 @@ Write each option in the chapter language. Open the next step under the option t
 - **Return or finish** resumes the previous visit immediately, or finishes if there is none.
   **End the story** finishes immediately, including during a visit.
 
-Find a chapter by title or number in the loaded outline. Use **Load more chapters** for later entries.
-The number and part path distinguish two placements of the same source. A destination stores the occurrence
-in the draft outline. Opening the picker reads outline metadata only. An unloaded destination keeps its
-identity when editing the wording.
+### Pick a destination
 
-Open **Reply and rules** to write a response, hide or disable an option until its conditions hold, or change
-named integer counters. Counters begin at zero. Every condition in a group must hold. Changes run in the
-order of the chosen options in the text, then in the order the author added them to each option.
-To reveal a place or event after a decision, copy the option's read-only **Narrata choice key** here
-and paste it into the matching field in [Atlas Studio](../atlas/studio.md). Renaming or translating
-the option keeps that key.
+Search by title or chapter number. Check the number and part path if the same chapter appears
+twice. **Load more chapters** reads one page of titles. **Search later chapters** scans up to
+25 more pages and stops on the first matching page. A destination keeps its placement even
+when you edit a caption before loading that page.
 
-Use **Edit choice** in the text to revise, move or remove a choice. **Place after** offers the chapter start
-and the other top-level blocks. Applying a change adds one step to the editor history. Save the chapter
-draft, review the saved version in the outline, then prepare the Book release. A draft preview shows the
-option wording. The interactive reading session belongs to the Gamebook release.
+In an original Book, choose **Create a chapter** to write a title and opening text. To reuse a
+saved manuscript, choose **Use an existing draft** and check its preview. **Add to Book** appends
+a private placement immediately and selects it as the destination. Cancelling the choice leaves
+that placement in the outline. Retry an uncertain result in the same editor. If the document
+was saved but the outline changed, reopen the Book and find the text in **Chapter drafts**.
 
-Each native Blocks [choice](../../../../packages/narrata/src/choice.ts) contains its full set of options.
-To create another body language, copy the source passage into the translated draft with rich text paste.
-Translate the labels, replies and explanations for disabled options. Keep choice and option identities,
-order, selection limits, destinations, conditions and effects aligned across languages. Ordinary block IDs
-and the amount of prose between choices can differ. Insert a fresh choice for a new decision in the same
-chapter, since pasting an existing one there would duplicate its identity.
+### Remember a decision
+
+Open **Reply and rules** to write a reply. **Show when** hides an option until its conditions
+hold. **Enable when** disables a visible option until its conditions hold. You can explain why.
+Every condition in a group must hold. Effects run in the order the selected options appear in
+the text, then in their listed order within each option. Flags and counters share names
+throughout the story and start at zero.
+
+- Under **After selection**, choose **Flag**, name it “Has the lamp” and choose **Remember**.
+  A later option can require “Has the lamp” to be **Yes**. Choose **Forget** when the lamp is lost.
+- Choose **Counter** to add to “Trust” or set its value. Reuse a name from this chapter or choose
+  **Find in a chapter** to look up a flag or counter elsewhere in the Book.
+- Turn on **Remember this option** to test a specific decision later. In the later condition,
+  choose **Previous choice**, the numbered chapter and the option. **Chosen** and **Not chosen**
+  refer to that placement. [Atlas Studio](../atlas/studio.md#organize-the-journey) can link any
+  option, including one without this setting, and lets the author include every placement.
+
+### Write a conditional passage
+
+Choose **Conditional passage** or type `/variant` at the caret. Selecting plain paragraphs first
+uses them as the default text. Write each alternative and its conditions. Leave a blank line
+between paragraphs. Put the most specific alternative first. The reader sees the first alternative
+whose conditions all hold, or the default when none match.
+
+Use **Edit passage** or **Edit choice** to revise, move or remove a block. **Place after** offers the
+chapter start and the other top-level blocks. **Copy as new** inserts an independent decision or
+passage below the original and gives each option or alternative a fresh identity. To place the
+same source twice, use **Use an existing draft** in the destination picker.
+
+### Translate decisions and passages
+
+Open the target language’s working draft or start a new chapter draft. Choose **Translate**,
+then the source chapter and language. Studio reads the latest saved manuscript or the exact
+authorized Post. Review each [story block](../../../../packages/narrata/src/choice.ts) alongside
+its source. Each alternative shows when readers see it. A remembered choice uses the source label
+only if it belongs to this chapter placement. **Previous choice** stands in for an unresolved reference.
+Look for changed rules, reordered options and **Needs translation**. Compare numbered destinations
+when one source appears in several places. The editor uses the current Book revision's loaded
+outline pages. If a destination only shows its action, look up the chapter in the destination
+picker. Write the missing lines or choose **Use source text**. Confirm any removal of
+translated lines.
+
+Apply the entire set of story blocks from any block in the review. The button shows the number of
+blocks when there are several. Studio copies their order, destinations, limits, memories, conditions
+and effects. Stable option and alternative identities keep existing translations with the right
+decisions. Ordinary paragraphs and media keep their order. Check where new blocks landed.
+Keep conditional passages in the same order and between the same decisions in each language.
+**Undo** restores the working draft in one step.
+
+Save the draft, then [attach its saved version to the chapter language](#chapter-body-language-associations).
+Each language keeps its own title, prose, option labels, replies and explanations for unavailable options.
+
+## Draft trials and route inspection
+
+Follow [Play an unpublished chapter](manuscript-workspace.md#play-an-unpublished-chapter) to try
+both paths before saving. [TrialHost](narrata-trial-entry.tsx) keeps the editor mounted and loads
+the panel on demand. The trial belongs to one editor, owner session, placement and language.
+It uses the [reader passage](../narrata/passage.tsx) and shared interpreter. Atlas receives only
+decisions on the current path. Trial history, recorded inputs and opening stay in memory. Trials
+have no reader save, Library or publication command port.
+
+[DraftSource](narrata-draft.ts) pages the private outline and reads the exact placement, language,
+revision and body digest. The server checks the owner and authorization epoch on private reads.
+[TrialBook](narrata-trial-session.ts) freezes the outline revision and overlays the working text
+only at the active placement. Resume keeps that copy. Replay captures a new one. Changing sessions
+or losing the active placement retires the trial. Interrupted reads preserve the last action for
+retry. A missing destination points to the source choice.
+
+[Trial routes](../../../../packages/narrata/src/trial.ts) record the entry, ordered placement,
+decision and option IDs, expected transitions and destinations. Replay stops at the first difference.
+The last observed ending, return or unanswered decision is part of the route, so a choice added
+after an ending can change the result even if all the earlier inputs still match. A paused replay
+retains the remaining inputs for another attempt. Labels can change freely. **Source details**
+shows the route and the failing step. A simulation starts at a decision with supplied values and
+stays outside recorded routes and coverage.
+
+Sampling tries recorded routes first within 512 steps. It then explores in deterministic breadth-first
+order, up to 24 routes, 32 steps per route and 192 moves in total. Manual replay uses the whole
+selected route. A repeated position with different values or a different return stack can lead
+somewhere new. The inspector warns about a repeated state only when the checked transitions show
+no path from it to an ending. Coverage counts options tried at observed decisions. Incoming links
+are checked separately in batches of 20 chapters. A missing incoming link is reported only after
+a complete scan of the available placements.
+
+[Release diagnostics](gamebook-release-source.tsx) identify the rejected placement and language.
+When a prepared selection omits a destination, Studio can recover both chapter titles after Back
+by looking up the exact private placements. A removed destination keeps its identifier.
+[Source links](narrata-source-address.ts) carry a focus hint. Studio checks access to the placement
+and translation before opening the field. Rule comparisons can identify the group, row and field.
+[Publication checks](../../../../services/kernel/src/content/hosted-publication.md#gamebook-releases)
+govern direct, prepared and single-chapter changes.
+
+### Walk through a new Book
+
+In [Author with no books](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--empty-author),
+create a Book, save a chapter and add it to the outline. Open **Edit outline**, edit that chapter
+and insert a choice. Choose **Go to a chapter** and create a destination for the first option.
+Leave **Keep reading** on the second. Apply the choice, play both paths, save the chapter and use
+**Review outline change** to pin it. Publish the Book opening, select both chapters and choose
+the first as the **Gamebook starting chapter**.
+[Review and publish](manuscript-workspace.md#opening-visibility-and-publication) the exact versions.
+The story keeps this release until reload.
+
+In [NewChapter and Translation](../stories/content/studio/narrata-author.stories.tsx), check which
+option a condition remembers after duplicating a choice and after translating it.
+The [draft stories](../stories/content/studio/narrata-trial.stories.tsx) also cover two routes through
+a shared chapter, a
+[delayed opening](https://storybook.rezics.com/?path=/story/connected-studio-narrata-trial--delayed-opening)
+at the third placement, an interrupted read, a blocked return, an unlinked appendix, a loop and a
+bilingual release with an omitted destination and a changed rule.
 
 ## Check the outline
 

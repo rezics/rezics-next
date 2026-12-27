@@ -22,6 +22,7 @@ import {
   type DiscoveryState,
   type DiscoveryHit,
 } from './discovery';
+import { useAssetInspection } from './asset-result';
 import { AccountResultRow } from './discovery-account-row';
 import { DiscoveryPublicRow } from './discovery-public-rows';
 import { RealmEntryControls } from './realm-entry/controls';
@@ -173,6 +174,7 @@ export function discoverySubjects(page: DiscoveryPage) {
 
 export function DiscoveryResults({
   analysis,
+  assetRelease,
   headingLevel = 3,
   state,
   locale,
@@ -187,6 +189,7 @@ export function DiscoveryResults({
   emptyAction,
 }: {
   analysis?: boolean;
+  assetRelease?: string | undefined;
   headingLevel?: 2 | 3;
   librarySignedIn?: boolean | undefined;
   scopeType?: string | undefined;
@@ -202,6 +205,7 @@ export function DiscoveryResults({
   creditRoleLabels?: Readonly<Record<string, { label: string }>> | undefined;
 }) {
   const list = useRef<HTMLUListElement>(null);
+  const inspect = useAssetInspection(assetRelease, state.status === 'ready' ? state.page.as_of : undefined, locale);
   const viewer = state.status === 'ready' ? state.page.viewerFacts : undefined;
   useLayoutEffect(() => {
     if (viewer && list.current) revealFocusedShelf(list.current);
@@ -345,6 +349,7 @@ export function DiscoveryResults({
                 scopeType={scopeType}
                 entry={facts?.subjectId === hit.key.id ? facts.entry.state : undefined}
                 hit={subjectRow(hit)}
+                inspectAsset={inspect && ((asset, title, href) => inspect(discoveryKey(hit), asset, title, href))}
                 locale={locale}
                 hitTypes={kinds}
                 yearProperties={yearProperties}

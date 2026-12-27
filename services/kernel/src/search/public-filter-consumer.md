@@ -47,7 +47,9 @@ execution through query/status. Complete Source projections with unresolved scal
 writer for a Subject ID publication without property enrollment and for mixed population preparation restricted
 to type, kind and ordinary catalogue text. When the [catalogue enrolls additional properties](../semantic/docs/baseline-serving.md#serving-from-published-catalogue-coverage),
 the writer must establish the property of every unresolved fact and refuse repair for an unknown or enrolled
-property. The native writer uses its own current Source read and exact winner proof. Unresolved facts remain
+property. The [mixed Book enrollment](docs/preparation.md) also requires proof for a genre
+statement even though its fixed query filters only on keywords and word count. The native
+writer uses its own current Source read and exact winner proof. Unresolved facts remain
 `not_proven` for matcher coverage, including under negation. Partial builds and unresolved owner work cannot
 authorize a replacement.
 

@@ -30,6 +30,7 @@ import { Link } from '@tanstack/react-router';
 import { QueryClientContext } from '@tanstack/react-query';
 import { SubjectChangesLink } from './subject-changes-link';
 import { SubjectTermsEntry } from './subject-terms-entry';
+import { factChoices, FactDistinction } from './fact-choices';
 import { StatementSummary } from './statement-summary';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import {
@@ -182,10 +183,12 @@ function SelectedFacts({
   locale,
   comparing,
   editImage,
+  choices = factChoices(read, property, locale),
 }: {
   property: string;
   read: FactsCurrent;
   locale: string;
+  choices?: ReturnType<typeof factChoices>;
   comparing?: boolean;
   editImage?: (statement: string, index: number) => ReactNode;
 }) {
@@ -236,15 +239,13 @@ function SelectedFacts({
         {m.candidate_current({}, o)}
       </ContentItemHeading>
       {!selected.length && <p className="text-sm text-muted-foreground">{m.facts_no_value({}, o)}</p>}
-      <ol className="min-w-0 space-y-3">
-        {selected.map((statement, index) => (
-          <li key={statement.id} className="min-w-0">
+      <ol className="min-w-0 space-y-3 divide-y divide-border">
+        {selected.map((statement) => (
+          <li key={statement.id} className="min-w-0 not-first:pt-3">
             <ContentItemFrame as="div" className="min-w-0 space-y-1">
-              {selected.length > 1 && (
-                <p className="text-sm font-semibold">{m.facts_selected_value({ number: index + 1 }, o)}</p>
-              )}
               <div className="min-w-0 text-base leading-relaxed md:pt-1">
-                <PartValue part={statement} read={read} locale={locale} />
+                <PartValue part={statement} read={read} locale={locale} />{' '}
+                <FactDistinction choice={choices.get(statement.id)} locale={locale} />
                 {!comparing && maintainedCount(read, property, statement.id) && (
                   <p className="text-sm text-muted-foreground">{m.book_count_automatic({}, o)}</p>
                 )}
@@ -519,7 +520,7 @@ function FactField({
   if (choice.selection !== selection) {
     const next = reconcileFactSource(choice.source, selected);
     setChoice({
-      source: next,
+      source: choice.automatic && selected.length > 1 ? '' : next,
       automatic: false,
       unavailable: choice.unavailable || (!!choice.source && !next),
       selection,
@@ -532,6 +533,7 @@ function FactField({
   // A withdrawn correction must never fall through to staging an additional assertion.
   const sourceSelected = selected.some((statement) => statement.id === source);
   const canEdit = canStage && !busy && (sourceSelected || (!selected.length && !sourceUnavailable));
+  const choices = factChoices(read, property, locale);
   const sourceIndex = draft?.source ? selected.findIndex((item) => item.id === draft.source) : -1;
   const locked = !!draft && factLocked(draft);
   const conflict = draft && !locked && countConflict(read, draft);
@@ -677,6 +679,7 @@ function FactField({
             read={read}
             locale={locale}
             comparing={!!draft}
+            choices={choices}
             {...(artwork &&
               !draft && {
                 editImage: (statement: string, index: number) =>
@@ -741,19 +744,19 @@ function FactField({
                 >
                   <SelectTrigger
                     id={sourceId}
-                    className="w-full min-w-0"
+                    className="min-h-11 w-full min-w-0 whitespace-normal wrap-anywhere data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
                     aria-label={m.facts_choose_value({}, o)}
                     aria-describedby={sourceUnavailable ? recoveryId : undefined}
                     aria-invalid={sourceUnavailable}
                   >
-                    <SelectValue />
+                    <SelectValue>{choices.get(source)?.label ?? m.correction_choose({}, o)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
                       <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
-                      {selected.map((statement, index) => (
+                      {selected.map((statement) => (
                         <SelectItem key={statement.id} value={statement.id}>
-                          {m.facts_selected_value({ number: index + 1 }, o)}
+                          {choices.get(statement.id)?.label}
                         </SelectItem>
                       ))}
                     </SelectGroup>
@@ -797,7 +800,7 @@ function FactField({
               data-fact-holder={factHolder(draft)}
               tabIndex={-1}
               level={4}
-              className="scroll-mt-24 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+              className="scroll-mt-24 text-base font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
             >
               {draft.result?.ok ? label : draft.countChange ? m.book_count_draft({}, o) : m.facts_private({}, o)}
               {!draft.countChange && draft.source && (sourceIndex < 0 || selected.length > 1) && (
@@ -810,7 +813,7 @@ function FactField({
                       ? [m.facts_review_current({}, o), artworkStatementLabel(selected[sourceIndex]!, locale)].join(
                           ' · ',
                         )
-                      : m.facts_selected_value({ number: sourceIndex + 1 }, o)}
+                      : [m.facts_review_current({}, o), choices.get(draft.source)?.label].join(' · ')}
                 </>
               )}
             </ContentItemHeading>

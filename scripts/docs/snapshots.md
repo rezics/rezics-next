@@ -6,6 +6,12 @@ resolve the original host and transport first. Releasing the worktree cannot
 turn its original command into a success or resolve a missing native outcome.
 For detached worker receipts, use [worker recovery](workers.md#durable-worker-check-custody).
 
+The frozen index retains tracked files that the [transfer policy](../check-source.ts) omits.
+For example, Git can show the Storybook guides under `coverage` as deleted. Source review
+recognizes an omission only when the transfer excludes that path, the registered input list
+omits it and the file is still absent. The index and source fingerprint must match the capture.
+Leave the frozen checkout untouched.
+
 ## Bounded snapshot maintenance
 
 Run [check-run-settlement.ts](../check-run-settlement.ts) from the trusted

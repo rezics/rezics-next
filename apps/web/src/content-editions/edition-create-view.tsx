@@ -5,7 +5,7 @@ import { readEditionCandidates } from './edition-candidates-read';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../resource-details';
-import { IdentifierDetail } from '../resource-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
@@ -62,6 +62,17 @@ import {
   type EditionResumeRead,
   type EditionPublicationState,
 } from './edition-create';
+
+function FixedRevision({ revisionId, createdAt }: { revisionId: string; createdAt?: string | null | undefined }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+      {createdAt
+        ? m.edition_identity_revision_date({ date: editionRevisionDate(createdAt) })
+        : m.creator_editions_revision()}
+      <ResourceIdentifier label={m.creator_editions_revision()} value={revisionId} full />
+    </p>
+  );
+}
 
 const loadCandidates: ReadCandidates = (data) => readEditionCandidates({ data });
 
@@ -177,9 +188,13 @@ export function EditionPublication({
   const router = useRouter({ warn: false });
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const [position, setPosition] = useState<CandidatePosition>({ kind: 'review', pages: [] });
-  const [sourceLink, setSourceLink] = useState('');
+  const { previousSource } = state;
+  const sourceLink = state.sourceLink ?? '';
+  const sourceInput = useRef<HTMLInputElement>(null);
+  const revisionChooser = useRef<HTMLDetailsElement>(null);
+  const linkDisclosure = useRef<HTMLDetailsElement>(null);
+  const pendingChoice = useRef<HTMLParagraphElement>(null);
   const [invalidLink, setInvalidLink] = useState(false);
-  const [linkEdited, setLinkEdited] = useState(false);
   const [choosingRevision, setChoosingRevision] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const sourceId = useId();
@@ -191,7 +206,7 @@ export function EditionPublication({
   const problem = useRef<HTMLParagraphElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const handoff = useRef<{
-    caller: HTMLButtonElement;
+    caller: Element;
     operation: EditionPublicationState | null;
     result: EditionPublicationState | null;
   } | null>(null);
@@ -249,23 +264,24 @@ export function EditionPublication({
     if (state.failure) problem.current?.focus();
     else resultHeading.current?.focus();
   }, [controller, state]);
-  const activate = (event: MouseEvent<HTMLButtonElement>, run: () => void) => {
+  const followResult = (caller: Element, keyboard: boolean, run: () => void) => {
     handoff.current = null;
-    const caller = event.currentTarget;
-    const keyboard = event.detail === 0 && document.activeElement === caller;
     const pending = keyboard ? { caller, operation: null, result: null } : null;
     handoff.current = pending;
     run();
     if (pending && !pending.operation && handoff.current === pending) handoff.current = null;
   };
+  const activate = (event: MouseEvent<HTMLButtonElement>, run: () => void) =>
+    followResult(event.currentTarget, event.detail === 0 && document.activeElement === event.currentTarget, run);
   const unresolvedCommand = !!state.intent && (state.busy || state.uncertain);
-  const localSelection = state.resumeEditionId === null && !state.edition && (!!sourceLink.trim() || !!state.identity);
+  const hasLink = !!sourceLink.trim();
+  const localSelection = state.resumeEditionId === null && !state.edition && (hasLink || !!state.identity);
   const needsDeparture = localSelection || (confirmed && state.edition?.state === 'draft') || unresolvedCommand;
   const departure = useAuthoringDeparture(
     needsDeparture,
     unresolvedCommand,
     JSON.stringify([
-      sourceLink,
+      state.sourceLink,
       state.identity,
       state.targetSubjectId,
       state.edition?.editionId,
@@ -454,49 +470,71 @@ export function EditionPublication({
   const controls = useRef<HTMLDivElement>(null);
   const browse =
     !state.busy && (!previewSource || choosingRevision) && (!initialSource || !!state.identity || !!failure);
+  const pendingPreview = state.sourceLink === null ? null : previewSource;
+  const linkedSource = hasLink ? editionSourceFromLink(sourceLink, window.location.origin) : null;
+  const comparing = [state.identity, linkedSource, previousSource].flatMap((item) => (item ? [item.revisionId] : []));
+  const failedReplacement = failure && previousSource && state.identity;
+  const readButton = (
+    <Button
+      className="ui-control h-auto whitespace-normal"
+      type="submit"
+      form={`${sourceId}-form`}
+      disabled={state.busy || !hasLink}
+    >
+      {m.edition_publication_load()}
+      {linkedSource && <bdi>{shortenIdentifier(linkedSource.revisionId, comparing)}</bdi>}
+    </Button>
+  );
+  const candidateList = browse && candidates && originAccountId && (
+    <EditionCandidateList
+      position={position}
+      onMove={setPosition}
+      accountId={originAccountId}
+      read={candidates}
+      onChoose={(event, identity) => {
+        setChoosingRevision(false);
+        setInvalidLink(false);
+        activate(event, () => void controller.select(identity));
+      }}
+    />
+  );
   const sourceForm = (
     <section className="space-y-4" aria-label={m.edition_publication_source_heading()}>
-      {browse && candidates && originAccountId && (
-        <EditionCandidateList
-          position={position}
-          onMove={setPosition}
-          accountId={originAccountId}
-          read={candidates}
-          onChoose={(event, identity) => {
-            setSourceLink('');
-            setLinkEdited(false);
-            setChoosingRevision(false);
-            setInvalidLink(false);
-            activate(event, () => void controller.select(identity));
-          }}
-        />
-      )}
-      <details open={!candidates || !!sourceLink || invalidLink} className="space-y-3">
+      {!failedReplacement && candidateList}
+      <details ref={linkDisclosure} open={!candidates || !!failure} className="space-y-3">
         <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center text-sm font-medium text-primary">
           {m.edition_publication_source_link()}
         </NativeDisclosureSummary>
         <p className="text-sm text-muted-foreground">{m.edition_publication_selection_help()}</p>
         <form
-          className="grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+          id={`${sourceId}-form`}
+          className={pendingPreview ? 'min-w-0' : 'grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]'}
           onSubmit={(event) => {
             event.preventDefault();
-            const identity = editionSourceFromLink(sourceLink, window.location.origin);
-            setInvalidLink(!identity);
-            if (identity) {
-              setLinkEdited(false);
-              setChoosingRevision(false);
-              void controller.select(identity);
+            if (!linkedSource) {
+              setInvalidLink(true);
+              if (revisionChooser.current) revisionChooser.current.open = true;
+              if (linkDisclosure.current) linkDisclosure.current.open = true;
+              sourceInput.current?.focus();
+              return;
             }
+            setChoosingRevision(false);
+            const caller = document.activeElement ?? event.currentTarget;
+            followResult(
+              caller,
+              caller.matches(':focus-visible'),
+              () => void controller.select(linkedSource, sourceLink),
+            );
           }}
         >
           <Field data-invalid={invalidLink}>
             <FieldLabel htmlFor={sourceId}>{m.edition_publication_source_link()}</FieldLabel>
             <Input
               id={sourceId}
+              ref={sourceInput}
               value={sourceLink}
               onChange={(event) => {
-                setSourceLink(event.target.value);
-                setLinkEdited(!!event.target.value.trim());
+                controller.setSourceLink(event.target.value);
                 setInvalidLink(false);
               }}
               aria-describedby={invalidLink ? `${sourceId}-error` : undefined}
@@ -510,11 +548,10 @@ export function EditionPublication({
               </p>
             ) : null}
           </Field>
-          <Button className="ui-control" type="submit" disabled={state.busy || !sourceLink.trim()}>
-            {m.edition_publication_load()}
-          </Button>
+          {!pendingPreview && readButton}
         </form>
       </details>
+      {failedReplacement && candidateList}
     </section>
   );
   return (
@@ -574,19 +611,23 @@ export function EditionPublication({
           aria-label={m.edition_publication_status_heading()}
         >
           <p role="alert" ref={problem} tabIndex={-1} className="scroll-mt-24">
-            {failure.receipt
-              ? m.edition_identity_recorded()
-              : failure.kind === 'uncertain'
-                ? m.edition_publication_uncertain()
-                : failure.kind === 'conflict'
-                  ? m.edition_publication_conflict()
-                  : failure.kind === 'refused'
-                    ? state.identity && !state.edition && !state.intent && !source
-                      ? m.edition_candidates_refused()
-                      : m.edition_publication_refused()
-                    : failure.kind === 'missing'
-                      ? m.edition_publication_missing()
-                      : m.edition_publication_unavailable()}
+            {failedReplacement
+              ? m.edition_publication_revision_unverified({
+                  revision: shortenIdentifier(failedReplacement.revisionId, comparing),
+                })
+              : failure.receipt
+                ? m.edition_identity_recorded()
+                : failure.kind === 'uncertain'
+                  ? m.edition_publication_uncertain()
+                  : failure.kind === 'conflict'
+                    ? m.edition_publication_conflict()
+                    : failure.kind === 'refused'
+                      ? state.identity && !state.edition && !state.intent && !source
+                        ? m.edition_candidates_refused()
+                        : m.edition_publication_refused()
+                      : failure.kind === 'missing'
+                        ? m.edition_publication_missing()
+                        : m.edition_publication_unavailable()}
           </p>
           <div className="flex flex-wrap gap-3">
             {state.uncertain &&
@@ -599,7 +640,23 @@ export function EditionPublication({
                 {m.edition_publication_retry()}
               </Button>
             ) : null}
-            {(state.identity || state.resumeEditionId !== null) && failure.status !== 400 ? (
+            {previousSource && failedReplacement ? (
+              <Button
+                className="ui-control h-auto whitespace-normal"
+                variant="outline"
+                disabled={state.busy}
+                onClick={(event) => {
+                  setInvalidLink(false);
+                  activate(event, () => void controller.select(previousSource));
+                }}
+              >
+                {m.edition_publication_previous_revision({
+                  revision: shortenIdentifier(previousSource.revisionId, comparing),
+                })}
+              </Button>
+            ) : (state.identity || state.resumeEditionId !== null) &&
+              failure.status !== 400 &&
+              state.sourceLink === null ? (
               <Button
                 className="ui-control"
                 variant="outline"
@@ -616,6 +673,7 @@ export function EditionPublication({
         previewSource ? (
           <details
             className="max-w-3xl space-y-3"
+            ref={revisionChooser}
             open={choosingRevision}
             onToggle={(event) => setChoosingRevision(event.currentTarget.open)}
           >
@@ -631,6 +689,30 @@ export function EditionPublication({
           </div>
         )
       ) : null}
+      {pendingPreview && (
+        <div className="max-w-3xl space-y-2">
+          <p role="status" ref={pendingChoice} tabIndex={-1} className="scroll-mt-24 text-sm font-medium">
+            {m.edition_publication_pending_link()}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {readButton}
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control h-auto whitespace-normal"
+              onClick={(event) => {
+                setChoosingRevision(false);
+                setInvalidLink(false);
+                activate(event, () => controller.setSourceLink(null));
+              }}
+            >
+              {m.edition_publication_keep_preview({
+                revision: shortenIdentifier(pendingPreview.revisionId, comparing),
+              })}
+            </Button>
+          </div>
+        </div>
+      )}
       <div
         className={
           previewSource
@@ -765,12 +847,11 @@ export function EditionPublication({
                   </SharedSelect.Select>
                 </Field>
               )}
-              {!edition && previewSource.recognition?.revisionCreatedAt && (
-                <p className="text-sm text-muted-foreground">
-                  {m.edition_identity_revision_date({
-                    date: editionRevisionDate(previewSource.recognition.revisionCreatedAt),
-                  })}
-                </p>
+              {!edition && (
+                <FixedRevision
+                  revisionId={previewSource.revisionId}
+                  createdAt={previewSource.recognition?.revisionCreatedAt}
+                />
               )}
               {!edition && !previewSource.recognition?.subjects.some((subject) => subject.kind === 'available') && (
                 <p role="status" className="text-sm text-muted-foreground">
@@ -814,7 +895,7 @@ export function EditionPublication({
           {source && !failure && !edition && state.resumeEditionId === null ? (
             <Button
               className="ui-control w-full"
-              disabled={state.busy || (choosingRevision && linkEdited) || !state.targetSubjectId || !recognized}
+              disabled={state.busy || !!pendingPreview || !state.targetSubjectId || !recognized}
               onClick={(event) => activate(event, () => void controller.create())}
             >
               {m.edition_publication_create()}
@@ -828,6 +909,7 @@ export function EditionPublication({
                 </h2>
                 <EditionTechnicalDetails edition={edition} />
               </div>
+              <FixedRevision revisionId={edition.revisionId} />
               <p className="text-sm">{m.edition_publication_draft_help()}</p>
               {!recognized && <EditionIdentitySummary edition={edition} />}
               <label htmlFor={confirmId} className="flex items-start gap-3 text-sm">
@@ -892,15 +974,22 @@ export function EditionPublication({
               </div>
             </section>
           ) : null}
-          {!failure && (previewSource || (edition && state.resumeEditionId !== null)) && (
-            <Button
-              className="ui-control"
-              variant="outline"
-              disabled={state.busy}
-              onClick={() => void controller.refresh()}
-            >
-              {m.edition_publication_refresh()}
+          {pendingPreview ? (
+            <Button type="button" variant="link" className="ui-control" onClick={() => pendingChoice.current?.focus()}>
+              {m.rw_editions_change_revision()}
             </Button>
+          ) : (
+            !failure &&
+            (previewSource || (edition && state.resumeEditionId !== null)) && (
+              <Button
+                className="ui-control"
+                variant="outline"
+                disabled={state.busy}
+                onClick={() => void controller.refresh()}
+              >
+                {m.edition_publication_refresh()}
+              </Button>
+            )
           )}
         </div>
       </div>

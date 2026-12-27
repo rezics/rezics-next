@@ -3,6 +3,7 @@ import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { admitRatingRetryAfter, ratingRetryAt } from './rating-retry-admission';
 import type { RecordAudience } from '../../library/record-audience';
+import { validVoteRevision } from '../../ratings/question-contract';
 import { decodeOwnRatingValue } from './subject-own-rating-value';
 import { admitRatingAggregate } from './rating-population-value';
 import { GLOBAL, QUESTION } from './subject-ratings-ids.ts';
@@ -442,6 +443,12 @@ export async function writeRatingVote(
     };
   },
 ): Promise<PersonalScoreWriteResult> {
+  // Community questions use the vote revision alone. Standard votes keep their observation header.
+  let query: { expectedRevision: number } | undefined;
+  if (input.units === null && input.questionId !== QUESTION) {
+    if (!validVoteRevision(input.expectedRevision)) return 'rejected';
+    query = { expectedRevision: input.expectedRevision };
+  }
   const vote = client.subjects({ id: input.subjectId }).ratings({ questionId: input.questionId }).vote;
   const headers = {
     authorization: input.authorization,
@@ -451,7 +458,7 @@ export async function writeRatingVote(
   try {
     const result =
       input.units === null
-        ? await vote.delete(undefined, { headers })
+        ? await vote.delete(undefined, query ? { headers, query } : { headers })
         : await vote.put(
             {
               units: input.units,

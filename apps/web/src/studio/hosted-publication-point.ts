@@ -141,6 +141,9 @@ export class HostedPublicationPointVisit {
   private readRequest: AbortController | null = null;
   private retired = false;
   readonly editorHref: string;
+  get viewer() {
+    return this.options.owner.viewer;
+  }
   readonly readerLink: HostedReleaseReaderLinkProjection;
   readonly sourceConsent: HostedSourceConsentVisit | null;
 

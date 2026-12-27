@@ -8,12 +8,11 @@ import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
-import { previewBookAtlas } from '../books/reader/atlas';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import type { StudioFailure } from './contract';
 import { sameHostedTarget, type HostedDocumentTarget } from './hosted-contract';
-import { StudioDraftPreview } from './draft-preview';
+import { previewStudioExtension, StudioDraftPreview } from './draft-preview';
 import { manuscriptNative } from './manuscript-actions';
 import type { ManuscriptPage, ManuscriptView } from './manuscript-contract';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
@@ -93,7 +92,7 @@ export function ManuscriptReadOnly({
     <article className="studio-stack wrap-anywhere">
       <h3 className="text-2xl leading-tight sm:text-3xl">{view.title}</h3>
       <DocumentBody
-        renderExtension={previewBookAtlas}
+        renderExtension={previewStudioExtension}
         document={view.body}
         locale={binding.locale}
         renderImage={renderImage}
@@ -558,7 +557,7 @@ export function ManuscriptList(props: Listing) {
                       </Button>
                       <StudioDraftPreview heading="h3" title={exact.title} unsaved={false} locale={locale}>
                         <DocumentBody
-                          renderExtension={previewBookAtlas}
+                          renderExtension={previewStudioExtension}
                           document={exact.body}
                           renderImage={chapterImage}
                           locale={locale}
