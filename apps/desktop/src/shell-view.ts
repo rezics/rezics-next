@@ -4,6 +4,8 @@ import type { DesktopShell, ShellState } from './shell-bridge';
 export function mountShell(root: HTMLElement, desktop: Omit<DesktopShell, 'onState'>) {
   const retry = root.querySelector<HTMLButtonElement>('#retry')!;
   const recovery = root.querySelector<HTMLElement>('#recovery')!;
+  const title = recovery.querySelector('h1')!;
+  const downloads = recovery.querySelector<HTMLButtonElement>('#downloads')!;
   const back = root.querySelector<HTMLButtonElement>('#back')!;
   const entry = root.querySelector<HTMLFormElement>('#link-entry')!;
   const link = root.querySelector<HTMLInputElement>('#link-url')!;
@@ -29,6 +31,7 @@ export function mountShell(root: HTMLElement, desktop: Omit<DesktopShell, 'onSta
 
   back.addEventListener('click', () => void desktop.back());
   retry.addEventListener('click', () => void desktop.retry());
+  downloads.addEventListener('click', () => void desktop.downloads?.());
   paste.addEventListener('click', () => {
     link.focus();
     link.select();
@@ -72,6 +75,8 @@ export function mountShell(root: HTMLElement, desktop: Omit<DesktopShell, 'onSta
     webOrigin = state.webOrigin;
     const entering = entry.hidden && state.entry;
     recovery.hidden = state.entry || !state.recovery;
+    title.textContent = `${state.workspace ?? 'REZICS'} couldn’t load`;
+    downloads.hidden = !state.downloads || !desktop.downloads;
     entry.hidden = !state.entry;
     back.hidden = !state.canGoBack;
     if (!state.entry) {

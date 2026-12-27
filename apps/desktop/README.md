@@ -15,10 +15,59 @@ new window and startup choices. Only a supported language from the configured We
 carries over. Independent windows share the guarded Web session and can outlive their
 source. Web owns sign-in and return.
 
-On cold launch, an explicit shared link takes priority over **Workspace → At Startup**.
+On cold launch, a Windows shortcut or an explicit shared link takes priority over **Workspace → At Startup**.
 The optional choice stores only a key from the workspace table and an optional locale in the
 site profile. It takes priority over reading recovery and leaves that checkpoint available.
 An invalid choice opens Home once. Reactivating the app never reapplies the startup preference.
+
+## Windows workspace shortcuts
+
+[Create Windows Shortcut](../../docs/products/applications/desktop.md#return-from-windows)
+writes a local `.lnk` in a folder the user selects. The choices follow the native menu,
+including All Products. A shortcut can start the directory once without making it a startup
+preference. Delete or rename the file in Windows. Recreate it if you move the executable.
+
+The installed target takes one positional argument, for example
+`rezics-desktop.exe -- workspace=compare.zh-Hant`. Development Electron also needs its app
+path before the separator. [Windows launch parsing](src/workspace-menu.ts) accepts the
+fixed key and optional supported locale. Desktop reconstructs the start on its configured
+Website. A second destination, private path, query or unknown key fails selection. A
+rejected launch leaves a running visit alone and ordinary cold startup still applies.
+The paste form and protocol handler keep their reading-only allowlist.
+
+For an open start, focus preserves even an unfinished comparison. A document under
+`/knowledge`, a different language or a query can mean a different task. Keep that
+window alive and open the start separately. Matching inspects at most one visible
+product page per open window, without reading editor contents or scanning history.
+A shortcut cannot recover edits after the process exits. Website sign-in still applies.
+Keep the original start in memory through a failed redirect so retry cannot replay a
+login URL. On a connection failure show the destination and let the reader choose
+downloads explicitly. An unrelated offline library would hide the reason Compare
+never appeared.
+
+### Design evidence
+
+- [Notion Desktop](https://www.notion.com/help/notion-for-desktop) separates workspaces
+  by window and [startup preferences](https://www.notion.com/en-us/help/account-settings)
+  separate previous tabs from a default page. Keep the distinction between a deliberate
+  start and history. Restoring every tab would retain private addresses. In the official
+  [Notion SDK](https://github.com/makenotion/notion-sdk-js/blob/ed3fc7e80108357e3f8cb07ff4d1fff663a53259/src/helpers.ts#L482-L526),
+  `extractNotionId` prefers a path ID to a view parameter. Its fallback can find an ID
+  elsewhere in a URL, so it cannot establish a trusted origin.
+- [Obsidian URI](https://help.obsidian.md/Extending+Obsidian/Obsidian+URI) can focus
+  an open vault by identity. Adopt focus without reload for exact starts. The official
+  [plugin declarations](https://github.com/obsidianmd/obsidian-api/blob/3dd534d82a0bba0cc383657c95d83fa351646d72/obsidian.d.ts#L7348-L7354)
+  describe action handlers. The official
+  [Web Clipper](https://github.com/obsidianmd/obsidian-clipper/blob/048e5ba7d392b580818da71da97f0eb82d1e9207/src/utils/obsidian-note-creator.ts#L46-L93)
+  builds outgoing actions with a vault, file and optional content or clipboard transfer.
+  A reusable Windows shortcut must never contain a note address or payload.
+- Both desktop receivers are closed source. The public SDK and extension illustrate
+  adjacent behavior. The relevant runtime here is Electron 45.8.2. Its
+  [shortcut writer](https://github.com/electron/electron/blob/829b69e8cb3579771a0412e5ba35f46aabc55de8/shell/common/api/electron_api_shell.cc#L110-L154)
+  defaults to replacement, so [stage the link](src/windows-shortcut.ts) and copy it
+  exclusively. The [instance callback](https://github.com/electron/electron/blob/829b69e8cb3579771a0412e5ba35f46aabc55de8/shell/browser/api/electron_api_app.cc#L1087-L1133)
+  emits Chromium's argument vector. A Windows launch with no destination can still
+  include switches. Use the separator to identify the shortcut.
 
 ## Open a shared link
 
