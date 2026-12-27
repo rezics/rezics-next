@@ -1,3 +1,4 @@
+import { subjectChronology } from './studio-chronology';
 import { publicationChanges } from './publication-model';
 import { expect, test } from 'bun:test';
 import {
@@ -83,6 +84,29 @@ test('preview and save follow the selected event without carrying an unrelated m
     at: 2,
     branch: 'snow',
   });
+});
+
+test('a shared entrance and its alias conflict only with distinct places on a compatible route', () => {
+  const { definition } = journey();
+  const sighting = { title: 'A disputed account', subjectId: source.postId, at: 0 };
+  definition.events = [
+    { ...sighting, key: 'entrance', sheet: 'port', marker: 'door' },
+    { ...sighting, key: 'alias', sheet: 'hall', marker: 'exit', branch: 'snow' },
+    { ...sighting, key: 'other', sheet: 'attic', marker: 'exit' },
+    { ...sighting, key: 'alternate', sheet: 'port', marker: 'exit', branch: 'sun' },
+    { ...sighting, key: 'unknown', sheet: 'hall', marker: 'steps', at: null, from: 0, until: 0 },
+    { ...sighting, key: 'general', sheet: 'hall' },
+    { ...sighting, key: 'namesake', sheet: 'port', marker: 'quay', subjectId: source.revisionId },
+  ];
+  const rows = subjectChronology(definition, source.postId);
+  expect(rows.map((row) => [row.event.key, row.peers().map((peer) => peer.event.key)])).toEqual([
+    ['entrance', ['other']],
+    ['alias', ['other']],
+    ['other', ['entrance', 'alias']],
+    ['alternate', []],
+    ['general', []],
+    ['unknown', []],
+  ]);
 });
 
 test('release review follows authored changes by key even when titles stay the same', () => {

@@ -65,6 +65,18 @@ appears first. Anyone with access to the release can inspect its text.
    Either choice leaves publication unchanged. Save before closing the tab. Find your
    latest saved work under **My atlases**, or return to **Realm atlases** for Realm work.
 
+## Check a character’s route
+
+Link the same **Subject** to each event about the character. In one event, choose
+**Subject timeline**. If two accounts put the character at different markers on the
+same date, choose **Compare places** to read both notes. One might be a rumour. Clear **Only possible conflicts**
+to see the other events, including those without dates.
+
+Choose **Edit** beside the account you want to correct. Check the place on its map,
+change the date or note, then use **Back** above the event title to return to the
+first account. Reopen **Subject timeline** to see the updated order. The comparison
+uses this draft only. Published event notes are visible to readers.
+
 ## Check what a reader can find
 
 In **Preview**, choose **Simulate no access to this Post**. The map disappears.
