@@ -20,7 +20,6 @@ export type QueueStart = { filter: QueueFilter; phrase?: string };
 export type QueueVisit = { key: string; owner: string; accountId: 'queue'; sources: string; queue: Queue };
 type Props = {
   ids: string[];
-  authors: { id: string; handle: string }[];
   owner: string;
   resume: QueueVisit | undefined;
   remember: (visit: QueueVisit) => void;
@@ -28,10 +27,10 @@ type Props = {
   refresh: (start: QueueStart) => void;
 };
 
-export function ReadingQueue({ ids, authors, owner, resume, remember, initial, refresh }: Props) {
+export function ReadingQueue({ ids, owner, resume, remember, initial, refresh }: Props) {
   const router = useRouter();
-  const active = ids.filter((id) => authors.some((author) => author.id === id));
-  const sources = JSON.stringify([ids, active]);
+  // An unavailable writer remains a subscription. Recover the same query and recheck admission on Back.
+  const sources = JSON.stringify(ids);
   const [queue, show] = useState<Queue>(() => {
     if (resume?.sources === sources) return resume.queue;
     const from = { position: firstPosition(), filter: initial.filter };
@@ -95,7 +94,9 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     if (!moving.current) return;
     moving.current = false;
     if (document.activeElement !== document.body && !list.contains(document.activeElement)) return;
-    (list.querySelector<HTMLElement>('ol a, [role=alert] button') ?? list).focus({ preventScroll: true });
+    (list.querySelector<HTMLElement>('ol a, [role=alert] button, [role=status][tabindex]') ?? list).focus({
+      preventScroll: true,
+    });
     list.scrollIntoView({ block: 'start' });
   }, [queue, owner, query.isFetching, resume, router]);
 
@@ -143,7 +144,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
         className="mt-2 flex items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          const phrase = draft.trim();
+          const phrase = draft.trim().replace(/\s+/gu, ' ');
           if (!phrase) return;
           edit(phrase);
           move({ filter, position: firstPosition(), search: { phrase, from: search?.from ?? { position, filter } } });
@@ -214,35 +215,39 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
               </p>
             )}
             {!result.rows.length && (
-              <p role="status" className="py-3">
+              <p role="status" className="py-3" tabIndex={-1}>
                 {result.next
                   ? m.feeds_queue_continue()
                   : search
                     ? m.feeds_queue_no_match()
                     : filter === 'all' || position.cursor || unavailable.length
-                    ? m.feeds_queue_end()
-                    : filter === 'starred'
-                      ? m.feeds_queue_no_stars()
-                      : filter === 'read'
-                        ? m.feeds_queue_no_read()
-                        : m.feeds_queue_no_unread()}
+                      ? m.feeds_queue_end()
+                      : filter === 'starred'
+                        ? m.feeds_queue_no_stars()
+                        : filter === 'read'
+                          ? m.feeds_queue_no_read()
+                          : m.feeds_queue_no_unread()}
               </p>
             )}
-            <QueueRows
-              key={JSON.stringify([filter, position.cursor, search?.phrase, query.dataUpdatedAt])}
-              searching={!!search}
-              review={filter === 'unread'}
-              rows={result.rows}
-              handles={handles}
-              open={open}
-            />
+            {result.rows.length > 0 && (
+              <QueueRows
+                key={JSON.stringify([filter, position.cursor, search?.phrase, query.dataUpdatedAt])}
+                searching={!!search}
+                review={filter === 'unread'}
+                rows={result.rows}
+                handles={handles}
+                open={open}
+              />
+            )}
             <VisitedPageNavigation
               current={position.cursor}
               trail={position.trail}
               offered={result.next}
               busy={busy}
               section={m.feeds_queue_title()}
-              onSelect={(cursor, direction) => move({ ...queue, position: targetPosition(position, cursor, direction) })}
+              onSelect={(cursor, direction) =>
+                move({ ...queue, position: targetPosition(position, cursor, direction) })
+              }
             />
           </>
         )

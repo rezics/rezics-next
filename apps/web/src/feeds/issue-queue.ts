@@ -14,7 +14,14 @@ export type QueueRow = Row & { read: boolean; starred: boolean };
 export type QueueFilter = 'all' | 'unread' | 'read' | 'starred';
 type Point = { cursor: string | null; after?: string; recent: string[] };
 type Start = Point | 'unavailable' | null;
-type Source = { accountId: string; start: Start; items: (Row & { read: boolean })[]; next: Point | null; budget: number };
+type Source = {
+  accountId: string;
+  start: Start;
+  items: (Row & { read: boolean })[];
+  next: Point | null;
+  budget: number;
+  through: number;
+};
 
 // Reopen each contributing native page instead of carrying a title or excerpt across a move.
 export function issueQueue(
@@ -33,6 +40,7 @@ export function issueQueue(
       items: [],
       next: null,
       budget: 3,
+      through: -Infinity,
     }));
 
     async function fill(writer: Source) {
@@ -51,11 +59,16 @@ export function issueQueue(
         writer.next = result.next ? { cursor: result.next, recent: history } : null;
         const index = after ? result.items.findIndex((item) => item.threadId === after) : -1;
         if (after && index < 0) return false;
-        const rows = result.items.slice(index + 1).filter((item) => item.matches).map((item) => ({
-          ...item,
-          accountId,
-          key: issueKey(reader, accountId, item.threadId),
-        }));
+        const last = result.items.at(-1);
+        if (last) writer.through = Date.parse(last.at);
+        const rows = result.items
+          .slice(index + 1)
+          .filter((item) => item.matches)
+          .map((item) => ({
+            ...item,
+            accountId,
+            key: issueKey(reader, accountId, item.threadId),
+          }));
         const flags = await readMarks(
           db,
           rows.map((row) => row.key),
@@ -78,18 +91,20 @@ export function issueQueue(
     const rows: Source['items'] = [];
     while (rows.length < 15) {
       let earliest: Source | undefined;
+      let before = Infinity;
       for (const writer of sources) {
         if (!writer.start || writer.start === 'unavailable') continue;
         const head = writer.items[0];
-        // An unfinished writer without a visible head can still precede every other writer.
+        // An unfinished oldest-first scan rules out earlier matches, but the next page can still tie.
         if (!head) {
-          earliest = undefined;
-          break;
+          before = Math.min(before, writer.through);
+          continue;
         }
         // Preserve native order within one author. Subscription order breaks ties across authors.
         if (!earliest || Date.parse(head.at) < Date.parse(earliest.items[0]!.at)) earliest = writer;
       }
       if (!earliest || !earliest.start || earliest.start === 'unavailable') break;
+      if (Date.parse(earliest.items[0]!.at) >= before) break;
       const item = earliest.items.shift()!;
       rows.push(item);
       if (earliest.items.length) {

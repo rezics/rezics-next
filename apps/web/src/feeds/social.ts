@@ -183,7 +183,11 @@ function passage(post: Thread['firstPost'], pattern: RegExp) {
   const text = searchable(publicPostText(post));
   const hit = pattern.exec(text);
   if (!hit) return null;
-  const start = Math.max(0, hit.index - 48);
+  let start = Math.max(0, hit.index - 48);
+  if (start && text[start - 1] !== ' ') {
+    const space = text.slice(start, start + 12).indexOf(' ');
+    if (space >= 0) start += space + 1;
+  }
   const end = hit.index + hit[0].length;
   return {
     before: (start ? '…' : '') + text.slice(start, hit.index).replace(/^[\uDC00-\uDFFF]/u, ''),

@@ -131,9 +131,7 @@ const dispatches = river.map(([title, text, day], index) => {
 });
 
 function prepare(empty = false, inbox = false, queue = false, long = false, search = false) {
-  const harbour = search
-    ? logs.map((row, i) => (i === 1 ? { ...row, title: rows[3]!.title } : row))
-    : logs;
+  const harbour = search ? logs.map((row, i) => (i === 1 ? { ...row, title: rows[3]!.title } : row)) : logs;
   const reports = Array.from({ length: search ? 18 : long ? 200 : 0 }, (_, i) => {
     const threadId = id(100 + i);
     const createdAt = new Date(Date.UTC(2027, 5, 20 - i)).toISOString();

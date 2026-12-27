@@ -5778,7 +5778,7 @@
   "feeds_queue_device": "Oldest first. Marks stay in this browser and leave your saved places unchanged.",
   "feeds_queue_mark_read": "Mark read",
   "feeds_queue_mark_unread": "Mark unread",
-  "feeds_queue_continue": "No matches yet. Continue to the next page.",
+  "feeds_queue_continue": "No matches on this page. Continue to the next page.",
   "feeds_queue_end": "End of available posts.",
   "feeds_queue_no_read": "No posts marked read yet.",
   "feeds_queue_no_unread": "No unread posts.",

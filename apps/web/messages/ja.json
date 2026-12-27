@@ -5778,7 +5778,7 @@
   "feeds_queue_device": "古い順に表示します。既読状態はこのブラウザに保存され、しおりの位置は変わりません。",
   "feeds_queue_mark_read": "既読にする",
   "feeds_queue_mark_unread": "未読に戻す",
-  "feeds_queue_continue": "まだ該当する投稿がありません。次のページに進んでください。",
+  "feeds_queue_continue": "このページには該当する投稿がありません。次のページに進んでください。",
   "feeds_queue_end": "表示できる投稿はここまでです。",
   "feeds_queue_no_read": "既読にした投稿はまだありません。",
   "feeds_queue_no_unread": "未読の投稿はありません。",

@@ -5778,7 +5778,7 @@
   "feeds_queue_device": "從最早的貼文開始。已讀狀態只會保存在這個瀏覽器中，不會變更已儲存的閱讀位置。",
   "feeds_queue_mark_read": "標為已讀",
   "feeds_queue_mark_unread": "標為未讀",
-  "feeds_queue_continue": "暫時沒有符合的貼文。請繼續查看下一頁。",
+  "feeds_queue_continue": "本頁沒有符合的貼文。請繼續查看下一頁。",
   "feeds_queue_end": "已到可見貼文的末尾。",
   "feeds_queue_no_read": "還沒有標為已讀的貼文。",
   "feeds_queue_no_unread": "沒有未讀貼文。",
