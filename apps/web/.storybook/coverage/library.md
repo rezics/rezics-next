@@ -117,9 +117,10 @@ The illustrative XML download belongs to the regional examples.
 | apps/web/src/routes/library/import-vndb.tsx | Open the same address as another member and get a fresh upload form after a 404 | different member | apps/web/src/stories/library/imports/vndb-import.stories.tsx#DifferentMember |
 | apps/web/src/routes/library/import-vndb.tsx | Choose whether to resume or review two changes after the server deadline leaves one saved | owner | apps/web/src/stories/library/imports/vndb-import.stories.tsx#ImportDeadline |
 | apps/web/src/routes/library/import-vndb.tsx | Resume only the remaining Library state and separate vote and see all three receipts | owner | apps/web/src/stories/library/imports/vndb-import.stories.tsx#ResumeRemaining |
-| apps/web/src/routes/library/import-vndb.tsx | Save choices, leave and reopen the unchanged upload with those choices intact | owner | missing |
+| apps/web/src/routes/library/import-vndb.tsx | Save separate Library states and votes for two similar titles, leave an unsaved edit and reopen the unchanged upload | owner | apps/web/src/stories/library/imports/vndb-import.stories.tsx#UnchangedReopen |
 
-apps/web/src/stories/library/imports/vndb-import.stories.tsx#UnchangedReopen supplies the same preview as Review.
+UnchangedReopen uses the [retained review fixture](../../src/kernel/fake/vndb-review.ts). After Leave and Back,
+a fresh owner read restores four choices. The unsaved pause is gone and no changes have been applied.
 Results retries an uncertain command. ImportDeadline receives a [partial acknowledgement](../../src/kernel/fake/vndb-import.ts).
 ResumeRemaining is the hidden interaction that checks the resumed requests against the original review IDs.
 

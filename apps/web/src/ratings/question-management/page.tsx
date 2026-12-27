@@ -1178,6 +1178,7 @@ export function QuestionManagementPage({
   focusTicket,
   isFocusTicketCurrent,
   consumeFocusTicket,
+  consumeCreationFocus,
   captureFocusEpoch,
   acknowledgeFocus,
 }: {
@@ -1185,7 +1186,10 @@ export function QuestionManagementPage({
   windows?: QuestionManagementWindows;
   address: PageAddress | null;
   locale: string;
-  navigate: (search: { selectedQuestionId?: string; cursor?: string }) => void | Promise<unknown>;
+  navigate: (
+    search: { selectedQuestionId?: string; cursor?: string },
+    createdFocusEpoch?: number,
+  ) => void | Promise<unknown>;
   onSelectQuestion: (questionId: string) => void;
   sessionObservation: BrowserObservationSnapshot;
   isSessionObservationCurrent: () => boolean;
@@ -1194,6 +1198,7 @@ export function QuestionManagementPage({
   focusTicket: QuestionManagementFocusTicket | null;
   isFocusTicketCurrent: (ticket: QuestionManagementFocusTicket) => boolean;
   consumeFocusTicket: (ticket: QuestionManagementFocusTicket) => boolean;
+  consumeCreationFocus?: () => boolean;
   captureFocusEpoch: () => number;
   acknowledgeFocus: (questionId: string | null, focusEpoch: number, afterRead: number) => void;
 }) {
@@ -1235,6 +1240,7 @@ export function QuestionManagementPage({
   const generation = useRef(0);
   const admittedReadGeneration = useRef(0);
   const selectedHeading = useRef<HTMLHeadingElement>(null);
+  const readRecovery = useRef<HTMLButtonElement>(null);
   const commandControllers = useRef(new Map<QuestionManagementAction, AbortController>());
   const visitRef = useRef<QuestionVisitLease | null>(null);
   let visit = visitRef.current;
@@ -1421,6 +1427,21 @@ export function QuestionManagementPage({
       candidate.controllers.delete(controller);
     };
   }, [address?.selectedQuestionId, address?.cursor, initial, locale, owner, retry, sessionCurrent]);
+
+  useEffect(() => {
+    if (
+      busy ||
+      retry !== 0 ||
+      sessionCurrent === null ||
+      (!read && initial.state !== 'unavailable') ||
+      !isVisitCurrent(owner) ||
+      !consumeCreationFocus?.()
+    )
+      return;
+    if (read?.state === 'ready' && read.page.selected?.question.id !== address?.selectedQuestionId) return;
+    const target = read?.state === 'ready' ? selectedHeading.current : readRecovery.current;
+    if (target?.isConnected) target.focus();
+  }, [address, busy, consumeCreationFocus, initial, owner, read, retry, sessionCurrent]);
 
   useEffect(() => {
     if (
@@ -1633,8 +1654,7 @@ export function QuestionManagementPage({
         // Commit this acknowledged review first so it cannot block its own selection.
         flushSync(finish);
         if (generation.current !== readGeneration || !isVisitCurrent(candidate)) return;
-        acknowledgeFocus(result.questionId, focusEpoch, 1);
-        navigate({ selectedQuestionId: result.questionId });
+        navigate({ selectedQuestionId: result.questionId }, retryOriginal ? undefined : focusEpoch);
       } else {
         finish();
         acknowledgeFocus(address.selectedQuestionId, focusEpoch, generation.current + 1);
@@ -1771,11 +1791,12 @@ export function QuestionManagementPage({
         }
       >
         {staleCursor ? (
-          <Button className="ui-control" type="button" variant="outline" onClick={restart}>
+          <Button ref={readRecovery} className="ui-control" type="button" variant="outline" onClick={restart}>
             {m.home_questions_restart_action()}
           </Button>
         ) : (
           <Button
+            ref={readRecovery}
             className="ui-control"
             type="button"
             variant="outline"

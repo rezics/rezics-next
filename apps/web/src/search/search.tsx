@@ -152,12 +152,12 @@ import {
   assetCriteria,
   assetFormat,
   assetLicence,
-  assetScope,
   gridRanges,
   SheetGrid,
   TriangleLimit,
   triangles,
 } from './asset-criteria';
+import { assetScope } from './asset-scope';
 import { PendingBookTag, useBookTagDraft } from './book-tag-draft';
 import { BookCriteria, MoreFilters, countRangeLabel, tagLabels, useBookTagLabels } from './book-criteria';
 import {
