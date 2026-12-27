@@ -4,14 +4,17 @@ import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useMemo, type MouseEvent, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { CHARACTER_QUALIFIER, VOICE_PROPERTY } from '../../subject/cast';
 import { subjectHref } from '../../subject/subject-href';
 import { CandidateValue } from './data';
-import { spoilerLevel, type PageLink } from './shared';
+import { spoilerLevel, type PageLink, type Related, type Snak } from './shared';
 import { SpoilerBlur } from './values';
 import {
   admittedQualifiers,
+  appearanceProperty,
   appearanceRoleProperty,
   spoilerProperty,
   streamKindGroup,
@@ -59,6 +62,69 @@ function CharacterRelationshipsUnavailable({
 
 type TargetVisit = (row: CharacterAssociationRow, event: MouseEvent<HTMLAnchorElement>) => void;
 
+function itemId(snak: Snak) {
+  return snak.property.data_type === 'wikibase-item' &&
+    snak.value.type === 'value' &&
+    typeof snak.value.content === 'string'
+    ? snak.value.content
+    : undefined;
+}
+
+type Reading = Extract<CharacterRelationshipsRead, { ok: true }>;
+
+function workStatement(row: CharacterAssociationRow, stream: CharacterAssociationStream) {
+  return (
+    stream.direction === 'inverse' &&
+    row.summary?.id === row.holder &&
+    row.statement?.id === row.statementId &&
+    row.statement.property.id === stream.property
+  );
+}
+
+// Move only a single, disclosed season beside the work. Other parts stay in their original fields.
+function namedSeason(row: CharacterAssociationRow, read: Reading, locale: string) {
+  const stream = read.stream;
+  if (!stream || stream.kind === 'relationship' || !workStatement(row, stream)) return;
+  const descriptor = row.holderType && read.descriptors[row.holderType];
+  if (!descriptor || !descriptor.ok || !admittedQualifiers(descriptor.descriptor, stream.property).includes('wdt:P518'))
+    return;
+  const parts = row.statement?.qualifiers.filter((part) => part.property.id === 'wdt:P518');
+  if (!parts || parts.length !== 1 || !parts[0]) return;
+  const id = itemId(parts[0]);
+  if (!id || row.related[id]?.type !== 'schema:TVSeason') return;
+  const { text, lang } = pickText(row.related[id].labels, locale);
+  if (text) return { id, text, lang, snak: parts[0] };
+}
+
+// A concealed counterpart must not change a visible name. Compare only this disclosed window.
+export function associationNames(read: Reading, locale: string) {
+  const subjects: { id: string; label: string; season?: string | undefined }[] = [];
+  const seasons = new Map<CharacterAssociationRow, ReturnType<typeof namedSeason>>();
+  for (const row of read.rows) {
+    const { summary, statement, related } = row;
+    if (!summary || (statement && spoilerLevel(statement))) continue;
+    const season = namedSeason(row, read, locale);
+    if (season) seasons.set(row, season);
+    subjects.push({ id: summary.id, label: summary.label?.value ?? '', season: season?.text });
+    if (!statement) continue;
+    for (const snak of [statement, ...statement.qualifiers]) {
+      const id = itemId(snak);
+      if (id && related[id]) subjects.push({ id, label: pickText(related[id].labels, locale).text });
+    }
+  }
+  const peers = identityPeers(
+    subjects,
+    (item) => item.id,
+    (item) => [item.label, item.season],
+  );
+  const displayName = (id: string, name: string | undefined) => {
+    const label = name?.trim() || m.subject_value_unlabelled({}, { locale: locale as never });
+    const matches = peers.get(id);
+    return !name?.trim() || matches ? `${label} · ${shortenIdentifier(id, matches)}` : label;
+  };
+  return { displayName, seasons };
+}
+
 function AssociationStatement({
   row,
   stream,
@@ -66,20 +132,15 @@ function AssociationStatement({
   onTargetVisit,
   read,
   locale,
-  onCorrect,
+  names,
 }: {
   row: CharacterAssociationRow;
   stream: CharacterAssociationStream;
   headingId: string;
   onTargetVisit: TargetVisit | undefined;
-  read: Extract<CharacterRelationshipsRead, { ok: true }>;
+  read: Reading;
   locale: string;
-  onCorrect?: (
-    row: CharacterAssociationRow,
-    stream: CharacterAssociationStream,
-    opener: HTMLButtonElement,
-    keyboard: boolean,
-  ) => void;
+  names: ReturnType<typeof associationNames>;
 }) {
   const o = { locale: locale as never };
   // Performer, role and citation subjects return to the same association as the work link.
@@ -92,38 +153,111 @@ function AssociationStatement({
   );
   const descriptor = row.holderType ? read.descriptors[row.holderType] : undefined;
   const admitted = descriptor?.ok ? admittedQualifiers(descriptor.descriptor, stream.property) : undefined;
-  const descriptorFailed = row.holderType && descriptor && !descriptor.ok;
   if (!row.statement) return <p>{m.character_relationships_assertion_unavailable({}, o)}</p>;
+  const statement = row.statement;
+  const character = read.public.subject;
+  const { displayName, seasons } = names;
+  const exact = workStatement(row, stream);
+  const appearance = exact && stream.property === appearanceProperty && itemId(statement) === character.id;
+  const characters = statement.qualifiers.filter((part) => part.property.id === CHARACTER_QUALIFIER);
+  const performer = itemId(statement);
+  const playedCharacter =
+    exact &&
+    stream.kind === 'performance' &&
+    stream.filter === character.id &&
+    admitted?.includes(CHARACTER_QUALIFIER) &&
+    performer &&
+    row.related[performer] &&
+    characters.length === 1 &&
+    characters[0] &&
+    itemId(characters[0]) === character.id &&
+    row.related[character.id]
+      ? characters[0]
+      : undefined;
+  const characterName = displayName(character.id, pickText(character.labels, locale).text);
+  const roleOwner = appearance
+    ? characterName
+    : playedCharacter && performer && row.related[performer]
+      ? displayName(performer, pickText(row.related[performer].labels, locale).text)
+      : undefined;
+  function value(snak: Snak) {
+    const id = itemId(snak);
+    const related: Related[string] | undefined = id ? row.related[id] : undefined;
+    if (id && related) {
+      const { text, lang } = pickText(related.labels, locale);
+      const label = displayName(id, text);
+      if (label !== text)
+        return (
+          <a
+            className="text-destination hover:underline"
+            href={subjectHref({ id: related.redirect ?? id, label: text }, locale).href}
+            lang={lang ?? undefined}
+            onClick={(event) => onTargetVisit?.(row, event)}
+          >
+            {label}
+          </a>
+        );
+    }
+    return <CandidateValue snak={snak} related={row.related} locale={locale} link={link} />;
+  }
   // Cast credits name performers. Ordinary appearances point back to the character above.
   const target = stream.direction === 'forward' ? row.summary?.id : read.public.subject.id;
   const showValue = row.statement.value.type !== 'value' || row.statement.value.content !== target;
   return (
-    <div className="space-y-3 text-sm">
-      <div className="grid min-w-0 gap-2 sm:grid-cols-2 sm:gap-x-6">
-        {showValue && (
-          <div>
-            <p lang={read.labels[row.statement.property.id]?.lang ?? undefined} className="text-muted-foreground">
-              {read.labels[row.statement.property.id]?.text || m.subject_value_unlabelled({}, o)}
-            </p>
-            <CandidateValue snak={row.statement} related={row.related} locale={locale} link={link} />
+    <div className="space-y-1 text-sm">
+      <div
+        id={`${headingId}-facts`}
+        className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 wrap-anywhere [&_a]:font-medium [&_a]:text-destination [&_a]:underline"
+      >
+        {appearance && !statement.qualifiers.some((snak) => snak.property.id === appearanceRoleProperty) && (
+          <p>{m.character_relationships_appears({ name: characterName }, o)}</p>
+        )}
+        {playedCharacter ? (
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2" data-qualifier={CHARACTER_QUALIFIER}>
+            {value(playedCharacter)}
+            <span className="text-muted-foreground">
+              {stream.property === VOICE_PROPERTY
+                ? m.character_relationships_voiced_by({}, o)
+                : m.character_relationships_played_by({}, o)}
+            </span>
+            {value(statement)}
           </div>
+        ) : (
+          showValue && (
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <p lang={read.labels[row.statement.property.id]?.lang ?? undefined} className="text-muted-foreground">
+                {read.labels[row.statement.property.id]?.text || m.subject_value_unlabelled({}, o)}
+              </p>
+              {value(statement)}
+            </div>
+          )
         )}
         {row.statement.qualifiers.map((snak, index) => {
+          if (snak === playedCharacter || snak === seasons.get(row)?.snak) return null;
           const unadmitted = admitted && !admitted.includes(snak.property.id);
           const age = snak.property.data_type === 'quantity' && snak.property.id !== spoilerProperty;
-          const role = snak.property.id === appearanceRoleProperty;
+          const role =
+            roleOwner &&
+            snak.property.id === appearanceRoleProperty &&
+            admitted?.includes(appearanceRoleProperty) &&
+            snak.property.data_type === 'wikibase-item';
+          const label = role ? m.character_relationships_role({ name: roleOwner }, o) : undefined;
           return (
             <div
               key={index}
+              className="flex min-w-0 flex-wrap items-baseline gap-x-2"
               data-qualifier={snak.property.id}
               data-appearance-age={age ? 'true' : undefined}
-              data-appearance-role={role ? 'true' : undefined}
+              data-appearance-role={role && appearance ? 'true' : undefined}
               data-unadmitted={unadmitted ? 'true' : undefined}
             >
-              <p lang={read.labels[snak.property.id]?.lang ?? undefined} className="text-muted-foreground">
-                {read.labels[snak.property.id]?.text || m.subject_value_unlabelled({}, o)}
+              <p
+                lang={label ? locale : (read.labels[snak.property.id]?.lang ?? undefined)}
+                className="text-muted-foreground"
+              >
+                {label || read.labels[snak.property.id]?.text || m.subject_value_unlabelled({}, o)}
               </p>
-              <CandidateValue snak={snak} related={row.related} locale={locale} link={link} />
+              {value(snak)}
               {unadmitted && (
                 <p className="text-muted-foreground">{m.character_relationships_field_unreleased({}, o)}</p>
               )}
@@ -131,7 +265,7 @@ function AssociationStatement({
           );
         })}
       </div>
-      {descriptorFailed && <p role="status">{m.character_relationships_descriptor_unavailable({}, o)}</p>}
+      {descriptor && !descriptor.ok && <p role="status">{m.character_relationships_descriptor_unavailable({}, o)}</p>}
       {!!row.statement.references.length && (
         <details className="space-y-2">
           <DisclosureSummary className={characterRelationshipsSummaryClass}>
@@ -154,16 +288,6 @@ function AssociationStatement({
             </div>
           ))}
         </details>
-      )}
-      {onCorrect && !descriptorFailed && (
-        <Button
-          className={characterRelationshipsActionClass}
-          variant="outline"
-          aria-describedby={headingId}
-          onClick={(event) => onCorrect(row, stream, event.currentTarget, event.detail === 0)}
-        >
-          {m.character_relationships_correct({}, o)}
-        </Button>
       )}
     </div>
   );
@@ -189,7 +313,7 @@ export function CharacterRelationshipsGroups({
 }: {
   id: string;
   locale: string;
-  read: Extract<CharacterRelationshipsRead, { ok: true }>;
+  read: Reading;
   streamId: string;
   selectedWork?: string | undefined;
   busy?: boolean;
@@ -212,12 +336,20 @@ export function CharacterRelationshipsGroups({
   const o = { locale: locale as never };
   const title = pickText(read.public.subject.labels, locale);
   const stream = read.stream;
+  const names = associationNames(read, locale);
+  const { displayName, seasons } = names;
   const direction = (item: CharacterAssociationStream) =>
     item.direction === 'forward'
       ? m.character_relationships_direction_forward({}, o)
       : m.character_relationships_direction_inverse({}, o);
-  const description = (item: CharacterAssociationStream) =>
-    `${item.label.text || kindMessage(item.kind, locale)} · ${direction(item)}`;
+  const description = (item: CharacterAssociationStream) => {
+    if (item.kind === 'performance')
+      return item.property === VOICE_PROPERTY
+        ? m.character_relationships_voice({}, o)
+        : m.character_relationships_cast({}, o);
+    const label = item.label.text || kindMessage(item.kind, locale);
+    return item.kind === 'appearance' ? label : `${label} · ${direction(item)}`;
+  };
   const canChoose = onSelectStream && read.streams.length > 1;
   const issue = read.independentlyUnreadable;
   const groups = (['appearances', 'relationships', 'performances'] as const).map((group) => ({
@@ -241,7 +373,7 @@ export function CharacterRelationshipsGroups({
             lang={title.lang ?? undefined}
             href={subjectHref({ id, label: title.text }, locale).href}
           >
-            {title.text || m.subject_value_unlabelled({}, o)}
+            {displayName(id, title.text)}
           </ContentItemTitleLink>
         </h2>
       )}
@@ -288,11 +420,9 @@ export function CharacterRelationshipsGroups({
                               value={item.key}
                               className="min-w-0 whitespace-normal wrap-anywhere [&>span]:min-w-0 [&>span]:shrink [&>span]:whitespace-normal"
                             >
-                              <span lang={item.label.lang ?? undefined}>
-                                {item.label.text || m.subject_value_unlabelled({}, o)}
+                              <span lang={item.kind === 'performance' ? locale : (item.label.lang ?? undefined)}>
+                                {description(item)}
                               </span>
-                              {' · '}
-                              {direction(item)}
                             </SharedSelect.SelectItem>
                           ))}
                         </SharedSelect.SelectGroup>
@@ -309,8 +439,10 @@ export function CharacterRelationshipsGroups({
             className="text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             <span className={canChoose ? 'sr-only' : 'font-medium'}>
-              {stream.label.text && <span className="sr-only">{kindMessage(stream.kind, locale)} · </span>}
-              {description(stream)}
+              {stream.kind !== 'appearance' && stream.label.text && (
+                <span className="sr-only">{kindMessage(stream.kind, locale)} · </span>
+              )}
+              {stream.kind === 'appearance' ? kindMessage(stream.kind, locale) : description(stream)}
             </span>
             {issue ? (
               <span className="block">
@@ -353,8 +485,13 @@ export function CharacterRelationshipsGroups({
           >
             {read.rows.map((row, index) => {
               const vanished = !row.summary;
+              const season = seasons.get(row);
               const headingId = `${streamId}-row-${index}`;
               const selected = stream.kind === 'appearance' && selectedWork === row.holder;
+              const collapsed = stream.kind === 'appearance' && !!selectedWork && !selected;
+              const descriptor = row.holderType ? read.descriptors[row.holderType] : undefined;
+              const canCorrect = row.statement && (vanished || !descriptor || descriptor.ok);
+              const canFocus = stream.kind === 'appearance' && read.rows.length > 1 && (selected || !vanished);
               const level = row.statement ? spoilerLevel(row.statement) : 0;
               const item = (
                 <>
@@ -367,47 +504,39 @@ export function CharacterRelationshipsGroups({
                     {row.summary ? (
                       <ContentItemTitleLink
                         href={subjectHref({ id: row.summary.id, label: row.summary.label?.value ?? '' }, locale).href}
+                        aria-describedby={season ? `${headingId}-season` : undefined}
                         className="hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                         onClick={(event) => onTargetVisit?.(row, event)}
                       >
-                        {row.summary.label?.value || m.subject_value_unlabelled({}, o)}
+                        {displayName(row.summary.id, row.summary.label?.value)}
                       </ContentItemTitleLink>
                     ) : (
                       m.character_relationships_vanished({}, o)
                     )}
+                    {season && (
+                      <span
+                        data-qualifier={season.snak.property.id}
+                        className="ms-2 inline-flex max-w-full items-center gap-2 text-sm font-normal"
+                      >
+                        <span aria-hidden="true">·</span>
+                        <a
+                          id={`${headingId}-season`}
+                          href={subjectHref({ id: season.id, label: season.text }, locale).href}
+                          lang={season.lang ?? undefined}
+                          className="relative z-10 text-destination underline focus-visible:outline-2 focus-visible:outline-ring"
+                          onClick={(event) => onTargetVisit?.(row, event)}
+                        >
+                          {displayName(season.id, season.text)}
+                        </a>
+                      </span>
+                    )}
                   </ContentItemHeading>
-                  {stream.kind === 'appearance' && onSelectWork && read.rows.length > 1 && (selected || !vanished) && (
-                    <Button
-                      className={`${characterRelationshipsActionClass} relative z-10`}
-                      aria-describedby={headingId}
-                      disabled={busy}
-                      variant={selected ? 'default' : 'outline'}
-                      aria-pressed={selected}
-                      onClick={() => onSelectWork(selected ? undefined : row.holder)}
-                    >
-                      {selected
-                        ? m.character_relationships_selected_work({}, o)
-                        : m.character_relationships_switch({}, o)}
-                    </Button>
-                  )}
                   <div
                     data-content-item-slot="preview"
-                    hidden={stream.kind === 'appearance' && !!selectedWork && !selected}
+                    hidden={collapsed}
                     className="min-w-0 space-y-3 text-sm leading-relaxed [&_a]:relative [&_a]:z-10 [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring [&_button]:relative [&_button]:z-10 [&_summary]:relative [&_summary]:z-10"
                   >
-                    {vanished ? (
-                      onCorrect &&
-                      row.statement && (
-                        <Button
-                          className={characterRelationshipsActionClass}
-                          variant="outline"
-                          aria-describedby={headingId}
-                          onClick={(event) => onCorrect(row, stream, event.currentTarget, event.detail === 0)}
-                        >
-                          {m.character_relationships_correct({}, o)}
-                        </Button>
-                      )
-                    ) : (
+                    {!vanished && (
                       <AssociationStatement
                         row={row}
                         headingId={headingId}
@@ -415,8 +544,35 @@ export function CharacterRelationshipsGroups({
                         stream={stream}
                         read={read}
                         locale={locale}
-                        {...(onCorrect ? { onCorrect } : {})}
+                        names={names}
                       />
+                    )}
+                  </div>
+                  <div className="flex min-w-0 flex-wrap items-center gap-1 empty:hidden">
+                    {onCorrect && canCorrect && (
+                      <Button
+                        className={`${characterRelationshipsActionClass} relative z-10 px-2`}
+                        variant="outline"
+                        hidden={collapsed}
+                        aria-describedby={vanished ? headingId : `${headingId} ${headingId}-facts`}
+                        onClick={(event) => onCorrect(row, stream, event.currentTarget, event.detail === 0)}
+                      >
+                        {m.character_relationships_correct({}, o)}
+                      </Button>
+                    )}
+                    {onSelectWork && canFocus && (
+                      <Button
+                        className={`${characterRelationshipsActionClass} relative z-10 px-2`}
+                        aria-describedby={headingId}
+                        disabled={busy}
+                        variant="ghost"
+                        aria-pressed={selected}
+                        onClick={() => onSelectWork(selected ? undefined : row.holder)}
+                      >
+                        {selected
+                          ? m.character_relationships_selected_work({}, o)
+                          : m.character_relationships_switch({}, o)}
+                      </Button>
                     )}
                   </div>
                 </>
@@ -434,7 +590,7 @@ export function CharacterRelationshipsGroups({
                   aria-labelledby={level > 0 ? undefined : headingId}
                   tabIndex={-1}
                 >
-                  <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
+                  <ContentItemFrame as="div" className="min-w-0 space-y-1 py-3 sm:py-4">
                     {level > 0 ? (
                       <SpoilerBlur
                         label={m.character_relationships_spoiler_show({}, o)}

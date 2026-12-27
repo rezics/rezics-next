@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
-import { checkDocument, documentPhotoAlts, serializeDocument, type DocumentSnapshot } from '@rezics/document';
+import { documentPhotoAlts } from '@rezics/document';
 import * as v from 'valibot';
 import { hasKernelOrigin, kernelClient } from '../../kernel/client';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
@@ -19,6 +19,7 @@ import {
 } from '../../threads/document-media';
 import { hostedId, type HostedFailure, type HostedRead } from './native-api';
 import { hostedBookViewerSchema } from './native-read';
+import { checkedPublicOpening, type PublicBookOpening } from './public-opening-value';
 
 const input = v.strictObject({
   catalogueId: hostedId,
@@ -26,26 +27,7 @@ const input = v.strictObject({
   locale: v.picklist(locales),
   viewer: hostedBookViewerSchema,
 });
-const openingSchema = v.strictObject({
-  catalogueId: hostedId,
-  documentId: hostedId,
-  revisionId: hostedId,
-  sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
-  title: v.pipe(
-    v.string(),
-    v.maxLength(512),
-    v.check((text) => !!text.trim() && !text.includes('\0') && text.isWellFormed() && [...text].length <= 256),
-  ),
-  body: v.custom<DocumentSnapshot>(checkDocument),
-  licence: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
-  subjectIds: v.pipe(
-    v.array(hostedId),
-    v.maxLength(128),
-    v.check((ids) => new Set(ids).size === ids.length),
-  ),
-});
 
-export type PublicBookOpening = v.InferOutput<typeof openingSchema>;
 export type PublicBookOpeningResult =
   | HostedFailure
   | {
@@ -54,19 +36,6 @@ export type PublicBookOpeningResult =
       images: readonly DocumentImagePresentation[];
       verification: VerificationConfig;
     };
-
-async function matchesOpening(opening: PublicBookOpening, catalogueId: string) {
-  if (
-    opening.catalogueId !== catalogueId ||
-    opening.documentId !== catalogueId ||
-    opening.revisionId.slice(24, 28) !== catalogueId.slice(24, 28)
-  )
-    return false;
-  const bytes = new TextEncoder().encode(serializeDocument(opening.body));
-  if (bytes.byteLength > 2_097_152) return false;
-  const hash = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('') === opening.sha256;
-}
 
 /** Opening visibility is independent of the first chapter release. */
 export const readPublicBookOpening = createServerFn({ method: 'GET' })
@@ -100,9 +69,8 @@ export const readPublicBookOpening = createServerFn({ method: 'GET' })
         if (status === 404) return { state: 'not-found' };
         if (status === 400 || status === 412) return { state: 'changed' };
         if (status !== 200 || result.error) return { state: 'unavailable' };
-        const parsed = v.safeParse(openingSchema, result.data);
-        if (!parsed.success || !(await matchesOpening(parsed.output, catalogueId))) return { state: 'unavailable' };
-        return { state: 'ready', value: parsed.output };
+        const value = await checkedPublicOpening(result.data, catalogueId);
+        return value ? { state: 'ready', value } : { state: 'unavailable' };
       }
 
       const selected = await read();
@@ -126,7 +94,8 @@ export const readPublicBookOpening = createServerFn({ method: 'GET' })
           images = [...media.images.values()].filter((image) => image.containerId === catalogueId);
       }
       signal.throwIfAborted();
-      if (viewerCredential(request) !== authorization || sessionSubject(request) !== subject) return { state: 'denied' };
+      if (viewerCredential(request) !== authorization || sessionSubject(request) !== subject)
+        return { state: 'denied' };
       return {
         state: 'ready',
         opening,

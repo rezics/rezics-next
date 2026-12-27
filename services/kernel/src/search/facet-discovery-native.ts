@@ -38,7 +38,16 @@ export function bookFacetProperty(property?: string): BookFacetProperty | undefi
 
 /** This public definition contains no viewer, arbitrary predicate, text or private scope. */
 export function bookFacetPlan(property: BookFacetProperty, meaning: PublicFilterProjectionMeaning): FacetNativePlan {
-  return { filterDocument: { type: { in: ['schema:Book'] } }, text: undefined, property, valueKind: 'item', meaning };
+  // A worker reads the active pointer with its head. Projection accepts the
+  // same exact digest and release pair as the foreground request.
+  const { digest, release } = meaning;
+  return {
+    filterDocument: { type: { in: ['schema:Book'] } },
+    text: undefined,
+    property,
+    valueKind: 'item',
+    meaning: { digest, release },
+  };
 }
 
 export function preparedBookFacet(plan: FacetNativePlan) {
@@ -102,6 +111,8 @@ export type FacetNativeReadyFacet = Readonly<{
 export type FacetNativePageFinalization = Readonly<{
   status: 'current' | 'changed' | 'preparing';
   cost: PublicFilterCost;
+  /** A first page may reserve one successor after a confirmed change. */
+  preparation?: readonly PublicFilterCost[];
 }>;
 
 export type FacetNativePageResult =
@@ -114,11 +125,11 @@ export type FacetNativePageResult =
       finalize(): Promise<FacetNativePageFinalization>;
     }>
   | Readonly<{ status: 'preparing'; cost: PublicFilterCost }>
-  | PublicFilterConsumerUnavailable;
+  | (PublicFilterConsumerUnavailable & { preparation?: readonly PublicFilterCost[] });
 
 export interface FacetNativeOperations {
   captureFacet(
-    request: Readonly<{ plan: FacetNativePlan }>,
+    request: Readonly<{ plan: FacetNativePlan; facetObservation?: string }>,
     context: PublicFilterConsumerContext,
   ): Promise<
     PublicFilterConsumerCapture & {

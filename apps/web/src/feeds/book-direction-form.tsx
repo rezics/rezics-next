@@ -2,7 +2,8 @@ import type { SidebarSettings } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { useId, useState } from 'react';
+import { Undo2 } from 'lucide-react';
+import { useId, useState, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { bookDirection, bookSearchChoices } from './book-directions';
@@ -10,11 +11,13 @@ import { InterestEditor } from './topic-editor';
 import { discoveryLimit, textPlan, type BookPlan, type TextPlan } from './topics';
 
 export function BookDirectionForm({
+  input,
   settings,
   pins,
   current,
   apply,
 }: {
+  input: RefObject<HTMLInputElement | null>;
   settings: SidebarSettings | undefined;
   pins: BookPlan[];
   current: TextPlan[] | undefined;
@@ -26,6 +29,7 @@ export function BookDirectionForm({
   const original = current?.map((plan) => plan.query).join(', ') ?? '';
   const draft = edit?.source === current ? (edit?.text ?? original) : original;
   const error = edit?.source === current ? edit?.error : undefined;
+  const editing = draft !== original || !!error;
   const { saved, home } = settings ? bookSearchChoices(settings) : { saved: [], home: [] };
   const pinned = (plan: TextPlan) => pins.some((pin) => pin.key === plan.key);
   const options = saved.filter(({ plan }) => !pinned(plan));
@@ -44,13 +48,35 @@ export function BookDirectionForm({
   return (
     <div className="min-w-0 space-y-1">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-sm font-medium">
-          {m.books_discovery_ask()}
-        </label>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1">
+          <label htmlFor={id} className="text-sm font-medium">
+            {m.books_discovery_ask()}
+          </label>
+          {editing && (
+            <Button
+              type="reset"
+              form={id + '-form'}
+              size="sm"
+              variant="ghost"
+              className="ui-touch-target h-auto max-w-full whitespace-normal px-1.5 py-1.5 text-start"
+              onClick={() => input.current?.focus()}
+            >
+              <Undo2 aria-hidden />
+              <bdi className="min-w-0 wrap-anywhere">
+                {original ? m.books_discovery_revert({ phrases: original }) : m.books_discovery_clear_input()}
+              </bdi>
+            </Button>
+          )}
+        </div>
         {settings && <InterestEditor compact />}
       </div>
       <form
+        id={id + '-form'}
         className="min-w-0 space-y-2"
+        onReset={(event) => {
+          event.preventDefault();
+          setEdit(undefined);
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           // Reapplying a saved query must preserve punctuation and the saved display language.
@@ -59,6 +85,7 @@ export function BookDirectionForm({
       >
         <div className="flex min-w-0 flex-wrap gap-2">
           <Input
+            ref={input}
             id={id}
             value={draft}
             maxLength={240}
@@ -68,6 +95,13 @@ export function BookDirectionForm({
             aria-invalid={!!error}
             aria-describedby={error ? id + '-error' : undefined}
             onChange={(event) => setEdit({ source: current, text: event.target.value })}
+            onKeyDown={(event) => {
+              if (editing && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.stopPropagation();
+                setEdit(undefined);
+              }
+            }}
           />
           <Button className="ui-control" type="submit">
             {m.books_discovery_apply()}

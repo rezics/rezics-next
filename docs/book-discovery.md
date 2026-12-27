@@ -73,7 +73,8 @@ appear below it, with direct links to any matches already shown. A manual retry 
 finds no tags or genres reports that result there. Each named topic can be retried
 independently. When **Shuffle topics** keeps the sample in the selection, it stays above
 the controls. The new topics and any retries precede the alternatives. Replacing the
-sample itself removes it from the selection. Back and Restore keep the shelf order.
+sample itself removes it from the selection. Back restores the selected shelf order.
+Resetting previews returns the sample to its original place.
 When topics are ready first or together, the planner keeps their usual order. On small
 screens a full six-work sample fills two rows when it opens alone and keeps both rows
 as topics arrive. Other previews retain horizontal navigation. Short phones show
@@ -82,8 +83,14 @@ the sample’s title links above the covers to keep the first choices clear of n
 On the built-in host, enter one or two phrases of up to 48 characters each. A positive direction
 such as `想看音乐和建筑` produces separate literal Book searches for `音乐` and `建筑`. Each
 retains its own display language, native relevance order and full Search destination. The reader
-can replace a phrase, remove it for this visit or restore the original selection. A query without
-matches stays visible with its own controls. Use the header for an exact title or ISBN.
+can replace a phrase or remove it for this visit. A query without matches stays visible with
+its own controls. Use the header for an exact title or ISBN.
+
+Typing leaves the current shelves in place until **Show books**. The action beside the question
+restores the last applied phrases or clears the field if there were none. Escape in the field
+does the same. Each preview keeps its position. **Reset input and previews** clears the draft and
+temporary choices and returns every shelf to its first group. Pinned shelves and saved searches stay.
+An authored Zone without a phrase field offers **Reset previews**.
 
 A signed-in reader can explicitly reuse a compatible saved text search or try up to two saved
 **For You** preferences. Only positive phrases are offered. Exclude phrases containing a normalized
