@@ -10831,6 +10831,8 @@
   "study_undo": "復原上次變更",
   "study_use": "使用此段落",
   "study_view": "查看學習卡",
+  "library_report_select": "選取完整報告",
+  "library_report_manual": "複製選取的文字（含引用），然後貼到私人筆記中。",
   "library_report_title": "閱讀報告",
   "library_report_add": "加入報告",
   "library_report_pair": "將這對段落加入報告",

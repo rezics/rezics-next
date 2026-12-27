@@ -80,14 +80,18 @@ page only. A reader can open the next page without expanding any names.
 
 Selecting one name checks its publication, chapter and language. Label a disclosed book title
 as current. **Open saved passage** repeats the exact private and chapter reads and hands
-the block to the [reader](../../books/reader/progress.md#passage-bookmarks) once. Keep only a bounded
-cursor trail and the return choice in memory, scoped to the same router, account observation,
+the block to the [reader](../../books/reader/progress.md#passage-bookmarks) once. Keep a bounded cursor
+trail, return choice and any reading report draft in memory for the same router, account observation,
 language and history entry. Reread the page on Back and focus the same row if still present.
 A missing bookmark or withdrawn chapter never redirects to a sibling. An expired page can restart
-at the first page. No Subject, checkpoint, export or device bookmark participates.
+at the first page. The jump is independent of Subjects, checkpoints, archives and device bookmarks.
 
 [Compare two passages](../continue/parallel-reading.md) to keep an observation about an ordered
 pair in this browser. Either source can become unavailable without removing the observation.
+
+[Collect a reading report](../../../../../docs/library/passage-notebook.md#reading-report)
+from individual bookmarks or ordered pairs. Review the chosen comments and exact
+references before downloading or manually copying the full text for Notes.
 
 [Study cards](../continue/study.md) turn a checked account bookmark into a local question.
 Each answer requires a fresh read of the exact saved passage.

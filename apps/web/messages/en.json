@@ -10831,6 +10831,8 @@
   "study_undo": "Undo last change",
   "study_use": "Use this passage",
   "study_view": "View study card",
+  "library_report_select": "Select full report",
+  "library_report_manual": "Copy the selected text, including references, and paste it into a private note.",
   "library_report_title": "Reading report",
   "library_report_add": "Add to report",
   "library_report_pair": "Add pair to report",

@@ -10831,6 +10831,8 @@
   "study_undo": "Letzte Änderung rückgängig machen",
   "study_use": "Diese Stelle verwenden",
   "study_view": "Lernkarte anzeigen",
+  "library_report_select": "Ganzen Bericht auswählen",
+  "library_report_manual": "Kopiere den ausgewählten Text samt Verweisen und füge ihn in eine private Notiz ein.",
   "library_report_title": "Lesebericht",
   "library_report_add": "Zum Bericht",
   "library_report_pair": "Paar zum Bericht",
