@@ -71,11 +71,13 @@ async function reader() {
   const sources: Parameters<Transport['sourceCorrection']>[0]['data'][] = [];
   let latest = entry;
   let reads = 0;
+  let readUnavailable = false;
   let active = true;
   let credential = 'captured-credential';
   const transport: Transport = {
     read: async () => {
       reads++;
+      if (readUnavailable) return { kind: 'unavailable' };
       return { kind: 'ready', viewer: 'A', csrfToken: 'captured-csrf', credential, entry: latest };
     },
     annotations: async ({ data }) => {
@@ -178,6 +180,9 @@ async function reader() {
       credential = value;
     },
     reads: () => reads,
+    setReadUnavailable: (value: boolean) => {
+      readUnavailable = value;
+    },
   };
 }
 
@@ -403,6 +408,17 @@ test('origin: diary decision and focus, independent source editing and retiremen
       return within(privacy).getByRole('combobox', { name: m.library_rich_entry_field_action() });
     };
     await chooseSelect(privacyOperation(), m.library_rich_entry_clear_fact());
+    r.setReadUnavailable(true);
+    await r.refresh();
+    expect(r.host.querySelector('textarea')).toBeNull();
+    const reads = r.reads();
+    r.setReadUnavailable(false);
+    await r.click(m.library_rich_entry_reload());
+    expect(r.reads()).toBe(reads + 1);
+    expect(r.writes).toHaveLength(0);
+    expect(r.sources).toHaveLength(0);
+    expect(r.note().value).toBe('unsent draft');
+    expect(privacyOperation().textContent).toContain(m.library_rich_entry_clear_fact());
     await r.click(m.library_annotation_review());
     await r.click(m.library_annotation_discard());
     await r.click(m.library_annotation_confirm_discard());

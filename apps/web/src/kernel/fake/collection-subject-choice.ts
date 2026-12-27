@@ -11,9 +11,15 @@ import { fixtureId, fixtureWindow } from './collection-search-window';
 // The owner list reports occurrences. Retrying the same command must not increment the count twice.
 let visit: Map<string, { placements: Map<string, string>; visibility: string; publishOnAdd: boolean }> | undefined;
 
-type OwnerResponse = 'counts' | 'denied' | 'library' | 'game' | 'first' | 'music';
+type OwnerResponse = 'lost-reply' | 'counts' | 'denied' | 'library' | 'game' | 'first' | 'music';
 function detailedVisit(response: OwnerResponse | undefined) {
-  return response === 'music' || response === 'library' || response === 'game' || response === 'first';
+  return (
+    response === 'lost-reply' ||
+    response === 'music' ||
+    response === 'library' ||
+    response === 'game' ||
+    response === 'first'
+  );
 }
 let ownerResponse: OwnerResponse | undefined;
 
@@ -318,6 +324,8 @@ export const routes: FakeRoute[] = [
         if (commands.publishOnAdd) commands.visibility = 'public';
         if (commands.visibility !== body.expectedVisibility) return { status: 409, code: 'conflict' };
         commands.placements.set(key, body.target.id);
+        // Only a replay of this placement can return its receipt after the first reply was lost.
+        if (ownerResponse === 'lost-reply') return { status: 503, code: 'unavailable' };
       }
       const index = detailedVisit(ownerResponse)
         ? library.findIndex((row) => row.id === match?.[1])
