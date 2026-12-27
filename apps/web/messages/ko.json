@@ -12117,6 +12117,7 @@
   "nav_orders": "주문",
   "nav_search": "검색",
   "notes_import_all": "전체 ({count})",
+  "notes_import_appended": "같은 본문에 출처 한 줄이 추가되었습니다",
   "notes_import_archived": "Memos에서 보관됨",
   "notes_import_attachment": "첨부 파일은 원본에 남습니다",
   "notes_import_bad_date": "유효하지 않거나 미래인 날짜 제외",

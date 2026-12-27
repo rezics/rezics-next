@@ -1,6 +1,8 @@
 # Can I bring the same notebook across twice?
 
-[Import into Notes](../../../apps/web/src/knowledge/memo-import.md) works for a writer
+[Current contract](../../../apps/web/src/knowledge/memo-import.md)
+
+Import into Notes works for a writer
 who wants to choose which captures to bring across. Keep the original export if the
 goal is recovery. A private copy can preserve writing, its date, tags and pin. It cannot
 restore a discussion, a shared Space or attachment bytes.

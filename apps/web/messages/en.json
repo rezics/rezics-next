@@ -12117,6 +12117,7 @@
   "nav_orders": "Orders",
   "nav_search": "Search",
   "notes_import_all": "All ({count})",
+  "notes_import_appended": "Same text with an added source line",
   "notes_import_archived": "Archived in Memos",
   "notes_import_attachment": "Attachments stay in the source",
   "notes_import_bad_date": "Invalid or future dates skipped",

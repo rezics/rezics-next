@@ -12117,6 +12117,7 @@
   "nav_orders": "Pedidos",
   "nav_search": "Buscar",
   "notes_import_all": "Todos ({count})",
+  "notes_import_appended": "Mismo texto con una línea de origen añadida",
   "notes_import_archived": "Archivado en Memos",
   "notes_import_attachment": "Los adjuntos permanecen en el origen",
   "notes_import_bad_date": "Se omiten las fechas no válidas o futuras",
