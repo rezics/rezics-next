@@ -126,7 +126,7 @@ export function KnowledgeBacklinksPanel({
   region,
 }: {
   address: KnowledgePrivateAddress;
-  target: Pick<KnowledgeHistoryRow, 'revisionId' | 'sha256'>;
+  target: Pick<KnowledgeHistoryRow, 'revisionId' | 'sha256' | 'title'>;
   binding: KnowledgeHistoryBinding;
   operations: KnowledgeHistoryBacklinks;
   locale: string;
@@ -313,6 +313,7 @@ export function KnowledgeBacklinksPanel({
       },
       backlink: {
         opener,
+        targetTitle: target.title,
         onRetire,
         notebookId: address.notebookId,
         // Never move the save basis of the editor underneath this visit.

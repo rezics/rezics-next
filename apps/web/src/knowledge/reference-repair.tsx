@@ -96,6 +96,7 @@ type ReferenceRepairOperations = {
 
 type BacklinkVisit = {
   opener: HTMLButtonElement;
+  targetTitle: string;
   onRetire: (state: 'signed-out' | 'retired') => void;
   notebookId: string;
   canRepair: boolean;
@@ -568,79 +569,86 @@ export function ReferenceRepairVisit({
   const compared = review && before?.kind === 'revision' ? [before, review.target] : [];
   const wasPassage = before?.kind === 'revision' && before.blockId !== undefined;
   const wholeWarning = wasPassage && review && review.target.blockId === undefined ? `${fields}-whole` : undefined;
-  function evidence(target: Target, proposed?: Review) {
-    const location = m.rwkbfix_destination({}, options);
-    const heading = `${fields}-${proposed ? 'new' : 'old'}`;
-    const side = review ? 'row-span-4 grid grid-rows-subgrid sm:row-span-3' : 'space-y-2';
-    const positions = review
-      ? 'row-span-2 grid-rows-subgrid sm:row-span-1 sm:grid-cols-2 sm:grid-rows-1'
-      : 'grid-cols-2';
+  function targetDetails(target: Target, title: string) {
     return (
-      <section
-        className={`min-w-0 ${side} ${proposed ? 'border-s border-border ps-3 sm:ps-4' : ''}`}
-        aria-labelledby={heading}
-      >
-        <h3 id={heading} className="text-sm font-semibold sm:text-base">
-          {proposed ? replacementLabel : currentLabel}
-        </h3>
-        <dl className={`grid min-w-0 gap-x-3 gap-y-1 ${positions}`}>
-          <KnowledgeValue
-            label={location}
-            value={
-              target.blockId === undefined ? (
-                <strong className="font-semibold">{copy.whole}</strong>
-              ) : (
-                <>
-                  <strong className="block font-semibold">{copy.passage}</strong>
-                  <ResourceIdentifier
-                    locale={locale}
-                    label={location}
-                    value={target.blockId}
-                    peers={compared.map((item) => item.blockId ?? '')}
-                  />
-                </>
-              )
-            }
-          />
+      <div className="min-w-0 space-y-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <dl className="grid min-w-0 grid-cols-2 gap-2">
           <KnowledgeIdentity
             locale={locale}
             label={copy.revisionId}
             value={target.revisionId}
             peers={compared.map((item) => item.revisionId)}
           />
+          <KnowledgeIdentity
+            locale={locale}
+            label={copy.blockId}
+            value={target.blockId}
+            fallback={copy.whole}
+            peers={compared.map((item) => item.blockId ?? '')}
+          />
+          <KnowledgeIdentity
+            locale={locale}
+            label={copy.documentId}
+            value={target.documentId}
+            peers={compared.map((item) => item.documentId)}
+          />
+          <KnowledgeIdentity
+            locale={locale}
+            label={copy.digest}
+            value={target.sha256}
+            peers={compared.map((item) => item.sha256)}
+          />
         </dl>
-        <div className="min-w-0 space-y-2">
-          {!proposed &&
-            review?.cited !== undefined &&
-            (review.cited ? (
-              <PassagePreview text={review.cited} />
-            ) : (
-              <p className="text-sm text-muted-foreground">{m.knowledge_backlinks_empty_preview({}, options)}</p>
-            ))}
-          {proposed && (
-            <>
-              <p className="text-sm font-medium">
-                <bdi>{proposed.title}</bdi>
-              </p>
-              <PassagePreview text={proposed.excerpt} />
-            </>
+      </div>
+    );
+  }
+
+  function evidence(target: Target, proposed?: Review) {
+    const title = proposed ? proposed.title : backlink?.targetTitle;
+    const excerpt = proposed ? proposed.excerpt : review?.cited;
+    const heading = `${fields}-${proposed ? 'new' : 'old'}`;
+    // Keep repeated titles and passages distinguishable without expanding technical details.
+    const showBlock = !excerpt || review?.cited === review?.excerpt;
+    return (
+      <section
+        className={`min-w-0 ${review ? 'row-span-3 grid grid-rows-subgrid' : 'space-y-2'} ${proposed ? 'border-s border-border ps-3 sm:ps-4' : ''}`}
+        aria-labelledby={heading}
+      >
+        <h3 id={heading} className="text-sm font-semibold sm:text-base">
+          {proposed ? replacementLabel : currentLabel}
+        </h3>
+        <div className="min-w-0 text-sm">
+          {title && <bdi className="block">{title}</bdi>}
+          <span className="text-muted-foreground">{target.blockId ? copy.passage : copy.whole}</span>{' '}
+          <ResourceIdentifier
+            locale={locale}
+            label={copy.revisionId}
+            value={target.revisionId}
+            peers={compared.map((item) => item.revisionId)}
+          />
+          {showBlock && target.blockId && (
+            <div>
+              <ResourceIdentifier
+                locale={locale}
+                label={copy.blockId}
+                value={target.blockId}
+                peers={compared.map((item) => item.blockId ?? '')}
+              />
+            </div>
           )}
-          <KnowledgeDetails label={copy.details}>
-            <dl className="grid min-w-0 gap-2">
-              <KnowledgeIdentity
-                locale={locale}
-                label={copy.documentId}
-                value={target.documentId}
-                peers={compared.map((item) => item.documentId ?? '')}
-              />
-              <KnowledgeIdentity
-                locale={locale}
-                label={copy.digest}
-                value={target.sha256}
-                peers={compared.map((item) => item.sha256 ?? '')}
-              />
-            </dl>
-          </KnowledgeDetails>
+        </div>
+        <div className="min-w-0 space-y-2">
+          {excerpt ? (
+            <PassagePreview text={excerpt} />
+          ) : excerpt !== undefined && target.blockId ? (
+            <p className="text-sm text-muted-foreground">{m.knowledge_backlinks_empty_preview({}, options)}</p>
+          ) : null}
+          {!backlink && (
+            <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
+              {targetDetails(target, proposed ? replacementLabel : currentLabel)}
+            </KnowledgeDetails>
+          )}
         </div>
       </section>
     );
@@ -729,6 +737,12 @@ export function ReferenceRepairVisit({
             {copy.roles[source.reference.role]}{' '}
             {source.label && <bdi className="whitespace-pre-wrap text-foreground">{source.label}</bdi>}
           </p>
+          {view.state === 'context' && backlink && (
+            <p className="text-sm">
+              <span className="text-muted-foreground">{wasPassage ? copy.passage : copy.whole}</span> ·{' '}
+              <bdi>{backlink.targetTitle}</bdi>
+            </p>
+          )}
           <KnowledgeDetails label={copy.details}>
             <dl className="grid min-w-0 gap-x-4 gap-y-2 sm:grid-cols-3">
               <KnowledgeIdentity
@@ -745,6 +759,8 @@ export function ReferenceRepairVisit({
                 value={selection.sourceRevisionId}
               />
             </dl>
+            {backlink && before?.kind === 'revision' && targetDetails(before, currentLabel)}
+            {backlink && review && targetDetails(review.target, replacementLabel)}
             {view.state === 'context' && backlink?.separate}
           </KnowledgeDetails>
         </section>
@@ -813,7 +829,7 @@ export function ReferenceRepairVisit({
           </Button>
         </section>
       )}
-      {before?.kind === 'revision' && view.state !== 'choosing' && (
+      {before?.kind === 'revision' && view.state !== 'choosing' && view.state !== 'context' && (
         <div
           className={
             review ? 'grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 border-y border-border py-4 sm:gap-x-4' : 'min-w-0'
@@ -1012,7 +1028,7 @@ export function ReferenceRepairVisit({
         </>
       )}
       {!backlink && <SourceLink address={selection.address} locale={locale} />}
-      {backlink && view.state !== 'loading' && (
+      {backlink && view.state !== 'loading' && view.state !== 'choosing' && (
         <Button type="button" variant="ghost" className={knowledgeControl} onClick={dismiss} disabled={busy}>
           {m.knowledge_backlinks_return({}, options)}
         </Button>
