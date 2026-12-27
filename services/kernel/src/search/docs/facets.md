@@ -43,7 +43,7 @@ and native ascending keys are preserved. Captured observation/build/generation l
 
 Trusted composition supplies `createSearchService({ facetProvider })`. The provider supplies the actual registered
 Source definition, complete pinned meaning, Search generation and `FacetNativeOperations` from
-`facet-discovery-native.ts`. `captureFacet({plan}, context)` returns existing `PublicFilterConsumerCapture`;
+`facet-discovery-native.ts`. `captureFacet` returns a native capture or a one-use phase for grouped statements.
 `pageFacets({reads}, context)` reuses the retained consumer execution from preparation and owns
 shared nonnull START/FINAL, complete retained preparation, current original/terminal/contributor/target checks and
 eligible lookahead across all reads. A sibling page makes one indexed `size + 1` candidate seek; any currentness
@@ -105,6 +105,16 @@ Source bootstrap, assigns the registration's initial work and retains the due re
 starts in the worker. A lost HTTP reply leaves that same revision visible to the regular due sweep.
 Another reader can wake the original delivery without resetting its lease or enrolling the same
 homes. A host without a preparation worker can attempt one inline repair step.
+
+A fresh batch of two or more unscoped statement facets without text or credit qualifiers first
+captures each property in request order. Search then opens each available execution and verifies
+its START. Pending captures and queries hand off their own repair at the point of refusal.
+Only then can foreground value construction spend the remaining time. Each phase charges its
+incremental work once to the same ledger. Resuming a phase retains the original per-property
+step limit and request deadline. An expired request can leave an unvisited suffix even during
+capture. An explicit retry reopens the durable frontiers with new executions. All requested
+properties still have to pass FINAL together. Type, scoped, text and cursor requests keep the
+original per-property order.
 
 A statement cursor presents its original observation after authentication. It can reopen that
 descriptor only. A temporarily missing proof withholds the page. A replaced or closed descriptor

@@ -423,6 +423,11 @@ export function CurrentProgressDetail({
           if (paths.changes.current !== undefined) admittedAddress.changes = paths.changes.current;
           if (paths.units.current !== undefined) admittedAddress.units = paths.units.current;
           const fresh = await readDetail(admittedAddress, current);
+          // A refused editor refresh retires the entire admitted visit, including its history and journal.
+          if (current() && (fresh.state === 'forbidden' || fresh.state === 'refused')) {
+            client.setQueryData<ProgressDetail>(queryKey, { ...fresh, address });
+            return { signedIn: false, idempotencyKey: '' };
+          }
           if (!current() || !matchingDetail(fresh, viewer, admittedAddress))
             return { signedIn: false, idempotencyKey: '' };
           return fresh.progress;
@@ -477,7 +482,13 @@ export function CurrentProgressDetail({
         <p role="status">
           {query.isFetching && viewer && allowed
             ? m.library_progress_discovery_loading()
-            : m.library_progress_unavailable()}
+            : viewer &&
+                allowed &&
+                !query.isError &&
+                query.data?.state === 'forbidden' &&
+                sameAddress(query.data.address, address)
+              ? m.library_progress_discovery_forbidden()
+              : m.library_progress_unavailable()}
         </p>
         <Link to="/library/progress" search={{}} className={buttonClass}>
           {m.library_progress_return_to_progress()}

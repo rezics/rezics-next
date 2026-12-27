@@ -61,12 +61,14 @@ const titles = [
   ['Fog Signals', '雾笛'],
 ];
 export const clubMember = id(900);
+export const missingClubId = id(14);
 export type ClubScenario =
   | 'reading'
   | 'reverted'
   | 'withdrawn'
   | 'denied'
   | 'offline'
+  | 'opening-failure'
   | 'hidden'
   | 'empty'
   | 'reader'
@@ -85,6 +87,12 @@ export function prepareClubVisit(scenario: ClubScenario) {
 /** Advance on navigation, never on an arbitrary number of speculative or duplicate reads. */
 export function openClubSources() {
   if (visit) visit.changed = true;
+}
+
+/** Only a later change in the fixture's current readership can make the same bookmark readable. */
+export function admitClubReader() {
+  if (visit?.scenario !== 'missing-bookmark') throw new Error('Expected a hidden club bookmark.');
+  visit.scenario = 'member-bookmark';
 }
 
 const localize = (terms: Record<string, string>, locale: string) => {
@@ -334,7 +342,11 @@ const pageRead: FakeRoute['story'] = async ({ request }) => {
   if (target.realm && !club?.context) return missing;
   const changed = club === east && visit.changed;
   if (obscured(club, request)) return missing;
-  if (changed && visit.scenario === 'offline' && !visit.interrupted) {
+  if (
+    !visit.interrupted &&
+    ((changed && visit.scenario === 'offline') ||
+      (club === east && visit.scenario === 'opening-failure' && (target.view ?? 'overview') === 'overview'))
+  ) {
     visit.interrupted = true;
     return { status: 503, code: 'dependency_unavailable' };
   }
@@ -397,6 +409,11 @@ const pageRead: FakeRoute['story'] = async ({ request }) => {
 
 export const routes: FakeRoute[] = [
   { method: 'POST', path: '/v1/pages:read', story: pageRead },
+  {
+    method: 'GET',
+    path: '/v1/realms/' + missingClubId,
+    story: () => (bookmarkVisit() ? missing : undefined),
+  },
   {
     method: 'POST',
     path: '/v1/viewerActions',

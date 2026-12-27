@@ -5,6 +5,8 @@ import type {
   CollectionAliasProgress,
   CollectionSource,
   CollectionSourceLimits,
+  CompleteCollectionPopulation,
+  ReadCompleteCollection,
   CollectionSourceObservation,
   CollectionSourceRawKey,
   NativeCollectionOrdinalPageBound,
@@ -62,6 +64,7 @@ export type SearchScopeWorkDefinition = Readonly<{
 /** The complete Library capability used by one scoped Search application. */
 export type SearchLibraryScopePort = Readonly<{
   source: Readonly<{
+    readComplete: (input: SearchCollectionSourceDeps & ReadCompleteCollection) => Promise<CompleteCollectionPopulation>;
     open: (deps: SearchCollectionSourceDeps) => CollectionSource;
     readWorkState: (
       pool: Pool,

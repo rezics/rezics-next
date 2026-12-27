@@ -10,6 +10,7 @@ export type LibraryNavigationStoryState = {
   pinCount: number;
   unavailableTarget?: boolean;
   failPins?: boolean;
+  collectionsDenied?: boolean;
   collectionsUnavailable?: boolean;
   collectionsError?: boolean;
   builtins: 'none' | 'everything' | 'everything-liked';
@@ -159,6 +160,7 @@ const directoryTitles = [
 ];
 
 function ownerCollections(preview: boolean, limit: number, params: URLSearchParams): KernelRecording {
+  if (state.collectionsDenied) return { status: 403, code: 'forbidden' };
   if (state.collectionsUnavailable)
     return { status: 503, type: 'https://rezics.com/problems/unavailable', code: 'unavailable' };
   if (state.collectionsError)

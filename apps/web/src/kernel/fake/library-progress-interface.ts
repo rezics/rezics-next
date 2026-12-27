@@ -14,6 +14,7 @@ export type ProgressInterfaceScenario =
   | 'conflict'
   | 'anotherDevice'
   | 'discoveryInterrupted'
+  | 'readRefused'
   | 'readInterrupted';
 export const progressInterfaceSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000001901';
 export const progressInterfaceSessionId = '0192f3a0-6c1e-7b2a-9d4e-000000001902';
@@ -230,6 +231,7 @@ export const routes: FakeRoute[] = [
       if (!state) return;
       if (match?.[1] === earlierSessionId) return savedResponse(earlierSession(state.session), request);
       if (match?.[1] !== progressInterfaceSessionId) return;
+      if (state.scenario === 'readRefused') return { status: 403, code: 'forbidden' };
       state.reads += 1;
       if (
         (state.scenario === 'readInterrupted' ||

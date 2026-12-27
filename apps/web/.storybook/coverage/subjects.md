@@ -60,6 +60,9 @@ share a title. The paperback has ISBN 9784991000034. The digital edition has ISB
 
 ## Subject by ID and slug
 
+In Saved addresses, use the `visitor` control to switch between Signed Out and Signed In.
+The reading group link keeps the return position for that visitor’s Works shelf.
+
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/subjects/$id_.$slug.tsx | Identify The Little Prince even with a placeholder cover. | anonymous | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#SignedOut |
@@ -74,8 +77,9 @@ share a title. The paperback has ISBN 9784991000034. The digital edition has ISB
 | apps/web/src/routes/subjects/$id_.$slug.tsx | Read the work when a specific contribution is refused. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#PermissionLimited |
 | apps/web/src/routes/subjects/$id_.$slug.tsx | Identify the application and version from its current software release. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#CurrentRelease |
 | apps/web/src/routes/subjects/$id_.$slug.tsx | Compare release files, recover the second page and handle a withdrawal on refresh. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#FileRefresh |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | Read the surrounding book when one entire overview section is closed by policy. | anonymous, member | missing |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | Recover when the initial scoped overview fails before the reader can follow Sources. | anonymous, member | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Open book Details with access denied to the entire Editions section. Read the other facts and find Related works. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#RestrictedEditions |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Choose between retrying the first scoped overview, the site-wide reading and the original Works shelf. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#OpeningFailure |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Recover the failed opening and follow the chosen passage to its citation in Night Readers. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#RecoverSources |
 
 The signed-out overview patterns isolate review sections on an identifiable book. Compare
 apps/web/src/stories/subjects/subject-page/reading-overview.stories.tsx#BookRich,
@@ -142,10 +146,14 @@ node and fragment. Its loader always fails. The routed bookmark above fails once
 | apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Reach the end after duplicate and withheld rows. | anonymous | apps/web/src/stories/subjects/relationships/subject-relations.stories.tsx#Exhausted |
 | apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Distinguish an unavailable parent Work in the selected Realm from a missing edition. | anonymous | apps/web/src/stories/subjects/editions/edition-work.stories.tsx#SourceUnavailable |
 | apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Restart the changed directory after an expired continuation. | member | apps/web/src/stories/book/works/atlas-author-related.stories.tsx#ChangedDirectory |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Continue an empty Global property window or restart a failed read with the same property. | anonymous, member | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Navigate a genuinely long list of related records on the route. | anonymous, member | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Recover when the whole Relations route fails at the inherited error boundary. | anonymous, member | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Retain the selected stream and fragment through a stale Relations slug. | anonymous, member | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Find More relations with the same property and next cursor on an empty Global window for Author of. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#SparseBibliography |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Distinguish a failed continuation from an empty window. Find Start again for this property. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#FailedBibliography |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Restart the failed read. Fetch the current first window for the same author and property without the old cursor. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#RestartBooks |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Browse the long list of related records under Nao Mizuno’s Author of heading. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#AuthorBooks |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Continue the sparse window and open River notebooks · Volume 48 from the end of the list. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#ContinueBooks |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Recognize a whole-page failure after a Relations bookmark resolves to the new book title. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#InterruptedRelations |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Retry at the inherited error boundary and reach the selected Side stories with the original fragment. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#RetryRelations |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Keep the selected inverse Side stories stream and fragment through an obsolete Relations slug. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#RenamedRelations |
 
 The isolated `RelationsView` examples
 apps/web/src/stories/subjects/relationships/subject-relations-reading-states.stories.tsx#Empty and
@@ -168,9 +176,10 @@ A [publisher link](../../save-to-rezics.md#reader-experience) can resolve a merg
 | apps/web/src/routes/subjects/$id.tsx | Open an unknown ID from a public link. | anonymous | apps/web/src/stories/subjects/subject-page/missing-subject.stories.tsx#SignedOut |
 | apps/web/src/routes/subjects/$id.tsx | Open an unknown ID while signed in. | member | apps/web/src/stories/subjects/subject-page/missing-subject.stories.tsx#SignedIn |
 | apps/web/src/routes/subjects/$id.tsx | Choose View current item. The original ID opens the digital edition with its existing Read status. | member | apps/web/src/stories/subjects/library-and-rating/shared-edition.stories.tsx#MergedReview |
-| apps/web/src/routes/subjects/$id.tsx | Forward a short scoped address with its selection intact. | anonymous, member | missing |
-| apps/web/src/routes/subjects/$id.tsx | Forward a verified agent to the matching account from a Subject address. | anonymous, member | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | Retain the selected stream and fragment from a short Relations address. | anonymous, member | missing |
+| apps/web/src/routes/subjects/$id.tsx | Resolve the short book address in Night Readers with its selected passage and Works return position. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#ShortReading |
+| apps/web/src/routes/subjects/$id.tsx | Follow the verified novelist’s Subject ID to @haruka and identify the matching catalogue person. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#VerifiedPerson |
+| apps/web/src/routes/subjects/$id_.relations.tsx | Keep the selected inverse Side stories stream and fragment from a short Relations address. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#ShortRelations |
+| apps/web/src/routes/subjects/$id_.relations.tsx | Follow a short link with the Author of property directly to Nao Mizuno’s bibliography. | anonymous, member | apps/web/src/stories/subjects/subject-page/subject-addresses.stories.tsx#AuthorBooks |
 
 ## Access limits
 

@@ -25,6 +25,21 @@ BEGIN
     WHERE subject.route=get_byte(uuid_send(NEW.subject_id),10)*256+get_byte(uuid_send(NEW.subject_id),11)
       AND subject.subject_id=NEW.subject_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Realm rank canonical Subject is unavailable'; END IF;
+  -- The successor is in the entire Semantic home, including hidden Subjects.
+  -- Check its membership by primary key, never by a possibly rebuilding rank name.
+  NEW.run_continues := EXISTS (
+    SELECT FROM (
+      SELECT s.subject_id FROM semantic.subject s
+      WHERE s.route/16=NEW.partition_no
+        AND ROW(s.canonical_name IS NULL,COALESCE(s.canonical_name,'') COLLATE "C",s.subject_id)
+          > ROW(NEW.canonical_name IS NULL,COALESCE(NEW.canonical_name,'') COLLATE "C",NEW.subject_id)
+      ORDER BY (s.canonical_name IS NULL),COALESCE(s.canonical_name,'') COLLATE "C",s.subject_id LIMIT 1
+    ) successor
+    JOIN rating.realm_rank r ON r.partition_no=NEW.partition_no AND r.question_id=NEW.question_id
+      AND r.population_id=NEW.population_id AND r.subject_id=successor.subject_id
+      AND r.question_identity=NEW.question_identity AND r.prior_generation=NEW.prior_generation
+      AND r.prior_epoch=NEW.prior_epoch
+  );
   RETURN NEW;
 END;
 $$;
@@ -80,7 +95,12 @@ $$;
 CREATE FUNCTION rating.publish_realm_rank() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE changed integer;
+DECLARE
+  changed integer;
+  home integer := COALESCE(NEW.partition_no,OLD.partition_no);
+  target uuid := COALESCE(NEW.subject_id,OLD.subject_id);
+  target_name text;
+  predecessor uuid;
 BEGIN
   IF TG_OP <> 'DELETE' AND NEW.population_id <> '00000000-0000-8000-8000-000000000000'::uuid
      AND NEW.score IS NOT NULL AND NEW.as_of IS NOT NULL THEN
@@ -107,6 +127,33 @@ BEGIN
             COALESCE(NEW.population_id,OLD.population_id),1)
     ON CONFLICT (partition_no,question_id,population_id) DO UPDATE
       SET generation=realm_rank_generation.generation+1;
+
+    -- The generation write serializes this question/population in the home.
+    -- Recompute *after* it, including our own edge on insert. A stale fixed
+    -- snapshot loses that write. A fresh snapshot sees the preceding publisher.
+    -- Deletion, including erasure, must repair the surviving predecessor too.
+    IF TG_OP <> 'UPDATE' OR
+       ROW(OLD.question_identity,OLD.published_prior_generation,OLD.prior_epoch,OLD.score IS NOT NULL AND OLD.as_of IS NOT NULL)
+       IS DISTINCT FROM
+       ROW(NEW.question_identity,NEW.published_prior_generation,NEW.prior_epoch,NEW.score IS NOT NULL AND NEW.as_of IS NOT NULL) THEN
+      PERFORM 1 FROM semantic.partition_subjects WHERE partition_no=home FOR SHARE;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Realm rank canonical population is unavailable'; END IF;
+      SELECT s.canonical_name INTO target_name FROM semantic.subject s
+        WHERE s.route=get_byte(uuid_send(target),10)*256+get_byte(uuid_send(target),11)
+          AND s.subject_id=target;
+      -- Physical Subject removal already invalidated the entire home's coverage.
+      IF FOUND THEN
+        SELECT s.subject_id INTO predecessor FROM semantic.subject s
+          WHERE s.route/16=home
+            AND ROW(s.canonical_name IS NULL,COALESCE(s.canonical_name,'') COLLATE "C",s.subject_id)
+              < ROW(target_name IS NULL,COALESCE(target_name,'') COLLATE "C",target)
+          ORDER BY (s.canonical_name IS NULL) DESC,COALESCE(s.canonical_name,'') COLLATE "C" DESC,s.subject_id DESC LIMIT 1;
+        UPDATE rating.realm_rank r SET canonical_name=r.canonical_name
+          WHERE r.partition_no=home AND r.question_id=COALESCE(NEW.question_id,OLD.question_id)
+            AND r.population_id=COALESCE(NEW.population_id,OLD.population_id)
+            AND r.subject_id IN (target,predecessor);
+      END IF;
+    END IF;
   END IF;
   RETURN NULL;
 END;
@@ -156,7 +203,7 @@ BEGIN
   LOOP
     FETCH keys INTO candidate;
     EXIT WHEN NOT FOUND;
-    -- The installed native capture trigger copies the current Semantic key for this exact row.
+    -- The installed native capture trigger refreshes the current Semantic key and its successor edge.
     UPDATE rating.realm_rank AS rank SET canonical_name=rank.canonical_name
       WHERE rank.partition_no=p_partition AND rank.question_id=candidate.question_id
         AND rank.population_id=candidate.population_id AND rank.subject_id=candidate.subject_id;
@@ -633,6 +680,7 @@ CREATE TABLE rating.realm_rank (
     as_of timestamp with time zone NOT NULL,
     question_identity text DEFAULT '[1,"work",0,20,1]'::text NOT NULL,
     canonical_name text COLLATE pg_catalog."C",
+    run_continues boolean NOT NULL,
     CONSTRAINT realm_rank_check CHECK ((partition_no = (((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)) >> 4))),
     CONSTRAINT realm_rank_count_check CHECK ((count >= 5)),
     CONSTRAINT realm_rank_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
@@ -907,9 +955,13 @@ CREATE INDEX public_figure_population_subject_idx ON rating.public_figure (parti
 
 CREATE INDEX public_figure_prior_pending_idx ON rating.public_figure (partition_no, route, question_id, population_id, subject_id) WHERE (pending_prior_generation IS NOT NULL);
 
+CREATE INDEX public_figure_rank_pending_idx ON rating.public_figure (partition_no, question_id, population_id, question_identity, published_prior_generation, prior_epoch) WHERE ((pending_position IS NOT NULL) AND (score IS NOT NULL));
+
 CREATE INDEX question_realm_directory_idx ON rating.question (realm_id, id);
 
 CREATE INDEX realm_rank_generation_population_idx ON rating.realm_rank_generation (question_id, population_id, partition_no);
+
+CREATE INDEX realm_rank_run_end_idx ON rating.realm_rank (partition_no, question_id, population_id, question_identity, prior_generation, prior_epoch, ((canonical_name IS NULL)), COALESCE(canonical_name, ''::text), subject_id) WHERE (NOT run_continues);
 
 CREATE INDEX realm_rank_score_idx ON rating.realm_rank (partition_no, question_id, population_id, question_identity, prior_generation, score DESC, subject_id DESC);
 
