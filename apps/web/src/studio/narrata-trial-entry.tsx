@@ -1,6 +1,6 @@
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { ToolbarButton } from '@rezics/ui/toolbar';
-import { ListChecks, Play, ChevronDown, GitBranch, RotateCcw } from 'lucide-react';
+import { FileInput, ListChecks, Play, ChevronDown, GitBranch, RotateCcw } from 'lucide-react';
 import { createContext, lazy, Suspense, useContext, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Locale } from '../paraglide/runtime.js';
@@ -11,7 +11,7 @@ import { trialMenuCopy } from './narrata-trial-menu';
 const TrialPanel = lazy(() => import('./narrata-trial-panel').then(({ TrialPanel }) => ({ default: TrialPanel })));
 
 export type TrialCommand =
-  | { kind: 'play' | 'resume' | 'inspect' | 'audit' | 'replay' }
+  | { kind: 'play' | 'resume' | 'inspect' | 'audit' | 'replay' | 'report' }
   | { kind: 'simulate'; markerId: string };
 
 const TrialContext = createContext<{
@@ -71,6 +71,7 @@ export function TrialActions({ compact = false }: { compact?: boolean }) {
     entries.push({ type: 'item', label: copy.replay, icon: <RotateCcw />, onSelect: () => launch({ kind: 'replay' }) });
   entries.push({ type: 'item', label: copy.inspect, icon: <GitBranch />, onSelect: () => launch({ kind: 'inspect' }) });
   entries.push({ type: 'item', label: copy.audit, icon: <ListChecks />, onSelect: () => launch({ kind: 'audit' }) });
+  entries.push({ type: 'item', label: copy.report, icon: <FileInput />, onSelect: () => launch({ kind: 'report' }) });
   return (
     <Menu
       title={copy.menu}

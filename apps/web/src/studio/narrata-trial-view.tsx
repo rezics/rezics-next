@@ -21,6 +21,8 @@ import { GamebookPassage } from '../narrata/passage';
 import { narrataReaderCopy } from '../narrata/reader-copy';
 import { choiceCopy } from './narrata-choice-copy';
 import { ruleText } from './narrata-rule-text';
+import { ReportResult } from './narrata-report-view';
+import { reportCopy } from './narrata-report-copy';
 import { trialCopy } from './narrata-trial-copy';
 import type { TrialBook, TrialPlay } from './narrata-trial-session';
 
@@ -313,6 +315,7 @@ type PlayProps = {
   rewind: (step: number) => void;
   restoreOriginal: () => void;
   reset: (values: Visit['counters']) => void;
+  report: () => void;
   record: () => void;
   replay: () => void;
   inspect: () => void;
@@ -328,6 +331,7 @@ export function TrialPlayView({
   rewind,
   restoreOriginal,
   reset,
+  report,
   record,
   replay,
   inspect,
@@ -377,6 +381,7 @@ export function TrialPlayView({
             </Button>
           </div>
         )}
+        {play.report && <ReportResult play={play} report={play.report} />}
         {problem && (
           <div role="alert" className="grid gap-1 border-s-2 border-destructive ps-3 text-sm wrap-anywhere">
             <strong>
@@ -462,6 +467,17 @@ export function TrialPlayView({
               onClick={record}
             >
               <span aria-live="polite">{recorded ? copy.captured : copy.record}</span>
+            </Button>
+          )}
+          {!simulation && (!problem || play.attempted) && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="ui-control-sm h-auto max-w-full whitespace-normal wrap-anywhere"
+              onClick={report}
+            >
+              {reportCopy(locale).save}
             </Button>
           )}
           <Button

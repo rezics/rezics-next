@@ -14,6 +14,16 @@ export function trialMenuCopy(locale: Locale) {
       'Jouer au brouillon',
       'Probar borrador',
     ),
+    report: t(
+      'Open playtest report',
+      '打开试玩报告',
+      '開啟試玩報告',
+      'テストレポートを開く',
+      '테스트 보고서 열기',
+      'Testbericht öffnen',
+      'Ouvrir un rapport de test',
+      'Abrir informe de prueba',
+    ),
     play: t(
       'Play from opening',
       '从开头试玩',
