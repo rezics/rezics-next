@@ -62,6 +62,16 @@ Counts are minimums. Search and title order here apply to the current page. **Fi
 across REZICS** looks beyond it. A suggestion still needs a matching discussion in this Realm.
 Continue past empty pages when offered. If coverage is incomplete, retry later.
 
+### Browse sections and tags
+
+From **Linked subjects** or **Realm classifications**, open the field directory.
+Browse the group's choices or select one field, such as **Section**. Read any
+instructions beside a choice. Open **Bugs** to see reports filed there, or include
+its children to see reports filed under **Translation bugs** too.
+
+The directory can list choices nobody has used yet. To see which model a writer
+actually linked, use [Linked subjects](#find-a-discussion-by-subject).
+
 ### Combine a section and a subject
 
 Choose **Filter by Realm choices** from the model, or open **Realm classifications** directly.
@@ -70,11 +80,16 @@ both choices or either one. An opening link to the selected model remains requir
 cases. **Include child options** also matches reports filed below a selected parent. Where
 available, **Show discussions missing a field** finds reports that still need a choice.
 
-**Questions only** is independent of **Accepted answer**. A report with no visible accepted
-answer may have replies. A selected answer also doesn't tell you whether a fix shipped.
-To find an error message, enter a phrase in the title and opening search. This keeps your
-other filters. Follow a label under a result to change just that field. An approval beside
-a label means a manager confirmed that link on this version of the opening.
+Follow a linked label under a result to change just that field. An approval beside a
+label means a manager confirmed the link on this version of the opening.
+
+Where **Accepted answer** is available, both questions and ordinary discussions can
+show an accepted answer. The marker means the selected version of the reply is public
+and you can read it. A discussion without the marker may have many replies. Use
+**Questions only** to narrow either list. A selected answer doesn't tell you whether
+a fix shipped.
+
+To find an error message, use **Search titles and opening posts**. This keeps your other filters.
 **Search replies** lets you choose up to four discussions on the page. If the phrase
 matched no opening here, **Choose discussions** offers the phrase for a separate reply
 search. **Back** from a discussion returns to the list.
@@ -93,9 +108,8 @@ Create a **Section** field with **Direct selection**, make it required and allow
 Add at least one unrestricted option, such as **Questions**. Mark **Announcements** for
 managers only. Create an optional **Topics** field with several choices for tags. Pick an
 existing Subject for a shared book, person or model, or use a local label for a workflow
-such as **Needs review**. Add a short description if the choice needs an example.
-For **Bugs**, try “Include what you expected and what happened.” Readers can see this
-instruction in the directory and writers can see it while posting. Keep it public.
+such as **Needs review**. In **Public description**, you can give readers and writers
+a tip of up to 64 characters. For **Bugs**, try “Include what you expected and what happened.”
 
 A required field can depend entirely on shared entries. If all eligible entries disappear,
 writers must wait for a manager to repair the field. To keep filing open, add an unrestricted
@@ -110,13 +124,17 @@ who may choose a label leaves the discussion's readership unchanged.
 ### Endorse a book label for the group
 
 If available, open **Categories → Realm labels** on the book. Select a Realm and choose
-**Genre** or **Topic**. Open a label to see other books the group has given that label.
-Two groups can read the same catalogue and make different choices.
+**Genre** or **Topic (keyword)**. Open a label to see the books that carry it. In both
+directions, the endorsements come from managers acting for that Realm. Two clubs can
+share a catalogue and choose different labels for the same book.
+
+When available, follow the link to discussions in the public Realm. It finds opening
+posts that link to that exact book. Writers may disagree with the label or never mention it.
 
 As a manager, find the Concept by name or ID. Check the book, group, label type and
 Concept before choosing **Endorse for this Realm**. You can withdraw that endorsement
-later. The group's decision leaves the book's catalogue tags, discussion sections and
-members' individual votes alone. **Assess tags** records your own view of a catalogue tag.
+later. This leaves the book's catalogue tags and discussion sections alone.
+**Assess tags** records your own view of a catalogue tag.
 
 ## Start a Realm
 

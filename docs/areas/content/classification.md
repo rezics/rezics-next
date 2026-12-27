@@ -31,8 +31,8 @@ the translator and model. A reply links another model.
 1. Discover the discussion by the first model. Remove the optional reference and inspect the
    current opening, the exact previous revision and both discovery directions. The reply
    cannot supply an opening reference. Replaying the previous event cannot restore the link.
-2. Confirm the model independently in one Realm. Retry a lost response. Edit only the body,
-   remove the optional reference and switch the catalogue. The confirmation survives. An
+2. Assign the model directly in a manager-only field. Retry a lost response. Edit only the body,
+   remove the optional reference and switch the catalogue. The assignment survives. An
    ordinary author, a moderator without management and the other Realm's manager cannot clear
    or replace it. Revoke management before retrying a previously successful request.
 3. Approve an exact opening reference, remove it and re-add the same target.
@@ -42,11 +42,26 @@ the translator and model. A reply links another model.
    Exercise both directions, simultaneous edits, required values, invalid targets, a retired
    option and an unchanged protected value. Confirm no partial publication or duplicate event.
 
-For a book label, [association ballots](../../../services/kernel/src/rating/docs/assessments.md#what-a-ballot-establishes)
-and [editorial choices](../../relationships.md#who-speaks-for-a-group) supply different evidence.
-A Realm endorsement requires a manager authorized by that Realm. A change of
-electorate can change a live figure. A historical decision must keep its own basis. Confirm
-withdrawal and disclosure before presenting any group claim.
+Have both clubs endorse the same topic for one Book. Check the [Book and label lists](../../../services/kernel/src/community/docs/book-labels.md#review-the-current-pair)
+for attribution to managers acting for that Realm. Membership and [catalogue assessments](../../relationships.md#who-speaks-for-a-group)
+cannot supply this decision. Follow the discussion link with access to public discovery.
+An opening linking that Book qualifies even if the writer disputes the label. A namesake,
+an edition or a reply alone cannot qualify. Withhold directory access and verify the
+link disappears while the endorsement remains readable. Withdraw the topic in one club.
+The discussion and the other club's endorsement survive.
+
+## Browse before choosing
+
+From **Linked subjects** and **Realm classifications**, visit `?view=classification&source=fields`
+and the same address with `&field=<uuid>`. On both public and private routes, require
+[`fieldsOnly=yes`](../../../services/kernel/test/content/public-discussions-http.test.ts)
+without discussion, starter or answer lookups. Show an unused option and its instructions.
+On an active option, edit the [local instructions](../../../services/kernel/src/content/realm-discussions-contract.md#which-changes-are-valid).
+Accept 64 code points and reject 65. Keep the same assignments and watches.
+
+Hide a parent Subject and revisit the shared field link. Neither the parent's name nor
+its descendants' instructions may appear in the reader directory. Keep management
+repair separate. An unavailable field cannot silently broaden to every discussion.
 
 ## One list, many views
 
@@ -58,6 +73,7 @@ sections and a tag in one Realm. Put discussion 1 in A, 2 in A with X, and 3 in 
 | A | 1, 2 |
 | X | 2, 3 |
 | A and X | 2 |
+| Parent alone, with no direct assignments | None |
 | Parent including both children | 1, 2, 3 |
 | No tags, with complete evidence | 1 |
 
@@ -71,6 +87,19 @@ defaults before writing. Sign in and return. Submit once, confirm via each eligi
 then move the discussion while preserving the Thread, replies and watch history. Only
 authorized changes can alter the classification. A filtered watch must distinguish a new
 publication from an edit or move. It must respect subsequent loss of eligibility.
+
+## Check a selected answer
+
+In the configured Realm, accept a reply on an ordinary discussion and on a question.
+Compare unfiltered rows and [both answer filters](../../../services/kernel/test/content/discussion-classification-answers-http.test.ts)
+through public and private reads. Require `hasAcceptedAnswer: true` only while the exact
+selected revision is public and readable by the visitor. Edit the reply, deny one reader
+access to it, then restrict the selected revision while leaving the newer text public.
+The marker and filter must agree for each reader. **Questions only** stays independent.
+
+Omit the marker elsewhere and when proof is absent. A discussion with many suggestions
+and one without replies can both lack the marker. Check that neither case triggers a
+reply scan, a reply count or a claim of silence.
 
 ## Finish a sparse read
 

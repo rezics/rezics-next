@@ -2,11 +2,12 @@
 
 [Current contract](../../realm-classification.md)
 
-**One Realm can organize a public feedback pilot. A full Discourse replacement remains
-unproven.** Public discovery has its own switch, initially closed. With it open, a visitor
-can follow **Bugs × Model X** without a moderation grant. With it closed, a permitted author
-can still file a report. Keep a forum that depends on section-specific readership, merging
-duplicate topics or full reply search on its current service until those workflows are covered.
+**Pilot one public Realm for feedback. Keep Discourse where moving a topic must change
+who can read it.** Suppose a moderator moves a report from **Bugs** to a staff-only
+**Security** section. In a Realm, reserving that choice for managers controls who can
+file the report there. Changing the label leaves access to replies, exact revisions and
+attachments unchanged. A protected Realm has its own governance. Refiling the Thread
+cannot move it there.
 
 This review compares [Discourse at 0251c030a](https://github.com/discourse/discourse/tree/0251c030af58829c98771eb4434427f2b7f71fde)
 ([GPL-2.0-or-later](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/README.md#copyright--license))
@@ -22,13 +23,20 @@ and the moderator workbench.
 **Find the section as a guest — conditional.** Discourse tests [anonymous intersections](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/spec/requests/tags_controller_spec.rb#L622-L653)
 and [counts excluding private children](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/spec/requests/categories_controller_spec.rb#L152-L180).
 An installation can open [shared read-only discovery](../../../services/kernel/src/content/realm-discussions-contract.md#read-a-shared-discussion-link)
-for public Realms. The [Web reader](../../../apps/web/src/community/realm-community/classification-visit.ts)
-uses the visitor's credential and rechecks the same filters. A denial ends that read without an anonymous retry. Sharing omits cursors. The public reader returns eligible choices and labels,
-omitting assignment rules and management metadata. Counts in the linked directory are
-minimums. There is no exact unread count per section. The private directory and field editor
+for public Realms. It starts closed. The [Web reader](../../../apps/web/src/community/realm-community/classification-visit.ts)
+keeps the visitor's credential even on a public route. A denial ends that read. Sharing omits
+cursors. The public reader omits assignment rules and management metadata.
+The private directory and field editor
 require a separate [account grant](../../../services/kernel/src/access/gates/catalogue.ts).
 A permitted writer can still obtain the [posting form](../../../services/kernel/test/content/discussion-classification-http.test.ts)
 when directory access is closed.
+
+**Browse a section or tag — partial.** The [field directory](../../products/community/realms.md#browse-sections-and-tags)
+groups the Realm's choices and local instructions by field. The [field read](../../../services/kernel/test/content/public-discussions-http.test.ts)
+can show an unused option without retrieving a single Thread. Follow a choice to its
+discussions or include its descendants. The [linked directory](../../../services/kernel/src/content/realm-discussions-contract.md#linked-discussion-subjects)
+requires an opening that links the original Subject. Its counts are minimums.
+Neither directory supplies exact unread counts per section.
 
 **Post and reply — match.** An authorized participant can
 [start a Thread](../../../apps/web/src/threads/discussion-actions.tsx),
@@ -43,16 +51,15 @@ can define one required section and optional tags. A writer links Model X. A man
 approves that reference on the exact opening revision and independently assigns
 “Confirmed” to the Thread. Editing the opening ends approval while the status survives.
 A moderator needs [`realm:manage`](../../../services/kernel/src/content/classification-commands.ts)
-for manager-only choices. A [club endorsement](../../relationships.md#who-speaks-for-a-group)
-concerns a Book, so it supplies no Thread classification.
+for manager-only choices.
 
 The [Content routes](../../../services/kernel/src/content/routes.ts) and
 [Web reader](../../../apps/web/src/community/realm-catalogue-navigation.md#realm-classifications)
 support combined filters, atomic filing and reassignment. A writer can start with writable
 defaults, review the real destination and publish. A manager can move the Thread and leave
-its replies together. The directory supports up to eight fields, 64 choices across all fields
-and 32 selections on one Thread. The [direct Subject directory](../../../services/kernel/src/content/realm-discussions-contract.md#linked-discussion-subjects)
-can follow original books, people and models without adding them to that controlled vocabulary.
+its replies together. A [club endorsement](../../../services/kernel/src/community/docs/book-labels.md#review-the-current-pair)
+connects a Book and a label on the Realm's behalf. Following that Book into discussions
+finds opening references. It says nothing about which writers support the label.
 
 **Find a prior workaround — partial.** The [composer](../../../apps/web/src/threads/new-thread-related.tsx)
 compares titles and Subjects against
@@ -72,21 +79,21 @@ no public replies, replies without a public selection and an answered discussion
 is independent. Hiding the selected revision can change the status while newer text
 remains visible. The product team still decides whether a fix shipped.
 
-**List reports without a public accepted answer in Bugs × Model X — partial.** Solved supports
+**Find reports with no visible accepted answer in Bugs × Model X — partial.** Solved supports
 [category or tag eligibility](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/plugins/discourse-solved/lib/discourse_solved/guardian_extensions.rb#L5-L43)
 and [filtered lists and search](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/plugins/discourse-solved/lib/discourse_solved/register_filters.rb#L14-L70).
-On the configured Realm the [managed query](../../../services/kernel/src/content/classification-schemas.ts)
-can combine Bugs, a linked Model X and `answerStatus=no-accepted-answer`. This includes
-both a silent report and one with several suggestions. A selection counts only while
-the exact reply revision is readable publicly and by the current reader.
-`questionsOnly=yes` independently narrows either state to explicit questions.
+In the configured Realm the [managed list](../../../apps/web/src/community/realm-community/managed-discussions.tsx)
+can combine Bugs, a linked Model X and **No visible accepted answer**. A report shows
+the marker and matches the [accepted filter](../../../services/kernel/src/content/board-question-status.ts)
+only when the exact selected revision is public and readable by this visitor. An ordinary
+discussion can qualify. **Questions only** narrows either selection independently.
 The [HTTP cases](../../../services/kernel/test/content/discussion-classification-answers-http.test.ts)
 cover an account denied a public reply and a restricted revision still accessible
-by grant. The [Realm list](../../../apps/web/src/community/realm-community/discussion-reader.ts) can
-distinguish silence. The managed list shows the opener's byline, delegation, first
-publication time and question flag. It cannot sort by the last reply, distinguish silence
-or count all replies a particular reader can see. Intersecting two loaded pages can miss
-a report.
+by grant. An unmarked report with ten suggestions and one with no replies can look alike.
+The [separate question list](../../../apps/web/src/community/realm-community/discussion-reader.ts)
+can identify questions with no public replies. The managed list cannot filter for silence,
+count all readable replies or sort by the latest reply. Intersecting two loaded pages can
+miss a report.
 
 ## Which additional workflows matter?
 
@@ -124,8 +131,8 @@ For **Bugs × Model X**, 1,200 newer Bugs before a single matching model link ne
 block discovery. The shorter index can locate that one report immediately. A rejected
 prefix of 1,200 candidates on **every** eligible path still puts the first match on
 request 101 with twelve candidates per request. These are work bounds and examples.
-The [answer filter](../../../services/kernel/src/content/board-question-status.ts) checks
-at most one selected revision per surviving candidate, under public and actual disclosure.
+The [answer check](../../../services/kernel/src/content/board-question-status.ts) needs
+at most one selected revision per surviving candidate, even without an answer filter.
 The Board's separate three-way status can scan batches of 24 hidden replies within one deadline.
 [Measure](../../areas/content/classification.md#finish-a-sparse-read) time to the first
 match and exhaustion, work per request and backlog after moves. An empty page with a
