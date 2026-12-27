@@ -1,5 +1,8 @@
 import { sameResource } from '@rezics/operations/resource';
 import { CopyReadingChoices, CopyReadingContext, CopyReadingNote, type ReadingDraft } from './collection-copy-reading';
+import { guideWindow, type GuideReview } from './collection-guide-review';
+import { GuideChoices } from './collection-guide-choices';
+import { guideLabels } from './collection-guide-labels';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -22,7 +25,11 @@ import {
   type CollectionCopySelection,
 } from './collection-private-copy';
 import { collectionPrivateCopyLabels } from './collection-private-copy-labels';
-import { createCollectionPrivateCopy, previewCollectionPrivateCopy } from './collection-private-copy-server';
+import {
+  createCollectionPrivateCopy,
+  previewCollectionPrivateCopy,
+  readGuideReview,
+} from './collection-private-copy-server';
 import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
 import type { CollectionMember } from '../../reads';
@@ -31,6 +38,7 @@ type Props = {
   address: string;
   windowKey: string;
   sourceId: string;
+  planId?: string;
   revision: number;
   members: readonly CollectionMember[];
   sourceReady: boolean;
@@ -65,11 +73,12 @@ function PrivateCopyVisit({
   owner,
   windowKey,
   sourceId,
-  revision,
-  members,
+  planId,
+  revision: listRevision,
+  members: listMembers,
   sourceReady,
   isSourceCurrent,
-  onRefresh,
+  onRefresh: refreshList,
   onDraftChange,
 }: Props & { owner: ReturnType<typeof useCollectionOwnerCurrent> }) {
   const locale = getLocale();
@@ -79,9 +88,22 @@ function PrivateCopyVisit({
   const heading = useRef<HTMLHeadingElement>(null);
   const choices = useRef<HTMLFieldSetElement>(null);
   const reviewTrigger = useRef<HTMLButtonElement | null>(null);
+  const guideText = guideLabels(locale);
+  const [guide, setGuide] = useState<GuideReview>();
+  const [guideFailed, setGuideFailed] = useState(false);
+  const revision = planId ? (guide?.currentRevision ?? 0) : listRevision;
+  const members = useMemo(
+    () =>
+      guide
+        ? [...guide.readings.flatMap((item) => (item.current ? [item.current] : [])), ...guide.others]
+        : planId
+          ? []
+          : listMembers,
+    [guide, planId, listMembers],
+  );
   const sourceWindow = useMemo(
-    () => ({ windowKey, revision, members, sourceReady }),
-    [windowKey, revision, members, sourceReady],
+    () => ({ windowKey, revision, members, sourceReady, listRevision }),
+    [windowKey, revision, members, sourceReady, listRevision],
   );
   const latest = useRef({ owner, sourceWindow, isSourceCurrent });
   latest.current = { owner, sourceWindow, isSourceCurrent };
@@ -161,6 +183,38 @@ function PrivateCopyVisit({
       reloadButton.current?.focus();
     }
   }, [issue, refreshing, sourceVisible]);
+  const onRefresh = planId ? loadGuide : refreshList;
+  async function loadGuide(cursor?: string) {
+    const viewer = owner.subject;
+    const csrfToken = owner.credential();
+    if (!planId || !viewer || !csrfToken || !canWrite() || !sourceCurrent(sourceWindow)) return false;
+    const result = await readGuideReview({
+      data: { viewer, planId, sourceCollectionId: sourceId, ...(cursor ? { cursor } : {}) },
+      headers: { 'X-CSRF-Token': csrfToken },
+    }).catch(() => null);
+    if (!sourceCurrent(sourceWindow) || !owner.isCurrent() || owner.credential() !== csrfToken) return false;
+    if (result?.state !== 'ready') {
+      setGuide(undefined);
+      setGuideFailed(true);
+      setReview(undefined);
+      setIssue('changed');
+      return false;
+    }
+    setGuideFailed(false);
+    setGuide(guideWindow(result.page, cursor ? guide : undefined, drafts));
+    return true;
+  }
+  async function browseGuide(cursor?: string) {
+    if (busy.current || retainedCommand.current || !planId) return;
+    busy.current = true;
+    setRefreshing(true);
+    try {
+      if (await loadGuide(cursor)) setIssue(undefined);
+    } finally {
+      busy.current = false;
+      if (active.current) setRefreshing(false);
+    }
+  }
   async function reload() {
     if (!onRefresh || busy.current || !canWrite()) return;
     busy.current = true;
@@ -234,12 +288,24 @@ function PrivateCopyVisit({
       });
       if (!readCurrent()) return;
       if (result.state !== 'ready') setIssue(result.state);
-      else if (!collectionCopyPreviewMatches(exact, result.preview)) setIssue('changed');
       else {
+        // Matches and extra pages arrive separately. Only the checked native preview knows their joint order.
+        const ordered = planId
+          ? captureCollectionCopySelection(
+              sourceId,
+              revision,
+              result.preview.members.flatMap((member) => exact.members.filter((row) => row.id === member.id)),
+              new Set(drafts.keys()),
+            )
+          : exact;
+        if (!ordered || !collectionCopyPreviewMatches(ordered, result.preview)) {
+          setIssue('changed');
+          return;
+        }
         setSubmitted(false);
         setReview({
           window: sourceWindow,
-          selection: exact,
+          selection: ordered,
           preview: result.preview,
           credential: result.credential,
           csrfToken,
@@ -321,14 +387,18 @@ function PrivateCopyVisit({
   }
 
   const allowed = owner.operationCurrent('collection.create', true);
-  if (!owner.isCurrent() || (!episode && (!allowed || !sourceVisible || (!rows.length && !drafts.size)))) return null;
+  if (!owner.isCurrent() || (!episode && (!allowed || !sourceVisible || (!planId && !rows.length && !drafts.size))))
+    return null;
   const destination = episode && (episode.state === 'created' ? episode : copyDestination(episode.command));
   const titleField = { field: 'title' as const, id: titleId, value: title, submitted };
   return (
     <NativeDisclosure
       ref={disclosure}
-      onToggle={(event) => setExpanded(event.currentTarget.open)}
-      label={labels.action}
+      onToggle={(event) => {
+        setExpanded(event.currentTarget.open);
+        if (event.currentTarget.open && planId && !guide && !issue) void browseGuide();
+      }}
+      label={planId ? guideText.review : labels.action}
       className="mb-4"
       data-collection-private-copy
     >
@@ -368,7 +438,7 @@ function PrivateCopyVisit({
           <>
             {issue === 'changed' ? (
               <p role="alert">
-                {labels.changed}{' '}
+                {guideFailed ? guideText.unavailable : labels.changed}{' '}
                 {onRefresh ? (
                   <Button
                     type="button"
@@ -393,7 +463,8 @@ function PrivateCopyVisit({
                     draft.note && (
                       <div key={draft.id}>
                         <p className="text-muted-foreground">
-                          {labels.note} · {labels.sourceItem(draft.position)}
+                          {labels.note} ·{' '}
+                          {planId ? guideText.draft + ' ' + draft.position : labels.sourceItem(draft.position)}
                         </p>
                         <p className="whitespace-pre-wrap">{draft.note}</p>
                       </div>
@@ -418,10 +489,15 @@ function PrivateCopyVisit({
                             <bdi lang={row.title.lang ?? undefined} className="font-medium">
                               {row.title.text || m.subject_value_unlabelled()}
                             </bdi>{' '}
-                            <span className="block text-muted-foreground sm:ms-2 sm:inline-block">
-                              {labels.sourceItem(row.position)}
-                            </span>
-                            <CopyReadingContext row={row} draft={draft} />
+                            {!planId && (
+                              <span className="block text-muted-foreground sm:ms-2 sm:inline-block">
+                                {labels.sourceItem(row.position)}
+                              </span>
+                            )}
+                            <CopyReadingContext
+                              row={row}
+                              draft={planId ? { ...draft, position: row.position } : draft}
+                            />
                           </div>
                           <CopyReadingNote
                             draft={draft}
@@ -465,18 +541,42 @@ function PrivateCopyVisit({
             ) : (
               <>
                 {rechecking && <p role="status">{labels.recheck}</p>}
-                <CopyReadingChoices
-                  choices={choices}
-                  drafts={drafts}
-                  rows={rows}
-                  missing={missing}
-                  change={changeDraft}
-                  canChange={() => canWrite() && sourceCurrent(sourceWindow)}
-                  expanded={expanded}
-                  previewing={previewing}
-                  preview={(trigger) => void preview(trigger)}
-                  refreshing={refreshing}
-                />
+                {planId ? (
+                  guide ? (
+                    <GuideChoices
+                      page={guide}
+                      rows={rows}
+                      choices={choices}
+                      drafts={drafts}
+                      missing={missing}
+                      change={(id, value) => {
+                        if (canWrite() && sourceCurrent(sourceWindow)) changeDraft(id, value);
+                      }}
+                      pending={previewing || refreshing}
+                      preview={(trigger) => void preview(trigger)}
+                      advance={() => void browseGuide(guide.next ?? undefined)}
+                    />
+                  ) : refreshing ? (
+                    <p role="status">{m.library_filtered_add_working()}</p>
+                  ) : (
+                    <Button type="button" className="ui-control" onClick={() => void browseGuide()}>
+                      {m.library_collection_reload()}
+                    </Button>
+                  )
+                ) : (
+                  <CopyReadingChoices
+                    choices={choices}
+                    drafts={drafts}
+                    rows={rows}
+                    missing={missing}
+                    change={changeDraft}
+                    canChange={() => canWrite() && sourceCurrent(sourceWindow)}
+                    expanded={expanded}
+                    previewing={previewing}
+                    preview={(trigger) => void preview(trigger)}
+                    refreshing={refreshing}
+                  />
+                )}
               </>
             )}
           </>
