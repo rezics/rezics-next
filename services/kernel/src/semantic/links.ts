@@ -130,6 +130,7 @@ import readVisibility from './read-visibility.sql';
 import upsertInboundLinks from './upsert-inbound-links.sql';
 import quotationOriginalPublication from './quotation-original-publication.sql';
 import upsertOutboundLinks from './upsert-outbound-links.sql';
+import { writeOutboundLinks } from './outbound-membership.ts';
 import listOutboundLinksByProperty from './list-outbound-links-by-property.sql';
 import listOutboundKeyReemit from './list-outbound-key-reemit.sql';
 import listInboundKeyReemit from './list-inbound-key-reemit.sql';
@@ -247,7 +248,12 @@ type StoredOutboundChange = {
   filterValue: string;
 };
 
-function olderChange(revision: number, security: number, position: bigint, current: StoredChange): boolean {
+function olderChange(
+  revision: number,
+  security: number,
+  position: bigint,
+  current: StoredChange | StoredOutboundChange,
+): boolean {
   if (revision !== current.sourceRevision) return revision < current.sourceRevision;
   if (security !== current.sourceSecurityRevision) return security < current.sourceSecurityRevision;
   return position < current.position;
@@ -309,26 +315,25 @@ function newestOutboundChanges(envelopes: readonly RelationProjectionInput[]): M
       const security = Number(data.security_revision);
       for (const [index, change] of data.changes.entries()) {
         if (!change.project_outbound || !change.slot_id || envelope.repairReceivers?.[index] === 'inbound') continue;
-        const key = `${change.context_id ?? GLOBAL_CONTEXT}\0${data.subject}\0${change.property}\0${change.statement}\0${change.target ?? ''}\0${change.external ?? ''}\0${change.filter_value ?? NIL_UUID}`;
+        const key = `${holder}\0${data.subject}\0${change.context_id ?? GLOBAL_CONTEXT}\0${change.property}\0${change.filter_value ?? NIL_UUID}\0${change.statement}`;
         const current = newest.get(key);
-        if (
-          current &&
-          olderChange(data.revision, security, envelope.position, {
-            route: holder,
-            subjectId: data.subject,
-            property: change.property,
-            sourceSubjectId: data.subject,
-            statementId: change.statement,
-            sourceRevision: current.sourceRevision,
-            sourceSecurityRevision: current.sourceSecurityRevision,
-            present: current.present,
-            position: current.position,
-            sourceType: current.sourceType,
-            orderKey: current.sourceOrderKey,
-            filterValue: current.filterValue,
-          })
-        )
-          continue;
+        if (current) {
+          if (current.slotId !== change.slot_id) throw new TypeError('Outbound membership cannot change slot');
+          if (olderChange(data.revision, security, envelope.position, current)) continue;
+          // A diff is sorted by target and can span events in one envelope.
+          // The installed address wins over the removed one in either order.
+          // The inverse receiver still needs both addresses.
+          if (
+            current.sourceRevision === data.revision &&
+            current.sourceSecurityRevision === security &&
+            current.position === envelope.position &&
+            (current.target !== change.target || current.external !== (change.external ?? null)) &&
+            current.present
+          ) {
+            if (change.present) throw new TypeError('Conflicting outbound membership values');
+            continue;
+          }
+        }
         newest.set(key, {
           context_id: change.context_id ?? GLOBAL_CONTEXT,
           suppressed: change.suppressed ?? false,
@@ -666,7 +671,7 @@ async function applyOutboundChanges(
           page.length === 1
             ? preparedStatementClient(tx, upsertOutboundLinks['~standard'].query.text, 'semantic_link_one_outbound_v1')
             : tx;
-        await upsertOutboundLinks.run(writer, {
+        await writeOutboundLinks(writer, {
           route,
           transaction_id: transactionId,
           changes: page.map((change, index) => {

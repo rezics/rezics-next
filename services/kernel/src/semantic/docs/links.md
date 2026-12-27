@@ -6,7 +6,7 @@ Use the original Subject and revision to check outbound and inverse assertions. 
 
 ## Links projection write
 
-- Touches: per changed statement, `1 + distinct values across both filter qualifiers` rows and their counters in the target partition. The stable row identity includes the filter value; the partial present-row index orders `(route, subject_id, context_id, property, filter_value, order_key, source_subject_id, statement_id)`.
+- Touches: per changed statement, `1 + distinct values across both filter qualifiers + one for a Character inverse when present` rows and their counters in the target partition. The stable row identity includes the filter value; the partial present-row index orders `(route, subject_id, context_id, property, filter_value, order_key, source_subject_id, statement_id)`.
 - Bound: O(changed statements × (1 + values of both qualifiers)) per event. Key changes enqueue [bounded re-emission](cost-reads.md#key-change-re-emission-page) over the matching degree. Tombstones retain source revision and security revision so replay cannot resurrect removed rows or double-count them. Merge pages carry all keys and resume through the filter value and Context. Global adoption reconciles the Contexts registered for that slot in the holder command. It pages native defaults and overlay intent by 64 keys, shares both disclosed Global views, and deduplicates replacement candidate reads within each page. Contexts inheriting both views without rejection produce no sparse diff. The command still emits and enrolls actual affected link and Source records.
 - Growth check: `test/semantic/growth-inverse-projection.test.ts`: `links projection work grows with changed links and stays flat in in-degree`, three projection rows per changed statement (base, role and arc), a measured loop over 10, 100 and 500 changed links and an in-degree check at scales `[64, 512, 4096]`.
 
@@ -24,6 +24,25 @@ even when the assertion payload is no longer readable. Role filters create no ad
 Character work. One holder refresh page of 100 base credits can therefore name 200 inverse
 updates, subject to the usual 100-change receiver limit. A key refresh never adds a membership.
 Display still needs the original authorized selection and its current qualifiers.
+
+### Outbound membership
+
+The [holder writer](../upsert-outbound-links.sql) and [mapping writer](../identity-epoch-mapping-outbound.sql)
+share one primary key across present and absent rows. It contains route, holder, Context, property,
+filter and statement. A continuing assertion keeps its slot and erasure key. Display order and target
+can move. Live reads still break order ties by target and statement.
+
+[Fold the forward diff](../links.ts) before receiver paging and role assignment. Compare source revision,
+security revision and envelope position. Keep the final occurrence for the same address. A replacement
+can sort ahead of its removal in the same envelope. Install the new address once and deliver both inverse
+addresses independently. Conflicting slots or simultaneous positive destinations for one membership
+invalidate the batch.
+
+Each serializable command gates the Source and updates an existing member or inserts a missing member,
+including an initial absence. An insert collision on the membership key rolls back capture and the page
+claim. [Retry the command](../outbound-membership.ts) within its existing deadline. Only applied Global
+changes contribute the difference between the new and previous live relation flags. Holder and target
+refreshes require the observed slot and membership, advance only their own key and cannot create a row.
 
 ### Date order and membership
 

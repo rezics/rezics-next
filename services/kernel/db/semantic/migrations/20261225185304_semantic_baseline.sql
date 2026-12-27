@@ -11774,7 +11774,7 @@ CREATE TABLE semantic.outbound_link (
     CONSTRAINT outbound_link_source_security_revision_check CHECK ((source_security_revision >= 0)),
     CONSTRAINT outbound_link_target_revision_check CHECK ((target_revision >= 0)),
     CONSTRAINT outbound_link_value_check CHECK ((value = ANY (ARRAY['value'::text, 'somevalue'::text, 'novalue'::text]))),
-    CONSTRAINT outbound_link_pkey PRIMARY KEY (route, subject_id, context_id, property, filter_value, order_key, target_subject_id, statement_id)
+    CONSTRAINT outbound_link_pkey PRIMARY KEY (route, subject_id, context_id, property, filter_value, statement_id)
 );
 
 CREATE TABLE semantic.outbound_link_count (
@@ -13401,8 +13401,6 @@ CREATE INDEX outbound_link_maintenance ON semantic.outbound_link (route, subject
 CREATE INDEX outbound_link_present ON semantic.outbound_link (route, subject_id, context_id, property, filter_value, order_key, target_subject_id, statement_id) INCLUDE (relation, target_type, suppressed) WHERE present;
 
 CREATE INDEX outbound_link_source_rows ON semantic.outbound_link (route, subject_id, statement_id, erasure_key);
-
-CREATE INDEX outbound_link_statement ON semantic.outbound_link (route, subject_id, context_id, property, filter_value, statement_id, source_revision DESC, source_security_revision DESC, present DESC, target_date_version DESC, target_revision DESC);
 
 CREATE INDEX partition_subjects_canonical_delivery ON semantic.partition_subjects (partition_no) WHERE canonical_delivery_pending;
 
