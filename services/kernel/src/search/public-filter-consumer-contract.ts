@@ -161,6 +161,8 @@ export type PublicFilterConsumerRepair =
       job: PublicFilterConsumerJob;
       /** A native prepared step committed. Scheduling only, never a serving verdict. */
       preparedAdvanced?: true;
+      /** Reuse the lease for a committed Type page within the ordinary four turns only. */
+      typeFacetPage?: true;
       /** An operational hint. The builder independently verifies the exact adopted Book capture. */
       bookFacet?: import('./facet-discovery-native.ts').BookFacetProperty;
       /** The original background Book settlement can wake publication. */

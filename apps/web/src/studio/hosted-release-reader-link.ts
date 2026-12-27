@@ -72,6 +72,7 @@ export class HostedReleaseReaderLinkProjection implements HostedReleaseReaderBin
     owner: HostedOwnerBook,
     evidence: Readonly<{ catalogueId: string; revisionId: string; nonempty: boolean }>,
     signal: AbortSignal,
+    admit = this.admit,
   ): Promise<void> => {
     this.clear();
     if (
@@ -86,7 +87,7 @@ export class HostedReleaseReaderLinkProjection implements HostedReleaseReaderBin
       return;
     const address = { catalogueId: this.catalogueId, releaseRevisionId: evidence.revisionId };
     const confirmation = this.confirmation;
-    const admitted = await this.admit(address, signal);
+    const admitted = await admit(address, signal);
     if (!this.current() || signal.aborted || !admitted || confirmation !== this.confirmation) return;
     this.address =
       owner.threadId === null && owner.publishedRevisionId
@@ -100,6 +101,7 @@ export class HostedReleaseReaderLinkProjection implements HostedReleaseReaderBin
     owner: HostedOwnerBook,
     publication: PublicationRecord | null,
     signal: AbortSignal,
+    admit = this.admit,
   ): Promise<void> => {
     if (!owner.publicationId) {
       this.clear();
@@ -113,6 +115,7 @@ export class HostedReleaseReaderLinkProjection implements HostedReleaseReaderBin
         nonempty: publishedChapterEntries(this.catalogueId, owner.publicationId, publication).length > 0,
       },
       signal,
+      admit,
     );
   };
 }

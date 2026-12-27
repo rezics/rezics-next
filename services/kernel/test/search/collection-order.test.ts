@@ -1,0 +1,322 @@
+import { expect, test } from 'bun:test';
+import type { FilterDocument } from '@rezics/filter';
+import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
+import { SEARCH_GLOBAL_CONTEXT } from '../../src/search/global-context.ts';
+import {
+  collectionPredicate,
+  collectionWindow,
+  openCollectionPage,
+  type CollectionOrderInput,
+} from '../../src/search/collection-order.ts';
+import { createCurrentTextMatcher } from '../../src/search/disclosure/current-text.ts';
+import { admitSearchRequest, requiresAdvancedSearch } from '../../src/search/request.ts';
+import { subjectPartition, type IndexedSubject } from '../../src/search/source.ts';
+import { createFakeSource } from './support/fake-source.ts';
+
+const id = (n: number) => `018f0000-0000-7000-8000-00${n % 2 ? 'a0' : 'b0'}${String(n).padStart(8, '0')}`;
+const [a, b, zero, unrated, excluded, below, other] = [id(1), id(2), id(3), id(4), id(5), id(6), id(7)] as const;
+const tag = id(8);
+const filter: FilterDocument = {
+  and: [
+    { type: { in: ['schema:Book'] } },
+    { not: { statement: { property: 'schema:keywords', in: [tag] } } },
+    { statement: { property: 'schema:wordCount', range: { type: 'quantity', unit: '1', gte: '1000000.0000000001' } } },
+  ],
+};
+const release = {
+  digest: 'release',
+  head: 1,
+  release: {
+    types: { 'schema:Book': { facets: ['schema:keywords', 'schema:wordCount'] } },
+    properties: {
+      'schema:keywords': { datatype: 'wikibase-item', relation: { group: 'classification' } },
+      'schema:wordCount': { datatype: 'quantity', units: ['1'] },
+    },
+  },
+};
+const cursors = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(21)]]) };
+const options = {
+  cursors,
+  limit: 2,
+  now: Date.UTC(2026, 11, 27),
+  binding: {
+    operation: 'subjects.search.collection',
+    principal: 'account:' + id(9),
+    request: { filter, text: 'Harbor' },
+  },
+};
+const epoch = { questionId: STANDARD_QUESTION_ID, populationId: SEARCH_GLOBAL_CONTEXT.id, priorEpoch: 1 };
+const asOf = '2026-12-27T00:00:00Z';
+
+test('only catalogue hits admit membership and bind the full request including population and exact page size', () => {
+  const anchor = { collection: { id: id(10) } };
+  const scoped = { and: [anchor, filter] };
+  const request = { filter: scoped, text: 'Harbor', sort: 'rating' as const, population: { realm: id(11) } };
+  expect(requiresAdvancedSearch(request)).toBe(true);
+  expect(() => admitSearchRequest(request)).toThrow();
+  expect(() => admitSearchRequest({ ...request, sort: 'name' }, true)).toThrow();
+  expect(() => admitSearchRequest({ filter: anchor, sort: 'collections' }, true)).toThrow();
+  for (const limit of [1, 20, 50, 100]) {
+    const result = admitSearchRequest({ ...request, limit }, true);
+    expect(result.collection?.residual).toEqual(filter);
+    expect(result.bindingRequest).toEqual({ ...request, limit });
+  }
+  expect(admitSearchRequest({ filter: anchor }, true).sort).toBe('name');
+  expect(admitSearchRequest({ filter: anchor, text: 'Harbor' }, true).sort).toBe('relevance');
+});
+
+function fixture() {
+  const source = createFakeSource();
+  const population = {
+    digest: 'support',
+    generation: 1,
+    indexUuid: 'physical',
+    subjectIds: [other, unrated, excluded, b, a, below, zero],
+  };
+  const names = new Map([
+    [a, 'Twins'],
+    [b, 'Twins'],
+    [zero, 'Siege'],
+    [unrated, 'Orchards'],
+  ]);
+  const subjects = new Map<string, IndexedSubject>();
+  for (const key of population.subjectIds) {
+    const amount = key === below ? '1000000' : '1000000.0000000001';
+    const score = key === a ? 6 : key === b ? 3 : key === zero ? 0 : 10;
+    const subject: IndexedSubject = {
+      id: key,
+      type: 'schema:Book',
+      visibility: 'visible',
+      redirect: null,
+      securityRevision: 1,
+      labels: [{ language: 'en', value: names.get(key) ?? 'Excluded' }],
+      aliases: key === b ? [{ language: 'en', value: 'Harbor' }] : [],
+      descriptions: key === b || key === other ? [] : [{ language: 'en', value: 'Harbor' }],
+      statements: [{ property: 'schema:wordCount', value: amount, facet: { kind: 'quantity', unit: '1', amount } }],
+      ...(key !== unrated && {
+        publicRating: { ...epoch, subjectId: key, count: 5, revision: '1', mean: score, score, asOf },
+      }),
+    };
+    if (key === excluded) subject.statements.push({ property: 'schema:keywords', value: tag, facet: { kind: 'item' } });
+    subjects.set(key, subject);
+    source.put(subject);
+  }
+  const matcher = createCurrentTextMatcher(async (_analyzer, values) =>
+    values.map((token) => [{ token, position: 0, startOffset: 0, endOffset: token.length }]),
+  );
+  const input: CollectionOrderInput = {
+    normalizeNames: async (names) => names,
+    filter,
+    release,
+    source,
+    observeRelease: async () => release,
+    currentText: (subjects) => matcher.matchesTexts(subjects, { kind: 'term', value: 'Harbor' }),
+    views: async (ids) =>
+      new Map(
+        ids.map((key) => {
+          const value = subjects.get(key)!.publicRating;
+          return [
+            key,
+            {
+              revision: value?.revision ?? '0',
+              figure: {
+                questionId: epoch.questionId,
+                populationId: epoch.populationId,
+                scale: { min: 0, max: 10, displayStep: 1 },
+                count: value?.count ?? 0,
+                state: value ? 'ready' : 'insufficient_data',
+                mean: value?.mean ?? null,
+                score: value?.score ?? null,
+              },
+            },
+          ];
+        }),
+      ),
+    order: { kind: 'global', read: async () => epoch },
+  };
+  const predicate = collectionPredicate(filter, release);
+  async function read(cursor?: string) {
+    return (await openCollectionPage({ ...options, ...(cursor && { cursor }) }))(input, predicate, population);
+  }
+  return { input, subjects, population, read };
+}
+
+test('complete Collection predicate precedes every order, with Global cards and a proved unscored end', async () => {
+  const { input, read, subjects } = fixture();
+  const ids = (result: Awaited<ReturnType<typeof read>>) => result.page.map(({ subject }) => subject.id);
+  const first = await read();
+  await first.finalize();
+  expect(ids(first)).toEqual([a, b]);
+  input.order = {
+    kind: 'realm',
+    read: async (keys) => ({
+      basis: 'selected',
+      figures: keys.map((subjectId) => {
+        const score = subjectId === a ? 3 : subjectId === b ? 5 : 0;
+        return {
+          subjectId,
+          name: subjects.get(subjectId)!.labels[0]!.value,
+          securityRevision: 1,
+          updating: false,
+          scored: subjectId !== unrated,
+          figure:
+            subjectId === unrated
+              ? null
+              : { subjectId, count: 5, revision: '1', priorEpoch: 1, score, mean: score, asOf },
+        };
+      }),
+    }),
+  };
+  const realm = await read();
+  expect(ids(realm)).toEqual([b, a]);
+  expect(realm.page.map((row) => row.figure.score)).toEqual([3, 6]);
+  const tail = await read(realm.next!);
+  expect(ids(tail)).toEqual([zero, unrated]);
+  expect(tail.next).toBeNull();
+  await tail.finalize();
+  input.order = { kind: 'name' };
+  expect(ids(await read())).toEqual([unrated, zero]);
+  input.order = {
+    kind: 'relevance',
+    read: async (keys) => {
+      expect([...keys].sort()).toEqual([a, b, zero, unrated].sort());
+      return [zero, b, unrated, a].map((id, index) => ({
+        id,
+        partition: subjectPartition(id),
+        securityRevision: 1,
+        matched: [],
+        sort: [5 - index, id],
+        index: 'fixture',
+      }));
+    },
+  };
+  expect(ids(await read())).toEqual([zero, b]);
+});
+
+test('reject stale continuation, viewer change and a newly qualifying earlier Subject during projection', async () => {
+  const { read, population, subjects } = fixture();
+  const first = await read();
+  const cursor = first.next!;
+  await expect(
+    openCollectionPage({ ...options, cursor, binding: { ...options.binding, principal: 'anonymous' } }),
+  ).rejects.toMatchObject({ code: 'invalid_request' });
+  population.digest = 'other';
+  await expect(read(cursor)).rejects.toMatchObject({ code: 'search_restart_required' });
+  population.digest = 'support';
+  subjects.get(excluded)!.statements.pop();
+  await expect(first.finalize()).rejects.toMatchObject({ code: 'search_restart_required' });
+  await expect(read(cursor)).rejects.toMatchObject({ code: 'search_restart_required' });
+});
+
+test('a partial keyed text order cannot produce a successful first page', async () => {
+  const { input, read } = fixture();
+  input.order = {
+    kind: 'relevance',
+    read: async (keys) =>
+      keys.slice(0, 2).map((id, i) => ({
+        id,
+        index: 'fixture',
+        partition: subjectPartition(id),
+        securityRevision: 1,
+        matched: [],
+        sort: [2 - i, id],
+      })),
+  };
+  await expect(read()).rejects.toMatchObject({ code: 'index_not_ready' });
+});
+
+test('inconclusive evidence for an excluded candidate withholds the entire page', async () => {
+  const { input, read } = fixture();
+  input.source.matchRelationFacets = async (_partition, probes) => probes.map(() => 'not_proven' as const);
+  await expect(read()).rejects.toMatchObject({ code: 'index_not_ready' });
+});
+
+test('genuine 50-slot pages use a complete cross-home terms batch and bind the requested limit', async () => {
+  const { input, subjects, population } = fixture();
+  const ids = Array.from({ length: 75 }, (_, index) => id(index + 10));
+  const source = createFakeSource();
+  for (const [i, key] of ids.entries()) {
+    const value = i === 0 ? 'Zulu' : i === 1 ? 'alpha' : 'Beta';
+    const subject = { ...subjects.get(unrated)!, id: key, labels: [{ language: 'en', value }], statements: [] };
+    subjects.set(key, subject);
+    source.put(subject);
+  }
+  const readHome = source.read;
+  const batches: number[] = [];
+  source.readCandidateTerms = async (keys) => {
+    batches.push(keys.length);
+    return new Map(
+      await Promise.all(
+        [...Map.groupBy(keys, subjectPartition)].map(
+          async ([home, group]) => [home, await readHome(home, group)] as const,
+        ),
+      ),
+    );
+  };
+  source.read = async () => {
+    throw new Error('unexpected per-home fallback');
+  };
+  population.subjectIds = ids;
+  input.source = source;
+  input.termsDeadline = options.now + 1;
+  input.order = { kind: 'name' };
+  input.normalizeNames = async (names) =>
+    names.map((name) => (name === 'Zulu' ? 'zulu' : name === 'Beta' ? 'beta' : name));
+  delete input.filter;
+  delete input.currentText;
+  const predicate = collectionPredicate(undefined, release);
+  function open(limit: number, cursor?: string) {
+    return openCollectionPage({
+      ...options,
+      limit,
+      binding: { ...options.binding, request: { filter: { collection: { id: tag } }, limit } },
+      ...(cursor && { cursor }),
+    });
+  }
+  const first = await (await open(50))(input, predicate, population);
+  expect(first.page).toHaveLength(50);
+  await first.finalize();
+  const next = first.next!;
+  await expect(open(20, next)).rejects.toMatchObject({ code: 'invalid_request' });
+  const last = await (await open(50, next))(input, predicate, population);
+  expect(last.page).toHaveLength(25);
+  expect(last.next).toBeNull();
+  expect([...first.page, ...last.page].map((point) => point.subject.id)).toEqual([
+    ids[1]!,
+    ...ids.slice(2).sort(),
+    ids[0]!,
+  ]);
+  await last.finalize();
+  expect(batches).toEqual([75, 75, 75, 75]);
+});
+
+test('both complete passes, exhaustion probes and keyed relevance fit the original page allowance', () => {
+  for (const slots of [1, 20, 50, 100]) {
+    const { candidates, bound } = collectionWindow(slots, true);
+    expect(2 * bound + 2 * (bound - 1)).toBeLessThanOrEqual(candidates);
+    expect(collectionWindow(slots, false).bound).toBeLessThanOrEqual(2 * slots + 1);
+  }
+  expect(collectionWindow(1, false).bound).toBe(3);
+  expect(collectionWindow(20, true).bound).toBe(31);
+  expect(collectionWindow(50, true).bound).toBe(76);
+  expect(collectionWindow(100, true).bound).toBe(100);
+  expect(collectionWindow(100, false).bound).toBe(100);
+});
+
+test('an empty selected Realm still needs closing authority and a stable basis', async () => {
+  const { input, read, population } = fixture();
+  population.subjectIds = [];
+  let basis = 'eligible';
+  input.order = {
+    kind: 'realm',
+    read: async (ids) => {
+      expect(ids).toEqual([]);
+      return { basis, figures: [] };
+    },
+  };
+  const result = await read();
+  expect(result.page).toEqual([]);
+  expect(result.next).toBeNull();
+  basis = 'changed';
+  await expect(result.finalize()).rejects.toMatchObject({ code: 'search_restart_required' });
+});

@@ -141,6 +141,7 @@ import { preparedCataloguePlan } from './prepared-catalogue.ts';
 import { terminalKeywordOperand } from '../semantic/index.ts';
 import { ownSubjectRequest } from './service-request.ts';
 import { readRealmRatingOrder } from './realm-rating-order.ts';
+import { readCollectionSearch } from './collection-search.ts';
 import { executeScopedSuggestions } from './scoped-suggestion.ts';
 import { boundMatchEvidencePage, compileMatchEvidence, projectMatchEvidence } from './match-evidence.ts';
 import { completeSuggestionWorkContext, type SuggestionWorkContextReader } from './suggestion-context.ts';
@@ -501,8 +502,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     );
   }
 
-  async function freshAliasGeneration(): Promise<number> {
-    const { active } = await subjectGenerations(client, prefix);
+  async function freshAliasGeneration(search = client): Promise<number> {
+    const { active } = await subjectGenerations(search, prefix);
     if (active === null) throw indexNotReady();
     return active;
   }
@@ -581,9 +582,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     return accepted;
   }
 
-  async function discoveryGeneration(): Promise<number> {
-    const generation = await indexRequest(aliasGeneration);
-    const format = await indexRequest(() => readSubjectSortFormat(client, prefix, generation));
+  async function discoveryGeneration(search = client): Promise<number> {
+    const generation = await indexRequest(() => aliasGeneration(search));
+    const format = await indexRequest(() => readSubjectSortFormat(search, prefix, generation));
     if (format !== SUBJECT_SORT_FORMAT) throw indexNotReady();
     return generation;
   }
@@ -1032,7 +1033,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         // Count the same native selection up to the exact scoped projection bound.
         request.limit = GEO_BATCH_LIMIT;
       }
-      const admission = requestPlanner.admit(request);
+      const admission = requestPlanner.admit(request, true);
       const previewDay = request.bookPreviewDay;
       if (previewDay !== undefined && (readContext?.savedCollection || readContext?.bookPage))
         unsupported('/bookPreviewDay');
@@ -1067,6 +1068,43 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const native = active === undefined && !releaseOverride ? await readActiveRelease() : active;
       const current = native?.release ?? (releaseOverride ? await release() : undefined);
       if (publicFilters && !native) throw indexNotReady();
+      if (admission.collection) {
+        // The Library observation covers the relevant identities, including excluded
+        // originals. Neither a catalogue-wide identity epoch nor a public prefix does.
+        if (!native?.head || !readContext || !library) throw indexNotReady();
+        const release = { ...native, head: native.head };
+        const collection = admission.collection;
+        return sourceRequest(() =>
+          readCollectionSearch({
+            pool,
+            library,
+            clock,
+            source,
+            client,
+            prefix,
+            cursors,
+            request,
+            principal,
+            now,
+            admission,
+            collection,
+            reader: readContext,
+            release,
+            ratingEpoch,
+            async observeRelease() {
+              const current = await readActiveRelease();
+              if (current?.digest !== release.digest || current.head !== release.head)
+                throw new ProblemError('search_restart_required');
+              return release;
+            },
+            async index(search) {
+              const generation = await discoveryGeneration(search);
+              const indexUuid = await indexRequest(() => readSubjectIndexUuid(search, prefix, generation));
+              return { generation, indexUuid };
+            },
+          }),
+        );
+      }
       const bookPage =
         readContext?.bookPage && !text && sort === 'name' && hasPublicBookSearchShape(request)
           ? readContext.bookPage

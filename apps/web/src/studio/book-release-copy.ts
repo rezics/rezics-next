@@ -2,6 +2,8 @@ import type { Locale } from '../paraglide/runtime.js';
 
 export const bookReleaseCopy = {
   en: {
+    withdrawNamed: 'I want to withdraw the current chapter release of “{title}” from discovery.',
+    withdrawalTitleUnavailable: 'Published title unavailable. Check the release before withdrawing it.',
     sameText: 'Same text as chapter {n}',
     otherVersion: 'Different version of chapter {n}',
     otherSource: 'Different source from chapter {n}',
@@ -29,6 +31,8 @@ export const bookReleaseCopy = {
     interrupted: 'This change may already be live. Keep this page open and retry to check the result.',
   },
   'zh-Hant': {
+    withdrawNamed: '我要從探索列表撤回《{title}》目前的章節版本。',
+    withdrawalTitleUnavailable: '無法讀取公開書名。請核對要撤回的章節版本。',
     sameText: '與第 {n} 章使用相同原文',
     otherVersion: '與第 {n} 章為同一原文的不同版本',
     otherSource: '與第 {n} 章的來源不同',
@@ -53,6 +57,8 @@ export const bookReleaseCopy = {
     interrupted: '這項變更可能已生效。請保持頁面開啟並重試以確認結果。',
   },
   'zh-Hans': {
+    withdrawNamed: '我要从发现列表撤回《{title}》当前的章节版本。',
+    withdrawalTitleUnavailable: '无法读取公开书名。请核对要撤回的章节版本。',
     sameText: '与第 {n} 章使用相同原文',
     otherVersion: '与第 {n} 章是同一原文的不同版本',
     otherSource: '与第 {n} 章的来源不同',
@@ -77,6 +83,8 @@ export const bookReleaseCopy = {
     interrupted: '此更改可能已生效。请保持页面打开并重试以确认结果。',
   },
   ja: {
+    withdrawNamed: '「{title}」の現在の章の公開版を探索一覧から取り下げます。',
+    withdrawalTitleUnavailable: '公開中の書名を取得できません。取り下げる章の公開版を確認してください。',
     sameText: '第{n}章と同じ本文',
     otherVersion: '第{n}章と同じ原稿の別バージョン',
     otherSource: '第{n}章とは別の原稿',
@@ -102,6 +110,8 @@ export const bookReleaseCopy = {
     interrupted: '変更はすでに反映された可能性があります。このページを開いたまま再試行して結果を確認してください。',
   },
   ko: {
+    withdrawNamed: '탐색 목록에서 “{title}”의 현재 장 공개 버전을 철회합니다.',
+    withdrawalTitleUnavailable: '공개된 책 제목을 불러올 수 없습니다. 철회할 장의 공개 버전을 확인하세요.',
     sameText: '{n}장과 같은 원문',
     otherVersion: '{n}장과 같은 원고의 다른 버전',
     otherSource: '{n}장과 다른 원고',
@@ -129,6 +139,9 @@ export const bookReleaseCopy = {
     interrupted: '이미 변경되었을 수 있습니다. 이 페이지를 열어 둔 채 다시 시도하여 결과를 확인하세요.',
   },
   de: {
+    withdrawNamed: 'Ich möchte die aktuelle Kapitelausgabe von „{title}“ aus der Entdecken-Ansicht entfernen.',
+    withdrawalTitleUnavailable:
+      'Der veröffentlichte Titel ist nicht verfügbar. Prüfe die Ausgabe, bevor du sie zurückziehst.',
     sameText: 'Gleicher Text wie Kapitel {n}',
     otherVersion: 'Andere Fassung von Kapitel {n}',
     otherSource: 'Andere Quelle als Kapitel {n}',
@@ -157,6 +170,8 @@ export const bookReleaseCopy = {
       'Die Änderung ist möglicherweise schon sichtbar. Lass die Seite offen und versuche es erneut, um das Ergebnis zu prüfen.',
   },
   fr: {
+    withdrawNamed: 'Je veux retirer la version actuelle des chapitres de « {title} » de la page de découverte.',
+    withdrawalTitleUnavailable: 'Le titre publié est indisponible. Vérifiez la version avant de la retirer.',
     sameText: 'Même texte qu’au chapitre {n}',
     otherVersion: 'Autre version du chapitre {n}',
     otherSource: 'Source différente du chapitre {n}',
@@ -186,6 +201,8 @@ export const bookReleaseCopy = {
       'La modification est peut-être déjà en ligne. Gardez cette page ouverte et réessayez pour vérifier le résultat.',
   },
   es: {
+    withdrawNamed: 'Quiero retirar de Descubrir la versión actual de los capítulos de «{title}».',
+    withdrawalTitleUnavailable: 'El título publicado no está disponible. Comprueba la versión antes de retirarla.',
     sameText: 'Mismo texto que el capítulo {n}',
     otherVersion: 'Otra versión del capítulo {n}',
     otherSource: 'Fuente distinta a la del capítulo {n}',

@@ -68,6 +68,11 @@ and saving a new review. Changing target clears the score choice and exact vote 
 must be selected for the new target before saving. If a command loses delivery, the visit locks new mutations and exact
 Retry resends the retained command. A point read never resolves uncertain command delivery.
 
+If the apply response is lost during confirmation, the submitted choices and recorded consent stay visible and
+locked. Focus moves to the uncertainty notice, with Retry next in the tab order. The control below the choices
+returns to that notice without sending anything. Only an explicit retry resends the original command. The
+notice and results take focus only while the initiating visit and focus handoff are still current.
+
 Web makes one preview command per upload, one page GET for page zero and each page load, and one review POST plus a
 page GET for each deliberate row review. After an uncertain apply is acknowledged by exact Retry, Web makes one GET
 for its containing page to recover bounded row metadata and use any fresh supplied `currentScoreVote`. Each apply

@@ -24,6 +24,17 @@ export const ReclaimWithoutNames: Story = { render: () => <HandoffPage scope="or
 export const EditorSwap: Story = { render: () => <HandoffPage scope="order" scene="edit" /> };
 export const AnotherDraft: Story = { render: () => <HandoffPage scope="order" scene="another-book" /> };
 export const WithheldOnReturn: Story = { render: () => <HandoffPage scope="order" scene="withheld" /> };
+export const AuthorRestoredOrder: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'As a team editor, swap positions 1 and 2 and save. Switch tabs and return once to see the same saved pair. On the second return the author has restored the original order. Read the current order to see the two chapters without the previous confirmation.',
+      },
+    },
+  },
+  render: () => <HandoffPage scope="order" scene="restored" />,
+};
 export const ChangedGroup: Story = { render: () => <HandoffPage scope="order" scene="changed" /> };
 export const LostReply: Story = { render: () => <HandoffPage scope="order" scene="interrupted" /> };
 export const RemovedBeforeSave: Story = { render: () => <HandoffPage scope="order" scene="revoked" /> };

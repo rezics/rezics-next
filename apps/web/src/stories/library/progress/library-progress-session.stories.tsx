@@ -36,7 +36,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PageStory, PatternStory, libraryProgressSessionReady, pagePaths, pageReady } from '../../page';
 import { getLocale } from '../../../paraglide/runtime.js';
 
-// UNRUN: story interactions, responsive layout and native recording/authority evidence remain deferred.
+// Constructed session responses exercise the Web reader. Native admission requires separate evidence.
 const meta = {
   title: 'Library/Progress/Progress Session',
   id: 'pages-library-progress-session',
@@ -654,6 +654,39 @@ export const NativeUnits: Story = {
     'Work, English edition and started time lead. Saved chapters and volumes retain their own totals. Choose Update progress to replace an amount, inspect its native rules and review the exact changes before confirming. The earlier observation of eight chapters remains in Changes while the current amount is ten.',
   ),
   name: 'Review · populated native units',
+};
+
+export const SessionAccessLost: Story = {
+  ...NativeUnits,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The member refreshes an open editor after losing read access. The session and history must retire together.',
+      },
+    },
+  },
+  tags: ['!dev', 'interaction'],
+  name: 'Interaction · lose access to an open progress session',
+  play: async ({ canvasElement, canvas }) => {
+    const update = await canvas.findByRole('button', { name: m.library_progress_update() });
+    const changes = await canvas.findByRole('region', { name: m.library_progress_changes() });
+    await expect(canvasElement).toHaveTextContent('The Glass Observatory');
+    await userEvent.click(update);
+    const page = within(canvasElement.ownerDocument.body);
+    const refresh = await page.findByRole('button', { name: m.library_progress_measures_refresh() });
+    setProgressInterfaceScenario('readRefused');
+    await userEvent.click(refresh);
+    await expect(await canvas.findByText(m.library_progress_discovery_forbidden())).toBeVisible();
+    await expect(changes).not.toBeInTheDocument();
+    await expect(canvas.getByRole('link', { name: m.library_progress_return_to_progress() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/progress`,
+    );
+    await expect(page.queryByRole('dialog')).toBeNull();
+    await expect(canvasElement).not.toHaveTextContent('The Glass Observatory');
+    await expect(page.queryByRole('button', { name: m.library_progress_update() })).toBeNull();
+  },
 };
 
 export const DeliberateClear: Story = {
