@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { holding, platformCopies, setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
 import { resetLoansStoryMode, setLoansStoryMode } from '../../../kernel/fake/loans';
+import accounts from '../../../kernel/recorded/accounts.json';
 import { referenceSubjects } from '../../../kernel/fake/reference-showcase';
 import { game } from '../../../kernel/fixtures/game-showcase';
 import { subjectHref } from '../../../subject/subject-href';
@@ -46,6 +47,7 @@ function ReferenceSubject({
   return (
     <PageStory
       path={path.href + fragment}
+      accountId={entry === 'recipe' && member ? accounts.accounts[0]!.id : undefined}
       visitor={member ? 'Signed In' : 'Signed Out'}
       credentialMode={member ? 'session' : 'anonymous'}
       prepareFixture={entry === 'platform' ? preparePlatform : undefined}

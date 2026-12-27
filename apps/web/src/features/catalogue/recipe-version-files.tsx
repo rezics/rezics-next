@@ -23,15 +23,17 @@ export function RecipeVersionFiles({
 }: {
   input: VersionInput;
   invalid: boolean;
-  restore: (opened: Opened) => void;
+  restore: (opened: Opened) => HTMLButtonElement | null;
 }) {
   const o = { locale: input.locale as never };
   const file = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
+  const restored = useRef<HTMLButtonElement | null>(null);
   const [opening, setOpening] = useState(false);
   const [pending, setPending] = useState<Opened>();
   const [notice, setNotice] = useState('');
   async function open(selected: File) {
+    restored.current = null;
     setOpening(true);
     setNotice('');
     try {
@@ -110,7 +112,7 @@ export function RecipeVersionFiles({
           if (!open) setPending(undefined);
         }}
       >
-        <AlertDialogContent finalFocus={opener}>
+        <AlertDialogContent finalFocus={() => restored.current ?? opener.current ?? false}>
           <AlertDialogHeader>
             <AlertDialogTitle>{m.recipe_adapt_replace({}, o)}</AlertDialogTitle>
             <AlertDialogDescription className="wrap-anywhere">
@@ -126,7 +128,7 @@ export function RecipeVersionFiles({
             <AlertDialogCancel>{m.action_cancel({}, o)}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (pending) restore(pending);
+                if (pending) restored.current = restore(pending);
                 setPending(undefined);
               }}
             >

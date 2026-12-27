@@ -119,7 +119,8 @@ export function cookingSheet({ recipe, list, servings, versions, locale }: Versi
     if (part.value.type !== 'value') return;
     const value = part.value.content;
     if (value && typeof value === 'object' && 'text' in value && typeof value.text === 'string') return value.text;
-    if (typeof value === 'string' && Object.hasOwn(related, value))
+    if (typeof value === 'string' && part.property.data_type === 'string') return value;
+    if (typeof value === 'string' && part.property.data_type === 'wikibase-item' && Object.hasOwn(related, value))
       return pickText(related[value]?.labels ?? {}, locale).text;
   }
   for (const entry of list.rows) {
