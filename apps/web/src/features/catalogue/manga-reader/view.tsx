@@ -347,6 +347,7 @@ export function MangaReader({
         rows={rows}
         related={propertyLabels['rezics:crossMediaCounterpart'] ? related : {}}
         scope={{
+          release: subject.release,
           locale: locale as Locale,
           context: subject.context,
           realm: observation.realm,
