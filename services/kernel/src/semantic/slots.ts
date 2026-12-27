@@ -476,7 +476,7 @@ export async function readListPagePacket<T extends import('pg').QueryResultRow>(
   values: [number[], string, number[], string[]],
   slots: readonly GlobalSlot[] | undefined,
   relations: readonly { route: number; id: string; property: string }[],
-  limit: 3 | 4,
+  limit: 1 | 3 | 4,
 ): Promise<{
   rows: T[];
   prepared?: ListPageHeads;
