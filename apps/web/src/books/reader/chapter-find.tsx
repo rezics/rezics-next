@@ -1,6 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ChevronDown, ChevronUp, List, Search, Undo2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronUp, List, Search, Undo2 } from 'lucide-react';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { m } from '../../paraglide/messages.js';
 import {
@@ -148,10 +148,11 @@ export function ChapterFind({
       tools.open = false;
       tools.querySelector('summary')?.focus({ preventScroll: true });
       origin.current?.();
-      origin.current = null;
     } else {
       focusOpener.current = true;
     }
+    // A second search launched without closing Tools starts from the place just chosen.
+    origin.current = null;
   }
 
   function jump(ordinal: number) {
@@ -243,6 +244,17 @@ export function ChapterFind({
           }}
         >
           <div className="flex items-center gap-1 px-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="ui-touch-target"
+              aria-label={m.reader_find_close({}, options)}
+              title={m.reader_find_close({}, options)}
+              onClick={() => close()}
+            >
+              <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
+            </Button>
             <Input
               ref={input}
               type="search"
@@ -278,18 +290,10 @@ export function ChapterFind({
                 </Button>
               );
             })}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="ui-touch-target"
-              aria-label={m.reader_find_close({}, options)}
-              title={m.reader_find_close({}, options)}
-              onClick={() => close()}
-            >
-              <X aria-hidden="true" />
-            </Button>
           </div>
+          <span role="status" className="sr-only">
+            {status}
+          </span>
           {(status || visited) && (
             <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
               {count ? (
@@ -301,13 +305,13 @@ export function ChapterFind({
                   className={control}
                   aria-expanded={expanded}
                   aria-controls={expanded ? listId : undefined}
-                  onClick={() => setExpanded(!expanded)}
+                  onClick={() => (!expanded && position >= 0 ? browse(position) : setExpanded(!expanded))}
                 >
                   <List aria-hidden="true" />
-                  <span role="status">{status}</span>
+                  {status}
                 </Button>
               ) : (
-                <span role="status" className="px-2 text-muted-foreground">
+                <span aria-hidden="true" className="px-2 text-muted-foreground">
                   {status}
                 </span>
               )}
@@ -321,6 +325,7 @@ export function ChapterFind({
           )}
           {expanded && count > 0 && (
             <ol
+              key={normalized}
               ref={list}
               id={listId}
               className="chapter-find-results min-w-0 overflow-y-auto overscroll-contain border-t"

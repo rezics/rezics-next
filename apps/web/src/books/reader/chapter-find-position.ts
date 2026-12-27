@@ -13,14 +13,19 @@ export function rememberChapterLine(article: HTMLElement, controls: HTMLElement)
   const body = article.querySelector<HTMLElement>('[data-slot="document-body"]');
   const top = barBottom(controls);
   const bounds = body?.getBoundingClientRect();
-  if (body && bounds && bounds.top < view.innerHeight && bounds.bottom > top) {
+  if (initial > 0 && body && bounds && bounds.top < view.innerHeight && bounds.bottom > top) {
     const x = (bounds.left + bounds.right) / 2;
     const y = Math.max(bounds.top, top) + 16;
     const caret = doc.caretPositionFromPoint?.(x, y);
     const point = caret ? undefined : doc.caretRangeFromPoint?.(x, y);
     const node = caret?.offsetNode ?? point?.startContainer;
     const offset = caret?.offset ?? point?.startOffset ?? 0;
-    if (node?.nodeType === Node.TEXT_NODE && node.parentElement && isVisibleChapterBlock(body, node.parentElement)) {
+    if (
+      node &&
+      node.nodeType === node.TEXT_NODE &&
+      node.parentElement &&
+      isVisibleChapterBlock(body, node.parentElement)
+    ) {
       const line = doc.createRange();
       line.setStart(node, Math.min(offset, Math.max(0, (node.nodeValue?.length ?? 0) - 1)));
       line.collapse(true);

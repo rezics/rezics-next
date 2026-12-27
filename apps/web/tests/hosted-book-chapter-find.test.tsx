@@ -64,7 +64,7 @@ test('mounted chapter find jumps by keyboard, follows spoiler disclosure and ret
     await act(async () => tools.querySelector('summary')!.click());
     const readCount = read.mock.calls.length;
     await act(async () => launch.click());
-    const input = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    let input = host.querySelector<HTMLInputElement>('input[type="search"]')!;
     expect(document.activeElement).toBe(input);
 
     const type = (value: string) =>
@@ -82,6 +82,29 @@ test('mounted chapter find jumps by keyboard, follows spoiler disclosure and ret
     await act(async () => host.querySelector<HTMLElement>('article button.document-spoiler')!.click());
     const one = m.reader_find_count({ count: 1 }, options);
     await waitFor(() => (status() === one ? one : null));
+
+    // The second occurrence is inside the same paragraph. A block count cannot identify the answer.
+    await type('recorded');
+    const contexts = host.querySelectorAll<HTMLButtonElement>('[role="search"] li button');
+    expect(contexts).toHaveLength(2);
+    expect(contexts[0]!.textContent).toContain('recorded observations');
+    expect(contexts[1]!.textContent).toContain('recorded questions');
+    await act(async () => contexts[1]!.click());
+    expect(status()).toBe(m.reader_find_position({ position: 2, count: 2 }, options));
+    await type('unmatched correction');
+    expect(status()).toBe(m.reader_find_empty({}, options));
+    expect(active()).toBeNull();
+    const back = [...host.querySelectorAll('button')].find(
+      (button) => button.textContent === m.reader_find_return({}, options),
+    );
+    await act(async () => back!.click());
+    expect(tools.open).toBe(false);
+    expect(document.activeElement).toBe(tools.querySelector('summary'));
+    expect(read).toHaveBeenCalledTimes(readCount);
+    await act(async () => tools.querySelector('summary')!.click());
+    await act(async () => launch.click());
+    input = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    expect(input.value).toBe('');
 
     await type('SHUTTER');
     expect(status()).toBe(m.reader_find_count({ count: 4 }, options));
