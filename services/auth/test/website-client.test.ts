@@ -193,6 +193,14 @@ test('deployment receiving refuses noncanonical origins and retired callback des
       mounted,
     ),
   ).toThrow();
+  // The internal client installer is also callable without the deployment projection.
+  const excess = Array.from({ length: 17 }, (_, i) => `https://site-${i}.example.test`);
+  for (const extra of [
+    { redirectUris: excess.map((site) => site + '/auth/callback') },
+    { postLogoutRedirectUris: excess.map((site) => site + '/') },
+  ]) {
+    await expect(service.internal.registerWebsiteClient({ ...deployment.registration, ...extra })).rejects.toThrow();
+  }
   await service.internal.registerWebsiteClient(deployment.registration);
   const authorization = new URL(`${issuer}/authorize`);
   authorization.search = new URLSearchParams({

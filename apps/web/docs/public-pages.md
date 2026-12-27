@@ -46,10 +46,11 @@ mode, regardless of its name, theme or directory shortcuts.
 | `library`, `discussions`, `search` | `/library`, `/discussions`, `/search`      |
 | `catalogue`, `realms`, `zones`     | `/discover`, `/realms/directory`, `/zones` |
 
-The whole declaration accepts up to 32 entries and 8,192 characters. A duplicate, malformed record or
+The parser accepts up to 32 entries and 8,192 characters. Hosted preparation also limits this binding
+to 5,000 UTF-8 bytes. A duplicate, malformed record or
 collision with Main, Auth, native sign-in or Kernel disables the list. Omit the binding to remove all entries.
 Neither the request host nor this binding registers a login origin. Each `site` needs separate approval and
-exact membership in the Website's `SITE_ORIGINS` and Account registration, at most eight origins including
+exact membership in the Website's `SITE_ORIGINS` and Account registration, at most 16 origins including
 Main. Keep redirect-only addresses out of both lists. See [sign-in and return](auth.md#session-and-credential-boundaries)
 and [hosted preparation](../../../tools/release/README.md#dedicated-product-hosts).
 

@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { WEBSITE_ORIGIN_LIMIT, websiteOriginFields } from '../../packages/auth-contract/src/website-origins.ts';
 import { siteZoneBindings, type SiteZoneEnvironment } from '../../apps/web/src/zones/site-entry.ts';
 import { migrationTargets, targets, type Candidate, type Environment, type Target } from './catalogue.ts';
 import {
@@ -278,6 +279,17 @@ export function prepareWorker(p: Profile, c: Candidate, archive: string, dir: st
   const main = c.component === 'main-web';
   if (!account) throw Error('Deploy Account API before publishing a Worker');
   const catalogue = read(projection(p, account));
+  // Both Workers used to reject the entire list above eight. A rollback reuses today's registrations.
+  const sites = main ? values.SITE_ORIGINS : catalogue.SITE_ORIGINS;
+  if (typeof sites === 'string') {
+    const fields = websiteOriginFields(sites);
+    if (!fields) throw Error('Invalid SITE_ORIGINS capacity');
+    if (fields.length > 8) {
+      const capacity = join(dir, '.cloudflare/website-origins.json');
+      if (!existsSync(capacity) || read(capacity).limit !== WEBSITE_ORIGIN_LIMIT)
+        throw Error('This Worker archive cannot serve more than eight Website origins');
+    }
+  }
   let hosting: Hosting = p.hosting ?? {};
   let bindingId: string | undefined;
   delete config.env.RELEASE_BINDING_ID;

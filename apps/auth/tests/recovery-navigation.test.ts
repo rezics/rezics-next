@@ -33,22 +33,25 @@ test('a standard Website sign-in offers only the fixed recovery marker', () => {
 });
 
 test('cancel returns only to the matching registered site while a fresh recovery has no product selector', () => {
-  const product = 'https://notes.rezics.test';
-  const sites = `${origin},${product}`;
+  // All 16 canonical origins have a 253-byte hostname and an explicit five-digit port.
+  const domain = ['a'.repeat(63), 'b'.repeat(63), 'c'.repeat(61)].join('.');
+  const registered = Array.from({ length: 16 }, (_, i) => `https://${String(i).padStart(63, 'x')}.${domain}:65535`);
+  const product = registered[15]!;
+  const sites = registered.join(',');
   const fields = website();
   fields.set('redirect_uri', product + '/auth/callback');
   expect(websiteSignInRequest(fields.toString(), sites)?.cancelHref).toBe(
     `${product}/auth/callback?error=access_denied&state=${fields.get('state')}`,
   );
   expect(recoveryEntryHref(fields.toString(), sites)).toBe('/recovery?continue=website');
-  expect(recoverySignInHref('website', sites)).toBe(`${origin}/auth/sign-in?resume_recovery=1`);
+  expect(recoverySignInHref('website', sites)).toBe(`${registered[0]}/auth/sign-in?resume_recovery=1`);
   for (const invalid of [
     origin,
     `${product},https://*.rezics.test`,
     `${product},${product}`,
     `${product},http://other.test`,
     `${product},${origin}/path`,
-    `${product},${Array.from({ length: 8 }, (_, i) => `https://site-${i}.test`).join(',')}`,
+    `${product},${Array.from({ length: 16 }, (_, i) => `https://site-${i}.test`).join(',')}`,
   ])
     expect(websiteSignInRequest(fields.toString(), invalid)).toBeUndefined();
   fields.append('redirect_uri', origin + '/auth/callback');

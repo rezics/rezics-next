@@ -1,3 +1,5 @@
+import { websiteOriginFields } from '../../../packages/auth-contract/src/website-origins.ts';
+
 export type RecoveryContinuation = 'website';
 
 const websiteRecoveryPath = '/recovery?continue=website';
@@ -21,9 +23,8 @@ export function websiteOrigin(configured: string | undefined): string | null {
 
 /** Main is first. A malformed projection disables the entire set of Website exits. */
 export function websiteOrigins(configured: string | undefined): string[] {
-  if (!configured || configured.length > 2304) return [];
-  const sites = configured.split(',');
-  if (sites.length > 8 || new Set(sites).size !== sites.length) return [];
+  const sites = configured && websiteOriginFields(configured);
+  if (!sites || new Set(sites).size !== sites.length) return [];
   const origins: string[] = [];
   for (const site of sites) {
     const origin = websiteOrigin(site);

@@ -264,9 +264,12 @@ test('a product switches accounts on its own origin and returns to its localized
   const web = website();
   const product = 'https://notes.site.example';
   const callback = product + '/auth/callback';
+  // Exercise the final callback and session origin beyond the former 2,304-byte binding.
+  const domain = ['a'.repeat(63), 'b'.repeat(63), 'c'.repeat(50), 'example'].join('.');
+  const sites = [...Array.from({ length: 14 }, (_, i) => `https://site-${i}.${domain}`), product];
   web.env.PUBLIC_ORIGIN = origin;
-  web.env.SITE_ORIGINS = origin + ',' + product;
-  web.env.PRODUCT_ENTRIES = JSON.stringify([{ mode: 'site', product: 'notes', origin: product }]);
+  web.env.SITE_ORIGINS = [origin, ...sites].join(',');
+  web.env.PRODUCT_ENTRIES = JSON.stringify(sites.map((origin) => ({ mode: 'site', product: 'notes', origin })));
   const target = '/zh-Hant/knowledge?view=recent';
   const switchHref = websiteAccountSwitchHref(target + '#private-import');
   expect(switchHref).not.toContain('private-import');

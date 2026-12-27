@@ -1,3 +1,4 @@
+import { websiteOriginFields } from '../../../packages/auth-contract/src/website-origins.ts';
 import { isZoneSubjectId } from './zones/destinations';
 
 // Keep this module usable by release preparation before Web dependencies or generated locales exist.
@@ -67,7 +68,8 @@ export function parseProductEntries(env: ProductEntryConfig): ProductEntry[] | u
     for (const service of [env.AUTH_ISSUER, env.NATIVE_SIGN_IN_ORIGIN, env.KERNEL_ORIGIN]) {
       if (service) reserved.add(new URL(service).origin);
     }
-    const sites = (env.SITE_ORIGINS ?? '').split(',').map((site) => site.trim());
+    const sites = websiteOriginFields(env.SITE_ORIGINS ?? '')?.map((site) => site.trim());
+    if (!sites) return;
     const entries: ProductEntry[] = [];
     for (const row of list) {
       if (!row || typeof row !== 'object' || Array.isArray(row)) return;
@@ -84,10 +86,7 @@ export function parseProductEntries(env: ProductEntryConfig): ProductEntry[] | u
     }
     if (
       entries.some((entry) => entry.mode === 'site') &&
-      (sites.length > 8 ||
-        sites.length !== new Set(sites).size ||
-        !sites.includes(env.PUBLIC_ORIGIN) ||
-        !sites.every(exactHttpsOrigin))
+      (sites.length !== new Set(sites).size || !sites.includes(env.PUBLIC_ORIGIN) || !sites.every(exactHttpsOrigin))
     )
       return;
     return entries;

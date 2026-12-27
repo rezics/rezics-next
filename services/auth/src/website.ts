@@ -1,4 +1,5 @@
 import { isSignInAuthenticationMethods, LAUNCHER_DEVICE_SCOPES, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
+import { WEBSITE_ORIGIN_LIMIT } from '../../../packages/auth-contract/src/website-origins.ts';
 import { nativeProtocolClient } from './erasure-attribution.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
@@ -467,7 +468,8 @@ export function websiteRoutes(input: {
       publicKeys.push(await publicCredential(key, key.kid));
     }
     function uris(values: string[]) {
-      if (!Array.isArray(values) || !values.length || values.length > 8 || new Set(values).size !== values.length)
+      const limit = clientId === WEBSITE_CLIENT_ID ? WEBSITE_ORIGIN_LIMIT : 8;
+      if (!Array.isArray(values) || !values.length || values.length > limit || new Set(values).size !== values.length)
         deny('invalid_request');
       for (const value of values) {
         const url = new URL(value);
