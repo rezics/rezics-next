@@ -7,7 +7,7 @@ import {
   setManuscriptVisibility,
 } from '../../src/content/manuscript-commands.ts';
 import { readManuscriptDocument } from '../../src/content/manuscript-reads.ts';
-import { readManuscriptTitle, writeManuscriptTitle } from '../../src/content/manuscript-title.ts';
+import { readManuscriptTitle, writeManuscriptEdit } from '../../src/content/manuscript-editor.ts';
 import { eraseManuscriptTitlePage } from '../../src/content/manuscript-title-erasure.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
@@ -37,17 +37,18 @@ test('erasing an editor clears inherited private titles and keeps the author’s
     const { value: book } = await createManuscriptBook(deps, author, opening, context());
     const id = book.catalogueId;
     const management = await readManuscriptTitle(deps, author, id, context().deadline, true);
-    await writeManuscriptTitle(
+    await writeManuscriptEdit(
       deps,
       author,
       id,
       management.etag,
+      'title',
       { recipient: { kind: 'account', id: person.accountId } },
       context(),
     );
     const edit = async (title: string) => {
       const { etag } = await readManuscriptTitle(deps, editor, id, context().deadline, false);
-      const result = await writeManuscriptTitle(deps, editor, id, etag, { title }, context());
+      const result = await writeManuscriptEdit(deps, editor, id, etag, 'title', { title }, context());
       return result.value.revisionId!;
     };
     const released = 'The last ferry';

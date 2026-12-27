@@ -24,6 +24,7 @@
       "manuscript:manage_editors"
     ],
     "content.manuscript.title_editor": ["manuscript:edit_title"],
+    "content.manuscript.order_editor": ["manuscript:reorder_chapters"],
     "content.edition.owner": ["edition:read", "edition:sell", "edition:unpublish"],
     "content.knowledge_notebook.reader": ["knowledge_notebook:read"],
     "content.knowledge_notebook.editor": ["knowledge_notebook:read", "knowledge_notebook:revise"],

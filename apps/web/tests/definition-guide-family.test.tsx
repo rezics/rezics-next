@@ -350,6 +350,7 @@ test('pinned field rows retain native list order, exact links, missing meaning a
         />,
       );
       expect(host.querySelector('footer')).toBeNull();
+      expect(host.textContent).not.toContain(m.rwguilder_draft());
       expect(host.querySelector('a')?.textContent).toBe(m.catalogue_create_title());
       expect(host.querySelector('a')?.getAttribute('href')).toBe('/en/catalogue/new');
       expect(fixture.calls).toHaveLength(1);

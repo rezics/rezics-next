@@ -195,7 +195,14 @@ const instrument = item(
   [],
   'A keyboard instrument with strings struck by felt-covered hammers.',
 );
+const preludes = Array.from({ length: 24 }, (_, index) =>
+  item(100 + index, 'schema:MusicRecording', `Prelude No. ${index + 1}`),
+);
+const recital = item(74, 'schema:MusicAlbum', 'Twenty-four preludes', [
+  ...preludes.map((piece, index) => fact('schema:track', piece.id, [position(index + 1)])),
+]);
 export const musicSubjects = {
+  recital,
   album,
   reissue,
   sparse,
@@ -211,6 +218,8 @@ export const musicSubjects = {
   instrument,
 };
 const items = [
+  recital,
+  ...preludes,
   composition,
   tide,
   early,

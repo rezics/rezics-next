@@ -97,6 +97,55 @@ export const PopulatedDiscussion: Story = {
     await waitFor(() => expect(canvasElement.querySelector(firstReply)).toBeVisible());
   },
 };
+
+// Follow your reply to its parent. Each menu keeps the corresponding post as its Paths destination.
+export const ReplyChain: Story = {
+  ...participantWithSaves,
+  tags: ['!dev', 'interaction'],
+  args: { ...participantWithSaves.args, accountId: conversationDiscussionReplies[1]!.authorId },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const parent = conversationDiscussionReplies[0]!;
+    const reply = conversationDiscussionReplies[1]!;
+    const row = (id: string) => canvasElement.querySelector<HTMLElement>(`#post-${id}`)!;
+    const more = (id: string) => {
+      const label = id === reply.id ? m.thread_content_more_actions() : m.report_more();
+      return within(row(id)).getByRole('button', { name: (name) => name.startsWith(label) });
+    };
+    async function inspect(id: string) {
+      await userEvent.click(more(id));
+      const { chain, manage } = await waitFor(() => {
+        const dropdown = page.queryByRole('menu');
+        const menu = within(dropdown ?? page.getByRole('dialog'));
+        const chain = menu.getByRole(dropdown ? 'menuitem' : 'button', { name: m.conversation_show_reply_chain() });
+        const manage = menu.getByRole(dropdown ? 'menuitem' : 'link', { name: m.paths_open_manager() });
+        expect(chain).toBeVisible();
+        expect(manage).toBeVisible();
+        return { chain, manage };
+      });
+      await expect(chain).toHaveTextContent(m.conversation_show_reply_chain());
+      await expect(chain).not.toHaveAttribute('href');
+      await expect(manage).toHaveTextContent(m.paths_open_manager());
+      await expect(manage).toHaveAttribute('href', `/${getLocale()}/my/paths?family=post&targetId=${id}`);
+      return chain;
+    }
+    await waitFor(() => expect(row(reply.id)).toBeVisible());
+    const chain = await inspect(reply.id);
+    await waitFor(() => expect(page.getByText(m.thread_content_edit())).toBeVisible());
+    await userEvent.click(chain);
+    const link = await within(row(reply.id)).findByRole('link', {
+      name: (name) => name.startsWith(m.thread_branch_position({ position: 2 })),
+    });
+    await userEvent.click(link);
+    await waitFor(() => expect(row(parent.id)).toHaveFocus());
+    await inspect(parent.id);
+    await expect(page.queryByText(m.thread_content_edit())).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(canvas.getByRole('button', { name: m.thread_branch_return({ position: 3 }) }));
+    await waitFor(() => expect(more(reply.id)).toHaveFocus());
+  },
+};
+
 export const InterruptedCollectionChoice: Story = {
   name: 'Public collection selected above its private namesake',
   parameters: {

@@ -446,9 +446,21 @@ long.statements['schema:keywords']!.push(
   ...[...extraTopics, ...longTopics].map(({ id }) => bookStatement('schema:keywords', id)),
 );
 primary.statements['wdt:P7937'] = [bookStatement('wdt:P7937', bookId(23))];
+// The ranked result and the four ordered Works share the same Series record.
+export const tideSeries = [
+  subject(bookId(8700), series.type, 'Turn of the Tide'),
+  subject(bookId(8701), series.type, 'The High Tide Detectives'),
+  subject(bookId(8702), series.type, 'Field Notes at Low Tide'),
+  subject(bookId(8703), series.type, 'The Tide Archive Mysteries'),
+  series,
+  subject(bookId(8705), series.type, 'The Tides of Aran'),
+  subject(bookId(8706), series.type, 'Tide Tables of the Northern Isles'),
+  subject(bookId(8707), series.type, 'A Rising Tide'),
+  subject(bookId(8708), series.type, 'The Midnight Tide'),
+];
 export const bookSubjects: Subject[] = [
   primary,
-  series,
+  ...tideSeries,
   ...seriesVolumes.slice(1),
   ...bookEditions,
   subject(bookId(41), 'skos:Concept', 'Hardcover'),

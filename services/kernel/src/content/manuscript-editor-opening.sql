@@ -1,6 +1,6 @@
--- This is the entire private projection for a title editor.
-SELECT m.author_account_id, m.head_revision_id, m.security_revision::text AS version,
-       content.manuscript_title_value(m.route,m.catalogue_id,r.revision_id,r.title,r.title_editor_id) AS title
+-- An order editor has no access to the working title, even when both recipients coincide.
+SELECT m.author_account_id, m.head_revision_id, c.head_revision_id AS structure_id, m.security_revision::text AS version,
+       CASE WHEN :include_title::boolean THEN content.manuscript_title_value(m.route,m.catalogue_id,r.revision_id,r.title,r.title_editor_id) ELSE '' END AS title
 FROM content.manuscript m
 JOIN content.hosted_catalogue c ON c.route=m.route AND c.catalogue_id=m.catalogue_id
   AND c.manuscript_id=m.document_id AND c.thread_id IS NULL

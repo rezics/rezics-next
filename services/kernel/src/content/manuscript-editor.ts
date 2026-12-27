@@ -23,6 +23,7 @@ import {
   replaceManuscriptEditor,
   shareAdmittedAccount,
   verifyManuscriptEditor,
+  type ManuscriptEditorScope,
   type ManuscriptEditorRecipient,
 } from './access-port.ts';
 import { RevisionPreconditionError } from './commands.ts';
@@ -34,15 +35,17 @@ import { prepareManuscriptOwner } from './manuscript-authority.ts';
 import { copyManuscriptOpening, lockManuscript, type ManuscriptWrite } from './manuscript-store.ts';
 import { reserveManuscriptTitleLocator } from './manuscript-title-erasure.ts';
 import media from './manuscript-title-media.sql';
-import opening from './manuscript-title-read.sql';
+import opening from './manuscript-editor-opening.sql';
+import { hostedCatalogue } from './hosted-chapters-store.ts';
+import { orderItems, orderWindow, swapOrder, type OrderQuery, type OrderSwap } from './manuscript-order.ts';
 import { withReadConnection } from './read-connection.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
 
 const manage = 'manuscript:manage_editors';
-const edit = 'manuscript:edit_title';
+const edit = { title: 'manuscript:edit_title', order: 'manuscript:reorder_chapters' } as const;
 type Deps = HostedCommandDependencies;
 type Recipient = ManuscriptEditorRecipient | null;
-type Change = { recipient: Recipient } | { title: string };
+type Change = { recipient: Recipient } | { title: string } | OrderSwap;
 const deny = () => new ContentNotFoundError();
 
 function target(actor: AccountActor, catalogueId: string) {
@@ -51,11 +54,18 @@ function target(actor: AccountActor, catalogueId: string) {
   return { route, id: catalogueId };
 }
 
-function tag(deps: Deps, actor: AccountActor, book: Resource, revision: string, binding: string) {
+function tag(
+  deps: Deps,
+  actor: AccountActor,
+  book: Resource,
+  scope: ManuscriptEditorScope,
+  revision: string,
+  binding: string,
+) {
   const mac = createHmac('sha256', deps.routeKey)
     .update(
       JSON.stringify([
-        'manuscript-title',
+        'manuscript-' + scope,
         book.id,
         actor.accountId,
         actor.authnEpoch,
@@ -73,10 +83,18 @@ function parameters(book: Resource) {
 }
 
 /** Collect fresh Access evidence outside the opening snapshot, then re-read its exact interval and membership. */
-async function observe(deps: Deps, actor: AccountActor, book: Resource, deadline: number, management: boolean) {
+async function observe(
+  deps: Deps,
+  actor: AccountActor,
+  book: Resource,
+  deadline: number,
+  management: boolean,
+  scope: ManuscriptEditorScope,
+  rows?: Awaited<ReturnType<typeof orderWindow>>['rows'],
+) {
   const time = await withReadConnection(deps.pool, deadline, ({ client }) => mintReadTime(client, deps.clock));
   try {
-    const check = await accessCheck(deps.access, actor, management ? manage : edit, book, {
+    const check = await accessCheck(deps.access, actor, management ? manage : edit[scope], book, {
       pool: deps.pool,
       deadline,
       time,
@@ -85,17 +103,18 @@ async function observe(deps: Deps, actor: AccountActor, book: Resource, deadline
     return await snapshot(deps, book.id, { deadline }, async (client) => {
       if (!(await check(client, time))) throw deny();
       if (owned && (!(await owned(client)) || !(await isManuscriptEditorOwner(client, actor)))) throw deny();
-      const row = await opening.run(client, parameters(book));
+      const row = await opening.run(client, { ...parameters(book), include_title: scope === 'title' });
       if (!row || row.title == null) throw deny();
-      const selection = management ? await readManuscriptEditor(client, book, time) : null;
+      const selection = management ? await readManuscriptEditor(client, book, time, scope) : null;
       const binding = selection
         ? 'manage/' + selection.version
-        : await verifyManuscriptEditor(client, book, time, actor, row.author_account_id);
-      if (!binding || (!management && !row.title)) throw deny();
+        : await verifyManuscriptEditor(client, book, time, actor, row.author_account_id, undefined, scope);
+      if (!binding || (scope === 'title' && !management && !row.title)) throw deny();
       return {
         title: row.title,
         version: row.version,
-        revision: row.head_revision_id,
+        revision: scope === 'title' ? row.head_revision_id : row.structure_id,
+        items: rows ? await orderItems(client, book.id, row.author_account_id, rows) : [],
         recipient: selection?.recipient ?? null,
         binding,
       };
@@ -113,8 +132,8 @@ export async function readManuscriptTitle(
   management: boolean,
 ) {
   const book = target(actor, catalogueId);
-  const initial = await observe(deps, actor, book, deadline, management);
-  const { value, anchor } = await observe(deps, actor, book, deadline, management);
+  const initial = await observe(deps, actor, book, deadline, management, 'title');
+  const { value, anchor } = await observe(deps, actor, book, deadline, management, 'title');
   if (
     initial.anchor.epoch !== anchor.epoch ||
     initial.value.version !== value.version ||
@@ -127,7 +146,38 @@ export async function readManuscriptTitle(
     anchor,
     title: value.title,
     recipient: value.recipient,
-    etag: tag(deps, actor, book, value.revision, value.binding),
+    etag: tag(deps, actor, book, 'title', value.revision, value.binding),
+  };
+}
+
+export async function readManuscriptOrder(
+  deps: Deps,
+  actor: AccountActor,
+  catalogueId: string,
+  deadline: number,
+  management: boolean,
+  query: OrderQuery,
+) {
+  const book = target(actor, catalogueId);
+  const initial = await observe(deps, actor, book, deadline, management, 'order');
+  const { revision, binding } = initial.value;
+  const etag = tag(deps, actor, book, 'order', revision, binding);
+  const page = await orderWindow(deps, book, deadline, revision, etag, initial.anchor.epoch, query);
+  // Re-admit the same grant and current opening after the ordered read. Narrow
+  // the labels against the live, exact chapter pins in that closing snapshot.
+  const { value, anchor } = await observe(deps, actor, book, deadline, management, 'order', page.rows);
+  if (initial.anchor.epoch !== anchor.epoch || binding !== value.binding) throw deny();
+  if (
+    revision !== value.revision ||
+    initial.value.version !== value.version ||
+    (query.focus !== undefined && value.items[0]?.occurrenceId !== query.focus)
+  )
+    throw new RevisionPreconditionError();
+  return {
+    anchor,
+    etag,
+    recipient: value.recipient,
+    page: { catalogueId, revisionId: revision, items: value.items, nextCursor: page.nextCursor },
   };
 }
 
@@ -139,24 +189,37 @@ async function history(tx: CommandTransaction, kind: string, book: Resource, own
   });
 }
 
-export async function writeManuscriptTitle(
+export async function writeManuscriptEdit(
   deps: Deps,
   actor: AccountActor,
   catalogueId: string,
   validator: string,
+  scope: ManuscriptEditorScope,
   input: Change,
   context: HostedCommandContext,
 ) {
   const book = target(actor, catalogueId);
   const { route } = book;
   const { idempotencyKey: key, deadline } = context;
+  if (scope !== 'order' && scope !== 'title') throw new InvalidDocumentError();
   const change = structuredClone(input);
-  if (!change || typeof change !== 'object' || Array.isArray(change) || Object.keys(change).length !== 1)
-    throw new InvalidDocumentError();
+  if (!change || typeof change !== 'object' || Array.isArray(change)) throw new InvalidDocumentError();
   const management = 'recipient' in change;
+  const ordering = 'firstOccurrenceId' in change;
+  if (Object.keys(change).length !== (ordering ? 2 : 1) || (ordering && management)) throw new InvalidDocumentError();
+  if (
+    ordering &&
+    (scope !== 'order' ||
+      routeOf(change.firstOccurrenceId) !== route ||
+      routeOf(change.secondOccurrenceId) !== route ||
+      change.firstOccurrenceId === change.secondOccurrenceId)
+  )
+    throw new InvalidDocumentError();
   if (
     !management &&
-    (typeof change.title !== 'string' ||
+    !ordering &&
+    (scope !== 'title' ||
+      typeof change.title !== 'string' ||
       !change.title.trim() ||
       change.title.includes('\0') ||
       !change.title.isWellFormed() ||
@@ -179,12 +242,25 @@ export async function writeManuscriptTitle(
     )
       throw new InvalidDocumentError();
   }
-  const kind = management ? 'content.manuscript.set_title_editor' : 'content.manuscript.edit_title';
+  const kind = management
+    ? scope === 'title'
+      ? 'content.manuscript.set_title_editor'
+      : 'content.manuscript.set_order_editor'
+    : ordering
+      ? 'content.manuscript.reorder_chapters'
+      : 'content.manuscript.edit_title';
   const expected = validator.slice(1, 37);
   if (!/^"[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}"$/.test(validator) || routeOf(expected) !== route)
     throw new RevisionPreconditionError();
   const access = { pool: deps.pool, deadline };
-  const base = await accessCommandAuthorization(deps.access, actor, management ? manage : edit, book, access, deny);
+  const base = await accessCommandAuthorization(
+    deps.access,
+    actor,
+    management ? manage : edit[scope],
+    book,
+    access,
+    deny,
+  );
   const revisionId = derivedId(
     catalogueId,
     createHmac('sha256', deps.routeKey)
@@ -193,17 +269,17 @@ export async function writeManuscriptTitle(
     route,
   );
   const digest = requestDigest(kind, actor, { catalogueId, validator, change });
-  if (!management) {
+  if (!management && !ordering) {
     // Keep unadmitted requests out of the editor-home locator. The actual writer
     // repeats both the native decision and the interval check before receipt lookup.
-    const observed = await observe(deps, actor, book, deadline, false);
-    if (tag(deps, actor, book, expected, observed.value.binding) !== validator) throw deny();
+    const observed = await observe(deps, actor, book, deadline, false, scope);
+    if (tag(deps, actor, book, scope, expected, observed.value.binding) !== validator) throw deny();
     if (!(await reserveManuscriptTitleLocator(deps.pool, actor.accountId, catalogueId, deadline))) throw deny();
   }
   let write: ManuscriptWrite;
   let selection: Awaited<ReturnType<typeof readManuscriptEditor>>;
   let currentHead: string;
-  let hasTitle: boolean;
+  let editable: boolean;
   const authorization: CommandAuthorization = {
     ...base,
     async prepare(attempt) {
@@ -217,38 +293,51 @@ export async function writeManuscriptTitle(
         owned: Awaited<ReturnType<typeof prepareManuscriptOwner>> | null;
       };
       if ((await base.authorize(tx, attempt, proof)) !== 'execute') throw deny();
-      const scope = commandAccessContext(access, attempt);
+      const admission = commandAccessContext(access, attempt);
       if (
         management &&
         (!owned ||
           !(await owned(tx, attempt.time)) ||
           !(await isManuscriptEditorOwner(tx, actor)) ||
-          !(await shareAdmittedAccount(tx, actor, scope)))
+          !(await shareAdmittedAccount(tx, actor, admission)))
       )
         throw deny();
-      const row = await opening.run(tx, parameters(book));
+      const row = await opening.run(tx, { ...parameters(book), include_title: scope === 'title' });
       if (!row || row.title == null || (await lockErasureFence(tx, row.author_account_id)) !== null) throw deny();
       currentHead = row.head_revision_id;
-      hasTitle = !!row.title;
+      editable = scope !== 'title' || !!row.title;
       write = {
         route,
         authorId: row.author_account_id,
         catalogueId,
         documentId: catalogueId,
-        revisionId: management ? currentHead : revisionId,
-        expectedRevisionId: expected,
+        revisionId: management || ordering ? currentHead : revisionId,
+        expectedRevisionId: scope === 'order' ? currentHead : expected,
         visibility: null,
       };
       await lockManuscript(tx, write);
+      if (scope === 'order') {
+        const structure = await hostedCatalogue(tx, book.id, true);
+        if (!structure || structure.thread_id !== null) throw deny();
+        currentHead = structure.head_revision_id;
+      }
       if (management) {
         if (row.author_account_id !== actor.accountId) throw deny();
-        selection = await readManuscriptEditor(tx, book, attempt.time);
+        selection = await readManuscriptEditor(tx, book, attempt.time, scope);
       } else {
-        const binding = await verifyManuscriptEditor(tx, book, attempt.time, actor, row.author_account_id, {
+        const binding = await verifyManuscriptEditor(
           tx,
-          context: scope,
-        });
-        if (!hasTitle || !binding || tag(deps, actor, book, expected, binding) !== validator) throw deny();
+          book,
+          attempt.time,
+          actor,
+          row.author_account_id,
+          {
+            tx,
+            context: admission,
+          },
+          scope,
+        );
+        if (!editable || !binding || tag(deps, actor, book, scope, expected, binding) !== validator) throw deny();
       }
       return 'execute';
     },
@@ -267,8 +356,9 @@ export async function writeManuscriptTitle(
       if (expected !== currentHead) throw new RevisionPreconditionError();
       if ('recipient' in change) {
         const { version, recipient } = selection;
-        if (tag(deps, actor, book, expected, 'manage/' + version) !== validator) throw new RevisionPreconditionError();
-        if (!hasTitle && change.recipient) throw new RevisionPreconditionError();
+        if (tag(deps, actor, book, scope, expected, 'manage/' + version) !== validator)
+          throw new RevisionPreconditionError();
+        if (!editable && change.recipient) throw new RevisionPreconditionError();
         const unchanged =
           recipient === null
             ? change.recipient === null
@@ -278,18 +368,31 @@ export async function writeManuscriptTitle(
               (recipient.kind !== 'organization' ||
                 (change.recipient.kind === 'organization' && recipient.role === change.recipient.role));
         await history(tx, kind, book, write.authorId, !unchanged);
-        const result = await replaceManuscriptEditor(tx, book, version, change.recipient);
+        const result = await replaceManuscriptEditor(tx, book, version, change.recipient, scope);
         if (result === 'stale') throw new RevisionPreconditionError();
         const value = { catalogueId };
         if (result === 'unchanged') return noEffect(value);
         return {
           value,
           events: [
-            { type: 'com.rezics.content.manuscript.title-editor.changed.v1', subject: catalogueId, data: value },
+            {
+              type:
+                scope === 'title'
+                  ? 'com.rezics.content.manuscript.title-editor.changed.v1'
+                  : 'com.rezics.content.manuscript.order-editor.changed.v1',
+              subject: catalogueId,
+              data: value,
+            },
           ],
         };
       }
       await history(tx, kind, book, write.authorId, true);
+      if ('firstOccurrenceId' in change)
+        return swapOrder(tx, book, write.authorId, expected, change, {
+          revisionId,
+          transactionId,
+          recordedAt: authoritativeTimeValue(time),
+        });
       const saved = await copyManuscriptOpening(
         tx,
         write,
