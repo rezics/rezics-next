@@ -39,6 +39,12 @@ reader one **On this page** index in document order. Keep the ordinary heading a
 the mounted list and editorial headings once, including one destination for an active tab group.
 A folded preview shares its displayed heading. Skip hidden slots and unavailable list results.
 
+The shared Zone reader owns `ListTabs`. Show the active list and one group title in the index.
+Use the selected list as the origin of each row, even on Home. If a person switches from a
+list of novels to a list of games, the inactive novels supply no reads, classification controls
+or personal reading actions. [Book discovery](../book-discovery.md) can contribute the rendering
+of an active Work, edition or feed within that same group.
+
 A list selection changes the named list and its dependent blocks. It leaves the guide and other
 headings in place. A fresh selection starts the shared page window again. On a page with several
 lists, keep the issuing node in the next link and the Subject return even when two lists share a

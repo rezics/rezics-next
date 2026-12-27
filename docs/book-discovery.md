@@ -371,7 +371,7 @@ one layout. Use the linked cases to plan checks on a saved Zone. They establish 
 
 ### Navigate a configured selection
 
-[On this page](../apps/web/src/zones/book-index.tsx) lists multiple mounted sections in order.
+[On this page](../apps/web/src/zones/reading-index.ts) lists multiple mounted sections in order.
 A tab group counts once. Jump locally or open the named section in a new tab with visit filters,
 tabs and continuation for a fresh read. A [filtered list link](../apps/web/src/zones/book-filter-share.tsx)
 requires a disclosed public route and all selected terms for that list. It carries locale, that
@@ -380,7 +380,7 @@ list's filters and containing tab. The recipient starts on page one under their 
 When source and feed agree, the feed links to its filter controls. Clearing there keeps other
 choices and focuses the feed on page one. At the page limit of 16 filters, each group points to the next
 selected list with current controls and explains removal. Offer an explicit visit reset if a list
-disappears, concealing its former name. [Return hints](../apps/web/src/zones/book-origin.ts)
+disappears, concealing its former name. [Return hints](../apps/web/src/zones/reading-origin.ts)
 locate fresh links only. A copied link or stale cursor grants no access.
 
 ### Journeys shared by the nine regions

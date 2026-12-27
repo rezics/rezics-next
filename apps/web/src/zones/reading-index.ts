@@ -1,6 +1,6 @@
 import type { CompositionNode } from '@rezics/composition';
 import { pageText } from '../features/pages/shared';
-import { sectionId, sectionSelector } from './book-origin';
+import { sectionId, sectionSelector } from './reading-origin';
 import { validZoneFocus } from './visit';
 
 export type ReadingEntry = { id: string; text: string; lang?: string | undefined; anchor?: boolean };

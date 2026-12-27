@@ -21,7 +21,7 @@ import type { Locale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { threadLocation } from '../threads/thread-href';
-import { rememberBookOrigin } from './book-origin';
+import { rememberListOrigin } from './reading-origin';
 import { isZoneSubjectId } from './destinations';
 
 /** The enclosing list supplies only currently disclosed rows and owns the scoped Work return. */
@@ -320,7 +320,9 @@ function ChapterRow(props: ChapterRowProps) {
               {withdrawn ? m.book_reader_changed({}, options) : <bdi>{workTitle}</bdi>}
             </DialogDescription>
           </div>
-          <DialogClose render={<Button type="button" variant="ghost" size="icon" className="ui-touch-target shrink-0" />}>
+          <DialogClose
+            render={<Button type="button" variant="ghost" size="icon" className="ui-touch-target shrink-0" />}
+          >
             <X aria-hidden="true" />
             <span className="sr-only">{m.condition_preset_close({}, options)}</span>
           </DialogClose>
@@ -358,7 +360,7 @@ function ChapterRow(props: ChapterRowProps) {
           <a
             href={href}
             className={linkClass + ' w-fit max-w-full text-sm font-medium underline'}
-            onClick={(event) => rememberBookOrigin(event, { opener: opener.current })}
+            onClick={(event) => rememberListOrigin(event, { opener: opener.current })}
           >
             {m.book_reader_open_chapter({}, options)}
             <span className="sr-only"> {title}</span>

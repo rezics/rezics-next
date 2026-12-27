@@ -17,9 +17,9 @@ const { ZoneComposedPage } = await import('../src/zones/page');
 const { default: SavedPreview } = await import('../src/features/zones/editor/preview');
 const { BookPage, bookPageContext } = await import('../src/zones/book-page');
 const { bookFilterShareHref } = await import('../src/zones/book-filter-share');
-const { mountedReadingEntries } = await import('../src/zones/book-index');
-const { restoreZoneFocus } = await import('../src/zones/book-origin');
-const { ZoneReadingSections, readingSections } = await import('../src/zones/reading-sections');
+const { mountedReadingEntries } = await import('../src/zones/reading-index');
+const { restoreZoneFocus } = await import('../src/zones/reading-origin');
+const { ZoneReadingSections, readingSections, zoneReadingLayout } = await import('../src/zones/reading-sections');
 
 const zoneId = '0192f3a0-6c1e-7b2a-9d4e-000000000040';
 const work = '0192f3a0-6c1e-7b2a-9d4e-000000000041';
@@ -110,6 +110,41 @@ test('sharing a filtered list keeps only its disclosed choices and the active ta
   }
 });
 
+test('switching from Works to games keeps one group and a precise return without book controls', () => {
+  const game = { id: work, type: 'schema:VideoGame', labels: { en: 'Kite Courier' }, summary: null };
+  const games = {
+    type: 'TypeList',
+    props: { id: 'games', title: 'Games', types: [game.type], sort: 'name', limit: 6 },
+  };
+  const shelf = {
+    type: 'ListTabs',
+    props: { id: 'shelf', title: 'Discover', active: 'works', children: [list('works', 'Books'), games] },
+  };
+  const selection = { tabs: { shelf: 'games' } };
+  const current: ZoneVisit = { locale, zoneId, target: { kind: 'route', route: '' }, selection, focus: 'shelf' };
+  const input = {
+    zone: page.zone,
+    profile: page.profile,
+    template: page.template,
+    document: selectListPage({ ...page.document, content: [shelf] }, selection),
+    reads: { r0: { status: 200, body: { subjects: [game], next: null } } },
+  };
+  const received = receiveZonePage(input)!;
+  expect(bookPageContext(received, current, projectZoneSlots(received, current))).toBeUndefined();
+  const document = render(input, current);
+  const root = document.body as unknown as HTMLElement;
+  const { nodes } = zoneReadingLayout(received.document);
+  expect(mountedReadingEntries(root, nodes, locale).map(({ id }) => id)).toEqual(['shelf']);
+  const group = document.querySelector('[data-zone-group="shelf"]')!;
+  expect(group.querySelector('nav a[aria-current]')?.textContent).toBe('Games');
+  const card = group.querySelector('[data-zone-list="games"] a[data-slot="cover-card-title"]')!;
+  const via = new URL(card.getAttribute('href')!, 'https://example.org').searchParams.get('via');
+  const returning = parseZoneVisit(via!)!;
+  expect(returning).toEqual({ ...current, focus: 'games.' + game.id });
+  expect(restoreZoneFocus(root, returning)).toBe(false);
+  expect(document.activeElement).toBe(card);
+});
+
 test('an ordinary list keeps its exact origin alongside a filtered Work list, a shared read and prose', () => {
   const games = (id: string) => ({
     type: 'TypeList',
@@ -135,7 +170,7 @@ test('an ordinary list keeps its exact origin alongside a filtered Work list, a 
   const context = bookPageContext(received, current)!;
   const document = render(input, current);
   const root = document.body as unknown as HTMLElement;
-  const headings = readingSections(received.document, locale);
+  const headings = readingSections(zoneReadingLayout(received.document), locale);
   expect(mountedReadingEntries(root, context.nodes, locale, headings).map(({ id }) => id)).toEqual([
     'zone-heading-intro',
     'works',
@@ -476,7 +511,7 @@ test('only the admitted tab list renders, preserving the other tab selection on 
   const index = mountedReadingEntries(document.body as unknown as HTMLElement, context.nodes, current.locale);
   expect(index.map(({ id }) => id)).toEqual(['shelf', 'second']);
   expect(document.querySelectorAll('[data-slot="type-list"]')).toHaveLength(2);
-  const shelf = document.querySelector('[data-book-section="shelf"] nav')!;
+  const shelf = document.querySelector('[data-zone-group="shelf"] nav')!;
   expect(shelf.querySelectorAll('a[aria-current="page"]')).toHaveLength(1);
   expect(shelf.querySelector('[role="tab"]')).toBeNull();
   const link = shelf.querySelector('a:last-child')!;

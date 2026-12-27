@@ -48,7 +48,7 @@ mock.module('../src/books/reader/native-read', () => ({
   readNativeHostedBook: ({ data, signal }: { data: { request: BookReadRequest }; signal: AbortSignal }) =>
     body(data.request, signal),
 }));
-const { takeBookOrigin } = await import('../src/zones/book-origin');
+const { takeListOrigin } = await import('../src/zones/reading-origin');
 const { bookChapterReader, BookChapterTarget, BookReviewTarget } = await import('../src/zones/book-targets');
 const { m } = await import('../src/paraglide/messages.js');
 let root: ReturnType<typeof createRoot>;
@@ -164,7 +164,7 @@ test('a serial cover previews its pinned opening and keeps the same return row f
   const full = [...dialog()!.querySelectorAll('a')].find((link) => link.href === opening.href)!;
   document.addEventListener('click', (event) => event.preventDefault(), { once: true });
   await act(async () => full.click());
-  expect(takeBookOrigin(host)).toEqual({
+  expect(takeListOrigin(host)).toEqual({
     section: 'serials',
     row: ids.first,
     target: opening.dataset.bookTarget,

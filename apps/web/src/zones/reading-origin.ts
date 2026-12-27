@@ -3,11 +3,11 @@ import { isRecord } from '../features/pages/shared';
 import { isZoneSubjectId } from './destinations';
 import { zoneMemberHref, type ZoneVisit } from './visit';
 
-const key = 'zoneBookOrigin';
-export const sectionSelector = '[data-book-section], [data-zone-list]';
+const key = 'zoneListOrigin';
+export const sectionSelector = '[data-book-section], [data-zone-list], [data-zone-group]';
 
 export function sectionId(element: HTMLElement) {
-  return element.dataset.bookSection ?? element.dataset.zoneList;
+  return element.dataset.bookSection ?? element.dataset.zoneList ?? element.dataset.zoneGroup;
 }
 
 export function mountedSection(root: HTMLElement, id: string | undefined) {
@@ -17,10 +17,10 @@ export function mountedSection(root: HTMLElement, id: string | undefined) {
   );
 }
 
-export type BookOrigin = { section: string; row: string | null; target: string };
+export type ListOrigin = { section: string; row: string | null; target: string };
 
 /** The preview lives in a portal. Its return belongs to the same link as the title in the list. */
-export function rememberBookOrigin(
+export function rememberListOrigin(
   event: MouseEvent<HTMLElement>,
   source: { visit: ZoneVisit } | { opener: HTMLAnchorElement | null },
 ) {
@@ -64,7 +64,7 @@ export function rememberBookOrigin(
 }
 
 /** This one-entry hint can select a mounted link. It never supplies a destination or a disclosure. */
-export function takeBookOrigin(root: HTMLElement): BookOrigin | undefined {
+export function takeListOrigin(root: HTMLElement): ListOrigin | undefined {
   const host = root.ownerDocument.defaultView;
   if (!host) return;
   try {
@@ -85,7 +85,7 @@ export function takeBookOrigin(root: HTMLElement): BookOrigin | undefined {
 export function restoreZoneFocus(
   root: HTMLElement,
   visit: ZoneVisit,
-  origin?: BookOrigin,
+  origin?: ListOrigin,
   options?: { move: boolean },
 ): boolean {
   if (!origin && !visit.focus) return false;

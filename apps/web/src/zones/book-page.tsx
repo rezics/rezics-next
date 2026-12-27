@@ -3,10 +3,8 @@ import type { ZoneSlotProjection } from './slots';
 import { TermIdentity } from './term-identity';
 import {
   bookFeedFilter,
-  isListTab,
+  type ListTab,
   MAX_BOOK_FILTERS,
-  platformRegistry,
-  walkStructuralContent,
   type BookFeedRead,
   type CompositionNode,
 } from '@rezics/composition';
@@ -34,14 +32,13 @@ import { bookFilterShareHref, BookFilterShare } from './book-filter-share';
 import { FeaturedCarousel } from '../discovery/featured-carousel';
 import { bookFeedCaption } from './book-feed-caption';
 import { bookEditorialNames } from './book-editorial-names';
-import { ZoneListWindow } from './reading-sections';
+import { ZoneListWindow, zoneReadingLayout } from './reading-sections';
 import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
 import {
   appliesBookFilters,
   bookCollectionRow,
   bookFilterHref,
-  listTabHref,
   matchesBookFilter,
   zoneListMemberHref,
   zoneVisitHref,
@@ -61,6 +58,7 @@ export function bookPageContext(
   page: ReceivedZonePage,
   visit: ZoneVisit,
   home?: ZoneSlotProjection,
+  layout = zoneReadingLayout(page.document),
 ): BookContext | undefined {
   if (
     visit.target.kind !== 'route' ||
@@ -69,19 +67,19 @@ export function bookPageContext(
     page.template.key !== visit.target.route
   )
     return;
-  const nodes = new Map<string, CompositionNode>();
+  const { nodes, activeLists } = layout;
   // A classification read with no eligible terms is still a scoped Books page.
   let enabled = page.classifications !== undefined || !!visit.selection?.filters?.length;
-  for (const node of walkStructuralContent(platformRegistry, page.document.content)) {
-    nodes.set(node.props.id, node);
+  for (const node of nodes.values()) {
     if (
-      node.type === 'ListTabs' ||
       node.type === 'BookEditorial' ||
       node.type === 'BookFeed' ||
       (node.type === 'TypeList' &&
         Array.isArray(node.props.types) &&
         (node.props.types.includes('bf:Instance') ||
-          (node.props.types.length === 1 && node.props.types[0] === 'schema:Book' && !!node.props.statisticLabel)))
+          (node.props.types.length === 1 &&
+            node.props.types[0] === 'schema:Book' &&
+            (!!node.props.statisticLabel || activeLists.has(node.props.id)))))
     )
       enabled = true;
   }
@@ -89,12 +87,7 @@ export function bookPageContext(
   // active Work list with a matching native read before mounting personal reading controls.
   let showNavigation = false;
   if (home && visit.target.route === '' && !visit.cursor && !visit.selection?.filters?.length) {
-    const hidden = new Set<string>();
     for (const { type, props } of nodes.values()) {
-      if (hidden.has(props.id)) continue;
-      if (type === 'Slot' && props.name === 'personal') {
-        for (const child of walkStructuralContent(platformRegistry, props.children)) hidden.add(child.props.id);
-      }
       if (type !== 'TypeList' || !supportsBookFilters(props)) continue;
       const key = home.plan.nodes[props.id];
       if (!key) continue;
@@ -392,49 +385,8 @@ function BookList(props: Record<string, unknown>) {
   );
 }
 
-function ListTabs(props: Record<string, unknown>) {
-  const context = useContext(Books);
-  const overview = useContext(OverviewContext);
-  const group = String(props.id);
-  const children = context?.nodes.get(group)?.props.children;
-  if (!context || !Array.isArray(children)) return null;
-  const { visit } = context;
-  const title = pageText(props.title, visit.locale);
-  const lists = children.filter(isListTab);
-  const active = lists.find((child) => child.props.id === props.active);
-  if (!active) return null;
-  const slot = overview?.sections.get(active.props.id);
-  if (!slot || (!slot.ok && slot.status === 204)) return null;
-  return (
-    <section
-      data-book-section={group}
-      tabIndex={-1}
-      aria-labelledby={group + '-group'}
-      className="min-w-0 scroll-mt-24 space-y-4"
-    >
-      <SectionHeading id={group + '-group'} lang={title.lang}>
-        {title.text}
-      </SectionHeading>
-      <nav aria-label={title.text} className="flex min-w-0 flex-wrap items-baseline gap-x-5">
-        {lists.map(({ props: { id, title } }) => {
-          const label = pageText(title, visit.locale);
-          if (!label.text.trim()) return null;
-          return (
-            <a
-              key={id}
-              lang={label.lang}
-              href={listTabHref(visit, group, active.props.id, id)}
-              aria-current={id === active.props.id ? 'page' : undefined}
-              className="inline-flex ui-control min-w-0 max-w-full items-center rounded-sm text-sm font-medium wrap-anywhere text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:no-underline"
-            >
-              {label.text}
-            </a>
-          );
-        })}
-      </nav>
-      {active.type === 'BookFeed' ? <BookFeed {...active.props} /> : <BookList {...active.props} />}
-    </section>
-  );
+export function renderBookTab(active: ListTab) {
+  return active.type === 'BookFeed' ? <BookFeed {...active.props} /> : <BookList {...active.props} />;
 }
 
 function admittedWork(row: Record<string, unknown>) {
@@ -821,4 +773,4 @@ function BookFeed(props: Record<string, unknown>) {
   );
 }
 
-export const bookPageComponents = { Section: BookSection, ListTabs, BookEditorial, BookFeed, TypeList: BookList };
+export const bookPageComponents = { Section: BookSection, BookEditorial, BookFeed, TypeList: BookList };

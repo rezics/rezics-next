@@ -1741,7 +1741,7 @@
   "book_reader_work_discussion": "Discussion du livre",
   "book_related_all": "Toutes les œuvres liées",
   "book_related_browse": "Parcourir par lien",
-  "book_return_missing": "L’élément d’origine ne figure pas sur cette page.",
+  "zone_return_missing": "L’élément d’origine ne figure pas sur cette page.",
   "book_share_copied": "Lien copié.",
   "book_share_copy": "Copier le lien",
   "book_share_create": "Créer une affiche",

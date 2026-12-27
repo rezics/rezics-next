@@ -1,9 +1,12 @@
 import {
   platformRegistry,
+  isListTab,
+  type ListTab,
   walkStructuralContent,
   type CompositionNode,
   type CompositionDocument,
 } from '@rezics/composition';
+import { SectionHeading } from '../library/section-heading';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -15,12 +18,24 @@ import { isLocale } from '../paraglide/runtime.js';
 import { saveReadingEntry } from '../shell/reading-history';
 import { OverviewContext } from '../features/pages/overview';
 import { TypeList, TypeListContext } from '../features/pages/type-list';
-import { mountedReadingEntries, type ReadingEntry } from './book-index';
-import { rememberBookOrigin, restoreZoneFocus, mountedSection, takeBookOrigin, type BookOrigin } from './book-origin';
+import { mountedReadingEntries, type ReadingEntry } from './reading-index';
+import {
+  rememberListOrigin,
+  restoreZoneFocus,
+  mountedSection,
+  takeListOrigin,
+  type ListOrigin,
+} from './reading-origin';
 import type { ReceivedZonePage } from './receive';
-import { zoneListHref, zoneListMemberHref, zoneVisitHref, type ZoneVisit } from './visit';
+import { listTabHref, zoneListHref, zoneListMemberHref, zoneVisitHref, type ZoneVisit } from './visit';
 
-const MixedLists = createContext<{ visit: ZoneVisit; page: ReceivedZonePage } | undefined>(undefined);
+type ListReader = {
+  visit: ZoneVisit;
+  page: ReceivedZonePage;
+  nodes?: ReadonlyMap<string, CompositionNode> | undefined;
+  renderTab?: ((active: ListTab) => ReactNode) | undefined;
+};
+const MixedLists = createContext<ListReader | undefined>(undefined);
 
 /** Sibling lists can share a native read. The issuing node, including its cursor link, identifies the return. */
 export function ZoneListWindow({
@@ -63,8 +78,58 @@ export function ZoneListWindow({
   );
 }
 
+function ListTabs(props: Record<string, unknown>) {
+  const context = useContext(MixedLists);
+  const overview = useContext(OverviewContext);
+  const group = String(props.id);
+  const children = context?.nodes?.get(group)?.props.children;
+  if (!context || !Array.isArray(children)) return null;
+  const { visit } = context;
+  const title = pageText(props.title, visit.locale);
+  const lists = children.filter(isListTab);
+  const active = lists.find((child) => child.props.id === props.active);
+  if (!active) return null;
+  const slot = overview?.sections.get(active.props.id);
+  if (!slot || (!slot.ok && slot.status === 204)) return null;
+  return (
+    <section
+      data-zone-group={group}
+      tabIndex={-1}
+      aria-labelledby={group + '-group'}
+      className="min-w-0 scroll-mt-24 space-y-4"
+    >
+      <SectionHeading id={group + '-group'} lang={title.lang}>
+        {title.text}
+      </SectionHeading>
+      <nav aria-label={title.text} className="flex min-w-0 flex-wrap items-baseline gap-x-5">
+        {lists.map(({ props: { id, title } }) => {
+          const label = pageText(title, visit.locale);
+          if (!label.text.trim()) return null;
+          return (
+            <a
+              key={id}
+              lang={label.lang}
+              href={listTabHref(visit, group, active.props.id, id)}
+              aria-current={id === active.props.id ? 'page' : undefined}
+              className="inline-flex ui-control min-w-0 max-w-full items-center rounded-sm text-sm font-medium wrap-anywhere text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:no-underline"
+            >
+              {label.text}
+            </a>
+          );
+        })}
+      </nav>
+      {context.renderTab ? (
+        context.renderTab(active)
+      ) : active.type === 'TypeList' ? (
+        <ZoneListWindow list={active.props} />
+      ) : null}
+    </section>
+  );
+}
+
 // Section already supplies a heading ID. A stand-alone Heading needs an anchor of its own.
 export const readingComponents = {
+  ListTabs,
   TypeList(props: Record<string, unknown>) {
     return <ZoneListWindow list={props} />;
   },
@@ -80,16 +145,33 @@ export const readingComponents = {
   },
 };
 
-export function readingSections(document: CompositionDocument, locale: string) {
-  const sections = [];
+/** Build the shared reader and its index from the same visible nodes. A list switch has no subject type. */
+export function zoneReadingLayout(document: CompositionDocument) {
+  const nodes = new Map<string, CompositionNode>();
+  const activeLists = new Set<string>();
   const omitted = new Set<string>();
-  for (const { type, props } of walkStructuralContent(platformRegistry, document.content)) {
+  for (const node of walkStructuralContent(platformRegistry, document.content)) {
+    const { type, props } = node;
     if (omitted.has(props.id)) continue;
-    // Zone RoutePage supplies no personal content, so the shared layout drops this entire slot.
+    // The shared layout drops the personal slot on Zone routes.
     if (type === 'Slot' && props.name === 'personal') {
       for (const child of walkStructuralContent(platformRegistry, props.children)) omitted.add(child.props.id);
       continue;
     }
+    if (type === 'ListTabs' && Array.isArray(props.children)) {
+      for (const child of props.children.filter(isListTab)) {
+        if (child.props.id === props.active) activeLists.add(child.props.id);
+        else omitted.add(child.props.id);
+      }
+    }
+    nodes.set(props.id, node);
+  }
+  return { nodes, activeLists };
+}
+
+export function readingSections(layout: ReturnType<typeof zoneReadingLayout>, locale: string) {
+  const sections = [];
+  for (const { type, props } of layout.nodes.values()) {
     if (type !== 'Section' && !(type === 'Heading' && props.level === 2)) continue;
     const title = pageText(type === 'Section' ? props.title : props.text, locale);
     if (!title.text.trim()) continue;
@@ -185,21 +267,19 @@ export function ZoneReadingSections({
   readableLists,
   multipleLists,
   nodes,
+  renderTab,
   children,
 }: {
-  visit: ZoneVisit;
-  page: ReceivedZonePage;
   sections: Sections;
   readableLists: ReadonlySet<string>;
   multipleLists: boolean;
-  nodes?: ReadonlyMap<string, CompositionNode> | undefined;
   children: ReactNode;
-}) {
+} & ListReader) {
   const address = zoneVisitHref(visit);
   const mixed = multipleLists || !!nodes;
   const content = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDetailsElement>(null);
-  const arrived = useRef<{ address: string; origin: BookOrigin | undefined; heading: string | undefined } | null>(null);
+  const arrived = useRef<{ address: string; origin: ListOrigin | undefined; heading: string | undefined } | null>(null);
   const [mounted, setMounted] = useState<{ page: ReceivedZonePage; entries: ReadingEntry[] }>();
   const [missing, setMissing] = useState(false);
   const entries = mixed && mounted?.page === page ? mounted.entries : sections;
@@ -210,7 +290,7 @@ export function ZoneReadingSections({
     const document = root.ownerDocument;
     const previous = arrived.current;
     const fresh = previous?.address !== address;
-    const origin = fresh ? takeBookOrigin(root) : previous.origin;
+    const origin = fresh ? takeListOrigin(root) : previous.origin;
     const headingId = !fresh ? previous.heading : origin ? undefined : savedHeading(document, address);
     arrived.current = { address, origin, heading: headingId };
     const active = document.activeElement;
@@ -243,7 +323,7 @@ export function ZoneReadingSections({
   }, [address, page, nodes, mixed, visit, sections, readableLists]);
 
   function leaving(event: MouseEvent<HTMLDivElement>) {
-    if (!ordinaryClick(event) || rememberBookOrigin(event, { visit })) return;
+    if (!ordinaryClick(event) || rememberListOrigin(event, { visit })) return;
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
     if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
     const browser = link.ownerDocument.defaultView;
@@ -320,7 +400,7 @@ export function ZoneReadingSections({
         <div role="status" aria-atomic="true">
           {missing && (
             <div className="mb-4 flex min-w-0 flex-wrap items-center gap-x-3 rounded-md border p-3 text-sm wrap-anywhere">
-              <p>{m.book_return_missing({}, options)}</p>
+              <p>{m.zone_return_missing({}, options)}</p>
               {visit.cursor && (
                 <a
                   href={zoneListHref(visit)}
@@ -332,7 +412,9 @@ export function ZoneReadingSections({
             </div>
           )}
         </div>
-        <MixedLists.Provider value={mixed ? { visit, page } : undefined}>{children}</MixedLists.Provider>
+        <MixedLists.Provider value={mixed ? { visit, page, nodes, renderTab } : undefined}>
+          {children}
+        </MixedLists.Provider>
       </div>
     </>
   );
