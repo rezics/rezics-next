@@ -63,6 +63,7 @@ const listQuery = t.Object(
 const instant = t.String({ format: 'date-time', minLength: 24, maxLength: 24 });
 const searchQuery = t.Object(
   {
+    dayBounds: t.Optional(t.Array(instant, { minItems: 2, maxItems: 32 })),
     q: t.Optional(t.String({ minLength: 1, maxLength: MEMO_QUERY_LENGTH })),
     tag: t.Optional(tag),
     pinned: t.Optional(t.Boolean()),
@@ -160,7 +161,11 @@ export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDep
         body: strictContentSchema(searchQuery),
         response: response(
           t.Object(
-            { ...page(summary).properties, examined: t.Integer({ minimum: 0, maximum: MEMO_SEARCH_WINDOW }) },
+            {
+              ...page(summary).properties,
+              examined: t.Integer({ minimum: 0, maximum: MEMO_SEARCH_WINDOW }),
+              dayCounts: t.Optional(t.Array(t.Integer({ minimum: 0, maximum: 21 }), { minItems: 1, maxItems: 31 })),
+            },
             closed,
           ),
         ),

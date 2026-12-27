@@ -11,9 +11,11 @@ import {
   memoTagKey,
 } from './organization.ts';
 import type { MemoSummaryRow } from './store.ts';
+import dayCounts from './day-counts.sql';
 import searchPage from './search-page.sql';
 
 export type MemoSearch = KnowledgePageInput & {
+  dayBounds?: string[];
   q?: string;
   tag?: string;
   pinned?: boolean;
@@ -21,6 +23,24 @@ export type MemoSearch = KnowledgePageInput & {
   until?: string;
   order?: 'newest' | 'oldest';
 };
+
+export async function countMemoDays(client: AccessClient, route: number, owner: string, input: MemoSearch) {
+  const bounds = input.dayBounds;
+  if (!Array.isArray(bounds) || bounds.length < 2 || bounds.length > 32 || Object.keys(input).length !== 1)
+    throw new KnowledgeInvalidInputError();
+  // Local days may change length or repeat across a date line shift.
+  const hour = 3_600_000;
+  const times = bounds.map((value) => Date.parse(memoInstant(value)));
+  for (let i = 1; i < times.length; i++) {
+    const duration = times[i]! - times[i - 1]!;
+    if (duration <= 0 || duration > 48 * hour || times[i]! - times[0]! > 32 * 24 * hour)
+      throw new KnowledgeInvalidInputError();
+  }
+  const params = nativeQueryValues(dayCounts, { route, owner, starts: bounds.slice(0, -1), ends: bounds.slice(1) });
+  const { rows } = await client.query<{ total: number }>(dayCounts.sql, params);
+  if (rows.length !== bounds.length - 1) throw new Error('Incomplete memo day counts');
+  return rows.map(({ total }) => total);
+}
 
 export function memoFilters(input: MemoSearch) {
   const from = input.from === undefined ? null : memoInstant(input.from);
