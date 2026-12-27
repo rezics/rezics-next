@@ -86,6 +86,9 @@ language and history entry. Reread the page on Back and focus the same row if st
 A missing bookmark or withdrawn chapter never redirects to a sibling. An expired page can restart
 at the first page. No Subject, checkpoint, export or device bookmark participates.
 
+[Compare two passages](../continue/parallel-reading.md) to keep an observation about an ordered
+pair in this browser. Either source can become unavailable without removing the observation.
+
 [Study cards](../continue/study.md) turn a checked account bookmark into a local question.
 Each answer requires a fresh read of the exact saved passage.
 
