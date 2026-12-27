@@ -1,0 +1,120 @@
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ExternalLink } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { exactRevisionHref, replySelector } from './exact-revision-href';
+import { checkReplyEvidence, type ReplyEdition, type ReplyEvidence } from './reply-evidence';
+
+/** Mounted only for the open row. Page, reader and revision changes unmount the disclosure. */
+export function ReplyEditionChoice({
+  id,
+  path,
+  reply,
+  reader,
+  current,
+  onCheck,
+}: {
+  id: string;
+  path: string;
+  reply: ReplyEvidence;
+  reader: string | null;
+  current: () => boolean;
+  onCheck: (subjects: string[] | null) => void;
+}) {
+  const [edition, setEdition] = useState<ReplyEdition | null>();
+  const [attempt, retry] = useState(0);
+  const live = useRef({ current, onCheck });
+  live.current = { current, onCheck };
+  const panel = useRef<HTMLDivElement>(null);
+  const locale = getLocale();
+  const { postId, revisionId } = reply;
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = controller.signal;
+    void checkReplyEvidence({ data: { postId, revisionId, reader, edition: { id, locale } }, signal })
+      .then((result) => {
+        if (signal.aborted || !live.current.current()) return;
+        if (result.state === 'lost') return live.current.onCheck(null);
+        if (result.state === 'ready') {
+          live.current.onCheck(result.subjects);
+          if (result.edition?.id === id) return setEdition(result.edition);
+        }
+        setEdition(null);
+      })
+      .catch(() => {
+        if (!signal.aborted && live.current.current()) setEdition(null);
+      });
+    return () => controller.abort();
+  }, [attempt, id, locale, postId, reader, revisionId]);
+
+  useEffect(() => {
+    if (edition === undefined) return;
+    const row = panel.current?.parentElement;
+    if (row?.contains(document.activeElement) || document.activeElement === document.body)
+      row?.scrollIntoView({ block: 'nearest' });
+  }, [edition]);
+
+  return (
+    <div
+      ref={panel}
+      className="space-y-2 pb-3 text-sm wrap-anywhere"
+      onClickCapture={(event) => {
+        if (!current()) event.preventDefault();
+      }}
+    >
+      {edition === undefined ? (
+        <p role="status">{m.candidate_loading()}</p>
+      ) : edition === null ? (
+        <>
+          <p role="alert">{m.reply_evidence_edition_failed()}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            onClick={() => {
+              panel.current?.parentElement?.querySelector('button')?.focus();
+              setEdition(undefined);
+              retry(attempt + 1);
+            }}
+          >
+            {m.subject_view_retry()}
+          </Button>
+        </>
+      ) : (
+        <>
+          <p role="status" className="font-medium">{edition.facts || m.reply_evidence_edition_unknown()}</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <a
+              className={buttonVariants({ className: 'ui-control' })}
+              href={path + '/edit?reply=' + replySelector(reply)}
+            >
+              {m.reply_evidence_edition_edit()}
+            </a>
+            <a
+              href={path + '/sources'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ui-touch-target inline-flex min-h-9 items-center gap-1 underline underline-offset-4"
+            >
+              {m.subject_sources()} · {m.changes_revision({ revision: edition.revision })}
+              <ExternalLink className="size-3.5" aria-hidden />
+              <span className="sr-only">{m.catalogue_context_new_tab()}</span>
+            </a>
+            <a
+              href={exactRevisionHref(reply, locale)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ui-touch-target inline-flex min-h-9 items-center gap-1 underline underline-offset-4"
+            >
+              {m.reply_evidence_back()} <bdi className="font-mono">{shortenIdentifier(revisionId)}</bdi>
+              <ExternalLink className="size-3.5" aria-hidden />
+              <span className="sr-only">{m.catalogue_context_new_tab()}</span>
+            </a>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

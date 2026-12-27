@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { QueryClientContext } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -10,10 +10,15 @@ import { ResourceDetailsDialog } from '../resource-details';
 import { readOriginalSubjectWindow, type SubjectPreviewRecord } from '../subject/preview-lookup';
 import { subjectHref } from '../subject/subject-href';
 import { replySelector } from './exact-revision-href';
+import { ReplyEditionChoice } from './reply-edition-choice';
 import { checkReplyEvidence, type ReplyEvidence } from './reply-evidence';
 
 type Entry = { reply: ReplyEvidence; current: () => boolean; originSubject?: string | undefined };
 const windowSize = 4;
+
+function orderedSubjects(subjects: string[], origin?: string) {
+  return origin && subjects.includes(origin) ? [origin, ...subjects.filter((id) => id !== origin)] : subjects;
+}
 
 export function ReplyCorrection(props: Entry) {
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -54,7 +59,7 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
   const [attempt, retry] = useState(0);
   const [start, setStart] = useState(0);
   const [page, setPage] = useState<{
-    state: 'lost' | 'failed' | 'ready';
+    state: 'lost' | 'failed' | 'ready' | 'changed';
     ids: string[];
     records: Map<string, SubjectPreviewRecord>;
     key: string;
@@ -62,15 +67,17 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
   const { postId, revisionId } = reply;
   const key = JSON.stringify([postId, revisionId, originSubject, start, attempt]);
   const restoreFocus = useRef(false);
-  const firstChoice = useRef<HTMLAnchorElement>(null);
+  const [expanded, expand] = useState<{ key: string; id: string }>();
+  const choices = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (page?.key === key && restoreFocus.current) {
       restoreFocus.current = false;
-      firstChoice.current?.focus();
+      choices.current?.querySelector<HTMLElement>('li :is(a,button), button:enabled')?.focus();
     }
   }, [key, page]);
   function navigate(next: number) {
     restoreFocus.current = true;
+    expand(undefined);
     setStart(next);
   }
   const active = () =>
@@ -87,11 +94,7 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
     const signal = controller.signal;
     async function load(reader: string | null) {
       const source = await checkReplyEvidence({ data: { postId, revisionId, reader }, signal });
-      const subjects = source.state === 'ready' ? source.subjects : [];
-      const ids =
-        originSubject && subjects.includes(originSubject)
-          ? [originSubject, ...subjects.filter((id) => id !== originSubject)]
-          : subjects;
+      const ids = source.state === 'ready' ? orderedSubjects(source.subjects, originSubject) : [];
       const window = ids.slice(start, start + windowSize);
       const records = window.length
         ? await readOriginalSubjectWindow(window, null, signal)
@@ -109,6 +112,7 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
   const ids = page.ids.slice(start, start + windowSize);
   const partial = page.records.size < ids.length || (start > 0 && !ids.length);
   const message =
+    page.state === 'changed' ? m.reply_evidence_edition_updated() :
     page.state === 'lost'
       ? m.reply_evidence_unavailable()
       : page.state === 'failed'
@@ -119,37 +123,72 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
             ? m.reply_evidence_partial()
             : null;
   return (
-    <>
+    <div className="space-y-3" ref={choices}>
       {page.records.size > 0 && (
         <>
           <p className="text-sm text-muted-foreground">{m.reply_evidence_choose()}</p>
           <ul className="divide-y">
             {ids
               .filter((id) => page.records.has(id))
-              .map((id, index) => {
+              .map((id) => {
                 const subject = page.records.get(id);
                 if (!subject) return null;
                 const path = subjectHref({ id, label: subject.title }, locale).href;
+                const edition = subject.types[0] === 'bf:Instance';
+                const opened = expanded?.key === key && expanded.id === id;
+                const rowClass =
+                  'group flex min-h-11 w-full items-center justify-between gap-3 py-3 text-start wrap-anywhere focus-visible:outline-ring';
+                const label = (
+                  <span className="min-w-0">
+                    <bdi className="block font-medium group-hover:underline">{subject.title}</bdi>
+                    {subject.description && <span className="line-clamp-2 text-sm">{subject.description}</span>}
+                    <span className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">
+                      {edition ? m.content_edition_details() : subject.typeLabel || subject.types[0]}
+                      <bdi className="font-mono">{shortenIdentifier(id, page.ids)}</bdi>
+                    </span>
+                  </span>
+                );
                 return (
                   <li key={id}>
-                    <a
-                      ref={index === 0 ? firstChoice : undefined}
-                      className="group flex min-h-11 items-center justify-between gap-3 py-3 wrap-anywhere focus-visible:outline-ring"
-                      href={path + '/edit?reply=' + replySelector(reply)}
-                      onClick={(event) => {
-                        if (!active()) event.preventDefault();
-                      }}
-                    >
-                      <span className="min-w-0">
-                        <bdi className="block font-medium group-hover:underline">{subject.title}</bdi>
-                        {subject.description && <span className="line-clamp-2 text-sm">{subject.description}</span>}
-                        <span className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">
-                          {subject.typeLabel || subject.types[0]}
-                          <bdi className="font-mono">{shortenIdentifier(id, page.ids)}</bdi>
-                        </span>
-                      </span>
-                      <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-                    </a>
+                    {edition ? (
+                      <button
+                        type="button"
+                        className={rowClass}
+                        aria-expanded={opened}
+                        onClick={() => active() && expand(opened ? undefined : { key, id })}
+                      >
+                        {label}
+                        <ChevronDown aria-hidden className={opened ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'} />
+                      </button>
+                    ) : (
+                      <a
+                        className={rowClass}
+                        href={path + '/edit?reply=' + replySelector(reply)}
+                        onClick={(event) => {
+                          if (!active()) event.preventDefault();
+                        }}
+                      >
+                        {label}
+                        <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+                      </a>
+                    )}
+                    {edition && opened && (
+                      <ReplyEditionChoice
+                        id={id}
+                        path={path}
+                        reply={reply}
+                        reader={reader}
+                        current={active}
+                        onCheck={(subjects) => {
+                          const fresh = subjects && orderedSubjects(subjects, originSubject);
+                          if (fresh && fresh.length === page.ids.length && fresh.every((value, i) => value === page.ids[i]))
+                            return;
+                          restoreFocus.current = true;
+                          expand(undefined);
+                          setPage({ key, ids: [], records: new Map(), state: fresh ? 'changed' : 'lost' });
+                        }}
+                      />
+                    )}
                   </li>
                 );
               })}
@@ -159,7 +198,10 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
       {message && (
         <div className="space-y-2">
           <p role="status">{message}</p>
-          <Button type="button" className="ui-control" variant="outline" onClick={() => retry(attempt + 1)}>
+          <Button type="button" className="ui-control" variant="outline" onClick={() => {
+            navigate(start);
+            retry(attempt + 1);
+          }}>
             {m.subject_view_retry()}
           </Button>
         </div>
@@ -191,6 +233,6 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
           </Button>
         </div>
       )}
-    </>
+    </div>
   );
 }
