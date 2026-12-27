@@ -34,13 +34,32 @@ Connect targets the idle signed-in file input at `/studio/conversations?create=1
 File selection, search and review stay in memory. Sign-in carries only a return address.
 To keep a review, export the JSON and select that file again after signing in. An account
 change in a different tab leaves an active local review in place until you clear it or leave.
-The archive worker retains at most 10,000 records and 64 MiB of native data under the reader's
-limits. A new title or source filter scans those labels once. Keep matching positions in source
-order for direct access to each page of 12 summaries. Page two starts at match 13, even when
-the export contains invalid records or repeated titles. Only the chosen record enters the form.
-Cancel terminates the worker. Retry reads the same input afresh. Clearing or leaving releases it.
+The [archive worker](../apps/web/src/conversations/archive.worker.ts) retains up to 10,000
+records and 64 MiB of native data under the reader's limits. Check warnings even when
+there are matches. A later file can be unreadable. Cancel terminates the worker. Retry
+reads the same input afresh. Clearing or leaving releases it.
 
-A current branch follows only the indicated turn and its parents. Without that hint, multiple
+### Find an exchange across branches
+
+[Choosing between identical titles](research/product-visits/archivepick.md) can require
+a reply outside the current path. In a batch with several readable conversations, a title
+or source filter alone returns one row per conversation. Preview the current message
+or, without a hint, the first message. An additional or standalone message phrase returns
+one row per matching turn in the qualifying conversations. Show the readable conversation
+number, message number, recorded source and local message time where available. A branch
+label compares the message with the supplied endpoint and its parents. Back restores
+the same page and result, including when the next result belongs to the same conversation.
+
+On submission, compare labels once per record. With a phrase, scan the visible body text
+of qualifying messages once, ignoring case and collapsing whitespace. Exclude concealed
+text and metadata. Keep only matching positions in source order, bounded by the retained
+messages. A page reads up to 12 positions directly, extracting context and checking ancestry
+within those conversations (at most 2,000 turns each). The thirteenth result can be another
+reply within the same conversation. Opening sends only the chosen record to the form.
+
+A message result opens with nothing selected. Jump to the original turn or explicitly
+select its parent chain including the turn itself. Ordinary conversation review still
+uses the source hint to select the indicated turn and its parents. Without that hint, multiple
 branch ends start with no selection. The import and publication forms share the same selection
 controls. A second worker validates the preview, using the native projection for subsets, aliases
 and literal replacements. An intact record preserves silent addressees too. The editor and JSON

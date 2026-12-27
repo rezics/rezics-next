@@ -120,6 +120,7 @@ export function Transcript({
   source,
   actions,
   heading = true,
+  archiveMatch,
   author,
   selection,
 }: {
@@ -127,6 +128,7 @@ export function Transcript({
   source?: Source;
   actions?: Actions;
   heading?: boolean;
+  archiveMatch?: string | undefined;
   author?: { branch?: string | undefined; focus?: string | undefined; showInDraft: (id: string) => void };
   selection?: ComparisonSelection | undefined;
 }) {
@@ -150,7 +152,8 @@ export function Transcript({
   const [query, setQuery] = useState('');
   const [hit, setHit] = useState(0);
   const [start, setStart] = useState(() => {
-    const i = author?.focus ? messages.findIndex((message) => message.id === author.focus) : 0;
+    const initial = archiveMatch ?? author?.focus;
+    const i = initial ? messages.findIndex((message) => message.id === initial) : 0;
     return Math.floor(Math.max(0, i) / windowSize) * windowSize;
   });
   const TurnTitle = source ? 'h2' : heading ? 'h4' : 'h3';
@@ -362,6 +365,7 @@ export function Transcript({
       )}
       {messages.length > 1 && (
         <div className="flex min-w-0 flex-wrap items-start gap-2">
+          {archiveMatch && jump(archiveMatch, m.conversation_jump())}
           <Menu
             title={m.conversation_jump()}
             closeOnNavigation

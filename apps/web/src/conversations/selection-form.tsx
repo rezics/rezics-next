@@ -30,7 +30,7 @@ type Props = {
   titleLabel: string;
   previewTitle?: string | undefined;
   cancelLabel: string;
-  imported?: { currentId: string | undefined };
+  imported?: { currentId: string | undefined; match: number | undefined };
   error: string;
   disabled: boolean;
   prepare?: (() => void) | undefined;
@@ -55,9 +55,14 @@ export function SelectionForm({
 }: Props) {
   const { messages } = conversation;
   const currentId = imported?.currentId;
+  const match = imported?.match;
+  const matchId = match !== undefined ? messages[match]!.id : undefined;
   const current = useMemo(() => (currentId ? branchIds(messages, currentId) : []), [currentId, messages]);
-  const original =
-    current.length === selection.messageIds.length && current.every((id, i) => id === selection.messageIds[i]);
+  const matchedBranch = useMemo(() => (matchId ? branchIds(messages, matchId) : []), [matchId, messages]);
+  const isSelected = (ids: string[]) =>
+    ids.length === selection.messageIds.length && ids.every((id, i) => id === selection.messageIds[i]);
+  const original = isSelected(current);
+  const matched = isSelected(matchedBranch);
   const summary = useRef<HTMLSpanElement>(null);
   const nextField = useRef<number | undefined>(undefined);
   const rules = useRef<HTMLDivElement>(null);
@@ -203,7 +208,20 @@ export function SelectionForm({
         options
       )}
       <div className={row}>
-        {currentId && current.length < messages.length && (
+        {matchId && match !== undefined && (
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control shrink"
+            disabled={disabled}
+            aria-pressed={matched}
+            onClick={() => change({ messageIds: matchedBranch })}
+          >
+            {matched && <Check aria-hidden />}
+            {m.conversation_archive_select({ number: String(match + 1) })}
+          </Button>
+        )}
+        {currentId && currentId !== matchId && current.length < messages.length && (
           <Button
             type="button"
             variant="outline"
@@ -278,6 +296,7 @@ export function SelectionForm({
       <Transcript
         conversation={conversation}
         heading={false}
+        archiveMatch={matchId}
         selection={
           disabled
             ? undefined
