@@ -5,6 +5,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+import { PracticeChoices, PracticeHeading, PracticeStart, type Practice, type PracticeReturn } from './study-practice';
 import { StudyNavigation } from './study-navigation';
 import { StudySource, StudyRatings } from './study-content';
 import type { PassageKey, PassageRead, PassageResult } from './passage-directory-read';
@@ -16,6 +17,7 @@ type Props = {
   enabled: boolean;
   admitted: boolean;
   locale: Locale;
+  resume: PracticeReturn | undefined;
   returning: PassageKey | undefined;
   opening: boolean;
   dismissBookmark: () => void;
@@ -24,7 +26,7 @@ type Props = {
   denied: () => void;
 };
 type Draft = { previous?: StudyCard; target: PassageKey; prompt: string };
-type Undo = { cards: StudyCard[]; target: PassageKey };
+type Undo = { cards: StudyCard[]; target: PassageKey; practice: Practice | undefined };
 const byDue = (a: StudyCard, b: StudyCard) => a.due - b.due;
 const idOf = (card: StudyCard) => passageId(card.target);
 
@@ -33,6 +35,7 @@ export function useStudyCards({
   enabled,
   admitted,
   locale,
+  resume,
   returning,
   opening,
   dismissBookmark,
@@ -45,6 +48,8 @@ export function useStudyCards({
   const [storage, setStorage] = useState<'conflict' | 'unavailable'>();
   const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState(!!returning);
+  const continuation = useRef(resume);
+  const [practice, setPractice] = useState<Practice>();
   const [selected, setSelected] = useState(returning && passageId(returning));
   const [now, setNow] = useState(Date.now);
   const [undo, setUndo] = useState<Undo>();
@@ -59,7 +64,9 @@ export function useStudyCards({
   const lifetime = useRef<AbortController | null>(null);
   const pending = useRef<AbortController | null>(null);
   const cards = deck?.cards ?? [];
-  const current = cards.find((card) => idOf(card) === selected) ?? cards[0];
+  const current = practice
+    ? cards.find((card) => idOf(card) === practice.remaining[0])
+    : (cards.find((card) => idOf(card) === selected) ?? cards[0]);
   const due = cards.filter((card) => card.due <= now).length;
   const busy = saving || opening;
   const tied = current && cards.some((item) => item !== current && item.prompt === current.prompt);
@@ -80,10 +87,17 @@ export function useStudyCards({
     focus.current = true;
   }
 
+  function move(next?: Practice) {
+    setPractice(next);
+    if (!next && undo?.practice) setUndo({ ...undo, practice: undefined });
+    review();
+  }
+
   // A directory page change does not replace an in-progress question. Session changes unmount Directory.
   const ready = enabled && !!reader && (admitted || !!deck);
   useLayoutEffect(() => {
     if (!ready || !reader) {
+      setPractice(undefined);
       setDeck(undefined);
       setStorage(undefined);
       setSaving(false);
@@ -99,6 +113,9 @@ export function useStudyCards({
       if (controller.signal.aborted) return;
       if (result.state !== 'ready') return setStorage(result.state);
       setStorage(undefined);
+      const saved = continuation.current;
+      continuation.current = undefined;
+      if (saved && saved.version === result.deck.version) setPractice(saved.round);
       setDeck({ ...result.deck, cards: result.deck.cards.sort(byDue) });
       setNow(Date.now());
     });
@@ -155,7 +172,13 @@ export function useStudyCards({
     setSaving(false);
     if (result.state !== 'ready') return setStorage(result.state);
     setStorage(undefined);
-    setUndo(restore ? { cards, target: restore } : undefined);
+    setUndo(restore ? { cards, target: restore, practice } : undefined);
+    if (practice) {
+      // A replacement follows its new bookmark. Removal advances. Undo restores the prior round.
+      const remaining = practice.remaining.slice(1);
+      if (target) remaining.unshift(passageId(target));
+      setPractice(restore ? { ...practice, remaining } : undo?.practice);
+    }
     setDeck({ ...result.deck, cards: result.deck.cards.sort(byDue) });
     review(target);
   }
@@ -169,7 +192,7 @@ export function useStudyCards({
   }
 
   function reload() {
-    review();
+    move();
     setUndo(undefined);
     setDeck(undefined);
     setStorage(undefined);
@@ -177,7 +200,7 @@ export function useStudyCards({
   }
 
   const studyAction: StudyAction = (target) => {
-    if (!deck || !ready) return null;
+    if (!deck || !ready || (practice && mode !== 'replace')) return null;
     const existing = cards.find((card) => idOf(card) === passageId(target));
     const replacing = mode === 'replace';
     return (
@@ -259,7 +282,11 @@ export function useStudyCards({
               }
             }}
           >
-            <p className="text-muted-foreground">{m.study_scope()}</p>
+            {practice && !draft && mode === 'review' ? (
+              <PracticeHeading practice={practice} busy={busy} move={move} />
+            ) : (
+              <p className="text-muted-foreground">{m.study_scope()}</p>
+            )}
             {draft ? (
               <form
                 className="space-y-3"
@@ -302,15 +329,31 @@ export function useStudyCards({
                 </div>
                 <h3 className="text-xl leading-snug font-semibold" dir="auto">
                   {current.prompt}
-                  {tied && (
-                    <bdi className="ms-2 text-sm font-normal text-muted-foreground">
-                      {shortenIdentifier(
-                        current.target.id,
-                        cards.map((item) => item.target.id),
-                      )}
-                    </bdi>
-                  )}
                 </h3>
+                {(practice || tied) && !answer && (
+                  <p className="text-muted-foreground">
+                    {m.library_passage_release({
+                      ref: shortenIdentifier(
+                        current.target.publicationRevisionId,
+                        cards.map((item) => item.target.publicationRevisionId),
+                      ),
+                    })}
+                    {tied &&
+                      cards.some(
+                        (item) =>
+                          item !== current &&
+                          item.prompt === current.prompt &&
+                          item.target.publicationRevisionId === current.target.publicationRevisionId,
+                      ) && (
+                        <bdi className="ms-2 text-sm font-normal text-muted-foreground">
+                          {shortenIdentifier(
+                            current.target.id,
+                            cards.map((item) => item.target.id),
+                          )}
+                        </bdi>
+                      )}
+                  </p>
+                )}
                 {mode !== 'review' ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <p>{mode === 'remove' ? m.study_confirm() : m.study_choose()}</p>
@@ -341,19 +384,24 @@ export function useStudyCards({
                       {!source && !loading && (
                         <Button onClick={() => void reveal(current.target)}>{m.study_reveal()}</Button>
                       )}
-                      {answer && current.due <= now && (
-                        <StudyRatings
-                          current={current}
-                          locale={locale}
-                          disabled={busy || conflict}
-                          grade={(rated) =>
-                            void commit(
-                              cards.map((item) => (item === current ? rated : item)),
-                              undefined,
-                              current.target,
-                            )
-                          }
-                        />
+                      {practice ? (
+                        <PracticeChoices practice={practice} revealed={!!answer} busy={busy} move={move} />
+                      ) : (
+                        answer &&
+                        current.due <= now && (
+                          <StudyRatings
+                            current={current}
+                            locale={locale}
+                            disabled={busy || conflict}
+                            grade={(rated) =>
+                              void commit(
+                                cards.map((item) => (item === current ? rated : item)),
+                                undefined,
+                                current.target,
+                              )
+                            }
+                          />
+                        )
                       )}
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -395,7 +443,7 @@ export function useStudyCards({
                         {m.study_remove()}
                       </Button>
                     </div>
-                    {cards.length > 1 && (
+                    {!practice && cards.length > 1 && (
                       <StudyNavigation
                         key={idOf(current)}
                         cards={cards}
@@ -410,9 +458,9 @@ export function useStudyCards({
                 )}
               </>
             ) : (
-              <p>{m.study_empty()}</p>
+              !practice && <p>{m.study_empty()}</p>
             )}
-            {undo && !draft && mode === 'review' && (
+            {undo && (!practice || undo.practice) && !draft && mode === 'review' && (
               <div className="flex flex-wrap items-center gap-2" role="status">
                 {previous && previous !== current && (
                   <span className="text-muted-foreground">
@@ -429,9 +477,16 @@ export function useStudyCards({
                 </Button>
               </div>
             )}
+            {!practice && current && !draft && mode === 'review' && (
+              <PracticeStart cards={cards} busy={busy || conflict} move={move} />
+            )}
           </div>
         )}
       </div>
     );
-  return { studyAction, studyPanel };
+  return {
+    studyAction,
+    studyPanel,
+    practice: practice && deck ? { round: practice, version: deck.version } : undefined,
+  };
 }

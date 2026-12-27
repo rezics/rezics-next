@@ -170,7 +170,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
           observer,
           locale,
           session.subject,
-          { window: windowPage, target, study: !!studyFailure },
+          { window: windowPage, target, study: !!studyFailure, ...(studyFailure && practice && { practice }) },
           response.address,
         ).catch(() => false);
         if (!moved && studyFailure) return studyFailure({ state: 'unavailable' });
@@ -187,11 +187,12 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
   }
 
   const page = result?.state === 'listed' ? result.page : undefined;
-  const { studyPanel, studyAction } = useStudyCards({
+  const { studyPanel, studyAction, practice } = useStudyCards({
     reader: session.subject,
     enabled: expanded && !!session.csrfToken && result?.state !== 'denied',
     admitted: !!page,
     locale,
+    resume: visit?.origin.practice,
     returning: visit?.origin.study ? visit.origin.target : undefined,
     opening,
     dismissBookmark: () => setChoice(undefined),

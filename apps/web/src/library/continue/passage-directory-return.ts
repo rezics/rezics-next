@@ -7,10 +7,11 @@ import type { BookChapterPage } from '../../books/reader/source';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { PageTrail } from '../../search/visited-pages';
 import type { RecoveryObserver } from '../application';
+import type { PracticeReturn } from './study-practice';
 import type { PassageKey } from './passage-directory-read';
 
 export type DirectoryWindow = { cursor: string | undefined; trail: PageTrail };
-type Origin = { window: DirectoryWindow; target: PassageKey; study?: boolean };
+type Origin = { window: DirectoryWindow; target: PassageKey; study?: boolean; practice?: PracticeReturn };
 export type PassageExit = {
   preview: 'passages';
   go(): void;
