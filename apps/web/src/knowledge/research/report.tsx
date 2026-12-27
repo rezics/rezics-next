@@ -41,9 +41,11 @@ export function EvidenceReport(selection: EvidenceSelection) {
           writing
             ? m.research_report_privacy()
             : m.research_report_checked({
-                date: new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(
-                  new Date(selection.checkedAt),
-                ),
+                date: new Intl.DateTimeFormat(getLocale(), {
+                  dateStyle: 'medium',
+                  timeStyle: 'long',
+                  timeZone: 'UTC',
+                }).format(new Date(selection.checkedAt)),
               })
         }
         finalFocus={() => trigger.current ?? false}
