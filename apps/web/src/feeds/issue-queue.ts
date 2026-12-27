@@ -11,10 +11,10 @@ type Read = (
 ) => ReturnType<typeof loadAuthorUpdates>;
 type Row = Issue & { accountId: string; key: string };
 export type QueueRow = Row & { read: boolean; starred: boolean };
-export type QueueFilter = 'unread' | 'read' | 'starred';
+export type QueueFilter = 'all' | 'unread' | 'read' | 'starred';
 type Point = { cursor: string | null; after?: string; recent: string[] };
 type Start = Point | 'unavailable' | null;
-type Source = { accountId: string; start: Start; items: Row[]; next: Point | null; budget: number };
+type Source = { accountId: string; start: Start; items: (Row & { read: boolean })[]; next: Point | null; budget: number };
 
 // Reopen each contributing native page instead of carrying a title or excerpt across a move.
 export function issueQueue(
@@ -25,7 +25,6 @@ export function issueQueue(
   read: Read,
 ) {
   if (filter === 'starred') return starredIssues(reader, authors, cursor, read);
-  const marked = filter === 'read';
   return withMarks(async (db) => {
     const starts: Start[] = cursor ? JSON.parse(cursor) : authors.map(() => ({ cursor: null, recent: [] }));
     const sources: Source[] = authors.map((accountId, index) => ({
@@ -52,7 +51,7 @@ export function issueQueue(
         writer.next = result.next ? { cursor: result.next, recent: history } : null;
         const index = after ? result.items.findIndex((item) => item.threadId === after) : -1;
         if (after && index < 0) return false;
-        const rows = result.items.slice(index + 1).map((item) => ({
+        const rows = result.items.slice(index + 1).filter((item) => item.matches).map((item) => ({
           ...item,
           accountId,
           key: issueKey(reader, accountId, item.threadId),
@@ -61,7 +60,10 @@ export function issueQueue(
           db,
           rows.map((row) => row.key),
         );
-        writer.items = rows.filter((_, index) => flags[index] === marked);
+        writer.items = rows.flatMap((row, index) => {
+          const read = flags[index]!;
+          return filter === 'all' || read === (filter === 'read') ? [{ ...row, read }] : [];
+        });
         if (writer.items.length) break;
         writer.start = writer.next;
       }
@@ -73,7 +75,7 @@ export function issueQueue(
       if (pair.includes(false)) return 'expired' as const;
     }
 
-    const rows: Row[] = [];
+    const rows: Source['items'] = [];
     while (rows.length < 15) {
       let earliest: Source | undefined;
       for (const writer of sources) {
@@ -105,7 +107,7 @@ export function issueQueue(
       visible.map((row) => row.key),
     );
     return {
-      rows: visible.map((row, i) => ({ ...row, read: marked, starred: stars[i]! })),
+      rows: visible.map((row, i) => ({ ...row, starred: stars[i]! })),
       unavailable,
       next: remaining.some((point) => point && point !== 'unavailable') ? JSON.stringify(remaining) : null,
     };
@@ -145,7 +147,7 @@ async function starredIssues(reader: string, authors: string[], cursor: string |
       }
     }
     for (let i = 0; i < sources.length; i += 2) await Promise.all(sources.slice(i, i + 2).map(resolve));
-    const rows = items.flatMap((ref) => found.get(ref.key) ?? []);
+    const rows = items.flatMap((ref) => found.get(ref.key) ?? []).filter((row) => row.matches);
     const flags = await readMarks(
       db,
       rows.map((row) => row.key),
