@@ -1,3 +1,4 @@
+-- Apply the same inclusive creation ceiling inside every seek, before the limit.
 -- Every group is necessary. Descendants and ANY are unions inside a group.
 -- Read at most 13 keys per distinct choice, plus 13 for an eligible original Subject.
 WITH selected AS MATERIALIZED (
@@ -13,6 +14,7 @@ WITH selected AS MATERIALIZED (
       WHERE NOT :ascending::boolean
         AND entry.route = :route::integer AND entry.board_id = :board_id::uuid
         AND entry.choice_id = selected.choice_id
+        AND (entry.created_at, entry.thread_id) <= (:through_time::timestamptz, :through_id::uuid)
         AND (entry.created_at, entry.thread_id) < (:created_at::timestamptz, :thread_id::uuid)
       ORDER BY entry.created_at DESC, entry.thread_id DESC
       LIMIT :limit::integer
@@ -24,6 +26,7 @@ WITH selected AS MATERIALIZED (
       WHERE :ascending::boolean
         AND entry.route = :route::integer AND entry.board_id = :board_id::uuid
         AND entry.choice_id = selected.choice_id
+        AND (entry.created_at, entry.thread_id) <= (:through_time::timestamptz, :through_id::uuid)
         AND (entry.created_at, entry.thread_id) > (:created_at::timestamptz, :thread_id::uuid)
       ORDER BY entry.created_at ASC, entry.thread_id ASC
       LIMIT :limit::integer
@@ -37,6 +40,7 @@ WITH selected AS MATERIALIZED (
       AND entry.route = :route::integer AND entry.realm_id = :realm_id::uuid
       AND entry.board_id = :board_id::uuid AND entry.original_id = :subject_id::nullable(uuid)
       AND entry.active AND entry.kind = 'discussion'
+      AND (entry.thread_created_at, entry.thread_id) <= (:through_time::timestamptz, :through_id::uuid)
       AND (entry.thread_created_at, entry.thread_id) < (:created_at::timestamptz, :thread_id::uuid)
     ORDER BY entry.thread_created_at DESC, entry.thread_id DESC
     LIMIT :limit::integer
@@ -49,6 +53,7 @@ WITH selected AS MATERIALIZED (
       AND entry.route = :route::integer AND entry.realm_id = :realm_id::uuid
       AND entry.board_id = :board_id::uuid AND entry.original_id = :subject_id::nullable(uuid)
       AND entry.active AND entry.kind = 'discussion'
+      AND (entry.thread_created_at, entry.thread_id) <= (:through_time::timestamptz, :through_id::uuid)
       AND (entry.thread_created_at, entry.thread_id) > (:created_at::timestamptz, :thread_id::uuid)
     ORDER BY entry.thread_created_at ASC, entry.thread_id ASC
     LIMIT :limit::integer
@@ -60,6 +65,7 @@ WITH selected AS MATERIALIZED (
     WHERE NOT :ascending::boolean AND :subject_id::nullable(uuid) IS NULL
       AND entry.route = :route::integer AND entry.board_id = :board_id::uuid
       AND cardinality(:choices::uuid[]) = 0
+      AND (entry.created_at, entry.thread_id) <= (:through_time::timestamptz, :through_id::uuid)
       AND (entry.created_at, entry.thread_id) < (:created_at::timestamptz, :thread_id::uuid)
     ORDER BY entry.created_at DESC, entry.thread_id DESC
     LIMIT :limit::integer
@@ -71,6 +77,7 @@ WITH selected AS MATERIALIZED (
     WHERE :ascending::boolean AND :subject_id::nullable(uuid) IS NULL
       AND entry.route = :route::integer AND entry.board_id = :board_id::uuid
       AND cardinality(:choices::uuid[]) = 0
+      AND (entry.created_at, entry.thread_id) <= (:through_time::timestamptz, :through_id::uuid)
       AND (entry.created_at, entry.thread_id) > (:created_at::timestamptz, :thread_id::uuid)
     ORDER BY entry.created_at ASC, entry.thread_id ASC
     LIMIT :limit::integer

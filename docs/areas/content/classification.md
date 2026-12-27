@@ -88,6 +88,15 @@ refreshing board activity. Leave a full page of fenced or separated homes ahead 
 Realm. Resume after a worker restart, verify the healthy delivery and check that the blocked
 tickets remain unchanged. Restore co-location and let the next pass retire those tickets.
 Retry an acknowledgement without changing any listing rows and reuse the continuation.
+
+On a [busy board](../../../services/kernel/src/content/realm-discussions-contract.md#continue-reading-a-busy-board),
+publish a newer opening during page one and another between pages. Read oldest and newest
+first with the same filters on the public and private routes. Each traversal should finish
+its original creation range. A fresh visit sees newer openings. Publish an older draft,
+withdraw a source and remove the reader's access between requests. Require restart or live
+suppression as appropriate. Repeat with a linked original, an unrelated census update and
+a new link to an older discussion.
+
 Measure statements, rows, bytes, latency and maintenance backlog across three scales,
 increasing unrelated data, one hot value and hidden prefixes separately. Follow [complete operations](../../architecture.md#bounded-operations)
 and the [existing Content evidence rules](../content.capabilities.md#evidence-and-receiving).

@@ -34,16 +34,27 @@ async function reconcile(client: PoolClient, key: Locator, threadRoute: number) 
   if (!owner?.realm_id || !owner.placement) return null;
   const thread = await live.run(client, { ...key, route: threadRoute, realm_id: owner.realm_id });
   const choices = thread?.classification_choices.filter((id): id is string => id !== null) ?? [];
+  let appended = false;
   if (thread) {
     if (!thread.created_at) throw new Error('Missing classification creation key');
-    await advance.run(client, { ...key, created_at: thread.created_at, revision: thread.classification_revision });
+    const change = await advance.run(client, {
+      ...key,
+      created_at: thread.created_at,
+      revision: thread.classification_revision,
+    });
+    // A pre-existing dirty ticket can represent a hole at the same revision.
+    appended = !!owner.source_ticket && owner.dirty === false && change?.inserted === true;
     if (choices.length) await insert.run(client, { ...key, created_at: thread.created_at, choices });
   } else {
     await withdraw.run(client, key);
   }
   const removed = await client.query(remove.sql, nativeQueryValues(remove, { ...key, choices }));
   if (removed.rowCount === 33) return null;
-  await complete.run(client, key);
+  await complete.run(client, {
+    ...key,
+    created_at: thread?.created_at ?? '-infinity',
+    fresh: appended && removed.rowCount === 0,
+  });
   return owner.source_ticket ? { ticket: owner.source_ticket, placement: owner.placement } : null;
 }
 
