@@ -2434,8 +2434,12 @@ export async function listSubjectLinks(
             page_limit: scanLimit + 1,
           });
         } else {
+          // Keep the inverse range covered. Without a pinned definition, allow for a split refresh.
+          const definition = (options.release ?? release)?.properties[options.property];
+          const order = definition?.relation?.order;
           rows = (await listInboundLinksByProperty.run(client, {
             context_id: context,
+            mutable_order: !definition || order === 'name' || order === 'date',
             route,
             subject_id: options.subject,
             property: options.property,
