@@ -144,6 +144,32 @@ test('shows the current actor, full event time and exact native post location wh
   }
 });
 
+test('a default account name appears as one handle beside the reply and its Realm', async () => {
+  const reply = notice();
+  if (reply.actor.state !== 'available') throw new Error('Expected an admitted reply actor');
+  const view = await mount(
+    notice({
+      ...reply,
+      actor: { ...reply.actor, displayName: 'momo' },
+      summary: 'replied in a discussion',
+      target: {
+        ...reply.target,
+        place: { kind: 'realm', id: 'realm-1', title: 'Readers', address: 'north' },
+      },
+    }),
+    'unread',
+  );
+  try {
+    const header = view.host.querySelector('header')!;
+    expect(header.textContent).toContain('Readers · r/north · Current board');
+    expect(header.textContent?.match(/momo/g)).toHaveLength(1);
+    expect(header.textContent).toContain('@momo');
+    expect(header.textContent).toContain(m.inbox_notice_reply_summary());
+  } finally {
+    await view.unmount();
+  }
+});
+
 test('conceals withheld actor and target data and offers no destination', async () => {
   const view = await mount(
     notice({
@@ -256,6 +282,7 @@ test('the mounted exact route retries only its notice and reuses the original ac
     await waitFor(m.inbox_notice_seen_retry());
     await act(async () => button(m.inbox_notice_seen_retry())!.click());
     await waitFor(m.inbox_notice_marked_seen());
+    expect(host.textContent).not.toContain(m.inbox_notice_unread());
     expect(writes).toHaveLength(2);
     expect(writes[0]!.headers.get('idempotency-key')).toBe(writes[1]!.headers.get('idempotency-key'));
     expect(writes[0]!.headers.get('idempotency-key')).toBeTruthy();
@@ -338,7 +365,7 @@ test('geographic notices open only the admitted Subject and do not accept privat
   ).toThrow();
 });
 
-async function mountFilteredNotice(cursor: string, kind?: 'mention') {
+async function mountFilteredNotice(cursor: string, kind?: 'reply' | 'mention') {
   const cache = new QueryClient();
   cache.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken: 'token' });
   const parent = createRootRoute();
@@ -488,13 +515,13 @@ test('reopening a withdrawn reply notice retires its source and keeps Back on th
         return renewedRead.promise;
       }
       if (request.method === 'GET' && path === '/v1/accounts/alice/notifications')
-        return Response.json(nativeInboxEnvelope([], null, 'alice', 'unread'));
+        return Response.json(nativeInboxEnvelope([], null, 'alice', 'unread', 'reply'));
       return Response.json({ code: 'not_found' }, { status: 404 });
     }) as typeof fetch,
   });
-  const view = await mountFilteredNotice('reply+/cursor=');
+  const view = await mountFilteredNotice('reply+/cursor=', 'reply');
   const sourceText = ['Momo replied in a discussion', 'Momo Lin', 'Current discussion', 'Current board'];
-  const back = '/en/inbox?selection=unread&cursor=reply%2B%2Fcursor%3D';
+  const back = '/en/inbox?selection=unread&kind=reply&cursor=reply%2B%2Fcursor%3D';
   const expectSourceRemoved = () => {
     for (const text of sourceText) expect(view.host.textContent).not.toContain(text);
     const links = [...view.host.querySelectorAll('a')];
@@ -526,7 +553,7 @@ test('reopening a withdrawn reply notice retires its source and keeps Back on th
 
 test('Inbox search keeps only a bounded cursor under recognized filters', () => {
   const cursor = 'x'.repeat(MAX_INBOX_CURSOR_LENGTH);
-  for (const kind of ['mention', 'moderation_decision']) {
+  for (const kind of ['reply', 'mention', 'moderation_decision']) {
     expect(inboxPageSearch({ selection: 'unread', kind, cursor })).toEqual({ selection: 'unread', kind, cursor });
   }
   expect(inboxPageSearch({ selection: 'unread', kind: 'mention', cursor: `${cursor}x` })).toEqual({

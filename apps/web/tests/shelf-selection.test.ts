@@ -329,6 +329,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     expect(host.textContent).toContain(
       m.library_bulk_status_review_summary({ count: 5, status: options[1]!.label.text }),
     );
+    expect(host.textContent).toContain(m.library_bulk_status_estimate({ changes: 4, already: 1 }));
     expect(button(m.library_bulk_status_confirm())).toBeDefined();
 
     // A requested status change retires the current review before confirmation.

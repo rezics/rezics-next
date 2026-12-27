@@ -1,3 +1,4 @@
+import { bookReleaseCopy } from './book-release-copy';
 import { ReferenceMessage } from './version-reference';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
@@ -36,12 +37,14 @@ function Window({
   visit,
   window,
   publicSnapshot,
+  collapse,
   locked,
   locale,
 }: {
   visit: HostedPublicationPointVisit;
   window: HostedOutlineWindow;
   publicSnapshot: boolean;
+  collapse?: string | undefined;
   locked: boolean;
   locale: Locale;
 }) {
@@ -50,6 +53,12 @@ function Window({
   const options = { locale };
   const outlineId = useId();
   const positions = new Intl.NumberFormat(locale);
+  const outline = useRef<HTMLElement>(null);
+  function changePage(cursor: string | null) {
+    // The paging button disappears during the read. Keep keyboard focus with this outline.
+    outline.current?.focus({ preventScroll: true });
+    void window.load(cursor);
+  }
   const published = command.kind === 'active' && command.phase === 'acknowledged';
   if (published && state.kind === 'failed' && command.readbackError) return null;
   const title = published
@@ -57,9 +66,8 @@ function Window({
     : publicSnapshot
       ? m.studio_point_public_outline({}, options)
       : m.studio_draft_point_outline({}, options);
-  return (
-    <section className="studio-stack" aria-label={title} aria-busy={state.kind === 'loading'}>
-      <h2>{title}</h2>
+  const contents = (
+    <>
       {!published ? <p className="studio-help">{m.studio_draft_point_window_help({}, options)}</p> : null}
       {state.kind === 'loading' ? <p role="status">{m.studio_draft_point_loading({}, options)}</p> : null}
       {state.kind === 'failed' ? (
@@ -74,6 +82,30 @@ function Window({
       ) : null}
       {state.kind === 'ready' ? (
         <>
+          <div className="studio-action-row">
+            {state.page.nextCursor !== null ? (
+              <Button
+                className="ui-control"
+                type="button"
+                variant="outline"
+                disabled={locked && !published}
+                onClick={() => changePage(state.page.nextCursor)}
+              >
+                {m.studio_draft_point_next({}, options)}
+              </Button>
+            ) : null}
+            {state.cursor !== null ? (
+              <Button
+                className="ui-control"
+                type="button"
+                variant="outline"
+                disabled={locked && !published}
+                onClick={() => changePage(null)}
+              >
+                {m.studio_draft_point_restart({}, options)}
+              </Button>
+            ) : null}
+          </div>
           {published ? (
             <HistoryOutline page={state.page} title={m.studio_book_history_current_release({}, options)} />
           ) : (
@@ -177,32 +209,31 @@ function Window({
               </ol>
             </>
           )}
-          <div className="studio-action-row">
-            {state.page.nextCursor !== null ? (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={locked && !published}
-                onClick={() => void window.next()}
-              >
-                {m.studio_draft_point_next({}, options)}
-              </Button>
-            ) : null}
-            {state.cursor !== null ? (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={locked && !published}
-                onClick={() => void window.load(null)}
-              >
-                {m.studio_draft_point_restart({}, options)}
-              </Button>
-            ) : null}
-          </div>
         </>
       ) : null}
+    </>
+  );
+  return (
+    <section
+      ref={outline}
+      tabIndex={-1}
+      className="studio-stack"
+      aria-label={title}
+      aria-busy={state.kind === 'loading'}
+    >
+      {collapse && state.kind !== 'failed' ? (
+        <NativeDisclosure
+          label={collapse}
+          key={command.kind === 'active' ? command.chapter?.item.occurrenceId : undefined}
+        >
+          <div className="studio-stack">{contents}</div>
+        </NativeDisclosure>
+      ) : (
+        <>
+          <h2>{title}</h2>
+          {contents}
+        </>
+      )}
     </section>
   );
 }
@@ -225,6 +256,25 @@ export function HostedPublicationPointView({
   const reader = useSyncExternalStore(visit.readerLink.subscribe, visit.readerLink.snapshot, visit.readerLink.snapshot);
   const operation = useRef<HTMLHeadingElement>(null);
   const feedback = useRef<HTMLHeadingElement>(null);
+  const selected = useRef<HTMLHeadingElement>(null);
+  const chapter = state.kind === 'active' ? state.chapter : null;
+  const matched =
+    state.kind === 'active' &&
+    state.operation === 'replace' &&
+    chapter &&
+    state.replacement?.observation === state.observation &&
+    state.replacement.item.occurrenceId === chapter.item.occurrenceId
+      ? state.replacement
+      : null;
+  const selection = matched ?? chapter;
+  const previousSelection = useRef(selection);
+  useEffect(() => {
+    if (selection && selection !== previousSelection.current) {
+      selected.current?.focus({ preventScroll: true });
+      selected.current?.scrollIntoView?.({ block: 'start' });
+    }
+    previousSelection.current = selection;
+  }, [selection]);
   const options = { locale };
   const phase = state.kind === 'active' ? state.phase : 'ended';
   const { permissionPending, requestNavigation } = usePointDeparture(visit.sourceConsent, locale, () => {
@@ -254,6 +304,24 @@ export function HostedPublicationPointView({
       ? state.parent?.item.title
       : (destination?.include ? destination.draft : destination?.public)?.item.title;
   const publication = state.publication?.snapshot();
+  const rootChapter = state.chapter?.observation === state.observation && state.chapter.item.parentId === null;
+  const simpleAddition = rootChapter && state.operation === 'publish' && !state.ancestors.length;
+  const copy = bookReleaseCopy[locale];
+  const navigation =
+    onBack || preparationHref ? (
+      <div className="studio-action-row">
+        {onBack ? (
+          <Button className="ui-control" type="button" variant="outline" onClick={() => requestNavigation(onBack)}>
+            {m.studio_point_back_draft({}, options)}
+          </Button>
+        ) : null}
+        {preparationHref ? (
+          <a className="studio-skip min-h-11" href={localizeHref(preparationHref, options)}>
+            {m.studio_book_prepare_release({}, options)}
+          </a>
+        ) : null}
+      </div>
+    ) : null;
   return (
     <div className="studio-workspace mx-auto w-full max-w-4xl px-4 py-8">
       <div className={review ? 'mx-auto max-w-prose' : ''}>
@@ -268,27 +336,12 @@ export function HostedPublicationPointView({
             )}
           </h1>
           {!review ? <h2>{m.studio_point_publication_heading({}, options)}</h2> : null}
-          {!review ? <p className="studio-help max-w-prose">{m.studio_point_publication_help({}, options)}</p> : null}
-          {(!review || acknowledged) && (onBack || preparationHref) ? (
-            <div className="studio-action-row">
-              {onBack ? (
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
-                  disabled={phase === 'submitting' || phase === 'uncertain'}
-                  onClick={() => requestNavigation(onBack)}
-                >
-                  {m.studio_point_back_draft({}, options)}
-                </Button>
-              ) : null}
-              {preparationHref && phase !== 'submitting' && phase !== 'uncertain' ? (
-                <a className="studio-toc-open" href={localizeHref(preparationHref, options)}>
-                  {m.studio_book_prepare_release({}, options)}
-                </a>
-              ) : null}
-            </div>
+          {!review ? (
+            <p className="studio-help max-w-prose">
+              {state.owner.threadId === null ? copy.one : m.studio_point_publication_help({}, options)}
+            </p>
           ) : null}
+          {!review ? navigation : null}
         </header>
         <div className="studio-stack gap-8">
           {!review ? (
@@ -322,7 +375,7 @@ export function HostedPublicationPointView({
                   <Button
                     className="ui-control"
                     type="button"
-                    variant="outline"
+                    variant={state.operation === 'publish' ? 'default' : 'outline'}
                     aria-pressed={state.operation === 'publish'}
                     disabled={locked}
                     onClick={() => visit.setOperation('publish')}
@@ -332,7 +385,7 @@ export function HostedPublicationPointView({
                   <Button
                     className="ui-control"
                     type="button"
-                    variant="outline"
+                    variant={state.operation === 'replace' ? 'default' : 'outline'}
                     aria-pressed={state.operation === 'replace'}
                     disabled={locked}
                     onClick={() => visit.setOperation('replace')}
@@ -340,12 +393,31 @@ export function HostedPublicationPointView({
                     {m.studio_point_replace_public({}, options)}
                   </Button>
                 </div>
-                <p>
-                  {state.operation === 'replace'
-                    ? m.arc_point_replace_help({}, options)
-                    : m.studio_point_ancestor_help({}, options)}
-                </p>
+                {state.operation === 'replace' ? <p>{m.arc_point_replace_help({}, options)}</p> : null}
+                {state.chapter ? (
+                  <h3 className="scroll-mt-20 font-semibold" tabIndex={-1} ref={selected}>
+                    {m.studio_draft_point_version({}, options)}
+                  </h3>
+                ) : null}
                 <Anchor locale={locale} anchor={state.chapter} empty={m.studio_point_choose_chapter({}, options)} />
+                {state.chapter?.item.kind === 'chapter' ? (
+                  <section className="studio-stack" aria-label={m.studio_draft_point_version({}, options)}>
+                    <div className="studio-action-row">
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        disabled={locked || state.chapter.observation !== state.observation}
+                        onClick={() => void visit.readVersion()}
+                      >
+                        {m.studio_draft_point_reread({}, options)}
+                      </Button>
+                    </div>
+                    {state.version ? (
+                      <HostedPointVersion current={visit.isCurrent} version={state.version} locale={locale} />
+                    ) : null}
+                  </section>
+                ) : null}
                 {readPublicPin &&
                 visit.canEdit() &&
                 state.owner.publicationId &&
@@ -403,15 +475,40 @@ export function HostedPublicationPointView({
                 ) : null}
               </section>
               {state.draft ? (
-                <Window visit={visit} window={state.draft} publicSnapshot={false} locked={locked} locale={locale} />
+                <Window
+                  visit={visit}
+                  window={state.draft}
+                  publicSnapshot={false}
+                  locked={locked}
+                  locale={locale}
+                  collapse={rootChapter ? m.studio_draft_point_outline({}, options) : undefined}
+                />
               ) : null}
               {state.publication ? (
-                <Window visit={visit} window={state.publication} publicSnapshot locked={locked} locale={locale} />
+                <Window
+                  visit={visit}
+                  window={state.publication}
+                  publicSnapshot
+                  locked={locked}
+                  locale={locale}
+                  collapse={
+                    simpleAddition ? copy.position : matched ? m.studio_point_public_outline({}, options) : undefined
+                  }
+                />
               ) : null}
               {state.operation === 'publish' ? (
-                <section className="studio-stack" aria-label={m.studio_point_ancestors({}, options)}>
-                  <h2>{m.studio_point_ancestors({}, options)}</h2>
-                  <p className="studio-help">{m.studio_point_ancestor_help({}, options)}</p>
+                <section
+                  className="studio-stack"
+                  aria-label={
+                    simpleAddition ? m.studio_point_placement({}, options) : m.studio_point_ancestors({}, options)
+                  }
+                >
+                  {!simpleAddition ? (
+                    <>
+                      <h2>{m.studio_point_ancestors({}, options)}</h2>
+                      <p className="studio-help">{m.studio_point_ancestor_help({}, options)}</p>
+                    </>
+                  ) : null}
                   <ol className="studio-draft-list">
                     {state.ancestors.map((a) => (
                       <li className="studio-stack" key={a.draft.item.occurrenceId}>
@@ -462,7 +559,7 @@ export function HostedPublicationPointView({
                     ))}
                   </ol>
                   <h3>{m.studio_point_placement({}, options)}</h3>
-                  <dl className="grid min-w-0 gap-2 wrap-anywhere">
+                  <dl className="grid min-w-0 grid-cols-[auto_1fr] gap-x-4 gap-y-1 wrap-anywhere">
                     <dt>{m.studio_draft_point_parent({}, options)}</dt>
                     <dd>
                       <Anchor locale={locale} anchor={state.parent} empty={m.studio_draft_point_root({}, options)} />
@@ -517,28 +614,6 @@ export function HostedPublicationPointView({
                       {m.studio_draft_point_end({}, options)}
                     </Button>
                   </div>
-                </section>
-              ) : null}
-              {state.chapter?.item.kind === 'chapter' ? (
-                <section className="studio-stack" aria-label={m.studio_draft_point_version({}, options)}>
-                  <h2>{m.studio_draft_point_version({}, options)}</h2>
-                  <div className="studio-action-row">
-                    <Button
-                      className="ui-control"
-                      type="button"
-                      variant="outline"
-                      disabled={locked || state.chapter.observation !== state.observation}
-                      onClick={() => void visit.readVersion()}
-                    >
-                      {m.studio_draft_point_reread({}, options)}
-                    </Button>
-                  </div>
-                  {state.version ? (
-                    <>
-                      <h3>{state.chapter.item.title}</h3>
-                      <HostedPointVersion current={visit.isCurrent} version={state.version} locale={locale} />
-                    </>
-                  ) : null}
                 </section>
               ) : null}
             </>
@@ -752,6 +827,7 @@ export function HostedPublicationPointView({
               ) : null}
             </div>
           </section>
+          {acknowledged ? navigation : null}
           {acknowledged && state.publication ? (
             <Window visit={visit} window={state.publication} publicSnapshot locked locale={locale} />
           ) : null}

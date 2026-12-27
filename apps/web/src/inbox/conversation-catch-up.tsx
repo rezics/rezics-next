@@ -66,6 +66,7 @@ export function inboxCatchUpEntries(
 export function renderInboxCatchUp(
   entries: readonly (ResolvedNotice | Conversation)[],
   initials: InboxContentPort['initials'],
+  sources: ReadonlyMap<string, string>,
   renderNotice: (notice: ResolvedNotice, groupTitle?: string) => ReactNode,
 ): ReactNode[] {
   return entries.map((entry) => {
@@ -74,6 +75,7 @@ export function renderInboxCatchUp(
     if (entry.notices.length === 1) return renderNotice(first);
     const groupTitle = first.target?.threadTitle?.trim();
     const title = groupTitle || m.conversation_discussion();
+    const source = sources.get(entry.threadId);
     const unread = entry.notices.filter((notice) => notice.unread);
     const preview = unread[0] ?? first;
     const summary = inboxNoticeSummary(preview) ?? preview.text;
@@ -113,6 +115,7 @@ export function renderInboxCatchUp(
                 ) : null}
                 <span className="sr-only">{unreadLabel}</span>
               </span>
+              {source ? <bdi className="block text-muted-foreground">{source}</bdi> : null}
               {summary ? (
                 <span className="line-clamp-2 max-w-prose text-muted-foreground group-open/conversation:hidden">
                   <span className="me-2 inline-block max-w-full align-top">
@@ -130,7 +133,10 @@ export function renderInboxCatchUp(
               className="size-11 shrink-0 p-3.5 text-muted-foreground group-open/conversation:rotate-180"
             />
           </NativeDisclosureSummary>
-          <ol aria-label={title} className="ms-2 space-y-1 border-s ps-2 sm:ms-4 sm:ps-3">
+          <ol
+            aria-label={[title, source].filter(Boolean).join(' · ')}
+            className="ms-2 space-y-1 border-s ps-2 sm:ms-4 sm:ps-3"
+          >
             {entry.notices.map((notice) => renderNotice(notice, groupTitle))}
           </ol>
         </details>
