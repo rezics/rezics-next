@@ -108,32 +108,42 @@ Only placed chapters are included. The export never saves an editor buffer, chan
 2. Select the whole draft outline or an inclusive range by chapter number, starting at 1 in reading order.
    Parts do not consume numbers. Repeated placements each count. A range keeps its parent headings, the opening
    and the original numbers. A Book without chapters can still supply its opening.
-3. Choose **Review text file**. Search by number or title and expand a chapter to check the text, version,
-   language and licence. A newer save leaves the outline’s selected version intact. To include that save,
-   update the placement and prepare a new copy.
-4. Choose **Download .txt** and check the browser’s downloads. The UTF-8 file ends with the outline revision
+3. **Choose chapters** reads that scope. Search by number or title. **Shortest first** brings possible
+   fragments to the top. Expand a title to check the projected text, version, language and licence.
+   A newer save leaves the outline’s selected version intact. To use that save, update the placement
+   and start again. Word estimates include the opening and selected text, including note and media
+   markers. They exclude the file header, section titles and source notes.
+4. Uncheck individual occurrences or clear the chapters and select at least one. Search and sort do
+   not affect inclusion. **Preview file** shows the checked chapters in reading order, with the opening,
+   original numbers and enclosing parts. **Change selection** keeps the review. **File settings**
+   restarts preparation and clears chapter choices.
+5. Choose **Download .txt** and check the browser’s downloads. The UTF-8 file ends with the outline revision
    and a source note for each section. Spoilers are visible. Formatting, link destinations, Subject references
    and media files are omitted. Mentions become `@` and media positions are marked. Keep the file private.
 
-An unavailable entry, a discussion source, a missing language, an invalid range or an unsupported body
-(such as an interactive chapter) stops the copy. Correct the source or explicitly change the selection.
-An interrupted read can resume in the open dialog. A changed outline or opening requires a fresh review.
-Closing the dialog discards the prepared copy and progress. It cannot remove files already downloaded.
+A withheld chapter, discussion source, missing language or unsupported chapter body blocks preview
+until explicitly excluded or corrected. An unavailable part, invalid range or unusable opening stops
+preparation. An interrupted read can resume in the open dialog. A changed outline or opening requires
+a fresh review. Closing discards the prepared copy and progress. It cannot remove downloaded files.
 
 ### Cost and authority
 
 The [export job](manuscript-export-job.ts) checks the original Book and viewer on entry, on continuation,
 before presenting the review and again before download. It walks pinned outline pages in preorder, including
 unavailable positions. Chapter 21 can require another page. A range ending at chapter 521 walks through that
-chapter even if the selection starts at 517. It reads only the selected manuscript bodies and the exact saved
-opening. An alternate language can require one extra lookup per placement. The
+chapter even if the selection starts at 517. It reads the manuscript bodies within the initial scope and the exact saved
+opening. Unchecking a chapter later cannot undo that read. An alternate language can require one extra lookup per placement. The
 [version reader](hosted-draft-point-version.ts) verifies the owner’s pinned document and digest without a
 Post reader.
 
 One read runs at a time with a 20-second deadline. After 200 outline pages or chapter steps combined, the
 author continues from the same in-memory cursor or body. Work scales with the pages through the selection,
 selected placements and their text. The [file writer](manuscript-export-text.ts) stops above 32 MiB or
-8,192 selected outline entries including parts. Choose a smaller range to continue. No partial file is offered.
+8,192 initial outline entries including parts. Choose a smaller range to continue. No partial file is offered.
+Each chapter’s projected words are counted once. Changing inclusion walks the bounded rows in memory.
+Shortest-first sorts the matching rows without changing the source order. File creation walks the selected
+text once per preview and the preview mounts up to 6,000 UTF-16 units at a time. The same Blob goes
+to download after the owner check.
 
 [Mounted examples](../stories/content/studio/studio-manuscript-export.stories.tsx) cover a private Book,
 a later missing chapter, interruption, 521 chapters and a changed outline between review and download.

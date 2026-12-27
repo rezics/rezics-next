@@ -55,7 +55,6 @@ function desktop() {
       workingDirectory: '/Moved',
       saveDirectory: '/Moved/saves',
       saveAvailable: true,
-      archiveUnchecked: false,
     })),
     updateLocalGameSettings: mock(
       async (_id: string, patch: LocalGameSettingsPatch, _revision: string, _locations?: string) => {

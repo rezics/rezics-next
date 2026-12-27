@@ -14,15 +14,15 @@ import {
   copyBytes,
   exportSection,
   ExportStopped,
-  manuscriptFile,
+  type BlockedChapter,
   type ExportOptions,
-  type ExportRow,
+  type ReviewRow,
 } from './manuscript-export-text';
 
 type OriginalBook = Extract<HostedOwnerBook, { threadId: null }>;
 type Slot = HostedOutlineWindowPage['items'][number];
 type Chapter = Extract<Slot, { kind: 'chapter'; availability: 'available' }>;
-type Source = { part: string; depth: number } | { row: Chapter; number: number };
+type Source = { part: string; depth: number } | { row: Chapter; number: number; depth: number } | BlockedChapter;
 type Branch = { id: string | null; next: number; part: string | null; included: boolean };
 
 export type CopyProgress = {
@@ -36,11 +36,8 @@ export type CopyProgress = {
 export type ManuscriptReview = {
   title: string;
   outline: string;
-  rows: ExportRow[];
+  rows: ReviewRow[];
   chapters: number;
-  older: number[];
-  media: boolean;
-  file: ReturnType<typeof manuscriptFile>;
 };
 
 /** One visit, one immutable outline and one pending read. The cursor and next unread body
@@ -54,7 +51,7 @@ export class ManuscriptExportJob {
   private cursor: string | null = null;
   private outlined = false;
   private chapters = 0;
-  private readonly rows: ExportRow[] = [];
+  private readonly rows: ReviewRow[] = [];
   private bytes = 0;
 
   constructor(
@@ -110,7 +107,7 @@ export class ManuscriptExportJob {
 
   /** The native preorder includes withheld slots. Never renumber around one or
    * guess a parent from its title. A range carries its containing parts. */
-  private place(slot: Slot, update: (status: CopyProgress) => void) {
+  private place(slot: Slot) {
     const { range } = this.options;
     while (this.parents.length > 1 && this.parents.at(-1)!.id !== slot.parentId) this.parents.pop();
     const parent = this.parents.at(-1)!;
@@ -135,26 +132,20 @@ export class ManuscriptExportJob {
 
     const number = ++this.chapters;
     if (range && number < range.first) return;
-    if (slot.availability !== 'available' || (!this.options.language && 'postId' in slot.target)) {
-      update({
-        phase: 'outline',
-        count: number,
-        chapter: number,
-        ...(slot.availability === 'available' && { title: slot.title }),
-      });
-      throw new ExportStopped(slot.availability === 'available' ? 'post' : 'missing');
-    }
     for (const [index, branch] of this.parents.entries()) {
       if (branch.included) continue;
       if (!branch.id || !branch.part?.trim()) throw new ExportStopped('missing');
       this.include(branch.id, { part: branch.part, depth: index - 1 });
       branch.included = true;
     }
-    this.include(slot.occurrenceId, { row: slot, number });
+    if (slot.availability !== 'available') this.include(slot.occurrenceId, { number, title: '', issue: 'missing' });
+    else if (!this.options.language && 'postId' in slot.target)
+      this.include(slot.occurrenceId, { number, title: slot.title, issue: 'post' });
+    else this.include(slot.occurrenceId, { row: slot, number, depth: this.parents.length - 1 });
     if (range?.last === number) this.outlined = true;
   }
 
-  private async page(book: OriginalBook, signal: AbortSignal, update: (status: CopyProgress) => void) {
+  private async page(book: OriginalBook, signal: AbortSignal) {
     const revision = {
       kind: 'structure' as const,
       catalogueId: this.catalogueId,
@@ -173,7 +164,7 @@ export class ManuscriptExportJob {
     )
       throw new ExportStopped('stale');
     for (const slot of page.items) {
-      this.place(slot, update);
+      this.place(slot);
       if (this.outlined) return;
     }
     this.cursor = page.nextCursor;
@@ -184,7 +175,7 @@ export class ManuscriptExportJob {
     else this.outlined = true;
   }
 
-  private async chapter(book: OriginalBook, source: Chapter, number: number, signal: AbortSignal) {
+  private async chapter(book: OriginalBook, source: Chapter, number: number, depth: number, signal: AbortSignal) {
     const { locale, viewer: expectedViewer } = this.binding;
     const { catalogueId } = this;
     const { language } = this.options;
@@ -218,11 +209,11 @@ export class ManuscriptExportJob {
     );
     if (!('view' in version)) throw new ExportStopped('missing');
     const { view } = version;
-    return exportSection(view, row.title, number, row.selectedLanguage ?? null, locale);
+    return exportSection(view, row.title, number, depth, row.selectedLanguage ?? null, locale);
   }
 
-  private append(row: ExportRow) {
-    const content = 'part' in row ? row.part : row.text;
+  private append(row: ReviewRow) {
+    const content = 'part' in row ? row.part : 'issue' in row ? row.title : row.text;
     this.bytes += new TextEncoder().encode(content).byteLength;
     if (this.bytes > copyBytes) throw new ExportStopped('limit');
     this.rows.push(row);
@@ -240,7 +231,7 @@ export class ManuscriptExportJob {
         this.emptyCursors.clear();
         return null;
       }
-      await this.page(book, signal, update);
+      await this.page(book, signal);
     }
 
     const chapters = this.chapters - (this.options.range?.first ?? 1) + 1;
@@ -262,11 +253,11 @@ export class ManuscriptExportJob {
       )
         throw new ExportStopped('stale');
       const language = view.body.doc.attrs?.lang;
-      this.append(exportSection(view, title, 0, typeof language === 'string' ? language : null, locale));
+      this.append(exportSection(view, title, 0, 0, typeof language === 'string' ? language : null, locale));
     }
     while (this.rows.length <= this.plan.length) {
       const source = this.plan[this.rows.length - 1]!;
-      if ('part' in source) {
+      if (!('row' in source)) {
         this.append(source);
         continue;
       }
@@ -279,7 +270,16 @@ export class ManuscriptExportJob {
         title: row.title,
       });
       if (steps-- === 0) return null;
-      this.append(await this.chapter(book, row, number, signal));
+      try {
+        this.append(await this.chapter(book, row, number, source.depth, signal));
+      } catch (error) {
+        // A known format or language conflict can be explicitly excluded. A failed read,
+        // lost admission or changed identity still stops the entire operation.
+        if (!(error instanceof ExportStopped)) throw error;
+        const { issue } = error;
+        if (issue !== 'post' && issue !== 'translation' && issue !== 'unsupported') throw error;
+        this.append({ number, title: row.title, issue });
+      }
     }
 
     update({ phase: 'verify', count: chapters });
@@ -289,9 +289,6 @@ export class ManuscriptExportJob {
       outline,
       chapters,
       rows: this.rows,
-      older: this.rows.flatMap((row) => ('older' in row && row.older ? [row.number] : [])),
-      media: this.rows.some((row) => 'media' in row && row.media),
-      file: manuscriptFile(this.rows, title, outline, this.options, locale),
     };
   }
 }

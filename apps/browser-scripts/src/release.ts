@@ -98,6 +98,36 @@ export function sameRelease(a: ReleaseRef, b: ReleaseRef) {
   return a.packageId === b.packageId && a.releaseId === b.releaseId;
 }
 
+export function newestFirst(a: Release, b: Release) {
+  return b.version.localeCompare(a.version, 'en', { numeric: true });
+}
+
+function releaseChange(candidate: Release, installed?: Release) {
+  if (!installed) return 'install';
+  if (sameRelease(candidate, installed)) return 'current';
+  return newestFirst(candidate, installed) < 0 ? 'update' : 'downgrade';
+}
+
+function requestChanges<T>(candidate: readonly T[], installed: readonly T[] = []) {
+  return {
+    added: candidate.filter((item) => !installed.includes(item)),
+    unchanged: candidate.filter((item) => installed.includes(item)),
+    removed: installed.filter((item) => !candidate.includes(item)),
+  };
+}
+
+/** Compare declarations for one package. Selected sites belong to the installation. */
+export function compareReleases(candidate: Release, installed?: Release) {
+  return {
+    packageId: candidate.packageId,
+    version: candidate.version,
+    installedVersion: installed?.version ?? null,
+    change: releaseChange(candidate, installed),
+    siteRequests: requestChanges(candidate.sites, installed?.sites),
+    grantRequests: requestChanges(candidate.grants, installed?.grants),
+  } as const;
+}
+
 export function latest(releases: readonly Release[], packageId: string) {
   const candidates = releases.filter((release) => release.packageId === packageId);
   const plan = solvePackages({ roots: [{ packageId }], candidates });

@@ -2,6 +2,7 @@ import type { Text } from '@codemirror/state';
 
 const blockSize = 32_768;
 export const queryLimit = 256;
+export const pageSize = 20;
 
 // Keep one checkpoint per matching block. A common character in a large
 // manuscript must not allocate a range (or a DOM node) for every occurrence.
@@ -48,6 +49,23 @@ export class PassageSearch {
       if (performance.now() >= deadline) break;
     }
     return this.offset >= this.doc.length;
+  }
+
+  passage(from: number) {
+    const { doc, query } = this;
+    const line = doc.lineAt(from);
+    const to = from + query.length;
+    const before = doc.sliceString(Math.max(line.from, from - 48), from);
+    const after = doc.sliceString(to, Math.min(to + 64, line.to));
+    return {
+      from,
+      to,
+      line: line.number,
+      column: from - line.from + 1,
+      before: (from - before.length > line.from ? '…' : '') + before.replace(/^[\uDC00-\uDFFF]/, ''),
+      text: doc.sliceString(from, to),
+      after: after.replace(/[\uD800-\uDBFF]$/, '') + (to + after.length < line.to ? '…' : ''),
+    };
   }
 
   page(start: number, size: number) {

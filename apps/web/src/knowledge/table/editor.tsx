@@ -8,7 +8,8 @@ import { m } from '../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
-import { lengths, stages, type Study } from './records';
+import { AnswerFields } from './answers';
+import { lengths, stages, type Study, type Property } from './records';
 
 export function useTableDeparture(dirty: boolean, copy: TableCopy) {
   useAuthoringDeparture(
@@ -26,6 +27,7 @@ export function useTableDeparture(dirty: boolean, copy: TableCopy) {
 export function RecordEditor({
   copy,
   initial,
+  properties,
   creating,
   cancel,
   apply,
@@ -33,6 +35,7 @@ export function RecordEditor({
 }: {
   copy: TableCopy;
   initial: Study;
+  properties: Property[];
   creating: boolean;
   cancel: () => void;
   apply: (row: Study) => void;
@@ -43,6 +46,7 @@ export function RecordEditor({
   const [deleting, setDeleting] = useState(false);
   const title = useRef<HTMLInputElement>(null);
   const dirty =
+    properties.some(({ key }) => row.answers?.[key] !== initial.answers?.[key]) ||
     row.title !== initial.title ||
     row.source !== initial.source ||
     row.finding !== initial.finding ||
@@ -125,6 +129,16 @@ export function RecordEditor({
           onChange={(event) => setRow({ ...row, finding: event.target.value })}
         />
       </label>
+      {!!properties.length && (
+        <div className="grid gap-3 @lg:grid-cols-2 items-end">
+          <AnswerFields
+            properties={properties}
+            values={row.answers}
+            copy={copy}
+            change={(answers) => setRow({ ...row, answers })}
+          />
+        </div>
+      )}
       {deleting ? (
         <div className="space-y-2">
           <p role="alert">

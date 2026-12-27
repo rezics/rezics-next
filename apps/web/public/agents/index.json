@@ -21,6 +21,12 @@
       "href": "/agents/skills/rezics-feeds/SKILL.md"
     },
     {
+      "topic": "library",
+      "name": "rezics-library",
+      "description": "Find where to resume in a private REZICS Library or inspect one page of a confirmed personal export with a trusted host.",
+      "href": "/agents/skills/rezics-library/SKILL.md"
+    },
+    {
       "topic": "subjects",
       "name": "rezics-subjects",
       "description": "Resolve a Subject by evidence, create a missing identity or propose a sourced Wiki statement.",

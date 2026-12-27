@@ -55,7 +55,7 @@ with `role: "generatedBy"` for answers attributed to a model and `"about"` for d
 - `conversation_list` and `conversation_draft` recover the private head. `conversation_append`
   adds new turns with a fresh key and `expectedRevisionId`. Set `parentId` to the chosen branch,
   `replyTo` for a directed reply and `addressedTo` for named recipients. `conversation_update`
-  replaces the whole draft. Private edits leave the public version unchanged.
+  replaces the whole draft after review with `replaceConfirmed: true`. Private edits leave the public version unchanged.
 - For publication, call `conversation_preview` with the private `id`, `expectedRevisionId` and
   `selection`. Show the exact result to the author. Obtain permission for every contribution.
   Submit the same input to `conversation_publish` with `previewSha256`, a fresh key,
@@ -64,7 +64,11 @@ with `role: "generatedBy"` for answers attributed to a model and `"about"` for d
 - Read back using `conversation_get` with the receipt's **publicId** as `id` and **publicationId**
   as `revisionId`. For a Knowledge citation use these public identifiers and the public message ID.
   Never put a private draft ID in a public link. Withdrawal or replacement can close an old citation.
+  For an authorized withdrawal, use `conversation_withdraw` with the private `id`, current
+  `expectedPublicationId`, `withdrawConfirmed: true` and a fresh `key`.
 - Use `conversation_find` and `conversation_context` for a small selection. For an owned draft use
   `conversation_draft_find` and `conversation_draft_context` with its exact private revision.
+  Both Find tools return up to 50 matching turns. Pass a non-null `nextAfterMessageId` as
+  `afterMessageId` with the same `id`, `revisionId` and literal `text` to continue.
   Other agents' answers can be included explicitly by ID. `conversation_fork` prepares a separate
   working copy from the public parent chain. Saving that copy is a separate decision.

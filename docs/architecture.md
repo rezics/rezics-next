@@ -119,7 +119,9 @@ path in [this release](scope.md#what-a-release-promises). Other interfaces can a
 
 Definitions own vocabulary. Product modules own behavior. All product operations,
 including imports, use the ordinary API for rules, permissions and state changes.
-Fix missing behavior at its backend owner. Clients cannot bypass that API. Test fixtures are outside the product write path.
+Follow [agent-native operation design](architecture/agent-native.md) for callable entry points,
+discovery, confirmation and recovery. Fix missing behavior at the owning operation.
+Clients cannot bypass that API. Test fixtures are outside the product write path.
 
 Clients compose results into interactions. When the same API succeeds for the same
 inputs and persona but several interfaces fail, fix the earliest shared transport,
