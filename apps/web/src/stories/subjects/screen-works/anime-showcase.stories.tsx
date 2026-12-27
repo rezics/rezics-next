@@ -25,7 +25,7 @@ import {
   filmClips,
   filmStills,
 } from '../../../kernel/fixtures/anime-showcase';
-import { selectAnimeShowcase, type AnimeScenario } from '../../../kernel/fake/anime-showcase';
+import { failNextChecklistPage, selectAnimeShowcase, type AnimeScenario } from '../../../kernel/fake/anime-showcase';
 import { screenEpisodeSubjectHref } from '../../../features/catalogue/screen-episode-reader/navigation';
 import { subjectVisitReturn, summaryReadingReturn } from '../../../features/pages/subject-visit-navigation';
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
@@ -755,15 +755,79 @@ export const SeasonFinale: Story = {
     await expect(await page.findByRole('checkbox', finale)).toBeChecked();
   },
 };
+
+const pageFailure = (number: number) =>
+  m.library_progress_episode_page_failed({ number: new Intl.NumberFormat(getLocale()).format(number) });
+
 export const EpisodePageRecovery: Story = {
   render: () => <AnimeStory entry="progress" scenario="episode-page-recovery" />,
   async play({ canvasElement }) {
     const page = within(canvasElement);
     await userEvent.click(await page.findByText(m.library_progress_episodes_heading()));
     await userEvent.click((await page.findAllByRole('button', { name: m.search_window_next() }))[0]!);
-    await expect(await page.findByText(m.library_progress_episode_page_failed())).toBeVisible();
+    await expect(await page.findByText(pageFailure(2))).toBeVisible();
     await expect(
       page.getByRole('checkbox', { name: new RegExp(animeSummary(animeEpisodes[0]!.id, getLocale()).label.value) }),
+    ).toBeChecked();
+  },
+};
+
+export const EarlierEpisodePage = {
+  name: 'Episode checklist · first page unavailable from page three',
+  render: () => <AnimeStory entry="progress" scenario="checklist-pages" />,
+  async play({ canvas, userEvent }) {
+    await userEvent.click(await canvas.findByText(m.library_progress_episodes_heading()));
+    const next = { name: m.search_window_next() };
+    await userEvent.click(await canvas.findByRole('button', next));
+    await canvas.findByRole('button', { name: m.library_window_previous() });
+    await userEvent.click(await canvas.findByRole('button', next));
+    const first = await canvas.findByRole('button', { name: m.library_window_first() });
+    failNextChecklistPage(503);
+    first.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByText(pageFailure(1))).toBeVisible();
+    await expect(canvas.getByText(m.search_window_current({ number: '3' }))).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.library_progress_retry() })).toHaveAccessibleDescription(
+      pageFailure(1),
+    );
+    await expect(canvas.getByRole('button', { name: m.library_window_previous() })).toBeEnabled();
+    await expect(canvas.getByRole('button', next)).toBeEnabled();
+  },
+} satisfies Story;
+
+export const EarlierEpisodeAlternatives: Story = {
+  tags: ['!dev', 'interaction'],
+  render: EarlierEpisodePage.render,
+  async play(context) {
+    await EarlierEpisodePage.play(context);
+    const { canvas, userEvent } = context;
+    const previous = { name: m.library_window_previous() };
+    const next = { name: m.search_window_next() };
+    const retry = { name: m.library_progress_retry() };
+    failNextChecklistPage(503);
+    await userEvent.click(canvas.getByRole('button', previous));
+    await expect(await canvas.findByText(pageFailure(2))).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', next));
+    const finale = animeSummary(animeEpisodes[21]!.id, getLocale()).label.value;
+    await expect(await canvas.findByText(finale)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', previous));
+    await canvas.findByRole('button', next);
+
+    failNextChecklistPage(409);
+    await userEvent.click(canvas.getByRole('button', previous));
+    await expect(await canvas.findByText(m.library_progress_episode_page_expired())).toBeVisible();
+    await expect(canvas.queryByRole('button', previous)).toBeNull();
+    await expect(canvas.queryByRole('button', next)).toBeNull();
+    failNextChecklistPage(503);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_first() }));
+    await expect(await canvas.findByText(pageFailure(1))).toBeVisible();
+    await expect(canvas.queryByRole('button', previous)).toBeNull();
+    await expect(canvas.queryByRole('button', next)).toBeNull();
+    await userEvent.click(canvas.getByRole('button', retry));
+    await expect(
+      await canvas.findByRole('checkbox', {
+        name: new RegExp(animeSummary(animeEpisodes[0]!.id, getLocale()).label.value),
+      }),
     ).toBeChecked();
   },
 };

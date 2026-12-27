@@ -50,6 +50,20 @@ function sameRequest(a: RealmClaimReviewRequest, b: RealmClaimReviewRequest) {
   );
 }
 
+function ClaimReferences({ realmId, requestId }: { realmId: string; requestId: string }) {
+  const peers = [realmId, requestId];
+  return (
+    <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
+      <ManagementField label={m.realm_review_realm()}>
+        <ResourceIdentifier label={m.realm_review_realm()} value={realmId} peers={peers} />
+      </ManagementField>
+      <ManagementField label={m.realm_claim_reference()}>
+        <ResourceIdentifier label={m.realm_claim_reference()} value={requestId} peers={peers} />
+      </ManagementField>
+    </dl>
+  );
+}
+
 function ReferenceDetails({
   realmId,
   requestId,
@@ -314,6 +328,7 @@ function RealmClaimReviewContent({
     }
     if (!state.intent || !sameRequest(state.intent.source, intent.request)) {
       pendingFocus.current = null;
+      if (!state.intent && state.outcome === 'refused') recoveryBoundary.current?.focus();
       return;
     }
     if (
@@ -534,9 +549,7 @@ function RealmClaimReviewContent({
                     <ClaimantIdentity request={confirming.source} />
                     <p className="text-sm leading-6">{m.realm_review_confirm_help()}</p>
                   </div>
-                  {!context?.name.trim() && (
-                    <Reference label={m.realm_resource_label()}>{confirming.source.realmId}</Reference>
-                  )}
+                  <ClaimReferences realmId={confirming.realmId} requestId={confirming.requestId} />
                   <RequestDetails request={confirming.source} hideIdentity />
                   <div
                     className="flex scroll-my-28 flex-wrap gap-3"
@@ -689,6 +702,7 @@ function RealmClaimReviewContent({
                 ref={receiptBoundary}
                 role="status"
                 aria-labelledby={`${id}-receipt`}
+                aria-describedby={`${id}-approved-claim`}
                 tabIndex={-1}
                 className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
@@ -697,19 +711,26 @@ function RealmClaimReviewContent({
                   {m.realm_review_success()}
                 </ContentItemHeading>
               </div>
-              {state.intent ? (
-                <p className="text-base font-semibold">
-                  <ClaimantIdentity request={state.intent.source} />
-                </p>
-              ) : null}
-              {!state.intent?.source.claimant?.href && (
-                <ResourceIdentifier label={m.rw_claims_claimant()} value={receipt.claimantAccountId} />
-              )}
+              <div id={`${id}-approved-claim`} className="flex min-w-0 flex-wrap items-center gap-x-8 gap-y-3">
+                <div className="min-w-0">
+                  {state.intent ? (
+                    <p className="text-base font-semibold">
+                      <ClaimantIdentity request={state.intent.source} />
+                    </p>
+                  ) : null}
+                  {!state.intent?.source.claimant?.href && (
+                    <ResourceIdentifier label={m.rw_claims_claimant()} value={receipt.claimantAccountId} />
+                  )}
+                </div>
+                <ClaimReferences realmId={receipt.realmId} requestId={receipt.requestId} />
+              </div>
               {page ? (
                 returnToQueue
               ) : (
                 <div className="space-y-2">
-                  <p role="status">{m.realm_review_refresh_after_approval()}</p>
+                  <p role="status" className="max-w-prose">
+                    {state.busy ? m.realm_review_refreshing_queue() : m.realm_review_refresh_after_approval()}
+                  </p>
                   {refreshQueue}
                 </div>
               )}

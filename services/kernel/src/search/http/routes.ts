@@ -3,7 +3,7 @@ import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { recoveryCut, type RecoveryCut } from '../recovery-cut.ts';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
 import { executeCatalogueSearch } from './catalogue-search.ts';
-import { hasPublicBookSearchShape } from '../request.ts';
+import { hasPublicBookSearchShape, isBookTopicSample } from '../request.ts';
 import { knowledgeDiscoveryRoutes } from '../http.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
 import { memoizedValue } from '../../memoized.ts';
@@ -350,6 +350,7 @@ export function searchRoutes<App>(
         },
       },
       async ({ body: input, authorize, admission, job, actor, set }) => {
+        const bookTopicPreview = actor.kind === 'anonymous' && isBookTopicSample(input);
         const { emptyRecovery: recoveryPreference, facetPreview, ...body }: SearchRequestFields = input;
         async function withFacetPreview<Page extends DiscoveryHttpPage | SearchHttpResponse>(page: Page) {
           if (!facetPreview || body.geo !== undefined) return page;
@@ -972,7 +973,7 @@ export function searchRoutes<App>(
           return individual(false);
         }
         async function catalogue(): Promise<SearchHttpResponse> {
-          return runBookCatalogueRead(admission, job, async (permit) => {
+          return runBookCatalogueRead(admission, job, async (permit, composed) => {
             const { publicBook } = await admitOpening();
             const check = await prepare(permit);
             if (
@@ -998,6 +999,14 @@ export function searchRoutes<App>(
               active,
               authorize: (resource) => authorize(resource, permit),
               catalogue: catalogueResponses,
+              ...(publicBook && bookTopicPreview && !composed
+                ? {
+                    topicSample: () =>
+                      !job.signal?.aborted &&
+                      admission.waiting === 0 &&
+                      admission.running.normal < admission.normalConcurrency,
+                  }
+                : {}),
               context: {
                 emptyRecovery: body.geo === undefined,
                 deadline: job.deadline,

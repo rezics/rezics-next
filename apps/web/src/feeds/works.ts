@@ -5,7 +5,7 @@ import { readCalendarDate, readNativeCalendarDate } from '@rezics/filter';
 import { gameTypes } from '../features/catalogue/game-profile';
 import { selectedStatements } from '../features/catalogue/release-fidelity/model';
 import { admitWorkReleaseCards, editionProperty } from '../features/catalogue/work-release-cards';
-import { spoilerLevel } from '../features/pages/shared';
+import { pageText, spoilerLevel } from '../features/pages/shared';
 import { StaleCursorError } from '../library/reads';
 import { subjectHref } from '../subject/subject-href';
 import type { BookPosition, FeedDefinition, FeedEntry, FeedSource } from './model';
@@ -13,8 +13,9 @@ import { authorPublications, chapterUpdates } from './works-hosted';
 
 type Subject = SubjectRead['subject'];
 type Statement = Subject['statements'][string][number];
-type Publication = { id: string; type: string; title: string; day: string | undefined };
+type Publication = { id: string; type: string; title: string; day: string | undefined; format: string | undefined };
 const publicationDate = 'schema:datePublished';
+const editionFormat = 'wdt:P437';
 const gameRelease = 'wd:Q20631656';
 const gameAddon = 'wd:Q209163';
 const replaces = 'rezics:releaseSupersedes';
@@ -60,12 +61,45 @@ function publicationDay(statements: Statement[] | undefined): string | undefined
   ].join('-');
 }
 
-function publication(subject: Subject, locale: string): Publication {
+function formatLabel(statements: Statement[] | undefined, label: (id: string) => string | undefined) {
+  const formats = selectedStatements(statements);
+  const fact = formats[0];
+  if (
+    formats.length !== 1 ||
+    fact?.property.id !== editionFormat ||
+    fact.property.data_type !== 'wikibase-item' ||
+    fact.value.type !== 'value' ||
+    typeof fact.value.content !== 'string' ||
+    fact.qualifiers.length
+  )
+    return;
+  return label(fact.value.content)?.trim() || undefined;
+}
+
+function bookRelease(type: string, format?: string): FeedEntry['bookRelease'] {
+  switch (type) {
+    case 'schema:Book':
+      return { kind: 'book' };
+    case 'schema:BookSeries':
+      return { kind: 'series' };
+    case 'bf:Instance':
+      return { kind: 'edition', ...(format && { format }) };
+  }
+}
+
+function publication({ subject, related }: SubjectRead, locale: string): Publication {
   return {
     id: subject.id,
     type: subject.type,
     title: pickText(subject.labels, locale, subjectOriginalLanguage(subject.statements)).text,
     day: publicationDay(subject.statements[publicationDate]),
+    format:
+      subject.type === 'bf:Instance'
+        ? formatLabel(subject.statements[editionFormat], (id) => {
+            const target = related?.[id];
+            if (target && !target.redirect) return pageText(target.labels, locale).text;
+          })
+        : undefined,
   };
 }
 
@@ -133,7 +167,7 @@ export async function readWorkEntries(
     }
   }
 
-  function record({ id, title, day }: Publication, update = false, credits?: FeedEntry['credits']) {
+  function record({ id, type, title, day, format }: Publication, update = false, credits?: FeedEntry['credits']) {
     const event = update ? 'updates' : 'releases';
     if (
       !feed.events.includes(event) ||
@@ -146,12 +180,14 @@ export async function readWorkEntries(
     )
       return;
     const key = 'release:' + id;
+    const release = !update && bookRelease(type, format);
     entries.set(key, {
       id: key,
       event,
       title,
       at: day,
       href: subjectHref({ id, label: title }, locale).href,
+      ...(release && { bookRelease: release }),
       ...(credits ? { credits } : {}),
     });
   }
@@ -196,17 +232,21 @@ export async function readWorkEntries(
         spoilerLevel(assertion) > 0
       )
         continue;
-      const field =
+      const fields =
         cards?.state === 'available'
-          ? cards.cards.find((card) => card.subject === row.subject && card.membership.id === row.statement)?.fields[
-              publicationDate
-            ]
+          ? cards.cards.find((card) => card.subject === row.subject && card.membership.id === row.statement)?.fields
           : undefined;
+      const field = fields?.[publicationDate];
+      const format = fields?.[editionFormat];
       linked.set(summary.id, {
         id: summary.id,
         type: summary.type,
         title: summary.label?.value ?? '',
         day: field?.state === 'available' ? publicationDay(field.statements) : row.date,
+        format:
+          summary.type === 'bf:Instance' && format?.state === 'available'
+            ? formatLabel(format.statements, (id) => format.related[id]?.label?.value)
+            : undefined,
       });
     }
     return { rows: [...linked.values()].sort((a, b) => (b.day ?? '').localeCompare(a.day ?? '')), next };
@@ -221,7 +261,7 @@ export async function readWorkEntries(
 
   async function details(rows: Publication[], limit: number, property: string) {
     const reads = await Promise.all(rows.slice(0, limit).map((row) => optional(current(row.id, row.type), undefined)));
-    return reads.flatMap((read) => (read && hasRelation(read.subject, property, id) ? [read.subject] : []));
+    return reads.flatMap((read) => (read && hasRelation(read.subject, property, id) ? [read] : []));
   }
 
   async function credited(books: boolean, studio: boolean) {
@@ -255,7 +295,7 @@ export async function readWorkEntries(
           .map((property) =>
             property === author ? 'author' : property === 'schema:publisher' ? 'publisher' : 'developer',
           );
-        if (credits.length) record(publication(read.subject, locale), gameUpdate(read.subject), credits);
+        if (credits.length) record(publication(read, locale), gameUpdate(read.subject), credits);
       }),
     );
   }
@@ -269,12 +309,13 @@ export async function readWorkEntries(
     ]);
     for (const entry of hosted) entries.set(entry.id, { ...entry, credits: ['author'] });
   } else {
-    const subject = (await current(id, source.type))?.subject;
-    if (!subject) {
+    const read = await current(id, source.type);
+    if (!read) {
       if (position) throw new StaleCursorError();
       return { entries: [], next: null };
     }
-    if (!position) record(publication(subject, locale), gameUpdate(subject));
+    const { subject } = read;
+    if (!position) record(publication(read, locale), gameUpdate(subject));
     if (selection.kind === 'books') {
       const series = subject.type === 'schema:BookSeries' || source.types?.includes('schema:BookSeries');
       const instance = subject.type === 'bf:Instance' || source.types?.includes('bf:Instance');
@@ -340,7 +381,7 @@ export async function readWorkEntries(
       const missing = addons.filter((row) => !row.day);
       const reserve = missing.length ? Math.min(missing.length, Math.max(1, 5 - versions.length)) : 0;
       const pages = await Promise.all([details(versions, 5 - reserve, property), details(missing, reserve, expands)]);
-      for (const version of pages.flat()) record(publication(version, locale), gameUpdate(version));
+      for (const version of pages.flat()) record(publication(version, locale), gameUpdate(version.subject));
     }
   }
   return {

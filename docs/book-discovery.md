@@ -54,10 +54,16 @@ A starter document supplies no live Zone ID. Following, pinning and unfollowing 
 Zone use the same native identity as any other Zone.
 
 The [selection planner](../apps/web/src/feeds/topics.ts) works before sign-in and before a reader
-chooses any interests. It selects at most three lists. The built-in host makes one public facet
+chooses any interests. It selects at most three lists. The built-in host opens with one public
 request for up to eight tags and eight genres. A facet supplies a property and a Concept.
 It carries no assertion of scheme membership, no count and no popularity claim. The order of
 candidate topics rotates by UTC day. Books never assumes that unfiltered rating order is available.
+
+If the combined page is still preparing, **Try again** requests each first page separately
+after the server's wait. Each complete page can supply choices as soon as it arrives.
+The next retry requests only a missing list and honors its own wait. A later result can
+fill a free slot or offer more choices through **Shuffle topics**. It leaves the current
+selection in place. A fresh visit starts with the combined page. Books never polls.
 
 **All books** works even when the catalogue has no tags or genres. It samples one public page
 of up to 20 works in native ID order. Within that page the [preview](../apps/web/src/feeds/book-directions.ts)
@@ -65,6 +71,15 @@ rotates by UTC day and separates repeated titles and similar synopsis openings. 
 makes no genre, ranking or publication-date claim. **Show other books** samples the next native
 window on request. A final window can still show its remaining titles. **See all** and the saved
 Search keep the complete Book predicate in normal title order.
+
+While a tag or genre list prepares, **Topics in these books** can offer up to two links
+below the displayed sample. Only the opening public ID page can supply these optional
+Concept labels. Use direct facts on the works shown now. Leave the order of the books
+unchanged. Skip hidden, pinned or selected topics and repeated property and Concept pairs.
+A tag and a genre can share a name. Distinguish their properties on both the shortcut and
+the shelf. These links add no preview read and make no claim about the rest of the list.
+Each opens the exact Book and property filter in Search, which owns its own retry.
+Back restores the link if still offered or the sample heading if it has gone away.
 
 With no selected interests or pins, the catalogue sample can be ready before the topics,
 even if the topic request has already returned a preparation notice. The first usable
