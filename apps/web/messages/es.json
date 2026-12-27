@@ -7327,7 +7327,7 @@
   "knowledge_out_unavailable": "No se pudo verificar el acceso o todas las páginas. No se descargó nada.",
   "knowledge_out_size": "Se superan los límites de importación. Elige menos páginas o rutas más cortas.",
   "knowledge_out_loss": "Se conservan el texto visible y los enlaces entre páginas coincidentes. Las demás referencias pasan a texto. Se pierden formato, adjuntos, spoilers e historial. Las carpetas sin marcar se numeran.",
-  "knowledge_out_counts": "Enlaces · {links}   Omitidos o simplificados · {omitted}",
+  "knowledge_out_counts": "Enlaces · {links} · Omitidos o simplificados · {omitted}",
   "knowledge_out_edit": "Cambiar selección",
   "knowledge_out_download": "Descargar ZIP",
   "knowledge_out_sent": "Descarga solicitada. Mantén el ZIP en privado. Usa Importar carpeta para revisar las páginas.",

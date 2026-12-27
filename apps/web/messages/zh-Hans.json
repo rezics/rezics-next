@@ -7327,7 +7327,7 @@
   "knowledge_out_unavailable": "无法核实访问权限或全部所选页面。未下载文件。",
   "knowledge_out_size": "超出文件夹读取限制。请减少页数或选择较短的路径。",
   "knowledge_out_loss": "只保留可见文字和匹配页面间的链接。其他引用转为文字。格式、附件、剧透和历史记录会丢失。未勾选的文件夹以编号代替。",
-  "knowledge_out_counts": "链接 · {links}   省略或简化 · {omitted}",
+  "knowledge_out_counts": "链接 · {links} · 省略或简化 · {omitted}",
   "knowledge_out_edit": "更改选择",
   "knowledge_out_download": "下载 ZIP",
   "knowledge_out_sent": "已请求下载。请妥善保管此私密 ZIP 文件。可通过“导入文件夹”核对页面。",

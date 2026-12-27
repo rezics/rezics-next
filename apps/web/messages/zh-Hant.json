@@ -7327,7 +7327,7 @@
   "knowledge_out_unavailable": "無法核實存取權限或所有選取的頁面。未下載檔案。",
   "knowledge_out_size": "超出資料夾讀取限制。請減少頁數或選取較短的路徑。",
   "knowledge_out_loss": "只保留可見文字和相符頁面間的連結。其他參照轉為文字。格式、附件、劇透和歷程記錄會遺失。未勾選的資料夾以編號代替。",
-  "knowledge_out_counts": "連結 · {links}   省略或簡化 · {omitted}",
+  "knowledge_out_counts": "連結 · {links} · 省略或簡化 · {omitted}",
   "knowledge_out_edit": "變更選取項目",
   "knowledge_out_download": "下載 ZIP",
   "knowledge_out_sent": "已要求下載。請妥善保管此私人 ZIP 檔案。可透過「匯入資料夾」核對頁面。",
