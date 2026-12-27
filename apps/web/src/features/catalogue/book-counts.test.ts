@@ -5,6 +5,8 @@ import {
   countCommandInput,
   countConflict,
   countIsCurrent,
+  editCountStatement,
+  maintainedCount,
   saveBookCounts,
   sendCountDrafts,
   stageCountEstimate,
@@ -84,6 +86,62 @@ test('An absent count accepts zero. A clear names the exact selection and never 
   expect(countIsCurrent(latest, receipt)).toBe(false);
   expect(countIsCurrent(latest, { ...receipt, candidate: null })).toBe(false);
   expect(countIsCurrent(read, { ...receipt, candidate: null })).toBe(true);
+});
+
+test('A cited number can be kept explicitly only while that selection is maintained. Retry preserves the assertion.', async () => {
+  const read = book();
+  const words = 'schema:wordCount';
+  const source = read.public.subject.statements[words]![0]!.id;
+  const draft = stageFact(read, words, source)!;
+  draft.countChange = 'set';
+  expect(maintainedCount(read, words, source)).toBe(false);
+  read.public.maintainedWordCount = source;
+  expect(maintainedCount(read, words, source)).toBe(true);
+  expect(sealFacts(literaryWorkId, read.release, [draft])[0]?.command).toBeUndefined();
+  draft.countChange = 'keep';
+  const stopped = structuredClone(read);
+  delete stopped.public.maintainedWordCount;
+  expect(countConflict(stopped, draft)).toBe(true);
+  const sealed = sealFacts(literaryWorkId, read.release, [draft]);
+  const sent: unknown[] = [];
+  const lost = await sendCountDrafts(read, sealed, async (command) => {
+    sent.push(countCommandInput(command));
+    return { results: [{ ok: false, reason: 'uncertain' }] };
+  });
+  const retry = sealFacts(literaryWorkId, read.release, lost!.apply(sealed));
+  const saved = await sendCountDrafts(read, retry, async (command) => {
+    sent.push(countCommandInput(command));
+    return { results: [{ ok: true, property: words, candidate, revision: 2 }] };
+  });
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toMatchObject({ changes: [{ expectedCandidate: source, statement: draft.baseline }] });
+  expect(sent[1]).toEqual(sent[0]);
+  expect(saved!.receipts[0]?.endedMaintenance).toBe('keep');
+});
+
+test('Changing a number detaches only inherited citations and retyping the original leaves a quiet draft', () => {
+  const read = book();
+  const words = 'schema:wordCount';
+  const draft = stageFact(read, words, read.public.subject.statements[words]![0]!.id)!;
+  draft.countChange = 'set';
+  const replace = (item: typeof draft, amount: string) =>
+    editCountStatement(item, {
+      ...item.statement,
+      value: { type: 'value', content: { amount, unit: '1' } },
+    });
+  const changed = replace(draft, '+0');
+  expect(changed.statement.references).toEqual([]);
+  const restored = replace(changed, '+12000');
+  expect(factChanged(restored)).toBe(false);
+  const updated = structuredClone(draft.statement.references[0]!);
+  updated.parts[0]!.value = { type: 'value', content: 'https://example.org/correction' };
+  const edited = editCountStatement(restored, {
+    ...restored.statement,
+    references: [...restored.statement.references, updated],
+  });
+  expect(replace(edited, '+13500').statement.references).toEqual([updated]);
+  const revised = editCountStatement(changed, { ...changed.statement, references: [updated] });
+  expect(replace(revised, '+12000').statement.references).toEqual([updated]);
 });
 
 test('A proposal receipt cannot establish a current count, even with the same candidate ID', async () => {

@@ -1,4 +1,4 @@
-import { assetKindLabel } from '../features/catalogue/asset-codes';
+import { assetValueLabel } from '../features/catalogue/asset-codes';
 import { parseListPresentation, type ListPresentation } from '@rezics/ui/cover';
 import { pickText } from '@rezics/composition';
 import { canonicalQuantityDecimal } from '@rezics/filter';
@@ -74,7 +74,7 @@ export function listKeyFacts(
           formatted = { text: `${text}${value.unit && value.unit !== '1' ? ` ${value.unit}` : ''}` };
         }
       } else if (value.kind === 'code')
-        formatted = { text: assetKindLabel(property, value.value, locale) ?? value.value };
+        formatted = { text: assetValueLabel(property, value.value, locale) ?? value.value };
       if (!formatted?.text) continue;
       visible.push({ property, ...formatted });
       if (visible.length === 4) return visible;

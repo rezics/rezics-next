@@ -234,6 +234,9 @@ export async function readStatementEditor(
     // Independent public reads begin together; no privileged fallback or per-field requests.
     const [subject, active, actions] = await Promise.all([
       client.subjects({ id: address.id }).get({
+        ...(authorization && (!address.property || address.property === 'schema:wordCount')
+          ? { query: { includeCountMaintenance: true } }
+          : {}),
         ...(session ? { headers: { 'rezics-session-token': session } } : {}),
         fetch: { cache: 'no-store', redirect: 'manual' },
       }),

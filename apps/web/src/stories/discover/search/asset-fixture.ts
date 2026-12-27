@@ -10,11 +10,7 @@ import type { FacetPage, FacetRequest } from '../../../search/refinement/request
 import type { Fact } from '../../../search/results';
 import { prepareDirectories } from '../browse-directories';
 
-const assets = [400, 401, 414, 411, 424, 425]
-  .map((id) => gameSubjectMap.get(gameId(id))!)
-  .sort((a, b) => a.labels.en!.localeCompare(b.labels.en!));
-type Asset = (typeof assets)[number];
-const types = [...new Set(assets.map(({ type }) => type))].sort();
+type Asset = NonNullable<ReturnType<typeof gameSubjectMap.get>>;
 
 function values(asset: Asset, property: string) {
   if (property === 'type') return [asset.type];
@@ -86,7 +82,13 @@ function facets(rows: Asset[], body: FacetRequest): FacetPage {
 let submitted: DiscoveryRequest | undefined;
 export const assetSearchRequest = () => submitted;
 
-export function prepareAssetSearch() {
+export function prepareAssetSearch(includeBeacon = false) {
+  const ids = [400, 401, 414, 411, 424, 425];
+  if (includeBeacon) ids.push(435, 437);
+  const assets = ids
+    .map((id) => gameSubjectMap.get(gameId(id))!)
+    .sort((a, b) => a.labels.en!.localeCompare(b.labels.en!));
+  const types = [...new Set(assets.map(({ type }) => type))].sort();
   const releaseServer = prepareStoryServerRequests();
   const releaseGame = prepareGameShowcase('rich');
   const releaseDirectories = prepareDirectories();
