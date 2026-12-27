@@ -1,3 +1,4 @@
+import { discussionCursorReader } from './discussion-cursor.ts';
 import { orderedDiscussions } from './discussion-order.ts';
 import { discussionActivity, visibleReplies } from './discussion-activity.ts';
 import {
@@ -471,7 +472,7 @@ export async function listSubjectThreads(
         {
           route: 'subject.threads.active',
           viewer: context.actor.kind === 'account' ? context.actor.accountId : null,
-          query: { subjectId, place: input.place, limit },
+          query: { subjectId, place: input.place, limit, reader: discussionCursorReader(context.actor) },
         },
         candidates.anchor.epoch,
         new Date(now),

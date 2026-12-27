@@ -32,16 +32,19 @@ export async function realmBoardWorld(features: { cursorNow?: () => number } = {
   async function person(withoutScopes: readonly string[] = []) {
     const name = 'board_' + crypto.randomUUID();
     const account = await auth.person(name);
-    const signed = await auth.request('/signin', {
-      email: `${name}@ordinary.test`,
-      password,
-      client_id: clientId,
-      scope: scopes.filter((scope) => !withoutScopes.includes(scope)),
-    });
-    expect(signed.status).toBe(200);
-    const token = await auth.request('/token', {}, cookies(signed));
-    expect(token.status).toBe(200);
-    return { accountId: account.accountId, bearer: ((await token.json()) as { access_token: string }).access_token };
+    async function signIn(omit = withoutScopes) {
+      const signed = await auth.request('/signin', {
+        email: `${name}@ordinary.test`,
+        password,
+        client_id: clientId,
+        scope: scopes.filter((scope) => !omit.includes(scope)),
+      });
+      expect(signed.status).toBe(200);
+      const token = await auth.request('/token', {}, cookies(signed));
+      expect(token.status).toBe(200);
+      return ((await token.json()) as { access_token: string }).access_token;
+    }
+    return { accountId: account.accountId, bearer: await signIn(), signIn };
   }
   const owner = await person();
   await bootstrapGovernance(db.pool, owner.accountId);

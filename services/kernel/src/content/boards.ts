@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { discussionCursorReader } from './discussion-cursor.ts';
 import { discussionActivity, visibleReplies } from './discussion-activity.ts';
 import { orderedDiscussions } from './discussion-order.ts';
 import { accessCheck } from './access-port.ts';
@@ -395,6 +396,7 @@ async function listBoardThreadsFromSource(
             viewer: context.actor.kind === 'account' ? context.actor.accountId : null,
             query: {
               boardId,
+              reader: discussionCursorReader(context.actor),
               limit,
               openingPage,
               pinRevision: selected.pinRevision,

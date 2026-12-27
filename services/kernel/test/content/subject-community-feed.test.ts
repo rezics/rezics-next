@@ -430,8 +430,18 @@ test('Board and Subject pages resume past denied replies in activity order and f
       return thread.id as string;
     }
     type Reply = { id: string; revisionId: string };
-    async function append(threadId: string, visibility: 'draft' | 'published' = 'published'): Promise<Reply> {
-      const { post } = await world.checked('POST', '/v1/threads/' + threadId + '/posts', { ...content, visibility });
+    async function append(
+      threadId: string,
+      visibility: 'draft' | 'published' | 'protected' = 'published',
+      bearer = world.owner.bearer,
+    ): Promise<Reply> {
+      const { post } = await world.checked(
+        'POST',
+        '/v1/threads/' + threadId + '/posts',
+        { ...content, visibility },
+        201,
+        { bearer },
+      );
       await project(world.db.pool, post.id, replyEvent);
       return post;
     }
@@ -579,6 +589,35 @@ test('Board and Subject pages resume past denied replies in activity order and f
     const fresh = await walk(world, active, reader.bearer);
     expect(ids(fresh.entries)).toEqual([newer, older]);
     expect(fresh.entries).toMatchObject([row(newer, middle), row(older, fallback)]);
+
+    // The latest opening has thirteen protected replies. Only the newest is
+    // the reader's own. The same client without post:read skips the first
+    // twelve, but its paused proof cannot serve the original session.
+    const newest = empty.at(-1)!;
+    for (let index = 0; index < 12; index++) await append(newest, 'protected');
+    const own = await append(newest, 'protected', reader.bearer);
+    const newestFirst = filtered.replace('oldest', 'newest');
+    expect((await get(newestFirst)).rows[0]).toMatchObject(row(newest, own));
+    const reduced = { bearer: await reader.signIn(['post:read']) };
+    const negativePath = newestFirst.replace('unaccepted', 'no-replies');
+    const negative = await get(negativePath, reduced.bearer);
+    expect(negative.rows).toEqual([]);
+    expect(negative.next).toBeString();
+    const noReplySearch = {
+      selection: { kind: 'discussion', sort: 'newest', replyStatus: 'no-replies' },
+      phrase: 'Edition 8',
+      includeOpenings: true,
+    } as const;
+    const paused = await world.checked('POST', search, noReplySearch, 200, reduced);
+    expect(paused.matches).toEqual([]);
+    expect(paused.nextCursor).toBeString();
+    const resumed = negativePath + '&cursor=' + encodeURIComponent(negative.next!);
+    const nested = { ...noReplySearch, cursor: paused.nextCursor };
+    expect((await world.checked('GET', resumed, undefined, 400, viewer)).code).toBe('invalid_cursor');
+    expect((await world.checked('POST', search, nested, 400, viewer)).code).toBe('invalid_cursor');
+    expect((await get(resumed, reduced.bearer)).rows[0].thread.id).toBe(newest);
+    expect(await searchReplies(world, search, nested, reduced.bearer)).toMatchObject([{ threadId: newest }]);
+    expect(await searchReplies(world, search, noReplySearch, reader.bearer)).toEqual([]);
   } finally {
     await world.close();
   }

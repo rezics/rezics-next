@@ -79,6 +79,11 @@ inclusively with one lookahead and the same Thread home epoch and position. It t
 the opening or continues the pending seek. A changed source invalidates the pending proof. Both the
 list and private search can therefore offer another page after an empty window.
 
+A skipped or carried reply is evidence for one reader. Subject, managed and Board activity cursors
+and private searches bind the [current reader](discussion-cursor.ts), including client, authentication
+epoch, delegated identity and effective scopes. A different credential on the same account can make
+a protected reply visible. Restart from the selection if those facts change.
+
 ## Visible discussion activity
 
 The managed Realm and Subject community readers accept `sort=active`. Subject community requires
