@@ -9,7 +9,7 @@ import { CataloguePageNavigation } from '../../../search/catalogue-page-navigati
 import type { Author } from './authors';
 import { Editor, type Draft } from './editor';
 import type { Finder } from './find';
-import { currentEditions, openCsl, type Editions, type FileItem } from './intake';
+import { currentEditions, openBibliography, type Editions, type FileItem } from './intake';
 import { maxCitations, type ReadSource, type Row } from './project';
 import { authorNames, needsAuthors } from './render';
 import type { Source } from './source';
@@ -19,6 +19,7 @@ type Review = { item: FileItem; result: Editions | 'loading' };
 
 function Summary({ item, locale }: { item: FileItem; locale: Locale }) {
   const o = { locale };
+  const number = item.ris && item.isbn ? item.isbn : item.number;
   return (
     <div className="min-w-0 space-y-1 text-sm">
       <div className="flex flex-wrap items-baseline gap-x-2">
@@ -50,12 +51,22 @@ function Summary({ item, locale }: { item: FileItem; locale: Locale }) {
           {m.literary_edition_compare_translator({}, o)} · <bdi>{authorNames(item.translators)}</bdi>
         </p>
       )}
+      {item.ris?.editors && (
+        <p>
+          {m.cite_intake_editors({}, o)} · <bdi>{item.ris.editors}</bdi>
+        </p>
+      )}
+      {item.ris?.others && (
+        <p>
+          {m.subject_credit_contributors({}, o)} · <bdi>{item.ris.others}</bdi>
+        </p>
+      )}
       {item.unsupportedNames && <p className="text-muted-foreground">{m.cite_intake_names({}, o)}</p>}
       <p className="flex flex-wrap gap-x-3 text-muted-foreground">
         <bdi>{item.type}</bdi>
-        {item.number && (
+        {number && (
           <span>
-            ISBN <bdi>{item.number}</bdi>
+            {item.ris && !item.isbn ? 'SN' : 'ISBN'} <bdi>{number}</bdi>
           </span>
         )}
       </p>
@@ -63,7 +74,7 @@ function Summary({ item, locale }: { item: FileItem; locale: Locale }) {
   );
 }
 
-export function CslIntake({
+export function BookIntake({
   locale,
   origin,
   rows,
@@ -90,7 +101,7 @@ export function CslIntake({
   const file = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const request = useRef<AbortController | null>(null);
-  const [data, setData] = useState<Awaited<ReturnType<typeof openCsl>>>();
+  const [data, setData] = useState<Awaited<ReturnType<typeof openBibliography>>>();
   const [status, setStatus] = useState<'loading' | 'invalid'>();
   const [review, setReview] = useState<Review>();
   const [page, setPage] = useState(1);
@@ -111,7 +122,7 @@ export function CslIntake({
     setData(undefined);
     setStatus('loading');
     try {
-      const parsed = await openCsl(input);
+      const parsed = await openBibliography(input);
       setData(parsed);
       setPage(1);
       setFilter('');
@@ -144,6 +155,8 @@ export function CslIntake({
           item.publication,
           item.edition,
           item.type,
+          item.ris?.editors,
+          item.ris?.others,
           item.authors && authorNames(item.authors),
           item.translators && authorNames(item.translators),
         ].some((value) => value?.toLowerCase().includes(query)),
@@ -269,7 +282,7 @@ export function CslIntake({
               ref={file}
               hidden
               type="file"
-              accept=".json,application/json"
+              accept=".json,.ris,application/json,application/x-research-info-systems"
               onChange={(event) => {
                 const selected = event.currentTarget.files?.[0];
                 event.currentTarget.value = '';

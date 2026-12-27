@@ -1,8 +1,9 @@
+import { fromPlainText } from '@rezics/document';
 import { KNOWLEDGE_BACKLINKS_LIMIT } from '../../../knowledge/backlinks-read';
 import type { KnowledgePrivateHead } from '../../../knowledge/private-knowledge';
 import type { KnowledgePrivateOperations } from '../../../knowledge/private-page';
 import { writeReference } from '../../../knowledge/reference-model';
-import { knowledgeBody } from './knowledge-document-fixtures';
+import { knowledgeBody, knowledgePublicationId } from './knowledge-document-fixtures';
 
 /** A later page fails once. The first source save succeeds but loses its response. */
 export function backlinkExample(
@@ -24,6 +25,13 @@ export function backlinkExample(
     revisionId: previous.revisionId,
     sha256: 'a'.repeat(64),
   } as const;
+  // A public representation is supplied separately. Only the older revision is published.
+  let line = 0;
+  const published = fromPlainText(
+    'The last ferry leaves in a minute. Mara has no choice but to run.\nOne lamp means the keeper is home.',
+    'text',
+    () => (line++ === 0 ? old : kept),
+  );
   for (const [index, { documentId }] of scenes.entries()) {
     const source = heads.get(documentId)!;
     const body =
@@ -37,8 +45,8 @@ export function backlinkExample(
       {
         id: 'signal',
         role: 'explains',
-        sourceBlockId: body.doc.content![0]!.attrs!.id as string,
-        target: { ...cited, blockId: kept },
+        ...(index === 22 ? {} : { sourceBlockId: body.doc.content![0]!.attrs!.id as string }),
+        target: index === 22 ? cited : { ...cited, blockId: kept },
       },
       'A promise at the lighthouse',
     );
@@ -54,10 +62,21 @@ export function backlinkExample(
             },
             'Why Mara leaves',
           )
-        : first;
+        : index === 21
+          ? writeReference(
+              writeReference(
+                first,
+                { id: 'outline', role: 'uses', target: { kind: 'document', documentId: previous.documentId } },
+                'Current outline',
+              ),
+              { id: 'lost', role: 'cites', target: null },
+              'Missing notes',
+            )
+          : first;
     heads.set(documentId, { ...source, ...draft, sha256: 'c'.repeat(64) });
   }
   let moved = false;
+  let publicInterrupted = false;
   let interrupted = false;
   let receipt: { key: string; documentId: string; revisionId: string } | undefined;
   const later = 'more-scenes';
@@ -116,6 +135,34 @@ export function backlinkExample(
     },
     inspectReference: async (input, expected) => {
       const { target } = input;
+      if (
+        input.notebookId === null &&
+        target.kind === 'revision' &&
+        target.documentId === previous.documentId &&
+        target.revisionId === previous.revisionId &&
+        target.sha256 === cited.sha256
+      ) {
+        if (!publicInterrupted) {
+          publicInterrupted = true;
+          return { state: 'unavailable' };
+        }
+        return {
+          state: 'ready',
+          documentId: target.documentId,
+          revisionId: target.revisionId,
+          title: previous.title,
+          body: published,
+          sha256: cited.sha256,
+          publicBodyDigest: 'd'.repeat(64),
+          mediaSelection: {
+            representation: 'public',
+            publicationId: knowledgePublicationId,
+            documentId: target.documentId,
+            revisionId: target.revisionId,
+            sourceSha256: cited.sha256,
+          },
+        };
+      }
       if (
         !('documentId' in target) ||
         target.documentId !== current.documentId ||

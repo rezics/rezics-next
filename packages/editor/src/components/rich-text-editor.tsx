@@ -53,6 +53,7 @@ import { setEditorCommandPreferences, withAdjacentMoveKeys } from './editor-comm
 import { recordTextReplayBatch, skipProvenTextReplay } from './editor-compact-transaction.ts';
 import { editorContentRejected } from './editor-compact-commands.ts';
 import type { EditorWorkbenchLabels } from './editor-workbench-labels.ts';
+import { reviewedPassage, type ReviewedPassage } from './editor-section-range.ts';
 import type { SectionLabels } from './editor-sections.tsx';
 import type { EditorOutlineWordTarget } from './editor-outline.tsx';
 import {
@@ -190,6 +191,8 @@ export interface RichTextEditorProps {
   onEditPosition?: (position: EditorEditPosition) => void;
   /** Explicitly reveal an existing block in the current editable visit. */
   editPositionRef?: Ref<EditorEditPositionRestorer>;
+  /** Read one selection or enclosing outline section only from the current published editor snapshot. */
+  passageRef?: Ref<(reviewed: DocumentSnapshot) => ReviewedPassage | null>;
   /** Append blocks to the mounted editable document only while the reviewed snapshot is current. */
   appendBlocksRef?: Ref<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>;
   /** Insert after a stable top-level block, or at the end when no anchor is supplied. */
@@ -384,6 +387,7 @@ export function RichTextEditor({
   onEditPosition,
   editPositionRef,
   lookupMention,
+  passageRef,
   appendBlocksRef,
   insertBlocksRef,
   replaceBlockRef,
@@ -857,6 +861,14 @@ export function RichTextEditor({
         ? editor
         : null,
     [editor, isCurrent, value],
+  );
+  useImperativeHandle(
+    passageRef,
+    () => (reviewed) => {
+      const editor = reviewedEditor(reviewed);
+      return editor ? reviewedPassage(editor.state) : null;
+    },
+    [reviewedEditor],
   );
   const insertBlocks = useCallback(
     (reviewed: DocumentSnapshot, blocks: readonly DocumentNode[], afterBlockId?: string) => {

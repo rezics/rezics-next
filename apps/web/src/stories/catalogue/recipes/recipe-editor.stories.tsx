@@ -37,13 +37,18 @@ function RecipeStory({
   scenario?: RecipeScenario;
   correction?: boolean;
   evidenceReview?: boolean;
-  cooking?: 'measured' | 'wording' | 'salad';
+  cooking?: 'measured' | 'wording' | 'salad' | 'tart';
   signedOut?: boolean;
   onCreate?: ObserveCreate;
   onFixture?: (fixture: ReturnType<typeof recipeFixture>) => void;
 }) {
   const locale = getLocale();
-  const subject = cooking === 'salad' ? '00000000-0000-4000-8000-00000000f005' : recipeId;
+  const subject =
+    cooking === 'tart'
+      ? '00000000-0000-4000-8000-00000000f006'
+      : cooking === 'salad'
+        ? '00000000-0000-4000-8000-00000000f005'
+        : recipeId;
   const fixture = useMemo(
     () => recipeFixture(correction ? 'ready' : scenario, locale, subject),
     [scenario, locale, correction, subject],
@@ -71,7 +76,7 @@ function RecipeStory({
                 fixture.publicRead.subject.statements[property]?.forEach((statement, index) => {
                   statement.id =
                     '00000000-0000-4000-8000-00000000' +
-                    (cooking === 'measured' ? 'a' : cooking === 'salad' ? 'c' : 'b') +
+                    { measured: 'a', salad: 'c', wording: 'b', tart: 'd' }[cooking] +
                     String(index).padStart(3, '0');
                 });
               }
@@ -93,7 +98,7 @@ function RecipeStory({
     <PatternStory
       path={
         correction
-          ? `/subjects/${subject}/${cooking === 'salad' ? 'carrot-salad' : 'lentil-soup'}/recipe`
+          ? `/subjects/${subject}/${cooking === 'tart' ? 'carrot-tart' : cooking === 'salad' ? 'carrot-salad' : 'lentil-soup'}/recipe`
           : '/catalogue/recipe'
       }
       visitor={signedOut ? 'Signed Out' : 'Signed In'}
@@ -300,6 +305,7 @@ export const ReaderUnavailable: Story = {
 };
 export const Correction: Story = { args: { correction: true } };
 export const CookingForGuests: Story = { args: { correction: true, cooking: 'measured' } };
+export const TartForShopping: Story = { args: { correction: true, cooking: 'tart', signedOut: true } };
 export const SaladForShopping: Story = { args: { correction: true, cooking: 'salad', signedOut: true } };
 export const IngredientWording: Story = { args: { correction: true, cooking: 'wording', signedOut: true } };
 export const CheckARecipe: Story = {

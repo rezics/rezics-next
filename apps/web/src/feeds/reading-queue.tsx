@@ -2,19 +2,18 @@ import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { useRouter } from '@tanstack/react-router';
-import { Check, RefreshCw, Undo2 } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
-import { useReaderCurrentOrigin } from '../session/reader';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
-import { MarksUnavailable, setIssueRead } from './issue-marks';
-import { issueQueue } from './issue-queue';
+import { MarksUnavailable } from './issue-marks';
+import { QueueRows } from './queue-rows';
+import { issueQueue, type QueueFilter } from './issue-queue';
 import { firstPosition, targetPosition, type Position } from './reading';
-import { operations, Retry, useUpdateRead } from './update-read';
+import { Retry, useUpdateRead } from './update-read';
 
-type Queue = { position: Position; marked: boolean };
+type Queue = { position: Position; filter: QueueFilter };
 export type QueueVisit = { key: string; owner: string; accountId: 'queue'; sources: string; queue: Queue };
 type Props = {
   ids: string[];
@@ -22,60 +21,56 @@ type Props = {
   owner: string;
   resume: QueueVisit | undefined;
   remember: (visit: QueueVisit) => void;
-  initialMarked: boolean;
-  refresh: (marked: boolean) => void;
+  initialFilter: QueueFilter;
+  refresh: (filter: QueueFilter) => void;
 };
 
-export function ReadingQueue({ ids, authors, owner, resume, remember, initialMarked, refresh }: Props) {
+export function ReadingQueue({ ids, authors, owner, resume, remember, initialFilter, refresh }: Props) {
   const router = useRouter();
-  const origin = useReaderCurrentOrigin('issue-queue', operations);
-  const locale = getLocale();
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
-  const handles = new Map(authors.map(({ id, handle }) => [id, '@' + handle]));
-  const active = ids.filter((id) => handles.has(id));
+  const active = ids.filter((id) => authors.some((author) => author.id === id));
   const sources = JSON.stringify([ids, active]);
   const [queue, show] = useState<Queue>(() =>
-    resume?.sources === sources ? resume.queue : { position: firstPosition(), marked: initialMarked },
+    resume?.sources === sources ? resume.queue : { position: firstPosition(), filter: initialFilter },
   );
-  const { position, marked } = queue;
+  const { position, filter } = queue;
   const root = useRef<HTMLDivElement>(null);
   const moving = useRef(false);
-  const [changes, setChanges] = useState<Record<string, boolean>>({});
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState<string>();
-  const query = useUpdateRead(['queue', active, position.cursor, marked], true, async (options) => {
-    const { loadAuthorUpdates } = await import('./actions');
-    return issueQueue(options.data.subject, active, position.cursor, marked, (accountId, cursor) => {
-      options.signal.throwIfAborted();
-      return loadAuthorUpdates({
-        ...options,
-        data: { ...options.data, accountId, selection: { order: 'oldest', cursor } },
-      });
-    });
+  const query = useUpdateRead(['queue', sources, position.cursor, filter], true, async (options) => {
+    const { loadAuthorUpdates, updateAuthors } = await import('./actions');
+    const directory = await updateAuthors({ ...options, data: { ...options.data, lookup: { ids } } });
+    const available = new Set(directory.map((author) => author.id));
+    // Native cursors keep a slot per subscription even if its author disappears.
+    // Starred uses a single sequence across the currently available writers.
+    const writers = filter === 'starred' ? ids.filter((id) => available.has(id)) : ids;
+    const page = await issueQueue(
+      options.data.subject,
+      writers,
+      position.cursor,
+      filter,
+      async (accountId, selection) => {
+        options.signal.throwIfAborted();
+        if (!available.has(accountId)) return null;
+        return loadAuthorUpdates({
+          ...options,
+          data: { ...options.data, accountId, selection },
+        });
+      },
+    );
+    return { page, directory };
   });
-  const page = query.isError || query.isFetching ? undefined : query.data;
+  const data = query.isError || query.isFetching ? undefined : query.data;
+  const handles = new Map(data?.directory.map(({ id, handle }) => [id, '@' + handle]));
+  const page = data?.page;
   const result = page === 'expired' ? undefined : page;
   const unavailable = ids.filter((id) => !handles.has(id) || result?.unavailable.includes(id));
   const expired =
     page === 'expired' ||
     (!!result?.next && (result.next === position.cursor || position.trail.prior.includes(result.next)));
-  const busy = pending || query.isFetching;
+  const busy = query.isFetching;
 
   function move(next: Queue) {
-    setChanges({});
-    setFailed(undefined);
     moving.current = true;
     show(next);
-  }
-
-  async function change(key: string, read: boolean) {
-    if (busy || !origin.current(0)) return;
-    setPending(true);
-    const saved = await setIssueRead(key, read, () => origin.current(0));
-    if (!origin.current(0)) return;
-    setPending(false);
-    setFailed(saved ? undefined : key);
-    if (saved) setChanges((previous) => ({ ...previous, [key]: read }));
   }
 
   function open(event: MouseEvent<HTMLAnchorElement>, href: string) {
@@ -105,16 +100,20 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialMar
           variant="outline"
           spacing={0}
           className={choiceGroupClass}
-          value={[marked ? 'read' : 'unread']}
+          value={[filter]}
           onValueChange={([value]) => {
-            if (value && !busy) move({ marked: value === 'read', position: firstPosition() });
+            if (value === 'read' || value === 'unread' || value === 'starred')
+              move({ filter: value, position: firstPosition() });
           }}
         >
-          <ToggleGroupItem value="unread" className={choiceItemClass} aria-disabled={busy}>
+          <ToggleGroupItem value="unread" className={choiceItemClass}>
             {m.feeds_queue_unread()}
           </ToggleGroupItem>
-          <ToggleGroupItem value="read" className={choiceItemClass} aria-disabled={busy}>
+          <ToggleGroupItem value="read" className={choiceItemClass}>
             {m.feeds_queue_read()}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="starred" className={choiceItemClass}>
+            {m.feeds_queue_starred()}
           </ToggleGroupItem>
         </ToggleGroup>
         <Button
@@ -123,12 +122,14 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialMar
           size="icon"
           aria-label={m.library_progress_index_refresh()}
           disabled={busy}
-          onClick={() => refresh(marked)}
+          onClick={() => refresh(filter)}
         >
           <RefreshCw aria-hidden />
         </Button>
       </div>
-      <p className="my-2 text-sm text-muted-foreground">{m.feeds_queue_device()}</p>
+      <p className="my-2 text-sm text-muted-foreground">
+        {filter === 'starred' ? m.feeds_queue_star_device() : m.feeds_queue_device()}
+      </p>
       {query.isFetching ? (
         <p role="status">{m.candidate_loading()}</p>
       ) : query.isError ? (
@@ -139,7 +140,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialMar
       ) : expired ? (
         <div role="alert">
           {m.home_feed_cursor()}{' '}
-          <Button variant="outline" className="ui-control" onClick={() => refresh(marked)}>
+          <Button variant="outline" className="ui-control" onClick={() => refresh(filter)}>
             {m.home_feed_restart()}
           </Button>
         </div>
@@ -149,6 +150,11 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialMar
             {unavailable.length > 0 && (
               <p role="status" className="mb-2 text-sm wrap-anywhere">
                 {m.feeds_partial()} {unavailable.map((id) => handles.get(id) ?? id).join(' · ')}
+                {filter === 'starred' && (
+                  <Button variant="link" className="ui-control" onClick={() => void query.refetch()}>
+                    {m.library_follow_retry()}
+                  </Button>
+                )}
               </p>
             )}
             {!result.rows.length && (
@@ -157,61 +163,27 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialMar
                   ? m.feeds_queue_continue()
                   : position.cursor || unavailable.length
                     ? m.feeds_queue_end()
-                    : marked
-                      ? m.feeds_queue_no_read()
-                      : m.feeds_queue_no_unread()}
+                    : filter === 'starred'
+                      ? m.feeds_queue_no_stars()
+                      : filter === 'read'
+                        ? m.feeds_queue_no_read()
+                        : m.feeds_queue_no_unread()}
               </p>
             )}
-            <ol className="divide-y border-y">
-              {result.rows.map((item) => {
-                const read = changes[item.key] ?? marked;
-                const action = read ? m.feeds_queue_mark_unread() : m.feeds_queue_mark_read();
-                return (
-                  <li key={item.key} className="grid min-w-0 gap-1 py-2 wrap-anywhere">
-                    <div className="flex min-w-0 items-center justify-between gap-2">
-                      <h2 className="min-w-0 text-base font-semibold leading-snug">
-                        <a
-                          className="group grid min-h-11 w-fit scroll-m-20 gap-1"
-                          href={item.href}
-                          data-history-return-key={item.key}
-                          onClick={(event) => open(event, item.href)}
-                        >
-                          <bdi className="group-hover:underline">{item.title}</bdi>
-                          <span className="text-sm font-normal text-muted-foreground">
-                            <bdi>{handles.get(item.accountId)}</bdi> ·{' '}
-                            <time dateTime={item.at}>{date.format(new Date(item.at))}</time>
-                          </span>
-                        </a>
-                      </h2>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="ui-control max-w-[45%] whitespace-normal"
-                        disabled={pending}
-                        focusableWhenDisabled
-                        aria-label={action + ' · ' + item.title + ' · ' + handles.get(item.accountId)}
-                        onClick={() => void change(item.key, !read)}
-                      >
-                        {read ? <Undo2 aria-hidden /> : <Check aria-hidden />}
-                        {action}
-                      </Button>
-                    </div>
-                    {failed === item.key && (
-                      <p role="alert" className="text-sm">
-                        {m.feeds_queue_save_error()}
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
+            <QueueRows
+              key={JSON.stringify([filter, position.cursor, query.dataUpdatedAt])}
+              review={filter === 'unread'}
+              rows={result.rows}
+              handles={handles}
+              open={open}
+            />
             <VisitedPageNavigation
               current={position.cursor}
               trail={position.trail}
               offered={result.next}
               busy={busy}
               section={m.feeds_queue_title()}
-              onSelect={(cursor, direction) => move({ marked, position: targetPosition(position, cursor, direction) })}
+              onSelect={(cursor, direction) => move({ filter, position: targetPosition(position, cursor, direction) })}
             />
           </>
         )

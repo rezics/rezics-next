@@ -4,6 +4,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ActionBar } from '@rezics/ui/toolbar';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useCapture } from './services';
+import { createSetBackup } from './backup';
+import { Backups } from './backups';
 import { researchSet, sameCapture, type ResearchSet, type SavedClip } from './saved';
 import { defaultInclusion, type ClipExportSource, type Inclusion } from './clip-export';
 import { ClipOptions, ExportPreview } from './export';
@@ -230,6 +232,8 @@ export function SetReview({
   const [name, rename] = useState('');
   const [busy, wait] = useState(false);
   const [notice, report] = useState('');
+  const [backup, preview] = useState<ReturnType<typeof createSetBackup>>();
+  const backupButton = useRef<HTMLButtonElement>(null);
   const previous = useRef<HTMLButtonElement>(null);
   const create = useRef<HTMLButtonElement>(null);
   const rows = useRef<HTMLOListElement>(null);
@@ -290,6 +294,27 @@ export function SetReview({
     }
   }
 
+  async function prepareBackup() {
+    if (!set || !unchanged(selection) || !complete || busy) return;
+    wait(true);
+    fail('');
+    report('');
+    try {
+      const current = await readSelection(set);
+      if (set.ids.some((id) => current.get(id)?.revision !== clips?.get(id)?.revision)) {
+        show(current);
+        update(new Map());
+        if (current.size === ids.length) fail('A clip changed. Review the latest copies before backing up.');
+        return;
+      }
+      preview(createSetBackup(set, current));
+    } catch (error) {
+      fail(error instanceof Error ? error.message : 'Could not read the saved set. Try again.');
+    } finally {
+      wait(false);
+    }
+  }
+
   function arrange(index: number, move: -1 | 0 | 1) {
     const next = ids.slice();
     const [id] = next.splice(index, 1);
@@ -305,6 +330,17 @@ export function SetReview({
     fail('');
     requestAnimationFrame(() => create.current?.focus());
   }
+
+  if (backup)
+    return (
+      <Backups
+        setBackup={backup}
+        back={() => {
+          preview(undefined);
+          requestAnimationFrame(() => backupButton.current?.focus());
+        }}
+      />
+    );
 
   return (
     <section className="stack clip-review">
@@ -344,13 +380,27 @@ export function SetReview({
           </div>
         )}
       </ActionBar>
-      <div>
-        <h1 dir="auto">{set?.name ?? 'Review selection'}</h1>
-        <div className="row justify-between">
+      <div className="row justify-between">
+        <div>
+          <h1 dir="auto">{set?.name ?? 'Review selection'}</h1>
           <p>
-            {ids.length} {ids.length === 1 ? 'clip' : 'clips'} in export order
-            {set && !unchanged(selection) && ' · Unsaved changes'}
+            {ids.length} {ids.length === 1 ? 'clip' : 'clips'} in order
+            {set && !unchanged(selection) && ' · Save changes before backup'}
           </p>
+        </div>
+        <div className="row">
+          {set && unchanged(selection) && complete && !editing && (
+            <Button
+              ref={backupButton}
+              variant="outline"
+              size="sm"
+              className="ui-control-sm"
+              disabled={busy}
+              onClick={() => void prepareBackup()}
+            >
+              Back up set
+            </Button>
+          )}
           {complete && (
             <Button
               variant="outline"
@@ -361,7 +411,7 @@ export function SetReview({
                 output.current?.scrollIntoView({ block: 'start' });
               }}
             >
-              Preview <ArrowDown aria-hidden />
+              Markdown <ArrowDown aria-hidden />
             </Button>
           )}
         </div>
@@ -507,7 +557,7 @@ export function SetReview({
           </ol>
           {complete && (
             <div ref={output} className="stack clip-preview">
-              <small>Set names, tags and surrounding text stay here. Export choices reset when you leave review.</small>
+              <small>Markdown omits set names, tags and surrounding text. Choices reset when you leave review.</small>
               <ExportPreview sources={sources} webOrigin={webOrigin} />
             </div>
           )}

@@ -16,6 +16,7 @@ export type SaveManuscript =
 export type FileComparison = {
   visit: number;
   edits: string;
+  saved: string;
   conflict: Extract<SaveManuscript, { status: 'conflict' }>;
 };
 
@@ -41,7 +42,8 @@ type Draft = { length: number; read: () => string };
 export class LocalSession {
   #file: LocalFile | null = null;
   #source: string | Draft = '';
-  #savedSource: string | null = '';
+  #savedSource = '';
+  #reviewed = false;
   #savedLength = 0;
   #visit = 0;
   #pending: FileOperation | 'proof' | null = null;
@@ -80,10 +82,10 @@ export class LocalSession {
     return this.#mode;
   }
   get reviewed() {
-    return this.#savedSource === null;
+    return this.#reviewed;
   }
   get dirty() {
-    if (this.#savedSource === null) return true;
+    if (this.#reviewed) return true;
     if (typeof this.#source !== 'string' && this.#source.length !== this.#savedLength) return true;
     return this.source !== this.#savedSource;
   }
@@ -99,7 +101,7 @@ export class LocalSession {
   comparison(): FileComparison | null {
     if (this.#pending || !this.#conflict) return null;
     // The author may have kept writing since Save detected the conflict.
-    return { visit: this.#visit, edits: this.source, conflict: this.#conflict };
+    return { visit: this.#visit, edits: this.source, saved: this.#savedSource, conflict: this.#conflict };
   }
 
   isCurrent(comparison: FileComparison) {
@@ -124,7 +126,7 @@ export class LocalSession {
 
   markReviewed() {
     // Even a result matching the opening bytes may no longer exist on disk.
-    this.#savedSource = null;
+    this.#reviewed = true;
   }
 
   // A read-only host can check the opened revision without attempting an in-place save.
@@ -207,6 +209,7 @@ export class LocalSession {
   #acceptSave(file: LocalFile | null, source: string) {
     this.#file = file;
     this.#savedSource = source;
+    this.#reviewed = false;
     this.#savedLength = source.replace(/\r\n/g, '\n').length;
     this.#conflict = null;
   }

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
 import { useOperation } from '../kernel/exposure';
@@ -19,7 +19,7 @@ import { knowledgeActionLink, knowledgeControl } from './workspace';
 import { tableCopy } from './table/copy';
 import { memoReturn } from './memo-return';
 import { MemoVisitor } from './memo-visitor';
-import { MemoWorkspace, type MemoOperations } from './memo-workspace';
+import { MemoWorkspace, type MemoOperations, type MemoStart } from './memo-workspace';
 
 const operations = [
   'knowledge_memo.create',
@@ -33,7 +33,13 @@ const operations = [
 ] as const;
 
 /** No memo content, IDs or cursors in route state. Only the browser's admitted owner mounts a workspace. */
-export function KnowledgeHome({ notebooks = false, capture = false }: { notebooks?: boolean; capture?: boolean }) {
+export function KnowledgeHome({
+  view,
+  capture = false,
+}: {
+  view?: MemoStart | 'notebooks' | undefined;
+  capture?: boolean;
+}) {
   const client = useQueryClient();
   const session = useSession();
   const source = readerSessionSource(client);
@@ -45,6 +51,7 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
   const viewer = session.state === 'signed-in' ? session.subject : null;
   const csrfToken = session.state === 'signed-in' ? session.csrfToken : null;
   const [canCapture, canList] = value.allowed;
+  const router = useRouter();
   const [retired, setRetired] = useState<string>();
   // The reader revision also retires a replaced CSRF token. Keep credentials out of React keys.
   const owner = JSON.stringify([value.observation?.id, revision, locale, value.dispatch, capture]);
@@ -101,15 +108,19 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
     };
   }, [viewer, csrfToken, value, store, source, revision, locale, owner]);
 
+  // A fresh Journal link starts today. Back to the same entry can still restore its short-lived position.
   const returning = useMemo(
-    () => access && memoReturn(client, JSON.stringify([value.observation?.id, locale]), access.current),
-    [access, client, value.observation, locale],
+    () => {
+      const entry = view ? router.history.location.state.__TSR_key : undefined;
+      return access && memoReturn(client, JSON.stringify([value.observation?.id, locale, view, entry]), access.current);
+    },
+    [access, client, value.observation, locale, view, router],
   );
   const retry = () => {
     void client.invalidateQueries({ queryKey: ['session'], exact: true });
     void exposure.refetch();
   };
-  if (notebooks || (directory && !canList && !canCapture)) {
+  if (view === 'notebooks' || (!view && directory && !canList && !canCapture)) {
     return (
       <KnowledgeNavigationRoute
         collaborationActions={
@@ -142,14 +153,20 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
     value.rejected ||
     exposure.isError ||
     exposure.data?.state === 'unavailable';
-  const visitor = !capture && session.state === 'signed-out' && !failed && source.read()?.state === 'signed-out';
+  const visitor = !view && !capture && session.state === 'signed-out' && !failed && source.read()?.state === 'signed-out';
+  const admitted =
+    view === 'journal' ? canList && access?.can('search') : view === 'templates' ? canCapture : canCapture || canList;
+  const destination = `/${locale}/knowledge${capture ? '/new' : view ? '?view=' + view : ''}`;
   return (
     <div
       className={`mx-auto w-full min-w-0 space-y-4 pb-12 [overflow-wrap:anywhere] ${visitor ? 'max-w-3xl' : 'max-w-6xl'}`}
     >
-      {(!access || failed || retired === owner || (!canCapture && !canList)) && (
+      {(!access || failed || retired === owner || !admitted) && (
         <header className="flex flex-wrap items-center justify-between gap-2">
           <ProductHeading product="notes" />
+          {view && (
+            <h2 className="text-lg font-semibold">{view === 'journal' ? m.notes_daily_journal() : m.notes_form_title()}</h2>
+          )}
           {session.state === 'signed-in' && notebookAction}
           {visitor && tableAction}
         </header>
@@ -163,10 +180,7 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
           }
         />
       ) : session.state === 'signed-out' ? (
-        <a
-          href={websiteSignInHref(`/${locale}/knowledge${capture ? '/new' : ''}`)}
-          className={buttonVariants({ className: knowledgeControl })}
-        >
+        <a href={websiteSignInHref(destination)} className={buttonVariants({ className: knowledgeControl })}>
           {m.account_sign_in()}
         </a>
       ) : failed || retired === owner ? (
@@ -178,15 +192,16 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
         </div>
       ) : !access || !returning || exposure.isPending ? (
         <p role="status">{m.knowledge_private_preparing()}</p>
-      ) : !canCapture && !canList ? (
+      ) : !admitted ? (
         <p role="status">{m.knowledge_navigation_denied()}</p>
       ) : (
-        <AuthoringDepartureBoundary key={owner} sessionBound>
+        <AuthoringDepartureBoundary key={owner + (view ?? '')} sessionBound>
           <MemoWorkspace
             operations={access}
             locale={locale}
             returning={returning}
             capture={capture}
+            start={view}
             notebooks={
               <>
                 {notebookAction}

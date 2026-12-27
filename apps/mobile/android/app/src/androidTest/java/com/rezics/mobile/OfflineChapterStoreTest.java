@@ -181,6 +181,32 @@ public final class OfflineChapterStoreTest {
     }
 
     @Test
+    public void aDamagedChapterOffersDistinctIntactCopiesUntilRemoved() throws Exception {
+        Fixture requested = fixture(2);
+        String title = "The crossing beyond the distant lighthouse";
+        Fixture first = fixture(10, 4, "Headland", title + "east" + title, TEXT);
+        Fixture second = fixture(11, 4, "Headland", title + "west" + title, TEXT);
+        store.write(requested.chapter(), requested.manifest());
+        store.write(first.chapter(), first.manifest());
+        store.write(second.chapter(), second.manifest());
+        assertTrue(store.recovery(requested.chapter()).alternatives().isEmpty());
+
+        Files.write(new File(testDirectory, "offline-chapter.json").toPath(), new byte[] { 0 });
+        OfflineChapterStore.Recovery missing = store.recovery(requested.chapter());
+        assertFalse(missing.available());
+        assertEquals(2, missing.alternatives().size());
+        DownloadPicker picker = new DownloadPicker(requested.chapter().href(), "Downloaded chapters", missing.alternatives());
+        for (OfflineChapterStore.CopyInfo copy : picker.copies()) {
+            assertTrue(copy.current());
+            assertTrue(picker.difference(copy).contains(copy.chapter().release().substring(28)));
+            assertNotNull(store.read(copy.chapter()));
+            store.remove(copy.chapter());
+            assertFalse(copy.current());
+        }
+        assertTrue(store.recovery(requested.chapter()).alternatives().isEmpty());
+    }
+
+    @Test
     public void refusesANinthDistinctChapterUntilSpaceIsFreed() throws Exception {
         assertEquals(8, OfflineChapterStore.MAX_CHAPTERS);
         int firstRelease = 20;

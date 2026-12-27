@@ -55,12 +55,42 @@ fragments. External HTTPS addresses remain the curator’s responsibility. Remov
 work cannot erase a label or URL published on this profile.
 
 Both save paths check newly supplied native pairs anonymously under the existing command deadline
-before dispatch. At most five direct reads share one collection exposure lookup. Already saved pairs
-can move or be removed after withdrawal. Changes to other fields require no destination lookup.
+before dispatch. Collection and thread links need at most five direct reads and one shared collection
+exposure lookup. Already saved pairs can move or be removed after withdrawal. Changes to other
+fields require no destination lookup.
 
 The second link is the first case where placement matters. Retyping two fields risks mismatching them.
 A move now rearranges at most five rows in memory, with no extra reads or writes. The existing links
 patch carries the ordered pairs through advice, acknowledgement and readback.
+
+## Recommend a public notebook
+
+Under **Links**, choose **Start a public notebook**. In the new tab
+[choose and review two to four published notes](../../../../docs/knowledge/public-notebooks.md#choose-the-reading-order).
+Copy the reviewed link and paste it into a labeled row. Check the order, titles and
+publication codes. Save and confirm the public pairs. A visitor sees the label and
+number of positions. Opening the notebook checks each exact selection. Only the
+publisher can publish or withdraw a note.
+
+For a correction, use **Open notebook**, **Make a new version** and
+[check the affected position](../../../../docs/knowledge/public-notebooks.md#check-a-correction).
+Paste the newly reviewed link over that row. Expand a notebook in a file or the
+confirmation to inspect the full address. Compare the publication codes in order.
+A lost selection can be removed directly when at least two other slots remain.
+At two, replace a note or remove the link. Retry an interrupted check. An unchanged
+saved pair can still move or leave the profile. An old bookmark keeps asking for its
+original publications. [Which link to give returning readers](../../../../docs/research/product-visits/seriesprofile.md)
+
+The first reviewed pair previously failed URL admission. Accept only the exact
+localized HTTPS review output within the 2,048-character profile limit. A start
+address, passage, fragment, duplicate document or extra query field fails.
+Each edit of the selection, tab return, review or retry checks at most five links.
+Dispatch checks new pairs again. A rejected link preflight refreshes the editor
+checks. Within a pass, read at most twenty distinct
+[exact publications](profile-series-read.ts) in sequence, one body of up to
+2 MiB at a time, sharing four seconds and any shorter remaining command deadline.
+Only titles and status return. A timeout can require a retry. A late withdrawal
+can still occur after preflight. No listing holds a copy of a note.
 
 ## Keep a private alternative
 
@@ -84,7 +114,7 @@ gone private can disappear from the guest simulation while its saved address rem
 The first interrupted visit previously required retyping each pair. Read one strict JSON
 file up to 128 KiB and compare two lists of at most five pairs each in memory. Opening it
 does no lookup. Applying uses the usual anonymous checks. Review refreshes at most five
-distinct native targets. The existing Web advice read rejects a changed link list before
+distinct link targets under the bounds above. The existing Web advice read rejects a changed link list before
 dispatch unless the exact proposal is already current, so an original retry can still obtain
 its receipt. A matching read alone never acknowledges a save. A later concurrent change
 can race the write. Reload and compare before submitting a new choice.

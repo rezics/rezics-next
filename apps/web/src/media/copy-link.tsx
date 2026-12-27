@@ -6,7 +6,15 @@ import { m } from '../paraglide/messages.js';
 import { browserPublicOrigin } from '../shell/origin';
 
 /** Key by the current public destination so a late copy result never labels a different item. */
-export function CopyLink({ href, label = m.report_copy() }: { href: string; label?: string }) {
+export function CopyLink({
+  href,
+  label = m.report_copy(),
+  onCopied,
+}: {
+  href: string;
+  label?: string;
+  onCopied?: () => void;
+}) {
   const [result, setResult] = useState<'idle' | 'pending' | 'copied' | { url: string }>('idle');
   const trigger = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -23,10 +31,12 @@ export function CopyLink({ href, label = m.report_copy() }: { href: string; labe
     setResult('pending');
     try {
       await navigator.clipboard.writeText(url);
-      setResult('copied');
     } catch {
       setResult({ url });
+      return;
     }
+    setResult('copied');
+    if (trigger.current) onCopied?.();
   }
   function close() {
     setResult('idle');

@@ -41,17 +41,18 @@ within a writer and prefer the earlier subscription for equal times across write
 
 Use **Mark read** explicitly after returning from the discussion. Opening the wrong
 letter costs one Back action. A screenful is particularly ambiguous on a phone
-where only the start of the next letter may fit. Omit page-wide writes. Keep the
-changed row in place for immediate correction. On a later visit **Read** runs the
+where only the start of the next letter may fit. [Review the checked titles](authorqueue.md)
+before applying a change to several rows. Keep the changed row in place for
+immediate correction. On a later visit **Read** runs the
 same [ordered selection](../../../apps/web/src/feeds/issue-queue.ts) for marked posts,
 so the same names and dates help locate them. This costs a fresh walk over visible
 issues. It also avoids keeping a separate history of reading times or private titles.
 
 In the [local Reading queue example](../../../apps/web/src/stories/library/following/author-updates.stories.tsx),
 the fourth account supplies *Looking for the ferry* before either Mira's next letter.
-Leave it unread. Mark the island and harbour versions of *The bell at low tide* read
-on different pages. Reload, reopen the queue and choose **Read**. Mark the island
-letter unread. The ferry and island stories now belong in Unread. The harbour letter
+Leave it unread. Mark the island and harbour versions of *The bell at low tide* read.
+Reload, reopen the queue and choose **Read**. Mark the island letter unread.
+The ferry and island stories now belong in Unread. The harbour letter
 remains in Read. The island writer's saved place is still *When the fog lifts*.
 This is a simulated Web example, independent of the Miniflux observations.
 

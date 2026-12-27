@@ -9,8 +9,10 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { PageHeading } from '../../shell/page-heading';
+import { AuthoringDepartureBoundary } from '../../threads/authoring-departure';
 import { sameKnowledgeRequest } from '../public-read';
 import { sharedSourceLimit } from '../public-reference';
+import { selectionFallbackFocus, usePublicSelectionDeparture } from '../public-selection';
 import { publicPasteOrigin } from '../reference-paste';
 import { publicSource, sourceHref } from '../research/evidence';
 import { SourceLookup } from '../research/lookup';
@@ -42,7 +44,21 @@ export function SeriesWorkspace({ search }: { search: SeriesSearch }) {
     };
   }, []);
   if (departed) return null;
-  return <SeriesVisit key={getLocale() + generation} search={search} />;
+  return (
+    <AuthoringDepartureBoundary
+      key={getLocale() + generation}
+      sessionBound={false}
+      fallbackFocus={selectionFallbackFocus}
+      navigationContext={({ pathname, search }) => JSON.stringify([pathname, search.start, search.notes])}
+      navigationMessages={{
+        title: m.knowledge_series_leave(),
+        unsaved: m.knowledge_series_lose(),
+        pending: m.knowledge_series_lose(),
+      }}
+    >
+      <SeriesVisit search={search} />
+    </AuthoringDepartureBoundary>
+  );
 }
 
 type Mode = 'read' | 'edit' | 'review';
@@ -51,6 +67,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
   const locale = getLocale();
   const [initial] = useState(() => seriesEntries(search, locale));
   const [notes, setNotes] = useState<Note[]>(initial ?? []);
+  const keepOrder = usePublicSelectionDeparture(notes, initial);
   const [busy, setBusy] = useState(!!initial?.length);
   const [mode, setMode] = useState<Mode>(initial && search.notes ? 'read' : 'edit');
   const [notice, setNotice] = useState(initial ? '' : m.research_broken());
@@ -410,7 +427,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
             </p>
           )}
           <div className="flex flex-wrap items-start gap-3">
-            {share && <CopyLink key={share} href={share} />}
+            {share && <CopyLink key={share} href={share} onCopied={keepOrder} />}
             {share && (
               <a className={knowledgeActionLink} href={share} target="_blank" rel="noreferrer">
                 {m.knowledge_series_open()}

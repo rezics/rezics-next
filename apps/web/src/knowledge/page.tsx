@@ -68,6 +68,7 @@ export function KnowledgeCitation({
   subjectReturn,
   noteAction,
   clipboard,
+  onCopied,
 }: {
   href: string;
   selection?: boolean;
@@ -75,6 +76,7 @@ export function KnowledgeCitation({
   subjectReturn?: string | undefined;
   noteAction?: ((citation: string) => ReactNode) | undefined;
   clipboard?: KnowledgeCitationClipboard | null | undefined;
+  onCopied?: (() => void) | undefined;
 }) {
   const statusId = useId();
   const fieldId = useId();
@@ -89,6 +91,9 @@ export function KnowledgeCitation({
   useLayoutEffect(() => {
     attempt.current += 1;
     setResult(null);
+    return () => {
+      attempt.current += 1;
+    };
   }, [href]);
 
   async function copy() {
@@ -105,7 +110,9 @@ export function KnowledgeCitation({
       // Some browsers deny access to the clipboard property itself.
       next = 'unavailable';
     }
-    if (attempt.current === current) setResult({ state: next, destination });
+    if (attempt.current !== current) return;
+    setResult({ state: next, destination });
+    if (next === 'success') onCopied?.();
   }
 
   return (

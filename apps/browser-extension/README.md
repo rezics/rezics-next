@@ -228,7 +228,18 @@ queue positions keep copies separate. Allocate fresh revisions. Reuse a set
 only for the same normalized name and ordered keys, checking numbered
 alternatives for a conflict. Reserve names in the incoming file as well.
 
-Read the two stores together, independent of the 20-row results page.
+For [one research set](../../docs/research/product-visits/clipset.md), open
+**Sets → Coastal sound walk → Back up set** in
+[Highlights](http://127.0.0.1:6011/?path=/story/connect-web-clipper--highlights).
+Save any edits to the order first. The [review](src/capture/sets.tsx)
+rechecks the set revision and reads only its 1–32 members together.
+Stop on a changed or missing clip. Project those copies in set order with
+`createSetBackup`. A broken set elsewhere cannot block this download.
+The approved file uses the exact snapshot shown, independent of Markdown
+choices. After restore or an exact match, **Open set** returns to the
+resolved name and keys unless it would discard an unsaved selection.
+
+For a whole backup or restore, read both stores independently of the results page.
 At confirmation, the [writer](src/capture/backup-store.ts) rechecks all
 keys and revisions and adds both kinds of record in one transaction.
 A competing edit invalidates the preview. Only completion counts as success.

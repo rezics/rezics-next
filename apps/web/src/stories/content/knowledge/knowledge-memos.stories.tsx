@@ -89,6 +89,26 @@ export const WithoutSearch: Story = {
   parameters: { admitted: admitted.filter((name) => name !== 'knowledge_memo.search') },
   render: screen('recent'),
 };
+export const JournalStart: Story = {
+  parameters: Recent.parameters,
+  render: screen('daily', '/knowledge?view=journal'),
+};
+export const JournalWithoutSearch: Story = {
+  parameters: WithoutSearch.parameters,
+  render: screen('daily', '/knowledge?view=journal'),
+};
+export const JournalSignIn: Story = {
+  parameters: { admitted: [] },
+  render: () => <PageStory visitor="Signed Out" path="/knowledge?view=journal" />,
+};
+export const TemplatesStart: Story = {
+  parameters: Recent.parameters,
+  render: screen('forms', '/knowledge?view=templates'),
+};
+export const TemplatesFromFile: Story = {
+  parameters: { admitted: ['knowledge_memo.create'] },
+  render: screen('forms', '/knowledge?view=templates'),
+};
 export const Daily: Story = {
   parameters: {
     ...Recent.parameters,

@@ -154,26 +154,46 @@ Download before leaving or refreshing. Both files include both versions and fami
    and choose ingredients from the new dish. Save the combined list. **Download text** makes a
    readable copy including purchased items. Keep the files private. Both include version names,
    checks and ingredient details. Neither includes family notes, methods or citations.
-3. Check purchases by occurrence. **Still to buy** hides purchases. Turn it off to undo a check
-   or remove a dish. Save again to keep changes. Any visible cooking checklist can reopen a list.
-   Leaving or refreshing loses unsaved changes. Files stay on the device and never sync.
+3. Check individual purchases or [combine ingredients](#review-a-shopping-total). **Still to buy**
+   hides purchases. Turn it off to undo a check, adjust servings or remove a dish. Save again to
+   keep changes. Any visible cooking checklist can reopen a list. Leaving or refreshing loses
+   unsaved changes. Files stay on the device and never sync.
 
-Each addition freezes the displayed recipe, revision, serving counts, version and selected rows.
-Changing the cooking checklist later leaves that snapshot alone. Confirm **Remove dish** and add
-again to change a selection or serving count. Opening another list appends distinct dishes only.
-A repeated recipe, invalid file or excessive selection leaves the list unchanged. Treat opened
-files as personal copies. Their contents are unverified and never feed catalogue edits or scaling.
+Add the original, A and B once each per recipe. A different name or revision does not create a
+new slot. Each addition freezes the displayed recipe, revision, serving counts, version and selected
+rows. Changes to the cooking checklist leave this snapshot alone. To change a selection, confirm
+**Remove dish** and add again. Removing a dish splits any totals it contributes to and leaves
+other dishes' checks intact. Opening another file appends distinct slots. A repeated slot, invalid
+file or excessive selection leaves the whole list unchanged. Treat files as unverified personal
+copies. They never grant access or change a recipe, family version or cooking checklist.
 
-Preserve source order, visible occurrence number, section, preparation and original quantity with
-its unit and bounds. JSON keeps exact statement and unit IDs. Only supported amounts get a second,
-adjusted value. Keep partial warnings and skip unnamed choices. The
-[shopping comparison](../research/product-visits/shopping.md) explains why repeated ingredients
-stay separate and the cook decides what is on hand.
+### Review a shopping total
 
-The checklist read caps above still apply. Opening one UTF-8 file and adding a dish each validate
-the entire result, up to 8 distinct recipes, 512 occurrences per dish, 1,024 total and 1 MiB of
-JSON. Reject larger inputs without truncation. Work is linear in the bounded copy, including a
-pass over its lines for progress and filtering. No recipe lookup or automatic storage is added.
+In **Shopping list**, choose **Combine items**. Select at least two unchecked uses of an ingredient,
+including differently named uses if you know they belong together. Review their preparation, section,
+version, serving count and original quantities under **Review total**. Check any allergy requirements
+independently. Cancel leaves the list alone. **Use this total** replaces those purchase controls with
+one check. Expand the total to inspect its sources or **Split into items** to restore independent
+checks at their current state. The [shopping study](../research/product-visits/shopping.md) explains
+why uses start separate. The [totals study](../research/product-visits/pantry.md) tests that choice
+against a repeated pastry and an optional topping.
+
+- Add only positive exact amounts in one supported unit, including explicit counts. A chosen family
+  amount can replace a range. Otherwise ranges, unknown quantities and different units stay separate.
+  Never parse wording, convert units or infer a match from a label or file identifier.
+- Use **Adjust servings** on a dish with a known base and measured items. Review the scaled rows
+  and affected totals before applying. This clears checks on its measured rows and every use in
+  those totals. Unscaled items and unrelated checks stay as they were.
+- Shopping JSON v2 keeps each source position, statement, unit, quantity and bounds, personal amount,
+  details, group and purchase state. Preserve partial warnings and skip unnamed choices. Recompute
+  exact amounts from the base each time. Reject inconsistent groups. Group numbers are local to
+  one list. The text sheet labels contributions under their dishes without extra purchase boxes.
+
+The checklist read caps still apply. Validate the complete result up to 8 dishes, 512 occurrences
+per dish, 1,024 total and 1 MiB of UTF-8 JSON including room to undo every check. Reject overflow
+without truncation. Grouping, filtering and progress use linear passes over the bounded copy.
+Reduce fractions after each addition. Denominators divide a power of ten for the longest decimal
+times at most eight original yields, even for repeated rows. No recipe lookup or automatic storage.
 
 ## Original recipe composition and correction
 

@@ -7,17 +7,20 @@ import type { BookChapterPage } from '../../books/reader/source';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { PageTrail } from '../../search/visited-pages';
 import type { RecoveryObserver } from '../application';
+import type { ReportEntry } from '../passage-notebook/report';
 import type { PracticeReturn } from './study-practice';
+import type { ComparisonKey } from './comparison-key';
 import type { PassageKey } from './passage-directory-read';
 
 export type DirectoryWindow = { cursor: string | undefined; trail: PageTrail };
-export type Comparison = [PassageKey] | [PassageKey, PassageKey];
+export type Comparison = [ComparisonKey] | [ComparisonKey, ComparisonKey];
 export type PassageOrigin = {
   window: DirectoryWindow;
   target: PassageKey;
   source: 'directory' | 'study' | 'comparison';
   comparison?: Comparison;
   practice?: PracticeReturn;
+  report?: ReportEntry[];
 };
 export type PassageExit = {
   preview: 'passages';

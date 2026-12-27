@@ -144,6 +144,19 @@ export function createBackup(library: Library) {
   return { backup, blob };
 }
 
+// Project by membership, never by the order or contents of a results page.
+export function createSetBackup(set: ResearchSet, records: ReadonlyMap<string, SavedClip>) {
+  let bytes = recordBytes(set);
+  const clips = set.ids.map((id, i) => {
+    const clip = records.get(id);
+    if (!clip || clip.id !== id) throw Error('Clip ' + (i + 1) + ' is missing. Repair the set before backing up.');
+    bytes += recordBytes(clip);
+    if (bytes > maxBytes) throw Error(capacity);
+    return clip;
+  });
+  return createBackup({ clips, sets: [set] });
+}
+
 export async function readBackup(file: File): Promise<Backup> {
   if (file.size > maxBytes) throw Error(capacity);
   let data;
@@ -218,8 +231,9 @@ export function planRestore(backup: Backup, local: Library) {
         const existing = taken.get(key);
         if (!existing || JSON.stringify(existing.ids) === JSON.stringify(order)) {
           used.add(key);
-          if (!existing) additions.sets.push(researchSet(label, order));
-          return { name: existing?.name ?? label, add: !existing };
+          const record = existing ?? researchSet(label, order);
+          if (!existing) additions.sets.push(record);
+          return { record, add: !existing };
         }
       }
       const suffix = ' (' + (n + 1) + ')';

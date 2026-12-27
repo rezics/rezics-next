@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { ArrowLeft, Settings2, Columns3, Plus, Table2, Undo2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -33,6 +34,7 @@ import {
 } from './records';
 import { ViewControls } from './controls';
 import { PropertyEditor, ViewEditor } from './properties';
+import { SelectionBar, StatusReview, pick, type Selection } from './batch';
 import { StudyViews } from './views';
 
 const pageSize = 12;
@@ -66,11 +68,12 @@ export function ResearchTablePage() {
 
 type Change =
   | { before: ResearchTable; row: Study; removed: boolean; outcome: string }
-  | { before: ResearchTable; previous: View; message: string };
+  | { before: ResearchTable; previous: View; message: string; resume?: { page: number; selected: Selection } };
 type Panel =
   | { kind: 'property'; initial: Property | undefined }
   | { kind: 'save' }
   | { kind: 'csv' }
+  | { kind: 'batch' }
   | { kind: 'export' };
 
 function TableVisit({ copy }: { copy: TableCopy }) {
@@ -84,12 +87,13 @@ function TableVisit({ copy }: { copy: TableCopy }) {
   const properties = table.properties ?? [];
   const workspace = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Selection>(() => new Set());
 
   const [editing, setEditing] = useState<Study>();
   const [change, setChange] = useState<Change>();
   const results = useRef<HTMLDivElement>(null);
   const add = useRef<HTMLButtonElement>(null);
-  const focus = useRef<number | 'add' | 'results' | 'property' | 'save' | 'csv' | 'export' | null>(null);
+  const focus = useRef<number | 'add' | 'results' | Panel['kind'] | null>(null);
   const dirty = table !== kept;
   useTableDeparture(dirty, copy);
 
@@ -97,6 +101,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
   const pages = Math.ceil(matches.length / pageSize);
   const start = (page - 1) * pageSize;
   const rows = matches.slice(start, start + pageSize);
+  const here = rows.filter((row) => selected.has(row.id)).length;
   const full = table.rows.length >= capacity || table.nextId === Number.MAX_SAFE_INTEGER;
 
   useLayoutEffect(() => {
@@ -106,7 +111,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
     const button =
       target === 'add'
         ? add.current
-        : target === 'property' || target === 'save' || target === 'csv' || target === 'export'
+        : typeof target === 'string' && target !== 'results'
           ? workspace.current?.querySelector<HTMLButtonElement>(`[data-action="${target}"]`)
           : typeof target === 'number'
             ? results.current?.querySelector<HTMLButtonElement>(`[data-study="${target}"]`)
@@ -153,11 +158,13 @@ function TableVisit({ copy }: { copy: TableCopy }) {
     const field = view.board && properties.find((p) => p.key === view.group);
     const outcome = field ? `${field.name} · ${row.answers?.[field.key] ?? m.subject_value_none()}` : copy[row.status];
     setChange({ before: table, row, removed, outcome });
+    if (removed) setSelected(pick(selected, [row], false));
     show(next, row.id);
   }
 
   function replace(next: ResearchTable) {
     setKept(next);
+    setSelected(new Set());
     setTable(next);
     setChange(undefined);
     filter(next.views?.[0]?.view ?? defaultView);
@@ -198,7 +205,30 @@ function TableVisit({ copy }: { copy: TableCopy }) {
         </p>
       </header>
 
-      {panel?.kind === 'export' ? (
+      {panel?.kind === 'batch' ? (
+        <StatusReview
+          table={table}
+          matches={matches}
+          view={view}
+          selected={selected}
+          pageSize={pageSize}
+          copy={copy}
+          close={closePanel}
+          apply={({ next, included, status, count, pages }) => {
+            setChange({
+              before: table,
+              previous: view,
+              resume: { page, selected: included },
+              message: `${m.library_filtered_status_applied()} · ${copy[status]} × ${count}`,
+            });
+            setTable(next);
+            setSelected(included);
+            setPage(Math.max(1, Math.min(page, pages)));
+            setPanel(undefined);
+            focus.current = 'results';
+          }}
+        />
+      ) : panel?.kind === 'export' ? (
         <CsvExport table={table} matches={matches} view={view} copy={copy} close={closePanel} />
       ) : panel?.kind === 'csv' ? (
         <CsvImport
@@ -337,14 +367,31 @@ function TableVisit({ copy }: { copy: TableCopy }) {
               save={() => setPanel({ kind: 'save' })}
             />
           ) : null}
-          <div ref={results} tabIndex={-1} className="min-w-0 scroll-mt-20 space-y-2 [&_button]:scroll-my-24">
+          <div
+            ref={results}
+            tabIndex={-1}
+            className="min-w-0 scroll-mt-20 space-y-2 [&_button]:scroll-my-24 [&_[role=checkbox]]:scroll-my-32"
+          >
             <div role="status" className="flex flex-wrap items-center justify-between gap-2 text-sm">
               {!!table.rows.length && (
-                <span className="tabular-nums text-muted-foreground">
-                  {matches.length
-                    ? `${copy.records} ${start + 1}–${start + rows.length} / ${matches.length}`
-                    : m.editor_workbench_no_matches()}
-                </span>
+                <div className="flex flex-wrap items-center gap-x-4">
+                  {!!rows.length && (
+                    <label className="flex min-h-11 cursor-pointer items-center gap-3 ps-3.5 font-medium">
+                      <Checkbox
+                        className="data-indeterminate:before:h-0.5 data-indeterminate:before:w-2.5 data-indeterminate:before:bg-current data-indeterminate:[&_svg]:hidden"
+                        checked={here === rows.length}
+                        indeterminate={here > 0 && here < rows.length}
+                        onCheckedChange={(checked) => setSelected(pick(selected, rows, checked))}
+                      />
+                      {m.library_selection_page()}
+                    </label>
+                  )}
+                  <span className="tabular-nums text-muted-foreground">
+                    {matches.length
+                      ? `${copy.records} ${start + 1}–${start + rows.length} / ${matches.length}`
+                      : m.editor_workbench_no_matches()}
+                  </span>
+                </div>
               )}
               {change && (
                 <div className="flex flex-wrap items-center gap-1">
@@ -360,23 +407,18 @@ function TableVisit({ copy }: { copy: TableCopy }) {
                     variant="ghost"
                     className={knowledgeControl}
                     onClick={() => {
+                      // Retire all numbers issued by an addition or import, including later selections.
+                      const issued = change.before.nextId !== table.nextId;
+                      const before = issued ? { ...change.before, nextId: table.nextId } : change.before;
+                      if (issued) setSelected(new Set([...selected].filter((id) => id < change.before.nextId)));
                       if ('previous' in change) {
-                        // An undone import retires every number it issued.
-                        setTable(
-                          change.before.nextId === table.nextId
-                            ? change.before
-                            : { ...change.before, nextId: table.nextId },
-                        );
-                        filter(change.previous);
+                        setTable(before);
+                        setView(change.previous);
+                        setPage(change.resume?.page ?? 1);
+                        if (change.resume) setSelected(change.resume.selected);
                         focus.current = 'results';
                       } else {
-                        // Undo restores the rows without reissuing a previously displayed record number.
-                        show(
-                          change.before.nextId === table.nextId
-                            ? change.before
-                            : { ...change.before, nextId: table.nextId },
-                          change.row.id,
-                        );
+                        show(before, change.row.id);
                       }
                       setChange(undefined);
                     }}
@@ -389,6 +431,8 @@ function TableVisit({ copy }: { copy: TableCopy }) {
             </div>
             {!!rows.length && (
               <StudyViews
+                selected={selected}
+                select={setSelected}
                 rows={rows}
                 matches={matches}
                 view={view}
@@ -412,6 +456,19 @@ function TableVisit({ copy }: { copy: TableCopy }) {
                   next: m.prq_next(),
                   page: (number) => m.library_window_number({ page: number }),
                 }}
+              />
+            )}
+            {!!selected.size && (
+              <SelectionBar
+                copy={copy}
+                here={here}
+                matches={matches}
+                selected={selected}
+                clear={() => {
+                  setSelected(new Set());
+                  focus.current = 'results';
+                }}
+                review={() => setPanel({ kind: 'batch' })}
               />
             )}
           </div>

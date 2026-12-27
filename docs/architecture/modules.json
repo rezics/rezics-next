@@ -2002,6 +2002,7 @@
       "publicEntries": [
         "apps/web/src/threads/thread-href.ts",
         "apps/web/src/threads/post-link.ts",
+        "apps/web/src/threads/publication-scope.ts",
         "apps/web/src/threads/prose-prefix.ts",
         "apps/web/src/threads/subject-boards/preview-scope.tsx",
         "apps/web/src/threads/board-watch/contract.ts",

@@ -57,7 +57,12 @@ export function createCapture(record: (message: string) => void, options: Option
       if ('remove' in change) sets.delete(key);
       else sets.set(key, change.save);
     },
-    async readSelection(ids) {
+    async readSelection(selection) {
+      const ids = Array.isArray(selection) ? selection : selection.ids;
+      if (!Array.isArray(selection)) {
+        const conflict = setConflict(selection, sets.get(selection.key));
+        if (conflict) throw Error(conflict);
+      }
       if (failRead) {
         failRead = false;
         throw Error('Could not read clips.');

@@ -1,3 +1,4 @@
+export type { ReviewedPassage } from './components/editor-section-range.ts';
 export { findSnapshotPassages, type EditorPassage } from './components/editor-find.tsx';
 export { RichTextEditor, type ReplyEditorMode, type RichTextEditorProps } from './components/rich-text-editor.tsx';
 export { richTextEditorLabels, type RichTextEditorLabels } from './components/editor-labels.ts';

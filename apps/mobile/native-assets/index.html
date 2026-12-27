@@ -3,7 +3,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Page unavailable · REZICS</title>
-  <style>/* REZICS_PAGE */</style>
+  <style>
+    /* REZICS_PAGE */
+    nav { display: grid; gap: 0.5rem }
+    #downloads:not([hidden]) {
+      display: grid;
+      place-items: center;
+      min-height: 3rem;
+      color: var(--foreground);
+      font-weight: 600;
+      font-size: 0.875rem;
+      text-align: center;
+      text-underline-offset: 0.2em;
+    }
+  </style>
   <main>
     <header>
       <img alt="" src="data:image/svg+xml;base64,{{REZICS_MARK}}">
@@ -11,11 +24,14 @@
     </header>
     <h1>Page couldn’t load</h1>
     <p role="status">Check your connection or try later.</p>
-    <a class="primary" href="?retry=1">Try again</a>
+    <nav>
+      <a class="primary" href="?retry=1">Try again</a>
+      <a id="downloads" href="?downloads=1" hidden></a>
+    </nav>
   </main>
   <script>
-    // The native host supplies only a supported route locale and exact-copy availability.
-    function showChapterRecovery(locale, available) {
+    // The native host supplies the route locale, exact-copy availability and an optional localized action.
+    function showChapterRecovery(locale, available, downloadsLabel) {
       const messages = {
         en: [
           'Chapter couldn’t load',
@@ -71,7 +87,10 @@
       document.title = heading + ' · REZICS';
       document.querySelector('h1').textContent = heading;
       document.querySelector('p').textContent = available ? saved : missing;
-      document.querySelector('a').textContent = available ? open : retry;
+      document.querySelector('.primary').textContent = available ? open : retry;
+      const downloads = document.getElementById('downloads');
+      downloads.textContent = downloadsLabel;
+      downloads.hidden = available || !downloadsLabel;
     }
   </script>
 </html>

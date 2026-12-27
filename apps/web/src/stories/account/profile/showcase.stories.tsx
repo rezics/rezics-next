@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { collectionStoryPaths } from '../../../kernel/fake/collection-stories';
+import { conflictingSourcesFixture, paper, researchReports } from '../../../kernel/fake/knowledge-public-document';
+import { seriesHref } from '../../../knowledge/series/address';
+import { getLocale } from '../../../paraglide/runtime.js';
 import recording from '../../../kernel/recorded/thread.json';
 import { PageStory } from '../../page';
 import { profilePage } from './fixtures';
@@ -22,9 +25,22 @@ const choices = [
   home,
 ];
 
-function showcase(mode: 'edit' | 'guest' | 'withdrawn' | 'interrupted' | 'empty') {
+function showcase(mode: 'edit' | 'guest' | 'withdrawn' | 'interrupted' | 'empty' | 'notebook' | 'gap') {
+  const release = conflictingSourcesFixture(mode === 'gap' ? 'withdrawn' : 'steady').prepare();
   let links = mode === 'empty' ? [] : mode === 'edit' ? [{ label: 'Website', url: 'https://example.test' }] : choices;
   const editing = mode === 'edit';
+  if (mode === 'notebook' || mode === 'gap') {
+    const locale = getLocale();
+    const requests = [researchReports[0]!, paper, researchReports[1]!].map(
+      ({ documentId, revisionId, publicationId, sha256 }) => ({
+        documentId,
+        revisionId,
+        locale,
+        citation: { publicationId, sha256 },
+      }),
+    );
+    links = [home, { label: 'River readings', url: 'https://rezics.com' + seriesHref(locale, requests)! }];
+  }
   let failed = false;
   const original = globalThis.fetch;
   const intercept = (async (input, init) => {
@@ -69,6 +85,7 @@ function showcase(mode: 'edit' | 'guest' | 'withdrawn' | 'interrupted' | 'empty'
   }) as typeof fetch;
   globalThis.fetch = intercept;
   return () => {
+    release();
     if (globalThis.fetch === intercept) globalThis.fetch = original;
   };
 }
@@ -89,4 +106,11 @@ export const Interrupted: Story = {
 };
 export const Empty: Story = {
   render: () => <PageStory visitor="Signed Out" path="/@reader" prepareFixture={() => showcase('empty')} />,
+};
+
+export const Notebook: Story = {
+  render: () => <PageStory visitor="Signed Out" path="/@reader" prepareFixture={() => showcase('notebook')} />,
+};
+export const NotebookGap: Story = {
+  render: () => <PageStory visitor="Signed Out" path="/@reader" prepareFixture={() => showcase('gap')} />,
 };

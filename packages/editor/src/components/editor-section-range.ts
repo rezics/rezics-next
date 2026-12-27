@@ -1,5 +1,5 @@
 import type { Node } from '@tiptap/pm/model';
-import type { Selection } from '@tiptap/pm/state';
+import { TextSelection, type EditorState, type Selection } from '@tiptap/pm/state';
 
 export type DraftSection = {
   from: number;
@@ -67,4 +67,25 @@ export function draftSections(doc: Node) {
 /** A continuous selection must still describe the same passage after the two spans trade places. */
 export function splitsSelection(selection: Selection, source: DraftSection, gap: number) {
   return [source.from, source.to, gap].some((boundary) => selection.from < boundary && selection.to > boundary);
+}
+
+export type ReviewedPassage =
+  | {
+      first: number;
+      last: number;
+      selection?: { from: number; to: number };
+    }
+  | 'missing'
+  | 'unsupported';
+
+/** A range never widens to an entire section. At a caret use the deepest containing heading. */
+export function reviewedPassage({ doc, selection }: EditorState): ReviewedPassage {
+  if (!(selection instanceof TextSelection)) return 'unsupported';
+  const first = selection.$from.index(0);
+  if (!selection.empty) {
+    if (selection.$from.depth !== 1 || selection.$to.depth !== 1) return 'unsupported';
+    return { first, last: selection.$to.index(0), selection: { from: selection.from, to: selection.to } };
+  }
+  const section = draftSections(doc).findLast((item) => item.first <= first && first <= item.last);
+  return section ? { first: section.first, last: section.last } : 'missing';
 }

@@ -333,7 +333,7 @@ export const routes: FakeRoute[] = [];
 
 export function recipeCookingExample(
   fixture: ReturnType<typeof recipeFixture>,
-  kind: 'measured' | 'wording' | 'salad',
+  kind: 'measured' | 'wording' | 'salad' | 'tart',
 ) {
   const item = recipeExample();
   const fields = item.statements;
@@ -351,6 +351,27 @@ export function recipeCookingExample(
   fields['schema:recipeYield']![0]!.value = { type: 'value', content: { amount: '+3', unit: '1' } };
   const material = fields['wdt:P186']![0]!;
   const part = (id: string, content: unknown) => ({ property: { id }, value: { type: 'value' as const, content } });
+  if (kind === 'tart') {
+    item.labels = { en: 'Carrot tart' };
+    delete fields['schema:recipeInstructions'];
+    delete fields['schema:cookTime'];
+    const carrot = '00000000-0000-4000-8000-00000000f012';
+    fixture.publicRead.related[carrot] = { labels: { en: 'Garden carrots' }, type: 'wd:Q2095' };
+    fields['wdt:P186'] = ['Filling', 'Optional topping'].map((section, index) => ({
+      ...structuredClone(material),
+      value: { type: 'value', content: carrot },
+      qualifiers: [
+        part('schema:position', String(index + 1)),
+        part('rezics:listSection', { language: 'en', text: section }),
+        part(
+          'wdt:P1114',
+          index ? { amount: '+0.05', unit: 'http://www.wikidata.org/entity/Q11570' } : { amount: '+100', unit: gram },
+        ),
+        part('rezics:note', { language: 'en', text: index ? 'Glazed · contains almonds' : 'Finely grated' }),
+      ],
+    }));
+    return item;
+  }
   if (kind === 'salad') {
     item.labels = { en: 'Carrot salad' };
     delete fields['schema:recipeInstructions'];

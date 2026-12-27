@@ -84,7 +84,10 @@ The author picker opens the full archive, including unsubscribe for an unavailab
 
 [Reading queue](../apps/web/src/feeds/reading-queue.tsx) combines the current subscriptions
 oldest first. Open a discussion and return to the same selection. **Mark read** changes
-only that post. Keep it in place for immediate reversal. Reapply the filter on the next
+only that post. In **Unread**, **Select page** offers up to 15 actual openings for review. Start
+with unread, unstarred posts checked. Commit only the final checked keys in one
+transaction after confirming the count. Leaving the page discards the selection.
+Keep changed rows in place for individual reversal. Reapply the filter on the next
 read. **Read** finds marked posts again for **Mark unread**. Opening a post, moving a
 saved place and changing a subscription never mark anything. [Why keep both views?](research/product-visits/issuequeue.md)
 
@@ -95,14 +98,14 @@ reloads and resubscription to the same account. Clearing site data loses them.
 A storage failure offers recovery without reporting an empty queue. No stored text,
 time, credential or authority travels with a mark.
 
-The third subscription can contain the oldest post. Resolve the directory once and
+The third subscription can contain the oldest post. Recheck the directory on each move and
 [merge](../apps/web/src/feeds/issue-queue.ts) the next matching openings across up to
 16 writers, two writers at a time. One move reads at most three pages of five per writer
-(48 requests and 240 device lookups). Compare creation times at millisecond precision,
+(48 requests and 240 read lookups). Compare creation times at millisecond precision,
 preserving each native sequence and breaking cross-author ties by subscription order.
-Emit up to five rows. Pause when a writer needs another page before comparison.
+Check stars for up to 15 output rows. Pause when a writer needs another page before comparison.
 A sparse move can advance without showing a result. For one author with 100 readable
-openings in full pages, the first visit takes 20 moves to see every title. If only the
+openings in full pages, the first visit takes seven moves to see every title. If only the
 last is unread, finding it again still costs 20 native reads over seven moves.
 The device has no index of unmarked posts or authority to replay them.
 
@@ -112,6 +115,29 @@ in memory. Reopen contributing pages under current access. Restart on a lost bou
 repeated or expired cursor or a changed subscription set. Identify unavailable sources
 as partial until refresh. Retry a failed read at its position. No global total or
 snapshot is implied. Refresh starts over for new posts and changes in another tab.
+
+### Starred posts
+
+Use the star beside an opening in the queue or a subscribed author’s archive.
+[Stars](../apps/web/src/feeds/issue-stars.ts) are independent of read status and saved
+places. They share the browser and account limits of read marks. Unsubscribing hides
+that writer’s stars. Resubscribing restores them subject to current access.
+[Why review a page and keep stars separately?](research/product-visits/authorqueue.md)
+
+An opening outside the latest five cannot be recovered from a fingerprint alone.
+Store a thread ID under a fingerprint of reader and writer, with a per-reader
+sequence for newest save first. Update membership and retrieval together. Store
+no author name, title or excerpt. For each of up to 16 active subscriptions, read
+at most six references before the current sequence, merge by sequence and take
+five. A sixth offers another page. Deleting an earlier star cannot shift a later
+one past that boundary. Refresh to include newer stars.
+
+Refresh the directory of subscriptions on every Starred page. Reopen each
+contributing writer’s newest page, two writers at once. For a
+reference outside that window read its exact discussion. Each move needs at most
+five list reads and five exact reads irrespective of the age of the post.
+Recheck the opening, writer and read mark on return. Suppress inaccessible
+titles, disclose partial results and keep retry and continuation available.
 
 ### Cost of catching up
 

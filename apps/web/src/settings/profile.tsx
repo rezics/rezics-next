@@ -308,7 +308,13 @@ export function ProfileCard({
     profile?.accountId ?? '',
     profile?.links ?? [],
     useSettingsOperationAdmission('collection.get'),
+    'editor',
   );
+  // A refusal during preflight supersedes the titles from review, even when no PATCH was sent.
+  const rejectedLinks = state.scope === 'profile' && state.failure?.status === 422;
+  useLayoutEffect(() => {
+    if (rejectedLinks) showcase.retry();
+  }, [rejectedLinks, showcase.retry]);
   const guestLinks =
     personal && profile ? (
       <GuestLinks links={profile.links} showcase={showcase} errors={validationErrors} />

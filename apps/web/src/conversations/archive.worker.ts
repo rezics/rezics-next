@@ -7,6 +7,7 @@ import {
   type Conversation,
   type ConversationSelection,
 } from '@rezics/document/conversation';
+import { archiveAnswer, withoutConcealed, type ArchiveAnswer, type PickedTurn } from './archive-answer';
 import { transcriptFile, type TranscriptLabels } from './transcript-file';
 import { passageLabel } from '../passage-label';
 
@@ -42,18 +43,21 @@ export type ArchiveRequest =
   | { kind: 'read'; files: File[]; options: ReadOptions }
   | { kind: 'page'; query: string; phrase: string; page: number }
   | { kind: 'open'; position: number }
+  | { kind: 'compare'; first: PickedTurn; second: PickedTurn }
+  | { kind: 'review'; index: number; turns: number[] }
   | { kind: 'transcript'; conversation: Conversation; selection: ConversationSelection; labels: TranscriptLabels }
-  | { kind: 'preview'; conversation: Conversation; selection: ConversationSelection };
+  | { kind: 'preview'; conversation: Conversation; selection: ConversationSelection; visibleOnly?: boolean };
 
 export type ArchiveResult =
   | { kind: 'list'; page: ArchivePage; warnings: string[] }
-  | { kind: 'item'; item: Imported; position: number; warnings: string[] }
+  | { kind: 'comparison'; answers: [ArchiveAnswer, ArchiveAnswer] }
+  | { kind: 'item'; item: Imported; position: number; warnings: string[]; review?: { index: number; turns: number[] } }
   | { kind: 'preview'; conversation: Conversation }
   | { kind: 'transcript'; text: string; numbers: string }
   | { kind: 'failed' };
 
 // Keep original bytes and unselected records out of React. Only one page of
-// summaries or a single chosen native record crosses the worker boundary.
+// summaries, two visible exchanges or one chosen native record crosses the boundary.
 let items: Imported[] = [];
 let warnings: string[] = [];
 type Hit = { index: number; turn?: number };
@@ -140,10 +144,29 @@ async function respond(request: ArchiveRequest): Promise<ArchiveResult> {
       const item = hit && items[hit.index];
       return item ? { kind: 'item', item, position: request.position, warnings } : { kind: 'failed' };
     }
+    case 'compare': {
+      const { first, second } = request;
+      if (first.index === second.index) return { kind: 'failed' };
+      return {
+        kind: 'comparison',
+        answers: [archiveAnswer(items[first.index]!, first.turn), archiveAnswer(items[second.index]!, second.turn)],
+      };
+    }
+    case 'review':
+      return {
+        kind: 'item',
+        item: items[request.index]!,
+        position: 0,
+        review: { index: request.index, turns: request.turns },
+        warnings,
+      };
     case 'transcript':
       return { kind: 'transcript', ...transcriptFile(request.conversation, request.selection, request.labels) };
     case 'preview': {
-      const { conversation, selection } = request;
+      const { selection } = request;
+      const conversation = request.visibleOnly
+        ? withoutConcealed(request.conversation, selection.messageIds)
+        : request.conversation;
       // Native round trips keep even silent addressees when no projection was requested.
       const whole =
         !selection.anonymous &&

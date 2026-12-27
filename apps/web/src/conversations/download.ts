@@ -1,11 +1,15 @@
 import type { Conversation } from '@rezics/document/conversation';
 import { writeConversation, type ConversationFormat } from '@rezics/conversation-export';
 
-export function downloadConversation(conversation: Conversation, format: ConversationFormat = 'json') {
+export function downloadConversation(
+  conversation: Conversation,
+  format: ConversationFormat = 'json',
+  side?: 'A' | 'B',
+) {
   const file = new Blob([writeConversation(conversation, format)], {
     type: format === 'json' ? 'application/json' : 'application/octet-stream',
   });
-  downloadFile(file, 'conversation.' + format);
+  downloadFile(file, (side ? 'conversation-' + side : 'conversation') + '.' + format);
 }
 
 export function downloadFile(file: Blob, name: string) {

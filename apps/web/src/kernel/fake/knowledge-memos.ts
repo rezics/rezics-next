@@ -107,6 +107,7 @@ function fieldNotes() {
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.memoId.localeCompare(a.memoId));
 }
 type Scenario =
+  | 'tag-batch'
   | 'forms'
   | 'tags'
   | 'find'
@@ -239,6 +240,37 @@ function setup(mode: Scenario) {
       items.push(source);
     }
   }
+  const interruptions = new Map<string, 'change' | 'reject' | 'lost'>();
+  if (mode === 'tag-batch') {
+    items.length = 0;
+    const reports = [
+      'Repaired the boardwalk by the inlet.',
+      'Counted nests from the west bank.',
+      'Collected the last water samples.',
+      'Marked a new path around the reeds.',
+      'Checked the flood gauge at the ferry.',
+    ];
+    for (let i = 0; i < 100; i++) {
+      const memo = entry(
+        version(
+          fromPlainText('Volunteer log ' + (i + 1) + ' · ' + reports[i % reports.length]),
+          i === 0 ? [knowledgeCreateSubject.id, null] : [],
+          new Date(Date.UTC(2026, 11, 1, 10) - i * 86_400_000).toISOString(),
+        ),
+      );
+      memo.tags = [i % 3 === 2 ? 'trip/2026' : 'trip/2025'];
+      if (i % 5 === 1) memo.tags.push('Fieldwork');
+      if (i === 3) memo.tags.push(...Array.from({ length: 11 }, (_, index) => 'Site ' + (index + 1)));
+      if (i === 0) {
+        memo.pinned = true;
+        memo.originalCapturedAt = '2026-12-01T09:00:00.000Z';
+      }
+      if (i === 4) interruptions.set(memo.memoId, 'change');
+      if (i === 6) interruptions.set(memo.memoId, 'reject');
+      if (i === 7) interruptions.set(memo.memoId, 'lost');
+      items.push(memo);
+    }
+  }
   if (mode === 'archive') {
     for (let i = 21; i < 137; i++) {
       const thought =
@@ -255,6 +287,7 @@ function setup(mode: Scenario) {
   }
   return {
     items,
+    interruptions,
     interrupted: mode === 'find',
     tagRetry: mode === 'tags',
     tagDelay: mode === 'tags',
@@ -456,6 +489,21 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     if (!item) return missing;
     if (input.originalCapturedAt !== undefined) return invalid;
     const last = item.revisions[0]!;
+    if (Array.isArray(input.tags) && visit.interruptions.size) {
+      await new Promise((resolve) => setTimeout(resolve, 180));
+      const interrupt = visit.interruptions.get(item.memoId);
+      visit.interruptions.delete(item.memoId);
+      if (interrupt === 'reject') return invalid;
+      if (interrupt === 'lost') visit.lost = true;
+      if (interrupt === 'change') {
+        item.tags.push('Water quality');
+        item.pinned = true;
+        item.versionId = crypto.randomUUID();
+        item.revisions.unshift(
+          version(fromPlainText('Volunteer log 5 · Corrected the flood gauge reading.'), last.subjectIds),
+        );
+      }
+    }
     if (visit.removed && request.method === 'PUT') {
       visit.removed = false;
       item.deletedAt = new Date().toISOString();

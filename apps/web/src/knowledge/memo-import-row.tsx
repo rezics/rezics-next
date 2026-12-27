@@ -14,6 +14,12 @@ import { knowledgeControl } from './workspace';
 
 export function issueText(issue: ImportIssue) {
   switch (issue) {
+    case 'flomo':
+      return m.notes_import_flomo_invalid();
+    case 'flomoLimit':
+      return m.notes_import_flomo_limit();
+    case 'withdrawn':
+      return m.notes_import_flomo_withdrawn();
     case 'invalid':
       return m.notes_import_invalid();
     case 'limit':
@@ -77,7 +83,7 @@ export function ReviewedRow({
     if (check || saved?.verified) comparison.current?.scrollIntoView({ block: 'nearest' });
   }, [check, matches?.position, matches?.resume, saved?.verified]);
   const warnings = [
-    row.issue && issueText(row.issue),
+    row.issue && (row.issue === 'flomo' ? m.notes_import_flomo_row() : issueText(row.issue)),
     match && m.notes_import_duplicate({ number: match }),
     matches &&
       !open &&
@@ -85,9 +91,9 @@ export function ReviewedRow({
         (matches.total > 1 ? ' (' + matches.position + '/' + matches.total + ')' : ''),
     row.archived && m.notes_import_archived(),
     row.reply && m.notes_import_comment(),
-    row.attachment && m.notes_import_attachment(),
+    row.attachment && row.issue !== 'empty' && m.notes_import_attachment(),
     row.literal && m.notes_import_literal(),
-    !saved && row.invalidDate && m.notes_import_bad_date(),
+    !saved && row.invalidDate && (state.review?.flomo ? m.notes_import_flomo_clock() : m.notes_import_bad_date()),
     !saved && row.invalidPin && m.notes_import_bad_pin(),
     !saved && !open && row.omittedTags && m.notes_import_tag_skips({ count: row.omittedTags.count }),
     !open && copy.organization === null && m.notes_workspace_tag_error(),
@@ -102,6 +108,7 @@ export function ReviewedRow({
       )}
       <span className="block text-xs font-normal text-muted-foreground">
         {row.number}. <bdi>{row.name}</bdi>
+        {row.wallClock && (!saved || copy.source) && <bdi> · {row.wallClock}</bdi>}
         {date && (
           <>
             {' '}

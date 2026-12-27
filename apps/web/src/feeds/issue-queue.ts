@@ -1,16 +1,31 @@
 import type { loadAuthorUpdates } from './actions';
+import type { readAuthorUpdates } from './social';
 import { issueKey, readMarks, withMarks } from './issue-marks';
+import { readStars, savedReferences } from './issue-stars';
 import type { Issue } from './next-issue';
 import { positionKey } from './position-key';
 
-type Read = (accountId: string, cursor: string | null) => ReturnType<typeof loadAuthorUpdates>;
+type Read = (
+  accountId: string,
+  selection: Parameters<typeof readAuthorUpdates>[3],
+) => ReturnType<typeof loadAuthorUpdates>;
 type Row = Issue & { accountId: string; key: string };
+export type QueueRow = Row & { read: boolean; starred: boolean };
+export type QueueFilter = 'unread' | 'read' | 'starred';
 type Point = { cursor: string | null; after?: string; recent: string[] };
 type Start = Point | 'unavailable' | null;
 type Source = { accountId: string; start: Start; items: Row[]; next: Point | null; budget: number };
 
 // Reopen each contributing native page instead of carrying a title or excerpt across a move.
-export function issueQueue(reader: string, authors: string[], cursor: string | undefined, marked: boolean, read: Read) {
+export function issueQueue(
+  reader: string,
+  authors: string[],
+  cursor: string | undefined,
+  filter: QueueFilter,
+  read: Read,
+) {
+  if (filter === 'starred') return starredIssues(reader, authors, cursor, read);
+  const marked = filter === 'read';
   return withMarks(async (db) => {
     const starts: Start[] = cursor ? JSON.parse(cursor) : authors.map(() => ({ cursor: null, recent: [] }));
     const sources: Source[] = authors.map((accountId, index) => ({
@@ -26,7 +41,7 @@ export function issueQueue(reader: string, authors: string[], cursor: string | u
       while (writer.budget && writer.start && writer.start !== 'unavailable') {
         const { cursor, after, recent } = writer.start;
         writer.budget--;
-        const result = await read(accountId, cursor);
+        const result = await read(accountId, { order: 'oldest', cursor });
         if (result === 'expired') return false;
         if (!result) {
           writer.start = 'unavailable';
@@ -59,7 +74,7 @@ export function issueQueue(reader: string, authors: string[], cursor: string | u
     }
 
     const rows: Row[] = [];
-    while (rows.length < 5) {
+    while (rows.length < 15) {
       let earliest: Source | undefined;
       for (const writer of sources) {
         if (!writer.start || writer.start === 'unavailable') continue;
@@ -79,15 +94,66 @@ export function issueQueue(reader: string, authors: string[], cursor: string | u
         earliest.start = { ...earliest.start, after: item.threadId };
       } else {
         earliest.start = earliest.next;
-        if (rows.length < 5 && !(await fill(earliest))) return 'expired' as const;
+        if (rows.length < 15 && !(await fill(earliest))) return 'expired' as const;
       }
     }
     const remaining = sources.map((writer) => writer.start);
     const unavailable = authors.filter((_, i) => remaining[i] === 'unavailable');
+    const visible = rows.filter((row) => !unavailable.includes(row.accountId));
+    const stars = await readStars(
+      db,
+      visible.map((row) => row.key),
+    );
     return {
-      rows: rows.filter((row) => !unavailable.includes(row.accountId)),
+      rows: visible.map((row, i) => ({ ...row, read: marked, starred: stars[i]! })),
       unavailable,
       next: remaining.some((point) => point && point !== 'unavailable') ? JSON.stringify(remaining) : null,
+    };
+  });
+}
+
+// A direct thread link alone cannot establish that the author's list is still open.
+async function starredIssues(reader: string, authors: string[], cursor: string | undefined, read: Read) {
+  return withMarks(async (db) => {
+    const { items, next } = await savedReferences(db, reader, authors, cursor);
+    const unavailable = new Set<string>();
+    const found = new Map<string, Row>();
+    const sources = [...new Set(items.map((item) => item.accountId))];
+    async function resolve(accountId: string) {
+      try {
+        const latest = await read(accountId, { order: 'newest', cursor: null });
+        if (!latest || latest === 'expired') {
+          unavailable.add(accountId);
+          return;
+        }
+        for (const ref of items) {
+          if (ref.accountId !== accountId) continue;
+          try {
+            let issue = latest.items.find((item) => item.threadId === ref.threadId);
+            if (!issue) {
+              const exact = await read(accountId, { threadId: ref.threadId });
+              if (exact && exact !== 'expired') issue = exact.items[0];
+            }
+            if (issue && issue.threadId === ref.threadId) found.set(ref.key, { ...issue, accountId, key: ref.key });
+            else unavailable.add(accountId);
+          } catch {
+            unavailable.add(accountId);
+          }
+        }
+      } catch {
+        unavailable.add(accountId);
+      }
+    }
+    for (let i = 0; i < sources.length; i += 2) await Promise.all(sources.slice(i, i + 2).map(resolve));
+    const rows = items.flatMap((ref) => found.get(ref.key) ?? []);
+    const flags = await readMarks(
+      db,
+      rows.map((row) => row.key),
+    );
+    return {
+      rows: rows.map((row, i) => ({ ...row, read: flags[i]!, starred: true })),
+      unavailable: [...unavailable],
+      next,
     };
   });
 }

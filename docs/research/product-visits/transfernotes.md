@@ -44,9 +44,8 @@ In Notes → Import & export → Import files, choose the account ZIP or a small
 of extracted Memos pairs. Review the export account and date, then expand the second
 capture. A comment under an archived parent becomes independent private writing.
 Choose whether to use its original date and filing. Keep the source to recover an
-omitted map. A flomo HTML archive has no supported reader here. If only a few
-captured thoughts matter, transfer individual UTF-8 text files. Combining a day
-into a single text file creates one entry and loses separate capture dates.
+omitted map. For [flomo](flomo.md), choose the extracted HTML alone.
+Combining a day into one text file loses the individual capture boundaries.
 
 On a second pass, compare active excerpts and continue to older memos as needed.
 A preserved date can put yesterday’s import behind years of newer writing. Filter

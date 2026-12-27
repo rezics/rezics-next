@@ -2,6 +2,7 @@ import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { afterEach, expect, mock, test } from 'bun:test';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { createKernelClient } from '@rezics/client';
+import type { Decision } from '../src/library/personal-goodreads-import/decisions';
 import type { GoodreadsPort } from '../src/library/personal-goodreads-import/port';
 import type { GoodreadsPreview } from '../src/library/personal-goodreads-import/native';
 import type { VndbVisit } from '../src/library/personal-list-import/visit';
@@ -516,4 +517,40 @@ test('source selection excludes the current provider and unadmitted destinations
   expect(html).not.toContain('import-vndb');
   expect(html).not.toContain('import-anilist');
   expect(html).not.toContain('import-bangumi');
+});
+
+test('progress never revives a review or maps an ambiguous old source to a unique new row', async () => {
+  const { progressFile, compareProgress } = await import('../src/library/personal-goodreads-import/progress-file');
+  const repeated = csv + 'No Catalogue Edition,,,,\r\n';
+  const evidence = firstPage.rows[0]!;
+  const blob = progressFile(
+    'reader',
+    repeated,
+    5,
+    new Map<number, Decision>([
+      [
+        0,
+        {
+          ...evidence,
+          kind: 'reviewed',
+          edition: { label: 'Quiet Orbit' },
+          targetId: editionTwo,
+          stateId: 'reading',
+          state: 'Reading',
+          token: 'past-approval',
+        },
+      ],
+      [1, { ordinal: 1, title: 'No Catalogue Edition', kind: 'skipped' }],
+    ]),
+    null,
+  );
+  const text = await blob.text();
+  expect(text).not.toMatch(/past-approval|first-row|Private source text|rowToken|candidates/u);
+  const file = new File([text], 'progress.json');
+  const reordered = [csv.split('\r\n')[0], ...csv.split('\r\n').slice(1, -1).reverse()].join('\r\n');
+  const compared = await compareProgress(file, 'reader', reordered, 4);
+  expect(compared.items.map((item) => item.current)).toEqual([3, null]);
+  expect(compared.mapped.get(3)?.action).toEqual({ kind: 'match', targetId: editionTwo, stateId: 'reading' });
+  expect((await compareProgress(file, 'reader', reordered.replace(',read,', ',to-read,'), 4)).mapped.size).toBe(0);
+  await expect(compareProgress(file, 'another-reader', csv, 4)).rejects.toThrow();
 });

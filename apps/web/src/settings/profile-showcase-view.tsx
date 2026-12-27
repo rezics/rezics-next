@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { pageHeadContext } from '../shell/head-context';
 import type { SettingsOperationAdmission } from './ports/shell';
 import type { ProfileLink } from './profile-model';
+import { SeriesCheck, seriesCount } from './profile-series';
 import { readProfileShowcase } from './profile-showcase-read';
 import { showcaseTarget, targetPath, type ShowcaseResult, type ShowcaseTarget } from './profile-showcase';
 
 export function kindName(target: ShowcaseTarget) {
+  if (target.kind === 'series') return m.knowledge_series_title();
   return target.kind === 'collections' ? m.library_collection_identity() : m.own_drafts_thread();
 }
 
@@ -16,14 +18,21 @@ type Reading = { key: string; results: ShowcaseResult[] };
 type Row = { target: ShowcaseTarget; result: ShowcaseResult | undefined } | 'invalid' | undefined;
 
 /** Check identifiers only. Editing a label or moving a row cannot associate it with a neighbour's response. */
-export function useProfileShowcase(accountId: string, links: ProfileLink[], collections: SettingsOperationAdmission) {
+export function useProfileShowcase(
+  accountId: string,
+  links: ProfileLink[],
+  collections: SettingsOperationAdmission,
+  mode: 'visitor' | 'editor',
+) {
   const origin = links.length ? pageHeadContext('/').origin : '';
   const targets = links.slice(0, 5).map((link) => showcaseTarget(link.url, origin));
   const unique = new Map<string, ShowcaseTarget>();
   for (const target of targets) {
     if (!target || target === 'invalid' || (target.kind === 'collections' && collections !== 'available')) continue;
+    if (mode === 'visitor' && target.kind === 'series') continue;
     unique.set(targetPath(target), target);
   }
+  const checkingSeries = [...unique.values()].some(({ kind }) => kind === 'series');
   const paths = [...unique.keys()].sort();
   const [attempt, retry] = useState(0);
   const [reading, setReading] = useState<Reading>();
@@ -46,6 +55,11 @@ export function useProfileShowcase(accountId: string, links: ProfileLink[], coll
       controller.abort();
       setReading(undefined);
     };
+    const visibility = () => {
+      if (document.visibilityState === 'hidden') retire();
+      else refresh();
+    };
+    if (checkingSeries) document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pagehide', retire);
     window.addEventListener('pageshow', restore);
     void readProfileShowcase({ data, signal })
@@ -57,27 +71,42 @@ export function useProfileShowcase(accountId: string, links: ProfileLink[], coll
       });
     return () => {
       controller.abort();
+      document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('pagehide', retire);
       window.removeEventListener('pageshow', restore);
     };
-  }, [key, selections]);
+  }, [key, selections, checkingSeries]);
 
   const rows = targets.map((target): Row => {
     if (!target || target === 'invalid') return target;
+    // A visitor opens the exact order. Only the notebook reader may resolve its contents.
+    if (mode === 'visitor' && target.kind === 'series')
+      return { target, result: { state: 'public', title: seriesCount(target.id) } };
     const index = paths.indexOf(targetPath(target));
     if (pending) return { target, result: undefined };
     if (index < 0) return { target, result: { state: collections === 'unavailable' ? 'failed' : 'hidden' } };
     return { target, result: reading?.key === key ? reading.results[index] : undefined };
   });
-  return { rows, retry: () => retry((value) => value + 1) };
+  const recheck = useCallback(() => retry((value) => value + 1), []);
+  return { rows, retry: recheck };
 }
 
 export function availableLink(row: Row) {
   return !row || (row !== 'invalid' && row.result?.state === 'public');
 }
 
-export function LinkCheck({ row, retry }: { row: Row; retry: () => void }) {
+export function LinkCheck({
+  row,
+  retry,
+  edit,
+}: {
+  row: Row;
+  retry: () => void;
+  edit?: ((path: string) => void) | undefined;
+}) {
   if (!row) return null;
+  if (row !== 'invalid' && row.target.kind === 'series')
+    return <SeriesCheck id={row.target.id} result={row.result} retry={retry} edit={edit} />;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm wrap-anywhere" role="status">
       {row === 'invalid' ? (

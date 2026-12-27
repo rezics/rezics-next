@@ -34,6 +34,9 @@ import {
   type Draft,
   type Reviewed,
 } from './decisions';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { SaveProgress, SavedRows } from './resume';
+import { compareProgress, suggestion, type Comparison } from './progress-file';
 import { TransferProgress } from './progress';
 
 type ApplyCommand = Extract<GoodreadsRequest, { kind: 'apply' }>['body'];
@@ -132,7 +135,11 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   const [uncertain, setUncertain] = useState(false);
   const [mustRefresh, setMustRefresh] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [savedFile, setSavedFile] = useState<File | null>(null);
+  const [invalidProgress, setInvalidProgress] = useState(false);
+  const [comparison, setComparison] = useState<Comparison | null>(null);
   const pageStatus = useImportPageFocus(revision);
+  const progressInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const recovery = useRef<HTMLDivElement>(null);
   const stageHeading = useRef<HTMLHeadingElement>(null);
@@ -180,6 +187,9 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   function closeSource() {
     source.current = null;
     positions.retire();
+    setComparison(null);
+    setSavedFile(null);
+    setInvalidProgress(false);
     setFile(null);
     setStage('upload');
     setPage(null);
@@ -224,6 +234,17 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       const result = await port.preview({ csv, after: -1 }, visit).catch(() => ({ kind: 'uncertain' as const }));
       if (!visit.current() || denied(result)) return;
       if (result.kind === 'ok' && result.value.after === -1) {
+        if (savedFile) {
+          try {
+            const compared = await compareProgress(savedFile, visit.subject, csv, result.value.total);
+            if (!visit.current()) return;
+            setComparison(compared);
+            setSavedFile(null);
+          } catch {
+            if (visit.current()) setInvalidProgress(true);
+            return;
+          }
+        }
         source.current = csv;
         setFile(null);
         observe(result.value);
@@ -242,7 +263,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   function focusSource(ordinal: number) {
     const heading = list.current?.querySelector<HTMLElement>(`[data-source-row="${ordinal}"] h3`);
     heading?.focus({ preventScroll: true });
-    heading?.scrollIntoView?.({ block: 'center' });
+    heading?.scrollIntoView?.({ block: 'start' });
   }
 
   function locate(ordinal: number) {
@@ -491,6 +512,38 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
                 setNotice(null);
               }}
             />
+            <NativeDisclosure label={savedFile?.name ?? m.library_goodreads_resume()} className="min-w-0 wrap-anywhere">
+              <ImportFileField
+                ref={progressInput}
+                label={m.library_goodreads_progress_file()}
+                guidance={m.library_goodreads_resume_help()}
+                accept=".json,application/json"
+                disabled={busy}
+                onChange={(event) => {
+                  setSavedFile(event.currentTarget.files?.[0] ?? null);
+                  setInvalidProgress(false);
+                }}
+              />
+            </NativeDisclosure>
+            {invalidProgress && (
+              <p role="alert" className="text-sm text-destructive">
+                {m.library_goodreads_progress_invalid()}
+              </p>
+            )}
+            {savedFile && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  if (progressInput.current) progressInput.current.value = '';
+                  setSavedFile(null);
+                  setInvalidProgress(false);
+                }}
+              >
+                {m.library_goodreads_remove_file()}
+              </Button>
+            )}
           </ImportUploadPanel>
         </form>
       ) : null}
@@ -512,6 +565,14 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
             />
           ) : null}
           {stage === 'review' && retryPage}
+          {comparison && (
+            <SavedRows
+              decisions={decisions}
+              comparison={comparison}
+              busy={busy}
+              onLocate={(ordinal) => read(Math.floor(ordinal / GOODREADS_PAGE_SIZE) * GOODREADS_PAGE_SIZE - 1, ordinal)}
+            />
+          )}
           {page.rows.length > 0 && (
             <div className="space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -523,13 +584,28 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
                   {m.library_anilist_continue_confirm()}
                 </Button>
               </div>
-              <TransferProgress
-                decisions={decisions}
-                remaining={progress.remaining}
-                added={progress.added}
-                busy={busy}
-                onLocate={locate}
-              />
+              <div className="flex flex-wrap items-start justify-between gap-x-4">
+                <div className="min-w-0 flex-1 basis-52">
+                  <TransferProgress
+                    decisions={decisions}
+                    remaining={progress.remaining}
+                    added={progress.added}
+                    busy={busy}
+                    onLocate={locate}
+                  />
+                </div>
+                {decisions.size > 0 && (
+                  <SaveProgress
+                    reader={visit.subject}
+                    source={source}
+                    total={page.total}
+                    decisions={decisions}
+                    comparison={comparison}
+                    busy={busy}
+                    current={visit.current}
+                  />
+                )}
+              </div>
             </div>
           )}
           {page.rows.length === 0 && (
@@ -557,6 +633,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
                 row={row}
                 busy={busy}
                 decision={decisions.get(row.ordinal)}
+                saved={suggestion(row, comparison)}
                 full={reviews.length >= GOODREADS_PAGE_SIZE}
                 onLocate={locate}
                 feedback={
@@ -604,7 +681,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       ) : null}
       {stage === 'confirm' && confirmation ? (
         <section className="space-y-3">
-          <h2 ref={stageHeading} tabIndex={-1} className="text-lg font-semibold">
+          <h2 ref={stageHeading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
             {m.library_import_confirm()}
           </h2>
           <p className="text-sm text-muted-foreground">{m.library_goodreads_confirm_help()}</p>
@@ -630,7 +707,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       ) : null}
       {stage === 'results' && confirmation ? (
         <section className="space-y-3">
-          <h2 ref={stageHeading} tabIndex={-1} className="text-lg font-semibold">
+          <h2 ref={stageHeading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
             {m.library_import_results()}
           </h2>
           <p role="status" className="font-medium tabular-nums">
@@ -639,7 +716,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
               total: confirmation.items.length,
             })}
           </p>
-          <TransferBatch items={confirmation.items} outcomes={outcomes} busy={busy} onLocate={null} />
+          <TransferBatch items={confirmation.items} outcomes={outcomes} busy={busy} onLocate={null} onReopen={locate} />
           {retryPage}
           <div className="flex flex-wrap gap-2">
             {progress.remaining > 0 && (

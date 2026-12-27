@@ -253,6 +253,32 @@ export const Spreadsheet: Story = {
   },
 };
 
+function handoffTable(): ResearchTable {
+  return {
+    ...crossings,
+    properties: [
+      ...crossings.properties!,
+      { key: 'p3', name: 'Register', type: 'text' },
+      { key: 'p4', name: 'Private contact', type: 'text' },
+    ],
+    views: [{ name: 'Field notes', view: { ...defaultView, where: { p3: 'Field' }, sort: 'year', descending: true } }],
+    rows: crossings.rows.map((row) => ({
+      ...row,
+      answers: { ...row.answers, p3: row.id === 3 ? 'Desk' : 'Field', p4: '@field-editor' },
+      ...(row.id === 13 && {
+        source: '00017',
+        finding: 'Fog, then sun.\nSee "Pier B", page 4.',
+        reference: {
+          notebookId: '0192f3a0-6c1e-7b2a-9d4e-000000000701',
+          target: { kind: 'document' as const, documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000711' },
+        },
+      }),
+      ...(row.id === 14 && { source: '00018' }),
+      ...(row.id === 8 && { finding: '=2+3' }),
+    })),
+  };
+}
+
 export const TableHandoff: Story = {
   parameters: {
     docs: {
@@ -264,35 +290,42 @@ export const TableHandoff: Story = {
   },
   render: () => <PageStory visitor="Signed Out" path="/knowledge?view=table" />,
   play: async ({ canvas, canvasElement }) => {
-    const table: ResearchTable = {
-      ...crossings,
-      properties: [
-        ...crossings.properties!,
-        { key: 'p3', name: 'Register', type: 'text' },
-        { key: 'p4', name: 'Private contact', type: 'text' },
-      ],
-      views: [
-        { name: 'Field notes', view: { ...defaultView, where: { p3: 'Field' }, sort: 'year', descending: true } },
-      ],
-      rows: crossings.rows.map((row) => ({
-        ...row,
-        answers: { ...row.answers, p3: row.id === 3 ? 'Desk' : 'Field', p4: '@field-editor' },
-        ...(row.id === 13 && {
-          source: '00017',
-          finding: 'Fog, then sun.\nSee "Pier B", page 4.',
-          reference: {
-            notebookId: '0192f3a0-6c1e-7b2a-9d4e-000000000701',
-            target: { kind: 'document' as const, documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000711' },
-          },
-        }),
-        ...(row.id === 14 && { source: '00018' }),
-        ...(row.id === 8 && { finding: '=2+3' }),
-      })),
-    };
+    const table = handoffTable();
     const copy = tableCopy[getLocale()];
     await canvas.findByRole('button', { name: copy.open });
     const picker = canvas.getByLabelText(copy.open, { selector: 'input' });
     await userEvent.upload(picker, new File([JSON.stringify(table)], 'Research.json', { type: 'application/json' }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: copy.open }));
+    await canvas.findByText('00017');
+  },
+};
+
+export const UnreadLogs: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Select The crossing #13, then switch to Board and select #14 on page two. Review a change to Cited. Keep the file with the private reference, undo and check both logs again. Leave #1 untouched.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path="/knowledge?view=table" />,
+  play: async ({ canvas, canvasElement }) => {
+    const table = handoffTable();
+    table.views = [
+      { name: 'Unread logs', view: { ...defaultView, status: 'queue' } },
+      { name: 'All sources', view: { ...defaultView, board: true } },
+    ];
+    table.rows = table.rows.map((row) => ({
+      ...row,
+      title: row.id === 1 ? 'The crossing' : row.title,
+      status: row.id === 3 ? 'reading' : 'queue',
+    }));
+    const copy = tableCopy[getLocale()];
+    await canvas.findByRole('button', { name: copy.open });
+    const picker = canvas.getByLabelText(copy.open, { selector: 'input' });
+    await userEvent.upload(picker, new File([JSON.stringify(table)], 'Logs.json', { type: 'application/json' }));
     const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: copy.open }));
     await canvas.findByText('00017');

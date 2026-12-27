@@ -130,7 +130,30 @@ const dispatches = river.map(([title, text, day], index) => {
   };
 });
 
-function prepare(empty = false, inbox = false, queue = false) {
+function prepare(empty = false, inbox = false, queue = false, long = false) {
+  const reports = Array.from({ length: long ? 200 : 0 }, (_, i) => {
+    const threadId = id(100 + i);
+    const createdAt = new Date(Date.UTC(2027, 5, 20 - i)).toISOString();
+    const row = dispatches[0]!;
+    return {
+      ...row,
+      id: threadId,
+      createdAt,
+      title: 'River notes · Crossing ' + (200 - i),
+      firstPost: {
+        ...row.firstPost,
+        threadId,
+        createdAt,
+        id: id(400 + i),
+        revisionId: id(700 + i),
+        body: fromPlainText(
+          'Upstream trip ' + (200 - i) + '. We counted the nests along the bank before dawn.',
+          'blocks',
+        ),
+      },
+    };
+  });
+  const journal = [...reports, ...dispatches];
   const requests = prepareStoryServerRequests();
   const settings = prepareRoutedReadingFixture(
     owner,
@@ -197,7 +220,7 @@ function prepare(empty = false, inbox = false, queue = false) {
             : writer.id === id(6)
               ? logs
               : queue && writer.id === id(3)
-                ? dispatches
+                ? journal
                 : [];
         // Two empty pages separate the neighbour from the marker, including across requests.
         if (inbox && source === rows && query.get('order') === 'newest') {
@@ -214,7 +237,7 @@ function prepare(empty = false, inbox = false, queue = false) {
           next: offset + size < ordered.length ? String(offset + size) : null,
         });
       }
-      const row = [...rows, ...logs, ...dispatches].find(
+      const row = [...rows, ...logs, ...journal].find(
         (item) => pathname === '/v1/threads/' + item.id || pathname === '/v1/threads/' + item.id + '/reading-page',
       );
       if (row) {
@@ -258,5 +281,16 @@ export const HarbourInbox: StoryObj<typeof meta> = {
 export const ReadingQueue: StoryObj<typeof meta> = {
   render: () => (
     <PageStory visitor="Signed In" accountId={owner} path="/feeds" prepareFixture={() => prepare(false, false, true)} />
+  ),
+};
+
+export const WinterBacklog: StoryObj<typeof meta> = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={owner}
+      path="/feeds"
+      prepareFixture={() => prepare(false, false, true, true)}
+    />
   ),
 };

@@ -359,9 +359,13 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
               <div>
                 <p>
                   <strong>
-                    {session.conflict.recoveryName ? 'The save needs review.' : 'The file changed on disk.'}
+                    {session.conflict.recoveryName
+                      ? 'The save needs review.'
+                      : session.conflict.externalSource === null
+                        ? 'The file is missing or unreadable.'
+                        : 'The file changed on disk.'}
                   </strong>{' '}
-                  {session.reviewed ? 'Save a Copy to keep your reviewed draft.' : 'Your changes are still open.'}
+                  {session.reviewed ? 'Save a Copy to keep your current draft.' : 'Your changes are still open.'}
                 </p>
                 {session.conflict.recoveryName && (
                   <p>
