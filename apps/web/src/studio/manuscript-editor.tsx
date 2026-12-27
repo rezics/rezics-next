@@ -229,23 +229,23 @@ function Editor({
     else if (metadata.current) metadata.current.open = true;
   }, [creation?.pending, saved]);
   const { restoreRef } = progress.editPosition;
-  const jumped = useRef(false);
+  const revealedPassage = useRef(false);
   const restorePosition = useMemo(() => {
     if (!hit) return restoreRef;
     // The editor attaches its imperative handle once before the editable view exists,
     // then again with the mounted view. Only the current, untouched head can take focus.
     return (restore: typeof restoreRef.current) => {
       restoreRef.current = restore;
-      if (!restore || jumped.current || !saved) return;
+      if (!restore || revealedPassage.current || !saved) return;
       const frame = requestAnimationFrame(() => {
         const state = visit.snapshot();
-        if (jumped.current || !visit.isCurrent() || state.saved !== saved || state.dirty || state.phase !== 'editing')
+        if (revealedPassage.current || !visit.isCurrent() || state.saved !== saved || state.dirty || state.phase !== 'editing')
           return;
         if (!sameHostedTarget(saved, hit.item)) {
-          jumped.current = true;
+          revealedPassage.current = true;
           setMissed(true);
         } else if (restore(hit.passage)) {
-          jumped.current = true;
+          revealedPassage.current = true;
           setMissed(false);
         } else setMissed(true);
       });
