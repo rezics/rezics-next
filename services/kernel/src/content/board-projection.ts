@@ -1,3 +1,4 @@
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { Value } from 'typebox/value';
@@ -354,7 +355,12 @@ async function updateCandidate(
       const classification = candidate.classification;
       const key = { route: boardRoute, board_id: candidate.boardId, thread_id: candidate.id };
       const advanced = classification
-        ? await advanceChoices.run(tx, { ...key, revision: classification.revision })
+        ? (
+            await tx.query(
+              advanceChoices.sql,
+              nativeQueryValues(advanceChoices, { ...key, revision: classification.revision }),
+            )
+          ).rowCount === 1
         : null;
       if (classification && advanced) {
         await removeChoices.run(tx, key);

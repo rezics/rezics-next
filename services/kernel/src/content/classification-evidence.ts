@@ -13,7 +13,7 @@ import { prepareThreadSubjectReferences } from './thread-subject-references.ts';
 import { validateFields, type ClassificationPolicy, type ClassificationField } from './discussion-classification.ts';
 import type { DiscussionResponse } from './classification-schemas.ts';
 import type { ReadContext } from './model.ts';
-import policy from './read-publication-policy.sql';
+import policy from './classification-policy.sql';
 
 export type ClassificationDependencies = ContentCommandDependencies & ContentBoardDependencies;
 const anonymous = { kind: 'anonymous' } as const;
@@ -50,7 +50,7 @@ export function policyOf(row: {
 }
 
 export async function classificationPolicy(client: AccessClient, realm: Resource) {
-  const row = await policy.run(client, { route: realm.route, realm_id: realm.id, purpose: 'discussion' });
+  const row = await policy.run(client, { route: realm.route, realm_id: realm.id });
   if (!row) throw new ContentNotFoundError();
   return { boardId: row.board_id, ...policyOf(row) };
 }

@@ -10,7 +10,6 @@ import {
 } from './discussion-classification.ts';
 import {
   classificationPolicy,
-  policyOf,
   prepareClassificationRealm,
   prepareClassificationTargets,
 } from './classification-evidence.ts';
@@ -48,12 +47,15 @@ export async function prepareOpeningClassification(
 
 export async function requireOpeningClassification(
   client: AccessClient,
-  row: { classification_revision: number; classification_fields: unknown },
+  realm: Resource,
+  row: { board_id: string; classification_revision: number },
   selection?: ClassificationSelection,
   check?: Awaited<ReturnType<typeof prepareOpeningClassification>>,
 ) {
   if (!row.classification_revision && !selection) return;
-  const policy = policyOf(row);
+  const policy = await classificationPolicy(client, realm);
+  if (policy.boardId !== row.board_id || policy.revision !== row.classification_revision)
+    throw new ProblemError('conflict');
   if (selection && (!check || selection.policyRevision !== policy.revision)) throw new ProblemError('conflict');
   checkClassificationChange(policy.fields, [], selection?.choices ?? [], check ? await check(client) : false, [], true);
 }

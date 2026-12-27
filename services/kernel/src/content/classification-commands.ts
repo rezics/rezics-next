@@ -1,3 +1,4 @@
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import { Value } from 'typebox/value';
@@ -123,14 +124,17 @@ export async function setDiscussionFields(
       if (previous.revision !== body.policyRevision) conflict();
       const next = bindFields(previous.fields, fields);
       if (canonicalize(previous.fields) === canonicalize(next)) return noEffect({ revision: previous.revision });
-      const updated = await configure.run(tx, {
-        route: realm.route,
-        realm_id: realmId,
-        expected: body.policyRevision,
-        fields: jsonArrayParameter(next),
-      });
-      if (!updated) conflict();
-      const revision = updated.classification_revision;
+      const updated = await tx.query(
+        configure.sql,
+        nativeQueryValues(configure, {
+          route: realm.route,
+          realm_id: realmId,
+          expected: body.policyRevision,
+          fields: jsonArrayParameter(next),
+        }),
+      );
+      if (updated.rowCount !== 1) conflict();
+      const revision = body.policyRevision + 1;
       return {
         value: { revision },
         events: [
@@ -248,19 +252,22 @@ export async function classifyDiscussion(
       const approve = fields.some(
         (field) => field.source === 'approval' && field.options.some((option) => choices.includes(option.id)),
       );
-      const updated = await assign.run(tx, {
-        route,
-        thread_id: threadId,
-        board_id: boardId,
-        realm_id: realmId,
-        opening_id: row.first_post_id,
-        opening_revision: body.openingRevisionId,
-        choices,
-        expected: body.revision,
-        approved_revision: approve ? body.openingRevisionId : null,
-      });
-      if (!updated) conflict();
-      const revision = updated.classification_revision;
+      const updated = await tx.query(
+        assign.sql,
+        nativeQueryValues(assign, {
+          route,
+          thread_id: threadId,
+          board_id: boardId,
+          realm_id: realmId,
+          opening_id: row.first_post_id,
+          opening_revision: body.openingRevisionId,
+          choices,
+          expected: body.revision,
+          approved_revision: approve ? body.openingRevisionId : null,
+        }),
+      );
+      if (updated.rowCount !== 1) conflict();
+      const revision = body.revision + 1;
       return {
         value: { ...value, revision, changed: true },
         events: [

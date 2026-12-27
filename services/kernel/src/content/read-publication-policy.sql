@@ -4,7 +4,7 @@ WITH input AS NOT MATERIALIZED (
          :realm_id::nullable(uuid) AS realm_id,
          :purpose::text AS purpose
 ), selected AS (
-  SELECT policy.board_id, policy.classification_revision, policy.classification_fields
+  SELECT policy.board_id, policy.classification_revision
   FROM content.publication_policy policy
   CROSS JOIN input
   WHERE input.realm_id IS NOT NULL
@@ -15,7 +15,7 @@ WITH input AS NOT MATERIALIZED (
 
   UNION ALL
 
-  SELECT policy.board_id, policy.classification_revision, policy.classification_fields
+  SELECT policy.board_id, policy.classification_revision
   FROM content.publication_policy policy
   CROSS JOIN input
   WHERE input.realm_id IS NULL
@@ -24,4 +24,4 @@ WITH input AS NOT MATERIALIZED (
     AND policy.purpose = input.purpose
     AND policy.visibility = 'published'
 )
-SELECT board_id, classification_revision, classification_fields FROM selected LIMIT 1;
+SELECT board_id, classification_revision FROM selected LIMIT 1;

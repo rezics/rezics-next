@@ -20,5 +20,4 @@ FROM opening
 WHERE (t.route, t.thread_id, t.first_post_id) = (opening.route, opening.thread_id, opening.post_id)
   AND t.board_id = :board_id::uuid AND t.publication_place_id = :realm_id::uuid
   AND t.kind = 'discussion' AND t.visibility = 'published' AND t.availability = 'available'
-  AND t.classification_revision = :expected::integer
-RETURNING t.classification_revision;
+  AND t.classification_revision = :expected::integer;

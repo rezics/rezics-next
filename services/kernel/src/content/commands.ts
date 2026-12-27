@@ -916,7 +916,8 @@ export async function createThread(
           (!realmId && !(await readGlobalContext.run(client, { route: 0, context_id: GLOBAL_CONTEXT })))
         )
           throw new ContentNotFoundError();
-        if (classifiedOpening) await requireOpeningClassification(client, policyRow, selection, checks.classification);
+        if (classifiedOpening)
+          await requireOpeningClassification(client, parent, policyRow, selection, checks.classification);
         if (rules && (!checks.manageRealm || !(await checks.manageRealm(client, time))))
           throw new ContentForbiddenError();
 
@@ -1470,7 +1471,13 @@ async function writePostRevision(
       purpose: 'discussion',
     });
     if (policy?.board_id !== container.current.thread.board_id) throw new ContentNotFoundError();
-    await requireOpeningClassification(client, policy, revision.classification, classifications.get(attempt.time));
+    await requireOpeningClassification(
+      client,
+      scope,
+      policy,
+      revision.classification,
+      classifications.get(attempt.time),
+    );
   };
   const preflightAuthorization = container.wrap(baseAuthorization, undefined, prepareSelection, checkSelection);
   let automaticTags: string[] = [];
@@ -1542,7 +1549,7 @@ async function writePostRevision(
           purpose: 'discussion',
         });
         if (policy?.board_id !== container.current.thread.board_id) throw new ContentNotFoundError();
-        await requireOpeningClassification(client, policy);
+        await requireOpeningClassification(client, scope, policy);
       }
       const previousSubjectIds = storedSubjectIds(previous.subject_ids);
       if (revision.title !== undefined) {
