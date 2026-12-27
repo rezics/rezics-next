@@ -18,7 +18,7 @@ import { OperationItem, OutcomeTitle, itemLabel } from './bulk-operation-item';
 import { OperationSummary } from './bulk-operation-recovery-summary';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
 import type { BulkUndoOutcome } from './bulk-operation-undo-evidence';
-import { undoOperand, type UndoAttempt, type UndoState } from './bulk-operation-undo';
+import { undoOffer, type UndoAttempt, type UndoState } from './bulk-operation-undo';
 
 type Props = {
   href: string;
@@ -62,13 +62,24 @@ export function BulkOperationUndoView({
   const unconfirmed = showAttempts ? [...attempts].find(([, attempt]) => attempt.status === 'uncertain') : undefined;
   const [, refreshDeadlines] = useReducer((value) => value + 1, 0);
   const now = Date.now();
+  const resultsEnd = Date.parse(operation?.resultsExpireAt ?? '');
   const deadline = Math.min(
+    resultsEnd > now ? resultsEnd : Infinity,
     ...visibleOutcomes.map((row) => Date.parse(row.deletion?.restoreUntil ?? '')).filter((end) => end > now),
   );
   useEffect(() => {
     if (!Number.isFinite(deadline)) return;
     const timeout = setTimeout(refreshDeadlines, Math.min(2_147_483_647, Math.max(1, deadline - Date.now())));
-    return () => clearTimeout(timeout);
+    const resume = () => {
+      if (Date.now() >= deadline) refreshDeadlines();
+    };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pageshow', resume);
+    return () => {
+      clearTimeout(timeout);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('pageshow', resume);
+    };
   }, [deadline, now]);
   const reading = state?.read === 'loading';
   useLoadingFeedback(reading);
@@ -88,15 +99,16 @@ export function BulkOperationUndoView({
     const captured = attempts.get(outcome.ordinal);
     const attempt = captured && sameRemoval(outcome, captured) ? captured : undefined;
     const preparationFailed = !!state?.failure && restoreFailureOrdinal.current === outcome.ordinal && !captured;
-    const available =
-      !!operation && !captured && !preparationFailed && writeAvailable && !!undoOperand(operation, outcome, now);
-    const expired = !!outcome.deletion && Date.parse(outcome.deletion.restoreUntil) <= now;
-    return { outcome, attempt, available, preparationFailed, expired };
+    const startBefore =
+      operation && !captured && !preparationFailed && writeAvailable
+        ? undoOffer(operation, outcome, now)?.startBefore
+        : undefined;
+    return { outcome, attempt, startBefore, preparationFailed };
   });
   const attached = new Set(rows.filter((row) => row.attempt).map(({ outcome }) => outcome.ordinal));
   const detachedAttempts = showAttempts ? [...attempts].filter(([ordinal]) => !attached.has(ordinal)) : [];
   const restored = rows.filter(({ attempt }) => attempt?.status === 'finished' && attempt.result?.ok).length;
-  const availableCount = rows.filter(({ available }) => available).length;
+  const availableCount = rows.filter(({ startBefore }) => startBefore).length;
   const showAvailable = writeAvailable && csrfToken && !busy && state?.read === 'ready';
 
   const outcomeTargetId = (ordinal: string) => `${idPrefix}-outcome-${stableToken(ordinal)}`;
@@ -257,12 +269,16 @@ export function BulkOperationUndoView({
     );
   }
 
-  function renderRow({ outcome, attempt, available, preparationFailed, expired }: (typeof rows)[number]) {
+  function renderRow({ outcome, attempt, startBefore, preparationFailed }: (typeof rows)[number]) {
     const targetId = outcomeTargetId(outcome.ordinal);
     const labelId = attempt ? attemptTargetId(outcome.ordinal) : outcomeLabelId(outcome.ordinal);
     const preparing = state?.preparing === outcome.ordinal;
-    const deadline = outcome.deletion?.restoreUntil;
-    const showDeadline = deadline && !expired && !preparationFailed && Number.isFinite(Date.parse(deadline));
+    const cutoffId = `${labelId}-cutoff`;
+    let expiryMessage: string | undefined;
+    if (!attempt && !preparing && outcome.state === 'applied' && outcome.subjectId && outcome.deletion) {
+      if (Date.parse(outcome.deletion.restoreUntil) <= now) expiryMessage = m.library_bulk_undo_expired();
+      else if (resultsEnd <= now) expiryMessage = m.library_bulk_undo_results_ended();
+    }
     return (
       <li
         key={outcome.ordinal}
@@ -273,6 +289,7 @@ export function BulkOperationUndoView({
         }}
         tabIndex={-1}
         aria-labelledby={labelId}
+        aria-describedby={expiryMessage ? cutoffId : undefined}
         className="min-w-0 scroll-mt-24 py-3 text-sm [overflow-wrap:anywhere]"
       >
         {attempt ? (
@@ -293,29 +310,38 @@ export function BulkOperationUndoView({
                 </h3>
                 {preparing ? (
                   <p role="status">{m.library_bulk_undo_checking()}</p>
-                ) : expired ? (
-                  <p className="font-medium">{m.library_bulk_undo_expired()}</p>
+                ) : expiryMessage ? (
+                  <p id={cutoffId} className="font-medium">
+                    {expiryMessage}
+                  </p>
                 ) : preparationFailed ? (
                   <p role="status">{m.library_bulk_undo_recheck()}</p>
-                ) : !available ? (
-                  <p className="text-muted-foreground">{m.rw_portability_undo_unavailable()}</p>
-                ) : null}
-                {showDeadline && (
-                  <p className="text-muted-foreground">
-                    {m.library_bulk_undo_deadline()} <OperationTime value={deadline} />
+                ) : startBefore ? (
+                  <p id={cutoffId} className="text-muted-foreground">
+                    {m.library_bulk_undo_start_before()} <OperationTime value={startBefore} />
                   </p>
+                ) : (
+                  <p className="text-muted-foreground">{m.rw_portability_undo_unavailable()}</p>
                 )}
               </div>
-              {available && !preparing && (
+              {startBefore && !preparing && (
                 <Button
                   className="ui-control shrink"
                   type="button"
                   variant="outline"
                   disabled={busy || !csrfToken || state?.read !== 'ready'}
-                  aria-describedby={labelId}
-                  onClick={(event) =>
-                    beginRestore(outcome.ordinal, () => onRestore(outcome.ordinal), event.currentTarget)
-                  }
+                  aria-describedby={`${labelId} ${cutoffId}`}
+                  ref={(button) => {
+                    if (!button) return;
+                    return () => {
+                      if (button === document.activeElement && Date.parse(startBefore) <= Date.now())
+                        button.closest('li')?.focus({ preventScroll: true });
+                    };
+                  }}
+                  onClick={(event) => {
+                    if (Date.parse(startBefore) <= Date.now()) return refreshDeadlines();
+                    beginRestore(outcome.ordinal, () => onRestore(outcome.ordinal), event.currentTarget);
+                  }}
                 >
                   {m.editor_undo()}
                 </Button>
@@ -324,7 +350,7 @@ export function BulkOperationUndoView({
             <RemovalHistory
               ordinal={outcome.ordinal}
               subjectId={outcome.subjectId}
-              deadline={showDeadline ? undefined : deadline}
+              deadline={outcome.deletion?.restoreUntil}
               reason={outcome.reason}
             />
           </>
@@ -396,7 +422,7 @@ export function BulkOperationUndoView({
         {operation?.action === 'remove_from_library' && !operation.selectionComplete && (
           <p className="text-sm">{m.rwshelfoperation_incomplete()}</p>
         )}
-        {(restored > 0 || (availableCount > 0 && showAvailable)) && (
+        {(restored > 0 || (showAvailable && rows.some(({ outcome }) => outcome.deletion))) && (
           <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm" aria-live="polite">
             {restored > 0 && (
               <div className="flex items-baseline gap-2">

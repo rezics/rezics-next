@@ -3,6 +3,7 @@ import type { RatingBand } from '@rezics/ui/rating-bands';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ChevronDown } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
+import { ratingCounts } from './rating-counts';
 import { displayRating, type RatingQuestion } from '../../ratings/question-contract';
 
 /** Inspect the scores within each admitted standard range without inferring them from its upper tick. */
@@ -26,10 +27,6 @@ export function ScoreRanges({
     votes,
   }));
   const range = (band: RatingBand) => number.format(band.min) + '–' + number.format(band.max);
-  const voteCount = (count: number) =>
-    count === 1
-      ? m.subject_ratings_bucket_count({}, options) + ' ' + number.format(count)
-      : m.work_rating_count({ count: number.format(count) }, options);
   const label = m.work_rating_ranges({}, options);
   const active = bands.find((band) => band.max === selected);
   return (
@@ -38,7 +35,9 @@ export function ScoreRanges({
         <ChevronDown aria-hidden className="size-4 group-open/ranges:rotate-180" />
         {label}
         <span className="text-muted-foreground tabular-nums @xl/score:hidden">
-          {active ? range(active) + ' · ' + voteCount(active.count) : range(bands[0]!) + ' … ' + range(bands.at(-1)!)}
+          {active
+            ? range(active) + ' · ' + ratingCounts(locale, number).total(active.count)
+            : range(bands[0]!) + ' … ' + range(bands.at(-1)!)}
         </span>
       </NativeDisclosureSummary>
       <p className="my-2 text-pretty">{m.work_rating_range_help({}, options)}</p>

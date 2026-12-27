@@ -38,6 +38,7 @@ export function OwnVotesPageSchema() {
               subject: SubjectSummarySchema,
               subjectHref: path,
               question: RatingQuestionResponseSchema,
+              realmTitle: t.Optional(t.String({ minLength: 1, maxLength: 1024 })),
               own: RatingVoteResponseSchema,
               actions: OwnVoteActionsSchema,
             },

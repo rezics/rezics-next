@@ -1,4 +1,5 @@
 import { m } from '../../paraglide/messages.js';
+import { ratingCounts } from './rating-counts';
 import { PublicRatingLine } from './public-rating-line';
 import { hasPublicMean, type PublicFigure } from './subject-ratings';
 
@@ -35,7 +36,7 @@ export function PublicRatingFigure({
       ) : !published && figure.count > 0 ? (
         <p className="text-muted-foreground">
           {remaining !== undefined && remaining > 0
-            ? m.subject_ratings_remaining({ count: number.format(remaining) }, options)
+            ? ratingCounts(locale, number).remaining(remaining)
             : m.rating_public_insufficient({}, options)}
         </p>
       ) : null}

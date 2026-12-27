@@ -15,6 +15,7 @@ import type {
   DiscoveryOwnerRegistry,
   DiscoveryConsumerCaptureInput,
 } from './discovery.ts';
+import { assetEnrollmentCodes } from './asset-enrollment.ts';
 import { discoveryKindDirectory } from './discovery-registry.ts';
 import { compileText } from './text.ts';
 import { compileCreditedText } from './credit-search-query.ts';
@@ -229,6 +230,8 @@ function deriveDiscoveryCapture(
     }
   }
   if (filterDocument) visit(filterDocument);
+  const codes = assetEnrollmentCodes(input, release);
+  for (const property of codes) properties.add(property);
   const capture = {
     ...input,
     filterDocument,
@@ -236,7 +239,7 @@ function deriveDiscoveryCapture(
     ...(text ? { query: text.query } : {}),
     overflowProperties: [...properties],
   };
-  return { capture, text };
+  return { capture, text, codes };
 }
 
 /** Native consumer and custody derive identical dependencies from the immutable mixed root.
@@ -308,6 +311,8 @@ export function compileDiscoveryConsumerCapture(
   const compiled = registry ? deriveDiscoveryCapture(input, registry, meaning.release) : undefined;
   const plan = compiled?.capture ?? input;
   if (registry && plan.filterDocument) visit(plan.filterDocument, true);
+  for (const property of compiled?.codes ?? assetEnrollmentCodes(plan, meaning.release))
+    keys.push({ kind: 'property', property });
   // Each About scope enrolls its whole descending Home population once.
   // Cover the three focus inputs without retaining a visitor's phrases.
   const homePopulation =

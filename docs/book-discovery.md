@@ -66,15 +66,19 @@ fill a free slot or offer more choices through **Shuffle topics**. It leaves the
 selection in place. A fresh visit starts with the combined page. Books never polls.
 
 **All books** works even when the catalogue has no tags or genres. It samples one public page
-of up to 20 works. It requests title order explicitly (`sort: 'name'`) on the first page and
-every continuation, with ID breaking ties. The [preview](../apps/web/src/feeds/book-directions.ts)
-spreads up to six picks across the page and advances each by one place per UTC day. Back keeps
-the original visit’s day. On an unchanged page of 20 works with distinct titles and synopsis
-openings, three consecutive days show 18 different works. The fourth day includes the remaining
-two. Repeated titles and similar openings take lower priority, so works can recur sooner. The sample
-makes no genre, ranking or publication-date claim. **Show other books** samples the next native
-window on request. A final window can still show its remaining titles. **See all** and the saved
-Search keep the complete Book predicate and the default title order.
+of up to 20 works. The [request](../apps/web/src/feeds/topic-read.ts) sends the visit’s UTC day
+as `bookPreviewDay` and omits `sort`. When the public Book index is ready, Search uses a daily
+starting point to draw from different parts of the catalogue. Otherwise it uses title order
+with ID breaking ties. **Show other books** requests the next native window with the original
+cursor and day. The cursor keeps the opening order. Back keeps the day and rechecks access.
+
+The [preview](../apps/web/src/feeds/book-directions.ts) spreads up to six picks across each
+page and advances each by one place per UTC day. Even on an unchanged page of 20 works with
+distinct titles and synopsis openings, three consecutive days show 18 different works. The
+fourth day includes the remaining two. Repeated titles and similar openings take lower priority,
+so works can recur sooner. A final window can still show its remaining titles. The sample makes
+no genre, ranking or publication-date claim. **See all** and the saved Search keep the complete
+Book predicate and the default title order. The preview day stays out of both.
 
 While a tag or genre list prepares, **Topics in these books** can offer up to two links
 below the displayed sample. Only the opening public sample page can supply these optional

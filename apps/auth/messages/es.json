@@ -605,6 +605,7 @@
   "auth_opening_unavailable": "Los datos de la cuenta no están disponibles. La apertura está deshabilitada.",
   "auth_opening_unknown": "No pudimos confirmar el cambio. Comprueba primero qué cuenta está activa. Para volver a cambiar de cuenta, inicia sesión de nuevo y confirma el cambio.",
   "auth_opening_unknown_scopes": "Esta página no puede explicar qué permiten estos códigos de permisos.",
+  "auth_organization_compare_account": "Comparar con la cuenta activa en Seguridad (pestaña nueva)",
   "auth_organization_conflict": "No se pudo crear la organización. Es posible que el nombre de usuario ya esté en uso.",
   "auth_organization_create": "Crear organización",
   "auth_organization_created": "Se ha creado la organización @{handle}.",

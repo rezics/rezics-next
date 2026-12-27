@@ -4,13 +4,13 @@ import { m } from '../../../paraglide/messages.js';
 import { PatternStory } from '../../page';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { containerLifecycleRecoveryHref } from '../../../community/container-lifecycle';
-import { exampleTarget, LifecycleExample } from './container-lifecycle-example';
+import { exampleTarget, exampleTitle, LifecycleExample } from './container-lifecycle-example';
 
 const meta = {
   title: 'Community/Spaces/Container Lifecycle Controls',
   id: 'patterns-community-container-lifecycle',
   component: LifecycleExample,
-  excludeStories: ['enterReason', 'removeAndRestore', 'checkSavedReason'],
+  excludeStories: ['enterReason', 'removeWithReceipt', 'removeAndRestore', 'checkSavedReason'],
   parameters: {
     layout: 'padded',
     viewport: {
@@ -51,12 +51,21 @@ export async function checkSavedReason(canvas: ReturnType<typeof within>, reason
   await expect(saved).toHaveValue(reason);
 }
 
-export async function removeAndRestore(context: { canvasElement: HTMLElement }) {
+export async function removeWithReceipt(context: { canvasElement: HTMLElement }) {
   const canvas = await enterReason(context);
-  await userEvent.click(canvas.getByRole('button', { name: m.container_lifecycle_confirm() }));
+  canvas.getByRole('button', { name: m.container_lifecycle_confirm() }).focus();
+  await userEvent.keyboard('{Enter}');
   const receipt = await canvas.findByText(m.container_lifecycle_removed());
-  const recovery = canvas.getByRole('link', { name: m.container_lifecycle_recovery_open() });
+  const result = within(receipt.closest<HTMLElement>('[role="status"]')!);
+  await expect(result.getByText(exampleTitle)).toBeVisible();
+  await expect(result.getByRole('button', { name: new RegExp(exampleTarget.id) })).toHaveTextContent(exampleTarget.id);
+  const recovery = result.getByRole('link', { name: m.container_lifecycle_recovery_open() });
   await expect(recovery).toHaveAttribute('href', containerLifecycleRecoveryHref(getLocale(), exampleTarget));
+  return { canvas, receipt, recovery };
+}
+
+export async function removeAndRestore(context: { canvasElement: HTMLElement }) {
+  const { canvas, receipt, recovery } = await removeWithReceipt(context);
   const restore = () => canvas.findByRole('button', { name: m.container_lifecycle_restore() });
   await userEvent.click(await restore());
   await expect(receipt).toBeVisible();

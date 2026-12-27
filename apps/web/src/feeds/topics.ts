@@ -109,15 +109,23 @@ export type BookPlan = {
 
 export type CataloguePlan = Exclude<BookPlan, { topic: Topic }>;
 export type CatalogueQuery =
-  | { kind: 'all' | 'rating' }
+  | { kind: 'all' }
+  | { kind: 'rating' }
   | { kind: 'text'; query: string }
   | { kind: 'facet'; facet: Omit<BookFacet, 'label'> };
+export type CataloguePreviewQuery = Exclude<CatalogueQuery, { kind: 'all' }> | { kind: 'all'; bookPreviewDay: number };
 
 export function catalogueQuery(plan: CataloguePlan): CatalogueQuery {
   if (plan.kind === 'text') return { kind: 'text', query: plan.query };
   if (plan.kind !== 'facet') return { kind: plan.kind };
   const { property, concept } = plan.facet;
   return { kind: 'facet', facet: { property, concept } };
+}
+
+/** The visit day belongs to the sample only. Saved searches and catalogue links keep the predicate. */
+export function cataloguePreviewQuery(plan: CataloguePlan, day: number): CataloguePreviewQuery {
+  const query = catalogueQuery(plan);
+  return query.kind === 'all' ? { ...query, bookPreviewDay: day } : query;
 }
 
 export function catalogueSearch(plan: CatalogueQuery, locale: string): SearchLoaderDeps {
