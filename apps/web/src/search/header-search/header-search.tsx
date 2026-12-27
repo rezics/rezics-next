@@ -40,7 +40,7 @@ import {
   searchResourceScopeAction,
   type SearchResourceScope,
 } from '../advanced-scope';
-import { withoutRetiredScopeFacets } from '../search-scope-restart';
+import { collectionBlocksApply, withoutRetiredScopeFacets } from '../search-scope-restart';
 import {
   PageFilterOutlet,
   useHeaderSearchFilterRegion,
@@ -391,6 +391,13 @@ export function HeaderSearchView({
   const listHint = plainList && list?.scopeLabel && !list.pattern && !list.disabled ? list.label : undefined;
   const clearLabel = list?.clearLabel ?? m.header_search_clear({}, { locale: locale as never });
   const retained = headerSearchFields(fields, scope, action);
+  const target = action ? new URL(action, 'https://rezics.invalid') : undefined;
+  // Enter can submit the retained order directly, including before the filter editor mounts.
+  const blockedOrder =
+    !!target &&
+    isGeneralSearchPath(target.pathname) &&
+    (editorOpen || retained.some(([key]) => key === 'sort')) &&
+    retained.some(([key, filter]) => key === 'filter' && collectionBlocksApply({ filter }));
   const operatorExpression =
     usesQueryTextOperators(query) && retained.some(([key, value]) => key === 'syntax' && value === 'advanced');
   const suggestionsOpen = expanded && showSuggestions;
@@ -425,7 +432,7 @@ export function HeaderSearchView({
       disabled={
         list
           ? list.disabled || results?.readOnly || results?.invalid || (!query.trim() && !list.query)
-          : !action || !hasSearchDraft(query, scope, retained)
+          : blockedOrder || !action || !hasSearchDraft(query, scope, retained)
       }
       aria-label={
         namedSubmit && scope
@@ -476,7 +483,6 @@ export function HeaderSearchView({
                         ? m.search_suggestions_unavailable({}, messageOptions)
                         : '';
   // Plain GET forms replace an action's query string; retain its declared context as hidden controls.
-  const target = action ? new URL(action, 'https://rezics.invalid') : undefined;
   const linkProperties = (
     href: string,
     canSelect: (() => boolean) | undefined,
@@ -591,6 +597,7 @@ export function HeaderSearchView({
         >
           <form
             {...formProps}
+            onSubmit={blockedOrder ? (event) => event.preventDefault() : formProps?.onSubmit}
             ref={formRef}
             id={`${id}-form`}
             role="search"
@@ -728,6 +735,7 @@ export function HeaderSearchView({
                     [
                       keyboardShortcut && !list && !inlineField && `${id}-keyboard-help`,
                       results?.describedBy,
+                      expanded && !editorOpen && blockedOrder && `${id}-collection-order`,
                       suggestionsOpen && !operatorExpression && status && `${id}-status`,
                       showQueryLimitError && `${id}-query-limit-error`,
                       expanded && syntaxError && `${id}-syntax-error`,
@@ -903,6 +911,11 @@ export function HeaderSearchView({
                           </div>
                         )}
                       </div>
+                      {!editorOpen && blockedOrder && (
+                        <p id={`${id}-collection-order`} role="status" className="px-4 py-2 text-sm text-muted-foreground">
+                          {m.search_collection_apply_blocked({}, messageOptions)}
+                        </p>
+                      )}
                       {results && (
                         <div tabIndex={-1} className="min-h-0 space-y-2 overflow-y-auto overscroll-contain p-3 text-sm">
                           {results.content}
@@ -1103,7 +1116,7 @@ export function HeaderSearchView({
             </InputGroup>
             {/* Keep a default submit control for plain GET submission before the composer is expanded. */}
             {(!expanded || editorOpen) && (
-              <button type="submit" hidden tabIndex={-1} disabled={list ? list.disabled : !action}>
+              <button type="submit" hidden tabIndex={-1} disabled={list ? list.disabled : blockedOrder || !action}>
                 {m.search_submit({}, messageOptions)}
               </button>
             )}

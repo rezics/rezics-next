@@ -14701,6 +14701,7 @@
   "search_choices_from_results": "部分选项暂不可用。建议值来自本页结果，应用后会搜索所有符合条件的条目。",
   "search_choose_kinds": "选择结果类型",
   "search_close_filters": "关闭筛选",
+  "search_collection_apply_blocked": "搜索不支持在收藏集内排序。移除收藏集筛选条件后才能应用更改。",
   "search_constraint_expression": "整个筛选表达式",
   "search_constraint_identity_details": "筛选条件技术详情",
   "search_constraint_identity_filter": "筛选条件 {number}：{label}",

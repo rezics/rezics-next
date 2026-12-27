@@ -14701,6 +14701,7 @@
   "search_choices_from_results": "Faltan algunas opciones. Las sugerencias proceden de esta página. Al aplicar los filtros se buscará en todos los registros que coincidan.",
   "search_choose_kinds": "Elegir tipos de resultados",
   "search_close_filters": "Cerrar filtros",
+  "search_collection_apply_blocked": "No se pueden ordenar los resultados dentro de una colección. Quita el filtro de colección para aplicar los cambios.",
   "search_constraint_expression": "Expresión de filtro completa",
   "search_constraint_identity_details": "Detalles técnicos de los filtros",
   "search_constraint_identity_filter": "Filtro {number}: {label}",

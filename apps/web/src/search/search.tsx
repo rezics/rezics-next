@@ -105,7 +105,7 @@ import { validateSearchInput } from './search-query-input';
 import type { BookSearchPresentation, SearchPageData } from './search-query-contract';
 import { searchReadTimeout } from './search-read-timeout';
 export type { SearchFacetValueLabel, SearchPageData } from './search-query-contract';
-import { searchStateWithoutScope } from './search-scope-restart';
+import { collectionBlocksApply, searchStateWithoutScope } from './search-scope-restart';
 import { namedKinds } from './kind-choice';
 import { DiscoveryKinds, RetainedKindSelections } from './discovery-kinds';
 
@@ -1252,6 +1252,7 @@ export function SearchPage({
       : filterCopy.apply;
   const applied = projectCondition && !editing ? { ...committedState, cursor: undefined } : editedState;
   const pendingRequest = editor ? { ...applied, query: editor.query } : applied;
+  const collectionBlocked = collectionBlocksApply(pendingRequest);
   const previewKey = editor
     ? JSON.stringify([locale, session, readerOwner, pendingRequest, data?.conditionMetadata?.digest])
     : undefined;
@@ -1426,7 +1427,7 @@ export function SearchPage({
       if (!composition.isComposing()) tagDraft.review();
       return;
     }
-    if (editingResource || composition.isComposing() || (editor && !editor.validate())) {
+    if (collectionBlocked || editingResource || composition.isComposing() || (editor && !editor.validate())) {
       event.preventDefault();
       return;
     }
@@ -2209,9 +2210,6 @@ export function SearchPage({
   );
   const filterContents = (surface: 'desktop' | 'mobile') => (
     <div className="min-w-0 space-y-4 pt-2">
-      <p id={`${applyDescriptionId}-${surface}`} className="sr-only">
-        {filterCopy.help}
-      </p>
       <input type="hidden" name="q" value={editor?.query ?? query} />
       {committedState.sort && <input type="hidden" name="sort" value={committedState.sort} />}
       {committedState.geo && <input type="hidden" name="geo" value={JSON.stringify(committedState.geo)} />}
@@ -2350,7 +2348,7 @@ export function SearchPage({
       >
         <Button
           type="submit"
-          disabled={editingResource && !tagDraft.pending}
+          disabled={(collectionBlocked || editingResource) && !tagDraft.pending}
           formNoValidate={!!tagDraft.pending}
           variant={tagDraft.pending ? 'link' : 'default'}
           className={cn(
@@ -2380,6 +2378,13 @@ export function SearchPage({
             {m.search_filter_revert_action({}, options)}
           </Button>
         )}
+        <p
+          id={`${applyDescriptionId}-${surface}`}
+          role={collectionBlocked ? 'status' : undefined}
+          className={collectionBlocked ? 'basis-full text-sm text-muted-foreground' : 'sr-only'}
+        >
+          {collectionBlocked ? m.search_collection_apply_blocked({}, options) : filterCopy.help}
+        </p>
         <p
           ref={revertStatus}
           role="status"

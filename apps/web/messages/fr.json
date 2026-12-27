@@ -14701,6 +14701,7 @@
   "search_choices_from_results": "Certains choix sont indisponibles. Les suggestions viennent de cette page. La recherche portera sur toutes les fiches correspondantes.",
   "search_choose_kinds": "Choisir les types de résultats",
   "search_close_filters": "Fermer les filtres",
+  "search_collection_apply_blocked": "La recherche ne permet pas de trier les résultats dans une collection. Retirez le filtre de collection pour appliquer les modifications.",
   "search_constraint_expression": "Expression de filtre entière",
   "search_constraint_identity_details": "Détails techniques des filtres",
   "search_constraint_identity_filter": "Filtre {number} : {label}",

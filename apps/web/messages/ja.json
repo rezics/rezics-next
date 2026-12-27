@@ -14701,6 +14701,7 @@
   "search_choices_from_results": "一部の選択肢を表示できないため、このページの結果から候補を表示しています。適用すると条件に合うすべての項目を検索します。",
   "search_choose_kinds": "結果のタイプを選択",
   "search_close_filters": "絞り込みを閉じる",
+  "search_collection_apply_blocked": "コレクション内の検索結果は並べ替えられません。変更を適用するにはコレクションの絞り込みを外してください。",
   "search_constraint_expression": "絞り込み条件式全体",
   "search_constraint_identity_details": "フィルターの技術的な詳細",
   "search_constraint_identity_filter": "フィルター {number}：{label}",

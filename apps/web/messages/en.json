@@ -14701,6 +14701,7 @@
   "search_choices_from_results": "Some choices are unavailable. Suggestions come from this page. Apply searches all matching records.",
   "search_choose_kinds": "Choose result types",
   "search_close_filters": "Close filters",
+  "search_collection_apply_blocked": "Search can’t sort within a Collection. Remove the Collection filter to apply changes.",
   "search_constraint_expression": "Entire filter expression",
   "search_constraint_identity_details": "Technical filter details",
   "search_constraint_identity_filter": "Filter {number}: {label}",

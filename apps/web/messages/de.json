@@ -14701,6 +14701,7 @@
   "search_choices_from_results": "Einige Optionen fehlen noch. Die Vorschläge stammen von dieser Seite. Beim Anwenden werden alle passenden Einträge durchsucht.",
   "search_choose_kinds": "Ergebnistypen wählen",
   "search_close_filters": "Filter schließen",
+  "search_collection_apply_blocked": "Innerhalb einer Sammlung lassen sich Suchergebnisse nicht sortieren. Entferne den Sammlungsfilter, um Änderungen zu übernehmen.",
   "search_constraint_expression": "Gesamter Filterausdruck",
   "search_constraint_identity_details": "Technische Filterdetails",
   "search_constraint_identity_filter": "Filter {number}: {label}",
