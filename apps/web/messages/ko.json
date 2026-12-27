@@ -10864,6 +10864,8 @@
   "literary_edition_estimate_scope": "기본 본문에서 각 장을 한 번씩 센 추정치입니다. 외전이 포함될 수 있습니다.",
   "literary_edition_online_contents": "사이트 목차",
   "literary_edition_reading": "읽기 옵션",
+  "literary_edition_search": "《{title}》의 판본 검색",
+  "literary_edition_search_scope": "판본의 언어와 분량으로 필터링하세요. 태그와 완결 여부는 작품 정보에서 따로 확인하세요.",
   "literary_edition_unconfirmed": "이 판본을 온라인으로 읽을 수 있는지 확인할 수 없습니다.",
   "literary_grain": "작품과 각 번역본 및 판본의 분량을 따로 입력하세요. ISBN과 쪽수는 해당 판본에 입력하세요.",
   "literary_grain_direction_forward": "나가는 방향",

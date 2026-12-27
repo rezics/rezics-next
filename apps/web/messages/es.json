@@ -10864,6 +10864,8 @@
   "literary_edition_estimate_scope": "Cada capítulo del texto predeterminado se cuenta una vez. Puede incluir extras.",
   "literary_edition_online_contents": "Índice en línea",
   "literary_edition_reading": "Opciones de lectura",
+  "literary_edition_search": "Buscar ediciones de «{title}»",
+  "literary_edition_search_scope": "Filtra las ediciones por idioma y extensión. Consulta las etiquetas y comprueba si la historia está terminada en la ficha de la obra.",
   "literary_edition_unconfirmed": "No se ha podido confirmar la lectura en línea de esta edición.",
   "literary_grain": "Registra por separado la extensión de la obra, de cada traducción y de cada edición. El ISBN y el número de páginas corresponden a la edición.",
   "literary_grain_direction_forward": "Saliente",

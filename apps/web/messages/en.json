@@ -10864,6 +10864,8 @@
   "literary_edition_estimate_scope": "Each chapter of the default text counts once, including any extras.",
   "literary_edition_online_contents": "Online contents",
   "literary_edition_reading": "Reading options",
+  "literary_edition_search": "Search editions of {title}",
+  "literary_edition_search_scope": "Filter by edition language and length. Check tags and completion separately on the work.",
   "literary_edition_unconfirmed": "Online reading is unconfirmed for this edition.",
   "literary_grain": "Keep counts for this work separate from those for a translation or edition. Enter the ISBN and page count on the edition.",
   "literary_grain_direction_forward": "Outgoing",
