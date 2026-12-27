@@ -21,7 +21,6 @@ import {
   gameMembershipAdmitted,
   gameMemberships,
   includedProperty,
-  type ContentAddress,
   type GameDefinitions,
   type GameContentItem,
   type Membership,
@@ -43,7 +42,7 @@ type Group = {
   id: string;
   context: string;
   origin: string;
-  group: ContentAddress['group'];
+  group: Membership | 'included';
   locale: string;
   realm?: string | undefined;
   spoiler: number;

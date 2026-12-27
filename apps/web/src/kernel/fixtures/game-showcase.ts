@@ -1070,8 +1070,86 @@ export const inspectionAssets = [
     ),
   ),
 ];
-const gameAssets = [...harbourAssets, ...beaconSubjects, ...tileSheets, ...inspectionAssets];
-export const gameStorySubjects = [...gameSubjects, ...beaconSubjects, ...tileSheets, ...inspectionAssets];
+// A package may depend on one distribution even when another carries the same title.
+const typefaces = [
+  'Atkinson',
+  'Bitter',
+  'Cabin',
+  'Crimson',
+  'Domine',
+  'Figtree',
+  'Geist',
+  'Hind',
+  'Inter',
+  'Jost',
+  'Karla',
+  'Lato',
+  'Manrope',
+  'Noto Serif',
+  'Overpass',
+  'Poppins',
+  'Quicksand',
+  'Rubik',
+  'Source Sans',
+  'Tinos',
+  'Vollkorn',
+];
+letterReleases[2]!.statements['schema:translator'] = [
+  gameStatement('schema:translator', gameId(545), [gameSnak('schema:inLanguage', 'zh-Hant')]),
+];
+letterReleases[2]!.statements['rezics:releaseSupersedes'] = [
+  gameStatement('rezics:releaseSupersedes', letterReleases[0]!.id),
+];
+const releasePackages = [
+  ...typefaces.map((font, index) =>
+    subject(550 + index, 'rezics:Package', 'Letters · ' + font + ' typeface mod', [
+      gameStatement('rezics:packageKind', 'mod'),
+      gameStatement('rezics:requires', letterReleases[3]!.id, [gameSnak('rezics:versionConstraint', '1.3')]),
+    ]),
+  ),
+  subject(540, 'rezics:Package', 'Letters · Traditional Chinese language pack', [
+    gameStatement('rezics:packageKind', 'language-pack'),
+  ]),
+  subject(541, 'rezics:PackageRelease', 'Letters · Traditional Chinese language pack 3.1', [
+    gameStatement('rezics:releaseOfPackage', gameId(540)),
+    gameStatement('rezics:versionLabel', '3.1'),
+    gameStatement('rezics:packageKind', 'language-pack'),
+    gameStatement('rezics:requires', letterReleases[0]!.id, [gameSnak('rezics:versionConstraint', '1.0')]),
+  ]),
+  subject(542, 'rezics:Package', 'Letters · Font spacing patch', [
+    gameStatement('rezics:packageKind', 'patch'),
+    gameStatement('rezics:requires', letterReleases[2]!.id, [gameSnak('rezics:versionConstraint', '>=1.2 <1.3')]),
+  ]),
+  subject(543, 'rezics:Package', 'Harbour Lights · Controller patch', [
+    gameStatement('rezics:packageKind', 'patch'),
+    gameStatement('rezics:requires', gameReleases[0]!.id, [gameSnak('rezics:versionConstraint', '1.0')]),
+  ]),
+  subject(544, 'rezics:Package', 'Harbour Lights · High contrast map', [
+    gameStatement('rezics:packageKind', 'mod'),
+    gameStatement('rezics:requires', gameReleases[0]!.id),
+  ]),
+];
+
+for (const item of [...letterReleases, ...releasePackages]) {
+  for (const fact of item.statements['rezics:requires'] ?? item.statements['schema:softwareVersion'] ?? []) {
+    const path = fact.property.id === 'rezics:requires' ? 'packages' : 'letters/releases';
+    fact.references = [
+      {
+        hash: 'synthetic-release-evidence',
+        parts: [gameSnak('schema:url', 'https://catalogue.north-quay.example/' + path + '/' + item.id)],
+      },
+    ];
+  }
+}
+const gameAssets = [...releasePackages, ...harbourAssets, ...beaconSubjects, ...tileSheets, ...inspectionAssets];
+export const gameStorySubjects = [
+  ...gameSubjects,
+  subject(545, 'schema:Organization', 'Jade Ferry Translation'),
+  ...releasePackages,
+  ...beaconSubjects,
+  ...tileSheets,
+  ...inspectionAssets,
+];
 export const gameSubjectMap = new Map(gameStorySubjects.map((item) => [item.id, item]));
 export const isGameShowcase = (id: string | undefined): id is string => id !== undefined && gameSubjectMap.has(id);
 for (const item of gameStorySubjects)

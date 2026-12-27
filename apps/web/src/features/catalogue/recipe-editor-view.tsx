@@ -15,6 +15,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { WorkIdentity } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
 import { StatementReferenceGroups } from './statement-reference-groups';
+import { RecipeCookingList } from './recipe-cooking-list';
 import { RecipeVisitNotice } from './recipe-current-visit-view';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { hasDocumentContent } from '@rezics/document';
@@ -1134,6 +1135,18 @@ function RecipeEditorLive({
                 >
                   {m.recipe_review_current({}, o)}
                 </ContentItemHeading>
+                <RecipeCookingList
+                  key={JSON.stringify([id, context, locale, lifetime.generation, readEpoch, query.dataUpdatedAt])}
+                  read={read}
+                  locale={locale}
+                  showOriginal={(statement) => {
+                    const target = workspace.current?.querySelector<HTMLElement>(
+                      `[data-recipe-current-statement="${statement}"]`,
+                    );
+                    target?.focus();
+                    target?.scrollIntoView({ block: 'center' });
+                  }}
+                />
                 <div className="min-w-0 divide-y divide-border">
                   {currentFields.map((field) => (
                     <section key={field} className="min-w-0">

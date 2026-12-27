@@ -123,6 +123,34 @@ Closed history is private to the owner for the owner's lifetime and survives cop
 owner erasure removes loan rows and the generation row through the existing owned-graph receiver, in batches of at
 most 100 keys per work step. No separate cleanup scheduler or retention timer was added.
 
+## Returning one of two copies
+
+A reader lends a paperback and a cloth copy of the same edition to the same person on the same day.
+After returning the cloth copy in **Loans**, close its receipt and review the paperback. Only the
+paperback is still overdue. **View receipt** on the cloth copy reopens its saved return. Refresh
+the open list to see what still needs attention or open **History** for the returned copy.
+
+### Evidence and choice
+
+- [LibraryThing’s lending announcement and replies](https://blog.librarything.com/2015/02/new-feature-lending-a-k-a-circulation/)
+  describe lending in the catalogue. Its reply to a multiple-copy question recommends separate records
+  because a quantity cannot carry independent checkouts. REZICS already has exact Copies of one Subject.
+- [Koha’s check-in page](https://koha-community.org/manual/latest/en/html/circulation.html#checking-in-from-the-check-in-page)
+  takes an item barcode and keeps a summary of checked-in items below the scanner. The useful part here
+  is being able to check the last return while handling the next book. A personal shelf needs no staff
+  desk, fine policy or scanner to support that.
+- Vaultisse’s [loan row](https://github.com/AlbertAmat/vaultisse/blob/1bb7568/client/src/views/loans/LoansView.vue#L167-L180)
+  uses a stock code for each return. Its [controller](https://github.com/AlbertAmat/vaultisse/blob/1bb7568/client/src/controller/loans/LoansController.ts#L163-L171)
+  tracks that code while saving and then refreshes. Here an immediate reload can remove the very row
+  somebody needs to compare and invalidate their page cursor. Keep the acknowledged result in place
+  until the reader requests a current reading.
+- [Personal Library Tracker](https://github.com/netcodermike/personal-library-tracker#readme)
+  documents an overdue filter and duplicate checkout refusal. It treats duplicate titles as separate
+  books and excludes loan history. A blank borrower field cannot establish which loan came back.
+
+These are observations from public documentation and source. The decision to keep the result beside
+the binding while other rows remain actionable belongs to REZICS. No private catalogue was inspected.
+
 ## Installed web journey
 
 The exact active loan's private controls can download an all-day calendar event with its stored due date, a stable

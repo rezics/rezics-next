@@ -73,6 +73,23 @@ and focus has not moved elsewhere. Closing preserves the mounted selection, incl
 reopening. While pending or uncertain, another row cannot replace that selection. Hidden, missing and deleted
 context stays explicit; concealed people have no guessed identity or destination.
 
+### Comparing a saved return with an open loan
+
+[Returning one of two copies](../../../../docs/library/loans.md#returning-one-of-two-copies) starts failing
+when the reader closes the first receipt. Previously the old due day reappeared and changing rows
+discarded the result. Retain one receipt per changed row in this accepted page only. A mismatch in
+owner state, Copy, Loan, next revision or requested result keeps the attempt uncertain. An extension
+shows its acknowledged due date, a return its return date and a void its void date. Reopening the row
+shows the receipt with the full dates and paired references. Only a fresh admitted read can supply
+new actions. A new page, address or authority retires all retained results.
+
+The Open list still requests 20 loans at a time. The receipt map contains at most one entry per supplied
+row, with no credentials or command keys. Closing or switching Review triggers no page refill or history
+search. Only the selected review may inspect a holding. Keep the native page order and the sibling’s
+original advice until refresh.
+
+### Exact holding and command lifetime
+
 An Edition-filtered Copies inventory opens each holding by its own Copy ID. When the panel finds an open
 loan, Loan details opens the exact Loan route for a fresh authorized read. Each holding keeps its own revision and loan history.
 

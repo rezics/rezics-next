@@ -16,6 +16,7 @@ import { WorkNamesEntry } from '../catalogue/work-names/entry';
 import { GameProfileEntry, gameProfileEntry } from '../catalogue/game-profile-entry';
 import { GameOverview } from './work-reading-binding';
 import { gameDestinationFields, gameReleaseType } from '../catalogue/game-reader/external';
+import { GameReleasePackages } from '../catalogue/game-reader/reading/lead';
 import { GameReleaseLinks } from '../catalogue/game-reader/reading/external';
 import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
 import { GameContents } from '../catalogue/game-reader/reading/contents';
@@ -2251,6 +2252,7 @@ export function SubjectPage({
                   zone={geographyZone}
                 />
               )}
+              {read.subject.type === gameReleaseType && <GameReleasePackages />}
               {benchmarkEntry}
               {factLinks}
             </>
@@ -3327,6 +3329,7 @@ export function SubjectPage({
                         releasedDefinitions &&
                         page.catalogue?.digest ? (
                         <GameReleaseLinks
+                          visitHref={currentAddress}
                           source={page}
                           reader={page.requestedReader ?? null}
                           realm={realm}

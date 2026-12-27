@@ -255,6 +255,7 @@ export const SeparateScales: Story = {
 };
 
 const contributions = () => prepareBenchmarks('reports');
+const sameReleaseNames = () => prepareBenchmarks('sameReleaseNames');
 const samePublisher = () => prepareBenchmarks('samePublisher');
 const repeatedEvidence = () => prepareBenchmarks('repeatedEvidence');
 const retryReport = () => prepareBenchmarks('reportRetry');
@@ -301,6 +302,12 @@ export const SparseReports: Story = {
 export const ComparedReports: Story = {
   name: 'Compare results across publications',
   render: () => <PageStory visitor="Signed Out" path={reportComparison('comparable')} prepareFixture={prepare} />,
+};
+export const SameReleaseNames: Story = {
+  name: 'Trace a zero score when releases share a name',
+  render: () => (
+    <PageStory visitor="Signed Out" path={reportComparison('comparable')} prepareFixture={sameReleaseNames} />
+  ),
 };
 export const SamePublisher: Story = {
   name: 'Compare close scores from the same publisher',

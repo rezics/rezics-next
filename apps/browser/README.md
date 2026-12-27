@@ -33,3 +33,50 @@ Inspect the bundled component in a disposable profile. At desktop and phone widt
 under **More**, choose **Ask about this tab** and check the displayed address before previewing.
 Check that a draft survives switching between a dialog and a bottom sheet. Review the shared header
 in Web with and without a compact Zone header when changing its slots.
+
+## Saving a research layout
+
+[Save open tabs for later](../../docs/products/applications/browser.md#save-open-tabs-for-later)
+uses the existing [layout](src/workspace/pairing.ts) and [workspace tab membership](src/workspace/tabMembership.ts).
+Home shows five recent tabs, sometimes in a different order. The picker takes the full window list for
+the active workspace, orders by tab index, collapses identical addresses and offers 16 choices per page.
+Filtering and paging keep the selection. Each layout references saved item IDs in its workspace. Two sites named
+*Survey* can differ only in the final path segment. Two *Field notes* can differ only in the text. Show
+the complete address or a saved note excerpt through confirmation. Identical excerpts can still require
+opening the notes and renaming one.
+
+### Reference decisions
+
+- [Vivaldi Saved Sessions](https://help.vivaldi.com/desktop/tabs/session-management/) and the
+  [Sessions Panel](https://help.vivaldi.com/desktop/panels/sessions-panel/) support naming a selection
+  and reopening it later. The [desktop UI is proprietary](https://vivaldi.com/blog/technology/why-isnt-vivaldi-browser-open-source/).
+  In the [official 8.3.4191 source archive](https://source.vivaldi.com/vivaldi-source_8.3.4191.tar.xz),
+  `extensions/api/vivaldi_sessions/vivaldi_sessions_api.cc` passes window and tab choices through
+  `SessionsPrivateAddFunction::Run` and `SessionsPrivateOpenFunction::Run`.
+  `browser/sessions/vivaldi_session_utils.cc` checks the window and selected IDs in `WriteSessionFile`.
+  In `browser/sessions/vivaldi_session_service.cc`, `ShouldTrackWindow` excludes off-the-record windows
+  from regular capture and `CollectTabs` maps selected IDs to positions. These are internal interfaces.
+  Workspace adopts explicit selection and one-window scope. It never needs their thumbnail data.
+- [Firefox session restore](https://support.mozilla.org/en-US/kb/restore-previous-session) explains manual
+  recovery, private windows and sign-in exposure. In Mozilla’s `FIREFOX_140_0_RELEASE`,
+  [SessionSaver](https://github.com/mozilla-firefox/firefox/blob/FIREFOX_140_0_RELEASE/browser/components/sessionstore/SessionSaver.sys.mjs#L232-L245)
+  bypasses collection in permanent private browsing and calls
+  [PrivacyFilter](https://github.com/mozilla-firefox/firefox/blob/FIREFOX_140_0_RELEASE/toolkit/modules/sessionstore/PrivacyFilter.sys.mjs#L95-L113)
+  to remove open and closed private windows.
+  [SessionStore.restoreLastSession](https://github.com/mozilla-firefox/firefox/blob/FIREFOX_140_0_RELEASE/browser/components/sessionstore/SessionStore.sys.mjs#L5004-L5051)
+  checks eligibility and can restore session cookies. Workspace borrows the private exclusion and
+  explicit return. It saves no cookies, history, page titles, drafts or live tab IDs in layouts.
+
+### Storage and limits
+
+The [Chromium Tabs API](https://developer.chrome.com/docs/extensions/reference/api/tabs) supplies tab
+metadata. The picker never reads page contents. A completed navigation can still show a DNS error or
+HTTP 404. A query can be the only difference between editions, so the picker skips the address instead
+of stripping it as **Save tabs** does. Users must check paths for private details themselves.
+
+Saving rechecks the regular window, membership, selected order, exact destinations and saved items
+under the library lock. The [profile store](src/workspace/store.ts) writes new pins and the layout in one
+operation. No cross-device transfer is added. Restoring follows the current saved IDs, so an edited pin
+can change the destination. Review it every time. Only the first pair can split. Groups, browser pins,
+other windows, scroll positions and unsaved edits are outside the layout. Check the reported creation
+count after a partial open. It says nothing about successful page loads.

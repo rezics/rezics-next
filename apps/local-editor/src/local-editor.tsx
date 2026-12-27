@@ -1,11 +1,27 @@
+import { Alert } from '@rezics/ui/shadcn/alert';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Eye,
+  FilePlus2,
+  FolderOpen,
+  ListTree,
+  Pencil,
+  SavePen,
+  Search,
+  TriangleAlert,
+} from 'lucide-react';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { LocalSession, type FileComparison, type LocalFailure, type LocalFilePort } from './local-session.ts';
 import { SourceEditor, type ManuscriptControls } from './source-editor.tsx';
-import { EditorDialog } from './editor-dialog.tsx';
+import { DiscardDialog } from './editor-dialog.tsx';
 import { ComparisonDialog } from './comparison-dialog.tsx';
+import { ManuscriptNavigation } from './manuscript-navigation.ts';
 
 function describeFailure({ operation, reason }: LocalFailure): string {
   if (operation === 'new') {
@@ -34,7 +50,7 @@ function describeFailure({ operation, reason }: LocalFailure): string {
   }
 }
 
-type Dialog = 'new' | 'open' | 'close' | FileComparison;
+type Dialog = 'new' | 'open' | 'close' | 'find' | FileComparison;
 const isMac = navigator.platform.startsWith('Mac');
 
 export function LocalEditor({ files }: { files: LocalFilePort }) {
@@ -43,6 +59,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [windowError, setWindowError] = useState(false);
   const manuscript = useRef<ManuscriptControls>(null);
+  const navigation = useMemo(() => new ManuscriptNavigation(), [session.visit]);
   const [outlineVisit, setOutlineVisit] = useState<number | null>(null);
   const open = outlineVisit === session.visit;
   const state = useRef({ dialog, session });
@@ -53,12 +70,17 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
     manuscript.current?.focusView();
   }
 
-  function show(mode: 'source' | 'preview') {
+  function present(mode: 'source' | 'preview') {
     flushSync(() => {
+      setDialog(null);
       session.show(mode);
       if (manuscript.current?.covered()) setOutlineVisit(null);
       render();
     });
+  }
+
+  function show(mode: 'source' | 'preview') {
+    present(mode);
     manuscript.current?.focusView();
   }
 
@@ -66,7 +88,14 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
     const settled = action();
     if (lockSource) flushSync(render);
     else render();
-    void settled.then(render);
+    void settled.then(() => {
+      render();
+      // A disabled or removed file command can leave keyboard focus on the page.
+      if (!state.current.dialog && document.activeElement === document.body) {
+        if (manuscript.current?.covered()) manuscript.current.focusOutline();
+        else manuscript.current?.focusView();
+      }
+    });
   }
 
   function replaceManuscript(action: 'new' | 'open', discardConfirmed = false) {
@@ -87,10 +116,27 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
   }
 
   useEffect(() => {
+    // CodeMirror also binds Alt+Arrow to syntax motion. Reserve these
+    // combinations for manuscript navigation on Windows and Linux.
+    function onNavigate(event: KeyboardEvent) {
+      if (isMac || !event.altKey || event.shiftKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat && !state.current.dialog && !session.pending) {
+        manuscript.current?.go(event.key === 'ArrowLeft' ? 'back' : 'forward');
+      }
+    }
+
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.altKey || (!event.ctrlKey && !event.metaKey)) return;
       const { dialog, session } = state.current;
       const key = event.key.toLowerCase();
+      if (key === 'f' && !event.shiftKey && (isMac ? event.metaKey : event.ctrlKey)) {
+        event.preventDefault();
+        if (!event.repeat && !dialog && !session.pending) setDialog('find');
+        return;
+      }
       if (key !== 'n' && key !== 's' && key !== 'o') return;
       const outline = key === 'o' && event.shiftKey;
       if (key === 'n' || outline) {
@@ -108,6 +154,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
     function protectUnload(event: BeforeUnloadEvent) {
       if (session.dirty && !isTauri()) event.preventDefault();
     }
+    globalThis.addEventListener('keydown', onNavigate, true);
     globalThis.addEventListener('keydown', onKeyDown);
     globalThis.addEventListener('beforeunload', protectUnload);
 
@@ -133,6 +180,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
     return () => {
       disposed = true;
       unlisten?.();
+      globalThis.removeEventListener('keydown', onNavigate, true);
       globalThis.removeEventListener('keydown', onKeyDown);
       globalThis.removeEventListener('beforeunload', protectUnload);
     };
@@ -140,188 +188,211 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
 
   const busy = session.pending !== null;
   return (
-    <main className="workbench">
-      <header className="toolbar">
-        <div className="file-title">
-          <h1 title={session.name}>
-            <bdi>{session.name}</bdi>
-          </h1>
-          <span className="file-state" data-dirty={session.dirty} role="status">
-            {busy
-              ? 'Working…'
-              : session.dirty
-                ? 'Unsaved changes'
-                : session.conflict
-                  ? 'Needs review'
-                  : session.hasFile
-                    ? 'Saved'
-                    : 'New file'}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="outline-toggle"
-          aria-expanded={open}
-          aria-keyshortcuts={isMac ? 'Meta+Shift+O' : 'Control+Shift+O'}
-          title={isMac ? 'Outline (⌘⇧O)' : 'Outline (Ctrl+Shift+O)'}
-          onClick={() => (open ? closeOutline() : setOutlineVisit(session.visit))}
+    <main className="flex h-dvh flex-col text-sm antialiased">
+      <header className="shrink-0 border-b px-3 py-2 max-[23rem]:px-1 sm:px-4">
+        <ActionBar
+          label="Manuscript"
+          className="gap-x-1 max-[23rem]:gap-x-0 max-lg:justify-between lg:flex-nowrap [&>div:first-child]:flex-nowrap max-lg:[&>div:first-child]:basis-full"
+          context={
+            <>
+              <div role="group" aria-label="Manuscript navigation" className="flex shrink-0">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="ui-touch-target"
+                  aria-label="Back"
+                  disabled={busy || !navigation.canGoBack}
+                  aria-keyshortcuts={isMac ? undefined : 'Alt+ArrowLeft'}
+                  title={isMac ? 'Back' : 'Back (Alt+Left)'}
+                  onClick={() => manuscript.current?.go('back')}
+                >
+                  <ArrowLeft aria-hidden />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="ui-touch-target"
+                  aria-label="Forward"
+                  disabled={busy || !navigation.canGoForward}
+                  aria-keyshortcuts={isMac ? undefined : 'Alt+ArrowRight'}
+                  title={isMac ? 'Forward' : 'Forward (Alt+Right)'}
+                  onClick={() => manuscript.current?.go('forward')}
+                >
+                  <ArrowRight aria-hidden />
+                </Button>
+              </div>
+              <h1 className="min-w-0 flex-1 truncate text-base font-semibold lg:flex-initial" title={session.name}>
+                <bdi>{session.name}</bdi>
+              </h1>
+              <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" role="status">
+                {session.dirty && <span aria-hidden className="size-1.5 rounded-full bg-foreground" />}
+                {busy
+                  ? 'Working…'
+                  : session.dirty
+                    ? 'Unsaved changes'
+                    : session.conflict
+                      ? 'Needs review'
+                      : session.hasFile
+                        ? 'Saved'
+                        : 'New file'}
+              </span>
+            </>
+          }
+          primary={
+            <Button
+              disabled={busy}
+              className="ui-control max-[23rem]:px-1 min-[23rem]:ms-1"
+              title={isMac ? 'Save (⌘S)' : 'Save (Ctrl+S)'}
+              aria-keyshortcuts={isMac ? 'Meta+S' : 'Control+S'}
+              onClick={() => run(() => session.save())}
+            >
+              Save
+            </Button>
+          }
         >
-          Outline
-        </button>
-        <div className="mode-bar" role="group" aria-label="Editor view">
-          <button type="button" aria-pressed={session.mode === 'source'} onClick={() => show('source')}>
-            Source
-          </button>
-          <button type="button" aria-pressed={session.mode === 'preview'} onClick={() => show('preview')}>
-            Live Preview
-          </button>
-        </div>
-        <div className="file-actions" role="group" aria-label="File actions">
-          <button
-            disabled={busy}
-            type="button"
-            title={isMac ? 'New manuscript (⌘N)' : 'New manuscript (Ctrl+N)'}
-            aria-keyshortcuts={isMac ? 'Meta+N' : 'Control+N'}
-            onClick={() => replaceManuscript('new')}
+          <div className="flex shrink-0 items-center min-[23rem]:gap-0.5" role="group" aria-label="Editor view">
+            <ToolbarButton
+              label="Find"
+              icon={<Search />}
+              compact
+              disabled={busy}
+              aria-keyshortcuts={isMac ? 'Meta+F' : 'Control+F'}
+              title={isMac ? 'Find in manuscript (⌘F)' : 'Find in manuscript (Ctrl+F)'}
+              onClick={() => setDialog('find')}
+            />
+            <ToolbarButton
+              label="Outline"
+              icon={<ListTree />}
+              compact
+              aria-expanded={open}
+              aria-keyshortcuts={isMac ? 'Meta+Shift+O' : 'Control+Shift+O'}
+              title={isMac ? 'Outline (⌘⇧O)' : 'Outline (Ctrl+Shift+O)'}
+              onClick={() => (open ? closeOutline() : setOutlineVisit(session.visit))}
+            />
+            <ToolbarButton
+              icon={session.mode === 'source' ? <Eye /> : <Pencil />}
+              label={session.mode === 'source' ? 'Live Preview' : 'Source'}
+              compact
+              onClick={() => show(session.mode === 'source' ? 'preview' : 'source')}
+            />
+          </div>
+          <div
+            className="flex shrink-0 items-center min-[23rem]:gap-0.5 min-[23rem]:border-s min-[23rem]:ps-1"
+            role="group"
+            aria-label="File actions"
           >
-            New
-          </button>
-          <button
-            disabled={busy}
-            type="button"
-            title={isMac ? 'Open manuscript (⌘O)' : 'Open manuscript (Ctrl+O)'}
-            aria-keyshortcuts={isMac ? 'Meta+O' : 'Control+O'}
-            onClick={() => replaceManuscript('open')}
-          >
-            Open…
-          </button>
-          <button
-            disabled={busy}
-            type="button"
-            title={isMac ? 'Save As (⇧⌘S)' : 'Save As (Ctrl+Shift+S)'}
-            aria-keyshortcuts={isMac ? 'Meta+Shift+S' : 'Control+Shift+S'}
-            onClick={() => run(() => session.saveAs())}
-          >
-            Save As…
-          </button>
-          <button
-            disabled={busy}
-            className="primary"
-            type="button"
-            title={isMac ? 'Save (⌘S)' : 'Save (Ctrl+S)'}
-            aria-keyshortcuts={isMac ? 'Meta+S' : 'Control+S'}
-            onClick={() => run(() => session.save())}
-          >
-            Save
-          </button>
-        </div>
+            <ToolbarButton
+              label="New"
+              icon={<FilePlus2 />}
+              compact
+              disabled={busy}
+              title={isMac ? 'New manuscript (⌘N)' : 'New manuscript (Ctrl+N)'}
+              aria-keyshortcuts={isMac ? 'Meta+N' : 'Control+N'}
+              onClick={() => replaceManuscript('new')}
+            />
+            <ToolbarButton
+              label="Open…"
+              icon={<FolderOpen />}
+              compact
+              disabled={busy}
+              title={isMac ? 'Open manuscript (⌘O)' : 'Open manuscript (Ctrl+O)'}
+              aria-keyshortcuts={isMac ? 'Meta+O' : 'Control+O'}
+              onClick={() => replaceManuscript('open')}
+            />
+            <ToolbarButton
+              label="Save As…"
+              icon={<SavePen />}
+              compact
+              disabled={busy}
+              title={isMac ? 'Save As (⇧⌘S)' : 'Save As (Ctrl+Shift+S)'}
+              aria-keyshortcuts={isMac ? 'Meta+Shift+S' : 'Control+Shift+S'}
+              onClick={() => run(() => session.saveAs())}
+            />
+          </div>
+        </ActionBar>
       </header>
 
-      {windowError ? (
-        <p className="notice" role="alert">
-          Save your work before closing the editor.
-        </p>
-      ) : null}
-      {session.failure ? (
-        <p className="notice" role="alert">
-          {describeFailure(session.failure)}
-        </p>
-      ) : null}
-      {session.conflict ? (
-        <div className="notice conflict" role="region" aria-label="External file change">
-          <p role="alert">
-            <strong>{session.conflict.recoveryName ? 'The save needs review.' : 'The file changed on disk.'}</strong>{' '}
-            Your changes are still open.
-          </p>
-          {session.conflict.recoveryName ? (
-            <p>
-              The editor kept a recovery copy beside your manuscript at <code>{session.conflict.recoveryName}</code>.{' '}
-              The selected file may already contain your submitted text.
-            </p>
-          ) : null}
-          <div className="file-actions">
-            <button disabled={busy} type="button" onClick={() => setDialog(session.comparison())}>
-              Compare…
-            </button>
-            <button
-              disabled={busy}
-              type="button"
-              onClick={() => {
-                session.keepBuffer();
-                render();
-              }}
-            >
-              Keep Editing
-            </button>
-            <button disabled={busy} className="primary" type="button" onClick={() => run(() => session.saveAs())}>
-              Save a Copy…
-            </button>
+      {windowError && <Alert variant="destructive">Save your work before closing the editor.</Alert>}
+      {session.failure && <Alert variant="destructive">{describeFailure(session.failure)}</Alert>}
+      {session.conflict && (
+        <section className="shrink-0 border-b bg-muted/50 px-3 py-2 sm:px-4" aria-label="External file change">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div role="alert" className="flex min-w-0 flex-[1_1_20rem] gap-2 wrap-anywhere">
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <div>
+                <p>
+                  <strong>
+                    {session.conflict.recoveryName ? 'The save needs review.' : 'The file changed on disk.'}
+                  </strong>{' '}
+                  Your changes are still open.
+                </p>
+                {session.conflict.recoveryName && (
+                  <p>
+                    The editor kept a recovery copy beside your manuscript at{' '}
+                    <code>{session.conflict.recoveryName}</code>. The selected file may already contain your submitted
+                    text.
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <Button
+                className="ui-control-sm"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setDialog(session.comparison())}
+              >
+                Compare…
+              </Button>
+              <Button
+                className="ui-control-sm"
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  session.keepBuffer();
+                  render();
+                  manuscript.current?.focusView();
+                }}
+              >
+                Keep Editing
+              </Button>
+              <Button className="ui-control-sm" size="sm" disabled={busy} onClick={() => run(() => session.saveAs())}>
+                Save a Copy…
+              </Button>
+            </div>
           </div>
-        </div>
-      ) : null}
+        </section>
+      )}
 
       <SourceEditor
         key={session.visit}
         ref={manuscript}
         session={session}
+        navigation={navigation}
+        present={present}
+        finding={dialog === 'find'}
+        cancelFind={() => setDialog(null)}
         open={open}
         onClose={closeOutline}
         render={render}
       />
 
-      {dialog === 'new' || dialog === 'open' ? (
-        <EditorDialog
-          title={dialog === 'new' ? 'Start a new manuscript?' : 'Open another manuscript?'}
+      {typeof dialog === 'string' && dialog !== 'find' && (
+        <DiscardDialog
+          action={dialog}
+          name={session.name}
           onCancel={() => setDialog(null)}
-        >
-          <p>
-            {dialog === 'new' ? 'Unsaved changes to' : 'If another file opens, unsaved changes to'}{' '}
-            <strong>
-              <bdi>{session.name}</bdi>
-            </strong>{' '}
-            will be lost.
-          </p>
-          <div className="dialog-actions">
-            <button autoFocus className="primary" type="button" onClick={() => setDialog(null)}>
-              Cancel
-            </button>
-            <button type="button" onClick={() => replaceManuscript(dialog, true)}>
-              {dialog === 'new' ? 'Discard and Start New' : 'Choose File…'}
-            </button>
-          </div>
-        </EditorDialog>
-      ) : null}
-      {dialog === 'close' ? (
-        <EditorDialog title="Close without saving?" onCancel={() => setDialog(null)}>
-          <p>
-            You’ll lose your unsaved changes to{' '}
-            <strong>
-              <bdi>{session.name}</bdi>
-            </strong>
-            .
-          </p>
-          <div className="dialog-actions">
-            <button autoFocus className="primary" type="button" onClick={() => setDialog(null)}>
-              Keep Editing
-            </button>
-            <button type="button" onClick={close}>
-              Close Without Saving
-            </button>
-          </div>
-        </EditorDialog>
-      ) : null}
+          onConfirm={() => (dialog === 'close' ? close() : replaceManuscript(dialog, true))}
+        />
+      )}
       {dialog && typeof dialog === 'object' ? (
         <ComparisonDialog
           comparison={dialog}
           onCancel={() => setDialog(null)}
           onSource={(line) => {
             if (!session.isCurrent(dialog)) return setDialog(null);
-            flushSync(() => {
-              setDialog(null);
-              if (manuscript.current?.covered()) setOutlineVisit(null);
-              session.show('source');
-              render();
-            });
             manuscript.current?.revealLine(line);
           }}
           onSave={() => {

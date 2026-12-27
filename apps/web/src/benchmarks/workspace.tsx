@@ -22,7 +22,12 @@ import { ReportDetail, ReportDirectory } from './reports';
 import { Version, useResultSelection } from './version';
 import { help, href, link, row, type Send } from './shared';
 
-type Address = Omit<BenchmarkQuery, 'cursor'> & { publish?: '1'; compare?: string; baseline?: string };
+type Address = Omit<BenchmarkQuery, 'cursor'> & {
+  publish?: '1';
+  compare?: string;
+  baseline?: string;
+  scoreFor?: string;
+};
 type Intent = Readonly<{
   command: BenchmarkCommand;
   key: string;
@@ -113,7 +118,7 @@ function Workspace({
   accountId: string | null;
   viewer: Viewer | null;
 }) {
-  const { publish, compare, baseline, ...filter } = search;
+  const { publish, compare, baseline, scoreFor, ...filter } = search;
   const router = useRouter();
   const [visit] = useState(() => (search.id && !search.view ? versionReturn(router, accountId) : undefined));
   const selection = useResultSelection(origin(router, accountId)?.cohort, visit?.choices);
@@ -348,6 +353,7 @@ function Workspace({
             accountId={accountId}
             reports={page.reports}
             comparison={page.comparison}
+            scoreFor={scoreFor}
             send={viewer ? send : null}
             locked={locked}
           />

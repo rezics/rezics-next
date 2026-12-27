@@ -164,7 +164,10 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
       !filtered ||
       (!item.gated &&
         (!query || item.label.text.toLocaleLowerCase(locale).includes(query)) &&
-        active.every((property) => values(item, property)?.some(({ value }) => value === selection[property])))
+        active.every(
+          (property) =>
+            !selection[property] || values(item, property)?.some(({ value }) => value === selection[property]),
+        ))
     );
   }
   const items = source?.items ?? [];
@@ -177,6 +180,16 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
     !shown &&
     filters['schema:inLanguage'] &&
     items.some((item) => matchesSelection(item, showUnspecified));
+  const allLanguages = { ...filters, 'schema:inLanguage': '' };
+  const canCheckPackages =
+    source?.software &&
+    filters['schema:inLanguage'] &&
+    items.some(
+      (item) =>
+        !matches(item) &&
+        matchesSelection(item, allLanguages) &&
+        values(item, 'schema:inLanguage')?.some((option) => option.value !== missingLanguage),
+    );
   const labels: Record<Property, string> = {
     'schema:inLanguage': m.catalogue_file_language({}, o),
     'schema:datePublished': m.correction_year({}, o),
@@ -225,6 +238,19 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
       onChange={(event) => setTitle(event.currentTarget.value)}
     />
   );
+  const languageChoice = (label: string, selection: Filters) => (
+    <Button
+      type="button"
+      variant="link"
+      className="ui-control h-auto max-w-full text-start px-0 whitespace-normal underline"
+      onClick={() => {
+        setFilters(selection);
+        languageTrigger.current?.focus();
+      }}
+    >
+      {label}
+    </Button>
+  );
   const controls = (
     <fieldset className="min-w-0 space-y-3" data-slot="edition-page-filters">
       <legend className="sr-only">{m.favorites_filter_page({}, o)}</legend>
@@ -259,19 +285,8 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
           {m.favorites_filter_clear({}, o)}
         </Button>
       </div>
-      {canRecover && (
-        <Button
-          type="button"
-          variant="link"
-          className="ui-control h-auto max-w-full text-start px-0 whitespace-normal underline"
-          onClick={() => {
-            setFilters(showUnspecified);
-            languageTrigger.current?.focus();
-          }}
-        >
-          {m.game_reader_missing_language({}, o)}
-        </Button>
-      )}
+      {canCheckPackages && languageChoice(m.game_reader_all_languages({}, o), allLanguages)}
+      {canRecover && languageChoice(m.game_reader_missing_language({}, o), showUnspecified)}
     </fieldset>
   );
   return { controls, matches, notes, release, selectionKey: JSON.stringify([query, filters]) };

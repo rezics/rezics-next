@@ -1,0 +1,158 @@
+import { useId, useState } from 'react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Input } from '@rezics/ui/shadcn/input';
+import { m } from '../../paraglide/messages.js';
+import { CandidateValue } from '../pages/data';
+import type { LinkProps } from '../pages/shared';
+import type { RecipeRead } from './recipe-editor';
+import { cookingList, portionText } from './recipe-portions';
+
+function IngredientName({ children, lang }: LinkProps) {
+  return <span lang={lang}>{children}</span>;
+}
+
+export function RecipeCookingList({
+  read,
+  locale,
+  showOriginal,
+}: {
+  read: Extract<RecipeRead, { ok: true }>;
+  locale: string;
+  showOriginal: (id: string) => void;
+}) {
+  const o = { locale: locale as never };
+  const help = useId();
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState<string>();
+  const [checked, setChecked] = useState(() => new Set<string>());
+  const recipe = read.public;
+  const list = recipe && cookingList(read, recipe, locale);
+  if (!recipe || !list) return null;
+  const { rows, partial, base } = list;
+  const servings = target ?? base;
+  const invalid = servings !== undefined && !/^[1-9]\d{0,125}$/.test(servings);
+  const changed = !invalid && base && servings && servings !== base;
+  return (
+    <NativeDisclosure
+      className="text-base"
+      label={m.recipe_cook_title({}, o)}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      {open && (
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            {base && (
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-2 font-medium">
+                  {m.recipe_cook_servings({}, o)}
+                  <Input
+                    inputMode="numeric"
+                    className="w-20 text-center tabular-nums"
+                    value={servings}
+                    aria-invalid={invalid}
+                    aria-describedby={help}
+                    onChange={(event) => {
+                      setTarget(event.target.value);
+                      setChecked(new Set());
+                    }}
+                  />
+                </label>
+                <span className="text-muted-foreground">{m.recipe_cook_base({ count: base }, o)}</span>
+              </div>
+            )}
+            <span className="text-sm tabular-nums sm:ms-auto" role="status">
+              {m.recipe_cook_progress({ done: checked.size, total: rows.length }, o)}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control"
+              disabled={!checked.size && servings === base}
+              onClick={() => {
+                setChecked(new Set());
+                setTarget(undefined);
+              }}
+            >
+              {m.recipe_cook_reset({}, o)}
+            </Button>
+          </div>
+          <p id={help} className="text-sm text-muted-foreground">
+            {invalid ? (
+              <span role="alert" className="text-destructive">
+                {m.recipe_cook_invalid({}, o)}
+              </span>
+            ) : base ? (
+              m.recipe_cook_local({}, o)
+            ) : (
+              m.recipe_cook_fixed({}, o)
+            )}
+          </p>
+          {partial && <p className="text-sm font-medium">{m.recipe_cook_partial({}, o)}</p>}
+          <ul className="divide-y divide-border border-y border-border">
+            {rows.map(({ row, scalable }) => {
+              const done = checked.has(row.id);
+              const details = row.qualifiers.filter(({ property }) =>
+                ['rezics:listSection', 'rezics:note', 'wdt:P1932'].includes(property.id),
+              );
+              const quantities = row.qualifiers.filter(({ property }) => property.id === 'wdt:P1114');
+              return (
+                <li key={row.id} className="flex min-w-0 items-start gap-x-3 py-1">
+                  <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-start gap-3 py-2">
+                    <Checkbox
+                      className="mt-1 size-5"
+                      checked={done}
+                      onCheckedChange={(next) => {
+                        const updated = new Set(checked);
+                        if (next) updated.add(row.id);
+                        else updated.delete(row.id);
+                        setChecked(updated);
+                      }}
+                    />
+                    <span className="grid min-w-0 flex-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+                      <span className="min-w-0">
+                        <span id={help + row.id} className={done ? 'line-through' : 'font-medium'}>
+                          <CandidateValue snak={row} related={recipe.related} locale={locale} link={IngredientName} />
+                        </span>
+                        {details.map((part, index) => (
+                          <span className="block text-sm text-muted-foreground" key={index}>
+                            <CandidateValue snak={part} related={recipe.related} locale={locale} />
+                          </span>
+                        ))}
+                      </span>
+                      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 tabular-nums">
+                        {quantities.map((part, index) => (
+                          <span key={index} className={changed && scalable ? 'text-sm text-muted-foreground' : ''}>
+                            <CandidateValue snak={part} related={recipe.related} locale={locale} />
+                          </span>
+                        ))}
+                        {changed && scalable && (
+                          <strong className="font-semibold">
+                            → <bdi>{portionText(scalable.value, scalable.unit, servings, base)}</bdi>
+                          </strong>
+                        )}
+                        {changed && !scalable && (
+                          <span className="text-sm text-muted-foreground">{m.recipe_cook_original({}, o)}</span>
+                        )}
+                      </span>
+                    </span>
+                  </label>
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="ui-control max-w-1/3 whitespace-normal px-0 wrap-anywhere"
+                    aria-describedby={help + row.id}
+                    onClick={() => showOriginal(row.id)}
+                  >
+                    {m.recipe_cook_source({}, o)}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </NativeDisclosure>
+  );
+}

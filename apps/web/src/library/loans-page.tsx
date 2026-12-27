@@ -8,7 +8,7 @@ import { GetChoiceField } from '../search/get-choice-field';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { Exposure } from '../kernel/exposure';
-import type { LoansPageData } from './loans-read';
+import type { LoanSaved, LoansPageData } from './loans-read';
 import { loanAddressId, loansFirstSearch, loansReadQuery, sameLoansAddress, type LoansAddress } from './loans-query';
 import { loansFilterCopy } from './loans-filter-copy';
 import { loanVoidCopy } from './loans-void-copy';
@@ -43,6 +43,11 @@ export function LoansPage({
 }) {
   const [source, setSource] = useState({ page, address, guard: originating.isCurrent });
   const [selected, setSelected] = useState<Selection | null>(null);
+  // Only the accepted page owns these results. Never derive new command advice from a receipt.
+  const [receipts, setReceipts] = useState<ReadonlyMap<LoanItem, LoanSaved>>(() => new Map());
+  const rememberReceipt = useCallback((item: LoanItem, result: LoanSaved) => {
+    setReceipts((previous) => (previous.get(item) === result ? previous : new Map(previous).set(item, result)));
+  }, []);
   const [invalidCopies, setInvalidCopies] = useState<ReadonlySet<string>>(() => new Set());
   const invalidateHolding = useCallback(({ copy }: LoanItem) => {
     setInvalidCopies((previous) => (previous.has(copy.id) ? previous : new Set(previous).add(copy.id)));
@@ -75,10 +80,12 @@ export function LoansPage({
   if (source.page !== page || source.address !== address || source.guard !== originating.isCurrent) {
     setSource({ page, address, guard: originating.isCurrent });
     setInvalidCopies(new Set());
+    setReceipts(new Map());
     setSelected(null);
     setLocked(false);
   }
-  if (!current && selected) {
+  if (!current && (selected || receipts.size)) {
+    setReceipts(new Map());
     setSelected(null);
     setLocked(false);
   }
@@ -132,8 +139,13 @@ export function LoansPage({
   const close = () => {
     if (!originating.isCurrent() || !selected) return;
     setSelected({ ...selected, expanded: false });
-    selected.trigger.focus();
   };
+  useLayoutEffect(() => {
+    if (!selected || selected.expanded) return;
+    // Once the panel collapses, bring the binding and the result back alongside the trigger.
+    selected.trigger.closest('li')?.scrollIntoView({ block: 'center' });
+    selected.trigger.focus();
+  }, [selected]);
   const lockChanged = useCallback((value: boolean) => setLocked(value), []);
   const emptyList = !page.items.length && !address.direction && !address.dueThrough && !address.cursor && !page.next;
   const empty =
@@ -249,74 +261,89 @@ export function LoansPage({
       ) : null}
       {!page.inventoryState && page.items.length ? (
         <ul role="list" className="m-0 min-w-0 list-none divide-y divide-border border-y border-border p-0">
-          {page.items.map((item, index) => (
-            <li key={item.loan.id} className="group/loan min-w-0 space-y-4 py-4">
-              <div className="grid min-w-0 items-start gap-1 @min-[44rem]/loans:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_9rem] @min-[44rem]/loans:gap-5">
-                {invalidCopies.has(item.copy.id) ? (
-                  <LoanReferences loan={item.loan} id={`${listId}-identity-${index}`} />
-                ) : (
-                  <LoanIdentity
-                    item={item}
-                    peers={peers.get(item.loan.id)}
-                    reviewed={selected?.item === item && selected.expanded && originating.isCurrent('copy.get')}
-                    id={`${listId}-identity-${index}`}
-                  />
-                )}
-                <div className="min-w-0 group-has-[section:not([hidden])>[data-slot=loan-receipt]]/loan:hidden">
-                  <LoanFacts loan={item.loan} today={page.boundary?.today ?? null} />
-                </div>
-                <div className="flex min-w-0 flex-wrap gap-2 @min-[44rem]/loans:col-start-3 @min-[44rem]/loans:justify-end">
-                  <Button
-                    size="sm"
-                    ref={returnId === item.loan.id ? trackReturnTrigger : undefined}
-                    type="button"
-                    variant={selected?.item === item && selected.expanded ? 'secondary' : 'outline'}
-                    className="ui-control-sm"
-                    aria-expanded={selected?.item === item && selected.expanded}
-                    aria-describedby={`${listId}-identity-${index}`}
-                    aria-controls={selected?.item === item ? listId : undefined}
-                    disabled={!current || (locked && selected?.item !== item)}
-                    onClick={(event) =>
-                      selected?.item === item && selected.expanded ? close() : select(item, event.currentTarget)
-                    }
+          {page.items.map((item, index) => {
+            const receipt = receipts.get(item);
+            const reviewLabel = receipt ? loansFilterCopy(address.locale).viewReceipt : m.library_loans_inspect();
+            const expanded = selected?.item === item && selected.expanded;
+            const identityId = `${listId}-identity-${index}`;
+            const factsId = `${listId}-facts-${index}`;
+            return (
+              <li key={item.loan.id} className="group/loan min-w-0 space-y-4 py-4">
+                <div className="grid min-w-0 items-start gap-1 @min-[44rem]/loans:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_9rem] @min-[44rem]/loans:gap-5">
+                  {invalidCopies.has(item.copy.id) ? (
+                    <LoanReferences loan={item.loan} id={identityId} />
+                  ) : (
+                    <LoanIdentity
+                      item={item}
+                      peers={peers.get(item.loan.id)}
+                      reviewed={expanded && originating.isCurrent('copy.get')}
+                      id={identityId}
+                    />
+                  )}
+                  <div
+                    id={factsId}
+                    className="min-w-0 group-has-[section:not([hidden])>[data-slot=loan-receipt]]/loan:hidden"
                   >
-                    {m.library_loans_inspect()}
-                  </Button>
-                  {copyLinksAllowed && item.copy.state === 'available' && item.copy.id === item.loan.copyId ? (
-                    <Exposure operation="copy.get">
-                      <Link
-                        to="/library/copies/$id"
-                        params={{ id: item.loan.copyId }}
-                        search={copyReturnSearch}
-                        preload={false}
-                        className="ui-control-sm inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
-                        onClick={guardCopyLink}
-                        onAuxClick={guardCopyLink}
-                        onContextMenu={guardCopyLink}
-                      >
-                        {m.library_copy_open_exact()}
-                      </Link>
-                    </Exposure>
-                  ) : null}
+                    <LoanFacts
+                      loan={receipt?.loan ?? item.loan}
+                      today={receipt?.boundary.today ?? page.boundary?.today ?? null}
+                      summary={!!receipt}
+                    />
+                  </div>
+                  <div className="flex min-w-0 flex-wrap gap-2 @min-[44rem]/loans:col-start-3 @min-[44rem]/loans:justify-end">
+                    <Button
+                      size="sm"
+                      ref={returnId === item.loan.id ? trackReturnTrigger : undefined}
+                      type="button"
+                      variant={expanded ? 'secondary' : 'outline'}
+                      className="ui-control-sm"
+                      aria-expanded={expanded}
+                      aria-describedby={receipt ? `${identityId} ${factsId}` : identityId}
+                      aria-controls={selected?.item === item ? listId : undefined}
+                      disabled={!current || (locked && selected?.item !== item)}
+                      onClick={(event) => (expanded ? close() : select(item, event.currentTarget))}
+                    >
+                      {reviewLabel}
+                    </Button>
+                    {copyLinksAllowed && item.copy.state === 'available' && item.copy.id === item.loan.copyId ? (
+                      <Exposure operation="copy.get">
+                        <Link
+                          to="/library/copies/$id"
+                          params={{ id: item.loan.copyId }}
+                          search={copyReturnSearch}
+                          preload={false}
+                          className="ui-control-sm inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+                          onClick={guardCopyLink}
+                          onAuxClick={guardCopyLink}
+                          onContextMenu={guardCopyLink}
+                        >
+                          {m.library_copy_open_exact()}
+                        </Link>
+                      </Exposure>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-              {selected?.item === item ? (
-                <SelectedLoan
-                  panelId={listId}
-                  address={address}
-                  item={item}
-                  expanded={selected.expanded}
-                  onClose={close}
-                  originating={originating}
-                  today={page.boundary?.today ?? null}
-                  onRefresh={refreshCurrent}
-                  refreshing={refreshing}
-                  onInvalidHolding={invalidateHolding}
-                  onLockChange={lockChanged}
-                />
-              ) : null}
-            </li>
-          ))}
+                {selected?.item === item ? (
+                  <SelectedLoan
+                    panelId={listId}
+                    receipt={receipt}
+                    onSaved={rememberReceipt}
+                    reviewLabel={reviewLabel}
+                    address={address}
+                    item={item}
+                    expanded={selected.expanded}
+                    onClose={close}
+                    originating={originating}
+                    today={page.boundary?.today ?? null}
+                    onRefresh={refreshCurrent}
+                    refreshing={refreshing}
+                    onInvalidHolding={invalidateHolding}
+                    onLockChange={lockChanged}
+                  />
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       {!page.inventoryState && (page.next || address.cursor) ? (
@@ -415,6 +442,9 @@ function LoanFilterForm({ address, isCurrent }: { address: LoansAddress; isCurre
 
 function SelectedLoan({
   panelId,
+  receipt,
+  onSaved,
+  reviewLabel,
   address,
   item,
   expanded,
@@ -427,6 +457,9 @@ function SelectedLoan({
   onLockChange,
 }: {
   panelId: string;
+  receipt: LoanSaved | undefined;
+  onSaved: (item: LoanItem, result: LoanSaved) => void;
+  reviewLabel: string;
   address: LoansAddress;
   item: LoanItem;
   expanded: boolean;
@@ -463,7 +496,7 @@ function SelectedLoan({
           tabIndex={-1}
           className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {m.library_loans_inspect()}
+          {reviewLabel}
         </h3>
         <div className="flex flex-wrap items-center gap-4">
           {loanAddressId(item.loan.id) && originating.isCurrent('copy.list') ? (
@@ -486,6 +519,8 @@ function SelectedLoan({
         </div>
       </header>
       <LoanControls
+        savedReceipt={receipt}
+        onSaved={onSaved}
         item={item}
         today={today}
         originating={originating}

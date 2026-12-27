@@ -35,6 +35,24 @@ private copy details. Removing a repeated entry keeps the other one and leaves [
 history in place. **My lists** shows your manual lists. Open **All Collections** for Library views
 and saved rules.
 
+## Plan a reading club
+
+1. In **My lists**, start a private list. Add the same book once for each meeting. Put the entries
+   in reading order, even if your group plans to revisit an earlier chapter.
+2. Choose **Edit** and then **Schedule** beside an entry. Enter a stopping point such as “Chapter 3”
+   and a target date. An existing note becomes the optional discussion prompt. Everyone who can read
+   the entry can reveal it. Keep private meeting details out of the list.
+3. **Apply** changes the draft. Check **Preview this page**, then save. To change the date, reopen
+   **Schedule**. Removing the schedule makes the prompt an ordinary visible note when you save.
+4. Share the public guide or use **Details** to copy the link for just this week's entry. Readers
+   can reveal that prompt after reading. **Next reading on this page** jumps to the nearest date
+   today or later among visible entries. Continue to the next page for later chapters.
+
+You can reuse the same guide by changing the dates. Existing links follow the updated entries.
+To start an independent guide, copy selected public entries to a private list. The copy keeps the
+order and repeated books. You supply new dates and prompts. Following a guide leaves personal
+reading progress unchanged.
+
 ## Choose a list that updates itself
 
 Built-in Library views follow your records. A manual syllabus keeps the order you gave it.

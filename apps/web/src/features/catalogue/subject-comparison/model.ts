@@ -1,4 +1,5 @@
 import { alignByKey } from '@rezics/composition/analysis';
+import type { Release } from '@rezics/definitions/contract';
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import { LANGUAGE_PROPERTY, languageName, originalLanguage } from '../../../subject/language';
 import { quantityPresentation } from '../../../subject/quantity-presentation';
@@ -26,6 +27,8 @@ export type ComparisonRecord = {
   title: Text;
   type: Text;
   facts: Fact[];
+  fields?: Record<string, Text>;
+  software?: boolean;
 };
 export type Pair = { left: ComparisonRecord; right: ComparisonRecord };
 export type ComparisonAddress = {
@@ -99,7 +102,13 @@ function disclosedValue(part: Snak, related: Related, locale: string): Value | u
 }
 
 /** Project only what an ordinary reader may see without revealing spoilers. No hidden row affects grouping. */
-export function comparisonRecord(subject: Subject, related: Related, type: Text, locale: string): ComparisonRecord {
+export function comparisonRecord(
+  subject: Subject,
+  related: Related,
+  type: Text,
+  locale: string,
+  definitions?: Release['properties'],
+): ComparisonRecord {
   const label = (id: string) => pageText(Object.hasOwn(related, id) ? related[id]?.labels : undefined, locale);
   const facts: Fact[] = [];
   for (const [property, statements] of Object.entries(subject.statements)) {
@@ -114,7 +123,11 @@ export function comparisonRecord(subject: Subject, related: Related, type: Text,
       const notes = roleFirst(statement.qualifiers).flatMap((part) => {
         if (part.property.id === SPOILER_PROPERTY) return [];
         const note = disclosedValue(part, related, locale);
-        const field = creditLabel(part.property.id, locale) ?? fieldLabel(label(part.property.id), locale).text;
+        // A listing may disclose the market and language labels only through its pinned definitions.
+        const id = part.property.id;
+        const qualifier = definitions?.[property]?.qualifiers?.includes(id) ? definitions[id] : undefined;
+        const name = qualifier ? pageText(qualifier.labels, locale) : label(id);
+        const field = creditLabel(id, locale) ?? fieldLabel(name, locale).text;
         return field && note ? [field + ' · ' + note.text] : [];
       });
       facts.push({ property, label: detailFieldLabel(property, name, locale), statement: statement.id, value, notes });

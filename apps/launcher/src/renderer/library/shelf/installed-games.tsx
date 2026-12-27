@@ -45,7 +45,13 @@ export function instanceMetadata(instance: Instance, includeSource = true) {
   return includeSource && source && source.platform !== 'unknown' ? [...labels, installSourceLabel(source)] : labels;
 }
 
+export function installationMetadata(instance: Instance, edition: string | undefined) {
+  const labels = instanceMetadata(instance, !edition);
+  return edition && !labels.some((label) => label === edition) ? [...labels, edition] : labels;
+}
+
 const builtIn = 'installed';
+const lastPlayedDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
 function readLayout(preference: string) {
   try {
@@ -360,6 +366,8 @@ const GameTile = memo(function GameTile({
 }) {
   const favorite = library?.index.favorites.has(instance.id);
   const edition = library?.index.editionLabels.get(instance.id);
+  const timestamp = library?.index.lastPlayed[instance.id];
+  const played = edition && instance.kind === 'local' && timestamp ? new Date(timestamp) : undefined;
   const label = edition ? instance.name + ' · ' + edition : instance.name;
   const collection = library?.current;
   return (
@@ -416,7 +424,15 @@ const GameTile = memo(function GameTile({
             {edition && <small className="installation-id">{edition}</small>}
             <MetaLine
               className="muted"
-              items={readingMetadata(instance, library?.index.journals) ?? instanceMetadata(instance, !edition)}
+              items={
+                played && Number.isFinite(played.valueOf())
+                  ? [
+                      <time key="played" dateTime={played.toISOString()} title={played.toLocaleString()}>
+                        Last played {lastPlayedDate.format(played)}
+                      </time>,
+                    ]
+                  : (readingMetadata(instance, library?.index.journals) ?? instanceMetadata(instance, !edition))
+              }
             />
             {playing && <span className="playing-mark">Playing</span>}
           </span>

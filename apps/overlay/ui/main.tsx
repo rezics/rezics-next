@@ -7,7 +7,7 @@ import {
 } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Kbd } from '@rezics/ui/shadcn/kbd';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './overlay.css';
 
@@ -31,35 +31,52 @@ declare global {
   }
 }
 
-let overlay: OverlayState = { mode: 'hidden', session: null, interactionId: null };
-
 function post(command: Command) {
   window.ipc?.postMessage(JSON.stringify(command));
 }
 
-function subscribe(callback: () => void) {
-  const receive = (event: Event) => {
-    overlay = (event as CustomEvent<OverlayState>).detail;
-    callback();
-  };
-  window.addEventListener('rezics-overlay-state', receive);
-  post({ type: 'ready' });
-  return () => window.removeEventListener('rezics-overlay-state', receive);
-}
-
-function getState() {
-  return overlay;
-}
-
 function Overlay() {
-  const { mode, session, interactionId, shortcut = defaultOverlayShortcut } = useSyncExternalStore(subscribe, getState);
+  const [view, setView] = useState<OverlayState>({ mode: 'hidden', session: null, interactionId: null });
+  const { mode, session, interactionId, shortcut = defaultOverlayShortcut } = view;
   const heading = useRef<HTMLHeadingElement>(null);
+  const focusBeforeUpdate = useRef<Element | null>(null);
+  const [selectionLost, setSelectionLost] = useState(false);
   const interactive = mode === 'interactive';
   const sessionId = session?.sessionId;
 
   useEffect(() => {
-    if (!interactive || !sessionId || interactionId == null) return;
+    const receive = (event: Event) => {
+      focusBeforeUpdate.current = document.hasFocus() ? document.activeElement : null;
+      setView((event as CustomEvent<OverlayState>).detail);
+    };
+    window.addEventListener('rezics-overlay-state', receive);
+    post({ type: 'ready' });
+    return () => window.removeEventListener('rezics-overlay-state', receive);
+  }, []);
+
+  useLayoutEffect(() => {
+    setSelectionLost(false);
     heading.current?.focus();
+  }, [interactive, sessionId, interactionId]);
+
+  useLayoutEffect(() => {
+    const previous = focusBeforeUpdate.current;
+    focusBeforeUpdate.current = null;
+    // A live update can remove the focused link. Never promote a different action under Enter.
+    if (
+      heading.current &&
+      previous &&
+      !previous.isConnected &&
+      document.hasFocus() &&
+      document.activeElement === document.body
+    ) {
+      setSelectionLost(true);
+      heading.current.focus();
+    }
+  }, [view]);
+
+  useEffect(() => {
+    if (!interactive || !sessionId || interactionId == null) return;
     const dismiss = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
       event.preventDefault();
@@ -84,10 +101,36 @@ function Overlay() {
   const panel = { sessionId: session.sessionId, interactionId };
   const open = (destination: DestinationId) => post({ type: 'open-destination', ...panel, destination });
 
+  function wrapTab(event: ReactKeyboardEvent<HTMLElement>) {
+    if (
+      event.key !== 'Tab' ||
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    ) return;
+
+    // WebView2 can leave focus on the document when tabbing past either edge.
+    const stops = event.currentTarget.querySelectorAll<HTMLElement>('button:enabled, [tabindex="0"]');
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    const atEdge = event.shiftKey ? event.target === heading.current || event.target === first : event.target === last;
+    if (!atEdge) return;
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  }
+
   return (
-    <main className="panel" aria-labelledby="game-title">
+    <main className="panel" aria-labelledby="game-title" onKeyDown={wrapTab}>
       <header className="panel-header">
-        <h1 id="game-title" title={session.title} ref={heading} tabIndex={-1}>
+        <h1
+          id="game-title"
+          title={session.title}
+          ref={heading}
+          tabIndex={-1}
+          onBlur={() => setSelectionLost(false)}
+        >
           {session.title}
         </h1>
         <div className="panel-actions">
@@ -106,7 +149,10 @@ function Overlay() {
         </div>
         <p id="pin-help">
           Clicks pass through the pinned view. <br />
-          Reopen with <Kbd>{overlayShortcutLabels[shortcut]}</Kbd>
+          <span hidden={selectionLost}>
+            Reopen with <Kbd>{overlayShortcutLabels[shortcut]}</Kbd>
+          </span>
+          <span role="status">{selectionLost && 'Panel updated. Press Tab to choose again.'}</span>
         </p>
       </header>
 
@@ -137,6 +183,7 @@ function Overlay() {
                 <p>{panel.text}</p>
                 {link && (
                   <Button
+                    key={link.id}
                     variant="link"
                     size="lg"
                     className="ui-control-lg"

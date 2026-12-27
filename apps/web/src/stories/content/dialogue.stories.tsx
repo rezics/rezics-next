@@ -63,7 +63,30 @@ const titles = [
   'Who built the first electric light?',
   'Two readings of the captain’s diary',
 ];
-type Scenario = 'ordinary' | 'empty' | 'long' | 'stale' | 'uncertain';
+// The last answer shares a model label with the first. Only the parent connects them.
+// A two-turn excerpt must omit both the notebook and the directed follow-up.
+const replies: Conversation = {
+  ...exchange,
+  messages: [
+    ...Array.from({ length: 39 }, (_, i) => ({
+      id: 'log-' + i,
+      ...(i ? { parentId: 'log-' + (i - 1) } : {}),
+      participantId: 'author',
+      body: fromPlainText('Private notebook entry ' + (i + 1)),
+    })),
+    { ...exchange.messages[0]!, parentId: 'log-38' },
+    ...exchange.messages.slice(1),
+    {
+      id: 'reading',
+      parentId: 'q',
+      participantId: 'analyst',
+      generation: { sourceModelName: 'Chart reader', provenance: 'imported' },
+      body: fromPlainText('The log lists two separate lights. Only one was on the chart.'),
+    },
+  ],
+};
+
+type Scenario = 'replies' | 'ordinary' | 'empty' | 'long' | 'stale' | 'uncertain';
 
 function setup(scenario: Scenario) {
   const drafts: ConversationDraft[] = Array.from(
@@ -76,6 +99,7 @@ function setup(scenario: Scenario) {
       conversation: { ...exchange, title: titles[i] ?? (i === 32 ? 'Last crossing to Iceland' : 'Logbook ' + (i + 1)) },
     }),
   );
+  if (scenario === 'replies') drafts[0]!.conversation = replies;
   let nextDraft = drafts.length;
   const publications = new Map<string, PublishedConversation | null>();
   publications.set(source.id, { ...source, conversation: exchange, anonymous: false, edited: false, excerpt: false });
@@ -211,6 +235,7 @@ export const Visitor: Story = {
 export const ReopenImport = visit((locale) => studioHref(locale) + '?create=1');
 export const Library = visit(studioHref);
 export const SavedDraft = visit(saved);
+export const CompareBranches = visit(saved, 'replies');
 export const Empty = visit(studioHref, 'empty');
 export const MoreDrafts = visit(studioHref, 'long');
 export const Conflict = visit(saved, 'stale');

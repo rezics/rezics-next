@@ -36,12 +36,26 @@ export function currentActivityReturnFixture(): ActivityReturnFixture {
 }
 
 /** Bind the exact contribution and its conversation to one set of current, public route fixtures. */
-export function installActivityReturnFixture(initial: 'populated' | 'sparse' | 'withheld' = 'populated') {
+export function installActivityReturnFixture(initial: 'populated' | 'sparse' | 'withheld' | 'author' = 'populated') {
   // The older activity recording predates the UUID checks on the personal account read.
-  const account =
-    initial === 'withheld' ? { ...recordedAccount, id: realmProfilePost.authorId } : recordedAccount;
-  const overview = profilePage({ accountOnly: initial === 'withheld' });
-  const posts = contributionPage('posts', initial === 'withheld');
+  const authorSearch = initial === 'author';
+  const modernId = initial === 'withheld' || authorSearch;
+  const account = modernId ? { ...recordedAccount, id: realmProfilePost.authorId } : recordedAccount;
+  const overview = profilePage({
+    accountOnly: modernId,
+    ...(authorSearch
+      ? {
+          profile: {
+            bio: 'I host a weekly reading group on the train. Start with the reading guide, then join the discussion.',
+            links: [
+              { label: 'Reading guide', url: 'https://example.test/guide' },
+              { label: 'Past selections', url: 'https://example.test/books' },
+            ],
+          },
+        }
+      : {}),
+  });
+  const posts = contributionPage('posts', modernId);
   if (initial === 'withheld') {
     const avatar = {
       media: '0192f3a0-6c1e-7b2a-a001-000000000001',
@@ -140,13 +154,21 @@ export function installActivityReturnFixture(initial: 'populated' | 'sparse' | '
     if (origin !== storyKernelOrigin) return existingFetch(input, init);
     if (request.method === 'POST' && pathname === '/v1/pages:read') {
       const { target } = (await request.clone().json()) as { target?: { account?: string; view?: string } };
+      if (authorSearch && target?.account === account.handle && target.view === 'discussion') {
+        const page = contributionPage('reviews', true);
+        for (const node of page.document.content)
+          if (node.type === 'AccountThreads') node.props.threadKind = 'discussion';
+        for (const read of Object.values(page.reads))
+          if (isRecord(read.body) && Array.isArray(read.body.threads)) read.body = { threads: [thread], next: null };
+        return Response.json(
+          JSON.parse(JSON.stringify({ ...page, account: account.id }).replaceAll(recordedAccount.id, account.id)),
+        );
+      }
       if (target?.account === activityReturnProfile.handle && (target.view === 'posts' || !target.view)) {
         const page = target.view === 'posts' ? posts : overview;
         const response = { ...page, account: account.id };
         return Response.json(
-          initial === 'withheld'
-            ? JSON.parse(JSON.stringify(response).replaceAll(recordedAccount.id, account.id))
-            : response,
+          modernId ? JSON.parse(JSON.stringify(response).replaceAll(recordedAccount.id, account.id)) : response,
         );
       }
     }
@@ -168,6 +190,36 @@ export function installActivityReturnFixture(initial: 'populated' | 'sparse' | '
       if (resources?.length === 1 && resource?.type === 'access.account' && resource.id === account.id)
         return Response.json({ resources: [{ ...resource, viewerActions: [] }] });
     }
+    if (authorSearch && request.method === 'POST' && pathname === `/v1/accounts/${account.id}:searchContributions`) {
+      const { handle, text, view, cursor } = (await request.json()) as {
+        handle: string;
+        text?: string;
+        view: 'comments' | 'posts' | 'discussion';
+        cursor?: string;
+      };
+      if (handle !== account.handle) return new Response(null, { status: 404 });
+      const comment = view === 'comments';
+      const post = comment ? reply : thread.firstPost;
+      const source = comment ? activityReturnPost.text : thread.title;
+      if (text && !source.toLowerCase().includes(text.toLowerCase())) return Response.json({ hits: [], next: null });
+      // The first candidate window has no disclosed openings. The second contains the exact post.
+      if (view === 'posts' && !cursor) return Response.json({ hits: [], next: 'openings/next+==' });
+      return Response.json({
+        hits: [
+          {
+            id: view === 'discussion' ? thread.id : post.id,
+            kind: comment ? 'comment' : view === 'discussion' ? 'discussion' : 'post',
+            postId: post.id,
+            threadId: thread.id,
+            revisionId: post.revisionId,
+            placeId: thread.placeId,
+            title: thread.title,
+            createdAt: post.createdAt,
+          },
+        ],
+        next: null,
+      });
+    }
     if (request.method === 'GET') {
       if (pathname === feedPath) {
         if (initial === 'withheld') return Response.json({ posts: [realmProfilePost], next: null });
@@ -188,7 +240,10 @@ export function installActivityReturnFixture(initial: 'populated' | 'sparse' | '
         return Response.json({ posts: withdrawn ? [survivor] : [later, survivor], next: null });
       }
       if (pathname === threadPath) return Response.json({ thread });
-      if (pathname === `${threadPath}/posts/${activityReturnPost.id}/location`)
+      if (
+        pathname === `${threadPath}/posts/${activityReturnPost.id}/location` ||
+        (authorSearch && pathname === `${threadPath}/posts/${thread.firstPost.id}/location`)
+      )
         return withdrawn ? Response.json({ code: 'not_found' }, { status: 404 }) : Response.json({ cursor: null });
       if (pathname === `${threadPath}/reading-page`)
         return Response.json(authoredReadingPage(thread, withdrawn ? [] : [reply], [author]));

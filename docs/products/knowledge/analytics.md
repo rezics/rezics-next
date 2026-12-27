@@ -47,10 +47,25 @@ entries** to compare the translator credits. For an album and a concert, the sam
 might appear as a contributor on one side and a performer on the other. **Shown on one side**
 describes what is visible in the two readings. Other values may exist.
 
+For editions and software, choose **Requirements**. Pick **Compare values** for a field
+you want to review, or choose an exact value shown by either entry. Leave other fields on
+**Skip**. Choose **Compare entries**. You can now check a paperback binding alongside a
+translator both editions share, even if you started in **Different values**.
+
+A check marks the requested value in its field. Two listings on the same platform can have
+different markets. Read the conditions under each one. **Unknown** means no value is visible
+here. If a requested value disappears from both entries, **Edit requirements** lets you choose
+again. Going back to the previous filter clears your choices.
+
+For [software](../guides/games.md), compare applications for their licences and services.
+Choose the exact releases to check version numbers, components and release notes. A store
+listing tells you where to look. Check the release documentation and files for the feature
+and operating system you need.
+
 Choose **Show sources**, then **Why this value** beside a credit. **Back to comparison**
-checks both entries again. If the credit is gone, continue from the view selector. If either
+checks both entries again. If the credit is gone, review the filter or edit the requirements. If either
 entry is unavailable, retry or change a side. **Swap** reverses the order. Browser Back
-returns to the previous pair. **Copy link** shares the order and view. Each visit reads the
+returns to the previous pair. **Copy link** shares the order, view and requirements. Each visit reads the
 current public facts, so the result can change.
 
 To keep the values you reviewed, choose **Export** beside **Copy link**. Check the view

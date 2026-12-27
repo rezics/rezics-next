@@ -7,6 +7,22 @@ A feed keeps a selection you can return to. You can use the same selection in tw
 For instance, keep your favorite authors in the sidebar and read their new releases on Home.
 The next author you follow appears in both.
 
+## Read author updates
+
+Open **Author updates** in **Feeds**. Enter an author’s `@handle` and choose **Preview**.
+You can also open **Channels**, choose **Sources** and select **Author updates** beside a name.
+Check the handle, especially when two writers use the same name. **Subscribe** keeps that
+writer’s original posts here. Use **Find account** to add another. You can subscribe to up to
+16 authors. This sends no email.
+
+Choose an author and open a title to read the full post. Start with **Oldest** to read a
+series in order. Choose **Save my place** beside a post to mark where you stopped.
+On your next visit, open the saved title or look for posts since your marker. Saving a
+different post moves the marker for this author. **Clear saved place** keeps the subscription.
+
+To stop, choose **Unsubscribe** and check the handle before confirming. This removes the
+subscription and its marker. Other authors, follows and alerts stay as they were.
+
 ## Choose your sources
 
 Open **Feeds** and choose **Authors**. **Sources** lists the authors in that feed.

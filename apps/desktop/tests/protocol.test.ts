@@ -9,7 +9,14 @@ import {
   parseLaunchLink,
   parseSubjectLink,
 } from '../src/protocol';
-import { productsPath, workspaceLocale, workspaces, workspaceUrl } from '../src/workspace-menu';
+import {
+  destinations,
+  ordinaryWindowsLaunch,
+  windowsLaunch,
+  workspaceAt,
+  workspaceLocale,
+  workspaceUrl,
+} from '../src/workspace-menu';
 
 const webOrigin = 'https://rezics.com';
 const authOrigin = 'https://auth.rezics.com';
@@ -43,11 +50,43 @@ test('workspace commands carry only a supported locale from the current Website'
   }
 });
 
-test('workspace destinations stay outside pasted and registered links', () => {
-  for (const path of [productsPath, ...workspaces.map((workspace) => workspace.path)]) {
-    for (const link of [webOrigin + path, app + '/fr' + path]) {
+test('Windows shortcuts select fixed starts independently of pasted and registered links', () => {
+  expect(ordinaryWindowsLaunch(['rezics', '--enable-sandbox', '--source-app-id'])).toBe(true);
+  expect(ordinaryWindowsLaunch(['rezics', '--', 'workspace=retired'])).toBe(false);
+  for (const workspace of destinations) {
+    const { key, path } = workspace;
+    const href = webOrigin + '/fr' + path;
+    expect(
+      windowsLaunch(['rezics', '--enable-sandbox', '--source-app-id', '--', 'workspace=' + key + '.fr'], webOrigin),
+    ).toEqual({ workspace, href });
+    expect(workspaceAt(webOrigin, href)).toBe(workspace);
+    for (const link of [webOrigin + path, app + '/fr' + path, 'workspace=' + key]) {
       expect(parseLaunchLink(link, webOrigin)).toBeUndefined();
     }
+  }
+});
+
+test('a shortcut cannot supply private context, change hosts or smuggle a second destination', () => {
+  const shortcut = 'workspace=compare';
+  const subject = app + overview;
+  const href = webOrigin + '/catalogue/compare';
+  expect(windowsLaunch(['rezics', '--', shortcut], webOrigin)?.href).toBe(href);
+  expect(windowsLaunch(['rezics', '--', subject], webOrigin)?.href).toBe(webOrigin + overview);
+  for (const args of [
+    [shortcut],
+    ['--', shortcut, shortcut],
+    ['--', shortcut, subject],
+    [subject, '--', shortcut],
+    ['--', 'workspace=unknown'],
+    ['--', 'workspace=compare.zz'],
+    ['--', 'workspace=compare.en?draft=1'],
+    ['--', 'workspace=../studio'],
+    ['--', 'workspace=' + authOrigin],
+  ]) {
+    expect(windowsLaunch(['rezics', ...args], webOrigin)).toBeUndefined();
+  }
+  for (const url of [href + '?draft=1', href + '#edit', href + '/private', authOrigin + '/catalogue/compare']) {
+    expect(workspaceAt(webOrigin, url)).toBeUndefined();
   }
 });
 

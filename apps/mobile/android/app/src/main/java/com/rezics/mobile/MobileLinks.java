@@ -57,6 +57,14 @@ final class MobileLinks {
         return reader == null ? sharedPath(incoming) : reader;
     }
 
+    String retryPath(String currentUrl, String offlineRequest) {
+        if (!isWebOrigin(currentUrl)) return null;
+        String current = hostedPath(currentUrl);
+        // A packaged load drops the Web return coordinates. Restore them only for that exact download.
+        OfflineChapterStore.Chapter requested = OfflineChapterStore.readerChapter(webOrigin, offlineRequest);
+        return requested != null && requested.href().equals(current) ? offlineRequest : current;
+    }
+
     String sharedPath(String incoming) {
         if (!sharedLinksEnabled) return null;
         URI uri = parse(incoming);

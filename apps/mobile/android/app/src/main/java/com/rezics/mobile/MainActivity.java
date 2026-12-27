@@ -79,7 +79,7 @@ public final class MainActivity extends BridgeActivity {
         if (state != null) {
             String savedPath = state.getString(READER_STATE);
             if (savedPath != null && savedPath.startsWith("/")) {
-                String saved = hostedPath(webOrigin + savedPath);
+                String saved = links.retryPath(webOrigin + savedPath, null);
                 if (startPath == null) startPath = saved;
                 else if (!signInReturn && OfflineChapterStore.readerChapter(webOrigin, saved) != null) {
                     // Recreation repeats the launch intent even on cancellation from a later chapter.
@@ -91,10 +91,10 @@ public final class MainActivity extends BridgeActivity {
         if (startPath == null && isLauncherEntry(launchIntent) && !RezicsOfflineBookPlugin.isNetworkValidated(this)) {
             startPath = new OfflineChapterStore(getNoBackupFilesDir(), webOrigin).readLastHref();
         }
+        readerPathToRetry = startPath;
         if (!pendingSignIn && !signInReturn) {
             startPath = prepareChapter(startPath, OfflineChapterStore.readerChapter(webOrigin, startPath));
         }
-        readerPathToRetry = startPath;
         if (offlineReader != null) {
             // Capacitor posts the first hosted load for an explicit asset path. Install the scoped client first.
             bridgeBuilder.setServerPath(new ServerPath(ServerPath.PathType.ASSET_PATH, Bridge.DEFAULT_WEB_ASSET_DIR));
@@ -155,13 +155,14 @@ public final class MainActivity extends BridgeActivity {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
                 if (isErrorPage(url)) return;
-                String path = hostedPath(url);
+                String path = retryPath(url);
                 if (path != null || signInCompletion == null) readerPathToRetry = path;
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if (isErrorPage(url)) showChapterRecovery(view);
                 finishHandoffNavigation(view, url);
             }
         });
@@ -209,8 +210,8 @@ public final class MainActivity extends BridgeActivity {
         clearCompletion();
         setIntent(intent);
         OfflineChapterStore.Chapter chapter = OfflineChapterStore.readerChapter(webOrigin, path);
-        readerPathToRetry = prepareChapter(path, chapter);
-        String destination = webOrigin + readerPathToRetry;
+        readerPathToRetry = path;
+        String destination = webOrigin + prepareChapter(path, chapter);
         if (!destination.equals(view.getUrl())) view.loadUrl(destination);
         else if (chapter != null || links.isSharedReturnPath(path)) view.reload();
     }
@@ -251,7 +252,7 @@ public final class MainActivity extends BridgeActivity {
         if (bridge != null) {
             String current = bridge.getWebView().getUrl();
             state.putString(READER_STATE,
-                current == null || isErrorPage(current) || isHandoffDocument(current) ? readerPathToRetry : hostedPath(current));
+                current == null || isErrorPage(current) || isHandoffDocument(current) ? readerPathToRetry : retryPath(current));
             OfflineChapterStore.Chapter launch = OfflineChapterStore.readerChapter(webOrigin, launchPath(getIntent()));
             if (launch != null) state.putString(LAUNCH_CHAPTER, launch.href());
         }
@@ -365,17 +366,42 @@ public final class MainActivity extends BridgeActivity {
         return links.hostedPath(viewHref(intent));
     }
 
-    private String hostedPath(String href) {
-        return links.isWebOrigin(href) ? links.hostedPath(href) : null;
-    }
-
     private boolean isErrorPage(String href) {
         String errorUrl = bridge.getErrorUrl();
         return errorUrl != null && errorUrl.equals(href);
     }
 
+    private String retryPath(String url) {
+        return links.retryPath(url, offlineReader == null ? null : readerPathToRetry);
+    }
+
+    private void showChapterRecovery(WebView view) {
+        if (signInCompletion != null || bridge.getConfig().isUsingLegacyBridge()) return;
+        String path = readerPathToRetry;
+        OfflineChapterStore.Chapter chapter = OfflineChapterStore.readerChapter(webOrigin, path);
+        if (chapter == null) return;
+
+        // Verify the copy off the UI thread. The local error document gets no URL, title or position.
+        bridge.execute(() -> {
+            OfflineReaderBootstrap reader = OfflineReaderBootstrap.prepare(this, webOrigin, chapter.href());
+            if (reader == null) return;
+            boolean available = reader.isRetainedReaderUrl(webOrigin + chapter.href());
+            bridge.executeOnMainThread(() -> {
+                if (isDestroyed() || signInCompletion != null || !path.equals(readerPathToRetry)
+                    || !isErrorPage(view.getUrl()) || RezicsOfflineBookPlugin.isNetworkValidated(this)) return;
+                view.evaluateJavascript("if (location.href === " + JSONObject.quote(bridge.getErrorUrl())
+                    + ") window.showChapterRecovery?.(" + JSONObject.quote(chapter.locale()) + "," + available + ")", null);
+            });
+        });
+    }
+
     private void retryHostedDocument(WebView view) {
-        view.loadUrl(webOrigin + (readerPathToRetry == null ? "/" : readerPathToRetry));
+        String path = readerPathToRetry == null ? "/" : readerPathToRetry;
+        // Connectivity can change between the original request, the error page and this gesture.
+        if (signInCompletion == null) {
+            path = prepareChapter(path, OfflineChapterStore.readerChapter(webOrigin, path));
+        }
+        view.loadUrl(webOrigin + path);
     }
 
     private static boolean isLauncherEntry(Intent intent) {

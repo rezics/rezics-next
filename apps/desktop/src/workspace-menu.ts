@@ -1,6 +1,6 @@
-import { isSubjectLocale, isTrustedNavigation } from './protocol';
+import { isSubjectLocale, isTrustedNavigation, launchLinkFromArguments, type LaunchRoute } from './protocol';
 
-export const productsPath = '/products';
+const directory = { key: 'products', label: 'All &Products', path: '/products' } as const;
 
 // Match Web's productPaths in chooser order. Desktop keys and Windows access keys
 // belong to the native menu and stay stable when a product gets a new name.
@@ -17,7 +17,10 @@ export const workspaces = [
 ] as const;
 
 export type WorkspaceKey = (typeof workspaces)[number]['key'];
-export type WorkspacePath = (typeof workspaces)[number]['path'] | typeof productsPath;
+export const destinations = [directory, ...workspaces];
+export type Destination = (typeof destinations)[number];
+export type WorkspaceLaunch = { workspace: Destination; href: string };
+export type DesktopLaunch = LaunchRoute | WorkspaceLaunch;
 
 export function workspaceForKey(key: unknown) {
   return workspaces.find((workspace) => workspace.key === key);
@@ -30,6 +33,34 @@ export function workspaceLocale(webOrigin: string, pageUrl?: string): string | u
   }
 }
 
-export function workspaceUrl(webOrigin: string, path: WorkspacePath, locale?: string): string {
+export function workspaceUrl(webOrigin: string, path: Destination['path'], locale?: string): string {
   return isSubjectLocale(locale) ? `${webOrigin}/${locale}${path}` : webOrigin + path;
+}
+
+export function workspaceAt(webOrigin: string, url: string) {
+  const locale = workspaceLocale(webOrigin, url);
+  return destinations.find(({ path }) => workspaceUrl(webOrigin, path, locale) === url);
+}
+
+export function workspaceName(workspace: Destination) {
+  return workspace.label.replace('&', '');
+}
+
+// Windows forwards Chromium switches even on an ordinary second launch.
+export function ordinaryWindowsLaunch(args: readonly string[], appPath?: string) {
+  return args.slice(1).every((arg) => (arg.startsWith('--') && arg !== '--') || arg === appPath);
+}
+
+// A shortcut has one positional argument after -- and never carries a Web address.
+export function windowsLaunch(args: readonly string[], webOrigin: string, appPath?: string): DesktopLaunch | undefined {
+  if (!args.some((arg) => arg.startsWith('workspace='))) return launchLinkFromArguments(args, webOrigin);
+  const separator = args.indexOf('--');
+  if (separator < 1 || separator !== args.length - 2) return;
+  if (!ordinaryWindowsLaunch(args.slice(0, separator), appPath)) return;
+  const match = /^workspace=([a-z]+)(?:\.([a-zA-Z-]+))?$/u.exec(args[separator + 1]!);
+  if (!match) return;
+  const [, key, locale] = match;
+  const workspace = destinations.find((item) => item.key === key);
+  if (!workspace || (locale !== undefined && !isSubjectLocale(locale))) return;
+  return { workspace, href: workspaceUrl(webOrigin, workspace.path, locale) };
 }

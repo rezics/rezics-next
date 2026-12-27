@@ -1,0 +1,560 @@
+import { isSidebarSettings, type SidebarSettings } from '@rezics/client';
+import { toast } from '@rezics/ui/toaster';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { Input } from '@rezics/ui/shadcn/input';
+import { useQuery } from '@tanstack/react-query';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
+import { Bookmark, BookmarkCheck, RefreshCw, Search, X } from 'lucide-react';
+import { useContext, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { TextContentPreview } from '../features/feed/content-preview';
+import { PageSort } from '../features/feed/page-sort';
+import { isMentionHandle } from '../kernel/mention-handles';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { assertReaderCurrent, useReaderCurrentOrigin } from '../session/reader';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
+import { PageHeading } from '../shell/page-heading';
+import { ShellPathLink } from '../shell/path-link';
+import { SidebarContext } from '../shell/sidebar-controls';
+import { firstPosition, targetPosition, type Position } from './reading';
+import type { loadAuthorUpdates } from './actions';
+
+type Subscription = NonNullable<SidebarSettings['authorUpdates']>[number];
+type Issue = Exclude<Awaited<ReturnType<typeof loadAuthorUpdates>>, 'expired' | null>['items'][number];
+type Order = 'newest' | 'oldest';
+type Visit = { key: string; owner: string; accountId: string; order: Order; position: Position };
+const returns = new WeakMap<AnyRouter, Visit>();
+const operations = ['follow.list'] as const;
+
+// A Channel can open an exact preview without putting this account selection in a shared URL.
+const previews = new WeakMap<AnyRouter, { visit: string; accountId: string; session: object }>();
+
+export function ChannelUpdates({ accountId, title }: { accountId: string; title: string }) {
+  const { feedSession } = useContext(SidebarContext);
+  const router = useRouter();
+  if (!feedSession) return null;
+  return (
+    <Button
+      variant="ghost"
+      className="ui-control"
+      aria-label={m.feeds_author_updates_title() + ' · ' + title}
+      onClick={() => {
+        const visit = crypto.randomUUID();
+        previews.set(router, { visit, accountId, session: feedSession });
+        void router.navigate({
+          to: '/feeds/$feedId',
+          params: { feedId: 'updates' },
+          state: (current) => ({ ...current, feedVisit: visit }),
+        });
+      }}
+    >
+      {m.feeds_author_updates_title()}
+    </Button>
+  );
+}
+
+function useUpdateRead<T>(
+  key: unknown,
+  enabled: boolean,
+  read: (options: {
+    data: { subject: string; locale: ReturnType<typeof getLocale> };
+    headers: { 'X-CSRF-Token': string };
+    signal: AbortSignal;
+  }) => Promise<T>,
+) {
+  const locale = getLocale();
+  const origin = useReaderCurrentOrigin('author-updates', operations);
+  return useQuery(
+    {
+      queryKey: ['author-updates', origin.boundary.id, origin.admissionKey(0), locale, key],
+      enabled: enabled && origin.current(0, false),
+      gcTime: 0,
+      retry: false,
+      refetchOnWindowFocus: false,
+      queryFn: async ({ signal }) => {
+        const { subject } = origin;
+        const token = origin.credential(0);
+        assertReaderCurrent(() => origin.current(0), signal);
+        if (!subject || !token) throw new Error('Feed session unavailable');
+        const result = await read({ data: { subject, locale }, headers: { 'X-CSRF-Token': token }, signal });
+        assertReaderCurrent(() => origin.current(0), signal);
+        return result;
+      },
+    },
+    origin.client,
+  );
+}
+
+function Retry({ retry }: { retry: () => void }) {
+  return (
+    <p role="alert" className="text-sm">
+      {m.feeds_unavailable()}{' '}
+      <Button variant="outline" onClick={retry}>
+        {m.library_follow_retry()}
+      </Button>
+    </p>
+  );
+}
+
+function StopUpdates({ author, remove }: { author: string; remove: () => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const { busy } = useContext(SidebarContext);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        render={
+          <Button variant="outline" disabled={busy}>
+            {m.feeds_author_updates_stop()}
+          </Button>
+        }
+      />
+      <DialogContent>
+        <DialogTitle className="wrap-anywhere">{m.feeds_author_updates_confirm({ author })}</DialogTitle>
+        <DialogDescription>{m.feeds_author_updates_effect()}</DialogDescription>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={() => setOpen(false)}>
+            {m.action_cancel()}
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={async () => {
+              if (await remove()) setOpen(false);
+            }}
+          >
+            {m.feeds_author_updates_stop()}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function AuthorUpdates() {
+  const { settings, busy, save, feedSession } = useContext(SidebarContext);
+  const origin = useReaderCurrentOrigin('updates-directory', operations);
+  const owner = JSON.stringify(['updates', origin.admissionKey(0), getLocale()]);
+  const router = useRouter();
+  const subscriptions = settings.authorUpdates ?? [];
+  const [resume] = useState(() => {
+    const last = returns.get(router);
+    return last?.owner === owner && last.key === router.history.location.state.__TSR_key ? last : undefined;
+  });
+  const [selected, select] = useState(() => {
+    const channel = previews.get(router);
+    const { feedVisit } = router.history.location.state as { feedVisit?: string };
+    return (
+      resume?.accountId ??
+      (channel && channel.session === feedSession && channel.visit === feedVisit ? channel.accountId : undefined)
+    );
+  });
+  const [input, setInput] = useState('');
+  const [handle, setHandle] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const [finding, setFinding] = useState(false);
+  const choose = useRef<HTMLButtonElement>(null);
+  const restore = useRef(false);
+  useLayoutEffect(() => {
+    if (restore.current && !busy) {
+      restore.current = false;
+      (choose.current ?? field.current)?.focus();
+    }
+  }, [busy, subscriptions.length]);
+
+  const ids = subscriptions.map((row) => row.accountId);
+  if (selected && !ids.includes(selected)) ids.push(selected);
+  const directory = useUpdateRead(ids, ids.length > 0, async (options) => {
+    const { updateAuthors } = await import('./actions');
+    return updateAuthors({ ...options, data: { ...options.data, lookup: { ids } } });
+  });
+  const preview = useUpdateRead(handle, !!handle, async (options) => {
+    const { updateAuthors } = await import('./actions');
+    return updateAuthors({ ...options, data: { ...options.data, lookup: { handle } } });
+  });
+  const found = preview.isError ? undefined : preview.data?.[0];
+  const accountId = handle ? found?.id : (selected ?? subscriptions[0]?.accountId);
+  const author = handle ? found : directory.isError ? undefined : directory.data?.find((row) => row.id === accountId);
+  const saved = subscriptions.find((item) => item.accountId === accountId);
+  const full = subscriptions.length >= 16;
+  const name = (id: string) => {
+    const person = found?.id === id ? found : directory.data?.find((row) => row.id === id);
+    return person ? '@' + person.handle : id;
+  };
+  async function change(next: Subscription | null) {
+    if (!accountId || !save || busy || !origin.current(0)) return false;
+    const authorUpdates = next
+      ? saved
+        ? subscriptions.map((item) => (item.accountId === accountId ? next : item))
+        : [...subscriptions, next]
+      : subscriptions.filter((item) => item.accountId !== accountId);
+    const updated = { ...settings, authorUpdates };
+    if (!isSidebarSettings(updated)) {
+      toast.add({ title: m.feeds_topic_space() });
+      return false;
+    }
+    if (!(await save(updated)) || !origin.current(0)) return false;
+    if (!next || !saved) {
+      if (!next) setHandle('');
+      setInput('');
+      select(next?.accountId);
+      setFinding(false);
+      restore.current = true;
+    }
+    return true;
+  }
+
+  return (
+    <div className="grid min-w-0 gap-3 px-3 sm:px-0">
+      <PageHeading>{m.feeds_author_updates_title()}</PageHeading>
+      {!saved && <p className="text-sm text-muted-foreground">{m.feeds_author_updates_intro()}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        {subscriptions.length > 0 && (
+          <ChoiceField
+            wrap
+            className="w-auto flex-1 basis-36"
+            ref={choose}
+            aria-label={m.feeds_authors()}
+            disabled={busy}
+            value={saved?.accountId ?? ''}
+            items={[
+              ...(!saved ? [{ value: '', label: m.feeds_authors() }] : []),
+              ...subscriptions.map(({ accountId }) => ({ value: accountId, label: name(accountId) })),
+            ]}
+            onValueChange={(id) => {
+              if (!id) return;
+              setInput('');
+              setHandle('');
+              setInvalid(false);
+              setFinding(false);
+              select(id);
+            }}
+          />
+        )}
+        {saved && (
+          <Button
+            variant="outline"
+            className="ui-control"
+            aria-expanded={finding}
+            onClick={() => {
+              setInvalid(false);
+              setFinding(!finding);
+            }}
+          >
+            <Search aria-hidden />
+            {finding ? m.action_cancel() : m.access_find_account()}
+          </Button>
+        )}
+        {(!saved || finding) && (
+          <form
+            className="flex min-w-0 flex-1 basis-full items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = input.trim().replace(/^@/, '').toLowerCase();
+              setInvalid(!isMentionHandle(value));
+              if (!isMentionHandle(value)) return;
+              if (value === handle) void preview.refetch();
+              else setHandle(value);
+            }}
+          >
+            <Input
+              ref={field}
+              aria-label={m.knowledge_collaboration_account_handle()}
+              aria-invalid={invalid}
+              placeholder={'@' + m.knowledge_collaboration_account_handle()}
+              maxLength={65}
+              disabled={busy}
+              autoCapitalize="none"
+              autoComplete="off"
+              value={input}
+              onChange={(event) => {
+                setInvalid(false);
+                setInput(event.target.value);
+              }}
+            />
+            <Button variant="outline" type="submit" disabled={busy || !input.trim()}>
+              {m.search_preview()}
+            </Button>
+          </form>
+        )}
+      </div>
+      {!subscriptions.length && !accountId && (
+        <ShellPathLink
+          className="ui-control inline-flex w-fit items-center underline underline-offset-4"
+          path="/feeds/channels"
+          search={{ view: 'sources' }}
+          href={'/' + getLocale() + '/feeds/channels?view=sources'}
+        >
+          {m.feeds_channels()} · {m.feeds_sources()}
+        </ShellPathLink>
+      )}
+      {invalid && <p role="alert">{m.economy_wallet_recipient_invalid()}</p>}
+      {directory.isError && <Retry retry={() => void directory.refetch()} />}
+      {handle &&
+        (preview.isError ? (
+          <Retry retry={() => void preview.refetch()} />
+        ) : preview.isPending ? (
+          <p role="status">{m.candidate_loading()}</p>
+        ) : (
+          !found && <p role="status">{m.account_profile_missing()}</p>
+        ))}
+      {accountId && (
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t pt-3">
+          <h2 className="grid min-w-0 flex-1 basis-44 wrap-anywhere text-lg font-semibold">
+            {author ? (
+              <>
+                {author.name && <bdi>{author.name}</bdi>}
+                {(!saved || !author.name) && (
+                  <bdi className="text-sm font-normal text-muted-foreground">@{author.handle}</bdi>
+                )}
+              </>
+            ) : directory.isPending ? (
+              m.candidate_loading()
+            ) : (
+              <>
+                {m.access_unknown_account()} <bdi className="text-sm font-normal">{accountId}</bdi>
+              </>
+            )}
+          </h2>
+          {save &&
+            (saved ? (
+              <StopUpdates
+                key={accountId}
+                author={author ? '@' + author.handle : accountId}
+                remove={() => change(null)}
+              />
+            ) : (
+              author &&
+              (full ? (
+                <p role="status">{m.feeds_author_updates_limit()}</p>
+              ) : (
+                <Button disabled={busy} onClick={() => void change({ accountId })}>
+                  {m.feeds_author_updates_subscribe()}
+                </Button>
+              ))
+            ))}
+        </div>
+      )}
+      {author && (
+        <Issues key={author.id} accountId={author.id} saved={saved} owner={owner} resume={resume} change={change} />
+      )}
+    </div>
+  );
+}
+
+function Issues({
+  accountId,
+  owner,
+  saved,
+  resume,
+  change,
+}: {
+  accountId: string;
+  owner: string;
+  saved: Subscription | undefined;
+  resume: Visit | undefined;
+  change: (next: Subscription) => Promise<boolean>;
+}) {
+  const locale = getLocale();
+  const router = useRouter();
+  const { save, busy } = useContext(SidebarContext);
+  const start = resume?.accountId === accountId && returns.get(router) === resume ? resume : undefined;
+  const [order, sort] = useState<Order>(start?.order ?? 'newest');
+  const [position, move] = useState(() => start?.position ?? firstPosition());
+  const root = useRef<HTMLDivElement>(null);
+  const moving = useRef<HTMLButtonElement | null>(null);
+  const selection = { order, cursor: position.cursor ?? null };
+  const page = useUpdateRead([accountId, selection], true, async (options) => {
+    const { loadAuthorUpdates } = await import('./actions');
+    return loadAuthorUpdates({ ...options, data: { ...options.data, accountId, selection } });
+  });
+  const result = page.isError || page.data === 'expired' ? undefined : page.data;
+  const items = result?.items ?? [];
+  const threadId = saved?.threadId;
+  const here = items.find((item) => item.threadId === threadId);
+  const marker = useUpdateRead(
+    [accountId, threadId, page.dataUpdatedAt],
+    !!threadId && !!result && !here,
+    async (options) => {
+      const { loadAuthorUpdates } = await import('./actions');
+      if (!threadId) return null;
+      const data = await loadAuthorUpdates({
+        ...options,
+        data: { ...options.data, accountId, selection: { threadId } },
+      });
+      return data && data !== 'expired' ? (data.items[0] ?? null) : null;
+    },
+  );
+  const place = threadId && result ? (here ?? (marker.isError ? null : marker.data)) : null;
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+  const boundary = here ? items.indexOf(here) : -1;
+  const newer = items.map(
+    (item, index) =>
+      place &&
+      (here
+        ? order === 'newest'
+          ? index < boundary
+          : index > boundary
+        : Date.parse(item.at) > Date.parse(place.at) || (item.at === place.at && item.threadId < place.threadId)),
+  );
+  const stalled =
+    page.data === 'expired' ||
+    (!!result?.next && (position.cursor === result.next || position.trail.prior.includes(result.next)));
+
+  function open(event: MouseEvent<HTMLAnchorElement>, item: Issue) {
+    const key = router.history.location.state.__TSR_key;
+    if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, owner)) return;
+    returns.set(router, { key, owner, accountId, position, order });
+    event.preventDefault();
+    void router.navigate({ href: item.href });
+  }
+
+  useLayoutEffect(() => {
+    const list = root.current;
+    if (!list || page.isFetching || marker.isFetching) return;
+    if (start) {
+      returns.delete(router);
+      restoreHistoryReturnFocus(router, 'home-feed', list, owner);
+    }
+    const trigger = moving.current;
+    moving.current = null;
+    if (!trigger || (document.activeElement !== document.body && document.activeElement !== trigger)) return;
+    const target = list.querySelector<HTMLElement>('ol a, [role=alert] button') ?? list;
+    target.focus({ preventScroll: true });
+    list.scrollIntoView({ block: 'start' });
+  }, [owner, router, start, position, page.isFetching, marker.isFetching]);
+
+  return (
+    <div ref={root} tabIndex={-1} className="min-w-0 scroll-mt-20">
+      {threadId && result && (
+        <div role="status" className="mb-2 flex flex-wrap items-center gap-2 border-s-2 border-primary ps-3 text-sm">
+          <div className="grid min-w-0 flex-1 basis-48 gap-1 wrap-anywhere">
+            <span className="text-muted-foreground">{m.book_reader_checkpoint_place()}</span>
+            {place ? (
+              <a
+                className="font-medium underline underline-offset-4"
+                data-history-return-key={'place-' + threadId}
+                href={place.href}
+                onClick={(event) => open(event, place)}
+              >
+                <bdi>{place.title}</bdi>
+              </a>
+            ) : marker.isError ? (
+              <Retry retry={() => void marker.refetch()} />
+            ) : marker.isFetching ? (
+              m.candidate_loading()
+            ) : (
+              m.feeds_reading_missing()
+            )}
+          </div>
+          {save && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="ui-touch-target"
+              aria-label={m.feeds_author_updates_clear()}
+              title={m.feeds_author_updates_clear()}
+              disabled={busy}
+              onClick={() => void change({ accountId })}
+            >
+              <X aria-hidden />
+            </Button>
+          )}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b">
+        <PageSort<'new' | 'oldest'>
+          scope={m.library_sort_by()}
+          order={order === 'newest' ? 'new' : 'oldest'}
+          orders={['new', 'oldest']}
+          onChange={(value) => {
+            sort(value === 'new' ? 'newest' : 'oldest');
+            move(firstPosition());
+          }}
+        />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ui-touch-target"
+          aria-label={m.library_progress_index_refresh()}
+          disabled={page.isFetching}
+          onClick={() => void page.refetch()}
+        >
+          <RefreshCw aria-hidden />
+        </Button>
+      </div>
+      {page.isPending && <p role="status">{m.candidate_loading()}</p>}
+      {(page.isError || page.data === null) && <Retry retry={() => void page.refetch()} />}
+      {result && !items.length && !stalled && (
+        <p role="status" className="py-4 text-muted-foreground">
+          {result.next ? m.board_threads_page_empty() : m.feeds_author_updates_empty()}
+        </p>
+      )}
+      <ol className="divide-y">
+        {items.map((item, index) => {
+          const marked = item.threadId === threadId;
+          return (
+            <li key={item.threadId} className="grid min-w-0 gap-1 py-3 wrap-anywhere">
+              {newer[index] && !newer[index - 1] && (
+                <p className="mb-1 text-sm font-semibold">{m.feeds_author_updates_newer()}</p>
+              )}
+              <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+                <time dateTime={item.at}>{date.format(new Date(item.at))}</time>
+                {save && saved && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="ui-touch-target ms-auto"
+                    focusableWhenDisabled
+                    aria-pressed={marked}
+                    aria-label={
+                      (marked ? m.feeds_author_updates_clear() : m.feeds_author_updates_place()) + ' · ' + item.title
+                    }
+                    disabled={busy}
+                    onClick={() => void change(marked ? { accountId } : { accountId, threadId: item.threadId })}
+                  >
+                    {marked ? <BookmarkCheck aria-hidden /> : <Bookmark aria-hidden />}
+                    {marked ? m.book_reader_checkpoint_place() : m.feeds_author_updates_place()}
+                  </Button>
+                )}
+              </div>
+              <h3 className="text-lg leading-snug font-semibold">
+                <a
+                  href={item.href}
+                  data-history-return-key={item.threadId}
+                  className="hover:underline"
+                  onClick={(event) => open(event, item)}
+                >
+                  <bdi>{item.title}</bdi>
+                </a>
+              </h3>
+              {item.detail && <TextContentPreview text={item.detail} locale={locale} />}
+            </li>
+          );
+        })}
+      </ol>
+      {stalled ? (
+        <div role="alert">
+          {m.home_feed_cursor()}{' '}
+          <Button variant="outline" onClick={() => move(firstPosition())}>
+            {m.home_feed_restart()}
+          </Button>
+        </div>
+      ) : (
+        <VisitedPageNavigation
+          current={position.cursor}
+          trail={position.trail}
+          offered={result?.next}
+          section={m.feeds_author_updates_title()}
+          busy={page.isFetching}
+          onSelect={(cursor, direction, trigger) => {
+            moving.current = trigger;
+            move(targetPosition(position, cursor, direction));
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import { catalogueWebUrl } from '@rezics/definitions/contract';
 import {
+  benchmarkReportMismatches,
   conflictingFields,
   type BenchmarkObservation,
   type BenchmarkReport,
@@ -15,7 +16,8 @@ import { useCallback, type MouseEventHandler, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
-import { SubjectLink, useSubjectLabels, type Labels } from '../subject/public-labels';
+import { useSubjectLabels } from '../subject/public-labels';
+import { Score, reportAddress, reportIdentity } from './report-score';
 import { readBenchmarks } from './api';
 import { DirectoryControls, DirectoryLookups } from './directory-controls';
 import { originName, Remove, CopyBenchmarkLink, SourceLink } from './evidence-controls';
@@ -30,31 +32,28 @@ function direction(report: BenchmarkReport) {
       : m.benchmark_higher();
 }
 
-function precision(score: number) {
-  return score.toLocaleString(getLocale(), { maximumSignificantDigits: 17 });
+function mismatchNames(mismatches: BenchmarkReportComparison['mismatches']) {
+  const fields = {
+    subjectId: m.benchmark_subject(),
+    method: m.benchmark_report_method(),
+    metric: m.benchmark_report_metric(),
+    unit: m.correction_unit(),
+    direction: m.benchmark_direction(),
+    conditions: m.benchmark_conditions(),
+    origin: m.benchmark_external() + ' / ' + m.benchmark_declared(),
+  };
+  return mismatches.map((field) => fields[field]).join(' · ');
 }
 
-function Score({ result, unit }: { result: BenchmarkObservation | undefined; unit: string }) {
-  return result ? (
-    <span className="grid min-w-0 gap-0.5 tabular-nums">
-      <strong className="text-lg font-semibold">
-        {precision(result.score)} <bdi>{unit}</bdi>
-      </strong>
-      <span className={help}>
-        {m.benchmark_samples()}{' '}
-        {result.samples === undefined ? (
-          <>
-            <span aria-hidden>—</span>
-            <span className="sr-only">{m.benchmark_not_reported()}</span>
-          </>
-        ) : (
-          number(result.samples)
-        )}
-      </span>
-    </span>
-  ) : (
-    <span className={'block ' + help}>{m.benchmark_not_reported()}</span>
-  );
+function comparisonPreview(first: BenchmarkReport, candidate: BenchmarkReport) {
+  const mismatches = benchmarkReportMismatches(first, candidate);
+  if (mismatches.length) return m.benchmark_report_mismatch() + ' · ' + mismatchNames(mismatches);
+  const releases = new Set(first.results.map((r) => r.releaseId));
+  const shared = candidate.results.filter((r) => releases.has(r.releaseId));
+  if (shared.length) return m.benchmark_report_shared_releases({ n: number(shared.length) });
+  return releases.size === 1 && candidate.results.length === 1
+    ? m.benchmark_between_releases()
+    : m.benchmark_report_no_overlap();
 }
 
 function ReportByline({ report }: { report: BenchmarkReport }) {
@@ -88,10 +87,6 @@ function reportSubjects(report: BenchmarkReport) {
   return [report.subjectId, ...report.results.map((result) => result.releaseId)];
 }
 
-function useReportLabels(reports: BenchmarkReport[], selected?: string) {
-  return useSubjectLabels([...new Set([...(selected ? [selected] : []), ...reports.flatMap(reportSubjects)])]);
-}
-
 function ReportText({ value }: { value: string }) {
   const text = (
     <p className={help}>
@@ -111,12 +106,21 @@ function ReportText({ value }: { value: string }) {
   );
 }
 
-function ReportFacts({ report, id }: { report: BenchmarkReport; id: string }) {
+function ReportFacts({
+  report,
+  id,
+  baseline,
+}: {
+  report: BenchmarkReport;
+  id: string;
+  baseline?: BenchmarkReport | undefined;
+}) {
   return (
     <div id={id} className="col-span-full grid min-w-0 gap-0.5 @3xl:col-span-1">
       <p className="text-sm">
         <bdi>{report.method}</bdi> · <bdi>{report.metric}</bdi> (<bdi>{report.unit}</bdi>) · {direction(report)}
       </p>
+      {baseline && <p className="text-sm font-medium text-primary">{comparisonPreview(baseline, report)}</p>}
       <ReportText value={report.conditions ?? m.benchmark_unspecified()} />
       <ReportByline report={report} />
       {report.citation && <ReportText value={report.citation} />}
@@ -169,45 +173,31 @@ export function ReportDirectory({
   const unavailable = !!first && !selectedReport && !pinned.isPending;
   const candidates = reports.filter((report) => report.id !== first);
   const visible = selectedReport && !selectedHere ? [selectedReport, ...reports] : reports;
-  const labels = useReportLabels(visible, scope);
-  const peers = identityPeers(
-    visible.flatMap(reportSubjects),
-    (id) => id,
-    (id) => [labels.get(id)],
-  );
-  function subjectName(id: string) {
-    const label = labels.get(id);
-    const sameName = peers.get(id);
-    return label && !sameName ? label : [label, shortenIdentifier(id, sameName)].filter(Boolean).join(' · ');
-  }
+  // A release filter shows just one model. Other rows must not introduce name collisions here.
+  const subjects = query.releaseId ? visible.map((report) => report.subjectId) : visible.flatMap(reportSubjects);
+  const ids = [...new Set(scope ? [scope, ...subjects] : subjects)];
+  const identity = reportIdentity(ids, useSubjectLabels(ids));
   function scores(report: BenchmarkReport, compact = false) {
     const results = query.releaseId ? report.results.filter((r) => r.releaseId === query.releaseId) : report.results;
     const list = (
       <ul className="min-w-0 divide-y divide-border/60">
         {results.map((result) => (
           <li key={result.releaseId} className="flex min-w-0 items-baseline justify-between gap-3 py-1">
-            <div className="min-w-0">
-              <SubjectLink id={result.releaseId} labels={labels} />
-              {labels.has(result.releaseId) && peers.has(result.releaseId) && (
-                <bdi className={help}> {shortenIdentifier(result.releaseId, peers.get(result.releaseId))}</bdi>
-              )}
+            <div className="min-w-0">{identity.subject(result.releaseId)}</div>
+            <div className="max-w-[48%] shrink-0 text-right">
+              <Score compact report={report} result={result} identity={identity} onClick={open} restore={restore} />
             </div>
-            <span className="max-w-[48%] shrink-0 text-right tabular-nums">
-              <strong className="font-semibold">
-                {precision(result.score)} <bdi>{report.unit}</bdi>
-              </strong>
-              {result.samples !== undefined && (
-                <span className={'block ' + help}>
-                  {m.benchmark_samples()} {number(result.samples)}
-                </span>
-              )}
-            </span>
           </li>
         ))}
       </ul>
     );
     return compact && results.length > 1 ? (
-      <NativeDisclosure label={m.benchmark_report_scores() + ' · ' + number(results.length)}>{list}</NativeDisclosure>
+      <NativeDisclosure
+        open={returned?.opener.startsWith('score-' + report.id + '-')}
+        label={m.benchmark_report_scores() + ' · ' + number(results.length)}
+      >
+        {list}
+      </NativeDisclosure>
     ) : (
       list
     );
@@ -248,7 +238,7 @@ export function ReportDirectory({
       {scope && (
         <div>
           <PageHeading>{query.subjectId ? m.benchmark_subject() : m.conversation_release()}</PageHeading>
-          <SubjectLink labels={labels} id={scope} />
+          {identity.subject(scope, !!query.releaseId)}
         </div>
       )}
       <DirectoryControls
@@ -264,7 +254,7 @@ export function ReportDirectory({
       {first ? (
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1">
           <a
-            href={href({ view: 'reports', id: first })}
+            href={reportAddress(first, query.releaseId)}
             onClick={open}
             ref={restore}
             data-history-return-key="selected-report"
@@ -272,7 +262,7 @@ export function ReportDirectory({
             aria-describedby={selectedReport ? 'selected-report-facts' : undefined}
           >
             <span>
-              A · <bdi>{selectedReport ? subjectName(selectedReport.subjectId) : m.benchmark_report()}</bdi>
+              A · <bdi>{selectedReport ? identity.name(selectedReport.subjectId) : m.benchmark_report()}</bdi>
             </span>
           </a>
           <Button variant="ghost" size="sm" className="ui-control-sm" onClick={() => choose(undefined)}>
@@ -318,11 +308,11 @@ export function ReportDirectory({
                   ref={restore}
                   data-history-return-key={report.id}
                   onClick={open}
-                  href={href({ view: 'reports', id: report.id })}
+                  href={reportAddress(report.id, query.releaseId)}
                 >
-                  <bdi>{subjectName(report.subjectId)}</bdi>
+                  <bdi>{identity.name(report.subjectId)}</bdi>
                 </a>
-                <ReportFacts report={report} id={titleId + '-facts'} />
+                <ReportFacts report={report} id={titleId + '-facts'} baseline={selectedReport} />
               </div>
               <div className="col-span-full min-w-0 @3xl:col-span-1" id={titleId + '-scores'}>
                 {scores(report)}
@@ -361,11 +351,11 @@ export function ReportDirectory({
   );
 }
 
-function Method({ report, labels }: { report: BenchmarkReport; labels: Labels }) {
+function Method({ report, identity }: { report: BenchmarkReport; identity: ReturnType<typeof reportIdentity> }) {
   return (
     <div className="grid min-w-0 content-start gap-1">
       <div className={row + ' [&>a]:text-lg [&>a]:font-semibold'}>
-        <SubjectLink id={report.subjectId} labels={labels} />
+        {identity.subject(report.subjectId)}
         <span>{report.method}</span>
       </div>
       <p>
@@ -420,10 +410,11 @@ function Finding({
         {m.benchmark_not_reported()}
       </>
     );
+  if (item.delta === undefined) return m.research_unclear();
   return (
     <>
       <span className={help}>B − A</span>
-      {item.delta === undefined ? '—' : difference(item.delta, unit)}
+      {difference(item.delta, unit)}
     </>
   );
 }
@@ -449,42 +440,39 @@ function ReportComparison({
   first,
   second,
   comparison,
-  labels,
+  identity,
 }: {
   accountId: string | null;
   first: BenchmarkReport;
   second: BenchmarkReport;
   comparison: BenchmarkReportComparison;
-  labels: Labels;
+  identity: ReturnType<typeof reportIdentity>;
 }) {
   const router = useRouter();
   const returned = returnedChoices(router, accountId, 'benchmark-comparison');
   const open: MouseEventHandler<HTMLAnchorElement> = (event) => openBenchmark(router, event, accountId);
+  const restore = (node: HTMLAnchorElement | null) => restoreBenchmarkLink(router, accountId, returned, node);
   const reportLink = (report: BenchmarkReport, placement: 'publisher' | 'citation') => ({
     href: href({ view: 'reports', id: report.id }),
     'data-history-return-key': placement + '-' + report.id,
-    ref: (node: HTMLAnchorElement | null) => restoreBenchmarkLink(router, accountId, returned, node),
+    ref: restore,
     onClick: open,
   });
   const compatible = !comparison.mismatches.length;
   const reports = [first, second];
   const references = reportReferences(reports);
   const findings = compatible && comparison.rows.some((item) => item.first !== null && item.second !== null);
+  const unresolved =
+    findings &&
+    comparison.rows.some(
+      (item) => item.first !== null && item.second !== null && item.delta === undefined && !item.repeated,
+    );
   const side = (index: number) => (index === 0 ? 'A' : 'B');
   const columnName = (report: BenchmarkReport, index: number) => (
     <>
       {side(index)} · <bdi>{references[index] ?? report.publisher}</bdi>
     </>
   );
-  const fields = {
-    subjectId: m.benchmark_subject(),
-    method: m.benchmark_report_method(),
-    metric: m.benchmark_report_metric(),
-    unit: m.correction_unit(),
-    direction: m.benchmark_direction(),
-    conditions: m.benchmark_conditions(),
-    origin: m.candidate_source(),
-  };
   return (
     <>
       <div className={row + ' justify-between'}>
@@ -493,24 +481,31 @@ function ReportComparison({
           <CopyBenchmarkLink address={href({ view: 'reports', id: first.id, against: second.id })} />
         )}
       </div>
-      {compatible && <Method report={first} labels={labels} />}
+      {compatible && <Method report={first} identity={identity} />}
       {!compatible && (
         <div className="grid min-w-0 grid-cols-2 gap-3 @2xl:grid-cols-3">
           <div className="col-span-full grid content-start gap-1 text-sm @2xl:col-span-1">
             <p>{m.benchmark_incompatible()}</p>
-            <p className="font-semibold">{comparison.mismatches.map((field) => fields[field]).join(' · ')}</p>
+            <p className="font-semibold">{mismatchNames(comparison.mismatches)}</p>
           </div>
           {reports.map((report, index) => (
             <div key={report.id} className="min-w-0">
               <p className={help}>
                 {side(index)} · <bdi>{report.publisher}</bdi>
               </p>
-              <Method report={report} labels={labels} />
+              <Method report={report} identity={identity} />
             </div>
           ))}
         </div>
       )}
-      {comparison.sameSource && <p className={help}>{m.benchmark_same_source()}</p>}
+      {compatible && !findings && comparison.betweenReleases === undefined && (
+        <p className={help}>{m.benchmark_report_no_overlap()}</p>
+      )}
+      {comparison.sameSource && (
+        <p className={help}>
+          {m.benchmark_same_source()} {unresolved && m.benchmark_report_unresolved()}
+        </p>
+      )}
       {comparison.betweenReleases !== undefined && (
         <p>
           {m.benchmark_between_releases()} · B − A {difference(comparison.betweenReleases, first.unit)}
@@ -563,7 +558,7 @@ function ReportComparison({
                   scope="row"
                   className="col-span-full min-w-0 @2xl:col-span-1 [&>a]:max-w-full [&>a]:scroll-mt-56 [&>a]:text-base [&>a]:font-semibold"
                 >
-                  <SubjectLink id={item.releaseId} labels={labels} />
+                  {identity.subject(item.releaseId)}
                 </th>
                 {reports.map((report, index) => (
                   <td
@@ -573,7 +568,14 @@ function ReportComparison({
                     <span aria-hidden className={help + ' [@media(min-height:32rem)]:hidden'}>
                       {columnName(report, index)}
                     </span>
-                    <Score result={index === 0 ? a : b} unit={report.unit} />
+                    <Score
+                      result={index === 0 ? a : b}
+                      report={report}
+                      identity={identity}
+                      onClick={open}
+                      restore={restore}
+                      side={side(index)}
+                    />
                   </td>
                 ))}
                 {findings && (
@@ -610,18 +612,22 @@ export function ReportDetail({
   accountId,
   reports,
   comparison,
+  scoreFor,
   send,
   locked,
 }: {
   accountId: string | null;
   reports: BenchmarkReport[];
   comparison: BenchmarkReportComparison | undefined;
+  scoreFor: string | undefined;
   send: Send | null;
   locked: boolean;
 }) {
   const router = useRouter();
-  const labels = useReportLabels(reports);
+  const ids = [...new Set(reports.flatMap(reportSubjects))];
+  const labels = useSubjectLabels(ids);
   const first = reports[0]!;
+  const identity = reportIdentity(ids, labels);
   if (comparison)
     return (
       <ReportComparison
@@ -629,35 +635,59 @@ export function ReportDetail({
         first={first}
         second={reports[1]!}
         comparison={comparison}
-        labels={labels}
+        identity={identity}
       />
     );
+  const selected = first.results.find((result) => result.releaseId === scoreFor);
+  const others = first.results.filter((result) => result !== selected);
+  function observation(result: BenchmarkObservation) {
+    return (
+      <div className="flex min-w-0 items-center justify-between gap-3 py-2">
+        <div className="min-w-0 [&>a]:text-base">{identity.subject(result.releaseId, result === selected)}</div>
+        <div className="max-w-[48%] shrink-0 text-right">
+          <Score result={result} report={first} identity={identity} selected={result === selected} />
+        </div>
+      </div>
+    );
+  }
   return (
     <>
       <div className={row + ' justify-between'}>
         <PageHeading>{m.benchmark_report()}</PageHeading>
         <div className={row}>
-          {first.visibility === 'public' && <CopyBenchmarkLink address={href({ view: 'reports', id: first.id })} />}
+          {first.visibility === 'public' && (
+            <CopyBenchmarkLink
+              address={reportAddress(first.id, selected?.releaseId)}
+              label={selected ? m.benchmark_report_copy_score() : m.thread_content_copy_link()}
+            />
+          )}
           {first.owned && send && <Remove report={first} labels={labels} locked={locked} send={send} />}
         </div>
       </div>
-      <Method report={first} labels={labels} />
+      {scoreFor && !selected && <p role="status">{m.benchmark_report_missing_score()}</p>}
+      {selected && (
+        <section aria-label={m.conversation_release()} className="grid min-w-0 border-y">
+          {observation(selected)}
+          <a
+            className={link + ' justify-self-start underline decoration-muted-foreground/50'}
+            href={href({ view: 'reports', releaseId: selected.releaseId })}
+          >
+            {m.benchmark_report_release_reports()}
+          </a>
+        </section>
+      )}
+      <Method report={first} identity={identity} />
       <Attribution report={first} />
-      <section className="grid min-w-0 gap-2">
-        <h2 className={heading}>{m.benchmark_report_scores()}</h2>
-        <ul className="divide-y border-y">
-          {first.results.map((result) => (
-            <li key={result.releaseId} className="flex min-w-0 items-center justify-between gap-3 py-2">
-              <div className="min-w-0 [&>a]:text-base">
-                <SubjectLink id={result.releaseId} labels={labels} />
-              </div>
-              <div className="max-w-[48%] shrink-0 text-right">
-                <Score result={result} unit={first.unit} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {!!others.length && (
+        <section className="grid min-w-0 gap-2">
+          <h2 className={heading}>{selected ? m.benchmark_report_other_releases() : m.benchmark_report_scores()}</h2>
+          <ul className="divide-y border-y">
+            {others.map((result) => (
+              <li key={result.releaseId}>{observation(result)}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className={row}>
         <a
           className={buttonVariants({

@@ -71,7 +71,7 @@ with `client.accounts({ accountId }).preferences.get()`. Use `decodePreferencePa
 version and `sidebar` together. A null layout selects the site's defaults. The same `isSidebarSettings`
 validator runs on both sides. Replace the layout through the preference PATCH with `expectedVersion`, a
 `sidebar` value and an idempotency key. When replacing the layout, preserve `sidebar.feeds`, `feedTabs`,
-`feedMixes`, `feedTuning`, `interests`, `hiddenBookInterests`, `searchFeeds`, `zoneFeeds`, `topicFeeds` and
+`feedMixes`, `feedTuning`, `interests`, `hiddenBookInterests`, `searchFeeds`, `zoneFeeds`, `topicFeeds`, `authorUpdates` and
 `bookShelfPins`. Preserve the layout when changing feeds.
 Use `feedEventsBySource` and `sourcePreset` for compatible sources and events. Use `defaultSidebar`,
 `placement` and `arrangeSources` for the displayed layout. Pin membership belongs to each feed.
