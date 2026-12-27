@@ -9724,6 +9724,7 @@
   "library_hosted_retry": "저장한 장 다시 불러오기",
   "library_hosted_signed_out": "로그인하여 저장한 장부터 이어 읽으세요.",
   "library_hosted_stale": "이 페이지가 만료되었습니다. 최근에 저장한 장을 여세요.",
+  "chapterqueue_find": "미표시 찾기 · 최대 3페이지",
   "chapterqueue_title": "이어 보기",
   "chapterqueue_hint": "저장한 언어로 현재 공개된 장을 표시합니다. 이 브라우저에서 읽은 장을 표시하세요. 읽음을 다시 누르면 취소됩니다. 저장 위치는 그대로 유지됩니다.",
   "chapterqueue_previous": "이전 책",

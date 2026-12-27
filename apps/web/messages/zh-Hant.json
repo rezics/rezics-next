@@ -9724,6 +9724,7 @@
   "library_hosted_retry": "重新載入章節",
   "library_hosted_signed_out": "登入後可從儲存的章節繼續閱讀。",
   "library_hosted_stale": "此頁已過期，請開啟最近儲存的章節。",
+  "chapterqueue_find": "尋找未標記章節 · 最多 3 頁",
   "chapterqueue_title": "追更",
   "chapterqueue_hint": "依儲存的語言查看目前章節。閱讀標記僅儲存在此瀏覽器中，再次點按「已讀」即可取消。儲存的進度不變。",
   "chapterqueue_previous": "上一組書籍",

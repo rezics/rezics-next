@@ -9724,6 +9724,7 @@
   "library_hosted_retry": "Kapitel erneut laden",
   "library_hosted_signed_out": "Melde dich an, um weiterzulesen.",
   "library_hosted_stale": "Diese Seite ist abgelaufen. Öffne die zuletzt gespeicherten Kapitel.",
+  "chapterqueue_find": "Unmarkierte suchen · bis zu 3 Seiten",
   "chapterqueue_title": "Nachholen",
   "chapterqueue_hint": "Aktuelle Kapitel in der gespeicherten Sprache. Gelesene Kapitel in diesem Browser markieren. Zum Aufheben erneut Gelesen wählen. Die Leseposition bleibt erhalten.",
   "chapterqueue_previous": "Vorige Bücher",

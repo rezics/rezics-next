@@ -9724,6 +9724,7 @@
   "library_hosted_retry": "Recharger les chapitres",
   "library_hosted_signed_out": "Connectez-vous pour reprendre votre lecture.",
   "library_hosted_stale": "Cette page a expiré. Ouvrez les derniers chapitres enregistrés.",
+  "chapterqueue_find": "Chercher sans marque · 3 pages max.",
   "chapterqueue_title": "Rattraper",
   "chapterqueue_hint": "Chapitres actuels dans la langue enregistrée. Marquez vos lectures dans ce navigateur. Sélectionnez à nouveau Lu pour annuler. Votre position reste inchangée.",
   "chapterqueue_previous": "Livres précédents",

@@ -108,6 +108,7 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
     returning?.subjectId === subjectId && returning.revision === revision ? returning : first('next'),
   );
   const { cursor, direction, trail } = position;
+  const searchBudget = useRef(0);
   const [result, setResult] = useState<ChapterWindow>();
   const [marks, setMarks] = useState<ChapterMarks | null>(null);
   const [writing, setWriting] = useState(false);
@@ -138,6 +139,24 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
       if (signal.aborted || !owner.current()) return;
       const history = page.state === 'ready' ? await chapterMarks(scope, chapters(page), signal) : null;
       if (signal.aborted || !owner.current()) return;
+      // Stop on an unknown slot, a correction, or the first unmarked text. Skip at most two whole windows.
+      if (
+        page.state === 'ready' &&
+        history &&
+        searchBudget.current > 0 &&
+        page.nextCursor &&
+        !trail.prior.includes(page.nextCursor) &&
+        page.items.length &&
+        page.items.every((row) => row && history.get(row.occurrence) === 'read')
+      ) {
+        searchBudget.current--;
+        setPosition({
+          direction,
+          cursor: page.nextCursor,
+          trail: advanceTrail(trail, cursor, page.nextCursor, 'next'),
+        });
+        return;
+      }
       setResult(page);
       setMarks(history);
     }
@@ -164,10 +183,11 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
     );
   }, [result, returning, viewer, router, subjectId, revision]);
 
-  function move(next: WindowPosition) {
+  function move(next: WindowPosition, extraWindows = 0) {
     if (writing || !owner.current()) return;
     host.current?.focus({ preventScroll: true });
     host.current?.scrollIntoView({ block: 'start' });
+    searchBudget.current = extraWindows;
     setResult(undefined);
     setPosition(next);
   }
@@ -191,7 +211,7 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
   const available = rows.filter((row): row is QueueChapter => !!row);
   const pending = available.filter((row) => marks?.get(row.occurrence) !== 'read');
   const peers = identityPeers(
-    available,
+    page ? [page.saved, ...available] : available,
     (row) => row.occurrence,
     (row) => [row.title],
   );
@@ -270,6 +290,9 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
                 · <bdi lang={language}>{item.title}</bdi>
               </>
             )}
+            {page && !page.revised && marks?.get(page.saved.occurrence) === 'changed' && (
+              <span className="block font-medium text-foreground">{m.chapterqueue_changed({}, options)}</span>
+            )}
           </span>
         </a>
         {page && !page.revised && toggle(page.saved)}
@@ -324,6 +347,24 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
                   ? m.chapterqueue_start({}, options)
                   : m.gaprelease_end({}, options)}
             </p>
+          )}
+          {page.nextCursor && marks && pending.length === 0 && !trail.prior.includes(page.nextCursor) && (
+            <Button
+              {...control}
+              disabled={writing}
+              onClick={() =>
+                move(
+                  {
+                    direction,
+                    cursor: page.nextCursor ?? undefined,
+                    trail: advanceTrail(trail, cursor, page.nextCursor ?? undefined, 'next'),
+                  },
+                  2,
+                )
+              }
+            >
+              {m.chapterqueue_find({}, options)}
+            </Button>
           )}
           <VisitedPageNavigation
             section={heading + ' · ' + title}

@@ -102,7 +102,7 @@ export const readChapterWindow = createServerFn({ method: 'POST' })
 
     const page = await api.navigate(catalogueId, occurrenceId, {
       ...query,
-      revisionId: publication.releaseRevisionId,
+      revisionId: current.value.revisionId,
       direction,
       limit: '5',
       ...(cursor && { cursor }),

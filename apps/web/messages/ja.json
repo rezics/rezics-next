@@ -9724,6 +9724,7 @@
   "library_hosted_retry": "保存した章を再読み込み",
   "library_hosted_signed_out": "ログインして保存した章から読み進めましょう。",
   "library_hosted_stale": "このページの有効期限が切れました。最近保存した章を開いてください。",
+  "chapterqueue_find": "未記録を探す（最大3ページ）",
   "chapterqueue_title": "まとめて読む",
   "chapterqueue_hint": "保存した言語で現在の章を表示します。このブラウザで読んだ章を記録できます。既読をもう一度押すと取り消せます。保存位置は変わりません。",
   "chapterqueue_previous": "前の本",

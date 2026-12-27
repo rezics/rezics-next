@@ -78,6 +78,16 @@ function CurrentHostedCheckpointBooks(props: Props) {
   const [queue, setQueue] = useState<{ identity: object; returning: QueueOwner['returning'] } | null>(() =>
     !preview && origin?.queue && origin.current(client, locale, viewer) ? { identity, returning: origin.queue } : null,
   );
+  useLayoutEffect(() => {
+    if (!queue) return;
+    if (queue.identity !== identity) {
+      setQueue(null);
+      return;
+    }
+    const close = () => setQueue(null);
+    window.addEventListener('pagehide', close);
+    return () => window.removeEventListener('pagehide', close);
+  }, [queue, identity]);
   const showingQueue = queue?.identity === identity;
   const queueOwner =
     !preview && viewer && showingQueue

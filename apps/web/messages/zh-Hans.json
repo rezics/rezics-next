@@ -9724,6 +9724,7 @@
   "library_hosted_retry": "重新加载章节",
   "library_hosted_signed_out": "登录后可从保存的章节继续阅读。",
   "library_hosted_stale": "此页已过期，请打开最近保存的章节。",
+  "chapterqueue_find": "查找未标记章节 · 最多 3 页",
   "chapterqueue_title": "追更",
   "chapterqueue_hint": "按保存的语言查看当前章节。阅读标记仅保存在此浏览器中，再次点按“已读”即可取消。保存的进度不变。",
   "chapterqueue_previous": "上组书籍",
