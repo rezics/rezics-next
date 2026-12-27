@@ -129,6 +129,10 @@ const kindOriginalInvocation = new AsyncLocalStorage<boolean>();
 const compiledPermissionChecks = new AsyncLocalStorage<'compiled' | 'subject-detail'>();
 const exactReadInverse = new AsyncLocalStorage<'detail' | 'discussion'>();
 
+export function ordinaryPermissionPoint() {
+  return !compiledPermissionChecks.getStore() && !exactReadInverse.getStore();
+}
+
 /** Use compiled wire text and codecs. The signed detail reader also prepares its repeated point statement. */
 export function withCompiledPermissionChecks<T>(body: () => T, plan?: 'subject-detail'): T {
   return compiledPermissionChecks.run(plan ?? 'compiled', body);
@@ -1080,8 +1084,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         !!config.clock &&
         !shared &&
         !benefit &&
-        !compiledPermissionChecks.getStore() &&
-        !exactReadInverse.getStore() &&
+        ordinaryPermissionPoint() &&
         !isGlobalReachAction(action) &&
         (actor.kind === 'anonymous' || (actor.requestedBy === null && account?.operatorAccountId === null));
       const verifyFloor = await prepareAnonymousEligibility(

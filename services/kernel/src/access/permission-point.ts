@@ -1,9 +1,31 @@
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { appendSql, bindSqlOperands } from '../database/pg-parameters.ts';
-import type { AccessClient } from '../request/access.ts';
+import type { Access, AccessClient, AccessContext, Actor } from '../request/access.ts';
+import { accessCheck } from './check.ts';
 import type { PreparedEligibilityVerify, ReadEligibilityPoint } from './eligibility.ts';
 import permission from './permission-check.sql';
 import anonymous from './permission-check-anonymous.sql';
+
+// Choose the plan before the standard question is read. The actual Access
+// preparation still performs all identity, expiry and resource checks.
+type Available = (actor: Actor, pool: AccessContext['pool']) => boolean;
+const definitionReaders = new WeakMap<Access, Available>();
+export function installDefinitionPoint(access: Access, available: Available) {
+  const { prepare, authorize } = access;
+  definitionReaders.set(
+    access,
+    (actor, pool) => access.prepare === prepare && access.authorize === authorize && available(actor, pool),
+  );
+}
+
+export function supportsDefinitionPoint(
+  access: Access,
+  actor: Actor,
+  pool: AccessContext['pool'],
+  check: typeof accessCheck,
+) {
+  return check === accessCheck && definitionReaders.get(access)?.(actor, pool) === true;
+}
 
 // Correlate only the existing floor operand. All grant keys, T, scope handling
 // and deadlines remain owned by the installed permission evaluator.

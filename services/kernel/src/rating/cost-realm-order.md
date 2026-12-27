@@ -20,6 +20,9 @@ for the authority alone), prior eligibility/freshness, and rank-publication obse
 - The [standard question point](realm-rank-standard-question.sql) reads the home, question, caption and
   lifecycle in one statement. The other questions use BEGIN, SET LOCAL, partition point, metadata and COMMIT.
   Both visit at most four physical rows. Each releases the checkout before checking provenance.
+  For the installed standard reader the same statement can also perform [Global preparation](../semantic/standard-question-preparation.ts).
+  Throughout these bounds charge that statement here and count only the remaining authority statements
+  in `A_Q`. Keep the active Context probe in `R_Q`. Readers without this capability pay the full `A_Q`.
 - Population home: [one statement](realm-rank-prior.sql) reads the home, pending EXISTS and optional prior in
   the same snapshot. At most three physical rows. Pending EXISTS visits at most one exact population key.
 - Committed publication frontier: one statement through `realm_rank_generation_population_idx` for the exact
@@ -268,6 +271,11 @@ The per-set digest takes O(B) memory and O(B log B) local ordering work.
 this costs `6 + 2(A_R + A_Q)` statements and at most `14 + 2(R_R + R_Q) + 8H + 6B` table points.
 Two empty proofs cost `4 + 2(A_R + A_Q)`. Charge both reads on failure when both ran. Closing selection
 also runs on callback failure. No transaction or checkout spans callback work.
+
+For the installed [native point checks](../access/permission-costs-contract.md#final-permission-check)
+the combined preparation gives `A_R = 2, A_Q = 1` for anonymous readers and `A_R = 3, A_Q = 2` for
+direct humans with complete empty inverse coverage. This costs **12 or 16 statements** respectively for
+two nonempty proofs. Separate preparation adds one statement per selection at the same access costs.
 
 Separately calling `observeFigureScope` and two standalone `proveFigureBatch` operations performs five
 selections, costing `12 + 5(A_R + A_Q)` statements when nonempty and `10 + 5(A_R + A_Q)` when empty.

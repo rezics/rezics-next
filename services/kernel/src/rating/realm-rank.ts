@@ -50,6 +50,7 @@ import {
   ratingQuestionIdentity,
   ratingQuestionView,
   readVisibleRatingQuestion,
+  readStandardDefinition,
   requireGlobalQuestionRead,
   realmRankQuestionEligible,
   type QuestionMetadata,
@@ -565,50 +566,53 @@ type PriorObservation = {
   updating: boolean;
 };
 
-/** Standard metadata and its routed home share a single point. Release it before Global authority. */
-async function standardRankQuestion(deps: Dependencies, actor: Actor, deadline: number) {
+function standardMetadata(row: Awaited<ReturnType<typeof readStandardQuestion.run>>) {
   const partition = partitionOf(routeOf(STANDARD_QUESTION_ID)!);
-  const observed = await withBoundedReadConnection(
-    deps.pool,
-    deadline,
-    async (client) => {
-      const row = await nativeSourceQuery(client, readStandardQuestion, {
-        question_id: STANDARD_QUESTION_ID,
-        partition_no: partition,
-      });
-      if (!row) throw new CommandUnavailableError('deadline', partition);
-      if (row.writeState === 'moved') throw new CommandUnavailableError('moved', partition, row.movedTo);
-      if (row.id !== STANDARD_QUESTION_ID || row.realmId !== null) throw new ProblemError('not_found');
-      const { revision, label, grain, minimumUnits, maximumUnits, stepUnits } = row;
-      if (
-        revision == null ||
-        label == null ||
-        grain == null ||
-        minimumUnits == null ||
-        maximumUnits == null ||
-        stepUnits == null
-      )
-        throw new ProblemError('index_not_ready');
-      const question: QuestionMetadata = {
-        id: row.id,
-        ownerId: row.ownerId,
-        realmId: row.realmId,
-        meaning: row.meaning,
-        revision,
-        label,
-        grain,
-        minimumUnits,
-        maximumUnits,
-        stepUnits,
-        presentationLabel: row.presentationLabel,
-        labelRevision: row.labelRevision,
-        lifecycleState: row.lifecycleState,
-        lifecycleRevision: row.lifecycleRevision,
-      };
-      return { question, partition, epoch: row.homeEpoch, position: row.homePosition };
-    },
-    readOptions,
-  );
+  if (!row) throw new CommandUnavailableError('deadline', partition);
+  if (row.writeState === 'moved') throw new CommandUnavailableError('moved', partition, row.movedTo);
+  if (row.id !== STANDARD_QUESTION_ID || row.realmId !== null) throw new ProblemError('not_found');
+  const { revision, label, grain, minimumUnits, maximumUnits, stepUnits } = row;
+  if (
+    revision == null ||
+    label == null ||
+    grain == null ||
+    minimumUnits == null ||
+    maximumUnits == null ||
+    stepUnits == null
+  )
+    throw new ProblemError('index_not_ready');
+  const question: QuestionMetadata = {
+    id: row.id,
+    ownerId: row.ownerId,
+    realmId: row.realmId,
+    meaning: row.meaning,
+    revision,
+    label,
+    grain,
+    minimumUnits,
+    maximumUnits,
+    stepUnits,
+    presentationLabel: row.presentationLabel,
+    labelRevision: row.labelRevision,
+    lifecycleState: row.lifecycleState,
+    lifecycleRevision: row.lifecycleRevision,
+  };
+  return { question, partition, epoch: row.homeEpoch, position: row.homePosition };
+}
+
+async function standardAt(client: PoolClient) {
+  const row = await nativeSourceQuery(client, readStandardQuestion, {
+    question_id: STANDARD_QUESTION_ID,
+    partition_no: partitionOf(routeOf(STANDARD_QUESTION_ID)!),
+  });
+  return standardMetadata(row);
+}
+
+/** Complete the live Global check after releasing the metadata checkout on both paths. */
+async function standardRankQuestion(deps: Dependencies, actor: Actor, deadline: number) {
+  const combined = await readStandardDefinition(deps, actor, deadline, standardMetadata);
+  if (combined) return combined;
+  const observed = await withBoundedReadConnection(deps.pool, deadline, standardAt, readOptions);
   await requireGlobalQuestionRead(deps, actor, deadline);
   return observed;
 }
