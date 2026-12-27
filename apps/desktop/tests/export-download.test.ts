@@ -24,6 +24,37 @@ test('admits existing Collection and private Library export names', () => {
   expect(admittedExportFilename(webOrigin, { ...collection, filename })).toBe(filename);
 });
 
+test('offers reviewed JSON files without accepting arbitrary names or a different media type', () => {
+  for (const filename of [
+    'rezics-study-cards.json',
+    'rezics-passage-notebook.json',
+    'rezics-reading-status.json',
+    'rezics-personal-notes.json',
+    'playtest.json',
+    'unsent-writing.rezics.json',
+    'unsent-writing.raw-recovery.json',
+    'research-table-2026-08-17T01-02-03-004Z.json',
+    'note-20260817-010203Z.rezics.json',
+    'memo-20260817-010203Z.json',
+    'memos-20260817-010203Z-10.json',
+    `knowledge-authoring-${exportId}-${blobId}.json`,
+    `knowledge-public-${exportId}-${blobId}.json`,
+  ]) {
+    expect(admittedExportFilename(webOrigin, { ...library, filename })).toBe(filename);
+  }
+  expect(admittedExportFilename(webOrigin, { ...collection, filename: 'rezics-study-cards.json' })).toBeUndefined();
+  for (const filename of [
+    'rezics-study-cards-2.json',
+    'rezics-study-cards.json.exe',
+    '../playtest.json',
+    'research-table-private.json',
+    'memos-20260817-010203Z-11.json',
+    `knowledge-private-${exportId}-${blobId}.json`,
+  ]) {
+    expect(admittedExportFilename(webOrigin, { ...library, filename })).toBeUndefined();
+  }
+});
+
 test('keeps the baked loopback origin and port exact', () => {
   const origin = 'http://127.0.0.1:20010';
   const download = { ...collection, initiatorOrigin: origin, urlChain: [`blob:${origin}/${blobId}`] };

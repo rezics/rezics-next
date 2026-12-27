@@ -82,6 +82,19 @@ opens Home and leaves the chapter for a later attempt.
    pins through **File → Pinned Subjects**. You can keep five on this device. A pin
    remembers the entry and language. Saving to [Library](../personal/library.md) is separate.
 
+## Move study cards to another device
+
+1. In **Library → Continue → Account bookmarks**, open **Study cards → Transfer cards**.
+   With at least one card, choose **Download cards**.
+2. Save `rezics-study-cards.json` in a private folder. Check for an older file before replacing it.
+   If you cancel the system dialog, your deck stays in place. Choose **Download cards** to try again.
+3. Take the file to your other device. Sign in to the same account, open **Transfer cards** and
+   choose the file. Compare the questions and review dates. Select the cards you want to add
+   or replace, then choose **Import selected cards**.
+
+The file is unencrypted. It contains account and bookmark IDs, questions and review schedules.
+To see a passage, you still need its [bookmark and access to the book](reader.md).
+
 ## Read offline
 
 When a publisher allows a CC0 chapter to be kept, choose **Download chapter**.
