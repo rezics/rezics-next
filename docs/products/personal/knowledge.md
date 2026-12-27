@@ -153,7 +153,15 @@ another unshared notebook. Anyone granted access later can read the saved note.
 ## Follow the evidence
 
 Open **Research** at `/knowledge/research` or choose **Compare sources** in a published
-note. Add up to four public documents or passages. For example, check an edition’s
+note. Paste a public REZICS link or document ID. If you know the revision ID, enter
+it too. Choose **Inspect source**, compare versions and choose **Add source** under
+the reading you want. Closing inspection keeps your draft and place in the results.
+
+For a DOI or arXiv ID, check the external link and verify the title and version.
+Use **Find published notes by subject** to look for a REZICS publication separately.
+Matching titles alone cannot identify the paper.
+
+Compare up to four public documents or passages. For example, check an edition’s
 translator credit against a later correction. Choose **Check versions and review**.
 If another version is current, compare the text at the same passage. **Add current passage**
 keeps both versions. If the passage has disappeared, choose **Add whole version** and find
