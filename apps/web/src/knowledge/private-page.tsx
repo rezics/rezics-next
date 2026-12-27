@@ -2683,6 +2683,8 @@ function PrivateKnowledgeEditor({
       current={() => active.current}
     />
   );
+  const fromPassage =
+    returnClient && access.navigationBinding && knowledgeNavigationReturn(returnClient).hasPassage(access.navigationBinding, head);
   const returnLink = notebookReturn ?? (
     <Link
       to="/knowledge/notebooks/$notebookId"
@@ -2927,7 +2929,7 @@ function PrivateKnowledgeEditor({
       lifecycleHeadingRef={lifecycle.enabled ? lifecycleHeadingRef : undefined}
       returnLink={
         <>
-          {returnLink}
+          {!fromPassage && returnLink}
           {sourceReturn}
           {access.collaborationRole === 'editor' && access.revise === 'available' && (
             <NotebookHandover
@@ -3034,6 +3036,7 @@ function PrivateKnowledgeEditor({
             <div
               className={`flex min-w-0 flex-1 basis-24 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden ${versionRestored === 'paragraph' ? 'max-sm:basis-full' : ''}`}
             >
+              {fromPassage && returnLink}
               {((!reviewHead && (requiresHeadReview || showRevisionFailure)) || readbackIssue) && (
                 <Button
                   type="button"
@@ -3252,7 +3255,7 @@ function PrivateKnowledgeEditor({
             <div hidden={preview}>
               <DocumentDraftFields
                 personal={!access.collaborationRole}
-                arrival={access.navigationBinding && !dirty && !preview && !formLocked && !editorPending
+                arrival={fromPassage && access.navigationBinding && !dirty && !preview && !formLocked && !editorPending
                   ? { head, binding: access.navigationBinding } : undefined}
                 preview={preview}
                 previewArticle={previewArticle}
