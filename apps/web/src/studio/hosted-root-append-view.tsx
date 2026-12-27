@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { previewBookAtlas } from '../books/reader/atlas';
+import { previewStudioExtension } from './draft-preview';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -177,7 +177,7 @@ export function HostedRootAppendView({ visit, locale }: { visit: HostedRootAppen
               <time dateTime={selection.revision.savedAt}>{fullDateTime(selection.revision.savedAt, locale)}</time>
               <ExactVersionDetails exact={selection.revision.exact} />
               <DocumentBody
-                renderExtension={previewBookAtlas}
+                renderExtension={previewStudioExtension}
                 document={selection.revision.body}
                 visitKey={JSON.stringify([selection.revision.exact, locale])}
               />

@@ -2683,7 +2683,7 @@
       "kind": "UI/transport library",
       "owner": "web",
       "paths": ["packages/narrata/src/**"],
-      "publicEntries": ["@rezics/narrata"],
+      "publicEntries": ["@rezics/narrata", "@rezics/narrata/storm-ledger"],
       "allowedDependencies": ["document"],
       "capabilities": ["gamebook-execution"]
     },

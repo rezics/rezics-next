@@ -4182,7 +4182,7 @@ WITH RECURSIVE encoded AS (
     AND native->>'sort' IN ('id','name','relevance') AND native->>'after' IS NULL
     AND (native - ARRAY['size','pageSize','sort','filter','filterDocument','text','query','boost','textField','creditQualifiers',
       'representation','comparator','overflowProperties','populationCoverage'])='{}'::jsonb
-    AND (NOT members ? 'populationCoverage' OR members->'populationCoverage'='["value","intrinsic-v1"]'::jsonb)
+    AND (NOT members ? 'populationCoverage' OR members->'populationCoverage'='["value","intrinsic-v2"]'::jsonb)
     AND jsonb_typeof(native->'overflowProperties')='array'
     AND (members->'text'='["undefined"]'::jsonb OR (jsonb_typeof(native->'text')='object' AND jsonb_typeof(native->'query')='object'))
     AND (native->>'textField' IS NULL OR native->>'textField'='credited_creator')
@@ -7270,6 +7270,7 @@ DECLARE
   physical_state text;
   physical_incarnation uuid;
   named_only boolean;
+  shelf_domain jsonb;
 BEGIN
   SELECT g.state,g.incarnation INTO physical_state,physical_incarnation
     FROM search.discovery_generation g
@@ -7277,12 +7278,32 @@ BEGIN
       regexp_replace($1,'discovery-g[1-9][0-9]*$',''),substring($1 FROM 'discovery-g([1-9][0-9]{0,17})$')::bigint)
       AND g.index_uuid=$2 AND g.state IN ('active','ready','retiring');
   named_only := physical_state IN ('ready','retiring');
+  -- A plain Book shelf has its own predicate, PIT and cursor. Only the active
+  -- allocation can lend the background population to an ordinary name read.
+  IF physical_state='active' AND $4 IS NULL AND NOT $6 THEN
+    SELECT shape.domain INTO shelf_domain
+    FROM semantic.public_filter_read_definition d
+    CROSS JOIN LATERAL semantic.discovery_read_shape(d.capture) shape
+    CROSS JOIN LATERAL (SELECT shape.native#>'{filterDocument,and}' AS leaves) f
+    CROSS JOIN LATERAL (SELECT CASE
+      WHEN leaves->0='{"type":{"in":["schema:Book"]}}'::jsonb THEN leaves->1
+      WHEN leaves->1='{"type":{"in":["schema:Book"]}}'::jsonb THEN leaves->0
+    END AS term) choice
+    WHERE (d.partition_no,d.read_definition)=(0,$3)
+      AND '["order","name"]'=ANY(d.coverage_keys)
+      AND shape.native->>'sort'='name' AND shape.native->>'text' IS NULL
+      AND shape.native->>'textField' IS NULL AND shape.native->>'creditQualifiers' IS NULL
+      AND shape.native->'overflowProperties' IN ('["schema:keywords"]'::jsonb,'["schema:genre"]'::jsonb)
+      AND leaves->2 IS NULL AND jsonb_typeof(term#>'{statement,in,0}')='string'
+      AND term=jsonb_build_object('statement',jsonb_build_object(
+        'property',shape.native#>>'{overflowProperties,0}','in',term#>'{statement,in}'));
+  END IF;
   -- Ready and retiring copies require their published Book view. A serving
   -- Book attachment on an active copy can use the same keyed proof when the
   -- view still identifies the current release and physical allocation.
-  IF named_only OR ($6 AND physical_state='active') THEN
+  IF named_only OR ($6 AND physical_state='active') OR shelf_domain IS NOT NULL THEN
     RETURN QUERY WITH child AS MATERIALIZED (
-      SELECT d.*,d.discovery_book_domain AS domain
+      SELECT d.*,coalesce(shelf_domain,d.discovery_book_domain) AS domain
       FROM semantic.public_filter_read_definition d
       WHERE (d.partition_no,d.read_definition)=(0,$3) AND '["domain","accounts"]'=ANY(d.coverage_keys)
     ), parent AS MATERIALIZED (
@@ -7312,6 +7333,12 @@ BEGIN
       AND NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(proof.registration,proof.generation))
     LIMIT 1;
     IF FOUND OR named_only THEN RETURN; END IF;
+    -- Never enumerate unrelated shelf registrations on a cold or stale pointer.
+    -- The exact query can still resume or prepare its own receiver.
+    IF shelf_domain IS NOT NULL THEN
+      RETURN QUERY SELECT c.* FROM semantic.public_filter_exact_scope_coverage($1,$2,$3,NULL,$5) c;
+      RETURN;
+    END IF;
   END IF;
   -- A pinned same-definition call already names the original. This also terminates
   -- the recursive lookups made by older native coverage implementations.

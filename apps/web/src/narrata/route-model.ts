@@ -1,5 +1,5 @@
 import { advance, decision, destination, type Position, type Visit } from '@rezics/narrata';
-import type { GamebookSource } from './contract';
+import { ReaderFailure, type GamebookSource } from './contract';
 import type { StoryNode, StoryStep } from './contents/route';
 import type { NarrataReaderCopy } from './reader-copy';
 import { chapterReader, type ChapterRead, type Reading, type Stop } from './session';
@@ -12,10 +12,15 @@ function positionKey({ occurrenceId, point }: Position) {
 
 /** The reader's recent confirmed visits are distinct, even where the chapter graph joins or loops.
  * Spoiler previews are advisory. They have no save capability and only resolve a requested destination. */
-export async function localRoute(source: GamebookSource, reading: Reading, copy: NarrataReaderCopy) {
+export async function localRoute(
+  source: GamebookSource,
+  reading: Reading,
+  copy: NarrataReaderCopy,
+  center = reading.step,
+) {
   const chapter = chapterReader(source, reading.preference, reading.chapter);
-  const targets = new Map<string, { position: Position; visit?: Visit }>();
-  const identities = new Map<string, string>();
+  let targets = new Map<string, { position: Position; visit?: Visit }>();
+  let identities = new Map<string, string>();
   function keyOf(visit: Visit) {
     const state = JSON.stringify([
       positionKey(visit.position),
@@ -31,15 +36,23 @@ export async function localRoute(source: GamebookSource, reading: Reading, copy:
     return id;
   }
   const stops: Stop[] = [];
-  for await (const stop of reading.timeline.path(6)) stops.push(stop);
-  const rows = await Promise.all(stops.map(({ visit }) => chapter(visit.position.occurrenceId).catch(() => null)));
+  for await (const stop of reading.timeline.path(6, center)) stops.push(stop);
+  const rows = await Promise.all(
+    stops.map(({ visit }) =>
+      chapter(visit.position.occurrenceId).catch((error: unknown) => {
+        if (error instanceof ReaderFailure && error.kind === 'denied') return null;
+        throw error;
+      }),
+    ),
+  );
 
   function node(visit: Visit, body: ChapterRead, taken: readonly string[] = [], returned = false): StoryNode {
     const view = decision(body.program, visit);
     function remember(position: Position, selection: string[]) {
       let key: string;
       try {
-        const next = advance(body.program, visit, 0, selection);
+        // A preview inherits the fork and call stack, both bounded by this synthetic parent.
+        const next = advance(body.program, visit, visit.parent, selection);
         key = keyOf(next);
         if (!targets.has(key)) targets.set(key, { position, visit: next });
       } catch {
@@ -78,12 +91,24 @@ export async function localRoute(source: GamebookSource, reading: Reading, copy:
       return { step, ...node(visit, body, next?.selected, !!next && !next.selected.length) };
     })
     .reverse();
+  // Each disclosure can share simultaneous reads of the same branch. A new
+  // disclosure needs fresh authority even if the private save has not moved.
+  const confirmedTargets = new Map(targets);
+  const confirmedIdentities = new Map(identities);
+  let preview = chapterReader(source, reading.preference);
   return {
     steps,
+    hide() {
+      preview = chapterReader(source, reading.preference);
+      targets = new Map(confirmedTargets);
+      identities = new Map(confirmedIdentities);
+    },
     async expand(id: string): Promise<StoryNode> {
       const target = targets.get(id);
       if (!target) throw new Error('Unknown route branch');
-      const body = await chapter(target.position.occurrenceId);
+      const read = preview;
+      const body = await read(target.position.occurrenceId);
+      if (read !== preview) throw new ReaderFailure('denied');
       if (!target.visit) return { id, title: body.title, href: body.href, choices: [] };
       return node(target.visit, body);
     },

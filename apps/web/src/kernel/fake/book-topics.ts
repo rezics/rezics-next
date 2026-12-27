@@ -7,9 +7,9 @@ import { isRecord, languageList } from './languages';
 // Use the same fictional works as the Zone. An exact intersection can be empty.
 const works = catalogue.filter((entry) => entry.type === 'schema:Book');
 type Hold = { facets?: Promise<void>; books?: Promise<void> };
-let visit: { plain: boolean; pending: Set<string>; hold: Hold; works: typeof works } | undefined;
+let visit: { plain: boolean; pending: Set<string>; hold: Hold; works: typeof works; started?: Set<string> } | undefined;
 export function prepareBookTopics(
-  mode: 'catalogue' | 'plain' | 'cold' | 'limited' | 'partial' = 'catalogue',
+  mode: 'catalogue' | 'plain' | 'cold' | 'limited' | 'partial' | 'shuffle' = 'catalogue',
   hold: Hold = {},
 ) {
   const pending = new Set<string>();
@@ -17,10 +17,11 @@ export function prepareBookTopics(
   if (mode === 'cold') pending.add('all');
   if (mode === 'limited') pending.add('crossing');
   const owner = (visit = {
-    plain: mode !== 'catalogue' && mode !== 'partial',
+    plain: mode === 'plain' || mode === 'cold' || mode === 'limited',
     pending,
     hold,
-    works: mode === 'partial' ? works.slice(0, 4) : works,
+    works: mode === 'partial' || mode === 'shuffle' ? works.slice(0, 4) : works,
+    ...(mode === 'shuffle' ? { started: new Set<string>() } : {}),
   });
   return () => {
     if (visit === owner) visit = undefined;
@@ -122,6 +123,14 @@ export const routes: FakeRoute[] = [
           next: null,
           as_of: '2026-12-01T00:00:00.000Z',
         };
+      // Each filtered list needs its own first preparation, even when its name is ready.
+      if (owner.started) {
+        const key = JSON.stringify(input.filter);
+        if (!owner.started.has(key)) {
+          owner.started.add(key);
+          return { status: 503, code: 'index_not_ready', headers: { 'retry-after': '1' } };
+        }
+      }
       const start = input.cursor === 'later' ? 2 : 0;
       return {
         status: 200,

@@ -28,10 +28,13 @@ export function createApplicationDataStore<K extends string, V>({
   name,
   isKey,
   isValue,
+  reserveBytes,
 }: {
   name: string;
   isKey(input: unknown): input is Key<K>;
   isValue(kind: K, input: unknown): input is V;
+  /** An installed product can charge for bounded growth needed to reopen an existing record. */
+  reserveBytes?(value: V): number;
 }) {
   if (!/^[a-z][a-z_]{0,31}$/u.test(name)) throw new TypeError('Invalid application namespace.');
 
@@ -149,7 +152,9 @@ export function createApplicationDataStore<K extends string, V>({
     if ((row?.revision ?? 0) !== input.expectedRevision) throw new ProblemError('conflict');
     if (row) present(row, state.generation);
     const encoded = input.value === null ? null : JSON.stringify(input.value);
-    const bytes = encoded === null ? 0 : Buffer.byteLength(encoded);
+    const reserve = input.value === null ? 0 : (reserveBytes?.(input.value) ?? 0);
+    if (!Number.isSafeInteger(reserve) || reserve < 0) throw new ProblemError('dependency_unavailable');
+    const bytes = encoded === null ? 0 : Buffer.byteLength(encoded) + reserve;
     const count = state.record_count + (row ? 0 : 1);
     const used = state.used_bytes + bytes - (row?.bytes ?? 0);
     if (count > limits.records || used > limits.bytes || bytes > limits.recordBytes)

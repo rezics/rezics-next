@@ -133,7 +133,7 @@ test('reopened page reads without CSRF, offers explicit eligible targets, and re
     expect(buttons(m.library_window_previous())[0]!.disabled).toBe(false);
     await move(m.library_window_previous(), { state: 'unavailable' });
     expect(host.textContent).toContain(m.library_bulk_undo_expired());
-    expect(host.textContent).toContain(m.bulk_operation_unavailable());
+    expect(host.textContent).not.toContain(m.bulk_operation_unavailable());
     expect(host.textContent).toContain(m.rwshelfoperation_read_retry());
     expect(reads.at(-1)!.data.cursor).toBe('second');
     await move(m.library_window_retry(), { ...ready, page: { outcomes: [rows[1]!], next: 'third' } });

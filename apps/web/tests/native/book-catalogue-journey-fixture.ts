@@ -17,7 +17,8 @@ import { subjectPartition } from '../../../../services/kernel/src/search/source.
 import { buildSearchImage, cgroupArgs, waitForSearch } from '../../../../services/kernel/scripts/search.ts';
 import { currentNativeLifecycle } from './lifecycle.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
-import { startNativeWebStack, type NativeWebStack } from './stack.ts';
+import { startNativeBookStack } from './book-stack.ts';
+import { type NativeWebStack } from './stack.ts';
 import { readSubjectPublicationFrontier } from './subject-publication-observation.ts';
 import { BookColdSearchTimeoutError } from './book-catalogue-acceptance.ts';
 
@@ -748,7 +749,7 @@ export async function startBookCatalogueJourneyFixture(
   const observeShelfReturn = scope !== 'shelf-boundary';
   if (observeShelfReturn) await prepareNativeAuthMessages();
   const searchContainer = shelfOnly ? undefined : await prepareBookCatalogueSearch();
-  const stack = await startNativeWebStack({
+  const stack = await startNativeBookStack({
     writeRateOverrides,
     bookCatalogue: !shelfOnly,
     observeBookSearchPreparation: !shelfOnly,

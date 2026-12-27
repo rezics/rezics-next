@@ -124,7 +124,7 @@ async function prepareFixture(db: GrowthDatabase, bookSearchFacets: boolean) {
     'schema:author',
     'schema:inLanguage',
     'ex:credit',
-    ...(bookSearchFacets ? ['schema:keywords', 'schema:wordCount'] : []),
+    ...(bookSearchFacets ? ['schema:genre', 'schema:keywords', 'schema:wordCount'] : []),
   ].sort();
   await bootstrapRelease(db.pool, release);
   const digest = releaseDigest(release);

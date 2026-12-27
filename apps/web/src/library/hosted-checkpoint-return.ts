@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { AnyRouter } from '@tanstack/react-router';
+import type { AnyRouter, RouterHistory } from '@tanstack/react-router';
 import type { Locale } from '../paraglide/runtime.js';
 import type { CheckpointReturnPage } from './hosted-checkpoint-window';
 
@@ -22,13 +22,23 @@ type Visit = Origin & {
 // One cursor and live reader visit per router. Neither the checkpoint nor the list address enters history state.
 const visits = new WeakMap<AnyRouter, Visit>();
 
+// A detour through interactive reading remains part of the same Book visit.
+// Keep the private return in memory and check the reader again on the way back.
+function sameBook(reader: string, address: { pathname: string; href: string }, subjectId: string) {
+  if (address.pathname === reader) return true;
+  return (
+    address.pathname === reader.replace(/\/read$/, '/play') &&
+    new URL(address.href, 'https://rezics.invalid').searchParams.get('subject') === subjectId
+  );
+}
+
 export function rememberSavedChapter(
   router: AnyRouter,
   expected: string,
   origin: Origin & Pick<Visit, 'preview' | 'subjectId'>,
 ) {
   visits.get(router)?.retire();
-  const history = router.history;
+  const history: RouterHistory = router.history;
   const { href, state } = history.location;
   const index = state.__TSR_index;
   if (!Number.isSafeInteger(index) || state.__TSR_key !== origin.key) return;
@@ -66,7 +76,7 @@ export function rememberSavedChapter(
       delete visit.readerKey;
       return;
     } else if (
-      location.pathname !== book ||
+      !sameBook(book, location, origin.subjectId) ||
       step <= index ||
       (!visit.readerKey && (action.type === 'PUSH' || action.type === 'REPLACE'))
     ) {

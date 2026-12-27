@@ -118,7 +118,13 @@ function HostedChapterStudioVisit({
   return (
     <div className="mx-auto w-full max-w-screen-2xl space-y-4 px-4 py-6">
       <div className="studio-action-row">
-        <Button className="ui-control" ref={back} type="button" variant="outline" onClick={() => departure.requestNavigation(onBack)}>
+        <Button
+          className="ui-control"
+          ref={back}
+          type="button"
+          variant="outline"
+          onClick={() => departure.requestNavigation(onBack)}
+        >
           {m.studio_point_back_draft({}, options)}
         </Button>
       </div>
@@ -155,6 +161,8 @@ function HostedChapterStudioVisit({
           port={read.port}
           deviceDraftViewer={owner.viewer}
           presentation={{ editor: () => ({ lang: chapter.item.selectedLanguage ?? locale }) }}
+          chapterOccurrenceId={chapter.item.occurrenceId}
+          {...(owner.item.threadId === null ? { chapterCsrfToken: csrfToken } : {})}
           chapterOutline={{ catalogueId, revision: chapter.revisionId, native: hostedOutlineWindowNative }}
         />
       ) : null}

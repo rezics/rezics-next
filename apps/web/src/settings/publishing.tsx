@@ -128,8 +128,13 @@ function InvitationEditor({
   );
 }
 
-function Recipient({ grant, identities }: { grant: PublishingGrant; identities: Publisher[] }) {
-  const account = identities.find(({ id }) => id === grant.recipient.id);
+type GrantDetails = { grant: PublishingGrant; account: Publisher | undefined };
+
+function grantDetails(grant: PublishingGrant, page: GrantPage): GrantDetails {
+  return { grant, account: page.identities.find(({ id }) => id === grant.recipient.id) };
+}
+
+function Recipient({ grant, account, status }: GrantDetails & { status?: string }) {
   const role =
     grant.recipient.kind === 'organization'
       ? grant.recipient.role === 'owner'
@@ -140,9 +145,10 @@ function Recipient({ grant, identities }: { grant: PublishingGrant; identities: 
         : null;
   return (
     <div className="min-w-0 wrap-anywhere">
-      <p className="font-medium">
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-medium">
         <bdi>{account ? account.displayName || publisherName(account) : m.access_unknown_account()}</bdi>
-        {role && <span className="text-sm text-muted-foreground"> · {role}</span>}
+        {status && <span className="rounded-md bg-muted px-2 py-0.5 text-sm">{status}</span>}
+        {role && <span className="text-sm text-muted-foreground">{role}</span>}
       </p>
       {account?.handle && account.displayName && (
         <bdi className="block text-sm text-muted-foreground">@{account.handle}</bdi>
@@ -172,7 +178,10 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
   const [pages, setPages] = useState<string[]>([]);
   const [readState, setReadState] = useState<'loading' | 'error' | 'ready'>('loading');
   const [version, setVersion] = useState(0);
-  const [revoke, setRevoke] = useState<PublishingGrant>();
+  const [revoke, setRevoke] = useState<GrantDetails>();
+  const [receipt, setReceipt] = useState<GrantDetails>();
+  // Native revocation is terminal for this exact grant. Never revive it from an older list observation.
+  const [revoked, setRevoked] = useState<ReadonlySet<string>>(() => new Set());
   const [retry, setRetry] = useState<Command>();
   const [writing, setWriting] = useState(false);
   const activeWrite = useRef<AbortController | null>(null);
@@ -180,6 +189,7 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
   const heading = useRef<HTMLHeadingElement>(null);
   const restoreFocus = useRef(false);
   const listHeading = useRef<HTMLHeadingElement>(null);
+  const receiptHeading = useRef<HTMLDivElement>(null);
   const viewer = owner.subject;
   const locked = writing || !!retry;
   const dirty = editor === 'grant' || locked;
@@ -194,6 +204,7 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
       setEditor(next === 'invalid' ? undefined : 'grant');
       setMessage('');
       setCreated(undefined);
+      setReceipt(undefined);
     }
     if (fragment.startsWith(pairingPrefix)) {
       void router.navigate({
@@ -212,6 +223,9 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
       heading.current?.focus();
     }
   }, [editor, created]);
+  useLayoutEffect(() => {
+    if (receipt && !writing) receiptHeading.current?.focus();
+  }, [receipt, writing]);
   useLayoutEffect(() => () => activeWrite.current?.abort(), []);
   useEffect(() => {
     if (viewer && current()) return observeInvitations(viewer, setSaved);
@@ -248,6 +262,7 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
   function changePage(next: string[]) {
     setMessage('');
     setCreated(undefined);
+    setReceipt(undefined);
     setPages(next);
     listHeading.current?.focus();
     listHeading.current?.scrollIntoView({ block: 'start' });
@@ -256,6 +271,12 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
   async function write(command: Command) {
     const token = owner.credential();
     if (!viewer || !token || !current() || activeWrite.current || (retry && command !== retry)) return;
+    if (command.op === 'revoke' && !retry) {
+      if (!revoke || revoke.grant.accountId !== viewer || revoke.grant.grantId !== command.grantId) return;
+      setReceipt(revoke);
+      setRevoke(undefined);
+      if (created?.grantId === command.grantId) setCreated(undefined);
+    }
     const active = new AbortController();
     activeWrite.current = active;
     setWriting(true);
@@ -273,31 +294,35 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
       setCreated(result.grant);
       close(m.access_saved());
       setPages([]);
-    } else if (result.state === 'revoked') {
-      if (command.op === 'revoke' && created?.grantId === command.grantId) setCreated(undefined);
-      setPage(
-        (old) =>
-          old && {
-            ...old,
-            grants: old.grants.map((grant) =>
-              command.op === 'revoke' && grant.grantId === command.grantId ? { ...grant, status: 'revoked' } : grant,
-            ),
-          },
-      );
-      setMessage(m.publishing_revoked());
-      heading.current?.focus();
-    } else setMessage(m.publishing_refused());
+    } else if (result.state === 'revoked' && command.op === 'revoke') {
+      setRevoked((ids) => new Set(ids).add(command.grantId));
+    } else {
+      setReceipt(undefined);
+      setMessage(m.publishing_refused());
+    }
     setVersion((v) => v + 1);
   }
 
   function start(op: 'grant' | 'invitation', text = '') {
     setCreated(undefined);
+    setReceipt(undefined);
     setInitial(text);
     setEditor(op);
     setMessage('');
     setPairing(null);
   }
 
+  const confirmed = receipt && revoked.has(receipt.grant.grantId);
+  const recovery = retry && !writing && (
+    <div className="space-y-2">
+      <p role="alert">
+        {m.access_uncertain()} {m.access_retry_help()}
+      </p>
+      <Button type="button" className="ui-control" onClick={() => void write(retry)}>
+        {m.access_retry_operation()}
+      </Button>
+    </div>
+  );
   return (
     <section
       id="publishing"
@@ -348,17 +373,8 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
             </>
           )}
           {message && <p role="status">{message}</p>}
-          {writing && <p role="status">{m.access_loading()}</p>}
-          {retry && !writing && (
-            <div className="space-y-2">
-              <p role="alert">
-                {m.access_uncertain()} {m.access_retry_help()}
-              </p>
-              <Button type="button" className="ui-control" onClick={() => void write(retry)}>
-                {m.access_retry_operation()}
-              </Button>
-            </div>
-          )}
+          {!receipt && writing && <p role="status">{m.access_loading()}</p>}
+          {!receipt && recovery}
           {!editor && (
             <>
               {created && (created.status === 'active' || created.status === 'pending') && (
@@ -414,27 +430,53 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
                     {m.managed_refresh()}
                   </Button>
                 </div>
+                {receipt && (
+                  <div
+                    ref={receiptHeading}
+                    tabIndex={-1}
+                    className="scroll-my-24 space-y-2 border-b py-4 focus-visible:outline-offset-4"
+                  >
+                    <div role="status" className="space-y-1">
+                      <Recipient
+                        {...receipt}
+                        status={
+                          confirmed
+                            ? m.publishing_revoked()
+                            : writing
+                              ? m.publishing_revoking()
+                              : m.publishing_revoke_unknown()
+                        }
+                      />
+                      <GrantScope grant={receipt.grant} original />
+                      {confirmed && <p className="text-sm">{m.publishing_other_grants()}</p>}
+                    </div>
+                    {recovery}
+                  </div>
+                )}
                 {readState === 'loading' && <p role="status">{m.access_loading()}</p>}
-                {readState === 'error' && <p role="alert">{m.access_unavailable()}</p>}
+                {readState === 'error' && <p role="alert">{m.publishing_list_unavailable()}</p>}
                 {page && (
                   <>
-                    {!page.grants.length && !pages.length && !page.next && (
+                    {!receipt && !page.grants.length && !pages.length && !page.next && (
                       <p className="py-2 text-sm">{m.publishing_none()}</p>
                     )}
                     <ul className="divide-y" inert={locked || readState === 'loading'}>
-                      {page.grants.map((grant) => (
-                        <li
-                          className="flex min-w-0 flex-wrap items-start justify-between gap-3 py-4"
-                          key={grant.grantId}
-                        >
-                          <div className="min-w-0 flex-1 basis-52 space-y-2">
-                            <Recipient grant={grant} identities={page.identities} />
-                            <GrantScope grant={grant} />
-                          </div>
-                          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm sm:max-w-72 sm:justify-end">
-                            <span className="font-medium">{grantStatus(grant.status)}</span>
-                            {(grant.status === 'active' || grant.status === 'pending') && (
-                              <>
+                      {page.grants.map((grant) => {
+                        if (grant.grantId === receipt?.grant.grantId) return null;
+                        const status = revoked.has(grant.grantId) ? 'revoked' : grant.status;
+                        const ended = status === 'revoked' || status === 'expired';
+                        const details = grantDetails(grant, page);
+                        return (
+                          <li
+                            className="flex min-w-0 flex-wrap items-start justify-between gap-3 py-4"
+                            key={grant.grantId}
+                          >
+                            <div className="min-w-0 flex-1 basis-52 space-y-2">
+                              <Recipient {...details} status={grantStatus(status)} />
+                              <GrantScope grant={grant} original={ended} />
+                            </div>
+                            {(status === 'active' || status === 'pending') && (
+                              <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm sm:max-w-72 sm:justify-end">
                                 {grant.grantId !== created?.grantId && <ShareInvitation grant={grant} />}
                                 <Button
                                   className="ui-control"
@@ -442,16 +484,16 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
                                   type="button"
                                   onClick={(event) => {
                                     trigger.current = event.currentTarget;
-                                    setRevoke(grant);
+                                    setRevoke(details);
                                   }}
                                 >
                                   {m.access_revoke()}
                                 </Button>
-                              </>
+                              </div>
                             )}
-                          </div>
-                        </li>
-                      ))}
+                          </li>
+                        );
+                      })}
                     </ul>
                     <div className="flex flex-wrap gap-2">
                       {pages.length > 0 && (
@@ -484,13 +526,10 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
                         cancelLabel={m.action_cancel()}
                         confirmLabel={m.access_revoke()}
                         onCancel={() => setRevoke(undefined)}
-                        onConfirm={() => {
-                          setRevoke(undefined);
-                          void write({ op: 'revoke', grantId: revoke.grantId, key: ambient.id() });
-                        }}
+                        onConfirm={() => void write({ op: 'revoke', grantId: revoke.grant.grantId, key: ambient.id() })}
                       >
-                        <Recipient grant={revoke} identities={page.identities} />
-                        <GrantScope grant={revoke} />
+                        <Recipient {...revoke} />
+                        <GrantScope grant={revoke.grant} />
                       </AccountConfirmationDialog>
                     )}
                   </>

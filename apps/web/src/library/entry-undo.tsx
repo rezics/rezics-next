@@ -4,7 +4,12 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Exposure } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
-import type { LibraryRemoveInput, LibraryRestoreReceipt, LibraryRestoreResult } from './entries-read';
+import type {
+  LibraryRemoveInput,
+  LibraryRestoreReceipt,
+  LibraryRestoreResult,
+  ReloadedLibraryEntry,
+} from './entries-read';
 import { LibraryTitle } from './title';
 
 export type EntryFormContext = { locale: string; csrfToken?: string | null; returnTo?: string };
@@ -132,28 +137,36 @@ export function EntryRestoreFeedback({ restore, locale }: { restore: LibraryRest
   return (
     <div className="min-w-0 max-w-full space-y-3 [overflow-wrap:anywhere]">
       {message ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-sm font-medium">
           {message}
         </p>
       ) : null}
-      {entry && (entry.subject || entry.stateLabel) ? (
-        <article
-          data-restored-entry
-          data-entry-revision={entry.revision}
-          className="min-w-0 max-w-full rounded-lg border border-border p-4"
-        >
-          <p className="font-medium">
-            {entry.subject ? (
-              <LibraryTitle label={entry.subject.label} locale={locale} />
-            ) : (
-              m.library_subject_unavailable()
-            )}
-          </p>
-          {entry.stateLabel && <p className="text-sm text-muted-foreground">{entry.stateLabel}</p>}
-        </article>
-      ) : null}
+      {entry ? <ReceivedEntry entry={entry} locale={locale} /> : null}
     </div>
   );
+}
+
+function ReceivedEntry({
+  entry,
+  locale,
+  conflict = false,
+}: {
+  entry: ReloadedLibraryEntry;
+  locale: string;
+  conflict?: boolean;
+}) {
+  return entry.subject || entry.stateLabel ? (
+    <article
+      data-restored-entry={conflict ? undefined : true}
+      data-entry-revision={entry.revision}
+      className="min-w-0 max-w-full rounded-lg border border-border p-4"
+    >
+      <p className="font-medium">
+        {entry.subject ? <LibraryTitle label={entry.subject.label} locale={locale} /> : m.library_subject_unavailable()}
+      </p>
+      {entry.stateLabel && <p className="text-sm text-muted-foreground">{entry.stateLabel}</p>}
+    </article>
+  ) : null;
 }
 
 export function EntryFormPage({
@@ -175,34 +188,55 @@ export function EntryFormPage({
   conflict?: boolean;
   retryRemove?: LibraryRemoveInput | undefined;
 }) {
+  const library = `/${locale}/library`;
+  const ended = restore && !restore.ok && (restore.reason === 'stale' || restore.reason === 'expired');
+  // A missing original key cannot be replaced by the key generated for a first Undo.
+  const retry =
+    !!undo?.idempotencyKey &&
+    !!restore &&
+    !restore.ok &&
+    ['unavailable', 'closed', 'signed-out'].includes(restore.reason);
   return (
     <main className="mx-auto min-w-0 max-w-2xl space-y-6 p-6 text-foreground [overflow-wrap:anywhere]">
       <h1 className="text-2xl font-semibold">{m.library_heading()}</h1>
-      {undo ? (
-        <EntryUndoForm
-          undo={undo}
-          admitted
-          retry={!!restore && !restore.ok}
-          locale={locale}
-          csrfToken={csrfToken}
-          returnTo={returnTo}
-        />
+      {conflict ? <p role="status">{m.library_conflict()}</p> : null}
+      {conflict && restore?.ok ? (
+        <ReceivedEntry entry={restore.entry} locale={locale} conflict />
+      ) : restore && !restore.ok && restore.reason === 'expired' ? (
+        <p role="status" className="text-sm font-medium">
+          {m.library_entry_restore_deadline_ended()}
+        </p>
+      ) : retry ? (
+        <div className="space-y-1">
+          {restore.reason === 'closed' && <p>{m.platform_closed_message()}</p>}
+          <p role="status">{m.library_entry_restore_unconfirmed()}</p>
+          <p className="text-sm text-muted-foreground">{m.library_entry_restore_original_deadline()}</p>
+        </div>
+      ) : restore ? (
+        <EntryRestoreFeedback restore={restore} locale={locale} />
+      ) : null}
+      {undo && (!restore || retry) ? (
+        <EntryUndoForm undo={undo} admitted retry={retry} locale={locale} csrfToken={csrfToken} returnTo={returnTo} />
       ) : null}
       {retryRemove ? (
         <EntryRemoveForm admitted {...retryRemove} locale={locale} csrfToken={csrfToken} returnTo={returnTo} />
       ) : null}
       {removed && !undo ? <p role="status">{m.library_removed()}</p> : null}
-      {conflict ? <p role="status">{m.library_conflict()}</p> : null}
-      {restore ? <EntryRestoreFeedback restore={restore} locale={locale} /> : null}
-      <a
-        className={cn(
-          buttonVariants({ variant: 'link', size: 'sm' }),
-          'ui-control-sm px-0',
-        )}
-        href={returnTo}
-      >
-        {m.library_menu_back()}
-      </a>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        {ended ? (
+          <a
+            className={cn(buttonVariants({ variant: 'outline' }), 'ui-control h-auto whitespace-normal')}
+            href={library}
+          >
+            {m.library_entry_restore_check()}
+          </a>
+        ) : null}
+        {!ended || returnTo !== library ? (
+          <a className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-control-sm px-0')} href={returnTo}>
+            {m.library_menu_back()}
+          </a>
+        ) : null}
+      </div>
     </main>
   );
 }

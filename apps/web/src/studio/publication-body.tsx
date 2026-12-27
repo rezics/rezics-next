@@ -6,7 +6,7 @@ import { ResourceDetails } from '../resource-details';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { previewBookAtlas } from '../books/reader/atlas';
+import { previewStudioExtension } from './draft-preview';
 import { threadLocation } from '../threads/thread-href';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { m } from '../paraglide/messages.js';
@@ -41,7 +41,7 @@ export function ArticlePublicationBody({ review, isCurrent }: { review: Publicat
   if (!snapshot || review.target.kind !== 'article') return null;
   return (
     <PostReadingBody
-      renderExtension={previewBookAtlas}
+      renderExtension={previewStudioExtension}
       document={snapshot.body}
       readerIdentity={review}
       isReaderCurrent={isCurrent}

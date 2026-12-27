@@ -73,7 +73,7 @@ import libraryProgressSessionsRecording from '../kernel/recorded/library-progres
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
 import { PageVisitBinding } from '../subject/page-visit-binding';
-import { bindPreviewNavigation, type PreviewNewTabs } from './support/preview-navigation';
+import { bindPreviewNavigation, createPreviewHistory, type PreviewNewTabs } from './support/preview-navigation';
 
 const missingSubjectId = '00000000-0000-4000-8000-000000000000';
 
@@ -269,7 +269,7 @@ export function PageStory({
     const router = createRouter({
       routeTree,
       context: { queryClient, credentialMode, ...(buyerHistory && { buyerHistory }) },
-      history: createMemoryHistory({ initialEntries: [entry] }),
+      history: createPreviewHistory(entry),
       defaultPendingComponent: PendingPage,
       defaultPendingMs: Infinity,
       parseSearch,

@@ -10,7 +10,8 @@ import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 import { LIST_CURSOR_BOUNDS } from '../tokens/list-cursor.ts';
 import type { CollectionDirectorySelection, DiscoveryOwnerRegistry, DiscoveryRegistry } from './discovery.ts';
-import type { DiscoveryRequest } from './discovery-api.ts';
+import type { DiscoveryReadContext, DiscoveryRequest } from './discovery-api.ts';
+import { bookShelfFacet } from './book-filter-predicate.ts';
 import { discoveryKindDirectory } from './discovery-registry.ts';
 import { CREDIT_SEARCH_LIMITS } from './credit-search.ts';
 import type { CreditQualifierOperand } from './credit-search-query.ts';
@@ -35,6 +36,31 @@ export function bookRangeProperties({ descriptions, properties: requested, filte
   }
   if (filter !== undefined) visit(parseDiscoveryFilter(filter));
   return [...properties];
+}
+
+/** Scope lives on the admitted reader, outside the retained engine filter. */
+export function bookShelfSelection(
+  request: MixedDiscoveryRequest,
+  context: Pick<DiscoveryReadContext, 'feedWindow' | 'publishedHomeOrder' | 'feedIntroductions' | 'bookStockRank'>,
+  admittedFilter: DiscoveryFilterDocument | undefined,
+) {
+  if (
+    request.representation !== 'discovery-v1' ||
+    request.filter === undefined ||
+    request.text !== undefined ||
+    request.textField !== undefined ||
+    request.creditQualifiers !== undefined ||
+    request.kindCountLeaf !== undefined ||
+    request.realmId !== undefined ||
+    request.collectionDirectory !== undefined ||
+    (request.sort !== undefined && request.sort !== 'name') ||
+    context.feedWindow ||
+    context.publishedHomeOrder ||
+    context.feedIntroductions ||
+    context.bookStockRank
+  )
+    return;
+  return bookShelfFacet(admittedFilter);
 }
 
 /** The independent view covers only the positive Book filter defined by Semantic Source. */

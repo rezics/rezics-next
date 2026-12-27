@@ -71,9 +71,13 @@ within that cost. Admission validates the individual bounds and subtracts only t
 from the shared page charge. A negative remainder, malformed cost or oversized step fails the whole
 request. A correction to a stale value, repeated read or failed attempt receives no extra page budget.
 
-One capture attempts at most 256 builder steps per property within the original request deadline.
-Each step stores one versioned frontier after checking an exclusive deadline lease. One bounded owner
-read can precede the Search storage update. A retry keeps its original identity and ordering.
+Each capture or worker batch attempts at most 256 builder steps per property within its original
+deadline. With a preparation worker installed, the exact public Book keyword and genre plans hand
+unfinished work to the original enrollment job before claiming a build lease. Each batch checks one
+adopted bootstrap and one current execution, then charges every lookup and write against the same
+step limits. Each step stores one versioned frontier after checking an exclusive deadline lease.
+One bounded owner read can precede the Search storage update. A retry keeps its original identity
+and ordering. A repeated visit preserves the current stage, revision, lease, backoff and expiry.
 
 - **Population.** The call reserves up to 512 input keys while dispatching at most one Subject. For
   a statement property, [Semantic](../semantic/facet-contributors.sql) checks the 64 revision ranges,

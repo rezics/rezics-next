@@ -26,6 +26,7 @@ export type HostedBookVisit =
       subjectId?: string;
       epubExportHref?: string;
       narrataPlayHref?: string;
+      selectedChapterTitle?: string;
       gamebookEntryId?: string;
       printHref?: string;
       reportVerification?: VerificationConfig;
@@ -81,6 +82,7 @@ export async function observeHostedBookVisit(
   )
     return { state: 'unavailable' };
   let selection: BookSelection | null = null;
+  let selectedChapterTitle: string | undefined;
   let chapterParent: string | null = null;
   if (search.occurrence) {
     const pinned = pinnedBookSelection(search);
@@ -102,6 +104,7 @@ export async function observeHostedBookVisit(
     if (row.availability !== 'available') return { state: 'denied' };
     if (row.kind !== 'chapter') return { state: 'not-found' };
     chapterParent = row.parentId;
+    selectedChapterTitle = row.title;
     selection = bookSelectionFromNative(row, catalogueId);
     if (!selection) return { state: 'unavailable' };
     if (
@@ -127,6 +130,7 @@ export async function observeHostedBookVisit(
   const printHref = printOffer ? chapterPrintHref(printOffer, address, input.locale) : undefined;
   return {
     state: 'ready',
+    ...(chapter && selectedChapterTitle && { selectedChapterTitle }),
     ...(frozen.value.gamebookEntryId && { gamebookEntryId: frozen.value.gamebookEntryId }),
     ...(current.value.hasPublicOpening ? { hasPublicOpening: true as const } : {}),
     ...(rootContents &&
