@@ -30,6 +30,11 @@ to put it in the draft. If you need to sign in first, save the board or download
 After signing in, choose **Saved boards** or **Open board file** in the picker. Those options
 are also available from **Rankings and grids** in an existing Blocks draft.
 
+On a separate Rank site, this new discussion opens on the same site so you can still use
+its saved boards. To work on another site, download an editable board and open the file there.
+If the editor fails to open, retry from the review or go back to Rank promptly in the same tab.
+The unsaved handoff lasts up to 45 seconds and ends if your session changes.
+
 Publishing a [Post](posts.md) shares the board, including notes and unplaced entries, under
 that Post’s visibility and revision rules. Maps follow the same rules.
 

@@ -20,8 +20,11 @@ definition and version, validates the board and strips attachment references. Bl
 already reset when exported. A full file preserves notes, labels, occurrence keys and order.
 
 Signed-in handoff uses the template editor’s tab-local, reader-retired invitation mechanism. A 45-second
-handoff carries a board in memory to the ordinary global discussion creation route. Its `#rank` fragment
-contains no board data. Returning to Rank before the editor admits the handoff and before the timer
+handoff carries a board in memory to the ordinary global discussion creation route. A dedicated
+Rank site admits only that exact composer path from Discussions. The worker, client router and both
+sign-in checks use the same membership rule. Other places still open on Main. The `#rank` fragment
+contains no board data. If a history blocker refuses the move, the review remains editable and a
+retry creates a fresh offer. Returning to Rank before the editor admits the handoff and before the timer
 expires recovers the unsaved work in the same signed-in session. With no invitation, including after
 guest sign-in, it opens the picker without reading device boards. Only the admitted editor can
 accept Apply. Publication stays a separate action.
