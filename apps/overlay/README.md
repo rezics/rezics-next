@@ -8,12 +8,53 @@ The hotkey leaves a suspended HUD on its original window even when another windo
 When the game opens a modal prompt, the hotkey leaves the prompt in control and the HUD waits for the game to return.
 The host drops a queued hotkey when the foreground window changes before the host handles it.
 The interactive panel closes when its top-level window loses activation, including when a WebView control held focus.
-Keyboard focus starts at the game title on every opening and is retained when panel content updates. Commands from a
-superseded opening are discarded. Closing the tracked window clears the pin.
+Keyboard focus starts at the game title on every opening. Commands from a superseded opening are discarded.
+Closing the tracked window clears the pin.
 The host tracks the Win32 client rectangle in screen coordinates, including for mirrored windows and games that
 Windows scales on their behalf.
 If WebView2 loses its main renderer or browser process, Overlay closes and returns focus to the game when
 it still owns the foreground. Launcher restarts Overlay once for the current session.
+
+## Keyboard navigation and return
+
+The [panel](ui/main.tsx) wraps plain Tab and Shift+Tab at its ends. From the title, Tab reaches **Return to game**
+and Shift+Tab reaches the last available control. Include the scroll region even when all the notes are read-only.
+On Windows, reverse tabbing from the title could otherwise leave WebView2 focused on the document with no visible
+selection. Leave modified shortcuts, composition and focus outside the panel alone.
+
+[Launcher](../../packages/launcher-core/src/index.ts) can remove an Atlas link or refresh extension panels
+within one opening. Keep a surviving selection. If the update removes the focused element, return to the title
+and explain how to choose again in the existing hint area. An extension button that switches destinations also
+loses its old identity. Moving straight to another button could make Enter open an unintended link.
+Only recover a lost selection while the document still has focus. A click on empty space or a window switch
+isn't a request to focus a control. See [W3C guidance on persistent focus](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#discernibleandpredictablekeyboardfocus).
+
+The [Windows host](src/windows.rs) owns return to the exact game window. It checks foreground ownership,
+process membership and usable client bounds before requesting focus. A sibling window can belong to that same
+process. Choosing by PID alone could activate the wrong one. Windows can [deny a foreground request](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow).
+There is no forced activation, game injection or pause guarantee. Missing sessions and unavailable shortcuts
+leave the panel hidden. [Player guide](../../docs/products/applications/overlay.md)
+
+### Reference decisions
+
+Both overlay shells are closed source. These official samples and public SDKs show the integration boundary.
+They don't establish how either shell restores focus internally.
+
+- [Xbox Game Bar click-through guidance](https://learn.microsoft.com/en-us/xbox/game-bar/guide/click-through)
+  recommends hiding controls that can't receive input. Microsoft's
+  [Widget1.xaml.cs](https://github.com/microsoft/XboxGameBarSamples/blob/bd53d41dce2590727bd393cbafe9425a7e0cb3ae/Samples/WidgetAdvSampleCS/Widget1.xaml.cs#L51-L58)
+  observes pin and display changes separately, and
+  [App.xaml.cs](https://github.com/microsoft/XboxGameBarSamples/blob/bd53d41dce2590727bd393cbafe9425a7e0cb3ae/Samples/WidgetSampleCS/App.xaml.cs#L50-L97)
+  creates the widget only on launch. Keep one WebView, give each interaction a fresh focus start and render only
+  the title and shortcut when pinned.
+- [Steam Support](https://help.steampowered.com/en/faqs/view/3978-072C-18DF-FBF9) documents a configurable
+  shortcut in supported games. [Steamworks](https://partner.steamgames.com/doc/features/overlay) separates
+  availability from activation. Valve's Source SDK
+  [econ_sample_rootui.cpp](https://github.com/ValveSoftware/source-sdk-2013/blob/20709ee115380dea9bdab5da70243262d25ae1dd/src/game/client/econ/econ_sample_rootui.cpp#L384-L397)
+  checks Steam utilities and overlay availability separately before opening the store.
+  [isteamfriends.h](https://github.com/ValveSoftware/source-sdk-2013/blob/20709ee115380dea9bdab5da70243262d25ae1dd/src/public/steam/isteamfriends.h#L513-L522)
+  describes activation callbacks. Here Launcher owns availability and recovery. A registered hotkey alone
+  gives Overlay no right to take input from another window.
 
 ## Tracking games started by another program
 
@@ -75,6 +116,8 @@ powershell.exe -NoProfile -File apps/overlay/tools/qualify-windows.ps1 -Mode Ove
 The script sends the same v1 session frame as Launcher and records the WebView's ready reply, the attachment
 confirmation, exact game client bounds, Ctrl+Shift+Space, Tab, Escape, Return to game, a destination reply and
 click-through HUD.
+It also reverses from the title to the guide, verifies that the guide keeps focus through a large update,
+then withdraws it and checks that focus returns to the title and Tab reaches **Return to game**.
 It also checks that the HUD resumes over the same moved or restored game with game focus and click-through input,
 while the interactive panel stays closed until the hotkey. The hotkey must leave both an unrelated process and
 another window of the game process alone while the HUD is suspended. A game-owned native modal prompt keeps
