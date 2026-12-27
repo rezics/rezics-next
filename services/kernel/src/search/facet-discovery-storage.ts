@@ -178,6 +178,7 @@ export function createFacetDiscoveryStorage(
   }
   async function anchor(id: string, meter: Meter) {
     meter.accessPoints++;
+    meter.inputKeys++;
     const partition = subjectPartition(id);
     const snapshot = await subjects.read(partition, [id]);
     return validateRequestSourceSnapshot(snapshot, partition, [id]).get(id);
@@ -389,6 +390,7 @@ export function createFacetDiscoveryStorage(
     execution?: Readonly<{ start: PrivacyReductionStart; execution: string }>,
     preparation?: (step: PublicFilterCost) => void,
     preparedDefinition?: PublicFilterSourceDefinition,
+    handoff?: () => Promise<void>,
   ) {
     check(context);
     const joined =
@@ -432,6 +434,12 @@ export function createFacetDiscoveryStorage(
       return true;
     };
     if (ready) return admitted();
+    // Hand off before acquiring the build lease. A disconnected reader cannot
+    // strand a partial generation or race the worker for successive steps.
+    if (handoff) {
+      await handoff();
+      return false;
+    }
     await sql(
       context,
       pool,
