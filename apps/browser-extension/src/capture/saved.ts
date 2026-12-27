@@ -138,7 +138,7 @@ export function readSelection(selection: string[] | ResearchSet) {
       const set = store.transaction.objectStore('sets').get(selection.key);
       set.onsuccess = () => {
         const conflict = setConflict(selection, set.result);
-        if (conflict) fail(conflict);
+        if (conflict) fail('This set changed. Choose the set again to read its current copies.');
       };
     }
     const clips = new Map<string, SavedClip>();

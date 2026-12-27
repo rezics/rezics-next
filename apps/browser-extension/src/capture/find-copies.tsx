@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { findCopies, openMatch, type Match, type Search } from './find';
+import { findCopies, openMatch, sample, type Match, type Search } from './find';
 import { MatchReader } from './match-reader';
 import type { ClipCursor, ResearchSet } from './saved';
 import { useCapture } from './services';
@@ -31,7 +31,7 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
   const [choosing, choose] = useState(false);
   const [opening, open] = useState<Match>();
   const [copy, read] = useState<Awaited<ReturnType<typeof openMatch>>>();
-  const [last, remember] = useState<{ id: string; index: number; revision: number }>();
+  const [last, remember] = useState<{ row: Match; index: number }>();
   const [version, refresh] = useState(0);
   const search = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -115,9 +115,10 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
     return (
       <MatchReader
         copy={copy}
-        initial={last?.id === copy.item.id && last.revision === copy.item.revision ? last.index : 0}
+        initial={last?.row.id === copy.item.id && last.row.revision === copy.item.revision ? last.index : 0}
         back={(index) => {
-          remember({ id: copy.item.id, index, revision: copy.item.revision });
+          const hit = copy.at(index);
+          remember({ row: { ...copy.row, ...sample(hit), label: hit.label }, index });
           focus.current = true;
           read(undefined);
         }}
@@ -179,6 +180,9 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
           variant="outline"
           className="ui-control-sm"
           aria-expanded={choosing}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') choose(false);
+          }}
           onClick={() => {
             open(undefined);
             choose(!choosing);
@@ -231,37 +235,42 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
                 {set ? 'In set order' : 'Newest copies first'} · {result.matches.length}{' '}
                 {result.matches.length === 1 ? 'copy' : 'copies'} on this page
               </small>
-              {result.matches.map((item, i) => (
-                <div className="listing" key={item.id}>
-                  <Button
-                    className="entry"
-                    variant="ghost"
-                    disabled={!!opening || !!error}
-                    ref={(last ? last.id === item.id : i === 0) ? target : undefined}
-                    onClick={() => open(item)}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <strong dir="auto">
-                        {item.position && item.position + '. '}
-                        {item.title}
-                      </strong>
-                      <small className="clip-address" dir="ltr">
-                        {item.url}
-                      </small>
-                      <small>
-                        {new Date(item.captured).toLocaleString()} · {item.label} · {item.count}{' '}
-                        {item.count === 1 ? 'match' : 'matches'}
-                      </small>
-                      <span dir="auto" className="clip-excerpt">
-                        {item.before}
-                        <mark>{item.words}</mark>
-                        {item.after}
+              {result.matches.map((entry, i) => {
+                const resumed = last?.row.id === entry.id ? last : undefined;
+                const item = resumed?.row ?? entry;
+                return (
+                  <div className="listing" key={item.id}>
+                    <Button
+                      className="entry"
+                      variant="ghost"
+                      disabled={!!opening || !!error}
+                      ref={(last ? !!resumed : i === 0) ? target : undefined}
+                      onClick={() => open(item)}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <strong dir="auto">
+                          {item.position && item.position + '. '}
+                          {item.title}
+                        </strong>
+                        <small className="clip-address" dir="ltr">
+                          {item.url}
+                        </small>
+                        <small>
+                          {new Date(item.captured).toLocaleString()} · {item.label} · {item.count}{' '}
+                          {item.count === 1 ? 'match' : 'matches'}
+                          {resumed && item.count > 1 && ' · Last viewed ' + (resumed.index + 1)}
+                        </small>
+                        <span dir="auto" className="clip-excerpt">
+                          {item.before}
+                          <mark>{item.words}</mark>
+                          {item.after}
+                        </span>
                       </span>
-                    </span>
-                    <ArrowRight aria-hidden />
-                  </Button>
-                </div>
-              ))}
+                      <ArrowRight aria-hidden />
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
           )}
           {(!!history.length || !!result.next) && (

@@ -61,7 +61,7 @@ export function createCapture(record: (message: string) => void, options: Option
       const ids = Array.isArray(selection) ? selection : selection.ids;
       if (!Array.isArray(selection)) {
         const conflict = setConflict(selection, sets.get(selection.key));
-        if (conflict) throw Error(conflict);
+        if (conflict) throw Error('This set changed. Choose the set again to read its current copies.');
       }
       if (failRead) {
         failRead = false;

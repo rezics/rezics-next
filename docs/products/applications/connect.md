@@ -44,6 +44,21 @@ wait for the save message before closing. Open the reader and choose
 **Resume highlight draft** to finish or discard it. Each copy holds one
 draft. Save the highlight before moving your library to another browser.
 
+## Find a sentence
+
+In **Web clipper → Saved**, choose **Find text**. Enter a phrase as it
+appears in the saved copy. Capitalization can differ. **My notes** searches
+saved annotations and highlight notes, including notes on citations.
+**Saved text** searches the words you kept. **Choose set** limits either
+search to one research set without changing the clips you checked.
+
+Compare dates, excerpts and match counts when several copies share a link.
+Open a result, then use the arrows to move between occurrences. For more
+than five matches, enter a match number. On a highlight note, **Read in
+context** opens the marked words. Choose **Results** to return to the
+same occurrence or **Clip library** from results to resume your selection.
+Exploring nearby parts here leaves your saved reading place unchanged.
+
 ## Build a research set
 
 Open **Web clipper → Saved**. Choose **Open in tab** for a wider view of
