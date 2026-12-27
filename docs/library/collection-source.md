@@ -413,6 +413,22 @@ requests by native source fence. An obsolete head for the same fence also binds 
 capture and revision. Queue admission and reuse return ordinary unavailability without a Search
 preparation marker or rows. GET, guest, other-reader, share and cursor requests never wake this task.
 
+Library also [discovers shared curated Collections](../../services/kernel/src/library/canonical-shared-heads.ts)
+without reader traffic. The existing maintenance sweep seeks the partial index of active public and
+unlisted headers with a curator. Each minute it covers the previous two minutes of edits. A separate
+ten-minute pass starts at the beginning for cold lists, missed edits and identity changes. Each pass
+keeps its scheduled cutoff and the exact (updated_at, route, collection_id) cursor. Both follow the
+latest committed header, so a batch of member changes needs no per-member task.
+
+Each segment pays for at most five 20-header seeks, including inactive homes and current heads.
+Each seek costs 328 native rows and 41 points. A batch with eligible keys pays another 800 rows and
+160 points for the current scoped cuts. A full segment queues one continuation even if it skipped
+every key. Each pending ID gets a separate bounded step. It reads working metadata, fences the
+current curator and rechecks shared visibility, generation and capacity under lock. It prepays one
+operational attempt including rollback and one intent using the same key as the owner wake.
+The general sweep still advances stalled sources directly. Neither discovery nor a queue receipt
+establishes readiness or viewer access.
+
 A canonical segment takes at most 16 steps. During registration only a committed advance, including
 predecessor retirement, can fund one successor for the same fence. The successor starts without a
 receipt. A stall with no advance waits for maintenance recovery. Search must reopen a current,

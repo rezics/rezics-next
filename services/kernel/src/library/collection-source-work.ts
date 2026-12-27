@@ -37,6 +37,14 @@ import {
   canonicalSourceCallAllowance,
 } from './canonical-source-bounds.ts';
 import { runSourceSegment, type RegistrationAdvance, type SourceTurn } from './canonical-source-registration.ts';
+import {
+  continueSourceSweep,
+  discoverSharedHeads,
+  runSharedSegment,
+  sharedSweep,
+  wakeSharedHead,
+  type SharedSweep,
+} from './canonical-shared-heads.ts';
 import { builtinCollectionId } from './builtin-identity.ts';
 import { advanceScheduledLibraryIdentityOwnerPublication } from './identity-owner-canonical-publication.ts';
 import { releaseForeignLibrarySourceWriterGuard } from './identity-foreign-source-writer-guard-release.ts';
@@ -408,31 +416,51 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
     },
     { name: 'library.canonicalSourceSweepPage', ...COMMAND_STEP_RETRIES },
   );
-  const continuation = DBOS.registerStep(
-    async (input: SourceSweep) => {
-      await context.client.enqueue(
-        {
-          workflowName: 'library.canonicalSourceSweepSegment',
-          queueName: 'maintenance',
-          workflowID: `library.canonicalSourceSweep:${input.root}:${input.sequence}`,
-          workflowIDReusePolicy: 'return-existing',
-        },
-        input,
-      );
-    },
-    { name: 'library.canonicalSourceSweepContinue', ...COMMAND_STEP_RETRIES },
-  );
-  async function segment(input: SourceSweep) {
+  const discover = DBOS.registerStep((input: SharedSweep) => discoverSharedHeads(context, input), {
+    name: 'library.canonicalSourceSharedPage',
+    ...COMMAND_STEP_RETRIES,
+  });
+  const wake = DBOS.registerStep((collectionId: string) => wakeSharedHead(context, collectionId), {
+    name: 'library.canonicalSourceSharedWake',
+    ...COMMAND_STEP_RETRIES,
+  });
+  const continuation = DBOS.registerStep((input: SourceSweep | SharedSweep) => continueSourceSweep(input, context), {
+    name: 'library.canonicalSourceSweepContinue',
+    ...COMMAND_STEP_RETRIES,
+  });
+  async function segment(input: SourceSweep | SharedSweep) {
+    if ('after' in input) return runSharedSegment(input, discover, wake, continuation);
     let next = input;
     for (let n = 0; n < 100 && next.partition < PARTITIONS; n++) next = await sweepPage(next);
     if (next.partition < PARTITIONS) await continuation({ ...next, sequence: next.sequence + 1 });
   }
   DBOS.registerWorkflow(segment, { name: 'library.canonicalSourceSweepSegment' });
   DBOS.registerWorkflow(
-    () => segment({ root: DBOS.workflowID!, sequence: 0, partition: 0, route: null, collection: null }),
+    (at: Date, lane: unknown) =>
+      lane === 'recent' || lane === 'recovery'
+        ? segment(sharedSweep(DBOS.workflowID!, at, lane))
+        : segment({ root: DBOS.workflowID!, sequence: 0, partition: 0, route: null, collection: null }),
     { name: 'library.canonicalSourceSweep' },
   );
   await context.client.applySchedules([
+    {
+      scheduleName: 'library.canonicalSource.shared.every-minute',
+      workflowName: 'library.canonicalSourceSweep',
+      context: 'recent',
+      schedule: '* * * * *',
+      cronTimezone: 'UTC',
+      automaticBackfill: false,
+      queueName: 'maintenance',
+    },
+    {
+      scheduleName: 'library.canonicalSource.shared.recovery',
+      workflowName: 'library.canonicalSourceSweep',
+      context: 'recovery',
+      schedule: '3,13,23,33,43,53 * * * *',
+      cronTimezone: 'UTC',
+      automaticBackfill: false,
+      queueName: 'maintenance',
+    },
     {
       scheduleName: 'library.canonicalSource.every-10-minutes',
       workflowName: 'library.canonicalSourceSweep',

@@ -10482,6 +10482,13 @@ CREATE INDEX collection_retention_due ON library.collection USING btree (partiti
 
 
 --
+-- Name: collection_shared_heads; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX collection_shared_heads ON library.collection USING btree (updated_at, route, collection_id) WHERE ((state = 'active'::text) AND (membership_kind = 'curated'::text) AND (builtin_kind IS NULL) AND (curator_account_id IS NOT NULL) AND (visibility = ANY (ARRAY['public'::text, 'unlisted'::text])));
+
+
+--
 -- Name: collection_sitemap_public_page; Type: INDEX; Schema: library; Owner: -
 --
 
