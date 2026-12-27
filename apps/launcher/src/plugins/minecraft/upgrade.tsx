@@ -199,7 +199,7 @@ function MinecraftUpgradePanel({
         <MinecraftLaunchProfiles
           api={api}
           instanceId={instance.id}
-          openInstallation={() => selectPanel('overview', 'minecraft-preparation-heading')}
+          openInstallation={(focusId) => selectPanel('overview', focusId)}
         />
       )}
       {previous?.selection && previous.upgradeMode && selection && !changed && (

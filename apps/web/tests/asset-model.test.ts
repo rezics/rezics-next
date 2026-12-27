@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
-import { AnimationMixer } from 'three';
+import { AnimationClip, AnimationMixer, Bone, QuaternionKeyframeTrack } from 'three';
 import { checkStl, embeddedViews, maxBytes } from '../src/features/asset-tools/model/admission';
 import { lantern } from '../src/features/asset-tools/model/lantern';
 import { disposeModel, inspectModel, readModel } from '../src/features/asset-tools/model/read';
+import { localRobot } from '../src/stories/catalogue/files-and-evidence/local-robot';
 
 // Gallery tests cover ordinary media URLs. The viewer must not treat nested model URLs as consent to fetch.
 test('embedded buffers are sliced locally and sibling or remote resources are refused', async () => {
@@ -102,4 +103,22 @@ test('the sample lantern has a seekable handle and returns to rest on stop', () 
   action.stop();
   expect(handle.rotation.x).toBeCloseTo(0);
   disposeModel(root);
+});
+
+test('a track needs a unique target in the loaded skin, even when another bone has the same name', async () => {
+  const model = await readModel(localRobot());
+  const elbow = model.root.getObjectByName('Elbow')!;
+  const spare = new Bone();
+  spare.name = elbow.name;
+  model.root.add(spare);
+  const clip = (...targets: string[]) =>
+    new AnimationClip(
+      'Bend',
+      1,
+      targets.map((target) => new QuaternionKeyframeTrack(target + '.quaternion', [0], [0, 0, 0, 1])),
+    );
+  const clips = [clip(elbow.name), clip('OutsideScene'), clip(spare.uuid), clip('OutsideScene', elbow.uuid)];
+  const { stats } = inspectModel({ ...model, clips });
+  expect(stats.clips.map((entry) => entry.joints)).toEqual(['unknown', 'unknown', 'none', 'direct']);
+  disposeModel(model.root);
 });

@@ -28,6 +28,13 @@ export function useFavoritesReader() {
 export const favoritesKey = ['content-favorites'] as const;
 export type FavoritesReader = NonNullable<ReturnType<typeof useFavoritesReader>>;
 
+// Match the command receipt to a fresh owner row. Never carry a source title or address across disclosure.
+const lastSave = new WeakMap<FavoritesReader['snapshot'], string>();
+
+export function lastSavedFavorite(reader: FavoritesReader) {
+  return lastSave.get(reader.snapshot);
+}
+
 export async function readCurrentFavorites(reader: FavoritesReader, data: FavoriteRead, signal: AbortSignal) {
   signal.throwIfAborted();
   if (!reader.current()) return { kind: 'closed' } as const;
@@ -169,6 +176,8 @@ export function useFavoriteCommand(
         }
         if (!moves) {
           savedId = result.savedId;
+          if (command.kind === 'save' && savedId) lastSave.set(reader.snapshot, savedId);
+          if (command.kind === 'remove' && command.id === lastSave.get(reader.snapshot)) lastSave.delete(reader.snapshot);
           break;
         }
         confirmed++;

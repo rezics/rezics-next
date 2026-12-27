@@ -795,6 +795,7 @@ export function KnowledgeReferenceAuthoring({
         {draft.references.length > 0 && (
           <KnowledgeReferenceList
             openInNewTab
+            linkToPublicFact
             body={draft.body}
             references={draft.references}
             locale={locale}

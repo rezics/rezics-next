@@ -85,7 +85,8 @@ export function ManuscriptReadOnly({
   binding,
   current,
   view,
-}: Pick<Context, 'binding' | 'current'> & { view: ManuscriptView }) {
+  showSubjects = true,
+}: Pick<Context, 'binding' | 'current'> & { view: ManuscriptView; showSubjects?: boolean }) {
   const renderImage = useManuscriptImages(binding, view, current);
   const options = { locale: binding.locale };
   return (
@@ -101,7 +102,7 @@ export function ManuscriptReadOnly({
       <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
         <dt>{m.own_drafts_licence({}, options)}</dt>
         <dd>{view.licence === 'LicenseRef-rezics-terms' ? manuscriptCopy[binding.locale].terms : view.licence}</dd>
-        {view.subjectIds.length ? (
+        {showSubjects && view.subjectIds.length ? (
           <>
             <dt>{m.own_drafts_subjects({}, options)}</dt>
             <dd className="min-w-0">

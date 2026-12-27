@@ -56,8 +56,11 @@ account leaves the post time and title in place without a name or portrait. Neve
 author or quote a body, including for a spoiler. A private note stays separate from the link and its label.
 
 For different posts with an identical byline, topic and time to the second, use a short source reference.
-For other same-named targets use a distinct save time or a short reference when the time is unavailable or
-ambiguous.
+In Web Favorites, mark the last link saved in this tab when the current reader’s list contains the
+confirmed save ID. Keep only that ID in memory for the live reader. A change in manual order must not
+transfer the mark. A withdrawn source keeps the mark on the unavailable row without its old title or link.
+For other same-named targets that still look alike, use a distinct save time or a short reference when
+the time is unavailable or ambiguous.
 
 Once Content has disclosed a page, Web may request its Subject previews in one bounded batch with the
 same reader. Public records use an anonymous preview read. Show the shared cover and localized type only
