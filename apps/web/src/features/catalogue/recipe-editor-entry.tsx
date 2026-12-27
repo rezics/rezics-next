@@ -1,3 +1,5 @@
+import { m } from '../../paraglide/messages.js';
+import { candidateContext } from './candidate-context';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { catalogueEntries } from './catalogue-entry';
@@ -41,7 +43,7 @@ export function RecipeEditorEntry({
         'ui-control-sm shrink text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
       )}
     >
-      {entry.label}
+      {id && context === candidateContext ? m.recipe_adapt_entry({}, { locale: locale as never }) : entry.label}
     </a>
   );
 }

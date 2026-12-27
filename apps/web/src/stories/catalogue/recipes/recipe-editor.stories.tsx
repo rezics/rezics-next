@@ -61,6 +61,16 @@ function RecipeStory({
                 evidence.push(structuredClone(evidence[0]!));
               }
               await fixture.transport.create({ item, key: crypto.randomUUID() });
+              if (cooking) {
+                // The same synthetic reading can reopen its version file after a page reload.
+                const property = cooking === 'measured' ? 'wdt:P186' : 'schema:recipeIngredient';
+                fixture.publicRead.subject.statements[property]?.forEach((statement, index) => {
+                  statement.id =
+                    '00000000-0000-4000-8000-00000000' +
+                    (cooking === 'measured' ? 'a' : 'b') +
+                    String(index).padStart(3, '0');
+                });
+              }
               fixture.setScenario(scenario);
               return fixture.corrections.load();
             },
