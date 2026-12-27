@@ -1,3 +1,5 @@
+import type { EditorEditPositionRestorer } from '@rezics/editor';
+import type { MemoHit } from './memo-match';
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -33,14 +35,14 @@ import type {
 export type MemoOperations = {
   current(): boolean;
   can(operation: 'create' | 'read' | 'list' | 'revise' | 'history' | 'trash' | 'restore' | 'search'): boolean;
-  read(request: MemoQuery): Promise<MemoResult>;
+  read(request: MemoQuery, signal?: AbortSignal): Promise<MemoResult>;
   prepare(): Promise<
     { state: 'ready'; binding: Omit<MemoIntent['binding'], 'idempotencyKey'> } | { state: 'retired' | 'unavailable' }
   >;
   write(intent: MemoIntent): Promise<MemoOutcome>;
 };
 
-type Review = { memoId: string; receipt?: MemoReceipt; conflict?: boolean; created?: boolean };
+type Review = { memoId: string; hit?: MemoHit; receipt?: MemoReceipt; conflict?: boolean; created?: boolean };
 type Progress =
   | { state: 'idle' | 'saving' | 'rejected' | 'saved' | 'trashed' | 'unavailable' | 'missing' }
   | { state: 'uncertain'; intent: MemoIntent }
@@ -138,6 +140,7 @@ export function MemoWorkspace({
   const [recovered, setRecovered] = useState(false);
   const listAvailable = operations.can('list');
   const [head, setHead] = useState<MemoDetail>();
+  const [hit, setHit] = useState<MemoHit>();
   const [draft, setDraft] = useState(() => fromPlainText(''));
   const body = useRef(draft);
   const base = useRef(draft);
@@ -198,6 +201,26 @@ export function MemoWorkspace({
     ({ pathname, search }) => JSON.stringify([pathname, search]),
   );
 
+  const [missed, setMissed] = useState(false);
+  const reveal = useMemo(
+    () => (restore: EditorEditPositionRestorer | null) => {
+      if (!restore || !hit || !head) return;
+      const frame = requestAnimationFrame(() => {
+        if (!operations.current() || pending.current || body.current !== head.body) return;
+        if (hit.versionId !== head.versionId || hit.revisionId !== head.revisionId) {
+          setMissed(true);
+          setHit(undefined);
+          setRefresh((n) => n + 1);
+        } else if (restore(hit.passage)) {
+          setMissed(false);
+          setHit(undefined);
+        } else setMissed(true);
+      });
+      return () => cancelAnimationFrame(frame);
+    },
+    [operations, hit, head],
+  );
+
   function moveFocus() {
     const start = focus.current;
     start?.focus({ preventScroll: true });
@@ -231,6 +254,8 @@ export function MemoWorkspace({
     locked.current = false;
     setLifecycle(false);
     setHead(undefined);
+    setHit(undefined);
+    setMissed(false);
     setOrganization(organize());
     setRecovered(false);
     setUndo(undefined);
@@ -302,6 +327,7 @@ export function MemoWorkspace({
     setResume(fresh.memoId);
     setOrganization(organize(fresh));
     setHead(fresh);
+    setHit(review.hit);
     setCopied(false);
     setRecovered(false);
     setProgress({ state: review.receipt ? 'saved' : 'idle' });
@@ -401,11 +427,11 @@ export function MemoWorkspace({
     if (!head || dirty || pending.current || !operations.can('revise')) return;
     void submit({ kind: 'link', memoId: head.memoId, expectedVersionId: head.versionId, link });
   }
-  function open(row: MemoSummary) {
+  function open(row: MemoSummary, hit?: MemoHit) {
     requestNavigation(() => {
       reset();
       if (row.deletedAt) void submit({ kind: 'restore', memoId: row.memoId, expectedVersionId: row.versionId });
-      else void read({ memoId: row.memoId });
+      else void read({ memoId: row.memoId, ...(hit ? { hit } : {}) });
     });
   }
   const actions = head && !blocked && !dirty;
@@ -514,8 +540,14 @@ export function MemoWorkspace({
           )}
           {showing && !waiting && (head || progress.state !== 'missing') && (
             <div className="min-w-0 space-y-1">
+              {missed && (
+                <p role="status" className="text-sm">
+                  {m.notes_find_missed()}
+                </p>
+              )}
               <MemoComposer
                 key={editor}
+                editPositionRef={reveal}
                 locale={locale}
                 value={draft}
                 onShortcut={() => {
@@ -526,6 +558,8 @@ export function MemoWorkspace({
                   // A later keystroke belongs to a new draft, beyond the shortcut's requested snapshot.
                   saveWhenReady.current = false;
                   pending.current = true;
+                  setHit(undefined);
+                  setMissed(false);
                   setChanging(true);
                   setConfirm(false);
                 }}
@@ -855,8 +889,8 @@ export function MemoWorkspace({
               locale={locale}
               operations={operations}
               list={{ kind: list }}
-              select={(row) => {
-                if ('memoId' in row) open(row);
+              select={(row, hit) => {
+                if ('memoId' in row) open(row, hit);
               }}
               disabled={unresolved || progress.state === 'reading'}
               toggle={() => showState(list === 'active' ? 'trashed' : 'active')}
