@@ -151,6 +151,9 @@ other Home tabs' `homeOnly` phrases as `reserved`. Omit them for direct subscrip
   `sections` edits individual group fields by ID. A new `custom:<uuid>` group needs a title.
   Personal links use a local site path without query or fragment. A null directory resets that
   destination. Layout changes leave follows untouched.
+- `authorUpdates` replaces the private list of up to 16 distinct author subscriptions. Keep
+  each `accountId` and optional `threadId` (saved place) unless the reader changes that choice.
+  To unsubscribe, omit only the requested record. Leave follows and notifications alone.
 - `feedTabs`, `interests`, `hiddenBookInterests`, `bookShelfPins`, `favorites` and `hidden` replace
   their respective lists. Preserve unrelated entries. The first tab opens on Home. Tabs are
   independent of pins. Up to two Book shelf pins can reference topic feeds or exact Book

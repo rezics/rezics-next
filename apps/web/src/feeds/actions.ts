@@ -235,3 +235,53 @@ export const loadCataloguePreview = createServerFn({ method: 'POST' })
     if (data.cursor && data.selection.kind !== 'all' && data.selection.kind !== 'text') return { state: 'unavailable' };
     return readCataloguePreview(reader, data.selection, data.language, data.cursor);
   });
+
+export const updateAuthors = createServerFn({ method: 'POST' })
+  .validator(
+    v.parser(
+      v.strictObject({
+        subject,
+        locale,
+        lookup: v.union([
+          v.strictObject({ ids: v.pipe(v.array(subject), v.minLength(1), v.maxLength(17)) }),
+          v.strictObject({ handle: v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9_-]{0,63}$/)) }),
+        ]),
+      }),
+    ),
+  )
+  .handler(async ({ data }) => {
+    const { publicClient, signal } = await context(data);
+    const { firstIdentityRows, isMentionHandle } = await import('../kernel/mention-handles');
+    const lookup = data.lookup;
+    const result = await publicClient.accounts.get({
+      query: 'ids' in lookup ? { ids: lookup.ids.join(',') } : lookup,
+      fetch: { signal, cache: 'no-store', redirect: 'manual' },
+    });
+    if (result.status !== 200 || result.error || !result.data) throw new Error('Authors unavailable');
+    return [...firstIdentityRows(result.data.accounts).values()].flatMap((account) => {
+      if (account.state !== 'active' || !isMentionHandle(account.handle)) return [];
+      if ('ids' in lookup ? !lookup.ids.includes(account.id) : account.handle.toLowerCase() !== lookup.handle)
+        return [];
+      return [{ id: account.id, handle: account.handle, name: account.displayName }];
+    });
+  });
+
+export const loadAuthorUpdates = createServerFn({ method: 'POST' })
+  .validator(
+    v.parser(
+      v.strictObject({
+        subject,
+        locale,
+        accountId: subject,
+        selection: v.union([
+          v.strictObject({ threadId: subject }),
+          v.strictObject({ order: v.picklist(['newest', 'oldest']), cursor: v.nullable(cursor) }),
+        ]),
+      }),
+    ),
+  )
+  .handler(async ({ data }) => {
+    const { client, signal } = await context(data);
+    const { readAuthorUpdates } = await import('./social');
+    return readAuthorUpdates(client, data.accountId, data.locale, data.selection, signal);
+  });
