@@ -177,7 +177,9 @@ function TableVisit({ copy }: { copy: TableCopy }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <PageHeading>{copy.name}</PageHeading>
           {!editing && !panel && (
-            <div className="flex min-w-0 flex-wrap gap-2 @max-md:[&_button]:px-2 @max-md:[&_svg]:hidden">
+            <div
+              className={`flex min-w-0 flex-wrap gap-2 @max-md:[&_button]:px-2 @max-md:[&_svg]:hidden ${started && !full ? '@max-md:grid @max-md:basis-full @max-md:grid-cols-2' : ''}`}
+            >
               <TableFiles
                 exportCsv={() => setPanel({ kind: 'export' })}
                 csv={full ? undefined : () => setPanel({ kind: 'csv' })}
