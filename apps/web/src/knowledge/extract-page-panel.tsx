@@ -53,8 +53,8 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
     [],
   );
   useLayoutEffect(() => {
-    if (!busy && (failure || receipt)) status.current?.focus();
-  }, [failure, receipt, busy]);
+    if (!busy && (failure || receipt || retry)) status.current?.focus();
+  }, [failure, receipt, retry, busy]);
 
   function close() {
     if (running.current) return;
@@ -78,7 +78,10 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
     setOpen(true);
     try {
       const source = await read(head.documentId);
-      if (!alive()) return;
+      if (!alive()) {
+        if (sequence.current === attempt) setFailure(copy.changed);
+        return;
+      }
       if (!source) {
         setFailure(m.knowledge_private_unavailable({}, options));
         return;
@@ -90,6 +93,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
         source.head.sha256 !== head.sha256 ||
         placement.placementId !== head.placement?.placementId
       ) {
+        if (!retry && !receipt) setReview(undefined);
         setFailure(copy.changed);
         return;
       }
@@ -105,8 +109,12 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
       if (!review) return;
       if (action === 'link' && receipt) {
         const destination = await read(receipt.documentId);
-        if (!alive()) return;
+        if (!alive()) {
+          setFailure(copy.linkFailed);
+          return;
+        }
         if (
+          JSON.stringify(source.head.references ?? []) !== JSON.stringify(head.references ?? []) ||
           !destination ||
           destination.head.revisionId !== receipt.revisionId ||
           destination.head.placement?.placementId !== receipt.placementId ||
@@ -114,7 +122,12 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
           !insert(review.excerpt.anchor, receipt.documentId, title.trim())
         )
           setFailure(copy.linkFailed);
-        else setOpen(false);
+        else {
+          setOpen(false);
+          setReceipt(undefined);
+          setReview(undefined);
+          setTitle('');
+        }
         return;
       }
       if (receipt || !title.trim()) return;
@@ -135,13 +148,13 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
           parentPlacementId: placement.placementId,
           structureRevisionId: placement.structureRevisionId,
           subjectId: placement.notebookSubjectId,
-          subjectIds: [],
+          subjectIds: Object.freeze([]),
           requireUnshared: true,
           language: head.language,
           licence: head.licence,
           title: title.trim(),
           body: review.excerpt.body,
-          references: [],
+          references: Object.freeze([]),
           idempotencyKey: crypto.randomUUID(),
           binding: source.binding,
         });
@@ -152,7 +165,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
       } catch {
         result = { state: 'uncertain' } as const;
       }
-      if (!alive()) return;
+      if (sequence.current !== attempt) return;
       if (result.state === 'signed-out' || result.state === 'retired' || result.state === 'denied') {
         retire(result.state);
         return;
@@ -214,11 +227,11 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
         }}
         finalFocus={() => opener.current ?? false}
         title={receipt ? copy.created : copy.open}
-        description={receipt ? copy.unchanged : copy.hint}
+        description={review ? copy.unchanged : copy.hint}
         closeLabel={m.editor_workbench_close({}, options)}
         className="sm:max-w-xl"
       >
-        <div className="min-w-0 space-y-4 text-sm [overflow-wrap:anywhere]">
+        <div className="min-w-0 space-y-3 text-sm [overflow-wrap:anywhere] sm:space-y-4">
           <div ref={status} tabIndex={-1} className="space-y-2 focus:outline-none empty:hidden">
             {busy && <p role="status">{m.knowledge_private_preparing({}, options)}</p>}
             {retry && <p role="alert">{copy.uncertain}</p>}
@@ -265,7 +278,8 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
               </div>
               <section className="space-y-2">
                 <h3 className="font-medium">
-                  {excerpt.selection ? copy.selection : copy.section} · #{excerpt.first + 1}–{excerpt.last + 1}
+                  {excerpt.selection ? copy.selection : copy.section} · #{excerpt.first + 1}
+                  {excerpt.last !== excerpt.first && '–' + (excerpt.last + 1)}
                 </h3>
                 <div className="max-h-[30dvh] overflow-auto border-s-2 border-border ps-4 text-base" tabIndex={0}>
                   <DocumentBody document={excerpt.body} locale={locale} />
@@ -281,6 +295,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
                   parentPlacementId: placement.placementId,
                   parentTitle: head.title,
                 }}
+                sourceRevisionId={head.revisionId}
                 subjectIds={[placement.notebookSubjectId]}
               />
               <div className="space-y-1 text-muted-foreground">
@@ -288,9 +303,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
                   {m.knowledge_private_language({}, options)} · <bdi>{head.language || '—'}</bdi> ·{' '}
                   {m.knowledge_private_licence({}, options)} · <bdi>{head.licence}</bdi>
                 </p>
-                <p>
-                  {copy.unchanged} {m.knowledge_memo_insert_access({}, options)}
-                </p>
+                <p>{m.knowledge_memo_insert_access({}, options)}</p>
               </div>
               <Button
                 type="button"
@@ -309,8 +322,9 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
                   {m.knowledge_reference_live({}, options)} · {m.knowledge_reference_role_about({}, options)}
                 </h3>
                 <p>
-                  {copy.link} <bdi>{head.title}</bdi> · #{excerpt && excerpt.first + 1}
+                  <bdi>{head.title}</bdi> · #{excerpt && excerpt.first + 1}
                 </p>
+                <p>{copy.link}</p>
                 {linkAllowed ? (
                   <Button
                     type="button"

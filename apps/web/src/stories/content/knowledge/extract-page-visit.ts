@@ -1,6 +1,12 @@
 import type { KnowledgePrivateOperations } from '../../../knowledge/private-page';
 import type { KnowledgePrivateHead, KnowledgeDocumentReceipt } from '../../../knowledge/private-knowledge';
 
+// Managed authoring addresses use routed IDs, including when a new page has no images yet.
+function pageId() {
+  const id = crypto.randomUUID();
+  return id.slice(0, 14) + '7' + id.slice(15);
+}
+
 export function extractionVisit(
   operations: KnowledgePrivateOperations,
   journal: KnowledgePrivateHead,
@@ -8,8 +14,8 @@ export function extractionVisit(
   identity: { viewer: string; csrfToken: string; credential: string },
 ): KnowledgePrivateOperations {
   const placement = {
-    placementId: crypto.randomUUID(),
-    structureRevisionId: crypto.randomUUID(),
+    placementId: pageId(),
+    structureRevisionId: pageId(),
     notebookTitle: 'River crossings',
     notebookSubjectId: journal.subjectIds[0]!,
   };
@@ -27,13 +33,27 @@ export function extractionVisit(
         const changed = {
           ...head,
           title: 'Revised river survey',
-          revisionId: crypto.randomUUID(),
+          revisionId: pageId(),
           sha256: 'b'.repeat(64),
         };
         pages.set(address.documentId, changed);
         return { state: 'ready', ...identity, head: changed };
       }
       return { state: 'ready', ...identity, head };
+    },
+    async inspectReference({ target, notebookId }) {
+      const head = target.kind === 'document' ? pages.get(target.documentId) : null;
+      if (!head?.sha256 || head.notebookId !== notebookId) return { state: 'not-found' };
+      const { documentId, revisionId, sha256, title, body } = head;
+      return {
+        state: 'ready',
+        documentId,
+        revisionId,
+        sha256,
+        title,
+        body,
+        mediaSelection: { representation: 'authoring', documentId, revisionId, sourceSha256: sha256 },
+      };
     },
     async createDocument(command) {
       const replay = receipts.get(command.idempotencyKey);
@@ -56,10 +76,10 @@ export function extractionVisit(
         return { state: 'conflict', status: 412 };
       const receipt = {
         notebookId: journal.notebookId,
-        documentId: crypto.randomUUID(),
-        revisionId: crypto.randomUUID(),
-        structureRevisionId: crypto.randomUUID(),
-        placementId: crypto.randomUUID(),
+        documentId: pageId(),
+        revisionId: pageId(),
+        structureRevisionId: pageId(),
+        placementId: pageId(),
       };
       pages.set(journal.documentId, {
         ...parent,
@@ -80,7 +100,7 @@ export function extractionVisit(
     async revise(command) {
       const head = pages.get(command.documentId);
       if (!head || command.expectedHeadRevisionId !== head.revisionId) return { state: 'conflict', status: 412 };
-      const revisionId = crypto.randomUUID();
+      const revisionId = pageId();
       pages.set(command.documentId, {
         ...head,
         revisionId,

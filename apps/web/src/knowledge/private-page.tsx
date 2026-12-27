@@ -2793,10 +2793,11 @@ function PrivateKnowledgeEditor({
     (!access.collaborationRole || !!(requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId));
   const showPublication = !access.collaborationRole && access.publication !== 'denied';
   const readOnly = access.revise === 'denied' && !dirty && !editorPending && !revisionIntent && !requiresHeadReview;
-  const localSource =
-    !preview && !readBusy && !requiresHeadReview && !publicationBusy && !readOnly
+  const referenceSource =
+    !readBusy && !requiresHeadReview && !publicationBusy && !readOnly
       ? localReferences(head.notebookId, head.documentId)
       : undefined;
+  const localSource = preview ? undefined : referenceSource;
   function returnToDocument() {
     const form = workspace.current?.querySelector('form');
     if (!form || !active.current) return;
@@ -3286,7 +3287,12 @@ function PrivateKnowledgeEditor({
               <KnowledgeReferenceBody
                 openInNewTab
                 linkToPublicFact
-                inspectable="facts"
+                {...(referenceSource && operations.inspectReference
+                  ? {
+                      privateNotebookId: referenceSource.notebookId,
+                      inspect: (input: Parameters<ReferenceInspector>[0]) => operations.inspectReference!(input, binding),
+                    }
+                  : { inspectable: 'facts' as const })}
                 document={draft.body}
                 references={draft.references}
                 locale={locale}

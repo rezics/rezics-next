@@ -876,6 +876,7 @@ function readingPlaces(document: DocumentSnapshot, references?: readonly Knowled
 }
 
 export function KnowledgeReferenceBody({
+  privateNotebookId,
   references,
   inspectable = true,
   openInNewTab = true,
@@ -899,6 +900,7 @@ export function KnowledgeReferenceBody({
   linkToPublicFact?: boolean;
   mediaSelection?: KnowledgeMediaSelection | null;
   visitKey?: string;
+  privateNotebookId?: string;
   bodyRef?: RefObject<HTMLDivElement | null>;
   children?: ReactNode;
 } & PublicReferenceReading) {
@@ -931,6 +933,8 @@ export function KnowledgeReferenceBody({
       />
       <KnowledgeReferenceList
         places={{ prefix, markers, componentIds, labels }}
+        privateTargets={!!inspect && !!privateNotebookId}
+        localNotebookId={inspect ? privateNotebookId : undefined}
         onRecheckReference={onRecheckReference}
         copyLocked={copyLocked}
         onInspecting={onInspecting}
