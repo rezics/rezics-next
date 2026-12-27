@@ -23,7 +23,9 @@ use the unfiltered version.
   A stays above the other reports with its method, conditions and source. Expand its scores
   to check multiple model releases. **Cancel** restores its original row if it is on this page.
   A public comparison link includes `id` and `against`. Both reports require fresh access.
-  The comparison keeps each source and missing score visible. Differences require matching
+  Each publisher heads a column of scores and sample counts. If the names match, use the
+  citation, date or short report reference to tell the columns apart. Open a column heading
+  for its report. The comparison keeps missing scores visible. Differences require matching
   methods and conditions. A percentage difference is expressed in percentage points.
   Reports sharing a source and locator flag repeated scores and identify conflicting scores
   or sample sizes. A shared publication with different table labels leaves the comparison open.
@@ -116,7 +118,8 @@ In **Reports**, select Station Lab’s **Service disruption notices** on page tw
 page one and compare it with the same publisher’s **Timetable extraction**. Both use accuracy
 in percent. Check the conditions, table references and releases before choosing the second report.
 **Compared Reports** shows two sources with
-partial overlap. **Compared Releases** pairs two single-release reports. **Repeated Evidence**
+partial overlap. **Same Publisher** pairs two tables with close scores and sample counts
+under one long publisher name. **Compared Releases** pairs two single-release reports. **Repeated Evidence**
 uses a link and a URL citation from the same paper. Inspect the repeated score, the score and sample
 size conflicts and the zero with one missing sample size. **Missing Conditions** shows incompatible measures.
 **Retry Report** lets you save, retry an uncertain receipt and withdraw the saved report locally.
