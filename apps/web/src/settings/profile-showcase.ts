@@ -8,19 +8,31 @@ export const showcaseId = new RegExp('^' + routedIdPattern + '$');
 
 /** A reply, a selected list item or an edit address must never turn into its parent. */
 export function showcaseTarget(url: string, origin: string): ShowcaseTarget | 'invalid' | undefined {
+  if (url.includes('\\')) return 'invalid';
   const path = siteLink(url, origin);
   if (!path) return;
   const [kind, raw] = path.parts;
-  if (kind !== 'collections' && kind !== 'threads') return;
-  const id = raw?.toLowerCase();
+  // Keep the existing plain website links. A private editor or return address is never a recommendation.
   if (
-    !id ||
-    !showcaseId.test(id) ||
     path.search.size ||
     path.hash ||
-    path.parts.length > (kind === 'collections' ? 2 : 3)
+    [
+      'my',
+      'inbox',
+      'messages',
+      'settings',
+      'library',
+      'knowledge',
+      'drafts',
+      'conversations',
+      'studio',
+      'accounts',
+    ].includes(kind ?? '')
   )
     return 'invalid';
+  if (kind !== 'collections' && kind !== 'threads') return;
+  const id = raw?.toLowerCase();
+  if (!id || !showcaseId.test(id) || path.parts.length > (kind === 'collections' ? 2 : 3)) return 'invalid';
   return { kind, id };
 }
 

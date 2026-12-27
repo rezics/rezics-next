@@ -1,6 +1,7 @@
 import { ArrowUpRight, BookOpen, MessagesSquare } from 'lucide-react';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useOperation } from '../../kernel/exposure';
+import { useOperationAdmission } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { kindName, targetPath, useProfileShowcase } from '../../settings/ports/profile-editor-view';
 import type { AccountProfile } from './account-profile-reading';
@@ -23,7 +24,7 @@ export function PublicShowcase({
   links: AccountProfile['links'];
   locale: string;
 }) {
-  const { rows, retry } = useProfileShowcase(accountId, links, useOperation('collection.get'));
+  const { rows, retry } = useProfileShowcase(accountId, links, useOperationAdmission('collection.get'));
   const failed = rows.some((row) => row && row !== 'invalid' && row.result?.state === 'failed');
   const visible = links.slice(0, 5).flatMap((link, index) => {
     const row = rows[index];
@@ -58,7 +59,16 @@ export function PublicShowcase({
                     {row && kindName(row.target) + ' · '}
                     <bdi>{title}</bdi>
                   </span>
-                  {same && <bdi className="block text-xs text-muted-foreground">{row ? row.target.id : link.url}</bdi>}
+                  {same && (
+                    <bdi className="block text-xs text-muted-foreground">
+                      {row
+                        ? shortenIdentifier(
+                            row.target.id,
+                            visible.flatMap((item) => (item.row ? [item.row.target.id] : [])),
+                          )
+                        : link.url}
+                    </bdi>
+                  )}
                 </span>
               </a>
             </li>
