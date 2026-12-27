@@ -28,8 +28,14 @@ A [Goodreads import](../product-visits/shelftransfer.md), where enabled, adds
 private statuses and leaves history and copies behind. Choose **Save progress**, then
 [resume with a revised CSV](../product-visits/goodreadsresume.md) and the private
 JSON. Row 1 is now row 160 and the printing choices have reversed. Which
-printing did you choose before? Check again before approving it. A Letterboxd
-diary needs a viewing date. Both imports require a signed-in account.
+printing did you choose before? Check again before approving it.
+
+For a [Letterboxd diary](../product-visits/filmreview.md), sign in with access
+to History and the private journal. Keep the two cuts of *Brazil* as separate
+drafts. Save one screening. Try the private progress file with a reordered CSV.
+Which row needs a fresh choice of film? Which one leads back to a session to
+inspect? A missing viewing date can stay blank even when you know the day
+the viewer logged the film.
 
 For a [Notion spreadsheet](../product-visits/tablemove.md), open **Research table**
 and choose **Import CSV**. In Notes you can start there directly. Repeating the
@@ -64,12 +70,24 @@ still open the new page? While revising the survey, inspect
 [two uses of one citation](../product-visits/notepath.md). Check the pinned
 passage as a reader and return to the unfinished draft.
 
+Now [export selected pages](../product-visits/notebookout.md) as Markdown.
+Choose *North / Quay* and both its children called *Index*. Leave the crew
+ledger unchecked. Open the link to the second *Index* in the downloaded
+folder. Which words remain for the ledger link? Reopen the ZIP in **Import
+folder**. Compare the proposed parent pages with the paths in the ZIP.
+
 In a [public notebook](../product-visits/sitenav.md), bookmark the passage to keep
 the reading order. Send the passage link to share the whole note without that order.
 After a correction, try switching to Notes before copying the new order. **Stay**
 keeps it open. Choosing **Leave** and then Back reopens the original link.
 
-Try the same switch in [Research](../../../apps/web/src/knowledge/public-reading.md#research-a-claim).
+For a [guide site](../product-visits/zoneanchors.md), change a bus stop heading
+and save. Choose **Check all pages as a guest**, then **Review guide links**.
+The page opens. Can a guest see the grid with the link, use its old path and
+reach that exact heading? Try two links to different sections on one page.
+Repair only the broken one and repeat the check.
+
+Try leaving [Research](../../../apps/web/src/knowledge/public-reading.md#research-a-claim) with an unfinished selection.
 As a guest, add a third passage and copy just two sources. **Stay** keeps the
 omitted passage available. As a member, copy all three and try leaving with
 a private comment. What still needs saving?
@@ -82,6 +100,20 @@ CSV omits notebook references. Check the exported columns for private details.
 Keep the [editable table](../../knowledge/research-table.md#keep-the-whole-table) as JSON.
 
 ## Check the destination and the reader
+
+On a Work, [choose a translation](../product-visits/editionfind.md) by filtering
+the current page of Editions to Japanese. **Apply filters to next page** keeps it
+selected. Check the translator on each candidate. If the assigned translation
+has no confirmed chapter but another opens immediately, which one meets the
+assignment? A catalogue record can still help the reader find a print copy.
+Try the ISBN too. If the printing has two chapters called *Departure*, which
+one does the assignment mean?
+
+In an open chapter, [find the second occurrence](../product-visits/readingfind.md)
+of *recorded* in one paragraph. The first match describes observations.
+The second describes the keeper’s questions. Choose **Back to reading**,
+then repeat the search and close it at the match. Which line do you see each
+time? A saved position in another occurrence of the chapter should stay put.
 
 | Existing product | Evidence to inspect | What could go wrong on the next visit? |
 | --- | --- | --- |
@@ -97,10 +129,23 @@ Keep the [editable table](../../knowledge/research-table.md#keep-the-whole-table
   identifying a winner. Try three orders, ABC, BCA and CAB. A leads B,
   B leads C and C leads A, each by two votes to one. Uncheck the second
   file. Which pairs are now level?
-- [Questions](../communities/accepted-answers.md) and [Forums](../communities/forum-replacement.md)
-  have implementation comparisons with Apache Answer and Discourse. Keep an accepted
-  revision distinguishable from the current answer and a topic label separate from the
-  right to read it. Try a visible reply that nobody has accepted.
+- [Apache Answer and Discourse](../communities/accepted-answers.md) distinguish
+  a visible reply from a selected one. Open the [accepted version](../product-visits/editionanswer.md)
+  from the hardback’s Questions. The answer mentions a map. A later edit
+  discusses the paperback. Check the current thread, then share the link to
+  the older version. The address alone cannot establish current acceptance.
+- From that reply, [inspect the printing](../product-visits/correctionchoice.md)
+  in **Edition details**. The hardback can lead the list for the original
+  reader if it still qualifies. Sharing the address carries no preference.
+  Check **Sources** before choosing **Edit this edition**. Changing the target
+  should leave the cited reply version alone. How would you justify the
+  correction if that reply became unavailable?
+- In a [Realm forum](../communities/forum-replacement.md), choose **Bugs**,
+  the opening Subject *Japanese paperback* and **Questions only**. Search
+  for a missing map. On a [complete empty result](../product-visits/realmquestion.md),
+  try **Ask about Japanese paperback**. Check the destination and the filing
+  in the posting form. Cancel and return to the search. What if the same words
+  were only a topic label?
 - [Zulip topic following](https://zulip.com/help/follow-a-topic) and
   [read state](https://zulip.com/help/marking-messages-as-read) describe separate
   decisions. A member who reads a [message](../../products/community/messaging.md) on a
@@ -111,6 +156,10 @@ Keep the [editable table](../../knowledge/research-table.md#keep-the-whole-table
   [review](../../products/community/reviews.md) into [moderation](../../products/community/moderation.md).
   Check the exact content reported, who can still see it and whether a personal mute
   survives the moderator's decision.
+- In **My ratings**, choose a saved answer and [a review quoting an earlier score](../product-visits/reviewcopy.md).
+  Remove a protected review from the preview. Which score accompanies the
+  remaining review? Try **Your reviews** to find a piece written without a
+  rating. What would sharing the text file disclose about private answers?
 - [GitHub organization transfer](https://docs.github.com/en/organizations/managing-organization-settings/transferring-organization-ownership)
   and [app authorization review](https://docs.github.com/en/apps/using-github-apps/reviewing-and-revoking-authorization-of-github-apps)
   separate administrative continuity from personal access. After a publisher changes
@@ -149,7 +198,8 @@ Choose **Mark read** on that letter and find it under
 In a second browser, you can resume the series at your saved place while
 the letter appears unread and unstarred.
 
-Inspect a gap in a serial on a second device. [Chapter marks](../product-visits/chapterqueue.md)
+Read chapter 7 before 5. The author adds an interlude before 4. Which gaps can you
+still see on a second device? [Chapter marks](../product-visits/chapterqueue.md)
 stay with the browser. An [episode checklist](../product-visits/episodeplan.md)
 belongs to a particular viewing session. A count of three can mean 1, 3 and a special.
 Neither opening a chapter nor visiting an episode records completion.
@@ -169,9 +219,16 @@ Before sending a file, ask what the recipient can reopen.
   and publish the revised link on the profile. Which report does an old bookmark
   request? Changing the profile cannot recall the file.
 
+In Connect, check a clip for export. Now search the saved copies. Find
+[the last mention of the bell](../product-visits/clipfind.md) in the oldest of
+three logs with one address. Switch to **My notes** and search for the
+keeper. Follow the highlight back to the sentence. When you return to
+**Review**, which clip is checked for export?
+
 | Client | Reference operation | Boundary to exercise |
 | --- | --- | --- |
 | [Local Editor](../../products/applications/local-editor.md#when-another-program-changed-the-file) | Compare [moving a section](../product-visits/chaptermove.md), [replacing a name](../product-visits/replacepass.md) and [checking edits on disk](../product-visits/markupmove.md) against [the last save](../product-visits/localcompare.md). | Two consecutive lines say the bells rang. Change the first on disk and the second in the draft. Does the saved copy still have two lines? What if both writers changed the second? |
+| [Browser](../../products/applications/browser.md) | [Review a saved layout](../product-visits/savedtabs.md) with two labels for the same bird guide and an open note. | **Missing** offers the absent guide once. Which tab holds the unsaved count? Switch to it before opening a fresh copy of the note. |
 | [Connect](../../products/applications/connect.md#move-saved-clips) | Compare [duplicates in Raindrop and wallabag](../product-visits/clipmove.md), [resuming in Reader](../product-visits/readlater.md) and [moving one set](../product-visits/clipset.md). | Highlight the first of three identical lines and stop at the second. Reorder the set. Does a fresh browser recover the order, annotation and exact place while leaving an unrelated clip behind? |
 | [Mobile](../../products/applications/mobile.md#if-a-chapter-fails-to-load) and [Reader](../../products/applications/reader.md) | Compare [choosing another download](../product-visits/mobilebooks.md) with [calibre’s bookmarks and navigation](https://manual.calibre-ebook.com/en/viewer.html). | Only an older release with the same chapter title is on the device. Dismiss the list and retry the citation online. If you choose the older copy instead, where should Back take you? |
 | [Vault](../../products/applications/vault.md) | [KeePassXC's database guide](https://keepassxc.org/docs/KeePassXC_UserGuide) and [Bitwarden's export guide](https://bitwarden.com/help/export-your-data/) describe a working vault and a portable copy | Before leaving a device, can someone identify the selected profile and the scope and recovery requirements of a copy? Use dummy records. |
