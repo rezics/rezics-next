@@ -25,6 +25,8 @@ export function GuideAccess({
   onSelect(index: number): void;
 }) {
   const pages = saved.configuration.pages;
+  const titles = pages.map(({ document }) => zoneHeadline(document, locale));
+  const names = titles.map((title) => title?.text.normalize().toLocaleLowerCase(locale).replace(/\s+/g, ' '));
   return (
     <div className="space-y-2">
       <span role="status" className="sr-only">
@@ -44,8 +46,10 @@ export function GuideAccess({
       </Button>
       {(checking || checks.size > 0) && (
         <ol aria-label={m.zone_guide_check()} className="divide-y border-y">
-          {pages.map(({ id, route, document }, index) => {
-            const title = zoneHeadline(document, locale);
+          {pages.map(({ id, route }, index) => {
+            const title = titles[index];
+            const name = names[index];
+            const repeated = name && names.indexOf(name) !== names.lastIndexOf(name);
             const path = route ? '/' + route : m.zone_home();
             const result = checks.get(id);
             const busy = checking?.pageId === id;
@@ -81,6 +85,7 @@ export function GuideAccess({
                       </bdi>
                     )}
                     <bdi className={title ? 'text-muted-foreground' : 'font-medium'}>{path}</bdi>
+                    {repeated && <span className="block font-medium">{m.zone_find_repeated()}</span>}
                   </span>
                   <span
                     className={cn(

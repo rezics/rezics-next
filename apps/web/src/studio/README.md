@@ -17,6 +17,7 @@ Find a discussion or review by title on each page and open its public reply coun
 | Continue a conversation, recover device writing or publish a Post | [Drafts and publication](drafts.md) | [Account operations](account-port.ts), [device storage](device-draft-storage.ts) |
 | Edit without losing changes, preview or compare saved versions | [Writing workbench](workbench.md) | [Workspace](workspace.tsx), [working preview](draft-preview.tsx) |
 | Start an original Book, use a saved opening or import chapters | [Works and sources](works.md) | [Manuscript](manuscript-workspace.tsx), [owner inventory](hosted-inventory.ts) |
+| Preview authorized Markdown in memory with Bun | [Local chapter preview](works.md#preview-markdown-with-bun) | [previewHostedImport](hosted-import-preview.ts) |
 | Let an editor change only the title or chapter order | [Private handoff](outline-editing.md#hand-off-chapter-order) | [Editor visit](manuscript-handoff-view.tsx), [chapter pairs](manuscript-order-list.tsx) |
 | Arrange chapters, connect languages or add choices | [Book structure](book-structure.md) | [Outline index](book-toc.ts), [organizer](book-organizer.tsx) |
 | Edit an outline that is too large to load at once | [Bounded outline editing](outline-editing.md) | [Outline window](hosted-outline-window.ts), [placement edits](hosted-draft-points.ts) |

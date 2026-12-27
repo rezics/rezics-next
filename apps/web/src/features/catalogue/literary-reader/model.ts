@@ -77,15 +77,15 @@ export function literaryAuthorityKey(session: {
 }
 
 // These are released identities, not names inferred from a URI or a numbered title.
-import type { Release, ReleasedRelationDirectionResult } from '@rezics/definitions';
+import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
 import type { Related } from '../../../subject/types';
 import type { Reader } from '../../../subject/reader';
 import type { ProfileRelationWindow } from '../../pages/views';
-import { bestRank, isRecord, spoilerLevel, type Stmt } from '../../pages/shared';
+import { isRecord, spoilerLevel, type Stmt } from '../../pages/shared';
 import { relationItemRows } from '../../pages/relation-item-identity';
+import { literarySelected, type LiteraryDefinitions } from './selection';
 
-export type LiteraryDefinitions = Pick<Release, 'types' | 'properties'>;
-export type LiteraryGrain = 'work' | 'series' | 'edition';
+export { literaryGrain, literarySelected, type LiteraryDefinitions, type LiteraryGrain } from './selection';
 export type LiteraryState =
   | 'loading'
   | 'preparing'
@@ -149,32 +149,8 @@ export function literaryVolumeGaps({ native, state, rows, withheld }: LiteraryWi
   return gaps;
 }
 
-/** Traverse only the delivered released hierarchy. An unknown Type never gains a literary identity. */
-export function literaryGrain(type: string, definitions?: LiteraryDefinitions): LiteraryGrain | undefined {
-  if (!definitions?.types[type]) return;
-  const seen = new Set<string>();
-  const pending = [type];
-  while (pending.length) {
-    const current = pending.pop()!;
-    if (seen.has(current)) continue;
-    seen.add(current);
-    if (current === 'bf:Instance') return 'edition';
-    if (current === 'schema:BookSeries') return 'series';
-    if (current === 'schema:Book') return 'work';
-    pending.push(...(definitions.types[current]?.bases ?? []));
-  }
-  return;
-}
-
 /** Mount on actual supplied ancestry even when the current descriptor is unavailable. */
 export { literaryReaderType } from '@rezics/composition';
-
-export function literarySelected(subject: Subject, property: string, reader: Reader): Stmt[] {
-  const statements = (subject.statements[property] ?? []) as Stmt[];
-  return (subject.relationCounts ? statements : bestRank(statements)).filter(
-    (statement) => statement.rank !== 'deprecated' && spoilerLevel(statement) <= reader.spoilerLevel,
-  );
-}
 
 /** Focus addresses name only currently rendered assertions, never a concealed occurrence or a different stream. */
 export function literaryFocuses(

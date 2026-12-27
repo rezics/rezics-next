@@ -45,6 +45,12 @@ and unpublished edits remain. Without a previously prepared offline method an ac
 needs renewed access to open them. Local use is available without sign-in. Self-hosted sync
 uses independent protection and its own OpenID Connect provider.
 
+## Trusted host status
+
+Keep the client and snapshot in the authorized host. The suggestions from
+[`vaultStatus`](../packages/vault/README.md#trusted-host-status) grant no access.
+Recheck the session and permissions for each operation.
+
 ## Storage and delivery
 
 A device commits an encrypted operation locally before reporting success. An interrupted upload

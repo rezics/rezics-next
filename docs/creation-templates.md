@@ -35,10 +35,37 @@ the template and revision. Read that revision again before confirming insertion.
 destination, link choice and a way to edit the answers. A successful insertion creates editable blocks
 as one editor operation. Review and publish the resulting Post separately.
 
-Warn before abandoning answers to leave, search or choose another revision. Discarding answers leaves
-existing Post text intact. If the selected version becomes unavailable at insertion, the author can check
-the current version and its questions while retaining their answers. Starting over requires an explicit
-choice. Never apply answers to another revision, even if its field keys match. No use updates the source.
+### When a version disappears
+
+If the composer cannot reopen the requested revision or insertion fails because the selection changed,
+let the writer check the current version. Show its title, visibility and questions only after an admitted
+read. Pin the next read to the chosen revision. A second change between comparison and opening must
+leave the writer able to recover their text.
+
+The writer can start over or keep one earlier set of answers for reference in the open dialog.
+Show only their supplied values as selectable text, including Subject IDs. Omit old prompts, keys and
+implicit defaults. Open the replacement with its own defaults and leave the source link unchecked
+when keeping a reference. Never apply answers to another revision, even if its field keys match.
+Only values entered for the selected version participate in preview and insertion.
+
+Warn before abandoning answers or a reference to leave, search or start over. If both versions have
+answers, keep both available for copying before starting over. Discarding leaves existing Post text
+intact. The reference ends on insertion, discard or reader change. No use updates the source.
+
+**Cost.** A single withdrawn selection can strand a completed form. Comparing the current version
+and opening the exact choice each take one detail read, independent of history length. Keeping a
+reference adds one local pass over up to 32 answers within the existing input budget. It requires
+no history scan, Subject resolution or extra write.
+
+**Design evidence.** [Notion’s database templates](https://www.notion.com/help/database-templates)
+produce editable pages and caution that a prefilled relation points every copy at the same target.
+[WordPress patterns](https://developer.wordpress.org/themes/patterns/introduction-to-patterns/)
+support independent copies. Its [synced pattern overrides](https://developer.wordpress.org/news/2024/06/an-introduction-to-overrides-in-synced-patterns/)
+bind local content by name, and the [renderer](https://developer.wordpress.org/reference/functions/render_block_core_block/)
+resolves the shared block and checks its publication when rendering. REZICS keeps the independent copy.
+A reading journal can reuse the key `note` first for a personal memory and later for a passage to
+read aloud. The writer must decide which words still fit. A live source dependency would also make a
+completed Post depend on future template availability.
 
 ## Authority and versions
 

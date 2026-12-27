@@ -1,27 +1,31 @@
 import { canonicalLanguageKey } from '@rezics/definitions/language';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Progress } from '@rezics/ui/shadcn/progress';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ToolbarButton } from '@rezics/ui/toolbar';
-import { Download, FileText } from 'lucide-react';
+import { Download, ListChecks } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { CatalogueLanguageInput } from '../features/catalogue/catalogue-name-fields';
 import { m } from '../paraglide/messages.js';
-import type { Locale } from '../paraglide/runtime.js';
-import { ResourceIdentifier } from '../resource-identifier';
-import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
-import { languageName } from '../subject/language';
 import { downloadLocalBlob } from '../shell/local-download';
 import { sameHostedViewer, type HostedOwnedBook } from './hosted-contract';
 import { releaseCopy } from './hosted-release-preparation-copy';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
-import { exportCopy } from './manuscript-export-copy';
-import { ManuscriptExportJob, type CopyProgress, type ManuscriptReview } from './manuscript-export-job';
-import { copyScope, ExportStopped, sectionName, type ExportIssue, type ExportRow } from './manuscript-export-text';
+import { hostedBookNative, hostedOutlineWindowNative, readHostedDraftLanguages } from './hosted-actions';
+import { readPointVersion } from './hosted-draft-point-version';
+import { manuscriptNative } from './manuscript-actions';
+import { exportCopy, webManuscriptFormat } from './manuscript-export-copy';
+import {
+  ManuscriptExportJob,
+  type CopyProgress,
+  type ManuscriptPreview,
+  type ManuscriptReview,
+} from './manuscript-export-job';
+import { ManuscriptSelection } from './manuscript-export-selection';
+import { ExportStopped, type ExportIssue } from './manuscript-export-text';
 
 type Props = { owner: HostedOwnedBook; title: string | undefined; binding: ManuscriptBinding; current: () => boolean };
 
@@ -106,7 +110,7 @@ function ExportVisit({ owner, title, binding, current }: Props) {
     setDelivery(undefined);
   }
 
-  async function run(attempt: ManuscriptExportJob, ready?: ManuscriptReview) {
+  async function run(attempt: ManuscriptExportJob, ready?: ManuscriptPreview) {
     if (!current() || request.current) return;
     const operation = new AbortController();
     const { signal } = operation;
@@ -117,11 +121,11 @@ function ExportVisit({ owner, title, binding, current }: Props) {
     setDelivery(undefined);
     try {
       if (ready) {
-        await attempt.verify(signal);
+        const file = await attempt.deliver(ready, signal);
         if (signal.aborted || !current()) return;
         try {
           if (!('download' in HTMLAnchorElement.prototype)) throw new Error();
-          downloadLocalBlob(ready.file.blob, ready.file.filename);
+          downloadLocalBlob(file.blob, file.filename);
           setDelivery('requested');
         } catch {
           setDelivery('failed');
@@ -150,18 +154,41 @@ function ExportVisit({ owner, title, binding, current }: Props) {
   function prepare() {
     if (invalidLanguage || !validRange) return;
     setProgress(initialProgress);
-    void run(
-      new ManuscriptExportJob(
-        owner.item.catalogueId,
-        binding,
-        {
-          byline: byline.trim(),
-          language,
-          range: range ? { first: Number(first), last: Number(last) } : null,
-        },
-        current,
-      ),
-    );
+    try {
+      void run(
+        new ManuscriptExportJob(
+          owner.item.catalogueId,
+          binding.viewer,
+          {
+            byline: byline.trim(),
+            language,
+            range: range ? { first: Number(first), last: Number(last) } : null,
+          },
+          current,
+          {
+            readOwn: (viewer, id, signal) => hostedBookNative.readOwn(viewer.accountId, id, signal, viewer),
+            readOutline: (data, signal) => hostedOutlineWindowNative.readOutlineWindow(data, signal),
+            readLanguage: (data, signal) => readHostedDraftLanguages({ data: { ...data, locale }, signal }),
+            async readDocument(target, signal) {
+              if (!('sha256' in target))
+                return manuscriptNative.readDocument({ ...target, expectedViewer: binding.viewer, locale }, signal);
+              const pinned = await readPointVersion(
+                { owner, locale, manuscripts: manuscriptNative },
+                target,
+                undefined,
+                signal,
+              );
+              if (!pinned.ok) return pinned;
+              if (!('view' in pinned.value)) throw new ExportStopped('missing');
+              return { ok: true, value: pinned.value.view };
+            },
+          },
+          webManuscriptFormat(locale),
+        ),
+      );
+    } catch (error) {
+      setIssue(error instanceof ExportStopped ? error.issue : 'unavailable');
+    }
   }
 
   function pause() {
@@ -172,7 +199,7 @@ function ExportVisit({ owner, title, binding, current }: Props) {
 
   const change = (
     <Button type="button" variant="outline" className="ui-control" disabled={busy} onClick={reset}>
-      {copy.edit}
+      {copy.settings}
     </Button>
   );
   const message =
@@ -258,64 +285,26 @@ function ExportVisit({ owner, title, binding, current }: Props) {
             )}
           </div>
           <Button type="submit" className="ui-control w-full sm:w-fit" disabled={invalidLanguage || !validRange}>
-            <FileText aria-hidden />
+            <ListChecks aria-hidden />
             {copy.prepare}
           </Button>
         </form>
       ) : review && job ? (
-        <>
-          <header className="grid gap-1">
-            <bdi className="work-title text-xl">{review.title}</bdi>
-            {job.options.byline && <bdi>{job.options.byline}</bdi>}
-            <div className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
-              {copyScope(job.options, locale)}
-              {!job.options.range &&
-                ' · ' +
-                  (new Intl.PluralRules(locale).select(review.chapters) === 'one'
-                    ? m.studio_release_chapters_one
-                    : m.studio_release_chapters_other)(
-                    { count: new Intl.NumberFormat(locale).format(review.chapters) },
-                    options,
-                  )}
-              {job.options.language && ' · ' + (languageName(job.options.language, locale) ?? job.options.language)}
-              <ResourceIdentifier
-                label={m.studio_book_structure_version({}, options)}
-                value={review.outline}
-                locale={locale}
-              />
-            </div>
-          </header>
-          <div className="grid gap-2">
-            {!review.chapters && <p className="font-medium">{copy.empty}</p>}
-            {review.older.length > 0 && (
-              <p className="font-medium">
-                {m.studio_point_manuscript_newer({}, options)}{' '}
-                <span className="text-muted-foreground">
-                  {(review.older.length === 1 ? m.book_reader_chapter : m.book_contents_chapters)({}, options)}{' '}
-                  {review.older.slice(0, 5).join(', ')}
-                  {review.older.length > 5 && '…'}
-                </span>
-              </p>
-            )}
-            <p className="text-muted-foreground">{copy.format}</p>
-            {review.media && <p>{copy.media}</p>}
-          </div>
-          <div className="grid gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button className="ui-control" type="button" disabled={busy} onClick={() => void run(job, review)}>
-                <Download aria-hidden />
-                {busy ? manuscriptCopy[locale].confirming : copy.download}
-              </Button>
-              {change}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {m.thread_portable_format({ format: review.file.filename, bytes: review.file.blob.size }, options)}
-            </p>
-            {delivery && <p role="status">{copy[delivery]}</p>}
-            {notice}
-          </div>
-          <ReviewContents rows={review.rows} locale={locale} />
-        </>
+        <ManuscriptSelection
+          review={review}
+          locale={locale}
+          job={job}
+          busy={busy}
+          onSettings={reset}
+          onReturn={() => {
+            setIssue(undefined);
+            setDelivery(undefined);
+          }}
+          onDownload={(file) => void run(job, file)}
+        >
+          {delivery && <p role="status">{copy[delivery]}</p>}
+          {notice}
+        </ManuscriptSelection>
       ) : issue === 'denied' ? (
         notice
       ) : issue === 'stale' ? (
@@ -346,7 +335,7 @@ function ExportVisit({ owner, title, binding, current }: Props) {
               </bdi>
             )}
             {progress.total ? <Progress value={progress.count} max={progress.total} aria-label={copy.prepare} /> : null}
-            {!busy && !issue && <p>{releaseCopy[locale].paused}</p>}
+            {!busy && !issue && <p>{copy.paused}</p>}
           </div>
           {notice}
           <div className="flex flex-wrap gap-2">
@@ -368,91 +357,5 @@ function ExportVisit({ owner, title, binding, current }: Props) {
         </>
       )}
     </div>
-  );
-}
-
-function ReviewContents({ rows, locale }: { rows: ExportRow[]; locale: Locale }) {
-  const [page, setPage] = useState(1);
-  const [query, setQuery] = useState('');
-  const needle = query.trim().normalize().toLocaleLowerCase(locale);
-  const selected = needle
-    ? rows.filter((row) => sectionName(row, locale).normalize().toLocaleLowerCase(locale).includes(needle))
-    : rows;
-  const size = 6;
-  const start = (page - 1) * size;
-  const options = { locale };
-  const label = exportCopy[locale].credits;
-  return (
-    <section aria-label={label} className="min-w-0 space-y-2">
-      <h3 className="font-medium">{label}</h3>
-      {rows.length > size && (
-        <Input
-          type="search"
-          value={query}
-          maxLength={256}
-          aria-label={m.book_chapter_search_open({}, options)}
-          placeholder={m.book_chapter_search_open({}, options)}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setPage(1);
-          }}
-        />
-      )}
-      <CataloguePageNavigation
-        page={page}
-        pages={Math.ceil(selected.length / size)}
-        onPageChange={setPage}
-        labels={{
-          navigation: label,
-          previous: m.search_window_previous({}, options),
-          next: m.search_window_next({}, options),
-          page: (page) => m.library_window_number({ page }, options),
-        }}
-      />
-      {!selected.length && <p role="status">{m.search_no_results({}, options)}</p>}
-      <ol className="divide-y border-y">
-        {selected.slice(start, start + size).map((row, index) => (
-          <li key={'number' in row ? 'chapter-' + row.number : 'part-' + (start + index)} className="min-w-0">
-            {'part' in row ? (
-              <p className="py-2 font-medium text-muted-foreground" style={{ paddingInlineStart: row.depth * 6 }}>
-                {sectionName(row, locale)}
-              </p>
-            ) : (
-              <NativeDisclosure
-                label={
-                  <span className="min-w-0 flex-1">
-                    <bdi>{sectionName(row, locale)}</bdi>
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      {row.language
-                        ? (languageName(row.language, locale) ?? row.language)
-                        : m.book_reader_language_unknown({}, options)}{' '}
-                      · {row.licence === 'LicenseRef-rezics-terms' ? manuscriptCopy[locale].terms : row.licence}
-                      {row.older && ' · ' + manuscriptCopy[locale].pinned}
-                    </span>
-                  </span>
-                }
-              >
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                  {m.studio_revision_id({}, options)}
-                  <ResourceIdentifier
-                    full
-                    label={m.studio_revision_id({}, options)}
-                    value={row.revision}
-                    locale={locale}
-                  />
-                </div>
-                <p
-                  dir="auto"
-                  className="max-h-[40dvh] overflow-auto font-serif text-base leading-relaxed whitespace-pre-wrap"
-                  tabIndex={0}
-                >
-                  {row.text}
-                </p>
-              </NativeDisclosure>
-            )}
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

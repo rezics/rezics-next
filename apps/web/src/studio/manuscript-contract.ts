@@ -1,4 +1,3 @@
-import { checkDocument, type DocumentSnapshot } from '@rezics/document';
 import * as v from 'valibot';
 import { locales } from '../paraglide/runtime.js';
 import type { StudioResult } from './contract';
@@ -7,43 +6,16 @@ import {
   hostedId,
   hostedKey,
   hostedOwnerViewer,
-  openingPublication,
   type HostedDocumentTarget,
 } from './hosted-contract';
+import { manuscriptInput, manuscriptView, type ManuscriptView } from './manuscript-document';
 
-const title = v.pipe(
-  v.string(),
-  v.maxLength(512),
-  v.check(
-    (value) => value.trim().length > 0 && !value.includes('\0') && value.isWellFormed() && [...value].length <= 256,
-  ),
-);
-const visibility = v.picklist(['draft', 'published']);
+export { manuscriptInput, manuscriptView, type ManuscriptView };
+
 const cursor = v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096)));
-export const manuscriptInput = v.strictObject({
-  title,
-  body: v.custom<DocumentSnapshot>(checkDocument),
-  licence: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
-  subjectIds: v.pipe(
-    v.array(hostedId),
-    v.maxLength(128),
-    v.check((ids) => new Set(ids).size === ids.length),
-    v.readonly(),
-  ),
-});
-
-export const manuscriptView = v.strictObject({
-  ...hostedDocumentTarget.entries,
-  ...manuscriptInput.entries,
-  title: v.union([title, v.literal('')]),
-  authorId: hostedId,
-  headRevisionId: hostedId,
-  ...openingPublication,
-  visibility,
-});
 const item = v.strictObject({
   ...hostedDocumentTarget.entries,
-  title: v.union([title, v.literal('')]),
+  title: manuscriptView.entries.title,
   updatedAt: v.pipe(
     v.string(),
     v.regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$/),
@@ -72,11 +44,15 @@ export const reviseDocumentInput = v.strictObject({
   replaceErasedTitle: v.exactOptional(v.literal(true)),
   body: manuscriptInput,
 });
-export const setVisibilityInput = v.strictObject({ ...write, ...book, expectedRevisionId: hostedId, visibility });
+export const setVisibilityInput = v.strictObject({
+  ...write,
+  ...book,
+  expectedRevisionId: hostedId,
+  visibility: manuscriptView.entries.visibility,
+});
 
 export type ManuscriptInput = v.InferOutput<typeof manuscriptInput>;
 export type ManuscriptReceipt = HostedDocumentTarget;
-export type ManuscriptView = v.InferOutput<typeof manuscriptView>;
 export type ManuscriptPage = v.InferOutput<typeof manuscriptPage>;
 export type ManuscriptItem = v.InferOutput<typeof item>;
 

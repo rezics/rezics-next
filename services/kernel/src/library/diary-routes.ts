@@ -69,7 +69,10 @@ export type DiaryRouteModule = Elysia<
 const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
 const nullable = t.Union([t.String(), t.Null()]);
-const subject = t.Union([t.Object({ id, label: nullable, language: nullable }, closed), t.Null()]);
+const subject = t.Union([
+  t.Object({ id, label: nullable, language: nullable, film: t.Optional(t.Literal(true)) }, closed),
+  t.Null(),
+]);
 const reportedDate = t.Union([
   t.Object(
     {

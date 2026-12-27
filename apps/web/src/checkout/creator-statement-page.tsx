@@ -1,6 +1,6 @@
 import { CreatorCommerceNavigation } from './creator-commerce-navigation';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { CreatorStatementLines } from './creator-statement-lines';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -9,7 +9,7 @@ import { Link } from '@tanstack/react-router';
 import type { MouseEvent, ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
-import type { CreatorStatementData, CreatorStatementLine } from './creator-statements';
+import type { CreatorStatementData } from './creator-statements';
 import type { StatementWindowControls } from './creator-statement-windows';
 import { StatementAccountingSummaryFrame, StatementLineHistoryFrame } from './creator-statement-workspace';
 import { recordedMoneyUnit } from './money-schema';
@@ -18,35 +18,10 @@ import {
   StatementAmountDetails,
   StatementNotice,
   StatementPayment,
-  StatementTime,
   statementHref,
   statementsHref,
   statementMonth,
 } from './creator-statements-page';
-
-function lineKind(kind: CreatorStatementLine['kind']): string {
-  switch (kind) {
-    case 'charge':
-      return m.statements_charge();
-    case 'refund':
-      return m.statements_refund();
-    case 'refund_reversal':
-      return m.statements_refund_reversal();
-    case 'dispute':
-      return m.statements_dispute();
-    case 'dispute_reversal':
-      return m.statements_dispute_reversal();
-  }
-}
-
-function lineAmounts(line: CreatorStatementLine) {
-  return [
-    [m.statements_gross(), line.grossMinor],
-    [m.statements_tax(), line.taxMinor],
-    [m.statements_fee(), line.feeMinor],
-    [m.statements_dispute_fee(), line.disputeFeeMinor],
-  ] as const;
-}
 
 export function CreatorStatementPage({
   page,
@@ -78,9 +53,6 @@ export function CreatorStatementPage({
     ...(onMovement ? { onMovement } : {}),
   };
   const statement = page.kind === 'ready' ? page.statement : undefined;
-  const orderIds =
-    page.kind === 'ready' && page.lines.kind === 'ready' ? page.lines.lines.map((line) => line.orderId) : [];
-  const rate = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
   const royalties = statement
     ? ([
         [m.statements_creator_share(), statement.creatorShareMinor],
@@ -243,116 +215,11 @@ export function CreatorStatementPage({
                       description={m.statements_lines_empty()}
                     />
                   ) : (
-                    <ul className="min-w-0 divide-y divide-border">
-                      {page.lines.lines.map((line) => (
-                        <li key={line.balanceTransactionId} className="min-w-0">
-                          <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
-                            <div className="grid min-w-0 items-start gap-x-6 gap-y-2 @min-[38rem]/statement:grid-cols-2">
-                              <div className="min-w-0 space-y-1">
-                                <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-                                  <ContentItemHeading
-                                    level={3}
-                                    className="min-w-0 break-words text-[17px] leading-snug font-semibold sm:text-lg md:text-xl"
-                                  >
-                                    {lineKind(line.kind)}
-                                  </ContentItemHeading>
-                                  <ResourceIdentifier
-                                    value={line.orderId}
-                                    label={m.statements_order_source()}
-                                    peers={orderIds}
-                                    locale={locale}
-                                  />
-                                </div>
-                                <dl className="min-w-0 text-sm">
-                                  <dt className="text-muted-foreground">{m.statements_recorded()}</dt>
-                                  <dd className="break-words tabular-nums">
-                                    <StatementTime value={line.recordedAt} locale={locale} />
-                                  </dd>
-                                </dl>
-                              </div>
-                              <dl className="min-w-0 @min-[38rem]/statement:text-end">
-                                <dt className="text-sm text-muted-foreground">{m.statements_net()}</dt>
-                                <dd className="break-words text-base font-semibold tabular-nums">
-                                  <StatementAmount
-                                    emphasize
-                                    moneyUnit={recordedMoneyUnit(line)}
-                                    value={line.netReceiptsMinor}
-                                    currency={line.currency}
-                                    locale={locale}
-                                  />
-                                </dd>
-                              </dl>
-                            </div>
-                            <dl className="min-w-0 text-sm">
-                              <div className="flex flex-wrap items-baseline gap-x-2 @min-[38rem]/statement:justify-end">
-                                <dt className="text-muted-foreground">{m.statements_recorded_rate()}</dt>
-                                <dd className="tabular-nums">{rate.format(line.royaltyBasisPoints / 10000)}</dd>
-                              </div>
-                            </dl>
-                            <ResourceDetails label={m.statements_line_source_details()} locale={locale}>
-                              <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
-                                <div className="min-w-0">
-                                  <dt className="text-muted-foreground">{m.statements_recording_month()}</dt>
-                                  <dd className="break-words tabular-nums">{statementMonth(line.period, locale)}</dd>
-                                </div>
-                                <div className="min-w-0">
-                                  <dt className="text-muted-foreground">{m.statements_royalty_basis()}</dt>
-                                  <dd className="break-words tabular-nums">
-                                    {new Intl.NumberFormat(locale).format(line.royaltyBasisPoints)}
-                                  </dd>
-                                </div>
-                                <div className="min-w-0">
-                                  <dt className="text-muted-foreground">{m.statements_created()}</dt>
-                                  <dd className="break-words">
-                                    <StatementTime value={line.created} locale={locale} />
-                                  </dd>
-                                </div>
-                                {lineAmounts(line).map(([label, value]) => (
-                                  <div key={label} className="min-w-0">
-                                    <dt className="text-muted-foreground">{label}</dt>
-                                    <dd className="break-words tabular-nums">
-                                      <StatementAmount
-                                        moneyUnit={recordedMoneyUnit(line)}
-                                        value={value}
-                                        currency={line.currency}
-                                        locale={locale}
-                                      />
-                                    </dd>
-                                  </div>
-                                ))}
-                              </dl>
-                              <StatementAmountDetails
-                                source={line}
-                                entries={[[m.statements_net(), line.netReceiptsMinor], ...lineAmounts(line)]}
-                                locale={locale}
-                              />
-                              <dl className="mt-4 grid min-w-0 gap-3 border-t pt-4 text-sm sm:grid-cols-2">
-                                {(
-                                  [
-                                    [m.statements_transaction(), line.balanceTransactionId],
-                                    [m.statements_order_source(), line.orderId],
-                                    [m.statements_offer_source(), line.offerId],
-                                  ] as const
-                                ).map(([label, value]) => (
-                                  <div key={label} className="min-w-0">
-                                    <dt className="text-muted-foreground">{label}</dt>
-                                    <dd>
-                                      <ResourceIdentifier full label={label} value={value} locale={locale} />
-                                    </dd>
-                                  </div>
-                                ))}
-                              </dl>
-                              <a
-                                href={`/${locale}/offers/${line.offerId}`}
-                                className="inline-flex items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-                              >
-                                {m.creator_sale_open_offer()}
-                              </a>
-                            </ResourceDetails>
-                          </ContentItemFrame>
-                        </li>
-                      ))}
-                    </ul>
+                    <CreatorStatementLines
+                      key={JSON.stringify([locale, id, cursor, page.statement.revision])}
+                      lines={page.lines.lines}
+                      locale={locale}
+                    />
                   )}
                   <StatementLinePagination id={id} page={page} {...pagination} />
                 </>

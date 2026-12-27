@@ -3,5 +3,6 @@ export interface EditorBehaviorAction {
   id: string;
   label: string;
   disabled?: boolean;
+  afterPaletteClose?: boolean;
   run: () => boolean | void;
 }

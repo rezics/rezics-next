@@ -52,7 +52,7 @@ export function GeoChoice<T extends string | number>({
         <SelectTrigger
           id={id + '-choice'}
           aria-labelledby={id}
-          className="w-full max-w-full min-w-0 whitespace-normal data-[size=default]:h-auto min-h-9"
+          className="ui-control w-full max-w-full min-w-0 whitespace-normal data-[size=default]:h-auto"
         >
           <SelectValue className="wrap-anywhere">{describe(value)}</SelectValue>
         </SelectTrigger>

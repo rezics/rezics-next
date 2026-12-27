@@ -76,13 +76,30 @@ function fixture(mode: Mode) {
       if (unavailable) return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
       const cursor = url.searchParams.get('cursor');
       const last = mode === 'questions' && cursor === lastCursor;
-      if (cursor && cursor !== 'more/+page=' && !last) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+      if (cursor && cursor !== 'more/+page=' && !last)
+        return Response.json({ code: 'invalid_cursor' }, { status: 400 });
       const sparse = mode === 'sparse' && !cursor;
       const items = sparse || last || mode === 'empty' ? [] : rows;
       const questions: PublicationThreadsResponse['questions'] = [
-        { threadId: first.id, status: answered ? 'answered' : 'no-public-replies' },
+        answered
+          ? {
+              threadId: first.id,
+              status: 'answered',
+              answer: {
+                postId: '01934567-80ac-7e78-9161-000000000119',
+                revisionId: '01934567-80ac-7e78-9161-000000000120',
+              },
+            }
+          : { threadId: first.id, status: 'no-replies' },
         { threadId: previous.id, status: 'unaccepted' },
-        { threadId: older.id, status: 'answered' },
+        {
+          threadId: older.id,
+          status: 'answered',
+          answer: {
+            postId: '01934567-80ac-7e78-9161-000000000121',
+            revisionId: '01934567-80ac-7e78-9161-000000000122',
+          },
+        },
       ];
       const page = {
         placeId: interfaceRealmId,
@@ -213,7 +230,7 @@ export const PeriodQuestions: Story = {
     for (const [status, row] of [
       ['answered', older],
       ['unaccepted', previous],
-      ['no-public-replies', first],
+      ['no-replies', first],
     ] as const) {
       await chooseSelectValue(filter(), status);
       await waitFor(() => expect(filter()).toHaveFocus());
@@ -229,7 +246,7 @@ export const PeriodQuestions: Story = {
     await expect(source.reads()).toBe(reads);
     await chooseSelectValue(filter(), '');
     await expect(results().getAllByRole('listitem')).toHaveLength(4);
-    await chooseSelectValue(filter(), 'no-public-replies');
+    await chooseSelectValue(filter(), 'no-replies');
     await userEvent.tab();
     await expect(opener()).toHaveFocus();
     const inspect = async () => {
@@ -239,14 +256,14 @@ export const PeriodQuestions: Story = {
     await inspect();
     source.back();
     await waitFor(() => expect(opener()).toHaveFocus());
-    await expectSelectValue(filter(), 'no-public-replies');
+    await expectSelectValue(filter(), 'no-replies');
     await expect(source.href()).toBe(origin);
     await inspect();
     source.answer();
     source.back();
     await waitFor(() => expect(opener()).toHaveFocus());
     await expectSelectValue(filter(), '');
-    await expectSelectOptionAvailability(filter(), 'no-public-replies', false);
+    await expectSelectOptionAvailability(filter(), 'no-replies', false);
     await expect(results().getByText(m.rw_activity_partial())).toBeVisible();
     await chooseSelectValue(filter(), 'answered');
     const earlier = within(periods()).getByRole('button', { pressed: false });

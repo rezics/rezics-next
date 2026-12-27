@@ -14,6 +14,8 @@ import {
   sendCountDrafts,
   type CountReceipt,
 } from './book-counts';
+import { isPostPlacement } from '@rezics/definitions/about-post';
+import { useReplyCitation, type ReplySource } from './reply-citation';
 import { EditionChapterCheck, SerialBasis, verifyEditionSerial } from './edition-chapter-check';
 import { isLocale } from '../../paraglide/runtime.js';
 import { editorRequest } from './editor-request';
@@ -80,6 +82,7 @@ import { presentStatementViolations, type StatementFeedback } from './statement-
 import {
   applyReuse,
   captureReuse,
+  citesUrl,
   cloneReferenceGroup,
   type ReuseCapture,
   type ReuseRefusal,
@@ -462,6 +465,7 @@ function FactDiscard({
 
 function FactField({
   serialOutcome,
+  replyUrl,
   readReports,
   guestTarget,
   fieldId,
@@ -485,6 +489,7 @@ function FactField({
   inspectionAvailability,
 }: {
   serialOutcome: RefObject<HTMLDivElement | null> | undefined;
+  replyUrl?: string | undefined;
   readReports?: FactsTransport['readReports'];
   guestTarget?: ((property: string, source: string | null) => string) | undefined;
   fieldId?: string | undefined;
@@ -878,6 +883,7 @@ function FactField({
                     localDraft={!!draft.countChange}
                     heading={newField ? 'parent' : 'h4'}
                     draft={draft.statement}
+                    replyUrl={replyUrl}
                     readReports={readReports}
                     current={{ ...read, source: selected.find((item) => item.id === draft.source) ?? null }}
                     locale={locale}
@@ -1170,6 +1176,7 @@ export type CountSuggestion = {
 };
 
 function SubjectFactsLive({
+  replySource,
   countSuggestion,
   guestTarget,
   initial,
@@ -1192,6 +1199,7 @@ function SubjectFactsLive({
   transport: FactsTransport;
   review: (property: string, session?: string, context?: string) => CandidateTransport;
   initialReview?: ReviewAddress | undefined;
+  replySource?: ReplySource | undefined;
   countSuggestion?: CountSuggestion | undefined;
   /** A Changes handoff names a property, never a historical assertion to copy. */
   onlyProperty?: string | undefined;
@@ -1255,6 +1263,7 @@ function SubjectFactsLive({
   }
   const current = read.ok ? read : null;
   const subject = current?.public.subject;
+  const citation = useReplyCitation(replySource, subject?.id, locale);
   const client = useContext(QueryClientContext);
   const chapterReturn =
     subject?.type === 'schema:Chapter' && reviewing && !reviewing.returnHref && !reviewing.returnUnavailable
@@ -1263,6 +1272,17 @@ function SubjectFactsLive({
   const label = pageText(subject?.labels, locale).text || m.subject_value_unlabelled({}, o);
   const href = profile?.publicHref ?? (subject ? subjectHref({ id: subject.id, label }, locale).href : '');
   const admittedGroups = current ? factGroups(current) : { text: [], time: [], quantity: [] };
+  // This journey only proposes sourced facts. Counts have an independent, immediate save operation.
+  if (current && replySource) {
+    for (const group of Object.keys(admittedGroups) as (keyof typeof admittedGroups)[])
+      admittedGroups[group] = admittedGroups[group].filter(
+        (property) =>
+          !isBookCount(current, property) &&
+          !isPostPlacement(property) &&
+          current.release.properties[property]?.datatype !== 'media' &&
+          !current.release.properties[property]?.disclosure,
+      );
+  }
   const sectionId = useId();
   const editorHref = profile ? (profile.editorHref ?? `${href}/${profile.path}`) : undefined;
   if (current && (profile || onlyProperty)) {
@@ -1324,7 +1344,7 @@ function SubjectFactsLive({
     if (!editable()) return;
     setDrafts((previous) => previous.filter((item) => item !== original || !!item.command || factLocked(item)));
   }
-  const direct = !guestTarget && !!current && canSaveCounts(current);
+  const direct = !replySource && !guestTarget && !!current && canSaveCounts(current);
   // All three entry points share this editor and its original reader, including the generic Subject route.
   const saveCounts: NonNullable<FactsTransport['saveCounts']> =
     transport.saveCounts ??
@@ -1375,11 +1395,14 @@ function SubjectFactsLive({
   if (changedReading) setComparisonRead(read);
   const needsReview =
     changedReading && changed.some((draft) => !draft.command && factHolder(draft) !== repaired.current?.holder);
-  // Keep a prefilled estimate with its source until the reader opens the comparison.
+  // A source handoff needs an explicit comparison before it can become a command.
+  const explicitReview = !!(comparison || serial || citation);
+  const changedCitationDraft =
+    !!citation && changedReview.status === 'current' && changedReview.fingerprint !== fingerprint;
   const nextReview =
-    (comparison || serial) && changedReview.status === 'closed' && !needsReview
+    explicitReview && changedReview.status === 'closed' && !needsReview
       ? changedReview
-      : advanceChangedSetReview(changedReview, fingerprint, needsReview);
+      : advanceChangedSetReview(changedReview, fingerprint, needsReview || changedCitationDraft);
   if (
     nextReview.status !== changedReview.status ||
     (nextReview.status !== 'closed' &&
@@ -1387,9 +1410,13 @@ function SubjectFactsLive({
       nextReview.fingerprint !== changedReview.fingerprint)
   )
     setChangedReview(nextReview);
+  // Receipted retries must keep the original command and identity, even after the source disappears.
+  const checkCitation = citation && changed.some((draft) => !draft.command && citesUrl(draft.statement, citation.url));
   const unsealed = changed.some((draft) => !draft.command);
   const preparedRetries = changed.filter((draft) => !!draft.command && !draft.result?.ok);
   const success = drafts.filter((draft) => draft.result?.ok).length;
+  const afterSubmission = success > 0 && !changed.length;
+  const citationFailure = checkCitation && (citation?.state === 'failed' || citation?.state === 'lost');
   // Inclusion controls the next batch, never ownership of an unfinished assertion.
   // Observing these drafts must not validate, seal or send a proposal.
   const unresolved = () =>
@@ -1467,7 +1494,7 @@ function SubjectFactsLive({
     if (!lifetime.active()) return;
     const review = form.current?.querySelector<HTMLElement>('[data-fact-review]');
     review?.focus();
-    if (comparison || serial) review?.scrollIntoView({ block: 'start' });
+    if (explicitReview) review?.scrollIntoView({ block: 'start' });
   }
   function returnToReview(draft: FactDraft) {
     if (!editable() || !form.current || discardState.current.drafts !== drafts) return;
@@ -1483,7 +1510,7 @@ function SubjectFactsLive({
   }
   function reviewPath(draft: FactDraft) {
     if (!current || (!changed.length && !factChanged(draft) && !draft.result)) return null;
-    if ((comparison || serial) && changedReview.status !== 'current') return null;
+    if (explicitReview && changedReview.status !== 'current') return null;
     return (
       <FactReviewPath
         draft={draft}
@@ -1613,12 +1640,24 @@ function SubjectFactsLive({
     if (!lifetime.active()) return;
     if (!current || !editable() || discardState.current.drafts !== drafts || !changed.length) return;
     if (staleDraft || countBlocked) return;
-    if (unsealed && canSubmit && changedReview.status !== 'current') return;
+    if (unsealed && canSubmit && (citationFailure || changedReview.status !== 'current')) return;
     if (unsealed && !canSubmit && !preparedRetries.length) return;
     running.current = true;
     feedback.expectResult(lifetime.active);
     setBusy(true);
     try {
+      if (checkCitation && citation && canSubmit) {
+        const valid = await citation.verify();
+        if (
+          !lifetime.active() ||
+          !lifetime.live() ||
+          !running.current ||
+          discardState.current.current !== current ||
+          discardState.current.drafts !== drafts
+        )
+          return;
+        if (!valid) return;
+      }
       if (comparison) {
         const valid = await comparison.verify(current).catch(() => false);
         if (
@@ -1769,6 +1808,7 @@ function SubjectFactsLive({
         )}
       </div>
       {profileIntro}
+      {!citationFailure && !(afterSubmission && citation?.link) && citation?.notice(false)}
       {comparison && !sourceChanged && (changedReview.status === 'closed' || !changed.length) && comparison.note}
       {!guestTarget && proposalAvailability === 'unavailable' && (
         <p role="status">{m.correction_actions_unavailable({}, o)}</p>
@@ -1985,6 +2025,7 @@ function SubjectFactsLive({
                           ? feedback.outcome
                           : undefined
                       }
+                      replyUrl={citation?.state === 'ready' ? citation.url : undefined}
                       readReports={transport.readReports}
                       guestTarget={guestTarget}
                       key={
@@ -2084,6 +2125,7 @@ function SubjectFactsLive({
                   tabIndex={-1}
                   className="empty:hidden scroll-my-24 focus-visible:outline-2 focus-visible:outline-ring"
                 >
+                  {citationFailure && citation?.notice(true)}
                   {comparison && sourceChanged && comparison.stale}
                   {serial?.stale && serialDraft?.command && <p role="alert">{m.book_count_serial_stale({}, o)}</p>}
                   {receipts.map((receipt) => (
@@ -2127,16 +2169,17 @@ function SubjectFactsLive({
                     {!!success && (
                       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
                         <p role="status">{m.facts_results({ count: success }, o)}</p>
+                        {afterSubmission && citation?.link}
                         {!profile && subject && <SubjectChangesLink id={subject.id} title={label} locale={locale} />}
                       </div>
                     )}
                     {busy && <p role="status">{m.correction_saving({}, o)}</p>}
                     {showSubmission && (
                       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
-                        {!staleSerial && ((!comparison && !serial) || changedReview.status !== 'current') && (
+                        {!staleSerial && (!explicitReview || changedReview.status !== 'current') && (
                           <Button
                             type="button"
-                            variant={comparison || serial || changedReview.status === 'stale' ? 'default' : 'outline'}
+                            variant={explicitReview || changedReview.status === 'stale' ? 'default' : 'outline'}
                             className={factActionClassName}
                             disabled={busy || !changed.length || (!!comparison && sourceChanged)}
                             onClick={reviewIncluded}
@@ -2151,7 +2194,7 @@ function SubjectFactsLive({
                             busy ||
                             !changed.length ||
                             countBlocked ||
-                            (unsealed && canSubmit && changedReview.status !== 'current') ||
+                            (unsealed && canSubmit && (citationFailure || changedReview.status !== 'current')) ||
                             (unsealed && !canSubmit && !preparedRetries.length)
                           }
                         >

@@ -1,5 +1,5 @@
 import type { RelatedBook } from './hosted-checkpoint-books-read';
-import { hostedBookAddressHref } from '../../books/reader/address';
+import { hostedBookHref, hostedBookSearch } from '../../books/reader/address';
 import { checkpointBody, type CheckpointView } from '../../books/reader/checkpoint-api';
 import { readCurrentPlacement, type CurrentPlacement } from '../../books/reader/current-placement';
 import { nativeBookPreference } from '../../books/reader/languages';
@@ -13,6 +13,7 @@ export type CheckpointUpdate =
   | { state: 'stale' | 'language' }
   | {
       state: 'ready';
+      follow?: { kind: 'book' | 'edition' | 'series'; edition?: string; title: string; language: string };
       chapter: { state: 'current' } | { state: 'same' | 'revised'; href: string };
       next:
         | { state: 'end'; books?: RelatedBook[] }
@@ -45,12 +46,11 @@ export async function compareHostedCheckpoint(
   const sameBody = sameBookBody(checkpointBody(saved.address), address.selection.body);
   if (sameRelease && !sameBody) return { state: 'changed' };
   const href = ({ address, parentOccurrenceId }: CurrentPlacement) =>
-    hostedBookAddressHref(
-      address,
-      locale,
-      { ...address, kind: 'contents', parentOccurrenceId, cursor: null },
-      saved.subjectId,
-    );
+    hostedBookHref(address.publication.id, locale, {
+      ...hostedBookSearch(address, { ...address, kind: 'contents', parentOccurrenceId, cursor: null }),
+      subject: saved.subjectId,
+      start: 'chapter',
+    });
   const chapter = sameRelease
     ? { state: 'current' as const }
     : { state: sameBody ? ('same' as const) : ('revised' as const), href: href(current) };

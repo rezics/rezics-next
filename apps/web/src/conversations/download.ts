@@ -5,9 +5,16 @@ export function downloadConversation(conversation: Conversation, format: Convers
   const file = new Blob([writeConversation(conversation, format)], {
     type: format === 'json' ? 'application/json' : 'application/octet-stream',
   });
+  downloadFile(file, 'conversation.' + format);
+}
+
+export function downloadFile(file: Blob, name: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
-  a.download = 'conversation.' + format;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  a.download = name;
+  try {
+    a.click();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
 }

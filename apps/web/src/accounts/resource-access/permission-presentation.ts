@@ -4,6 +4,7 @@ import { m } from '../../paraglide/messages.js';
 export type PermissionPresentation = {
   label: string;
   effect: string;
+  showEffect: boolean;
   identifier: string;
 };
 
@@ -78,6 +79,7 @@ const actionCopy: Record<string, Copy> = {
   'statement:restore': m.access_permission_restore,
   'classification_ballot:set': m.access_permission_ballot_set,
   'classification_ballot:read_own': m.access_permission_ballot_read,
+  'thread:classify': m.access_permission_thread_classify,
   'thread:create': m.access_permission_thread_create,
   'thread:read': m.access_permission_read,
   'post:create': m.access_permission_post_create,
@@ -123,9 +125,12 @@ const roleCopy: Record<string, Copy> = {
 export function permissionPresentation(identifier: string): PermissionPresentation {
   const feature = identifier.startsWith('gate:') && exposureGroupLabel(identifier.slice(5));
   const label = feature ? m.staff_permissions_gate({ feature }) : actionCopy[identifier]?.();
+  const explanation = identifier === 'thread:classify' ? m.access_permission_thread_classify_effect() : undefined;
   return {
     label: label ?? m.access_permission_unknown(),
-    effect: label ? m.access_permission_effect({ permission: label }) : m.access_permission_unknown_effect(),
+    effect:
+      explanation ?? (label ? m.access_permission_effect({ permission: label }) : m.access_permission_unknown_effect()),
+    showEffect: !label || !!explanation,
     identifier,
   };
 }

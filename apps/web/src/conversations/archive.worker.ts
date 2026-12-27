@@ -6,6 +6,7 @@ import {
   type Conversation,
   type ConversationSelection,
 } from '@rezics/document/conversation';
+import { transcriptFile, type TranscriptLabels } from './transcript-file';
 import { passageLabel } from '../passage-label';
 
 export type Imported = {
@@ -36,12 +37,14 @@ export type ArchiveRequest =
   | { kind: 'read'; files: File[]; options: ReadOptions }
   | { kind: 'page'; query: string; page: number }
   | { kind: 'open'; index: number }
+  | { kind: 'transcript'; conversation: Conversation; selection: ConversationSelection; labels: TranscriptLabels }
   | { kind: 'preview'; conversation: Conversation; selection: ConversationSelection };
 
 export type ArchiveResult =
   | { kind: 'list'; page: ArchivePage; warnings: string[] }
   | { kind: 'item'; item: Imported; index: number; warnings: string[] }
   | { kind: 'preview'; conversation: Conversation }
+  | { kind: 'transcript'; text: string; numbers: string }
   | { kind: 'failed' };
 
 // Keep original bytes and unselected records out of React. Only one page of
@@ -94,6 +97,8 @@ async function respond(request: ArchiveRequest): Promise<ArchiveResult> {
       const item = items[request.index];
       return item ? { kind: 'item', item, index: request.index, warnings } : { kind: 'failed' };
     }
+    case 'transcript':
+      return { kind: 'transcript', ...transcriptFile(request.conversation, request.selection, request.labels) };
     case 'preview': {
       const { conversation, selection } = request;
       // Native round trips keep even silent addressees when no projection was requested.

@@ -68,6 +68,50 @@ replacement takes over the bookmark. First-time preparation exposes the bookmark
 [Protected-vault cases](device-draft-vault.test.ts) cover the storage boundary. Check disconnect,
 closed-page reopen, revision conflict, account switch and grant loss in the running client.
 
+### Export one device draft
+
+Use [`exportStudioDeviceDraft`](device-draft-export.ts) inside the trusted host after the author selects
+one existing, settled device copy. Keep the [unlocked vault](device-draft-vault.ts), passphrase, token and
+private review in that host. The operation has no listing, unlock, write, upload or download action.
+It reads the same encrypted record as Studio. A server revision or an offline bookmark cannot unlock it.
+
+This Web example uses the unlock result `opened` and a host selection bound to one recipient.
+
+```ts
+import { exportStudioDeviceDraft } from './src/studio/device-draft-export';
+
+if (opened.state === 'ready' && opened.entry) {
+  const result = await exportStudioDeviceDraft({
+    vault: opened.vault,
+    token: opened.entry.token,
+    kind: 'json',
+    signal: selection.signal,
+    current: () => selection.authorizedScope(),
+    confirm: (review, signal) => selection.askAuthor(review, signal),
+  });
+  if (result.state === 'ready' && !selection.signal.aborted && !opened.vault.signal.aborted) {
+    selection.accept(result.title, result.download);
+  }
+}
+```
+
+Pin the origin, profile, visit, draft and recipient in `selection`. Abort the selection
+on replacement or loss of access, even for the same account. Return the live account, authorization epoch,
+project and Post from `authorizedScope()` only while the [device draft rules](#device-drafts) hold.
+Check the [viewer marker](../session/device-draft-viewer.ts) and return `null` during access checks or
+unsettled edits. Close the vault when the visit ends. Dismiss private review on abort.
+
+Show the author the recipient, starting revision, unknown save outcome if present, local title and exact
+portable body, including repair counts and any concealed writing. Only an explicit approval can return
+`true`. Both `json` and `text` use [portable writing](../threads/portable-writing.ts) with a 2 MiB body
+limit. The title travels separately. The result excludes other revisions and the draft's media ID list.
+
+Studio verifies the selected version before review and again after approval. A concurrent save or removal
+returns `changed`, even if the title stayed the same. A closed visit, lost selection or quarantine stops
+delivery. Resolve access in Studio, select the current copy and ask again. A decline, storage failure or
+conversion error returns no writing.
+Accept a `ready` result only for the approved recipient while the selection is still active.
+
 ## Account writing
 
 The account workspace consumes the bounded Content own-drafts inventory, opens only an explicitly selected

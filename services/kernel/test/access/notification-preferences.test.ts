@@ -84,19 +84,27 @@ const allOff = Object.fromEntries(
   NOTIFICATION_KINDS.filter(({ optional }) => optional).map(({ kind }) => [kind, false]),
 );
 
-test('preferences return every optional notification kind as enabled until the account turns one off and no default is stored', async () => {
+test('preferences keep answer and status alerts off by default and store only deliberate overrides', async () => {
   const person = await fixture.person('notifications-defaults');
   expect(Object.isFrozen(NOTIFICATION_KINDS)).toBe(true);
   expect(NOTIFICATION_KINDS.every(Object.isFrozen)).toBe(true);
   const read = await call(person);
   expect(read.status).toBe(200);
   expect(read.value.notifications).toEqual(DEFAULT_NOTIFICATIONS);
-  expect(Object.values(read.value.notifications).every((value) => value === true)).toBe(true);
+  expect(read.value.notifications).toMatchObject({
+    thread_watch: true,
+    answer_change: false,
+    status_change: false,
+    discussion_view: true,
+  });
   expect((await stored(person.accountId)).rows).toHaveLength(0);
-  const changed = await call(person, { expectedVersion: 0, notifications: { reply: false, mention: true } });
+  const changed = await call(person, {
+    expectedVersion: 0,
+    notifications: { reply: false, mention: true, answer_change: true, status_change: false },
+  });
   expect(changed.status).toBe(200);
-  expect(changed.value.notifications).toEqual({ ...DEFAULT_NOTIFICATIONS, reply: false });
-  expect((await stored(person.accountId)).rows[0].notifications).toEqual({ reply: false });
+  expect(changed.value.notifications).toEqual({ ...DEFAULT_NOTIFICATIONS, reply: false, answer_change: true });
+  expect((await stored(person.accountId)).rows[0].notifications).toEqual({ reply: false, answer_change: true });
   expect((await call(person)).value).toEqual(changed.value);
 });
 
@@ -110,7 +118,6 @@ test("a notifications patch merges per kind and null restores a kind's default",
     shelf: { gridSize: 'large' },
   });
   expect(merged.status).toBe(200);
-  // Only the two named kinds change; thread_watch and publication_activity keep their defaults.
   expect(merged.value.notifications).toEqual({ ...DEFAULT_NOTIFICATIONS, reply: false, mention: false });
   expect(merged.value.version).toBe(2);
   const restored = await call(person, { expectedVersion: 2, notifications: { reply: null } });
@@ -231,12 +238,20 @@ test('the command refuses invalid notification patches before any write', async 
 
 test("notificationAllowed follows the recipient's setting for an optional kind", async () => {
   const person = await fixture.person('notifications-optional');
-  for (const { kind, optional } of NOTIFICATION_KINDS)
-    if (optional) expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind })).toBe(true);
-  await call(person, { expectedVersion: 0, notifications: { reply: false } });
+  for (const { kind, optional, default: enabled } of NOTIFICATION_KINDS)
+    if (optional) expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind })).toBe(enabled);
+  await call(person, { expectedVersion: 0, notifications: { reply: false, status_change: true } });
+  expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind: 'status_change' })).toBe(true);
+  expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind: 'answer_change' })).toBe(false);
   expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind: 'reply' })).toBe(false);
   expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind: 'mention' })).toBe(true);
-  await call(person, { expectedVersion: 1, notifications: { reply: null, geo_subscription: false } });
+  await call(person, {
+    expectedVersion: 1,
+    notifications: { reply: null, geo_subscription: false, status_change: null, discussion_view: false },
+  });
+  expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind: 'status_change' })).toBe(false);
+  expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind: 'discussion_view' })).toBe(false);
+  expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind: 'publication_activity' })).toBe(true);
   expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind: 'reply' })).toBe(true);
   expect(await notificationAllowed(db.pool, { recipient: person.accountId, kind: 'geo_subscription' })).toBe(false);
 });

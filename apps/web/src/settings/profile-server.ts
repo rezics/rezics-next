@@ -1,3 +1,4 @@
+import { admitProfileLinks } from './profile-showcase-read';
 import type { SettingsContentFailureReader } from './ports/content';
 import type { SessionEnv } from '../session/client';
 import { serverSettingsTimer } from './adapters/ambient';
@@ -91,8 +92,10 @@ export async function runSaveProfile(
           async (signal) => {
             // Preflight and PATCH share one absolute wait. Recovery keeps the original body and key.
             const current = await loadProfileRecord(client, authorization, accountId, undefined, signal);
-            if (!profilePatchAdmitted(profileChanges(data.before, data.after), current.editing))
-              return { ok: false as const, status: 403, message: '' };
+            const patch = profileChanges(data.before, data.after);
+            if (!profilePatchAdmitted(patch, current.editing)) return { ok: false as const, status: 403, message: '' };
+            if (!(await admitProfileLinks(patch.links, current.links, signal)))
+              return { ok: false as const, status: 422, message: '' };
             return saveProfileRecord(
               client,
               authorization,

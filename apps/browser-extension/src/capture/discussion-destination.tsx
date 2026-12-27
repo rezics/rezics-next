@@ -96,16 +96,23 @@ function RealmPicker({
         </p>
         <div className="row">
           {(!page || exact || notice) && (
-            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => read({ realms: 'all' })}>
+            <Button
+              className="ui-control-sm"
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => read({ realms: 'all' })}
+            >
               Browse public Realms
             </Button>
           )}
           {target && (
-            <Button type="submit" size="sm" disabled={busy}>
+            <Button className="ui-control-sm" type="submit" size="sm" disabled={busy}>
               Look up {target.realm ? 'Realm' : 'address'}
             </Button>
           )}
-          <Button type="button" size="sm" variant="ghost" onClick={cancel}>
+          <Button className="ui-control-sm" type="button" size="sm" variant="ghost" onClick={cancel}>
             Cancel
           </Button>
         </div>
@@ -132,6 +139,7 @@ function RealmPicker({
       )}
       {!exact && page?.next && (
         <Button
+          className="ui-control-sm"
           type="button"
           size="sm"
           variant="outline"
@@ -146,7 +154,12 @@ function RealmPicker({
           <p className="clip-subtle">Verify the Realm before using it without a public preview.</p>
           <div className="row">
             <Open href={origin + '/en/realms/' + target.realm}>Verify Realm</Open>
-            <Button type="button" size="sm" onClick={() => choose({ id: target.realm!, label: '', details: '' })}>
+            <Button
+              className="ui-control-sm"
+              type="button"
+              size="sm"
+              onClick={() => choose({ id: target.realm!, label: '', details: '' })}
+            >
               Choose without preview
             </Button>
           </div>
@@ -187,11 +200,11 @@ export function DiscussionDestination({ origin, id, clip }: { origin: string; id
       </p>
       <div className="row">
         <Open href={origin + '/en/subjects/' + id + '/publish/' + place + '/discussion'}>Open composer</Open>
-        <Button type="button" size="sm" variant="outline" onClick={() => setChoosing(true)}>
+        <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={() => setChoosing(true)}>
           {realm ? 'Change Realm' : 'Choose a Realm'}
         </Button>
         {realm && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => finish()}>
+          <Button className="ui-control-sm" type="button" size="sm" variant="ghost" onClick={() => finish()}>
             Use general forum
           </Button>
         )}

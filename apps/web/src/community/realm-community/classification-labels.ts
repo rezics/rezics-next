@@ -120,6 +120,16 @@ export function fieldDirectory(page: ManagedPage, fieldId?: string) {
   return { fields, selected };
 }
 
+/** A saved parent can temporarily have no visible children. Preserve the reader's choice while it is selected. */
+export function canIncludeDescendants(query: ManagedFilters, ids: string[], labels: Map<string, ClassificationLabel>) {
+  const retained = query.descendants ? choiceIds(query.filters) : [];
+  return ids.some(
+    (id) =>
+      retained.includes(id) ||
+      labels.get(id)?.field.options.some((child) => child.parentId === id && labels.has(child.id)),
+  );
+}
+
 /** Removing a chip and choosing a sibling both start a fresh window in this selection. */
 export function withChoices(query: ManagedFilters, ids: string[], labels: Map<string, ClassificationLabel>) {
   const next = { ...query };
@@ -127,8 +137,7 @@ export function withChoices(query: ManagedFilters, ids: string[], labels: Map<st
   if (ids.length) next.filters = ids.join(',');
   else delete next.filters;
   if (ids.length < 2) delete next.match;
-  if (!ids.some((id) => labels.get(id)?.field.options.some((child) => child.parentId === id && labels.has(child.id))))
-    delete next.descendants;
+  if (!canIncludeDescendants(query, ids, labels)) delete next.descendants;
   return next;
 }
 

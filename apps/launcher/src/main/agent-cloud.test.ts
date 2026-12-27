@@ -207,6 +207,7 @@ test('agent MCP exposes only reviewed operations and cannot approve a plan or re
     expect(replies[1].result.tools.map((tool: { name: string }) => tool.name).sort()).toEqual([
       'agent_apply',
       'agent_discover',
+      'agent_overlay',
       'agent_plan',
       'agent_status',
     ]);

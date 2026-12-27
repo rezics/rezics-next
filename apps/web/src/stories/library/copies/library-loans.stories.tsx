@@ -44,19 +44,22 @@ function LoansStory({
   mode,
   copy = false,
   denied = false,
+  path,
 }: {
   mode: LoansStoryMode;
   copy?: boolean;
   denied?: boolean;
+  path?: string;
 }) {
   const prepareFixture = useCallback(() => {
     const release = prepareStoryServerRequests();
+    const paired = mode === 'paired' || mode === 'planning' || mode === 'pages';
     setLoansStoryMode(mode);
     if (copy) setCopiesStoryMode('one');
-    if (mode === 'paired') setCopiesStoryMode(denied ? 'denied-detail' : 'loan-window');
+    if (paired) setCopiesStoryMode(denied ? 'denied-detail' : 'loan-window');
     return () => {
       resetLoansStoryMode();
-      if (copy || mode === 'paired') setCopiesStoryMode('many');
+      if (copy || paired) setCopiesStoryMode('many');
       release();
     };
   }, [mode, copy, denied]);
@@ -64,7 +67,9 @@ function LoansStory({
     <PageStory
       visitor="Signed In"
       credentialMode="session"
-      path={copy ? '/library/copies' : mode === 'history' ? '/library/loans?filter=history' : '/library/loans'}
+      path={
+        path ?? (copy ? '/library/copies' : mode === 'history' ? '/library/loans?filter=history' : '/library/loans')
+      }
       prepareFixture={prepareFixture}
     />
   );
@@ -78,6 +83,21 @@ function prepareChangedCopy() {
     release();
   };
 }
+
+export const ReadingGroup: Story = {
+  name: 'Plan a reading group with two borrowers and a digital edition',
+  render: () => <LoansStory mode="planning" />,
+};
+
+export const LaterDeadline: Story = {
+  name: 'Recover an interrupted extension on the second page',
+  render: () => <LoansStory mode="pages" path="/library/loans?direction=lent&dueThrough=2026-11-18" />,
+};
+
+export const ExpiredPlan: Story = {
+  name: 'Restart an expired loan page with the same cutoff',
+  render: () => <LoansStory mode="pages" path="/library/loans?direction=lent&dueThrough=2026-11-18&cursor=meeting-0" />,
+};
 
 export const HoldingUnavailable: Story = {
   name: 'Copy access lost between loan list and review',

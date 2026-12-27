@@ -38,6 +38,28 @@ links and the reader's preferences. Keep the current reader and target checks on
 Withdrawal removes the affected links and counts together. Navigation uses the already resolved overview,
 with no additional account, row or Realm reads.
 
+## Share a reading list and a piece of work
+
+[Order links in Profile](../../settings/profile.md#order-public-links), save and preview as signed out.
+Copy the localized overview address from the resolved account. Leave any search, return and fragment
+behind. A visitor sees the curator’s labels in order, the external host or the current collection or
+thread title, and a distinguishing address for otherwise identical choices. Follow the ordinary link
+and return with Back. See the [comparison with public link pages and pins](../../../../../docs/research/product-visits/showcase.md).
+
+A saved pair is [public account data](../../../../../services/kernel/src/access/identity-contract.md).
+Only render the native destination after an anonymous read of that exact public collection or published
+thread with its available opening. Collection access also requires the current operation. Activity
+switches govern the lists independently. Withhold withdrawn rows, retry an interrupted check and
+keep the other choices usable. Each destination makes its own access decision. A published URL
+cannot establish a credit or grant access. External hosts receive no preview request.
+
+**Cost.** The first recommendation outside an overview window previously had only its label.
+One batch per distinct selection checks at most five exact identifiers in parallel, including one
+shared guest exposure read when collections are present. Each target has a four-second deadline.
+Only titles and outcomes return to the view. Reordering and label edits reuse that reading.
+A new visit or deliberate retry reads again. No account history, collection members or thread
+replies are enumerated.
+
 ## Find an author's work
 
 Start on the [routed overview](../../routes/@{$handle}.tsx). Look for the handle in the shared

@@ -159,6 +159,10 @@ function bookmarkVisit() {
   return visit?.scenario === 'member-bookmark' || visit?.scenario === 'missing-bookmark';
 }
 
+function clubVisibility(realmId: string | undefined) {
+  return bookmarkVisit() && realmId === east.id ? 'protected' : 'public';
+}
+
 function clubDescription(club: Club, locale: string) {
   return localize(
     club === east
@@ -175,6 +179,7 @@ function home(club: Club, locale: string, signedIn: boolean) {
   const description = clubDescription(club, locale);
   Object.assign(data.realm, {
     realmId: club.id,
+    visibility: clubVisibility(club.id),
     title: club.title,
     summary: description,
     address: club.address,
@@ -189,12 +194,9 @@ function home(club: Club, locale: string, signedIn: boolean) {
     avatar: { state: 'none', value: null },
     banner: { state: 'none', value: null },
   });
-  if (bookmarkVisit()) {
-    if (club === east) data.realm.visibility = 'protected';
-    else if (data.actions.state === 'current' && 'membership' in data.viewer) {
-      data.viewer.membership = { state: 'none', since: null, reservationId: null, transactionId: null };
-      data.actions.leave = { state: 'prohibited', reason: 'not_authorized' };
-    }
+  if (bookmarkVisit() && club !== east && data.actions.state === 'current' && 'membership' in data.viewer) {
+    data.viewer.membership = { state: 'none', since: null, reservationId: null, transactionId: null };
+    data.actions.leave = { state: 'prohibited', reason: 'not_authorized' };
   }
   if (data.actions.state === 'current') {
     const path = `/v1/realms/${club.id}`;
@@ -389,6 +391,7 @@ const pageRead: FakeRoute['story'] = async ({ request }) => {
                     'sign-in',
                   ),
                   club?.title,
+                  clubVisibility(descriptor.place),
                 )
               : { links: [], next: null };
     reads[key] = { status: 200, body };
@@ -485,7 +488,14 @@ export const routes: FakeRoute[] = [
               (club) =>
                 !obscured(club, request) && !(club === east && visit?.changed && visit.scenario === 'withdrawn'),
             )
-            .map(({ id, title, address }) => ({ id, title, address, official: false, includeInFeed: false })),
+            .map(({ id, title, address }) => ({
+              id,
+              title,
+              address,
+              visibility: clubVisibility(id),
+              official: false,
+              includeInFeed: false,
+            })),
           next: null,
         };
       if (match?.[2] === 'community') return communityFeedRecording(request, subject, []);
@@ -502,6 +512,7 @@ export const routes: FakeRoute[] = [
             place,
             communityCurrentEntry(query.get('kind') === 'review' ? 'review' : 'discussion', subject, place, 'sign-in'),
             clubs.find((club) => club.id === place)?.title,
+            clubVisibility(place),
           ),
         };
       }

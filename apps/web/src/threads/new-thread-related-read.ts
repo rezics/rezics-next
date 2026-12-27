@@ -1,9 +1,14 @@
 import type { PublicationThreadsResponse } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import { readWithin } from '../kernel/read-deadline';
-import { receiveBoardQuestions, type BoardQuestionStatus } from './board-question-status';
+import type { SessionEnv } from '../session/client';
+import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { receiveBoardQuestions, type BoardQuestion } from './board-question-status';
+import { boardRequestSort } from './discussion-filter-values';
 import { isPublicationScopeId } from './publication-scope';
 
 export type RelatedDiscussion = {
@@ -11,7 +16,7 @@ export type RelatedDiscussion = {
   title: string;
   subjectIds: string[];
   question: boolean;
-  status: BoardQuestionStatus | null;
+  status: BoardQuestion['status'] | null;
 };
 
 const limit = 20;
@@ -72,7 +77,7 @@ function publicOpenings(page: PublicationThreadsResponse, placeId: string): Rela
   return [...rows.values()];
 }
 
-// Only the place crosses this boundary. Read one anonymous window, even for a signed-in writer.
+// Only the place belongs in the GET address. The reader header can reject a changed session.
 export const readRelatedDiscussions = createServerFn({ method: 'GET' })
   .validator((placeId: string) => {
     if (!isPublicationScopeId(placeId)) throw new TypeError('Invalid publication place');
@@ -80,17 +85,39 @@ export const readRelatedDiscussions = createServerFn({ method: 'GET' })
   })
   .handler(async ({ data: placeId }): Promise<RelatedDiscussion[] | null> => {
     setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest();
+    const writer = request.headers.get('x-rezics-reader');
+    if (!writer || request.headers.has('authorization')) return null;
     try {
       return await readWithin(
         async (signal) => {
-          const result = await kernelClient()['publication-places']({ placeId }).threads.get({
-            query: { kind: 'discussion', sort: 'active', limit },
-            fetch: { signal, credentials: 'omit', cache: 'no-store', redirect: 'manual' },
+          if (await prepareSession(request, env as Partial<SessionEnv>)) return null;
+          const authorization = viewerCredential(request);
+          if (!authorization || sessionSubject(request) !== writer) return null;
+          signal.throwIfAborted();
+          const client = kernelClient(undefined, authorization);
+          const fetch = { signal, credentials: 'omit', cache: 'no-store', redirect: 'manual' } as const;
+          const result = await client['publication-places']({ placeId }).threads.get({
+            query: { kind: 'discussion', sort: boardRequestSort('active'), limit },
+            fetch,
           });
           if (result.error || result.status !== 200 || !result.data) return null;
+          // The author may still be a member after a Realm stops being public.
+          if (placeId !== PAGE_GLOBAL_CONTEXT) {
+            const current = await client.realms({ realmId: placeId }).get({ fetch });
+            const realm = current.data?.realm;
+            if (
+              current.error ||
+              current.status !== 200 ||
+              realm?.realmId !== placeId ||
+              realm.state !== 'active' ||
+              realm.visibility !== 'public'
+            )
+              return null;
+          }
           return publicOpenings(result.data, placeId);
         },
-        getRequest().signal,
+        request.signal,
         3_000,
       );
     } catch {

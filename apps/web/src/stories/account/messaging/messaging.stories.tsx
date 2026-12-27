@@ -970,8 +970,18 @@ export const DraftReturn: Story = {
     await returnToInbox(canvasElement);
     await waitFor(() => expect(origin).toHaveFocus());
     await expect(page.queryByRole('textbox')).toBeNull();
+    await expect(origin).toHaveAccessibleName(expect.stringContaining(m.rwmessagefind_draft()));
+    await expect(canvasElement.textContent).not.toContain('The train arrives.');
+    const unfinished = page.getByRole('button', { name: m.rwmessagefind_unfinished() });
+    await userEvent.click(unfinished);
+    await expect(page.queryByRole('link', { name: /^Sonja/ })).toBeNull();
+    origin.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(page.getByRole('textbox')).toHaveValue('Page 37\nThe train arrives.'));
+    await userEvent.clear(page.getByRole('textbox'));
+    await returnToInbox(canvasElement);
+    await waitFor(() => expect(unfinished).toHaveFocus());
+    await expect(page.getByText(m.rwmessagefind_unfinished_empty())).toBeVisible();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };
@@ -995,7 +1005,11 @@ export const SwitchReaders: Story = {
     const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
     await userEvent.click(within(dialog).getByRole('button', { name: m.messaging_group_cancel() }));
     if (back()) await userEvent.click(back()!);
-    await userEvent.click(await page.findByRole('link', { name: /^Tuesday readers/ }));
+    await userEvent.click(page.getByRole('button', { name: m.rwmessagefind_unfinished() }));
+    const pending = page.getByRole('link', { name: /^Tuesday readers/ });
+    await expect(pending).toHaveAccessibleName(expect.stringContaining(m.messaging_chat_send_failed()));
+    await expect(canvasElement.textContent).not.toContain(retryBody);
+    await userEvent.click(pending);
     await userEvent.click(await page.findByRole('button', { name: m.messaging_chat_retry_message() }));
     await waitFor(() => expect(page.queryByRole('button', { name: m.messaging_chat_retry_message() })).toBeNull());
     const reader = page.getByRole('group', { name: 'Tuesday readers' });

@@ -47,7 +47,7 @@ export function RequirementsEditor(props: Props) {
 
 function Draft({ pair, needs, locale, apply }: Props) {
   const o = { locale: locale as never };
-  const [choices] = useState(() => requirementChoices(pair, locale, needs));
+  const [choices] = useState(() => requirementChoices(pair, m.subject_compare_need_gone({}, o), needs));
   const [draft, edit] = useState(() =>
     Object.fromEntries(choices.map(({ code, selectedValue }) => [code, selectedValue ?? 'skip'])),
   );

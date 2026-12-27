@@ -19,7 +19,8 @@ test('location approval binds the picked executable to one installation and chec
     });
     const file = async (folder: string) => {
       await mkdir(join(root, folder));
-      const path = join(root, folder, process.platform === 'win32' ? 'Orbit.exe' : 'Orbit');
+      // A manually picked helper is deliberately absent from folder discovery.
+      const path = join(root, folder, process.platform === 'win32' ? 'OrbitLauncher.exe' : 'OrbitLauncher');
       await writeFile(path, 'inert program', { mode: 0o755 });
       return path;
     };
@@ -65,10 +66,11 @@ test('location approval binds the picked executable to one installation and chec
     await writeFile(executable, 'changed program', { mode: 0o755 });
     await expect(edit(preview.revision)).rejects.toThrow('changed');
     const fresh = await reviewLocalGameLocations(original.id, patch, revision);
-    const conflict = await add(executable);
+    const conflict = await core.importLocalGame({ name: 'Another copy', executable, workingDirectory: root });
     await expect(edit(fresh.revision)).rejects.toThrow('Another installation');
     await core.setLocalGameArchived(conflict.id, true);
-    await expect(edit(fresh.revision)).rejects.toThrow('archived installation');
+    await expect(reviewLocalGameLocations(original.id, patch, revision)).rejects.toThrow('installation is archived');
+    await expect(edit(fresh.revision)).rejects.toThrow('installation is archived');
     expect(publish).not.toHaveBeenCalled();
     expect((await core.readLocalGameSettings(original.id)).revision).toBe(revision);
     const replacement = await file('replacement');
@@ -77,6 +79,9 @@ test('location approval binds the picked executable to one installation and chec
     const reviewed = await reviewLocalGameLocations(original.id, change, revision);
     const update = () => handlers.updateLocalGameSettings(original.id, change, revision, reviewed.revision);
     expect((await update()).id).toBe(original.id);
+    await expect(core.importLocalGame({ name: 'Late import', executable: replacement })).rejects.toThrow(
+      'Another installation',
+    );
     expect(publish).toHaveBeenCalledTimes(1);
     await expect(update()).rejects.toThrow('Choose the path again');
   } finally {

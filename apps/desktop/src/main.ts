@@ -10,7 +10,6 @@ import { openCollectionExport } from './open-export';
 import {
   externalWebLink,
   isTrustedNavigation,
-  launchLinkFromArguments,
   parseBookChapterLink,
   parseLaunchLink,
   parseSubjectLink,
@@ -39,8 +38,8 @@ import {
 import { createWorkspaceShortcut, developmentAppPath } from './windows-shortcut';
 import {
   destinations,
-  ordinaryWindowsLaunch,
-  windowsLaunch,
+  ordinaryLaunch,
+  desktopLaunch,
   workspaceAt,
   workspaceForKey,
   workspaceLocale,
@@ -86,10 +85,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let openWindow: ReturnType<typeof start> | undefined;
-const launch = (args: readonly string[]) =>
-  process.platform === 'win32'
-    ? windowsLaunch(args, origins.webOrigin, developmentAppPath)
-    : launchLinkFromArguments(args, origins.webOrigin);
+const launch = (args: readonly string[]) => desktopLaunch(args, origins.webOrigin, developmentAppPath);
 let pending = launch(process.argv);
 
 if (app.requestSingleInstanceLock()) {
@@ -98,8 +94,7 @@ if (app.requestSingleInstanceLock()) {
     receive(parseLaunchLink(url, origins.webOrigin));
   });
   app.on('second-instance', (_event, args) => {
-    if (args.length === 1 || (process.platform === 'win32' && ordinaryWindowsLaunch(args, developmentAppPath)))
-      openWindow?.();
+    if (args.length === 1 || (process.platform === 'win32' && ordinaryLaunch(args, developmentAppPath))) openWindow?.();
     else receive(launch(args));
   });
   app.on('activate', () => openWindow?.());
@@ -1084,6 +1079,7 @@ function registerShell() {
   const files = new Map<string, [file: string, mediaType: string]>([
     [shellUrl, ['shell.html', 'text/html; charset=utf-8']],
     [`${shellOrigin}/shell.css`, ['shell.css', 'text/css; charset=utf-8']],
+    [`${shellOrigin}/manrope.woff2`, ['manrope.woff2', 'font/woff2']],
     [`${shellOrigin}/shell.js`, ['shell.js', 'text/javascript; charset=utf-8']],
   ]);
   protocol.handle(shellScheme, (request) => {

@@ -148,6 +148,7 @@ export function openingTools(context: AgentContext, origin?: string, selected?: 
         return receipt;
       },
       'draft',
+      'replace',
     ),
   ];
 }

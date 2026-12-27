@@ -64,6 +64,8 @@ import { GameIcon, installationMetadata, instanceMetadata } from './library/shel
 import { GameAtlasPanel } from './game-atlas';
 import { GameArt } from './library/shelf/library-covers';
 import { CloudWorkspace } from './cloud-workspace';
+import type { OfferRepair } from '../shared/agent-cloud';
+import { forCloudAccount } from '../shared/cloud';
 import { LauncherMode, useDeviceAccount, useDeviceAccountName, useOfflineMode } from './launcher-mode';
 import { OverlayControls, OverlayPreferencePanel } from './overlay-controls';
 import { InstallHandoff } from './package-install-review';
@@ -96,7 +98,7 @@ import './library/shelf/application-library.css';
 type GameNavigation = { panel: string; focusId?: string };
 
 type SurfacePage =
-  | { type: 'library'; instanceId?: string }
+  | { type: 'library'; instanceId?: string; reviewAgent?: true }
   | { type: 'downloads' }
   | { type: 'game'; instance: Instance; navigation?: GameNavigation };
 type View =
@@ -739,6 +741,8 @@ function Launcher({ account }: { account: ReactNode }) {
                 api={api}
                 instances={instances}
                 initialId={view.instanceId}
+                reviewAgent={!!view.reviewAgent}
+                session={session}
                 openGame={openGame}
                 refresh={reloadInstances}
               />
@@ -831,6 +835,14 @@ function Launcher({ account }: { account: ReactNode }) {
             openPanel={openPanel}
             openArchive={openArchive}
             openCloud={!offline && accountId ? () => setView({ type: 'library', instanceId: game.id }) : undefined}
+            offerRepair={
+              !offline && accountId && game.kind === 'local' && !game.openSource
+                ? async (patch, revision, reviewed) => {
+                    await forCloudAccount(api, accountId).offerAgentRepair(game.id, patch, revision, reviewed);
+                    if (lastView.current === view) setView({ type: 'library', instanceId: game.id, reviewAgent: true });
+                  }
+                : undefined
+            }
             openCatalogue={() => setView({ type: 'open-source', from: game })}
             preparation={preparations.get(game.id)}
             preparingMinecraft={activePreparations.length > 0}
@@ -941,6 +953,7 @@ type GameProps = {
   openCatalogue: () => void;
   support: () => void;
   openCloud: (() => void) | undefined;
+  offerRepair: OfferRepair | undefined;
   preparation: MinecraftPreparation | undefined;
   preparingMinecraft: boolean;
   initialNavigation: GameNavigation | undefined;
@@ -976,6 +989,7 @@ function GameWorkspace({
   openArchive,
   openCatalogue,
   openCloud,
+  offerRepair,
   manageSurface,
   support,
   preparation,
@@ -1047,6 +1061,7 @@ function GameWorkspace({
     openPanel,
     running: activeSession !== null,
     sessionActive: session !== null,
+    offerRepair,
     resolveLaunchIssue,
     preparation,
     refresh: () => {
@@ -1163,13 +1178,13 @@ function GameWorkspace({
           <Button
             title="Collections and cover"
             aria-label="Collections and cover"
-            className="max-sm:size-8 max-sm:p-0"
+            className="max-md:size-11 max-md:p-0"
             variant="outline"
             size="sm"
             onClick={() => library.setDialog({ type: 'manage', game: instance })}
           >
             <FolderKanban />
-            <span className="max-sm:hidden">Collections and cover</span>
+            <span className="max-md:hidden">Collections and cover</span>
           </Button>
         </div>
       </div>

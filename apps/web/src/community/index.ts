@@ -1,4 +1,5 @@
 /** Public visit composition: applications consume capabilities; route/session hosts bind their real producers. */
+export { DiscussionViews } from './realm-community/discussion-views';
 export { RealmPage, RealmShelf } from './realm-page';
 export type {
   CommunityVisitApplication,

@@ -13,8 +13,15 @@ Market and Wallet have their own permissions.
 ## Choose a copy
 
 Open **Inventory** from your account menu. Look under **Items** for the exact copy.
-When copies share a name and status, compare the short codes beside it. Select a code to copy
-the full reference.
+Copies with the same name have separate short codes, even when their statuses differ.
+Select a code to copy the full reference.
+
+Choose **Compare copies** to see full item IDs and statuses together. Type a name or paste
+a code to narrow the list. **Show in list** takes you back to that copy. Use **Back** to
+leave the comparison without choosing one.
+
+The comparison covers the current page. If the copy is missing, check **Next page**.
+You can also compare copies in Market when you have access to the inventory chooser there.
 
 | What you see | What it means |
 | --- | --- |

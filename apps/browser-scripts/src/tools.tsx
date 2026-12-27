@@ -40,18 +40,18 @@ export function Editor({
         />
       </Field>
       <FormActions>
-        <Button disabled={busy || !draft} onClick={save}>
+        <Button className="ui-control" disabled={busy || !draft} onClick={save}>
           Save and review
         </Button>
-        <Button variant="outline" disabled={busy} onClick={() => change('')}>
+        <Button variant="outline" className="ui-control" disabled={busy} onClick={() => change('')}>
           Clear editor
         </Button>
         {!draft && (
-          <Button variant="outline" onClick={() => change(starter)}>
+          <Button variant="outline" className="ui-control" onClick={() => change(starter)}>
             Use starter
           </Button>
         )}
-        <a className="link" href="#sdk">
+        <a className="link ui-touch-target" href="#sdk">
           SDK reference <ArrowUpRight size={15} />
         </a>
       </FormActions>
@@ -163,11 +163,11 @@ function RequestReview({ request, busy, dismiss }: { request: Request; busy: boo
         <p>Your search goes to rezics.com and may appear in browser history.</p>
       )}
       <div className="tools">
-        <Button disabled={busy} onClick={() => void accept()}>
+        <Button className="ui-control" disabled={busy} onClick={() => void accept()}>
           {url ? <ArrowUpRight /> : <Download />}
           {action}
         </Button>
-        <Button variant="outline" disabled={busy} onClick={() => dismiss(request.id)}>
+        <Button variant="outline" className="ui-control" disabled={busy} onClick={() => dismiss(request.id)}>
           Dismiss
         </Button>
       </div>

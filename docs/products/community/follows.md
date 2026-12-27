@@ -11,10 +11,16 @@ something new in [Feeds](../personal/feeds.md).
 
 1. Open an account, Subject, Realm, Zone or Collection and choose **Follow** where available.
 2. Go to **Library** and select **Following** to inspect the list. Choose a kind to narrow it.
-   Check the handle or type when names are similar.
+   Compare the handle, kind and short reference when names are similar.
 3. Open the information beside an entry to see how it was added. **More** offers the
    available visibility and removal actions. An unavailable destination can still have a
    follow record.
+
+Search in **Following** covers the current page. Enter a name or handle, or paste
+the complete reference shown beside an entry. If a person changes their handle,
+someone else may pick up the old one. Check the kind and reference beside the name
+before opening **More**. On a phone, the menu repeats those details. You can still
+choose **Unfollow** when the destination is unavailable.
 
 **Following** on Home shows recent activity. The list in Library helps you manage the
 sources themselves. An account can remain on your list even when it has posted nothing recently.

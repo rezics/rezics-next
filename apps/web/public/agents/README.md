@@ -2,6 +2,7 @@
 
 Start with the [skill index](/agents/index.json) or choose a task below. The public guides describe workflows.
 For the tools enabled in a particular session, use `rezics_capabilities` or the host's MCP tool list.
+Pass a single `tool` name to `rezics_capabilities` for its arguments, access and effects.
 
 ## Choose a task
 
@@ -10,6 +11,7 @@ For the tools enabled in a particular session, use `rezics_capabilities` or the 
 | Find a tool or inspect an API operation                    | [API discovery](/agents/skills/rezics-api/SKILL.md)           | `api`                    |
 | Publish an approved Thread or reply for another account | [Shared publishing](/agents/skills/rezics-publishing/SKILL.md) | `publishing` |
 | Curate Home and edit private feeds, tabs and sidebar groups | [Feeds](/agents/skills/rezics-feeds/SKILL.md)                  | `feeds`                  |
+| Resume reading or recover a private export | [Library](/agents/skills/rezics-library/SKILL.md) | `library` |
 | Find a model, add a Subject or propose a sourced statement | [Subjects and Wiki](/agents/skills/rezics-subjects/SKILL.md)  | `subjects`               |
 | Compare models or submit benchmark evidence | [Benchmarks](/agents/skills/rezics-benchmarks/SKILL.md) | `benchmarks` |
 | Find openings and review private requests and replies | [Openings](/agents/skills/rezics-openings/SKILL.md) | `openings` |
@@ -26,6 +28,8 @@ commands from the checkout root.
 ```sh
 bun examples/agents/cli.ts tools
 echo '{}' | bun examples/agents/cli.ts rezics_capabilities
+echo '{"tool":"rezics_destinations"}' | bun examples/agents/cli.ts rezics_capabilities
+echo '{}' | bun examples/agents/cli.ts rezics_destinations
 echo '{"topic":"subjects"}' | bun examples/agents/cli.ts rezics_guide
 ```
 
@@ -44,8 +48,10 @@ The host operator configures the environment. Keep credentials out of prompts, c
 - Openings is closed by default. Even for reads, explicitly include `openings` and use an account
   with a direct grant. [Review one change](/agents/skills/rezics-openings/SKILL.md#review-one-change)
   in the trusted host before enabling a private write.
-- Discarding an unpublished Conversation also requires `REZICS_AGENT_ALLOW_DISCARD=1` and confirmation
-  for the specific draft.
+- Choose `library` explicitly for private Continue reads. An export also requires a write grant,
+  `REZICS_AGENT_ALLOW_LIBRARY_EXPORT=1` and confirmation that this host may receive the records.
+- Moving a private memo to trash or discarding an unpublished Conversation also requires
+  `REZICS_AGENT_ALLOW_DISCARD=1` and confirmation for the specific item.
 
 Use `rezics_operations` to find an operation and `rezics_operation` to examine its contract by operation ID.
 For a direct integration, read `GET /v1/openapi.json?view=index` on the configured Kernel. Request

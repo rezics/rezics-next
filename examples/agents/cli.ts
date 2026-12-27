@@ -1,7 +1,7 @@
 import { AgentError, agentTopics, rezicsAgent, type Guide, type RezicsAgentOptions } from '@rezics/client/agent';
 import { createPublishingTokenProvider } from '@rezics/client/automation';
 import manifest from '../../apps/web/public/agents/index.json';
-import { errorText, run, session } from './stdio.ts';
+import { errorData, run, session } from './stdio.ts';
 
 // Read the site's exact skills from the installed checkout. No caller can choose a file or a remote guide.
 export const guides: Guide[] = manifest.skills.map((entry) => {
@@ -29,6 +29,7 @@ async function optionsFromEnvironment(): Promise<RezicsAgentOptions> {
     REZICS_ACCESS_TOKEN: token,
     REZICS_AGENT_ACCESS: access = 'read',
     REZICS_AGENT_ALLOW_DISCARD: discard,
+    REZICS_AGENT_ALLOW_LIBRARY_EXPORT: libraryExport,
     REZICS_AGENT_TOPICS: groups,
     REZICS_AGENT_OPENING_SELECTION_FILE: openingPath,
     REZICS_AGENT_PUBLISHING_AS: selection,
@@ -88,6 +89,7 @@ async function optionsFromEnvironment(): Promise<RezicsAgentOptions> {
     ...(openingSelection !== undefined && { openingSelection }),
     ...(author && grantId ? { publishingAs: { accountId: author, grantId } } : {}),
     allowDiscard: discard === '1',
+    allowLibraryExport: libraryExport === '1',
     ...(accountKeyPath ? { topics: ['publishing'] as const } : topics ? { topics } : {}),
     ...(origin ? { origin } : {}),
     ...(accountId ? { accountId } : {}),
@@ -103,7 +105,7 @@ if (import.meta.main) {
   try {
     await run(rezicsAgent({ ...(await optionsFromEnvironment()), guides }), host);
   } catch (error) {
-    console.error(errorText(error));
+    console.error(JSON.stringify(errorData(error)));
     process.exitCode = 1;
   }
 }

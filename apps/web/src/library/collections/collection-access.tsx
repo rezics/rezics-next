@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeftIcon } from 'lucide-react';
 import { directoryForCollection, listsReturnTo, openCollectionDirectory } from './directory/mine-collections-return';
+import { referenceId } from '../../subject/pasted-reference';
 import { PendingPage } from '../../shell/pending';
 import { RouteState } from '../../shell/route-state';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -42,14 +43,27 @@ export function CollectionDirectoryLink({
   );
 }
 
-export function CollectionNotFound() {
+export function CollectionNotFound({ guideId }: { guideId?: string }) {
   return (
     <RouteState
       kind="missing"
       recovery={
-        <a href={`/${getLocale()}/collections`} className="ui-control inline-flex items-center text-primary underline">
-          {m.collection_discovery_heading()}
-        </a>
+        <span className="flex flex-wrap justify-center gap-x-4">
+          {guideId && referenceId.test(guideId) && (
+            <a
+              href={`/${getLocale()}/collections/${guideId}`}
+              className="ui-control inline-flex items-center text-primary underline"
+            >
+              {m.library_workspace_see_all()}
+            </a>
+          )}
+          <a
+            href={`/${getLocale()}/collections`}
+            className="ui-control inline-flex items-center text-primary underline"
+          >
+            {m.collection_discovery_heading()}
+          </a>
+        </span>
       }
     />
   );

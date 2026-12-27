@@ -152,6 +152,7 @@ export function Templates({ tabId, preview }: { tabId?: number; preview: (value:
                 onChange={(e) => set({ ...value, [field]: e.currentTarget.value })}
               />
               <Button
+                className="ui-control-sm"
                 variant="outline"
                 size="sm"
                 aria-label={'Pick ' + field}
@@ -164,8 +165,10 @@ export function Templates({ tabId, preview }: { tabId?: number; preview: (value:
           </div>
         ))}
         <div className="row">
-          <Button onClick={() => void run(() => preview(readTemplate(value)))}>Preview clip</Button>
-          <Button variant="outline" onClick={() => void run(save)}>
+          <Button className="ui-control" onClick={() => void run(() => preview(readTemplate(value)))}>
+            Preview clip
+          </Button>
+          <Button className="ui-control" variant="outline" onClick={() => void run(save)}>
             {editable ? 'Update' : 'Save template'}
           </Button>
         </div>
@@ -192,6 +195,7 @@ export function Templates({ tabId, preview }: { tabId?: number; preview: (value:
             </label>
             <div className="row">
               <Button
+                className="ui-control-sm"
                 variant="outline"
                 size="sm"
                 onClick={() =>
@@ -206,12 +210,17 @@ export function Templates({ tabId, preview }: { tabId?: number; preview: (value:
                 Export JSON
               </Button>
               {editable && (
-                <Button variant="outline" size="sm" onClick={() => select('')}>
+                <Button className="ui-control-sm" variant="outline" size="sm" onClick={() => select('')}>
                   Make a copy
                 </Button>
               )}
               {editable && (
-                <Button size="sm" variant="destructive" onClick={() => (confirm ? void run(remove) : ask(true))}>
+                <Button
+                  className="ui-control-sm"
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => (confirm ? void run(remove) : ask(true))}
+                >
                   <Trash2 aria-hidden />
                   {confirm ? 'Confirm delete' : 'Delete'}
                 </Button>

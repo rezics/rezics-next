@@ -9,20 +9,22 @@ import { Fragment, type Node } from '@tiptap/pm/model';
 import { Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import { Ellipsis } from 'lucide-react';
-import { useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import { behaviorControlLabels } from './editor-behavior-labels.ts';
 import { availableCommands, blockCommands, type EditorCommand } from './editor-commands.ts';
 import { editorCommandLabel, type RichTextEditorLabels } from './editor-labels.ts';
 import { indentList, outdentList, toggleTask } from './editor-list-behavior.ts';
 import type { EditorBehaviorAction } from './editor-behavior-actions.ts';
 import { editorCommandsForPresentation } from './editor-command-preferences.ts';
+import { MoveBlocksDialog, type MoveTarget } from './editor-move-blocks.tsx';
 import { returnFocus } from './editor-menu-helpers.ts';
 
 export const blockActionNames = ['moveBlockUp', 'moveBlockDown', 'duplicateBlock', 'deleteBlock'] as const;
 export type BlockActionName = (typeof blockActionNames)[number];
 const identified = new Set<string>(identifiableNodeNames);
 const listActions = { indentList, outdentList, toggleTask };
-const operationNames = [...Object.keys(listActions), ...blockActionNames] as (
+const operationNames = ['moveBlocksTo', ...blockActionNames, ...Object.keys(listActions)] as (
+  | 'moveBlocksTo'
   | keyof typeof listActions
   | BlockActionName
 )[];
@@ -94,24 +96,31 @@ function duplicateNode(node: Node, copiedLabels: ReadonlyMap<string, string>): N
 }
 
 /** A moved unit is inserted intact; duplication assigns every identified descendant a new ID. */
-export function runBlockAction(editor: Editor, name: BlockActionName, isCurrent: () => boolean): boolean {
+export function runBlockAction(
+  editor: Editor,
+  name: BlockActionName | { before: number },
+  isCurrent: () => boolean,
+): boolean {
   if (!isCurrent() || editor.isDestroyed || !editor.isEditable || editor.view.composing) return false;
   const block = currentBlocks(editor);
-  if (!block || !canApplyBlockRange(editor, block, name)) return false;
+  if (!block || (typeof name === 'string' && !canApplyBlockRange(editor, block, name))) return false;
   const { doc, selection } = editor.state;
   const transaction = closeHistory(editor.state.tr);
   let newPos = block.from;
-  if (name === 'moveBlockUp' || name === 'moveBlockDown') {
-    const before = name === 'moveBlockUp';
-    const sibling = doc.child(before ? block.first - 1 : block.last + 1);
-    const from = before ? block.from - sibling.nodeSize : block.from;
-    const to = before ? block.to : block.to + sibling.nodeSize;
-    transaction.replaceWith(
-      from,
-      to,
-      Fragment.fromArray(before ? [...block.nodes, sibling] : [sibling, ...block.nodes]),
-    );
-    newPos += before ? -sibling.nodeSize : sibling.nodeSize;
+  if (typeof name === 'object' || name === 'moveBlockUp' || name === 'moveBlockDown') {
+    // All destinations are top-level gaps in the original document. Map only the gap
+    // across removal so positions in the intervening passage still map normally.
+    const gap =
+      typeof name === 'object'
+        ? name.before
+        : name === 'moveBlockUp'
+          ? block.from - doc.child(block.first - 1).nodeSize
+          : block.to + doc.child(block.last + 1).nodeSize;
+    if (gap < 0 || gap > doc.content.size || (gap >= block.from && gap <= block.to) || doc.resolve(gap).depth !== 0)
+      return false;
+    transaction.delete(block.from, block.to);
+    newPos = transaction.mapping.map(gap);
+    transaction.insert(newPos, Fragment.fromArray(block.nodes));
   } else if (name === 'duplicateBlock') {
     const labels = new Set<string>();
     if (block.nodes.some((node) => node.type.name === 'footnoteDefinition'))
@@ -158,10 +167,15 @@ export function runBlockAction(editor: Editor, name: BlockActionName, isCurrent:
       transaction.setSelection(TextSelection.near(transaction.doc.resolve(newPos + 1)));
     }
   }
-  const oldState = editor.state;
+  if (name !== 'deleteBlock' && editor.state.storedMarks) transaction.setStoredMarks(editor.state.storedMarks);
   editor.view.dispatch(transaction.scrollIntoView());
-  if (isCurrent() && !editor.isDestroyed && editor.isEditable) editor.view.focus();
-  return oldState !== editor.state;
+  if (doc === editor.state.doc) return false;
+  if (isCurrent() && !editor.isDestroyed && editor.isEditable) {
+    // Typing immediately at the restored caret must have its own undo step.
+    editor.view.dispatch(closeHistory(editor.state.tr));
+    editor.view.focus();
+  }
+  return true;
 }
 
 export const blockOperationCommands: readonly EditorCommand[] = blockActionNames.map((name) => ({
@@ -216,17 +230,32 @@ export function BlockActions({
     },
   });
   const [revision, setRevision] = useState(0);
+  const [move, setMove] = useState<MoveTarget | null>(null);
+  const openMove = useCallback(() => {
+    if (!isCurrent() || editor.isDestroyed || !editor.isEditable || editor.view.composing) return false;
+    const block = currentBlocks(editor);
+    const { doc, selection } = editor.state;
+    if (!block || block.nodes.length === doc.childCount) return false;
+    setMove({ doc, selection, first: block.first, last: block.last });
+    return true;
+  }, [editor, isCurrent]);
   useLayoutEffect(() => {
     const update = ({ transaction }: { transaction: Transaction }) => {
-      if (transaction.docChanged || transaction.selectionSet) setRevision((value) => value + 1);
+      if (transaction.docChanged || transaction.selectionSet) {
+        setRevision((value) => value + 1);
+        setMove(null);
+      }
     };
     editor.on('transaction', update);
     return () => {
       editor.off('transaction', update);
     };
   }, [editor]);
+  const canMove = state.can.moveBlockUp || state.can.moveBlockDown;
+  const moveLabel = labels.moveBlocksTo ?? behaviorControlLabels.moveBlocksTo;
   useLayoutEffect(() => {
     onCommands?.([
+      { id: 'moveBlocksTo', label: moveLabel, disabled: !canMove, afterPaletteClose: true, run: openMove },
       ...blockActionNames.map((name) => ({
         id: name,
         label: labels[name] ?? behaviorControlLabels[name],
@@ -246,7 +275,7 @@ export function BlockActions({
       })),
     ]);
     return () => onCommands?.([]);
-  }, [onCommands, editor, labels, isCurrent, state.can, state.list]);
+  }, [onCommands, editor, labels, isCurrent, state.can, state.list, openMove, canMove, moveLabel]);
   const admitted = { doc: editor.state.doc, selection: editor.state.selection };
   const current = () =>
     isCurrent() &&
@@ -257,6 +286,27 @@ export function BlockActions({
     editor.state.selection.eq(admitted.selection);
   if (!isCurrent() || !state.block) return null;
   const entries: MenuEntry[] = [
+    ...state.presented.map(({ id: name }): MenuEntry => ({
+      type: name === 'deleteBlock' ? 'destructive' : 'item',
+      label: labels[name] ?? behaviorControlLabels[name],
+      disabled:
+        name === 'moveBlocksTo'
+          ? !canMove
+          : name in state.list
+            ? !state.list[name as keyof typeof state.list]
+            : !state.can[name as BlockActionName],
+      onSelect: () => {
+        if (!current()) return;
+        if (name === 'moveBlocksTo') {
+          openMove();
+          return;
+        }
+        if (name in listActions) listActions[name as keyof typeof listActions](editor);
+        else runBlockAction(editor, name as BlockActionName, isCurrent);
+        returnFocus(editor, isCurrent)();
+      },
+    })),
+    { type: 'separator' },
     ...availableCommands(blockCommands, editor).map((command): MenuEntry => ({
       type: 'item',
       label: `${labels.turnInto}: ${editorCommandLabel(labels, command.label)}`,
@@ -265,18 +315,6 @@ export function BlockActions({
           command.run(editor, () => undefined);
           returnFocus(editor, isCurrent)();
         }
-      },
-    })),
-    { type: 'separator' },
-    ...state.presented.map(({ id: name }): MenuEntry => ({
-      type: name === 'deleteBlock' ? 'destructive' : 'item',
-      label: labels[name] ?? behaviorControlLabels[name],
-      disabled: name in state.list ? !state.list[name as keyof typeof state.list] : !state.can[name as BlockActionName],
-      onSelect: () => {
-        if (!current()) return;
-        if (name in listActions) listActions[name as keyof typeof listActions](editor);
-        else runBlockAction(editor, name as BlockActionName, isCurrent);
-        returnFocus(editor, isCurrent)();
       },
     })),
   ];
@@ -289,12 +327,13 @@ export function BlockActions({
       <Menu
         key={`${state.block}:${revision}`}
         title={title}
+        sheetDescription={targetLabel}
         entries={entries}
         trigger={
           <Button
             type="button"
             variant="ghost"
-            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+            className="ui-control-sm text-start"
             onMouseDown={(event) => event.preventDefault()}
           >
             <Ellipsis aria-hidden="true" />
@@ -303,6 +342,32 @@ export function BlockActions({
           </Button>
         }
       />
+      {move ? (
+        <MoveBlocksDialog
+          target={move}
+          labels={labels}
+          onClose={() => {
+            setMove(null);
+            returnFocus(editor, isCurrent)();
+          }}
+          onMove={(before) => {
+            if (!current() || move.doc !== editor.state.doc || !move.selection.eq(editor.state.selection)) return;
+            if (!runBlockAction(editor, { before }, isCurrent)) return;
+            const { selection } = editor.state;
+            returnFocus(editor, isCurrent)();
+            // The modal locks scrolling during dispatch. Reveal the landing in context once it releases.
+            requestAnimationFrame(() => {
+              if (!isCurrent() || editor.isDestroyed || !editor.view.hasFocus() || editor.state.selection !== selection)
+                return;
+              const { $head } = selection;
+              const block = editor.view.nodeDOM($head.depth ? $head.before() : selection.from);
+              if (block instanceof HTMLElement && block.clientHeight < window.innerHeight / 2)
+                block.scrollIntoView({ block: 'center', inline: 'nearest' });
+              else editor.view.dispatch(editor.state.tr.scrollIntoView());
+            });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

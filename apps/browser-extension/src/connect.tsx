@@ -51,6 +51,7 @@ export function Connect({
           </strong>
           <div className="flex-1" />
           <Button
+            className="ui-touch-target"
             size="icon-sm"
             variant="ghost"
             aria-label="Help and permissions"
@@ -61,6 +62,7 @@ export function Connect({
           </Button>
           {!full && !clipLibrary && section !== 'clip' && (
             <Button
+              className="ui-touch-target"
               size="icon-sm"
               variant="ghost"
               aria-label="Open saved conversations in a new tab"
@@ -74,12 +76,22 @@ export function Connect({
         {!clipLibrary && (
           <>
             <nav className="modes" aria-label="Tools">
-              <Button variant="ghost" aria-pressed={section === 'chats'} onClick={() => show('chats')}>
+              <Button
+                className="ui-control"
+                variant="ghost"
+                aria-pressed={section === 'chats'}
+                onClick={() => show('chats')}
+              >
                 <MessagesSquare />
                 Conversations
               </Button>
               {!full && (
-                <Button variant="ghost" aria-pressed={section === 'clip'} onClick={() => show('clip')}>
+                <Button
+                  className="ui-control"
+                  variant="ghost"
+                  aria-pressed={section === 'clip'}
+                  onClick={() => show('clip')}
+                >
                   <Scissors />
                   Web clipper
                 </Button>
@@ -110,7 +122,7 @@ export function Connect({
         {section === 'help' && (
           <main className="stack">
             {clipLibrary && (
-              <Button size="sm" variant="outline" onClick={() => show('clip')}>
+              <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => show('clip')}>
                 Back to clip library
               </Button>
             )}

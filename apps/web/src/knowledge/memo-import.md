@@ -33,21 +33,41 @@ choices for the next group. Saved entries show what went into each copy.
 - **Append filename and original date if known** adds a visible line to the text. This choice
   is independent of the capture date used for search.
 
-[Review](memo-import.tsx) starts with nothing selected. Matching text across the files is flagged
-even when the names or formatting differ. **Compare with recent memos** optionally reads one page
-of up to 20 private excerpts. Matching a prefix can give a false positive and older entries can
-be missed. **Select unique** on a page skips later duplicates and matching excerpts. Select any
-of these individually to keep another copy. A previous import is never overwritten.
+## Review a second import
 
-**Save page** sends only the checked rows on this page. Check the results beside each item and
-move to the next page for item 11. Stop leaves unsent rows selected. An in-flight save can still
-finish. If the result is unknown, keep this visit open and retry the same save. The retry acts
-only on that row. After a reload or sign-in change, check recent memos before choosing files again.
+[Review](memo-import.tsx) starts with nothing selected. For a Memos ZIP, check the reported
+account and export time. They describe the source only. Open **All** to narrow the
+list to possible repeats, issues, entries still to save or saved copies. Numbers refer to
+the original file order across views. **Issues** includes unreadable entries and unresolved
+save attempts. A missing attachment alone leaves the text available.
+
+Matching text within the files is flagged even when names or formatting differ. Choose
+**Compare with recent memos** for up to 20 private excerpts. **Compare older memos** reads
+one more page at a time. This matters when you preserved the dates on earlier imports.
+A failed read preserves the previous results. Retry that page or restart to refresh the
+comparison. Reaching the end of the active list says nothing about edited or trashed copies.
+
+Expand a possible match to inspect one saved example. **Check full text** compares its
+current writing with the file, allowing for the optional source line. Formatting and filing
+can still differ. If the example changed, restart the comparison. A different ending can
+make the capture worth keeping even when its opening matches another memo.
+[Switching examples](../../../../docs/research/product-visits/transfernotes.md)
+
+**Select unmatched** checks the first occurrence of each text on this page unless an earlier
+occurrence exists elsewhere in the review, a copy in the group was saved or a saved excerpt
+matched. A comparison leaves existing selections alone. Use **Deselect matches** to drop
+flagged selections on the displayed page or select entries individually to keep more copies.
+A previous import is never overwritten.
+
+**Save page** sends only checked rows visible on this page. The progress report covers the
+whole review. Stop leaves unsent rows selected. A save already sent can finish. If its result
+is unknown, retry the same save before continuing. The retry acts only on that row.
+After a reload or sign-in change, compare again before choosing what to save.
 
 ## Reading untrusted sources
 
 The [local reader](memo-import-preview.ts) follows the
-[Memos 1.x format](https://github.com/usememos/memos/blob/main/docs/design/memos-export-format.md)
+[Memos 1.x format](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/docs/design/memos-export-format.md)
 for account manifests and same-UID Markdown and metadata pairs. The
 [ZIP index](../studio/hosted-import-archive.ts) accepts stored and deflated entries, up to 2,048
 names. Only the manifest and memo pairs are read. Attachment paths and external URLs never supply
@@ -64,11 +84,20 @@ units, and keeps the first 12 eligible labels in order. The skipped count includ
 outside these bounds. The reader accepts UTC source dates and uses millisecond precision for
 the optional capture field.
 
-A single pass indexes trimmed text for duplicate review. Only one ten-row page and one expanded
-body are mounted. [Saving](memo-import-visit.ts) uses the admitted owner's ordinary private
+The first missed prior copy can be item 21. [Comparison](memo-import-overlap.ts) indexes
+the local plain-text openings once, with and without the optional source line. Each requested
+[active page](../../../../services/kernel/src/content/knowledge-contract.md#private-memo-operations)
+adds at most 20 lookups plus processing for matching rows. Even if all openings coincide,
+only one example per review row survives, preferring an equal capture instant. No account-wide
+cache grows with the page count. A separate admitted read checks one requested example with
+link resolution off and verifies its IDs before comparing trimmed plain text. Only the result and bounded excerpts
+around the first visible difference are retained. The list reflects concurrent changes. A restart replaces the results on success.
+
+Only one ten-row page and one expanded body are mounted. [Saving](memo-import-visit.ts) uses the admitted owner's ordinary private
 [create operation](../../../../services/kernel/src/content/knowledge-contract.md#private-memo-operations)
 with a 2 MiB canonical limit per memo. Each request has its own key. The exact pending intent,
 tag drafts, choices and results live only in the current visit. The
 [mounted examples](../stories/content/knowledge/knowledge-memo-import.stories.tsx) cover a
 duplicate, an attachment, a second page and a Notes file with an invalid pin, malformed date
-and excess tags. The first save loses its response.
+and excess tags. The repeat visit covers same-day Memos pairs, a lost first response, an
+unavailable comparison and identical openings with different endings.

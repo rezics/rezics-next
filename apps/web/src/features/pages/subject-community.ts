@@ -42,6 +42,7 @@ import {
 import { projectCommunityActionAdvice, type CommunityActionAdvice } from './subject-community-actions';
 
 export type CommunityKind = 'review' | 'discussion';
+export type CommunityFeedSource = 'direct' | 'realm' | 'both';
 export type NativeCommunityPage = NonNullable<
   Awaited<ReturnType<ReturnType<KernelClient['subjects']>['threads']['get']>>['data']
 >;
@@ -52,7 +53,9 @@ export type CommunityDisplayContext = {
   subjectId: string;
   subjectLabel: string | null;
   source?: NativeCommunityPage['context']['subject']['source'];
-  place: { kind: 'global'; id: string } | { kind: 'realm'; id: string; title: string; headRevisionId?: string };
+  place:
+    | { kind: 'global'; id: string }
+    | { kind: 'realm'; id: string; title: string; headRevisionId?: string; visibility: 'public' | 'protected' };
 };
 export type CommunityReactionFreshness = { epoch: number; position: string } | null;
 export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'authorId' | 'boardId' | 'createdAt'> & {
@@ -289,6 +292,7 @@ function communityContext(value: unknown, expected: CommunityRequest): Community
   if (
     value.place.kind !== 'realm' ||
     value.place.id !== expected.place ||
+    (value.place.visibility !== 'public' && value.place.visibility !== 'protected') ||
     typeof value.place.title !== 'string' ||
     value.place.title.length > 2048 ||
     new TextEncoder().encode(value.place.title).length > 4096 ||
@@ -304,6 +308,7 @@ function communityContext(value: unknown, expected: CommunityRequest): Community
       id: expected.place,
       title: value.place.title,
       headRevisionId: value.place.headRevisionId,
+      visibility: value.place.visibility,
     },
   };
 }
@@ -367,7 +372,7 @@ function project(
   thread: unknown,
   expected: CommunityRequest,
   admitViewer: boolean,
-  options: { requireSubject?: boolean; allowProtected?: boolean } = {},
+  options: { direct?: boolean; allowProtected?: boolean } = {},
 ): CommunityThread | null {
   if (
     !isRecord(thread) ||
@@ -381,7 +386,7 @@ function project(
     !Number.isFinite(Date.parse(thread.createdAt)) ||
     thread.kind !== expected.threadKind ||
     !Array.isArray(thread.subjectIds) ||
-    (options.requireSubject !== false && !thread.subjectIds.includes(expected.id)) ||
+    thread.subjectIds.includes(expected.id) !== (options.direct ?? true) ||
     (thread.visibility !== 'published' && (!options.allowProtected || thread.visibility !== 'protected')) ||
     thread.availability !== 'available'
   )
@@ -424,6 +429,7 @@ function project(
   });
   const nativeCard = projectNativeCommunityCard(thread.card, {
     threadId: thread.id,
+    ...(thread.kind === 'discussion' && thread.placeId === expected.place ? { discussionOpeningId: post.id } : {}),
     mediaIds,
     images: referencedMedia,
   });
@@ -511,25 +517,36 @@ function project(
 /** A current mixed-feed row may be admitted through its publication place or exact Subject reference. */
 export function projectCommunityFeedThread(
   value: unknown,
-  source: unknown,
+  contextValue: unknown,
   subject: string,
   kind: CommunityKind | 'question',
+  source: CommunityFeedSource,
   admitViewer: boolean,
 ) {
-  if (!isRecord(source) || !isRecord(source.place) || !nativeId(source.place.id)) return;
+  if (
+    !isRecord(contextValue) ||
+    !isRecord(contextValue.place) ||
+    !nativeId(contextValue.place.id) ||
+    !isRecord(value) ||
+    value.placeId !== contextValue.place.id ||
+    (value.question === true) !== (kind === 'question') ||
+    (source !== 'direct' && source !== 'realm' && source !== 'both')
+  )
+    return;
   const request: CommunityRequest = {
     kind: 'subjectThreads',
     id: subject,
-    place: source.place.id,
+    place: contextValue.place.id,
     threadKind: kind === 'review' ? 'review' : 'discussion',
     limit: 1,
   };
-  const context = communityContext(source, request);
+  const context = communityContext(contextValue, request);
+  if (!context || (source !== 'direct' && (kind === 'question' || context.place.kind !== 'realm'))) return;
   const thread = project(value, request, admitViewer, {
-    requireSubject: kind === 'question' || context?.place.kind !== 'realm',
+    direct: source !== 'realm',
     allowProtected: admitViewer,
   });
-  if (context && thread) return { thread, place: context.place };
+  if (thread) return { thread, place: context.place, source };
 }
 
 export function subjectFeedCanPublish(source: unknown, id: string, place = GLOBAL): boolean {

@@ -35,7 +35,10 @@ export function BuyerDirectory({
   const orders = list === 'orders';
   const id = `${list}-heading`;
   return (
-    <section className="mx-auto w-full min-w-0 max-w-5xl text-foreground wrap-anywhere" aria-labelledby={id}>
+    <section
+      className="mx-auto w-full min-w-0 max-w-5xl text-foreground wrap-anywhere [&_[data-content-item-link]]:scroll-my-20 [&_[data-content-item-link]:focus]:outline-2 [&_[data-content-item-link]:focus]:outline-ring"
+      aria-labelledby={id}
+    >
       <header className="flex flex-wrap items-center justify-between gap-x-6 border-b pb-3 sm:pb-5">
         <PageHeading id={id} tabIndex={-1}>
           {orders ? m.orders_heading() : m.entitlements_heading()}

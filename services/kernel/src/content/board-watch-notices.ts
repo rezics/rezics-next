@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { accessClock } from '../access/access-clock.ts';
 import { AccessUnavailableError, classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
+import { jsonObjectParameter } from '../database/json.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
@@ -11,11 +12,15 @@ import { deadlineFor } from '../request/deadline.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS, type ContentEventData } from './events.ts';
 import { finalizeOptionalNotice, NOTICE_RETENTION_MS, withWritableNoticeRoute } from './notices.ts';
+import { dispatchDiscussionViewPage, publicationLineage, type ViewOpening } from './discussion-view-notices.ts';
+import { discoveryText } from './document.ts';
 import { postReadableByAccount } from './reads.ts';
 import { storedWatchChoices, watchScope } from './board-watch-choice.ts';
 import recipients from './board-watch-recipients.sql';
 import openingSource from './board-watch-source.sql';
 
+const approved = 'com.rezics.content.thread.classified.v1';
+const answered = 'com.rezics.content.thread.accepted-answer.changed.v1';
 const published = 'com.rezics.content.post.published.v1';
 // Match the native Inbox's default presentation page; larger fanouts continue durably.
 export const BOARD_WATCH_RECIPIENT_BUDGET = 20;
@@ -37,9 +42,20 @@ function boundedReadOptions(deadline: number) {
   };
 }
 
-type Source = ContentEventData<typeof published>;
-type Input = { source: Source; route: number; epoch: number; position: string; eventId: string; time: Date };
-type Opening = { board_id: string; active: boolean; published_at: string; realm_id: string; choices: string[] };
+type Trigger = typeof published | typeof approved | typeof answered;
+type Source = { threadId: string; itemId: string; actorId: string; revisionId?: string };
+type Input = {
+  type: Trigger;
+  subject: string;
+  payload: ContentEventData<Trigger>;
+  source: Source;
+  route: number;
+  epoch: number;
+  position: string;
+  eventId: string;
+  time: Date;
+};
+type Opening = ViewOpening & { active: boolean; published_at: string };
 type Recipient = {
   scoped: boolean;
   choice_ids: (string | null)[] | null;
@@ -60,9 +76,16 @@ type Work = {
 };
 
 function sourceInput(event: CloudEvent): Input {
-  if (event.type !== published || !Value.Check(CONTENT_EVENTS()[published], event.data))
-    throw new TypeError('Invalid board-watch publication event');
-  const source = event.data as Source;
+  const { type, subject } = event;
+  if (
+    (type !== published && type !== approved && type !== answered) ||
+    !subject ||
+    !Value.Check(CONTENT_EVENTS()[type], event.data)
+  )
+    throw new TypeError('Invalid discussion notice event');
+  const payload = event.data as ContentEventData<Trigger>;
+  const source: Source =
+    'threadId' in payload ? payload : { threadId: subject, itemId: subject, actorId: payload.actorId };
   const route = routeOf(source.itemId);
   const origin = /^urn:rezics:log:(\d+)\.([1-9][0-9]*)$/.exec(event.source);
   const epoch = Number(origin?.[2]);
@@ -70,7 +93,8 @@ function sourceInput(event: CloudEvent): Input {
   if (
     route === null ||
     routeOf(source.threadId) !== route ||
-    routeOf(source.revisionId) !== route ||
+    subject !== (type === published ? source.itemId : source.threadId) ||
+    routeOf('revisionId' in payload ? payload.revisionId : payload.selectionId) !== route ||
     !origin ||
     Number(origin[1]) !== partitionOf(route) ||
     !Number.isSafeInteger(epoch) ||
@@ -82,11 +106,28 @@ function sourceInput(event: CloudEvent): Input {
     !Number.isFinite(time.getTime())
   )
     throw new TypeError('Invalid board-watch publication position');
-  return { source, route, epoch, position: BigInt(event.sequence).toString(), eventId: event.id, time };
+  return {
+    type,
+    subject,
+    payload,
+    source,
+    route,
+    epoch,
+    position: BigInt(event.sequence).toString(),
+    eventId: event.id,
+    time,
+  };
 }
 
 /** Exact original log position plus current originals, never board index/event presentation. */
-async function readOpening(pool: Pool, input: Input, deadline: number): Promise<Opening | null> {
+async function readOpening(
+  pool: Pool,
+  input: Input,
+  deadline: number,
+  forViews = false,
+  terms: string[] = [],
+  headline = '',
+): Promise<Opening | null> {
   return withBoundedReadConnection(
     pool,
     deadline,
@@ -94,24 +135,63 @@ async function readOpening(pool: Pool, input: Input, deadline: number): Promise<
       const partition = await readPartition(client, partitionOf(input.route));
       if (!partition || partition.writeState === 'moved') throw new Error('Content partition is unavailable');
       const row = await openingSource.run(client, {
+        for_views: forViews,
+        terms,
+        headline,
         route: input.route,
         thread_id: input.source.threadId,
-        post_id: input.source.itemId,
-        revision_id: input.source.revisionId,
+        subject: input.subject,
+        event_type: input.type,
+        payload: jsonObjectParameter(input.payload),
         partition_no: partitionOf(input.route),
         epoch: input.epoch,
         position: BigInt(input.position),
         event_id: input.eventId,
-        actor_id: input.source.actorId,
         occurred_at: input.time.toISOString(),
       });
       if (!row?.board_id || !row.realm_id || !row.published_at) return null;
+      const signal =
+        input.type === approved
+          ? 'approval'
+          : input.type === answered
+            ? 'answer'
+            : input.source.itemId === row.opening_id
+              ? 'opening'
+              : 'reply';
+      const approvalLineage = publicationLineage(row.approval_lineage);
+      const added = (row.new_approvals ?? []).filter((id): id is string => id !== null && approvalLineage.has(id));
+      // Ordinary filings are not approval signals. A removed approval cannot regain its original revision.
+      if (signal === 'approval' && !added.length) return null;
+      // A withdrawn original still identifies the work to close.
+      const viewEligible = row.classified && row.current_opening && row.current_signal;
       return {
+        signal,
+        added,
+        earlierApprovals: (row.earlier_approvals ?? []).filter((id): id is string => id !== null),
+        approvalLineage,
+        viewStep: row.live_view_step,
+        source: row.activity_source,
+        ...(signal === 'reply' ? { reply: { postId: input.source.itemId, revisionId: input.source.revisionId! } } : {}),
+        id: row.opening_id,
+        authorId: row.opening_author,
+        answerPostId: row.accepted_answer_post_id,
+        answerRevisionId: row.accepted_answer_revision_id,
+        selectionId: row.answer_selection_id,
+        classificationRevision: row.classification_revision,
+        approvedRevision: row.classification_opening,
+        headSubjectIds: (row.head_subjects ?? []).filter((id): id is string => id !== null),
+        question: row.question,
+        revisionId: row.head_revision_id,
+        headline: discoveryText(row.title ?? ''),
+        matchedTerms: new Set((row.matches ?? []).flatMap((n) => (n && terms[n - 1] ? [terms[n - 1]!] : []))),
+        lineage: publicationLineage(row.lineage),
+        assigned: (row.assigned ?? []).filter((id): id is string => id !== null),
+        subjectIds: (row.subjects ?? []).filter((id): id is string => id !== null),
         board_id: row.board_id,
         realm_id: row.realm_id,
         published_at: row.published_at,
-        choices: (row.choices ?? []).filter((id): id is string => id !== null),
-        active: row.active === true,
+        choices: row.classified ? row.publication_choices.filter((id): id is string => id !== null) : [],
+        active: row.active === true && (!forViews || viewEligible === true),
       };
     },
     boundedReadOptions(deadline),
@@ -125,8 +205,8 @@ async function loadPage(pool: Pool, input: Input, opening: Opening, deadline: nu
     async (client) => {
       await client.query(
         `INSERT INTO content.publication_watch_notice_work
-       (route,post_id,board_id,thread_id,source_epoch,source_position,source_id,published_at,done)
-       VALUES($1,$2,$3,$4,$5,$6::bigint,$7,$8::timestamptz,$9) ON CONFLICT(route,post_id) DO NOTHING`,
+       (route,post_id,board_id,thread_id,source_epoch,source_position,source_id,published_at,done,views_done)
+       VALUES($1,$2,$3,$4,$5,$6::bigint,$7,$8::timestamptz,$9,$9) ON CONFLICT(route,source_id) DO NOTHING`,
         [
           input.route,
           input.source.itemId,
@@ -141,8 +221,8 @@ async function loadPage(pool: Pool, input: Input, opening: Opening, deadline: nu
       );
       const result = await client.query<Work>(
         `SELECT board_id::text,source_epoch,source_position::text,source_id::text,cursor_created_at::text,cursor_watch_id::text,done
-       FROM content.publication_watch_notice_work WHERE route=$1 AND post_id=$2 FOR UPDATE`,
-        [input.route, input.source.itemId],
+       FROM content.publication_watch_notice_work WHERE route=$1 AND post_id=$2 AND source_id=$3 FOR UPDATE`,
+        [input.route, input.source.itemId, input.eventId],
       );
       const work = result.rows[0];
       if (
@@ -156,10 +236,10 @@ async function loadPage(pool: Pool, input: Input, opening: Opening, deadline: nu
       if (work.done) return { done: true, rows: [] as Recipient[] };
       if (!opening.active) {
         // A withdrawn source closes already-started work too; restore cannot resume its old opening.
-        await client.query('UPDATE content.publication_watch_notice_work SET done=true WHERE route=$1 AND post_id=$2', [
-          input.route,
-          input.source.itemId,
-        ]);
+        await client.query(
+          'UPDATE content.publication_watch_notice_work SET done=true,views_done=true WHERE route=$1 AND post_id=$2 AND source_id=$3',
+          [input.route, input.source.itemId, input.eventId],
+        );
         return { done: true, rows: [] as Recipient[] };
       }
       const rows = await recipients.run(client, {
@@ -178,12 +258,15 @@ async function loadPage(pool: Pool, input: Input, opening: Opening, deadline: nu
 
 /** One finite native page; its range checkout is released before any recipient Access. */
 export async function processBoardWatchNoticePage(pool: Pool, access: Access, event: CloudEvent, routeKey: Uint8Array) {
-  const input = sourceInput(event);
+  return (await boardPage(pool, access, sourceInput(event), routeKey)) ?? { done: true, scanned: 0 };
+}
+
+async function boardPage(pool: Pool, access: Access, input: Input, routeKey: Uint8Array) {
   const clock = accessClock(access);
   const deadline = deadlineFor(BOARD_WATCH_STEP_DEADLINE_MS);
-  if (input.time.getTime() < clock().getTime() - NOTICE_RETENTION_MS) return { done: true, scanned: 0 };
+  if (input.type !== published || input.time.getTime() < clock().getTime() - NOTICE_RETENTION_MS) return null;
   const opening = await readOpening(pool, input, deadline);
-  if (!opening) return { done: true, scanned: 0 };
+  if (!opening) return null;
   const page = await loadPage(pool, input, opening, deadline);
   if (page.done) return { done: true, scanned: 0 };
   for (const row of page.rows) {
@@ -250,14 +333,14 @@ export async function processBoardWatchNoticePage(pool: Pool, access: Access, ev
       if (last) {
         await client.query(
           `UPDATE content.publication_watch_notice_work SET cursor_created_at=$3::timestamptz,cursor_watch_id=$4,done=$5
-         WHERE route=$1 AND post_id=$2 AND NOT done
+         WHERE route=$1 AND post_id=$2 AND source_id=$6 AND NOT done
            AND (cursor_created_at IS NULL OR (cursor_created_at,cursor_watch_id)<=($3::timestamptz,$4::uuid))`,
-          [input.route, input.source.itemId, last.created_at, last.watch_id, done],
+          [input.route, input.source.itemId, last.created_at, last.watch_id, done, input.eventId],
         );
       } else {
         await client.query(
-          'UPDATE content.publication_watch_notice_work SET done=true WHERE route=$1 AND post_id=$2 AND NOT done',
-          [input.route, input.source.itemId],
+          'UPDATE content.publication_watch_notice_work SET done=true WHERE route=$1 AND post_id=$2 AND source_id=$3 AND NOT done',
+          [input.route, input.source.itemId, input.eventId],
         );
       }
     },
@@ -270,10 +353,18 @@ export async function processBoardWatchNoticePage(pool: Pool, access: Access, ev
 export function createBoardWatchNoticeEffect(pool: Pool, access: Access, routeKey: Uint8Array): Effect {
   return {
     name: 'content_board_watch_notice',
-    types: [published],
+    types: [published, approved, answered],
     async run(event) {
-      while (!(await processBoardWatchNoticePage(pool, access, event, routeKey)).done) {
-        /* native committed keyset continuation */
+      const input = sourceInput(event);
+      while (input.type === published) {
+        const page = await boardPage(pool, access, input, routeKey);
+        if (!page || page.done) break;
+      }
+      const deps = { pool, access, routeKey, clock: accessClock(access) };
+      while (input.time.getTime() >= deps.clock().getTime() - NOTICE_RETENTION_MS) {
+        const deadline = deadlineFor(BOARD_WATCH_STEP_DEADLINE_MS);
+        const read = (terms?: string[], headline?: string) => readOpening(pool, input, deadline, true, terms, headline);
+        if ((await dispatchDiscussionViewPage(deps, input, read, deadline)).done) return;
       }
     },
   };

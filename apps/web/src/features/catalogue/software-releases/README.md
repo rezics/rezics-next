@@ -100,3 +100,26 @@ Ordinary same-tab links preserve the localized origin and Realm. Notes and files
 heading. The history return retains the Releases node and opaque cursor. Restore keyboard focus by
 release and membership IDs. If the row has disappeared, identify the change at the list and keep
 the remaining rows usable.
+
+## Finding an alternative
+
+On an ordinary Global release, **Find alternatives** starts with the task. The prepared reader
+needs the existing [Search grants](../../../../../../docs/scope.md) including Advanced Search for
+a platform condition. A closed gate leaves the ordinary Compare path intact. Search release text
+and optionally require one distribution platform disclosed by this release. OS and licence entries
+stay in the dialog for review. They never silently remove incomplete candidates. The same application
+can have several relevant releases. The [directory study](../../../../../../docs/research/product-visits/alternatives.md)
+explains the trade-off.
+
+A ninth hit used to fall outside a name suggestion. Each search or page movement now requests
+[one native page](../../../search/software-releases.ts) of eight with the original predicates, retains
+one page up to 1 MiB and follows the opaque cursor even if only the starting release appeared.
+Keep up to eight previous positions. Retry the same request or restart after a cursor conflict.
+No candidate needs a detail read until chosen. Search freshness and page scope limit negative results.
+
+**Compare** acquires both public overviews through [Compare](../README.md#choosing-editions-and-software).
+Check the indexed title and description, visible file names and note titles for literal mentions.
+Compare exact licence spelling only. An unavailable release retires the pair. Return from statement
+evidence to reacquire both sides, then **Back to results** restores the chosen row. Closing the dialog
+ends the search. **Open comparison** opens the public pair separately. Only named fields and a selector
+for a disclosed exact licence can accompany the IDs. [Try the interrupted second page](../../../stories/subjects/software/software-showcase.stories.tsx).

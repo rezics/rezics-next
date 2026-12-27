@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText, type DocumentNode } from '@rezics/document';
+import { postContextPresentation } from '../../src/content/author-item-context.ts';
 import { readFeedPostPhotos } from '../../src/content/feed-post-photos.ts';
 import type { PostEntry } from '../../src/content/reads.ts';
 import type { DocumentImagePresentation } from '../../src/content/media-presentation.ts';
@@ -38,6 +39,20 @@ const image = (id: string, containerId: string): DocumentImagePresentation => ({
   focalPoint: null,
   placeholder: null,
   credit: null,
+});
+
+test('a concealed image or spoiler in an omitted footnote still gates the whole reply preview', () => {
+  const paragraph = { type: 'paragraph', content: [{ type: 'text', text: 'A'.repeat(170) }] };
+  for (const node of [
+    { type: 'image', attrs: { src: 'hidden', conceal: true } },
+    {
+      type: 'footnoteDefinition',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ending', marks: [{ type: 'spoiler' }] }] }],
+    },
+  ]) {
+    const result = postContextPresentation(entry('post', ['hidden'], [paragraph, node]));
+    expect(result).toMatchObject({ spoiler: true, excerpt: 'A'.repeat(160) });
+  }
 });
 
 test('opening and reply choose only their current attached photos in visible document order, once per page', async () => {

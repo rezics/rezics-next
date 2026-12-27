@@ -13,6 +13,7 @@ test('a publisher is host-bound, retries the same document across processes and 
   const input = {
     authorId,
     placeId,
+    permissionConfirmed: true,
     destination: { kind: 'reply', threadId, parentId },
     key: crypto.randomUUID(),
     text: 'First line\nSecond line',
@@ -58,6 +59,7 @@ test('a publisher is host-bound, retries the same document across processes and 
   );
   await expect(rezicsAgent({ ...options, publishingAs }).call('discussion_publish', input)).rejects.toThrow('disabled');
   expect(JSON.stringify(await run().call('publishing_scope', {}))).not.toContain(publishingAs.grantId);
+  await expect(run().call('discussion_publish', { ...input, permissionConfirmed: false })).rejects.toThrow();
   await expect(run().call('discussion_publish', { ...input, authorId: executor })).rejects.toThrow();
   await expect(run().call('discussion_publish', { ...input, grantId: id() })).rejects.toThrow();
   await expect(

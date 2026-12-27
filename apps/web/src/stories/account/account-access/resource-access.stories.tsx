@@ -220,6 +220,9 @@ function prepareGrants(interrupted = false) {
   page.resource.id = collectionReviewIds.books;
   // The same recipient has independent current and scheduled grants.
   page.grants.splice(1, 0, structuredClone(scheduledCollectionEdit));
+  return connectGrants(page, release, interrupted);
+}
+function connectGrants(page: AccessSnapshot, release: () => void, interrupted = false) {
   const respond = grantTransport(page, 'ready', 'current');
   const original = globalThis.fetch;
   globalThis.fetch = (async (input, init) => {
@@ -237,6 +240,12 @@ function prepareGrants(interrupted = false) {
       url.searchParams.get('resourceId') !== page.resource.id
     )
       return new Response(null, { status: 404 });
+    if (page.resource.type === 'community.realm' && pauseRefresh && url.pathname === '/v1/grants') {
+      pauseRefresh = false;
+      await new Promise<void>((resolve) => {
+        finishRefresh = resolve;
+      });
+    }
     if (interrupted && request.method === 'GET' && url.pathname === '/v1/grants') {
       const cursor = url.searchParams.get('cursor');
       if (cursor === 'expired') return new Response(null, { status: 400 });
@@ -586,11 +595,10 @@ export const RetiredAccess: Story = {
 let finishRefresh: (() => void) | undefined;
 let pauseRefresh = false;
 function realmGrants() {
-  const original = globalThis.fetch;
   const owner = { ...snapshot.identities[0]!, id: realmSettingsOwnerId };
   const reader = snapshot.identities[1]!;
   const role = 'community.realm.owner';
-  const actions = ['realm:manage', 'realm:read', 'access:grant'];
+  const actions = ['realm:manage', 'realm:read', 'access:grant', 'thread:classify'];
   const page: AccessSnapshot = {
     ...structuredClone(snapshot),
     resource: { type: 'community.realm', id: interfaceRealmId, route: 0 },
@@ -617,30 +625,11 @@ function realmGrants() {
       },
     ],
   };
-  globalThis.fetch = (async (input, init) => {
-    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-    if (
-      url.origin !== storyKernelOrigin ||
-      url.pathname !== '/v1/grants' ||
-      url.searchParams.get('resourceId') !== interfaceRealmId
-    )
-      return original(input, init);
-    const request = new Request(input, init);
-    if (request.method !== 'GET' || !request.headers.has('authorization')) return new Response(null, { status: 403 });
-    if (pauseRefresh) {
-      pauseRefresh = false;
-      await new Promise<void>((resolve) => {
-        finishRefresh = resolve;
-      });
-    }
-    return Response.json(page);
-  }) as typeof fetch;
-  return () => {
+  return connectGrants(page, () => {
     finishRefresh?.();
     finishRefresh = undefined;
     pauseRefresh = false;
-    globalThis.fetch = original;
-  };
+  });
 }
 export const CommunityReviewAndReturn: Story = {
   render: () => (
@@ -709,5 +698,47 @@ export const CommunityReviewAndReturn: Story = {
     );
     await expect(await canvas.findByRole('heading', { level: 1, name: m.rw_realm_community() })).toBeVisible();
     await expect(await canvas.findByRole('link', { name: m.access_heading() })).toBeVisible();
+  },
+};
+
+export const GrantAndRevokeFiling: Story = {
+  ...CommunityReviewAndReturn,
+  tags: ['interaction', '!dev'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('link', { name: m.access_heading() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.access_add_grant() }));
+    const editor = within(await canvas.findByRole('form', { name: m.access_add_grant() }));
+    const permission = editor.getByLabelText(m.access_action());
+    await expect(permission).toHaveTextContent(m.access_choose());
+    await userEvent.type(editor.getByLabelText(m.access_handle()), 'aki');
+    await userEvent.click(editor.getByRole('button', { name: m.access_find_account() }));
+    await expect(await editor.findByText('Aki (@aki)')).toBeVisible();
+    await chooseValue(permission, /thread:classify/);
+    await expect(editor.getByText(m.access_permission_thread_classify_effect())).toBeVisible();
+    await userEvent.click(editor.getByRole('button', { name: m.access_review_title() }));
+    const review = within(await canvas.findByRole('region', { name: m.access_review_title() }));
+    await expect(review.getByText(m.access_permission_thread_classify_effect())).toBeVisible();
+    await expect(review.queryByText(m.access_permission_manage())).toBeNull();
+    await userEvent.click(review.getByRole('button', { name: m.access_review_confirm() }));
+    const filingGrant = () =>
+      canvas
+        .queryAllByRole('heading', { level: 3, name: 'Aki' })
+        .map((heading) => within(heading.closest('li')!))
+        .find((grant) => grant.queryByText(m.access_permission_thread_classify()));
+    await waitFor(() => expect(filingGrant()).toBeDefined());
+    const row = filingGrant()!;
+    await userEvent.click(row.getByRole('button', { name: m.access_grant_actions() }));
+    await userEvent.click(await findGrantAction(m.access_revoke()));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    await waitFor(() => expect(dialog.getByRole('button', { name: m.access_cancel() })).toHaveFocus());
+    await waitFor(() => expect(dialog.getByText(m.access_permission_thread_classify())).toBeVisible());
+    await userEvent.click(dialog.getByRole('button', { name: m.access_revoke() }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(canvas.getAllByRole('heading', { level: 3, name: 'Aki' })).toHaveLength(1));
+    await expect(filingGrant()).toBeUndefined();
+    await expect(canvas.getByText(m.access_scheduled())).toBeVisible();
+    await userEvent.click(canvas.getByRole('link', { name: `${m.rw_realm_manage()} · ${m.rw_realm_community()}` }));
+    await expect(await canvas.findByRole('heading', { level: 1, name: m.rw_realm_community() })).toBeVisible();
   },
 };

@@ -169,7 +169,7 @@
   ["template:read",{"anonymous":true}],
   ["template:write",{"anonymous":false,"authority":"own-account"}],
   ["thread:accept_answer",{"anonymous":false}],
-  ["thread:classify",{"anonymous":false}],
+  ["thread:classify",{"anonymous":false,"x-resource-types":["community.realm"]}],
   ["thread:close_poll",{"anonymous":false}],
   ["thread:create",{"anonymous":false,"x-resource-types":["community.realm","content.media","content.post","content.thread","semantic.context"]}],
   ["thread:read",{"anonymous":true,"x-resource-types":["content.thread"]}],

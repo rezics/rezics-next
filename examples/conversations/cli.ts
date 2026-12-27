@@ -1,4 +1,4 @@
-import { run, session, errorText } from '../agents/stdio.ts';
+import { run, session, errorData } from '../agents/stdio.ts';
 import { conversationAgent, ConversationAgentError } from '@rezics/client/conversation-agent';
 
 type Agent = ReturnType<typeof conversationAgent>;
@@ -37,7 +37,7 @@ if (import.meta.main) {
   try {
     await run(configuredAgent(), host);
   } catch (error) {
-    console.error(errorText(error));
+    console.error(JSON.stringify(errorData(error)));
     process.exitCode = 1;
   }
 }

@@ -12,6 +12,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { Actor, Resource } from '../request/access.ts';
 import { ContentNotFoundError } from './command-errors.ts';
 import {
+  classificationLineage,
   checkClassificationChange,
   InitialClassification,
   selectedSubjects,
@@ -47,9 +48,9 @@ export async function prepareOpeningClassification(
     deadline,
     attempt,
   );
-  // Parent authorization runs on a separate connection. Recheck the public
+  // Parent authorization runs on a separate connection. Recheck the current
   // Realm and every selected value inside the Thread transaction before replay.
-  return async (tx: CommandTransaction, boardId: string) => {
+  const verify = async (tx: CommandTransaction, boardId: string) => {
     const client = await partitionReadClient(tx, partitionOf(realm.route));
     const { canManage } = await verifyRealm(client);
     if (!observed) {
@@ -70,6 +71,8 @@ export async function prepareOpeningClassification(
     checkClassificationChange(current.fields, [], selection.choices, canManage, [], true);
     return true;
   };
+  // Pin the original paths using the policy already fenced by verify. No labels or Subject names.
+  return { verify, lineage: classificationLineage(observed?.fields ?? [], selection.choices) };
 }
 
 /** A new requirement cannot invalidate a receipt for an opening with no choices.
@@ -79,19 +82,17 @@ export async function requireUnclassifiedOpening(
   realm: Resource,
   boardId: string,
   time: AuthoritativeTime,
-  publicRevision?: number,
+  formRevision?: number,
 ) {
   const client = await partitionReadClient(tx, partitionOf(realm.route));
   const policy = await classificationPolicy(client, realm);
   if (policy.boardId !== boardId) throw new ContentNotFoundError();
-  if (publicRevision !== undefined) {
-    // Explicit empty forms already proved public visibility on this snapshot.
-    if (publicRevision !== policy.revision) throw new ProblemError('conflict');
+  if (formRevision !== undefined) {
+    // Explicit empty forms already proved Realm access on this snapshot.
+    if (formRevision !== policy.revision) throw new ProblemError('conflict');
   } else {
     const head = await readRealmIdentityAt(client, realm.id, authoritativeTimeValue(time));
     if (!head) throw new ContentNotFoundError();
-    // Protected Realms suspend public requirements without losing their decisions.
-    if (head.visibility === 'protected') return;
   }
   checkClassificationChange(policy.fields, [], [], false, [], true);
 }

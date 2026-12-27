@@ -77,6 +77,27 @@ no interpolation, rescaling, weighting or pooled sample count.
   citation or conditions can also name it. An unavailable report prevents a partial comparison.
   Account erasure removes the contributor's reports.
 
+### Comparing releases
+
+[Compare releases](research/product-visits/benchmarks.md) changes the question from agreement
+about one release to the relative scores of two different releases. Use one report or a pair
+selected across directory pages. Web accepts an ordered `releaseA` and `releaseB` together on the
+report address. Both must occur in the freshly disclosed reports. A repeated or absent ID gives
+no comparison. The [Web reader](../apps/web/src/benchmarks/workspace.tsx) removes these keys
+before the existing read. Selection inspects at most sixteen observations, with no directory
+scan or extra service read per release.
+
+- Apply the same comparison rules, including required conditions and direction, to the selected
+  scope. For one report check those fields on that report. For two use the paired read. A
+  conflicting transcription of a selected result also blocks the difference.
+- In each complete report show B minus A and use its stated direction to interpret the sign.
+  Flag a reversal. A partial report keeps its empty cell. When neither report contains both
+  releases, use the one observation for each across compatible reports with a warning that the
+  evaluations differ. Flag unknown or unequal sample counts. Even equal counts cannot establish
+  identical test sets or statistical significance.
+- Link the ordered pair only when all reports are public. The address includes no derived
+  judgment. Opening a score and returning restores the pair under the reader's current access.
+
 ### Report operations
 
 The [report contract](../packages/document/src/benchmark-reports.ts) is available as

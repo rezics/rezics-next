@@ -3,8 +3,9 @@
 The title opens the supplied destination. Keep titles in one column across mixed kinds. Use the
 admitted account avatar or small cover in a 48px column, a kind icon for missing media and a neutral
 unavailable marker for withheld identities. Keep the kind or handle as plain metadata. The adjacent info button
-opens inspection and names its target. For namesakes, announce the kind before the name and reference
-so a long shared title does not hide the distinction until the last syllable.
+opens inspection and names its target. For namesakes and unavailable targets, carry the kind,
+name and reference from inspection through More, visibility and removal. Lead with the kind so a
+long shared title does not hide the distinction until the last syllable.
 Keep More as the only trailing action for visibility and removal. Inspection, removal and page refresh stay independent. Show the most specific
 kind once. On account rows keep the handle beside the name and leave the native kind and source
 in inspection. Other named follows from the Library or a membership show their origin beside the kind.
@@ -87,8 +88,10 @@ The name finder uses the [header list preset](../../search/header.md#page-preset
 a local field otherwise. Keep its query in this visit. Switching to global search starts with an empty
 field. Search and Sort this page use the displayed names on the current page. A Realm category includes
 its category name. The initial order comes from the native page. Name ordering uses the current locale
-and leaves unavailable identities last in either direction. Name search uses only current labels. An exact
-private reference or its displayed ending can locate an unavailable follow. A failed name search or an
+and leaves unavailable identities last in either direction. Keep equal names in native order even when their
+references sort differently. Name search uses only current labels and handles. Match the whole
+[private reference](../../../../../docs/research/reading-and-writing/unavailable-saves.md) or its
+displayed ending on both named and unavailable rows. A failed name search or an
 @handle search, even one with a current match, offers the unavailable rows on this page separately.
 It never suggests a former name belongs to one of them.
 Changing the search closes inspection. Clear filters restores the original order and all remaining

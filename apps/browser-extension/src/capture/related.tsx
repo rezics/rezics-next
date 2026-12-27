@@ -40,7 +40,7 @@ export function Related({ term }: { term: string }) {
 
   return (
     <section className="stack">
-      <Button size="sm" variant="outline" disabled={busy} onClick={() => void read()}>
+      <Button className="ui-control-sm" size="sm" variant="outline" disabled={busy} onClick={() => void read()}>
         {busy ? 'Reading…' : 'Search this device'}
       </Button>
       {error && <p role="alert">{error}</p>}

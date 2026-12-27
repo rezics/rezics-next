@@ -1,12 +1,17 @@
 import { redo, undo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { expect, test } from 'bun:test';
-import { markdownBuffer, markdownSource } from '../src/markdown-buffer.ts';
+import { manuscriptChanges } from '../src/manuscript-changes.ts';
+import { reviewedDraft } from '../src/reviewed-draft.ts';
+import { markdownBuffer, markdownSource, reviewTransaction } from '../src/markdown-buffer.ts';
 
 function buffer(source: string) {
   let state = EditorState.create({ doc: source, extensions: markdownBuffer(source) });
   return {
     source: () => markdownSource(state),
+    apply(draft: ReturnType<typeof reviewedDraft>) {
+      state = reviewTransaction(state, draft)!.state;
+    },
     edit(from: number, to: number, insert: string) {
       state = state.update({ changes: { from, to, insert } }).state;
     },
@@ -70,4 +75,29 @@ test('removing text between bare CR and LF does not collapse two line breaks on 
   expect(buffer(manuscript.source()).source()).toBe('A\nB\r\r\nD');
   manuscript.undo();
   expect(manuscript.source()).toBe(original);
+});
+
+test('one undo recovers the unsaved reading after two choices shift mixed line endings', () => {
+  const original = '\uFEFF# 朝\r\n鐘\r\n鐘\r\n\nA\rB';
+  const manuscript = buffer(original);
+  manuscript.edit(8, 8, ' 🔔');
+  const mine = '\uFEFF# 朝\r\n鐘\r\n鐘 🔔\r\n\nA\rB';
+  const disk = '\uFEFF# 朝\r\n風\n鐘\r\n鐘\r\n\nقصة\nB';
+  const draft = reviewedDraft(
+    mine,
+    disk,
+    manuscriptChanges(mine, disk)!,
+    new Map([
+      [0, 'disk'],
+      [1, 'mine'],
+      [2, 'disk'],
+    ]),
+  );
+  const combined = '\uFEFF# 朝\r\n風\n鐘\r\n鐘 🔔\r\n\nقصة\nB';
+  manuscript.apply(draft);
+  expect(manuscript.source()).toBe(combined);
+  manuscript.undo();
+  expect(manuscript.source()).toBe(mine);
+  manuscript.redo();
+  expect(manuscript.source()).toBe(combined);
 });

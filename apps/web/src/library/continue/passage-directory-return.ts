@@ -7,10 +7,18 @@ import type { BookChapterPage } from '../../books/reader/source';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { PageTrail } from '../../search/visited-pages';
 import type { RecoveryObserver } from '../application';
+import type { PracticeReturn } from './study-practice';
 import type { PassageKey } from './passage-directory-read';
 
 export type DirectoryWindow = { cursor: string | undefined; trail: PageTrail };
-type Origin = { window: DirectoryWindow; target: PassageKey; study?: boolean };
+export type Comparison = [PassageKey] | [PassageKey, PassageKey];
+export type PassageOrigin = {
+  window: DirectoryWindow;
+  target: PassageKey;
+  source: 'directory' | 'study' | 'comparison';
+  comparison?: Comparison;
+  practice?: PracticeReturn;
+};
 export type PassageExit = {
   preview: 'passages';
   go(): void;
@@ -21,7 +29,7 @@ export type PassageExit = {
 type Journey = {
   current(locale: Locale, viewer: string): boolean;
   originKey: string;
-  origin: Origin;
+  origin: PassageOrigin;
   readerKey?: string;
   exit: PassageExit;
   retire(): void;
@@ -34,7 +42,7 @@ export async function openLibraryPassage(
   observer: RecoveryObserver,
   locale: Locale,
   viewer: string,
-  origin: Origin,
+  origin: PassageOrigin,
   address: PassageBookmarkAddress,
 ) {
   visits.get(router)?.retire();

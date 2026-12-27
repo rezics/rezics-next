@@ -20,6 +20,11 @@ Cancellation frees only the portion still available to cancel.
 ## Trace a fill
 
 An accepted order can wait for a match, and a match can await settlement.
+**Settled trades** shows each completed record in the order returned, with local time
+and its UTC offset. Paging this table keeps the selected order open. Even identical
+times, prices and quantities can belong to different records. **Your fills** shows
+which matches belong to the selected order.
+
 Once a fill settles, open either asset's [Wallet](wallet.md) statement to follow its
 units and fees. If fills look identical, the short references beside the links
 distinguish their entries. Select a reference to copy it in full. For a particular numbered

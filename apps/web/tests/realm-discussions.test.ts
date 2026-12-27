@@ -145,6 +145,16 @@ test('a managed search keeps every selection on a Thread return and shares only 
   expect(sharedManagedHref(path, visit)).toBe(managedHref(path, selection));
   const params = new URL(href, 'https://rezics.invalid').searchParams;
   expect(managedAddress(params)).toEqual(visit);
+  const active = new URLSearchParams(params);
+  active.set('sort', 'active');
+  active.set('replyStatus', 'unaccepted');
+  expect(managedAddress(active)).toBeUndefined();
+  active.delete('answerStatus');
+  const selected = managedAddress(active)!;
+  expect(selected.replyStatus).toBe('unaccepted');
+  expect(selected.sort).toBe('active');
+  expect(admittedPublicationReturn(managedHref(path, selected))).toBe(managedHref(path, selected));
+  expect(sharedManagedHref(path, selected)).not.toContain('cursor=');
   for (const term of ['', '  ', '\u0085', '😀'.repeat(129)]) {
     params.set('query', term);
     expect(managedAddress(params)).toBeUndefined();
@@ -161,6 +171,7 @@ const thread = (n: number) => ({
   boardId,
   kind: 'discussion',
   title: `Discussion ${n}`,
+  activity: { replyStatus: 'no-replies' },
   createdAt: '2026-11-01T00:00:00Z',
   authorId: id(8),
   firstPost: { boardId, threadId: id(n), availability: 'available', body: fromPlainText(`Opening ${n}`) },
@@ -235,6 +246,54 @@ test('a social-only discussion page has no Characters destination and keeps its 
     next: page.next,
   });
   expect(requests).toHaveLength(3);
+});
+
+test('a Realm with answers off keeps the window when filtering ordinary discussions by replies', async () => {
+  const filters = { query: 'Discussion 2', replyStatus: 'no-replies' } as const;
+  const explicit = realmDiscussionSearch({ sort: 'new', ...filters });
+  const first = realmDiscussionsHref('fr', realmId, explicit.sort, undefined, filters);
+  expect(admittedPublicationReturn(first)).toContain('?sort=new&');
+  const href = realmDiscussionsHref('fr', realmId, 'oldest', page.next, filters);
+  expect(admittedPublicationReturn(href)).toBe(href);
+  const search = realmDiscussionSearch(Object.fromEntries(new URL(href, 'https://web.test').searchParams));
+  const publishedAt = '2026-12-01T00:00:00Z';
+  const payload = { placeId: realmId, threads: [{ ...thread(2), publishedAt }], pinnedThreads: [], next: null };
+  const { client, requests } = fixture(payload);
+  const result = await readRealmDiscussions(client, realmId, search, signal);
+  expect(result).toMatchObject({
+    state: 'ready',
+    threads: [{ id: id(2), publishedAt, activity: { replyStatus: 'no-replies' } }],
+  });
+  expect(result).not.toHaveProperty('questions');
+  expect(Object.fromEntries(new URL(requests[1]!.url).searchParams)).toEqual({
+    kind: 'discussion',
+    sort: 'oldest',
+    ...filters,
+    cursor: page.next,
+    limit: '20',
+  });
+  const restricted = { ...search, questionsOnly: 'yes' as const };
+  expect(await readRealmDiscussions(client, realmId, restricted, signal)).toEqual({ state: 'unavailable' });
+  const unknown = fixture({ ...payload, threads: [{ ...thread(2), activity: { replyStatus: 'unknown' } }] });
+  expect(await readRealmDiscussions(unknown.client, realmId, search, signal)).toEqual({ state: 'unavailable' });
+  expect(unknown.requests).toHaveLength(2);
+});
+
+test('an ordinary Realm discussion can have an exact accepted answer only when its activity agrees', async () => {
+  const answer = { postId: id(30), revisionId: id(31) };
+  const questions = [{ threadId: id(2), status: 'answered', answer }];
+  const activity = { replyStatus: 'answered', latestReply: { postId: id(32), at: '2026-12-02T12:00:00Z' } };
+  const payload = { placeId: realmId, threads: [{ ...thread(2), activity }], pinnedThreads: [], questions, next: null };
+  const search = realmDiscussionSearch({ replyStatus: 'answered' });
+  const { client } = fixture(payload);
+  expect(await readRealmDiscussions(client, realmId, search, signal)).toMatchObject({
+    state: 'ready',
+    threads: [{ id: id(2), activity }],
+    questions,
+  });
+  const mismatch = fixture({ ...payload, threads: [thread(2)] });
+  expect(await readRealmDiscussions(mismatch.client, realmId, search, signal)).toEqual({ state: 'unavailable' });
+  expect(mismatch.requests).toHaveLength(2);
 });
 
 test('a sparse Hot window continues in the same order and never probes later pages', async () => {

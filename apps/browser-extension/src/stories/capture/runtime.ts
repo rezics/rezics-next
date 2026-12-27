@@ -1,7 +1,7 @@
 import type { ClipTemplate } from '@rezics/web-clipper';
 import {
   clipPage,
-  matchingEntry,
+  matchingEntries,
   sameCapture,
   setConflict,
   setPageSize,
@@ -62,9 +62,14 @@ export function createCapture(record: (message: string) => void, options: Option
       const term = query.trim().toLowerCase();
       const time = (item: SavedClip) => (filters?.later ? (item.reading?.added ?? '') : item.captured);
       const results = [...clips.values()]
-        .filter((item) => !after || time(item) < after[0] || (time(item) === after[0] && item.id < after[1]))
+        .filter(
+          (item) =>
+            !after ||
+            time(item) < after[0] ||
+            (time(item) === after[0] && (item.id < after[1] || (item.id === after[1] && after[2] !== undefined))),
+        )
         .sort((a, b) => time(b).localeCompare(time(a)) || (a.id < b.id ? 1 : -1))
-        .flatMap((clip) => matchingEntry(clip, term, filters) ?? []);
+        .flatMap((clip) => matchingEntries(clip, term, filters, after));
       return clipPage(results, filters?.later);
     },
     async getClip(id) {

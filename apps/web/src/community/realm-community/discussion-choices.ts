@@ -49,7 +49,7 @@ export function discussionChoices(page: Page) {
   const before = included(original);
   // An inherited restriction protects the whole combination in either direction.
   function blocked(choices: string[], working?: string[]): Lock | undefined {
-    if (page.coverage !== 'current' || page.thread?.canClassify === false) return 'unavailable';
+    if (page.coverage !== 'current' || (page.thread && !page.thread.filingAs)) return 'unavailable';
     const selected = new Set(choices);
     if (choices.length > 32 && (!working || choices.length >= working.length)) return 'maximum';
     if (selected.size !== choices.length) return 'unavailable';

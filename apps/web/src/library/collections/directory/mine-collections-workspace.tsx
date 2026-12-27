@@ -1,4 +1,5 @@
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ContentItem } from '@rezics/ui/content-item';
 import { useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
@@ -59,6 +60,7 @@ function MineCollectionsPinManagement({
   const fallbackHeadingRef = useRef<HTMLHeadingElement>(null);
   const managerRef = useRef<HTMLElement>(null);
   const focusWithin = useRef(false);
+  const focusedPin = useRef<{ row: HTMLElement; index: number } | null>(null);
   const previousVisible = useRef(visible);
   const visibleNow = useRef(visible);
   const [showFallbackHeading, setShowFallbackHeading] = useState(false);
@@ -71,12 +73,27 @@ function MineCollectionsPinManagement({
       else setShowFallbackHeading(true);
     }
     if (visible) {
+      // A keyed move retains its trigger. A removed row leaves focus on the
+      // document until this commit, so continue at its former position.
+      const last = focusedPin.current;
+      if (last && !last.row.isConnected) {
+        focusedPin.current = null;
+        if (focusWithin.current && document.activeElement === document.body) {
+          const rows = managerRef.current?.querySelectorAll<HTMLElement>('[data-directory-pin]');
+          const row = rows?.[Math.min(last.index, rows.length - 1)];
+          (
+            row?.querySelector<HTMLElement>('[data-pin-trigger]') ??
+            row?.querySelector<HTMLElement>('a[href]') ??
+            openerRef.current
+          )?.focus();
+        }
+      }
       if (document.activeElement === fallbackHeadingRef.current && openerRef.current?.isConnected)
         openerRef.current.focus();
       setShowFallbackHeading(false);
     }
     previousVisible.current = visible;
-  }, [visible]);
+  }, [visible, pins]);
 
   useLayoutEffect(() => {
     if (!visible && showFallbackHeading) fallbackHeadingRef.current?.focus();
@@ -84,14 +101,21 @@ function MineCollectionsPinManagement({
 
   if (!visible && !showFallbackHeading) return null;
   const availablePins = pins.state === 'loaded' ? pins.pins : [];
+  // A separate directory read can still name a Collection withheld by this pin read.
+  const unavailable = availablePins.flatMap((pin) => (pin.target ? [] : [pin.collectionId]));
 
   return (
     <section
       ref={managerRef}
       aria-label={m.library_pin_pinned_section()}
       data-library-pin-manager
-      onFocusCapture={() => {
+      onFocusCapture={(event) => {
         focusWithin.current = true;
+        if (!event.currentTarget.contains(event.target)) return;
+        const row = event.target.closest<HTMLElement>('[data-directory-pin]');
+        focusedPin.current = row
+          ? { row, index: availablePins.findIndex((pin) => pin.collectionId === row.dataset.directoryPin) }
+          : null;
       }}
       onBlurCapture={(event) => {
         if (previousVisible.current && !visibleNow.current) return;
@@ -124,7 +148,12 @@ function MineCollectionsPinManagement({
           <section aria-label={m.library_pin_pinned_section()} className="mt-3">
             <ul className="space-y-1">
               {availablePins.map(({ collectionId, target }) => {
-                const label = target ? pinLabels.get(collectionId) : undefined;
+                const label = target
+                  ? pinLabels.get(collectionId)
+                  : {
+                      title: m.library_pin_unavailable(),
+                      ...(unavailable.length > 1 ? { detail: shortenIdentifier(collectionId, unavailable) } : {}),
+                    };
                 const suffix =
                   returnTo && target?.membershipKind === 'curated' ? '?returnTo=' + encodeURIComponent(returnTo) : '';
                 return (
@@ -133,7 +162,7 @@ function MineCollectionsPinManagement({
                     data-directory-pin={collectionId}
                     title={label?.title ?? m.library_pin_unavailable()}
                     metadata={label?.detail}
-                    {...(label?.detail ? { primaryLinkLabel: label.title + ' · ' + label.detail } : {})}
+                    {...(target && label?.detail ? { primaryLinkLabel: label.title + ' · ' + label.detail } : {})}
                     headingLevel={3}
                     density="compact"
                     railPlacement="beside"

@@ -1,3 +1,4 @@
+import { cn } from '@rezics/ui/utils';
 import { ArrowRightLeft, Bot, Building2, UserRound, UsersRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from './paraglide/messages.js';
@@ -31,14 +32,24 @@ export function OperatedIdentity({
       </div>
     );
   return (
-    <div className="relative grid items-center gap-x-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto] ps-12">
+    <div
+      className={cn(
+        'relative grid items-center gap-x-3 py-2 ps-12',
+        children ? 'sm:grid-cols-[min(9rem,35%)_minmax(0,1fr)]' : 'sm:grid-cols-[minmax(0,1fr)_auto]',
+      )}
+    >
       <dt className="min-w-0 text-sm font-semibold wrap-anywhere">
         <span className="absolute start-0 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-muted">
           <Icon className="size-5" aria-hidden="true" />
         </span>
         {label}
       </dt>
-      <dd className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm wrap-anywhere">
+      <dd
+        className={cn(
+          'flex min-w-0 flex-wrap items-center gap-x-3 text-sm wrap-anywhere',
+          Boolean(children) && 'sm:grid sm:grid-cols-[minmax(0,1fr)_auto]',
+        )}
+      >
         {children}
         <code className="sr-only" dir="ltr">
           {id}

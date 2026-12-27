@@ -2,15 +2,19 @@ import { join } from 'node:path';
 import { ipcMain, powerMonitor, WebContentsView } from 'electron';
 import { OfflineBookAuthority, type ResolvedOfflineBookAuthority } from './offline-book-authority';
 import {
+  offlineBookCancelPreviewChannel,
   offlineBookDownloadChannel,
+  offlineBookExportInfoChannel,
   offlineBookListChannel,
   offlineBookOriginArgument,
+  offlineBookPreviewChannel,
   offlineBookReadChannel,
   offlineBookRemoveChannel,
   offlineBookRetryChannel,
   offlineBookScopeChannel,
 } from './offline-book-bridge';
 import { offlineBookFrame, offlineBookOrigin, registerOfflineBookProtocol } from './offline-book-protocol';
+import { selectOfflineChapter } from './offline-book-selection';
 import { OfflineBookStore } from './offline-book-store';
 import { isBookChapterCheckpoint, isBookReaderPath, isTrustedNavigation, parseBookChapterLink } from './protocol';
 
@@ -67,6 +71,14 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
     : {};
   let attached: Attachment | undefined;
   let local: LocalReader | undefined;
+  let preview: { caller: Caller; selection: ReturnType<typeof selectOfflineChapter> } | undefined;
+  let visit = 0;
+
+  function forgetPreview() {
+    visit++;
+    preview = undefined;
+  }
+
   let intent = 0;
   let expiresAt: number | null = null;
   let expirationTimer: ReturnType<typeof setTimeout> | undefined;
@@ -134,6 +146,7 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
   }
 
   function close(): void {
+    forgetPreview();
     intent++;
     const reader = local;
     local = undefined;
@@ -225,6 +238,36 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
   if (available) {
     webSession.cookies.on('changed', cookieChanged);
     powerMonitor.on('resume', checkExpiration);
+    ipcMain.handle(offlineBookPreviewChannel, async (event, ...args: unknown[]) => {
+      const href = chapterArgument(args);
+      const caller = callerFor(event);
+      if ((caller.path ?? parseBookChapterLink(caller.url, webOrigin)?.chapter) !== href)
+        return { state: 'unavailable' };
+      forgetPreview();
+      const opening = visit;
+      const scope = await scopeFor(event, caller);
+      const active = () => opening === visit && usable(caller.parent);
+      if (!active()) return { state: 'expired' };
+      const selection = selectOfflineChapter({ store, authority, scope, href, active });
+      const result = await selection.previewExactChapter({ href });
+      sameCaller(event, caller);
+      if (!active()) return { state: 'expired' };
+      if (result.state === 'ready') preview = { caller, selection };
+      return result;
+    });
+    ipcMain.handle(offlineBookExportInfoChannel, async (event, previewId: unknown) => {
+      const current = preview;
+      if (!current || typeof previewId !== 'string') return { state: 'expired' };
+      sameCaller(event, current.caller);
+      const result = await current.selection.exportExactChapterInfo({ previewId });
+      sameCaller(event, current.caller);
+      return current === preview ? result : { state: 'expired' };
+    });
+    ipcMain.handle(offlineBookCancelPreviewChannel, (event, previewId: unknown) => {
+      if (!preview || typeof previewId !== 'string') return { cancelled: false };
+      sameCaller(event, preview.caller);
+      return preview.selection.cancelExactChapterPreview({ previewId });
+    });
     ipcMain.handle(offlineBookReadChannel, async (event, ...args: unknown[]) => {
       const href = chapterArgument(args);
       const caller = callerFor(event);
@@ -286,12 +329,16 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
   }
 
   function attach(parent: Attachment): void {
-    close();
+    detach();
     attached = parent;
+    parent.hosted.on('did-start-navigation', forgetPreview);
+    parent.hosted.on('did-navigate-in-page', forgetPreview);
   }
 
   function detach(): void {
     close();
+    attached?.hosted.off('did-start-navigation', forgetPreview);
+    attached?.hosted.off('did-navigate-in-page', forgetPreview);
     attached = undefined;
   }
 
@@ -324,6 +371,8 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
       const reader = { view, parent, scope };
       local = reader;
       const contents = view.webContents;
+      contents.on('did-start-navigation', forgetPreview);
+      contents.on('did-navigate-in-page', forgetPreview);
       const failed = () => {
         if (local === reader) retire();
       };

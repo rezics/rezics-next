@@ -5,6 +5,10 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { pageHeadContext } from '../shell/head-context';
+import { profileLinkInput } from './profile-showcase';
+import { LinkCheck, type useProfileShowcase } from './profile-showcase-view';
 import type { ProfileLink } from './profile-model';
 import type { profileFieldErrors } from './profile-write';
 
@@ -22,6 +26,7 @@ function moveLink<T>(items: T[], from: number, to: number) {
 
 export function ProfileLinks({
   links,
+  showcase,
   disabled,
   onChange,
   ids,
@@ -29,6 +34,7 @@ export function ProfileLinks({
   fieldError,
 }: {
   links: ProfileLink[];
+  showcase?: ReturnType<typeof useProfileShowcase>;
   disabled: boolean;
   onChange: (links: ProfileLink[]) => void;
   ids: string;
@@ -56,6 +62,7 @@ export function ProfileLinks({
 
   return (
     <div className="min-w-0 space-y-3">
+      <p className="max-w-prose text-sm text-muted-foreground">{m.profile_showcase_help()}</p>
       {links.map((link, index) => {
         const key = identity.keys[index]!;
         const heading = `${ids}-link-row-${key}`;
@@ -126,7 +133,16 @@ export function ProfileLinks({
                   aria-invalid={!!errors[`url-${index}`]}
                   aria-describedby={errors[`url-${index}`] ? `${ids}-url-${index}-error` : undefined}
                   onChange={(event) =>
-                    onChange(links.map((item, at) => (at === index ? { ...item, url: event.target.value } : item)))
+                    onChange(
+                      links.map((item, at) =>
+                        at === index
+                          ? {
+                              ...item,
+                              url: profileLinkInput(event.target.value, pageHeadContext('/').origin, getLocale()),
+                            }
+                          : item,
+                      ),
+                    )
                   }
                 />
                 {fieldError(`url-${index}`)}
@@ -156,6 +172,7 @@ export function ProfileLinks({
                 </Button>
               </div>
             </FormFields>
+            {showcase && <LinkCheck row={showcase.rows[index]} retry={showcase.retry} />}
           </FieldSet>
         );
       })}

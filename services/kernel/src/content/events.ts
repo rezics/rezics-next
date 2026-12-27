@@ -18,6 +18,7 @@ export const COMMUNITY_POLL_CLOSED = 'com.rezics.content.community-poll.closed.v
 const reactionKind = Type.Enum(REACTION_KINDS);
 
 const UUID = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
+const discussionChange = Type.Object({ actorId: UUID, selectionId: UUID }, { additionalProperties: false });
 const subjectIds = Type.Array(UUID, { maxItems: 128, uniqueItems: true });
 const activityAt = Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}(?:\\d{3})?Z$' });
 const threadIndexFields = {
@@ -65,6 +66,7 @@ export function CONTENT_EVENTS() {
         'com.rezics.content.thread.reading-position.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.thread.read-frontier.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.discussion-list.changed.v1': Type.Object({}, { additionalProperties: false }),
+        'com.rezics.content.discussion-view.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.favorite.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.own-drafts.repaired.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.Object({}, { additionalProperties: false }),
@@ -140,10 +142,25 @@ export function CONTENT_EVENTS() {
           },
           { additionalProperties: false },
         ),
+        'com.rezics.content.discussion.links.purged.v1': Type.Object({ realmId: UUID }, { additionalProperties: false }),
+        'com.rezics.content.discussion.link.changed.v1': Type.Object(
+          {
+            realmId: UUID,
+            actorId: UUID,
+            sourceId: UUID,
+            targetId: UUID,
+            linkId: UUID,
+            duplicate: Type.Boolean(),
+            linked: Type.Boolean(),
+          },
+          { additionalProperties: false },
+        ),
         'com.rezics.content.discussion.fields.changed.v1': Type.Object(
           { realmId: UUID, actorId: UUID, revision: Type.Integer({ minimum: 1 }) },
           { additionalProperties: false },
         ),
+        'com.rezics.content.thread.accepted-answer.changed.v1': discussionChange,
+        'com.rezics.content.thread.status.changed.v1': discussionChange,
         'com.rezics.content.thread.classified.v1': Type.Object(
           {
             threadId: UUID,
@@ -163,7 +180,14 @@ export function CONTENT_EVENTS() {
           { additionalProperties: false },
         ),
         'com.rezics.content.post.created.v1': Type.Object(
-          { threadId: UUID, itemId: UUID, revisionId: UUID, actorId: UUID, ...threadIndexFields },
+          {
+            threadId: UUID,
+            itemId: UUID,
+            revisionId: UUID,
+            actorId: UUID,
+            ...threadIndexFields,
+            draftReply: Type.Optional(Type.Literal(true)),
+          },
           { additionalProperties: false },
         ),
         'com.rezics.content.post.published.v1': Type.Object(
@@ -178,6 +202,7 @@ export function CONTENT_EVENTS() {
             actorId: UUID,
             ...threadIndexFields,
             previousSubjectIds: Type.Optional(subjectIds),
+            draftReply: Type.Optional(Type.Literal(true)),
           },
           { additionalProperties: false },
         ),

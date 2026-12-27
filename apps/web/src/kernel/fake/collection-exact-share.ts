@@ -1,3 +1,4 @@
+import { readingTarget } from '@rezics/operations/resource';
 import type { FakeRoute } from '../fake-modules';
 import collectionRecording from '../recorded/library-collection.json';
 import subjectRecording from '../recorded/subject.json';
@@ -47,7 +48,11 @@ type PointRead = {
 };
 
 type Disposition = 'public' | 'withdrawn' | 'private';
+type CalendarCase = 'programme' | 'changed' | 'withdrawn' | 'interrupted';
 type ShareState = {
+  calendar: CalendarCase | undefined;
+  calendarReads: number;
+  changed: boolean;
   readings: readonly [string, string] | undefined;
   reads: PointRead[];
   contextReads: PointRead[];
@@ -63,12 +68,17 @@ let active: ShareState | undefined;
 
 export function exactCollectionShareFixture({
   paginated = false,
+  calendar,
   readings,
 }: {
+  calendar?: CalendarCase;
   paginated?: boolean | 'sparse';
   readings?: readonly [string, string];
 } = {}) {
   const state: ShareState = {
+    calendar,
+    calendarReads: 0,
+    changed: false,
     readings,
     reads: [],
     contextReads: [],
@@ -96,6 +106,8 @@ export function exactCollectionShareFixture({
       state.pendingDenial = pendingDenial;
     },
     prepare() {
+      state.calendarReads = 0;
+      state.changed = false;
       state.reads.length = 0;
       state.contextReads.length = 0;
       state.listCursors.length = 0;
@@ -121,18 +133,39 @@ const publicCollection = {
 const headers = { 'cache-control': 'private, no-store' };
 const missing = { status: 404, code: 'not_found', headers };
 
-function admittedMembers({ disposition, reordered, readings }: ShareState) {
+// One full ordinary page before the next chapter. Calendar pages seek by date instead.
+function programme(readings: readonly [string, string], changed: boolean) {
+  const sessions = Array.from({ length: 114 }, (_, index) => {
+    const id = '01a17a3b-6e78-73b5-9efd-f4cc07' + String(index).padStart(6, '0');
+    const day = index < 100 ? '2026-01-01' : '2027-02-' + String(index - 99).padStart(2, '0');
+    return {
+      ...original,
+      id,
+      note:
+        index < 100
+          ? 'Archive · Reading ' + (index + 1)
+          : '[readalong ' + day + '] Chapter ' + (index - 96) + '\nWhere does the traveller go next?',
+    };
+  });
+  sessions.push({ ...original, note: '[readalong 2027-01-12] Chapter 3\nWhich planet?' });
+  sessions.push({ ...duplicate, note: changed ? readings[1].replace('2027-01-12', '2027-01-08') : readings[1] });
+  return sessions;
+}
+
+function admittedMembers({ disposition, reordered, readings, calendar, changed }: ShareState) {
   if (disposition === 'private') return null;
+  if (calendar && readings)
+    return programme(readings, changed).filter((row) => disposition !== 'withdrawn' || row.id !== duplicate.id);
   const rows = readings ? publicMembers.map((row, index) => ({ ...row, note: readings[index]! })) : publicMembers;
   if (disposition === 'withdrawn') return rows.slice(0, 1);
   return reordered ? rows.toReversed() : rows;
 }
 
-function sharedSummary({ reordered, moved, readings }: ShareState) {
+function sharedSummary({ reordered, moved, readings, changed }: ShareState) {
   return {
     ...collection,
     title: readings ? 'Winter reading club' : title,
-    revision: reordered || moved ? revision + 1 : revision,
+    revision: reordered || moved || changed ? revision + 1 : revision,
   };
 }
 
@@ -195,6 +228,36 @@ export const routes: FakeRoute[] = [
       active.listCursors.push(cursor);
       const members = admittedMembers(active);
       if (!members) return missing;
+      const query = new URL(request.url).searchParams;
+      const start = query.get('readingFrom');
+      if (start) {
+        active.calendarReads++;
+        if (active.calendar === 'interrupted' && active.calendarReads === 1)
+          return { status: 503, code: 'dependency_unavailable', headers };
+        if (active.calendar === 'changed' && cursor && !active.changed) {
+          active.changed = true;
+          return { status: 409, code: 'stale_cursor', headers };
+        }
+        const dated = members
+          .flatMap((row) => {
+            const target = readingTarget(row.note);
+            return target && target.day >= start ? [{ row, day: target.day }] : [];
+          })
+          .sort((a, b) => a.day.localeCompare(b.day));
+        const offset = cursor ? Number(cursor.split(':')[1]) : 0;
+        const end = offset + Number(query.get('limit'));
+        if (active.calendar === 'withdrawn') active.disposition = 'withdrawn';
+        return {
+          status: 200,
+          members: dated.slice(offset, end).map((item) => item.row),
+          next: end < dated.length ? 'dates:' + end : null,
+          headers,
+        };
+      }
+      if (active.calendar)
+        return cursor
+          ? { status: 200, members: members.slice(100), next: null, headers }
+          : { status: 200, members: members.slice(0, 100), next: exactCollectionShare.laterPageCursor, headers };
       if (!active.paginated) return { status: 200, members, next: null };
       if (active.paginated === 'sparse') {
         const { sparseCursor, laterPageCursor, movedCursor } = exactCollectionShare;
@@ -253,7 +316,14 @@ export const routes: FakeRoute[] = [
         collection: sharedSummary(active),
         anchorMemberId: memberId,
         // More than four undisclosed positions separate the occurrences.
-        members: active.paginated === 'sparse' ? members.filter((member) => member.id === memberId) : members,
+        members: active.calendar
+          ? members.slice(
+              Math.max(0, members.findIndex((row) => row.id === memberId) - 4),
+              members.findIndex((row) => row.id === memberId) + 5,
+            )
+          : active.paginated === 'sparse'
+            ? members.filter((member) => member.id === memberId)
+            : members,
         headers,
       };
     },

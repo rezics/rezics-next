@@ -16,10 +16,14 @@ Review the manager, permission changes and in-page SDK controls in the shared
   (namespace and name) and version. A different source needs a new version. The
   [package solver](../../packages/distribution/SOLVER.md) finds the latest numeric release per package.
   Each package has at most one installed release. All releases remain inspectable and exportable.
-- The manager loads one bounded local catalogue, filters in memory by name, author, namespace, description
-  or host and sorts by name. It renders one source and limits line diff work. Beyond that budget it
-  shows both files. Editing a draft changes no installed source. Removing a local release requires
-  uninstalling it first.
+- For the [manager search](../../docs/products/applications/scripts.md#find-a-script), group the bounded
+  local releases by package and index installations once. Even two releases can give a false site match
+  if a candidate adds a host the installed version lacks. Installed matches only the pin and its saved
+  site choices. Catalogue takes the newest release matching all terms within one version. Both include
+  name, namespace, author, description and version. Sort by name then namespace. This replaces repeated
+  full-list lookups with one grouping pass and at most two numeric selections per group. No source scan,
+  network read or paging. Render one source and limit line diff work. Beyond that budget show both files.
+  Editing a draft changes no installed source. Removing a local release requires uninstalling it first.
 - One durable entry per installation under the catalogue binds its exact release, selected hosts and
   enabled state. Permissions are shared only at Chrome's host boundary. Revocation removes the site's
   registration for that script and releases the Chrome grant after the last installation lets it go.
@@ -31,6 +35,51 @@ Review the manager, permission changes and in-page SDK controls in the shared
   sites and cleared on uninstall or replacement. The review queue holds at most 20 session requests,
   five per installation. Changes discard that installation's pending requests. The extension never
   forwards a browser session or returns private REZICS data to a script.
+
+## Review a release from a trusted host
+
+Pass the exact source strings to the [read-only review](src/release-review.ts). Omit
+`installedSource` for a first install. Each file uses the manager's 64 KiB parser limit.
+
+```ts
+import { reviewRelease } from '@rezics/browser-scripts/review';
+
+const result = reviewRelease({ source: candidateText, installedSource: installedText });
+if (!result.ok) throw new Error(result.reason);
+const { packageId, installedVersion, version, change, siteRequests, grantRequests } = result;
+```
+
+`change` is `install`, `current`, `update` or `downgrade`. Both request lists report `added`,
+`unchanged` and `removed` declarations. Invalid files, different packages and changed code under
+the same version return a reason without source text. Review reads no local state, runs no
+script and grants no access. Inspect the source and choose sites in the manager before installing.
+
+## Finding an installation and reviewing a change
+
+The first choice is the package. The second is whether to replace its installed version. Keep the
+namespace in the list and confirmation, distinguish updates from downgrades and show what happens
+to saved values and pending requests before the diff. Compare current site selections with the proposed
+selection again at the action. A site absent from the new release and a site left unchecked both mean
+lost access for this installation. The manager has no inventory of stored values.
+
+These decisions draw on public documentation and UI source. No peer extension was installed.
+
+- Violentmonkey's [metadata guide](https://violentmonkey.github.io/api/metadata-block/#namespace)
+  pairs name with namespace. Its [dashboard row](https://github.com/violentmonkey/violentmonkey/blob/master/src/options/views/tab-installed/script-item.vue)
+  exposes version and enabled state. Its [search](https://github.com/violentmonkey/violentmonkey/blob/master/src/options/views/tab-installed/search.js)
+  supports scoped rules, including code. Use multiple terms here, but keep search limited to metadata
+  and sites so unrelated strings inside a file cannot stand in for access.
+- Violentmonkey's [confirmation view](https://github.com/violentmonkey/violentmonkey/blob/master/src/confirm/views/app.vue)
+  distinguishes a reinstall and presents the candidate name, version and requested capabilities.
+  Here, a single reinstall label would hide the direction of the change and loss of installation data.
+- Greasemonkey's [menu](https://github.com/greasemonkey/greasemonkey/blob/master/src/browser/monkey-menu.html)
+  separates scripts for the tab from other scripts and exposes a selected script's version. Use site
+  context from saved choices here. The manager has no reason to inspect an active tab.
+- Tampermonkey's [dashboard guide](https://www.tampermonkey.net/faq.php?locale=en&q=Q102) describes a saved
+  script appearing in Installed. Its [version examples](https://www.tampermonkey.net/documentation.php?locale=en#meta:version)
+  include nonnumeric labels. Preserve the local save and install distinction and the existing numeric
+  solver. In the [same-name story](src/stories/manager.stories.tsx), compare archive.example 1.9.0
+  with 1.10.0 and check that cancel preserves both saved sites.
 
 ## Install and try it
 

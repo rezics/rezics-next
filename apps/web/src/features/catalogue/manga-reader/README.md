@@ -9,7 +9,7 @@ Publication Volume. A chapter can occur in both orders with independent position
 Switching to that volume from the chapter selects its own order. A serialization-only special needs no volume.
 Hosted reading has its own tab and is optional for every catalogue chapter.
 
-The existing `pages:read` composition supplies the Subject and bounded relation rows. The reader adds no part lookup,
+The existing `pages:read` composition supplies the Subject and bounded relation rows. The initial projection adds no part lookup,
 definition fetch, progress overlay, write or private session read. `WORK_PARTS_PAGE_CAP` bounds rows at twenty. The
 current return address carries the locale, selected Realm, view, node and opaque cursor; no previous windows or
 whole-work membership set are retained. A source, release, locale, context, viewer, selected view or page-window
@@ -29,7 +29,80 @@ the current volume supplies one Back to the series link in the lead. Read still 
 or checkpoint. Exit returns to that same series occurrence in one hop. A standalone volume keeps its ordinary
 work return and any disclosed parents. Contents keeps its separate chapter disclosures and opaque continuations.
 
+## After the anime
+
+Open **After the anime** on a series or volume Overview. A reader can take a direct route or read
+selected chapters first. For example, pick a serial-only extra, then choose a collected volume and its
+own starting chapter. Changing the picker leaves the earlier choices in their original editions.
+For a manual choice beyond the series preview, open that volume’s Overview.
+
+### Find the source chapter
+
+The [comparison study](../../../../../../docs/research/product-visits/adaptation.md) follows a
+season that moves backwards in the source. Offer labelled, disclosed screen targets of the
+[other-medium relationship](../../../../../../packages/definitions/catalogue/core.yaml).
+This symmetric link alone establishes no direction. Use the selected series or season's
+current inverse `schema:isPartOf` statements. A membership position identifies a place in
+that parent. Show the selected episode's own numeric `schema:episodeNumber` separately.
+Never manufacture numbers from list order.
+
+For the selected episode or film, [read a window](adaptation-read.ts) of forward
+[`rezics:featuresWork` statements](../../../../../../packages/definitions/catalogue/parts.yaml).
+Show each non-deprecated use of an exact Chapter with one explicit `rezics:workUse` of
+`adaptation` and a web citation on the statement. Keep each assertion separately selectable.
+Leave part-specific and version-constrained uses to the source record. A numeric chapter
+locator can label the choice. It cannot identify a chapter in another publication.
+Missing evidence, an empty window and a failed read permit manual planning. None proves
+an anime-original installment, a skipped chapter or a chapter adapted in full.
+
+[Compare publications](episode-comparison.tsx) through the selected Chapter's inverse placements,
+including holders beyond the shelf. Choose an occurrence, then read that publication's language
+statements and [seek its exact forward entry](chapter-picker.tsx) by position, target and
+statement. A missing entry cannot authorize its successor. Each publication retains its own
+language set or explicit unknown, independent of title language. Review earlier chapters in
+reverse contents order or return to the cited entry. The reader selects any gaps and the
+direct continuation. Group picks from one episode under that episode. For mixed plans keep the episode with each
+comparison. Both preserve the cited starting point after another lookup. Opening the sources reveals the screen link and citation URLs.
+
+The chapter picker uses the same viewer, Context, spoiler threshold and
+[chapter window](../../../books/reader/catalogue-chapters.ts) as Contents.
+Use numbers and identity hints until the reader requests episode and chapter titles.
+Distinguish ambiguous entries by statement.
+A jump is a search starting point. Never select a neighbour for a missing chapter.
+Keep the holder and exact placement with each pick. Reorder or remove catch-up steps independently.
+The chapter opens in a new tab through the ordinary [placement return](../../../books/reader/catalogue-contents.tsx).
+A neutral slug keeps titles out of the plan and its copied links. The destination resolves its current
+canonical title and rechecks access. Its Contents link returns to that placement.
+
+Closing the disclosure preserves the draft for that visit. Leaving or replacing the reading clears it.
+Copying produces plain text with the reader's optional screen selection and note, uncertainty,
+direct link and ordered detours. A failed copy leaves selectable text. No plan is saved to Library or
+published. Editing, reading progress and access keep their existing owners.
+
+### Why offer both routes?
+
+- [Where Does the Anime Leave Off?](https://wheredoestheanimeleaveoff.com/about-where-does-the-anime-leave-off/)
+  explains its editorial goal. Its [Kaguya-sama guide](https://wheredoestheanimeleaveoff.com/where-does-the-kaguya-sama-love-is-war-anime-leave-off-in-the-manga/)
+  distinguishes season and film stopping points and recommends an earlier start after substantial skips.
+  Keep the choice. A single chapter number loses that distinction and cannot identify another printing.
+- Mihon's [TrackChapter](https://github.com/mihonapp/mihon/blob/2c2122124d5d33981833919a424ca022a1afdfce/app/src/main/java/eu/kanade/domain/track/interactor/TrackChapter.kt#L29-L68)
+  skips tracker updates at or below the recorded chapter number. That makes sense for advancing a
+  tracker. An earlier omitted chapter would disappear under that rule, so a plan preserves deliberate
+  order and never marks anything read.
+
 ## Cost
+
+The manual picker reads one holder and a forward window. Each series, season or episode
+selection or continuation adds one Subject read and one native relation page of at most
+20 rows and 1 MiB retained input. The 21st episode requires a cursor. A selected Chapter
+reads one inverse window, then a chosen publication costs one Subject read for languages
+and one forward window. Earlier, a position jump or Next reads one Chapter window of at
+most 24 placements. The 25th requires continuation. Retry keeps the failed request.
+Neither operation scans other publications. Retain one window per active step, up to three
+screen steps, one inverse window, one forward comparison and the manual picker, one
+direct choice, up to 12 ordered detours and a 128-character note. At the detour limit,
+remove one to add another. Identity comparisons stay within these bounded sets.
+Chapter destinations independently recheck access.
 
 - **Touches:** one bounded ordinary Subject composition per selected window, using already supplied definitions and native relation summaries. Preparing the domain projection adds no per-part network reads, public-to-private overlay or history enumeration. A deliberate next window performs one existing page-bound request; exact-part navigation starts that destination's existing reader, not a prefetch of all parts.
 - **Bound:** reuse `WORK_PARTS_PAGE_CAP=20` and current composition/cursor byte caps. The model retains only the admitted current subject, bounded rows/qualifiers, one continuation and return address, with work O(current page fields + rows + admitted bytes). Do not retain old windows, whole-work membership sets or all release history in a new cache.

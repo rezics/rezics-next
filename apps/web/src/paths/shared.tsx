@@ -1,8 +1,9 @@
 import type { PathBinding, PathFamily, PathTarget } from '@rezics/operations/paths';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Check, Copy } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Badge } from '@rezics/ui/shadcn/badge';
+import { Check, Copy, Star } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 import { ShareLinkField } from '../media/share-link-field';
 import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -76,7 +77,21 @@ export function TargetIdentity({ target, bindings = [] }: { target: PathTarget; 
   );
 }
 
-export function PathLink({ label, href }: { label: string; href: string }) {
+export function PathLink({
+  label,
+  href,
+  binding,
+  row,
+  compact,
+}: {
+  label: string;
+  href: string;
+  binding: PathBinding;
+  row?: boolean;
+  compact?: boolean;
+}) {
+  const status = useId();
+  const { namespaceId, path, target } = binding;
   const [copy, setCopy] = useState<'copied' | { manual: string }>();
   useEffect(() => {
     if (copy !== 'copied') return;
@@ -95,25 +110,45 @@ export function PathLink({ label, href }: { label: string; href: string }) {
   const copyLabel = copy === 'copied' ? m.board_feed_link_copied() : m.report_copy();
   return (
     <div className="min-w-0">
-      <div className="flex min-w-0 items-center gap-1">
-        <a
-          dir="ltr"
-          href={href}
-          className="min-w-0 font-medium text-destination wrap-anywhere underline-offset-4 hover:underline"
-        >
-          {label}
-        </a>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="ui-touch-target text-muted-foreground"
-          title={copyLabel}
-          aria-label={copyLabel + ' · ' + label}
-          onClick={() => void copyLink()}
-        >
-          {copy === 'copied' ? <Check aria-hidden /> : <Copy aria-hidden />}
-        </Button>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+        <div className="flex min-w-0 items-center gap-1">
+          <a
+            dir="ltr"
+            href={href}
+            data-path-binding={
+              row ? JSON.stringify([namespaceId, path, target.family, target.zoneId, target.id, href]) : undefined
+            }
+            aria-describedby={status}
+            className="inline-flex ui-control-sm min-w-0 items-center font-medium text-destination underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {label}
+          </a>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="ui-touch-target text-muted-foreground"
+            title={copyLabel}
+            aria-label={copyLabel + ' · ' + label}
+            onClick={() => void copyLink()}
+          >
+            {copy === 'copied' ? <Check aria-hidden /> : <Copy aria-hidden />}
+          </Button>
+        </div>
+        {binding.primary ? (
+          <span
+            id={status}
+            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground"
+            title={m.zone_name_primary()}
+          >
+            <Star aria-hidden className="size-3.5" />
+            <span className={compact ? 'sr-only sm:not-sr-only' : undefined}>{m.zone_name_primary()}</span>
+          </span>
+        ) : (
+          <Badge id={status} variant="outline">
+            {m.work_names_alias()}
+          </Badge>
+        )}
         <span role="status" className="sr-only">
           {copy === 'copied' && copyLabel}
         </span>

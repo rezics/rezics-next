@@ -10,11 +10,13 @@ import {
   type SubjectPreview,
 } from '@rezics/document';
 import { atlasDefinition, type AtlasReference } from '@rezics/document/atlas';
-import { atlasBlock } from '../../atlas/embed-model';
+import { atlasBlock } from '../../atlas/atlas-block';
 import type { DocumentExtensionInput } from '@rezics/editor';
 import { m } from '../../paraglide/messages.js';
 import { classifySubjectInput } from '../../subject/pasted-reference';
-import { resetBoard } from './layout-model';
+import { boardEnvelope, boardFile, boardFileLimit, boardFileVersion, reuseBoard } from './rank-file';
+
+export { reuseBoard };
 
 export function boardNames(): Record<BoardLayoutKind, string> {
   return {
@@ -43,13 +45,7 @@ export function pastedSubject(text: string) {
 }
 
 export function boardInput(payload: SubjectBoard): DocumentExtensionInput {
-  return {
-    inline: false,
-    definition: boardDefinition,
-    version: '1',
-    payload,
-    fallback: payload.title.trim() || boardNames()[payload.kind],
-  };
+  return boardEnvelope(payload, boardNames()[payload.kind]);
 }
 
 export function mapInput(payload: SubjectMap): DocumentExtensionInput {
@@ -68,42 +64,23 @@ export function readInput(input: DocumentExtensionInput) {
   return subjectExtension({ type: input.inline ? 'extensionInline' : 'extensionBlock', attrs: input });
 }
 
-/** A new author must supply their own Post media. Catalogue choices remain references, never copied pixels. */
-export function reuseBoard(board: SubjectBoard, blank: boolean): SubjectBoard {
-  const start = blank ? resetBoard(board) : board;
-  return {
-    ...start,
-    items: start.items.map((item) => {
-      if (!item.style?.upload) return item;
-      const { upload, ...style } = item.style;
-      return { ...item, style };
-    }),
-  };
-}
-
 export function downloadTemplate(board: SubjectBoard) {
   downloadBoardFile(board, true);
 }
 
 /** Both files use the board extension contract. Only an explicit full board carries notes and placements. */
 export function downloadBoardFile(board: SubjectBoard, blank = false) {
-  const documentData = boardInput(reuseBoard(board, blank));
-  const url = URL.createObjectURL(new Blob([JSON.stringify(documentData)], { type: 'application/json' }));
+  const file = boardFile(board, blank, boardNames()[board.kind]);
+  const url = URL.createObjectURL(new Blob([file.content], { type: file.type }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = blank
-    ? 'template.rezics-board.json'
-    : (board.title
-        .trim()
-        .slice(0, 64)
-        .replace(/[^\p{L}\p{N} ._-]/gu, '_') || 'rank') + '.rezics-board.json';
+  link.download = file.name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export async function importBoardFile(file: File): Promise<SubjectBoard> {
-  // Even 200 escaped Unicode notes and all the cell labels fit within one portable file.
-  if (file.size > 1024 * 1024) throw new Error('Board exceeds size limit');
+  if (file.size > boardFileLimit) throw new Error('Board exceeds size limit');
   const data: unknown = JSON.parse(await file.text());
   if (
     !data ||
@@ -112,7 +89,7 @@ export async function importBoardFile(file: File): Promise<SubjectBoard> {
     !('definition' in data) ||
     data.definition !== boardDefinition ||
     !('version' in data) ||
-    data.version !== '1' ||
+    data.version !== boardFileVersion ||
     !isSubjectBoard(data.payload)
   )
     throw new Error('Invalid template');

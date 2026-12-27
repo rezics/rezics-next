@@ -56,7 +56,8 @@ kind or a mismatched opening cannot supply a row. The page checks all rows befor
 makes at most one additional batch request for author identities. The first page admits up to five pins
 and each window admits up to twenty ordinary discussions. The route retains only the current window.
 
-Newest is the default. Hot, Active and Oldest use native order. The
+Newest is the default. Hot, Latest visible activity and Oldest use native order. The Web selection
+`sort=active` requests `sort=recent` on the publication-place API. The
 [shared discussion filters](../threads/navigation.md#publication-reading-and-return) apply to this Realm alone.
 Changing the order or filters resets the opaque cursor. A sparse window offers the next page and an expired
 cursor requires an explicit restart with the same criteria. Reader replacement, departure and locale changes
@@ -112,7 +113,10 @@ site visit without naming a community or asserting why access changed.
 without a Realm catalogue. [Choose one audience](realm-community/classification-visit.ts) for
 the entire visit. Prefer the private operation when admitted. Linked subjects require
 `realm.discussion_subjects` and Realm classifications require `realm.discussion_classifications`.
-A saved position belongs to the operation that read its window. The independent
+A protected Realm requires a current signed-in visitor with private admission and access to that
+Realm. Show the filters only to that visitor. A saved position belongs to the operation that read
+its window. Keep a protected selection out of the composer and management return links until
+the directory confirms the current read. In public Realms, the independent
 [public opening](../../../../services/kernel/src/content/realm-discussions-contract.md#read-a-shared-discussion-link)
 admits read-only browsing for a guest or a signed-in reader without that private operation.
 Keep that visitor's actual credential. A refused read never falls back to another audience.
@@ -178,8 +182,21 @@ Subject filter. `filters` contains option IDs. `match=any` switches their inters
 union. `descendants=yes` includes child choices. `subject` carries one original opening
 Subject and `emptyFieldId` identifies a fully disclosed field. Both remain required across
 a union. `questionsOnly=yes` and the configured place's `answerStatus` are independent.
+The sort menu offers publication order in either direction and latest visible activity with `sort=active`.
+The Reply status control can select no visible replies, visible replies without a visible answer or an exact
+accepted answer. Choose Questions only separately. A Realm can enable
+[answer selection](realm-management/README.md#accepted-answers) and use these controls without any fields.
+[Content resolves activity and incomplete observations](../../../../services/kernel/src/content/discussions-contract.md#visible-discussion-activity).
+
+A row's latest reply time links to that visitor's current reply. The answered marker opens the selected
+revision. Signed-in readers can check their explicit unread boundary without moving it. Follow the next
+page even when the current window is empty. The Thread breadcrumb restores the private selection, cursor
+and disclosed discussion row. A missing row returns focus to the results heading.
+
 A submitted `query` matches a [literal phrase](../../../../services/kernel/src/content/managed-search.md)
-in a visible title or opening. The reply picker needs a separate selection and submission.
+in a visible title or opening. [Search replies](../../../../services/kernel/src/content/managed-search.md#search-replies-privately)
+covers the full selection with a separate private phrase. Results open the reply in context or its
+matched revision. The Thread return preserves the original list position and filters.
 See [selection semantics](../../../../services/kernel/src/content/realm-discussions-contract.md#combine-filters).
 
 The [list](realm-community/managed-discussions.tsx) shows the current filters above the
@@ -201,13 +218,65 @@ directory when the managed read disclosed its type. Hide that switch on a denied
 On a Thread, public labels require the same opening revision. They link back to a single
 filter without granting editorial access. The private view can additionally offer
 **Edit classification** when `realm.discussion_classifications_set` and the current Thread
-both allow it. Replace a complete set only after a current authorized read. Reload
-on a revision conflict. A definitive refusal discards the command and requires a new
-read. A former manager who can still edit as the author can start a new decision. An
-uncertain response retains the exact original command, including its acting capacity.
+both allow it. A current participant can file their own opening. A
+[delegate](../accounts/resource-access/README.md#delegate-discussion-filing) can also
+file other participants' openings in that Realm. Both preserve reserved choices and
+Subject approvals. Only a manager can change them.
+
+Use the private read's `filingAs` capacity for the complete replacement. Reload on a
+revision conflict. A definitive refusal discards the command and requires a new read.
+An uncertain response retains the exact original command for retry under the same
+capacity. If that capacity changes, discard the draft and any retry. A former manager
+who can still file as author or delegate can start a new decision.
 The [field editor](realm-management/discussion-fields/README.md)
 manages the policy separately. Posting uses the destination's own form even when the private
 directory is unavailable.
+
+## Saved discussion views
+
+In the private directory, combine **Bugs**, a tag and a Subject linked in the opening post.
+Choose **Saved views** beside the heading, check **Current filters** and enter a private name.
+The [dialog](realm-community/discussion-views.tsx) uses the applied selection and sort order.
+It never sends a cursor, unsubmitted filters or a private reply search. Opening the name starts a
+fresh directory read. The ordinary selection link carries no private name, view ID or subscription.
+
+Suppose **Bugs** has a single child, **Translation**. After the manager moves that child,
+an existing selection of **Bugs** with **Include child options** keeps the switch checked.
+Changing just **Questions only** preserves the choice for future children. Clear the switch
+or remove the parent to narrow the view. If the Realm turns answer acceptance off, a saved
+accepted-answer filter needs a new selection. An empty list would incorrectly suggest that
+the old question was still being asked.
+
+To revise the view, apply the desired filters, choose **Update view** on its row and confirm the
+name and replacement. Each save leaves the view unsubscribed. **Subscribe** enrolls that view
+for the first match on each new Thread. **Unsubscribe** keeps the saved view. Neither changes your
+account's notification settings.
+
+If you subscribe while saved view notifications are off, the dialog confirms **Subscribed**.
+The view stays subscribed and matches do not reach your Inbox through that
+subscription. Choose **Notification settings** in the dialog to check the
+[account switch](../settings/notification-target.ts) for all subscribed views. Switching it on
+allows future matches. It does not replay earlier refusals.
+
+Every valid saved selection supports subscriptions. For example, choose **Bugs**, an edition
+linked in the opening post, **Questions only** and **No visible replies**. An opening has to
+meet all four conditions. Choose **No visible accepted answer** instead to include questions
+with visible replies that have no visible accepted answer. Sort order controls reading only.
+
+Only Threads published after the subscription starts can qualify. A Thread can match at
+publication. In the next 180 days, a reply, approval or accepted answer can trigger its first match.
+The [native matcher](../../../../services/kernel/src/content/discussion-views.md#new-publication-alerts)
+checks the complete selection under the recipient's current access. A Thread can generate at
+most one saved view notification across all the reader's subscriptions. The notice opens the
+Thread and leaves the reader's private view name and filters out of the Inbox.
+[Discussion notifications](../threads/board-watch.md) remains an independent place watch.
+
+The [account request](realm-community/discussion-view-transport.ts) reads up to 20 private views on
+open. The directory shows only this Realm. Settings → Watches → Saved views covers all Realms.
+A reader can still unsubscribe and remove a view after losing directory access. Confirm removal first.
+An uncertain command keeps its exact operands and key across dialog dismissal in the same visit.
+Retry it or check current state. A successful command rereads the inventory and shows the affected
+view first. A later change or a conflicting revision requires a new decision.
 
 ## Rating meaning and unavailable seams
 

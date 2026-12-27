@@ -211,11 +211,19 @@ const retrospective = item(76, 'schema:MusicRelease', 'North Quay retrospective'
   fact('schema:track', recordings[0]!.id, [position(21), snak('wdt:P642', id(58))]),
 ]);
 // The same scene has a composition credit in one cut and an identified take in another.
-const cue = (n: number, target: string, time: string, scene: string, cut: string, credit: string) => {
+const cue = (
+  n: number,
+  target: string,
+  time: string,
+  scene: string,
+  cut: string,
+  credit: string,
+  work = 'The last crossing',
+) => {
   const placement = fact('rezics:usesMusic', target, [
     position(n),
     snak('wdt:P642', id(200 + n)),
-    snak('rezics:timecode', time),
+    ...(time ? [snak('rezics:timecode', time)] : []),
     snak('rezics:chapterLocator', scene),
     snak('rezics:musicUse', n === 13 ? 'ending' : 'background'),
     snak('rezics:versionConstraint', cut),
@@ -226,7 +234,7 @@ const cue = (n: number, target: string, time: string, scene: string, cut: string
         {
           hash: 'cue-' + n,
           parts: [
-            snak('schema:name', { language: 'en', text: 'The last crossing · ' + cut + ' cue sheet' }),
+            snak('schema:name', { language: 'en', text: work + ' · ' + cut + ' cue sheet' }),
             snak('schema:pagination', String(n)),
           ],
         },
@@ -252,7 +260,51 @@ const crossing = item(75, 'schema:Episode', 'The last crossing', [
     ),
   cue(13, recordings[0]!.id, '42:18', 'End credits', 'Festival cut', 'Mina Kato & the Harbour Ensemble'),
 ]);
+// A second recording shares the title and artist. Only the live take belongs on the original's page.
+const alternate = item(
+  77,
+  'schema:MusicRecording',
+  'Low Water',
+  [fact('schema:recordingOf', composition.id), fact('schema:byArtist', id(10)), duration(238)],
+  'A separate studio performance.',
+);
+const films = [
+  ['A light on shore', '08:05', 'Arrival'],
+  ['Open water', '', 'Ferry terminal'],
+  ['The quiet island', '17:23', 'At the lighthouse'],
+  ['The outbound train', '06:42', 'Platform three'],
+  ['Salt marsh', '21:32', 'The causeway'],
+  ['The night watch', '34:10', 'First light'],
+  ['The harbour master', '03:05', 'Making rounds'],
+  ['Lost tickets', '19:18', 'The ticket booth'],
+  ['Sea glass', '24:15', 'On the beach'],
+  ['The longer way', '37:11', 'The detour'],
+  ['Across the strait', '11:07', 'Boarding'],
+].map(([title, time, scene], index) =>
+  item(400 + index, 'schema:Movie', title!, [
+    ...(index === 0 ? [cue(1, alternate.id, time!, scene!, 'Broadcast cut', 'Mina Kato', title)] : []),
+    cue(
+      index === 0 ? 2 : 1,
+      recordings[0]!.id,
+      time!,
+      scene!,
+      'Theatrical cut',
+      index === 1 ? '' : 'Mina Kato & the Harbour Ensemble',
+      title,
+    ),
+  ]),
+);
+let interruption: { interrupted: boolean } | undefined;
+export function interruptSceneContinuation() {
+  const current = { interrupted: false };
+  interruption = current;
+  return () => {
+    if (interruption === current) interruption = undefined;
+  };
+}
+
 export const musicSubjects = {
+  unplaced: preludes[0]!,
   crossing,
   recital,
   album,
@@ -271,6 +323,8 @@ export const musicSubjects = {
 };
 const items = [
   crossing,
+  alternate,
+  ...films,
   recital,
   ...preludes,
   composition,
@@ -333,6 +387,18 @@ export const musicPlaylists = {
 };
 export const routes = catalogueRoutes({
   items,
+  listing: (subject, query) => {
+    if (
+      interruption &&
+      !interruption.interrupted &&
+      subject === musicSubjects.recording &&
+      query.get('property') === 'rezics:usesMusic' &&
+      query.has('cursor')
+    ) {
+      interruption.interrupted = true;
+      return { status: 503 };
+    }
+  },
   conversation: (subject, kind) =>
     subject !== album
       ? undefined

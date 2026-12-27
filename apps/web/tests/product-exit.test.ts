@@ -36,13 +36,13 @@ function blocked(): never {
   throw new Error('Exits must not serve a page, resolve a reader or contact Kernel');
 }
 
-function request(path: string) {
+function request(path: string, entry = site.entry) {
   return productEntryResponse(
-    new Request(origin + path),
+    new Request(entry.origin + path),
     {
       PUBLIC_ORIGIN: website,
-      SITE_ORIGINS: [website, origin].join(','),
-      PRODUCT_ENTRIES: JSON.stringify([site.entry]),
+      SITE_ORIGINS: [website, entry.origin].join(','),
+      PRODUCT_ENTRIES: JSON.stringify([entry]),
       READS_10S: { limit: blocked },
       READS_60S: { limit: blocked },
     },
@@ -55,8 +55,10 @@ test('the Worker and router reconstruct public pins without workspace fields', a
     document,
     atlas,
     chapter,
+    chapter + '&start=chapter',
     '/fr/cite?source=' + id,
     '/fr/catalogue/compare?left=' + id + '&right=' + revision + '&view=different',
+    '/fr/catalogue/compare?left=' + id + '&right=' + revision + '&needs=language-translator.' + digest,
     '/fr/knowledge/research?' + new URLSearchParams({ evidence: '1|' + document }),
     subject + '/sources?provider=vndb&digest=' + digest,
   ]) {
@@ -122,6 +124,42 @@ test('List and Zone returns keep the selected occurrence without admitting an ar
   }
 });
 
+test('a reading club keeps its exact reply when leaving Lists without carrying the private visit', async () => {
+  const thread = '/fr/threads/' + id;
+  const reply = '?post=' + revision;
+  const anchor = '#post-' + revision;
+  const destination = website + thread + reply + anchor;
+  const lists: ProductSite = {
+    website,
+    entry: { origin: 'https://lists.example.test', mode: 'site', product: 'lists' },
+  };
+  const query = reply + '&historyReturn=private&cursor=previous&placeReturn=private';
+  expect(productLink(new URL(thread + query + anchor, lists.entry.origin), lists)).toBe(destination);
+  expect(productLink(new URL(thread + anchor, lists.entry.origin), lists)).toBe(destination);
+  expect(productLink(new URL(thread + '/meeting' + query, lists.entry.origin), lists)).toBe(
+    website + thread + '/meeting' + reply + anchor,
+  );
+  const response = await request(thread + query);
+  expect(response.headers.get('location')).toBe(destination);
+  expect(productExit(new URL(thread + reply + '#post-' + publication, origin), website)).toBeUndefined();
+});
+
+test('a proposal leaves Discussions with only the edition and its exact reply evidence', async () => {
+  const discussions: ProductSite = {
+    website,
+    entry: { origin: 'https://discussions.example.test', mode: 'site', product: 'discussions' },
+  };
+  const proposal = subject + '/edit?reply=' + publication + '.' + revision;
+  const visit = proposal + '&placeReturn=private&draft=private&cursor=previous';
+  const destination = website + proposal + '#';
+  expect(productLink(new URL(visit + '#private', discussions.entry.origin), discussions)).toBe(destination);
+  const response = await request(visit, discussions.entry);
+  expect(response.headers.get('location')).toBe(destination);
+  expect(productExit(new URL(subject + '?reply=' + publication + '.' + revision, origin), website)).toBe(
+    website + subject + '#',
+  );
+});
+
 test('only native fragments for the selected reading surface survive browser navigation', () => {
   const turn = readingHref(
     'fr',
@@ -149,6 +187,9 @@ test('malformed exact selectors never turn into latest or partially selected res
   for (const invalid of [
     document + '&revisionId=' + id,
     chapter + '&release=' + id,
+    chapter + '&start=chapter&start=chapter',
+    '/fr/books/' + id + '/read?view=chapter&start=chapter',
+    '/fr/catalogue/compare?left=' + id + '&right=' + revision + '&needs=language-language',
     chapter.slice(0, -1),
     '/fr/knowledge/new?' + new URLSearchParams({ subjectId: id, chapter, citation: document }),
     '/fr/knowledge/new?' + new URLSearchParams({ chapter: chapter + '#private' }),
@@ -157,6 +198,10 @@ test('malformed exact selectors never turn into latest or partially selected res
     '/fr/atlases/' + id + '?marker=door',
     '/fr/knowledge/research?' + new URLSearchParams({ evidence: '2|' + document }),
     '/fr/cite?source=private',
+    '/fr/threads/' + id + '?post=' + revision + '&post=' + revision,
+    '/fr/threads/' + id + '?post=private',
+    subject + '/edit?reply=' + publication,
+    subject + '/edit?reply=' + publication + '.' + revision + '&reply=' + publication + '.' + id,
     '/fr/search?q=' + 'x'.repeat(513),
   ]) {
     expect(productExit(new URL(invalid, origin), website)).toBeUndefined();

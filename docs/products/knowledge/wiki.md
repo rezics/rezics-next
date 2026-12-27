@@ -23,6 +23,24 @@ An editor can accept a proposal before selecting it for display. **Global** is t
 selection. A community can use its own editorial **Context** to follow Global, choose another
 value or hide a field. Check which Context you are reading when two pages disagree.
 
+## Follow up on a helpful reply
+
+In a discussion, choose **Propose a Wiki correction** beside the accepted answer or
+in a reply’s **More actions** menu. You can also open an older reply version and start there.
+The accepted answer opens the version selected at the time. A later edit can describe
+a different printing.
+
+Choose the entry the evidence describes. Check the edition, language and ISBN in the
+editor. If the entry is wrong, go back and choose another. Edit a fact and cite your
+evidence, such as the publisher’s imprint. **Cite this reply version** adds a separate
+link to the public reply. It copies no text. Use **Open this reply version** to read it
+again without leaving your draft. Review the included changes and submit them for a
+separate Wiki decision.
+
+If the reply becomes unavailable, check again or remove the added citation and use
+another source. Your draft stays open. A submitted citation still points to that
+version, even if readers can no longer open it.
+
 ## Update a book count
 
 Check whether your figure covers the whole work or one edition. A translation can have

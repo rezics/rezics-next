@@ -56,6 +56,10 @@ Verify that association separately with `adb shell pm get-app-links com.rezics.m
 
 ## Recover a failed chapter load
 
+The [local page](native-assets/index.html) embeds its mark, typeface and
+[shared styles](../../packages/ui/README.md#pages-outside-the-app) so it can load without a network request.
+Leave space for the system insets and keep the primary action in reach with large text.
+
 A hosted request can start online and fail after the network drops. The packaged error page keeps one
 retry link. For an exact chapter while offline, Android checks the packaged reader and looks for that
 specific download. The page receives the route locale and an availability flag. It gets no chapter
@@ -144,3 +148,39 @@ leaves the others intact. Removing the chapter removes all its device positions.
 `android:sync:offline` packages the existing Web reader and its assets in the debug APK. When Android starts offline,
 the app opens a retained chapter and the reader can navigate to another exact downloaded chapter through its library.
 The regular `android:sync` command prepares the hosted WebView without generating that reader bundle.
+
+### Preview and export one download
+
+Use the installed [`RezicsOfflineBook` plugin](android/app/src/main/java/com/rezics/mobile/RezicsOfflineBookPlugin.java)
+through `window.Capacitor.Plugins` in the trusted reader. The origin-scoped main frame must be
+showing the selected chapter in the resumed Android app. The host keeps the bridge and preview ID
+private. Offer an assistant only the selected result after the reader approves that disclosure.
+Never give it the inventory, native plugin or a viewer ID.
+
+1. Call `previewExactChapter({ href })` with the selected [canonical chapter address](../web/src/books/reader/offline.md#one-exact-chapter-on-a-native-host).
+   Use the relative download link without return coordinates. A successful preview returns
+   `{ state: 'ready', previewId, chapter }`. Compare the exact link and titles with the selection.
+2. To stop, call `cancelExactChapterPreview({ previewId })`. The result is `{ cancelled: boolean }`.
+   A cancellation processed before delivery prevents that export. It cannot recall a delivered result.
+3. To finish, call `exportExactChapterInfo({ previewId })`. Only `{ state: 'exported', chapter }`
+   confirms that the same download was present at delivery. Both replies use
+   `chapter: { href, publicationTitle, chapterTitle }`. All three fields are strings. The link pins
+   the edition, occurrence, source, revision, digest and language. Export returns metadata only,
+   with no storage write, network request, file path, chapter body or reading position.
+
+Each call that supplies metadata checks up to eight slots through the existing download validator.
+The host rechecks the active visit and copy before replying. Replacing a copy or removing and
+downloading it again invalidates the preview even at the same address. Saving a position leaves
+the copy intact. Downloads are shared by origin on Android. Viewer-specific positions stay private.
+
+| Result | Recovery |
+| --- | --- |
+| `{ state: 'unavailable' }` or bridge rejection | Check the admitted reader, current exact link and local download. Restore a missing copy through the regular online download offer. |
+| `{ state: 'changed' }` | The selection or retained copy changed. Select and review the current version again. |
+| `{ state: 'expired' }` | Start a new preview. One preview lasts up to 60 seconds. Another valid preview, cancellation, successful export, page or history navigation, pause or recreation ends it. |
+
+After a lost reply, preview again. To resume reading, open the returned `href` in the admitted
+reader at the same site. Its existing [local read](../web/src/books/reader/native-offline.tsx)
+calls `readExactChapter({ href })`. Offline it validates the local manifest again. Online it
+requests a fresh Website read. A metadata export grants no right to the text and cannot override
+a refusal or restore a removed copy.

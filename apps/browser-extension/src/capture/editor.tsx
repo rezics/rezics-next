@@ -1,6 +1,7 @@
 import { Open, Reference } from './choice';
 import { useRef, useState } from 'react';
-import { ClipOptions, defaults, ExportPreview } from './export';
+import { defaultInclusion } from './clip-export';
+import { ClipOptions, ExportPreview } from './export';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ActionBar } from '@rezics/ui/toolbar';
@@ -21,12 +22,14 @@ export function Editor({
   libraryOnly,
   fromReview,
   fromQueue,
+  highlight,
   openSaved,
 }: {
   initial: SavedClip;
   libraryOnly?: boolean;
   fromReview: boolean;
   fromQueue: boolean;
+  highlight?: number;
   openSaved: (clip: SavedClip) => void;
   webOrigin: string;
   close: (saved?: SavedClip, deleted?: boolean) => void;
@@ -34,10 +37,11 @@ export function Editor({
   const { updateClip, locate, getClip } = useCapture();
   const [saved, remember] = useState(initial);
   const [value, set] = useState(initial);
-  const [reading, read] = useState(!!(fromQueue && initial.revision && initial.reading));
+  const [reading, read] = useState(highlight !== undefined || !!(fromQueue && initial.revision && initial.reading));
+  const [start, setStart] = useState(highlight);
   const dirty = !value.revision || value !== saved;
   const backButton = useRef<HTMLButtonElement>(null);
-  const [include, setInclude] = useState(() => defaults(initial));
+  const [include, setInclude] = useState(() => defaultInclusion(initial));
   const [duplicate, setDuplicate] = useState<SavedClip>();
   const [confirm, ask] = useState<'discard' | 'delete'>();
   const [busy, setBusy] = useState(false);
@@ -63,8 +67,10 @@ export function Editor({
     report('');
     try {
       report(await task());
+      return true;
     } catch (error) {
       fail(error instanceof Error ? error.message : 'Try again.');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -84,12 +90,16 @@ export function Editor({
     return '';
   }
 
+  async function updateReading(change: Pick<SavedClip, 'reading' | 'highlights'>) {
+    const next = await updateClip({ ...saved, ...change });
+    if ('duplicate' in next) throw Error('Reopen the saved clip.');
+    set(next);
+    remember(next);
+  }
+
   function move(reading: SavedClip['reading']) {
-    void run(async () => {
-      const next = await updateClip({ ...saved, reading });
-      if ('duplicate' in next) throw Error('Reopen the saved clip.');
-      set(next);
-      remember(next);
+    return run(async () => {
+      await updateReading({ reading });
       if (!reading) {
         read(false);
         window.scrollTo(0, 0);
@@ -103,7 +113,16 @@ export function Editor({
     close(saved.revision ? saved : undefined);
   }
 
-  const backLabel = fromReview ? 'Back to review' : fromQueue ? 'Read later' : value.revision ? 'Saved clips' : 'Back';
+  const backLabel =
+    highlight !== undefined
+      ? 'Highlights'
+      : fromReview
+        ? 'Back to review'
+        : fromQueue
+          ? 'Read later'
+          : value.revision
+            ? 'Saved clips'
+            : 'Back';
 
   if (reading)
     return (
@@ -118,6 +137,14 @@ export function Editor({
           read(false);
           window.scrollTo(0, 0);
         }}
+        webOrigin={webOrigin}
+        initialStart={start}
+        saveMarks={(highlights) =>
+          run(async () => {
+            await updateReading({ highlights });
+            return '';
+          })
+        }
         move={move}
       />
     );
@@ -174,6 +201,7 @@ export function Editor({
               {new Date(duplicate.captured).toLocaleDateString()}. Saving another copy keeps both.
             </p>
             <Button
+              className="ui-control-sm"
               variant="outline"
               size="sm"
               disabled={busy}
@@ -205,14 +233,15 @@ export function Editor({
             )}
             <p>
               {confirm === 'delete'
-                ? 'Delete the clip, annotation and reading place from this profile? Sets will lose this clip. Other copies and files stay intact.'
+                ? 'Delete the clip, highlights, notes and reading place from this profile? Sets will lose this clip. Other copies and files stay intact.'
                 : 'Leave and discard unsaved changes?'}
             </p>
             <div className="row">
-              <Button autoFocus variant="outline" size="sm" onClick={cancel}>
+              <Button className="ui-control-sm" autoFocus variant="outline" size="sm" onClick={cancel}>
                 Cancel
               </Button>
               <Button
+                className="ui-control-sm"
                 variant="destructive"
                 size="sm"
                 onClick={() =>
@@ -242,22 +271,31 @@ export function Editor({
               <Check checked={!!value.reading} set={(add) => change({ reading: add ? queuePlace() : undefined })}>
                 Add to Read later
               </Check>
-            ) : value.reading ? (
+            ) : (
               <Button
+                className="ui-control-sm"
                 size="sm"
                 variant="outline"
                 disabled={dirty}
                 onClick={() => {
                   fail('');
                   report('');
+                  setStart(undefined);
                   read(true);
                 }}
               >
                 <BookOpen aria-hidden />
-                {value.reading.part ? 'Resume part ' + (value.reading.part + 1) : 'Read saved copy'}
+                {value.reading?.part ? 'Resume part ' + (value.reading.part + 1) : 'Read saved copy'}
               </Button>
-            ) : (
-              <Button size="sm" variant="outline" disabled={dirty} onClick={() => move(queuePlace())}>
+            )}
+            {!!value.revision && !value.reading && (
+              <Button
+                className="ui-control-sm"
+                size="sm"
+                variant="outline"
+                disabled={dirty}
+                onClick={() => void move(queuePlace())}
+              >
                 <Bookmark aria-hidden /> Add to Read later
               </Button>
             )}
@@ -273,7 +311,7 @@ export function Editor({
         {!value.markdown && <small>Citation only. Capture a passage or article to read offline.</small>}
         {value.quote && (
           <div>
-            <blockquote className="clip-passage" dir="auto" tabIndex={0}>
+            <blockquote className="clip-passage rounded-e-xl" dir="auto" tabIndex={0}>
               {value.quote.exact}
             </blockquote>
             <div className="row clip-find">
@@ -281,6 +319,7 @@ export function Editor({
                 <small>To find this passage, open its source and use Connect in the side panel.</small>
               ) : (
                 <Button
+                  className="ui-control-sm"
                   variant="outline"
                   size="sm"
                   onClick={() =>
@@ -388,6 +427,7 @@ export function Editor({
         <small>Anyone using this browser profile can read saved clips, annotations and surrounding text.</small>
         {!!value.revision && (
           <Button
+            className="ui-control-sm"
             variant="destructive"
             size="sm"
             onClick={(event) => {

@@ -23,11 +23,23 @@ const reports = [
     blockId: 'errata',
   },
 ];
+export const paper = {
+  documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000191',
+  revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000192',
+  publicationId: '0192f3a0-6c1e-7b2a-9d4e-000000000193',
+  sha256: 'e'.repeat(64),
+};
+export const correctedPaper = {
+  ...paper,
+  revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000194',
+  publicationId: '0192f3a0-6c1e-7b2a-9d4e-000000000195',
+  sha256: 'f'.repeat(64),
+};
 type ReportVisit = {
   reads: string[];
   withheld: boolean;
   restored: boolean;
-  research?: 'steady' | 'withdrawn' | 'interrupt';
+  research?: 'steady' | 'withdrawn' | 'interrupt' | 'paper' | 'offline';
 };
 export const researchReports = reports.map((row, i) => ({
   ...row,
@@ -59,11 +71,11 @@ export function knowledgePublicDocumentFixture(withdrawn = false, reports?: Repo
   };
 }
 
-function paragraph(id: string, text: string): DocumentNode {
+export function paragraph(id: string, text: string): DocumentNode {
   return { type: 'paragraph', attrs: { id }, content: [{ type: 'text', text }] };
 }
 
-function encoded(content: DocumentNode[]) {
+export function encoded(content: DocumentNode[]) {
   const body = normalizeDocument({ version: 'rezics-document-v1', profile: 'blocks', doc: { type: 'doc', content } });
   return btoa(serializeDocument(body));
 }
@@ -95,7 +107,7 @@ function analysis(hidden: boolean) {
   return { title: 'Who translated The Last Ferry?', references, canonicalBytes };
 }
 
-async function publishedDocument({
+export async function publishedDocument({
   canonicalBytes = knowledgeCanonicalBytes(),
   ...details
 }: { canonicalBytes?: string; [key: string]: unknown } = {}) {
@@ -136,6 +148,46 @@ export const routes: FakeRoute[] = [
       return { status, ...response, headers };
     },
   },
+  {
+    method: 'GET',
+    path: '/v1/knowledge/documents/' + paper.documentId,
+    story: async ({ request }) => {
+      const visit = active?.reports;
+      if (!visit?.research) return;
+      const requested = new URL(request.url).searchParams.get('revisionId');
+      if (
+        request.headers.has('authorization') ||
+        (requested && ![paper.revisionId, correctedPaper.revisionId].includes(requested))
+      )
+        return { status: 404, code: 'not_found', headers };
+      visit.reads.push(requested ?? 'current');
+      if (!requested && visit.research === 'offline') return { status: 503, code: 'unavailable', headers };
+      const corrected = requested !== paper.revisionId;
+      const selected = corrected ? correctedPaper : paper;
+      const document = await publishedDocument({
+        title: 'Do restored wetlands reduce summer flooding?',
+        documentId: selected.documentId,
+        revisionId: selected.revisionId,
+        publicationId: selected.publicationId,
+        sourceSha256: selected.sha256,
+        publishedAt: corrected ? '2026-11-14T12:00:00.000Z' : '2026-10-20T12:00:00.000Z',
+        canonicalBytes: encoded([
+          paragraph('abstract', 'We compared peak flow at 42 monitoring stations before and after restoration.'),
+          ...Array.from({ length: 42 }, (_, i) =>
+            paragraph('station-' + i, 'Station ' + (i + 1) + ' recorded ' + (18 + (i % 6)) + ' storms.'),
+          ),
+          ...(corrected ? [] : [paragraph('model', 'The preliminary model includes all recorded storms.')]),
+          paragraph(
+            'result',
+            corrected
+              ? 'Correction. After removing duplicate readings, peak flow fell by 2%. The interval includes zero.'
+              : 'Peak flow fell by 12%. The interval excludes zero.',
+          ),
+        ]),
+      });
+      return { status: 200, ...document, headers };
+    },
+  },
   ...reports.map(({ documentId, revisionId, sha256 }, index): FakeRoute => ({
     method: 'GET',
     path: '/v1/knowledge/documents/' + documentId,
@@ -143,10 +195,17 @@ export const routes: FakeRoute[] = [
       const visit = active?.reports;
       if (!visit) return;
       const requested = new URL(request.url).searchParams.get('revisionId');
-      if (request.headers.has('authorization') || requested !== revisionId)
+      if (request.headers.has('authorization') || (requested !== revisionId && !(visit.research && requested === null)))
         return { status: 404, code: 'not_found', headers };
       if (index === 1 && !visit.research && !visit.restored && visit.reads.includes(documentId)) visit.withheld = true;
-      visit.reads.push(documentId);
+      if (
+        visit.research === 'interrupt' &&
+        index === 1 &&
+        !requested &&
+        visit.reads.filter((x) => x === documentId).length === 1
+      )
+        return { status: 503, code: 'unavailable', headers };
+      visit.reads.push(requested ? documentId : 'current');
       if (index === 1 && (visit.withheld || visit.research === 'withdrawn'))
         return { status: 404, code: 'not_found', headers };
       if (index === 1 && visit.research === 'interrupt' && visit.reads.filter((x) => x === documentId).length === 2)

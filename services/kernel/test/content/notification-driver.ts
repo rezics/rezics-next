@@ -14,6 +14,7 @@ import type {
   Report,
   Thread,
 } from '../../../../specs/content-notification-driver.ts';
+import { NOTIFICATION_KINDS } from '../../src/access/notification-kinds.ts';
 import type { InboxKindFilter } from '../../src/content/notice-inbox.ts';
 import { createNotificationEffectHost } from './support/notification-effect-host.ts';
 import { createNotificationFixture } from './support/notification-fixtures.ts';
@@ -96,8 +97,7 @@ function threadOf(value: unknown): Thread {
 function noticeOf(value: unknown): Notice {
   const raw = object(value, 'Notification');
   const kind = string(raw.kind, 'notification.kind');
-  if (!['reply', 'mention', 'thread_watch', 'publication_activity', 'moderation_decision'].includes(kind))
-    throw new TypeError('Notification kind is invalid');
+  if (!NOTIFICATION_KINDS.some((entry) => entry.kind === kind)) throw new TypeError('Notification kind is invalid');
   const actorId = raw.actorId;
   if (actorId !== null && typeof actorId !== 'string') throw new TypeError('Notification actorId is invalid');
   if (typeof raw.unread !== 'boolean') throw new TypeError('Notification unread flag is invalid');

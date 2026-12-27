@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
 import { NotificationEditor } from '../src/settings/notification-recovery';
-import { settingsPreferencePage } from '../src/kernel/fake/settings-notifications';
+import { optionalDefaults as notifications, settingsPreferencePage } from '../src/kernel/fake/settings-notifications';
 import {
   changeNotifications,
   changePreferences,
@@ -25,7 +25,6 @@ const { UnreadBadgeView } = await import('../src/inbox/unread-badge');
 const { m } = await import('../src/paraglide/messages.js');
 
 const token = 'A'.repeat(22);
-const notifications = { reply: true, mention: true, thread_watch: true, publication_activity: true };
 const initial = settingsPreferencePage(notifications, 7);
 const currentDisclosure = { kind: 'current-disclosure' as const, at: '2026-11-04T00:00:00.000Z' };
 function session(fail = false) {
@@ -121,7 +120,7 @@ function preferenceJourney() {
     owner,
     calls,
     current: (notifications: NotificationPreferences, version: number) => {
-      current = { notifications, version };
+      current = { notifications: { ...current.notifications, ...notifications }, version };
     },
     readFails: (value: boolean) => {
       unavailableRead = value;

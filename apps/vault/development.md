@@ -85,6 +85,40 @@ Switching stories or reloading resets changes. The copy buttons use your clipboa
 The stories never open the Vault database, install its offline shell or contact a sync service.
 The automatic backup previews use a fictional folder in memory. They never open a file picker or write files.
 
+### Comparing entries in All items
+
+Use **Items → Folders → Same login in different folders**. Two Client portal rows share
+an account, host and shared folder. Their references agree for the first eight characters.
+A third has a different shared folder. Choose the second row's tag button and file it in
+your own North Quay Studio folder. Check the personal and shared paths independently.
+Open the item and return. The [item guide](items.md#organize-a-vault) describes the visible choices.
+
+#### What the reference interfaces show
+
+The [KeePassXC interface guide](https://keepassxc.org/docs/KeePassXC_UserGuide#_interface_overview)
+places groups, entries and a preview together. Its [entry model](https://github.com/keepassxreboot/keepassxc/blob/2.7.10/src/gui/entry/EntryModel.cpp#L134-L154)
+can supply the parent group name or its full path alongside the title and username
+([license](https://github.com/keepassxreboot/keepassxc/blob/2.7.10/COPYING)).
+[Bitwarden's design notes](https://bitwarden.com/en-gb/blog/bitwarden-design-updating-the-web-vault-experience/)
+describe showing ownership while browsing across vaults. Its [folder guide](https://bitwarden.com/help/folders/)
+explains how one person can file a shared item privately. Its
+[items table](https://github.com/bitwarden/clients/blob/6fdd01bf2bdcee11012e77942ebdff66062b3296/libs/vault/src/components/vault-items-table/vault-items-table.component.html#L225-L279)
+has separate shared and personal folder columns with controls that filter the table
+([license](https://github.com/bitwarden/clients/blob/6fdd01bf2bdcee11012e77942ebdff66062b3296/LICENSE.txt)).
+
+#### How Vault uses these patterns
+
+Keep the folder paths with the entry. Show the audience beside the vault in the item
+details. Separate columns squeeze the account on a phone. Opening a folder from the
+row would replace the results during comparison. Give personal filing its own button
+and keep shared changes in details. The shortcut uses the visible summary and opens the
+existing dialog without loading the full item.
+
+Compare matching titles across the complete local result before taking each 50-row page.
+A tie can span rows 50 and 51. Walk both visible folder paths for repeated titles and
+sort only the remaining tied IDs for short references. For unique titles, resolve
+paths on the displayed page or for the selected item. This adds no per-row item fetches.
+
 ## REZICS Browser
 
 Build the bundled client with `VITE_REZICS_BROWSER=true bun run build:extension` in a dedicated checkout.

@@ -47,6 +47,20 @@ releases share a name, compare the short references beside them. Choose **Copy s
 to cite that release in a public report. **Reports for this release** finds other claims
 about it, including results from different benchmarks.
 
+### Choose between two releases
+
+Open a score and expand **Compare releases**. Your release starts in A. Pick a different
+release for B and follow **Compare releases**. You can also start from two reports to
+check whether both sources favor the same release. The letters now identify releases.
+The reports are numbered.
+
+Suppose B makes 6% errors and A makes 8%. Lower is better, so B leads by two percentage
+points. If the second report favors A, check both tables and their test sets. A missing
+score in one table cannot fill a gap in another. A difference across separate reports
+carries a warning. Open a score to check the citation and use **Back to this comparison**
+to return. **Change releases** lets you replace or swap the pair. **Copy comparison link**
+includes both releases and the selected public reports.
+
 To cite a whole public report, open it under **Sources** and choose **Copy link**.
 Return to the comparison to check the other report. You can copy a link to the
 whole comparison when both reports are public.

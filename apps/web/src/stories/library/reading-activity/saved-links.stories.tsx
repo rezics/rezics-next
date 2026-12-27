@@ -3,7 +3,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { posts } from '../../../kernel/recorded/thread-posts.json';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { interruptRecordRead, prepareSavedLinks, withholdSavedPost } from '../../../kernel/fake/favorite-records';
+import {
+  interruptRecordRead,
+  prepareSavedLinks,
+  prepareUnavailableSaves,
+  withholdSavedPost,
+} from '../../../kernel/fake/favorite-records';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { settingsCurator } from '../../../kernel/fake/collection-page-stories';
@@ -36,13 +41,18 @@ export default {
   ),
 } satisfies Meta;
 
-function readingList(archive = false) {
+function readingList(mode?: 'archive' | 'unavailable') {
   const release = prepareStoryServerRequests();
-  const reset = prepareSavedLinks(getLocale(), archive);
+  const reset =
+    mode === 'unavailable' ? prepareUnavailableSaves(getLocale()) : prepareSavedLinks(getLocale(), mode === 'archive');
   return () => {
     reset();
     release();
   };
+}
+
+function unavailableSaves() {
+  return readingList('unavailable');
 }
 
 export const SavedItems: StoryObj = {
@@ -67,6 +77,22 @@ export const SavedItems: StoryObj = {
     />
   ),
 };
+
+export const UnavailableSaves: StoryObj = {
+  ...SavedItems,
+  name: 'Unavailable saves from the same minute',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path="/favorites"
+      credentialMode="session"
+      accountId={settingsCurator}
+      prepareFixture={unavailableSaves}
+      nativeFavorites
+    />
+  ),
+};
+
 export const ManageFavorites: StoryObj = {
   render: () => (
     <PageStory
@@ -80,7 +106,7 @@ export const ManageFavorites: StoryObj = {
   ),
 };
 function olderSaves() {
-  return readingList(true);
+  return readingList('archive');
 }
 export const OlderSaves: StoryObj = {
   render: () => (

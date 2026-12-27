@@ -40,6 +40,13 @@ post itself as the point to read next. Open Discussion controls from the opening
 recheck, jump to the first readable unread post or clear the marker. These are explicit account actions. Scrolling, loading and visiting a post leave the marker,
 saved place, watches, notifications and Library progress alone.
 
+On a Realm selection, a Subject or a discussion Board, choose **Unread posts** on a result.
+The [row](discussion-unread.tsx) reads only that discussion’s marker on demand. It offers the first
+readable unread post, a continuation after a sparse window or a restart for a lost marker. Confirmed
+exhaustion and a missing marker have separate messages. The jump rechecks the marker and destination
+before navigating and keeps the original listing, filters and cursor. Dismissing the control discards
+the private result. Only the discussion itself offers marker changes.
+
 Open Saved discussions and choose Unread markers to find marked conversations, including ones without a
 saved place. A page examines four markers. Discussions with a confirmed next post come first on this
 page, and the filter affects only these four candidates. A hidden opening drops the entry. A lost
@@ -55,8 +62,9 @@ jump the server checks the current destination again. No action creates a public
 ## Thread watch
 
 A publication watch covers new discussions in the selected Realm or Global. A thread watch covers later published
-replies in that thread. The listing bell opens Discussion notifications and the conversation bell opens
-Reply notifications. Each has its own in-app notification preference and still requires readable activity.
+replies and separately enabled answer and controlled status changes in that thread. The conversation bell
+opens Discussion notifications. About watching links to the optional account switches. An opted-in reply
+author can also receive an acceptance without starting a watch. Each kind requires readable activity.
 Both controls link to the localized Settings sections for managing watches and choosing notification preferences.
 Stopping one watch leaves the other intact. Publication changes use the original revision and command key for
 exact retries. Show the acknowledgement separately when a read fails or differs from its revision or state.
@@ -142,8 +150,8 @@ admitted pin generation to the exact Realm visit.
 
 ## Accepted answers
 
-`CONTENT_ACCEPTED_ANSWER_PLACE_ID` selects the routed UUID of Global or an authorized Realm. The signed-in reading
-page indicates whether the place supports answer selection. Only there does the client request a private
+Each Realm and Global has an independent [answer policy](../../../../services/kernel/src/content/reviews-contract.md#accepted-answers).
+The signed-in reading page indicates whether this particular discussion allows answer selection. Only there does the client request a private
 selection witness. An opening author or moderator can select, replace or clear an answer only when that
 witness supplies `canChange` for the same opening revision, security revision and answer selection. The command uses the exact
 reply revision and current selection. Conflicts and permission changes require a fresh Thread read. The confirmed

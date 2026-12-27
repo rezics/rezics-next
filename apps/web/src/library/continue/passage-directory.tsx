@@ -17,9 +17,10 @@ import {
   type PassageRead,
   type PassageResult,
 } from './passage-directory-read';
+import { ComparePassage, ParallelReading } from './parallel-reading';
 import { useStudyCards, type StudyAction } from './study-cards';
 import { passageId as keyOf } from './study-deck';
-import { openLibraryPassage, passageOrigin, type DirectoryWindow } from './passage-directory-return';
+import { openLibraryPassage, passageOrigin, type Comparison, type DirectoryWindow } from './passage-directory-return';
 
 const first = { cursor: undefined, trail: startTrail(undefined) };
 type Choice = { key: string; result?: PassageResult };
@@ -55,6 +56,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
   const [windowPage, setWindowPage] = useState<DirectoryWindow>(visit?.origin.window ?? first);
   const [result, setResult] = useState<PassageResult>();
   const [choice, setChoice] = useState<Choice>();
+  const [pair, setPair] = useState<Comparison | undefined>(visit?.origin.comparison);
   const [showAll, setShowAll] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const heading = useRef<HTMLButtonElement>(null);
@@ -110,6 +112,14 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     [request, router],
   );
 
+  const denied = useCallback(() => {
+    pending.current?.abort();
+    setChoice(undefined);
+    setPair(undefined);
+    setResult({ state: 'denied' });
+    heading.current?.focus();
+  }, []);
+
   useLayoutEffect(() => {
     if (!expanded) return;
     setResult(undefined);
@@ -119,18 +129,19 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     const origin = returning.current;
     void read({ kind: 'list', ...(windowPage.cursor && { cursor: windowPage.cursor }) }).then((next) => {
       if (!next) return;
+      if (next.state === 'denied') return denied();
       if (origin) setShowAll(true);
       setResult(next);
     });
     return () => pending.current?.abort();
-  }, [expanded, windowPage, read]);
+  }, [expanded, windowPage, read, denied]);
 
   useLayoutEffect(() => {
     const origin = returning.current;
     if (!origin || !result) return;
     returning.current = undefined;
     origin.retire();
-    if (origin.origin.study) return;
+    if (origin.origin.source !== 'directory') return;
     if (
       document.activeElement === document.body ||
       document.activeElement === document.getElementById('main-content')
@@ -139,8 +150,25 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     }
   }, [result]);
 
-  async function select(target: PassageKey, open = false, studyFailure?: (failure: PassageResult) => void) {
+  // Removing the excerpts can move the focused heading behind the sticky phone header.
+  useLayoutEffect(() => {
+    if (!pair && heading.current === document.activeElement) heading.current?.scrollIntoView({ block: 'center' });
+  }, [pair]);
+
+  function change(pair: Comparison | undefined) {
     if (opening) return;
+    if (result) pending.current?.abort();
+    setChoice(undefined);
+    setPair(pair);
+    if (!pair) heading.current?.focus();
+  }
+
+  async function select(
+    target: PassageKey,
+    open?: true | { source: 'comparison' | 'study'; failed: (failure: PassageResult) => void },
+  ) {
+    if (opening) return;
+    const { source, failed } = typeof open === 'object' ? open : { source: 'directory' as const, failed: undefined };
     const key = keyOf(target);
     if (!open && choice?.key === key && choice.result?.state === 'inspected') {
       pending.current?.abort();
@@ -158,22 +186,27 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     try {
       const response = await read({ kind: open ? 'open' : 'inspect', target });
       if (!response || observer.read() !== session) return;
-      if (studyFailure && response.state !== 'open' && response.state !== 'denied') return studyFailure(response);
+      if (failed && response.state !== 'open' && response.state !== 'denied') return failed(response);
       if (open && response.state !== 'open')
         (response.state === 'denied' ? heading : row).current?.focus({ preventScroll: true });
       if (response.state === 'denied') {
-        setChoice(undefined);
-        setResult(response);
+        denied();
       } else if (response.state === 'open' && session.subject) {
         const moved = await openLibraryPassage(
           router,
           observer,
           locale,
           session.subject,
-          { window: windowPage, target, study: !!studyFailure },
+          {
+            window: windowPage,
+            target,
+            source,
+            ...(source !== 'study' && pair && { comparison: pair }),
+            ...(source === 'study' && practice && { practice }),
+          },
           response.address,
         ).catch(() => false);
-        if (!moved && studyFailure) return studyFailure({ state: 'unavailable' });
+        if (!moved && failed) return failed({ state: 'unavailable' });
         if (!moved) setChoice({ key, result: { state: 'unavailable' } });
       } else setChoice({ key, result: response });
     } finally {
@@ -187,24 +220,22 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
   }
 
   const page = result?.state === 'listed' ? result.page : undefined;
-  const { studyPanel, studyAction } = useStudyCards({
+  const { studyPanel, studyAction, practice } = useStudyCards({
     reader: session.subject,
     enabled: expanded && !!session.csrfToken && result?.state !== 'denied',
     admitted: !!page,
     locale,
-    returning: visit?.origin.study ? visit.origin.target : undefined,
+    resume: visit?.origin.practice,
+    returning: visit?.origin.source === 'study' ? visit.origin.target : undefined,
     opening,
     dismissBookmark: () => setChoice(undefined),
     request,
-    open: (target, failed) => void select(target, true, failed),
-    denied: () => {
-      pending.current?.abort();
-      setChoice(undefined);
-      setResult({ state: 'denied' });
-    },
+    open: (target, failed) => void select(target, { source: 'study', failed }),
+    denied,
   });
   const refresh = () => {
     heading.current?.focus();
+    if (pair) setPair(pair.length === 2 ? [pair[0], pair[1]] : [pair[0]]);
     setWindowPage({ ...windowPage });
   };
   const retry = (failure: PassageResult, target?: PassageKey) => (
@@ -233,7 +264,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
           ? m.library_continue_first_window({}, options)
           : target && failure.state === 'unavailable'
             ? m.library_progress_retry({}, options)
-            : m.library_hosted_refresh({}, options)}
+            : m.library_passage_refresh({}, options)}
       </Button>
     </div>
   );
@@ -245,7 +276,10 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
           type="button"
           ref={heading}
           aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
+          onClick={() => {
+            if (expanded) setPair(undefined);
+            setExpanded(!expanded);
+          }}
           className="group flex min-h-10 w-full items-center gap-2 rounded-sm text-start text-lg font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
         >
           <BookMarkedIcon className="size-5 text-primary" aria-hidden />
@@ -256,22 +290,42 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
       {expanded && (
         <div className="min-w-0 space-y-3 pt-1" aria-busy={!result}>
           {studyPanel}
+          {pair && (
+            <ParallelReading
+              pair={pair}
+              locale={locale}
+              returning={returning.current?.origin}
+              request={request}
+              opening={opening || !result}
+              open={(target, failed) => void select(target, { source: 'comparison', failed })}
+              change={change}
+              denied={denied}
+            />
+          )}
           {page ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-muted-foreground">
-                  {page.items.length
-                    ? m.library_passage_guide({}, options)
-                    : m.book_reader_bookmarks_empty({}, options)}
-                </p>
-                <Button variant="ghost" size="sm" onClick={refresh}>
-                  {m.library_hosted_refresh({}, options)}
+                {(!pair || !page.items.length) && (
+                  <p className="text-sm text-muted-foreground">
+                    {page.items.length ? (
+                      m.library_passage_guide({}, options)
+                    ) : (
+                      <>
+                        {m.book_reader_bookmarks_empty({}, options)} {m.library_passage_parallel_empty({}, options)}
+                      </>
+                    )}
+                  </p>
+                )}
+                <Button variant="ghost" size="sm" className="ms-auto" onClick={refresh}>
+                  {m.library_passage_refresh({}, options)}
                 </Button>
               </div>
               <div className="grid min-w-0 items-start gap-3 md:grid-cols-2">
                 {page.items.map((group) => (
                   <PassageGroup
                     key={group.catalogueId + '/' + group.publicationRevisionId}
+                    pair={pair}
+                    change={change}
                     studyAction={studyAction}
                     group={group}
                     page={page}
@@ -318,6 +372,8 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
 }
 
 function PassageGroup({
+  pair,
+  change,
   studyAction,
   group,
   page,
@@ -330,13 +386,15 @@ function PassageGroup({
   focusRef,
   retry,
 }: {
+  pair: Comparison | undefined;
+  change: (pair: Comparison | undefined) => void;
   studyAction: StudyAction;
   group: PassagePage['items'][number];
   page: PassagePage;
   showAll: boolean;
   locale: Locale;
   choice: Choice | undefined;
-  select: (target: PassageKey, open?: boolean) => void;
+  select: (target: PassageKey, open?: true) => void;
   opening: boolean;
   returning: PassageKey | undefined;
   focusRef: React.Ref<HTMLButtonElement>;
@@ -362,6 +420,7 @@ function PassageGroup({
           const target = { catalogueId, publicationRevisionId, id };
           const key = keyOf(target);
           const selected = choice?.key === key;
+          const compared = pair?.findIndex((item) => keyOf(item) === key) ?? -1;
           const detail = selected ? choice?.result : undefined;
           const tied = peers.get(id);
           return (
@@ -374,6 +433,9 @@ function PassageGroup({
                 onClick={() => select(target)}
               >
                 <span>
+                  {compared >= 0 && (
+                    <span className="me-2 font-semibold text-destination">{compared === 0 ? 'A' : 'B'}</span>
+                  )}
                   <bdi>{name}</bdi>
                   <span className="sr-only"> · {publication}</span>
                   {tied && (
@@ -411,6 +473,13 @@ function PassageGroup({
                           <BookOpenIcon aria-hidden />
                           {opening ? m.book_reader_loading({}, options) : m.library_passage_open({}, options)}
                         </Button>
+                        <ComparePassage
+                          target={target}
+                          index={compared}
+                          pair={pair}
+                          change={change}
+                          opening={opening}
+                        />
                         {studyAction(target)}
                       </div>
                     </>

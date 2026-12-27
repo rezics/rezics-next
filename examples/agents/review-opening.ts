@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { AgentError, rezicsAgent, type OpeningPreview } from '@rezics/client/agent';
-import { errorText } from './stdio.ts';
+import { errorData } from './stdio.ts';
 
 // Run in the person's private terminal, outside the model's tools. This process can only read Kernel.
 async function review() {
@@ -35,6 +35,6 @@ async function review() {
 try {
   await review();
 } catch (error) {
-  console.error(errorText(error));
+  console.error(JSON.stringify(errorData(error)));
   process.exitCode = 1;
 }

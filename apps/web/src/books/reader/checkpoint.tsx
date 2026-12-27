@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRetryWait } from '../../kernel/use-retry-wait';
 import { languageName } from '../../subject/language';
 import { m } from '../../paraglide/messages.js';
@@ -33,7 +34,11 @@ import {
   type CheckpointTransport,
 } from './checkpoint-intent';
 import type { BookPage } from './source';
-import { matchesResolvedCheckpoint, type CheckpointPosition } from './checkpoint-position';
+import { matchesResolvedCheckpoint, type CheckpointPosition, type ReaderPassagePosition } from './checkpoint-position';
+
+const SavedChapterEnding = lazy(async () => ({
+  default: (await import('../../library/continue/hosted-checkpoint-books')).SavedChapterEnding,
+}));
 
 const nativeTransport: CheckpointTransport = {
   read: (request) => readNativeHostedCheckpoint(request),
@@ -52,7 +57,11 @@ type Reading = {
   choice: DeviceCheckpointChoice | null;
   keepingServer?: boolean;
   retryAt?: number | undefined;
-  replacement?: Extract<CheckpointCommand, { kind: 'save' }> | null;
+  replacement?: {
+    command: Extract<CheckpointCommand, { kind: 'save' }>;
+    savedExcerpt: string | null;
+    nextExcerpt: string | null;
+  } | null;
 };
 
 function retryDeadline(seconds?: number) {
@@ -72,6 +81,8 @@ function needsDeviceReview(local: DeviceCheckpoint, server: CheckpointView, page
   );
 }
 export type HostedBookCheckpointProps = {
+  ending?: HTMLElement | null;
+  returnToList?: (() => void) | undefined;
   subjectId: string;
   viewer: string;
   page: BookPage;
@@ -79,7 +90,8 @@ export type HostedBookCheckpointProps = {
   isCurrent: () => boolean;
   reload: () => void;
   navigate?: (href: string, keyboard?: boolean) => void;
-  position: CheckpointPosition;
+  position: CheckpointPosition & Partial<Pick<ReaderPassagePosition, 'passageText'>>;
+  fromChapterStart?: boolean;
   catalogueReturn?: BookCatalogueReturn | null | undefined;
   workReturn?: string | undefined;
   onSaved?: (() => void) | undefined;
@@ -89,6 +101,8 @@ export type HostedBookCheckpointProps = {
 
 /** A private checkpoint belongs to one admitted reading, never to a replacement visit. */
 export function HostedBookCheckpoint({
+  ending,
+  returnToList,
   subjectId,
   viewer,
   page,
@@ -97,6 +111,7 @@ export function HostedBookCheckpoint({
   reload,
   navigate,
   position,
+  fromChapterStart = false,
   catalogueReturn,
   workReturn,
   onSaved,
@@ -106,7 +121,10 @@ export function HostedBookCheckpoint({
   const waiting = useRetryWait(reading?.retryAt);
   const controls = useRef<HTMLElement>(null);
   const active = useRef<CheckpointLifetime | null>(null);
-  const visit = useMemo(() => ({}), [subjectId, viewer, locale, page, isCurrent, position, transport]);
+  const visit = useMemo(
+    () => ({}),
+    [subjectId, viewer, locale, page, isCurrent, position, transport, fromChapterStart],
+  );
   const committedVisit = useRef<object | null>(null);
   const [controlVisit, setControlVisit] = useState({ visit, key: 0 });
   if (controlVisit.visit !== visit) setControlVisit({ visit, key: controlVisit.key + 1 });
@@ -153,6 +171,7 @@ export function HostedBookCheckpoint({
     setReading((previous) => (previous?.owner === owner ? { ...previous, observation, device, retryAt } : previous));
     if (
       restore &&
+      !fromChapterStart &&
       observation.state === 'ready' &&
       (device.state !== 'ready' || !device.position || !needsDeviceReview(device.position, observation.value, page))
     ) {
@@ -296,6 +315,7 @@ export function HostedBookCheckpoint({
       }),
     );
   };
+  const sameChapter = value?.state === 'saved' && matchesResolvedCheckpoint(value, page);
   const save = () => {
     if (!owner.current() || blocked || !value || page.kind !== 'chapter') return;
     if (comparison && (reading.choice !== 'device' || !position.hasAnchor(comparison.device))) return;
@@ -324,10 +344,22 @@ export function HostedBookCheckpoint({
       (value.resume.availability === 'unavailable' ||
         value.address.catalogueId !== publication.id ||
         value.address.publicationRevisionId !== publication.releaseRevisionId ||
-        (value.address.occurrenceId === selection.occurrenceId && !matchesResolvedCheckpoint(value, page)) ||
-        (value.address.documentPosition && !documentPosition))
+        (value.address.occurrenceId === selection.occurrenceId && !sameChapter) ||
+        (value.address.documentPosition && !documentPosition) ||
+        (fromChapterStart &&
+          value.address.documentPosition &&
+          (!sameChapter || !sameCheckpointPosition(value.address.documentPosition, documentPosition))))
     ) {
-      setReading((previous) => (previous === reading ? { ...previous, replacement: command } : previous));
+      // Capture only visible, admitted prose before the dialog makes the article inert.
+      const replacement = {
+        command,
+        savedExcerpt:
+          sameChapter && value.address.documentPosition
+            ? (position.passageText?.(value.address.documentPosition) ?? null)
+            : null,
+        nextExcerpt: documentPosition ? (position.passageText?.(documentPosition) ?? null) : null,
+      };
+      setReading((previous) => (previous === reading ? { ...previous, replacement } : previous));
       return;
     }
     start(command, { kind: 'save', title: page.title });
@@ -342,8 +374,12 @@ export function HostedBookCheckpoint({
       },
     );
   };
-  const sameChapter = value?.state === 'saved' && matchesResolvedCheckpoint(value, page);
-  const describe = (title: string, address: CheckpointAddress, language = address.bodyLanguage) => {
+  const describe = (
+    title: string,
+    address: CheckpointAddress,
+    language = address.bodyLanguage,
+    excerpt?: string | null,
+  ) => {
     const { catalogueId: catalogue, publicationRevisionId: release, occurrenceId } = address;
     const other =
       release !== page.address.publication.releaseRevisionId &&
@@ -389,6 +425,7 @@ export function HostedBookCheckpoint({
             {title}
           </bdi>
           {identity && <span className="text-muted-foreground">{identity}</span>}
+          {excerpt && <bdi lang={language}>{excerpt}</bdi>}
         </div>
       ),
     };
@@ -415,7 +452,12 @@ export function HostedBookCheckpoint({
             !!value.address.documentPosition &&
             position.reveal(value.address.documentPosition, controls.current, { focus: keyboard }),
           title: value.resume.title,
-          ...describe(value.resume.title, value.address, value.address.bodyLanguage ?? value.resume.canonicalLanguage),
+          ...describe(
+            value.resume.title,
+            value.address,
+            value.address.bodyLanguage ?? value.resume.canonicalLanguage,
+            reading.replacement?.savedExcerpt,
+          ),
         }
       : null;
   const keepServer = async (discard: (signal: AbortSignal) => Promise<boolean>) => {
@@ -558,45 +600,85 @@ export function HostedBookCheckpoint({
       </p>
     ) : null;
 
-  const replacement = reading.replacement;
+  const replacement = reading.replacement?.command;
+  // Share the live observation with the chapter ending. Never start a second checkpoint owner.
+  const updates =
+    ending &&
+    page.kind === 'chapter' &&
+    page.next.state === 'end' &&
+    value &&
+    !comparison &&
+    !needsRecovery &&
+    !owner.intent &&
+    !replacement
+      ? createPortal(
+          sameChapter && value.state === 'saved' ? (
+            <Suspense fallback={null}>
+              <SavedChapterEnding
+                key={value.revision}
+                subjectId={subjectId}
+                viewer={viewer}
+                locale={locale}
+                language={page.address.selection.bodyLanguage}
+                revision={value.revision}
+                isCurrent={owner.current}
+                refresh={reload}
+                returnToList={returnToList}
+                navigate={navigate}
+              />
+            </Suspense>
+          ) : !blocked ? (
+            <p className="text-sm text-muted-foreground">{m.library_serial_save({}, options)}</p>
+          ) : null,
+          ending,
+        )
+      : null;
   return (
-    <HostedBookCheckpointControls
-      key={controlVisit.key}
-      {...(replacement && value?.state === 'saved' && page.kind === 'chapter' && !comparison && !blocked
-        ? {
-            replacement: {
-              next: describe(page.title, replacement.address).details,
-              chapterOnly: !replacement.address.documentPosition,
-              resolve: (accept: boolean) => {
-                if (!owner.current()) return;
-                setReading((previous) => (previous === reading ? { ...previous, replacement: null } : previous));
-                if (accept) start(replacement, { kind: 'save', title: page.title });
+    <>
+      {updates}
+      <HostedBookCheckpointControls
+        key={controlVisit.key}
+        {...(replacement && value?.state === 'saved' && page.kind === 'chapter' && !comparison && !blocked
+          ? {
+              replacement: {
+                next: describe(
+                  page.title,
+                  replacement.address,
+                  replacement.address.bodyLanguage,
+                  reading.replacement?.nextExcerpt,
+                ).details,
+                chapterOnly: !replacement.address.documentPosition,
+                resolve: (accept: boolean) => {
+                  if (!owner.current()) return;
+                  setReading((previous) => (previous === reading ? { ...previous, replacement: null } : previous));
+                  if (accept) start(replacement, { kind: 'save', title: page.title });
+                },
               },
-            },
-          }
-        : {})}
-      controlsRef={controls}
-      locale={locale}
-      chapter={page.kind === 'chapter'}
-      message={message}
-      passageSaved={outcome?.state === 'saved' && command?.kind === 'save' && !!command.address.documentPosition}
-      saved={value?.state === 'saved'}
-      withheld={withheldResume !== null}
-      resume={resume}
-      navigate={navigate}
-      publicContentsHref={withheldResume?.publicContentsHref}
-      busy={busy}
-      waiting={waiting}
-      blocked={blocked}
-      isCurrent={current}
-      originalAction={originalAction}
-      observed={observed}
-      positionReview={positionReview}
-      {...(value && page.kind === 'chapter' && !comparison ? { save } : {})}
-      {...(value?.state === 'saved' && !comparison ? { clear } : {})}
-      {...(replay ? { replay } : {})}
-      {...(retry ? { retry } : {})}
-      {...(recoverCurrent ? { recoverCurrent } : {})}
-    />
+            }
+          : {})}
+        controlsRef={controls}
+        locale={locale}
+        chapter={page.kind === 'chapter'}
+        message={message}
+        passageSaved={outcome?.state === 'saved' && command?.kind === 'save' && !!command.address.documentPosition}
+        saved={value?.state === 'saved'}
+        withheld={withheldResume !== null}
+        resume={resume}
+        navigate={navigate}
+        publicContentsHref={withheldResume?.publicContentsHref}
+        busy={busy}
+        waiting={waiting}
+        blocked={blocked}
+        isCurrent={current}
+        originalAction={originalAction}
+        observed={observed}
+        positionReview={positionReview}
+        {...(value && page.kind === 'chapter' && !comparison ? { save } : {})}
+        {...(value?.state === 'saved' && !comparison ? { clear } : {})}
+        {...(replay ? { replay } : {})}
+        {...(retry ? { retry } : {})}
+        {...(recoverCurrent ? { recoverCurrent } : {})}
+      />
+    </>
   );
 }

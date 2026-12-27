@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <title>REZICS Desktop</title>
     <link rel="stylesheet" href="shell.css" />
@@ -13,11 +13,12 @@
   </head>
   <body class="desktop-shell">
     <main>
+      <header><span aria-hidden="true">{{REZICS_MARK}}</span>REZICS</header>
       <section id="recovery" hidden>
         <h1>REZICS couldn’t load</h1>
         <p>Check your connection, then try again.</p>
         <div class="actions">
-          <button type="button" id="retry">Try again</button>
+          <button type="button" class="primary" id="retry">Try again</button>
           <button type="button" id="downloads" hidden>Downloaded chapters</button>
           <button type="button" id="back" hidden>Go back</button>
         </div>
@@ -38,7 +39,7 @@
         </div>
         <p id="link-error" role="alert" hidden></p>
         <div class="actions">
-          <button type="submit" id="open" disabled>Open</button>
+          <button type="submit" class="primary" id="open" disabled>Open</button>
           <button type="button" id="cancel">Cancel</button>
         </div>
       </form>

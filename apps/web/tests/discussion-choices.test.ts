@@ -23,7 +23,7 @@ const thread = (choices: string[]) => ({
   title: 'The new edition',
   openingRevisionId: id(73),
   revision: 2,
-  canClassify: true,
+  filingAs: 'author' as const,
   approvable: [] as string[],
   choices,
 });
@@ -163,6 +163,7 @@ test('inherited manager rules and the complete restricted combination protect bo
   expect(validDiscussionChoices(page, [id(3), id(6), id(8)])).toBe(false);
   expect(validDiscussionChoices(page, [id(2), id(8)])).toBe(false);
   page.canManage = true;
+  page.thread.filingAs = 'manager';
   expect(validDiscussionChoices(page, pair)).toBe(true);
 });
 
@@ -211,7 +212,7 @@ test('a writer can replace one branch of a protected combination when neither si
   section.maximum = 3;
   expect(row(3)?.blocked).toBe('manager');
   expect(row(2)?.replacements).toContainEqual({ id: id(3), next });
-  page.thread.canClassify = false;
+  page.thread.filingAs = null;
   expect(row(2)?.replacements).toEqual([]);
 });
 
@@ -240,7 +241,7 @@ test('only an unambiguous current direct selection can prefill, and approvals re
   page.canManage = true;
   const approved = [optionId, id(14)];
   expect(validDiscussionChoices(page, approved)).toBe(false);
-  page.thread = thread([optionId]);
+  page.thread = { ...thread([optionId]), filingAs: 'manager' };
   expect(validDiscussionChoices(page, approved)).toBe(false);
   page.thread.approvable = [id(14)];
   expect(validDiscussionChoices(page, approved)).toBe(true);

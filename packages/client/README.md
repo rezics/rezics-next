@@ -29,7 +29,9 @@ For a write, `effect_status: applied` requires reading current state without res
 missing valid reply, keep the original payload and idempotency key. A later `not_applied` refusal describes only
 that attempt. For a retryable refusal use the same input and key after the delay. A `platform_closed` response
 indicates platform availability. A `forbidden` response concerns authorization. The Agent exposes the typed
-failure in `AgentError.cause` while CLI and MCP messages omit private details and extensions.
+failure in `AgentError.cause`. Use `AgentError.toJSON()` across a trust boundary. It returns
+`code`, `message`, `next` and available status, delay, request ID, retry and effect fields.
+The CLI and MCP expose this projection under `error`. Private details and extensions stay in the host.
 
 Each client keeps its own session token. It sends the initial `session` token, then stores and sends back any updated
 token returned by the kernel. Use `onSession` to observe token changes, for example to persist the latest token.
@@ -57,6 +59,18 @@ across pages with identical caps.
 fresh idempotency key. It confirms the resulting layout with a fresh owner read. The
 [Feeds skill](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md#edit-private-feeds-and-the-sidebar)
 describes row updates, full-list replacements, removals and retry behavior.
+
+Call `agent.call('rezics_capabilities', { tool: 'knowledge_prepare' })` to inspect one
+enabled tool's schema, access and effect hints. The `api` topic includes offline navigation
+through `rezics_destinations` and viewer-specific discovery through `rezics_operations` and
+`rezics_operation`. Use the [API guide](../../apps/web/public/agents/skills/rezics-api/SKILL.md)
+for continuations and recovery.
+
+Use `topics: ['library']` with an account and token for [Continue](../../docs/library/continue.md).
+For [private exports](../../docs/library/export.md), additionally set `allowLibraryExport: true`
+and select `draft` or `publish` access only in a host approved to receive those records.
+The [Library guide](../../apps/web/public/agents/skills/rezics-library/SKILL.md) covers page recovery and cancellation.
+
 `@rezics/client/conversation-agent` retains the focused Conversation entry and its own tool set.
 
 Openings is [outside the first public release](../../docs/scope.md#what-a-release-promises) and closed by default.
@@ -187,6 +201,37 @@ native Content authorization types retain their required author. A null attribut
 
 Home and Following use the same `feedItems.get` response. Content's declaration includes Library's
 Collection discovery card and optional viewer actions.
+
+## Find a reply about one edition
+
+Use the Subject ID of the edition. A work and its translations can have different
+discussions. With an admitted reader, look for a phrase in the replies to questions
+filed under one Realm option and linked to that edition.
+
+```ts
+import type { ManagedDiscussionSearchInput } from '@rezics/client';
+
+const realm = client.realms({ realmId });
+const request: ManagedDiscussionSearchInput = {
+  selection: { subjectId: editionId, filters: optionId, questionsOnly: 'yes' },
+  phrase: 'missing chapter',
+};
+const page = await realm.discussionSearch.post(request, { fetch: { cache: 'no-store', signal } });
+```
+
+Use `realm.publicDiscussionSearch` for a public directory visit. Keep the same reader,
+place and selection. A successful [search](../../services/kernel/src/content/managed-search.md)
+can return no hits and a `nextCursor`. To continue, send that value as `cursor` beside
+`phrase`. Only a final page with current coverage establishes that the search finished.
+An opening or reply identifies a Post revision. A title points to the live Thread.
+
+| Reader's intent | Mounted operation |
+| --- | --- |
+| Search across publication places for one edition | `client.subjects({ id: editionId })['community-search'].post` with `selection: { kind: 'question' }` |
+| Search a Global or Realm discussion list | `client['publication-places']({ placeId })['discussion-search'].post` with that list's filters |
+| Check where answers are allowed | `client['publication-places']({ placeId })['answer-policy'].get` |
+| Revisit a [private selection](../../services/kernel/src/content/discussion-views.md) | `client.accounts({ accountId })['discussion-views'].get`. Saving and subscribing are separate commands. Keep the private phrase and cursor out of both. |
+| Find [duplicates or related discussions](../../services/kernel/src/content/discussion-links.md) | `realm.discussionLinks({ threadId }).get` with the displayed `openingRevisionId` |
 
 ## Automated publisher setup
 

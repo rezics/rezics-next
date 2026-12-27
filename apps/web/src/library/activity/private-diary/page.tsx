@@ -12,6 +12,9 @@ import type { useSession } from '../../application';
 import type { DiaryPage } from '@rezics/client';
 import type { PrivateDiaryLoad, PrivateDiaryLoadResult } from './server';
 import { cancelPrivateDiary } from './server';
+import { shelfHref } from '../../shelf/shelf-params';
+import { plannedFilms } from '../progress/film-viewings';
+import { filmViewings } from './film-journal';
 import { ReadingDay } from './reading-occurrence';
 import { chronologicalGroups } from './timeline';
 import { ReadingPeriod, diaryPeriodTitle } from './reading-period';
@@ -52,6 +55,7 @@ export function PrivateDiaryPage({
   const router = useRouter();
   const location = useLocation();
   const allowed = useOperation('progress_session.list');
+  const shelfAllowed = useOperation('library_entry.list');
   const canOpenSession = useOperation('progress_session.read');
   const live = useRef(true);
   useEffect(() => {
@@ -123,6 +127,7 @@ export function PrivateDiaryPage({
           yearSummary?.kind === 'ready' &&
           page.currentness?.revision !== yearSummary.value.currentness.revision)));
   const visiblePage = currentPage ? page : null;
+  const viewings = filmViewings(visiblePage);
   const showFirstUse =
     visiblePage && !address.cursor && !address.startAt && !visiblePage.next && address.year === undefined;
   const pageRefusal =
@@ -376,6 +381,17 @@ export function PrivateDiaryPage({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeading>{m.library_diary_heading()}</PageHeading>
           <div className="flex flex-wrap gap-2">
+            {authenticated && !retired && shelfAllowed && !activeCloseRetry && (
+              <Button
+                className="ui-control"
+                type="button"
+                variant="ghost"
+                disabled={closing}
+                onClick={() => void closeDiary(shelfHref(getLocale(), plannedFilms))}
+              >
+                {m.library_film_planned()}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -528,6 +544,7 @@ export function PrivateDiaryPage({
                       <ReadingDay
                         key={`${group.date}:${group.offset}`}
                         group={group}
+                        viewings={viewings}
                         page={visiblePage}
                         address={
                           returned && returned.entry === entry && returned.owner === owner

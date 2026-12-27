@@ -8,6 +8,7 @@ import { catalogueTools } from './catalogue.ts';
 import { feedTools } from './feeds.ts';
 import { subjectTools } from './subjects.ts';
 import { knowledgeTools } from './knowledge.ts';
+import { libraryTools } from './library.ts';
 import { AgentError, closed, dispatcher, tool, type AgentOptions, type AgentTool } from './runtime.ts';
 
 export { AgentError, type AgentOptions, type OpeningPreview, type OpeningSelection };
@@ -19,6 +20,7 @@ export const agentTopics = [
   'openings',
   'conversations',
   'knowledge',
+  'library',
   'feeds',
   'publishing',
 ] as const;
@@ -37,8 +39,10 @@ export interface RezicsAgentOptions extends AgentOptions {
   openingSelection?: OpeningSelection;
   /** The host binds guide readers to trusted local files. */
   guides?: readonly Guide[];
-  /** Openings requires explicit selection. Omitting the list allows other topics. Local guides remain available. */
+  /** Library and Openings require explicit selection. Local guides remain available. */
   topics?: readonly (typeof agentTopics)[number][];
+  /** Permit the selected Library host to receive a private export under a write grant. */
+  allowLibraryExport?: boolean;
 }
 
 /** One per-host dispatcher feeds CLI and MCP. The tools listed here are the only callable names. */
@@ -47,19 +51,21 @@ export function rezicsAgent(options: RezicsAgentOptions = {}) {
   const summaries = guides.map(({ topic, name, description, href }) => ({ topic, name, description, href }));
   const enabled = (topic: NonNullable<RezicsAgentOptions['topics']>[number]) =>
     !options.topics || options.topics.includes(topic);
-  let permissions: ReturnType<typeof dispatcher>['permissions'] = [];
-  const agent = dispatcher(options, (context) => {
+  const agent: ReturnType<typeof dispatcher> = dispatcher(options, (context) => {
     const tools: AgentTool[] = [
       tool(
         'rezics_capabilities',
-        'Start here. List the guides and actual tools granted by this host, including each access level. Kernel permission is checked separately.',
-        t.Object({}, closed),
-        () => ({
-          kernelConfigured: !!options.origin,
-          accountConfigured: !!(options.origin && options.accountId && options.token),
-          guides: summaries,
-          tools: permissions,
-        }),
+        'List this host’s enabled tools, access levels and guides. Pass one tool name to inspect its input schema and effects. Kernel permission is checked separately.',
+        t.Object({ tool: t.Optional(t.String({ minLength: 1, maxLength: 128 })) }, closed),
+        ({ tool }) => {
+          if (tool) return context.describe(tool);
+          return {
+            kernelConfigured: !!options.origin,
+            accountConfigured: !!(options.origin && options.accountId && options.token),
+            guides: summaries,
+            tools: agent.permissions,
+          };
+        },
         'local',
       ),
     ];
@@ -88,10 +94,11 @@ export function rezicsAgent(options: RezicsAgentOptions = {}) {
       tools.push(...openingTools(context, options.origin, options.openingSelection));
     if (enabled('conversations')) tools.push(...conversationTools(context));
     if (enabled('knowledge')) tools.push(...knowledgeTools(context));
+    // Existing hosts did not opt in to private reading sessions or archive delivery.
+    if (options.topics?.includes('library')) tools.push(...libraryTools(context, options.allowLibraryExport === true));
     // A token alone would still personalize Home. Require the full private grant for any account configuration.
     if (enabled('feeds')) tools.push(...feedTools(context, !!(options.accountId || options.token)));
     return tools;
   });
-  permissions = agent.permissions;
   return agent;
 }

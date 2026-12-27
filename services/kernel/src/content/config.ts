@@ -1,6 +1,5 @@
 import { isIP } from 'node:net';
 import { ConfigError } from '../commerce/config.ts';
-import { routeOf } from '../route/contract.ts';
 import { createTurnstileVerifier } from './turnstile.ts';
 import type { ContentRuntime } from './runtime.ts';
 import { readContentEditionConsent } from './edition-sale-consent.ts';
@@ -60,16 +59,11 @@ export function readContentConfig(env: Environment): ContentRuntime {
   const verifier = anonymousVerifier === undefined ? {} : { anonymousVerifier };
   const consent = readContentEditionConsent(env);
   const readConsent = consent === undefined ? {} : { readConsent: consent };
-  const acceptedAnswerPlaceId = env.CONTENT_ACCEPTED_ANSWER_PLACE_ID;
-  if (acceptedAnswerPlaceId !== undefined && routeOf(acceptedAnswerPlaceId) === null)
-    throw new ConfigError('CONTENT_ACCEPTED_ANSWER_PLACE_ID');
-  const acceptedAnswers = acceptedAnswerPlaceId === undefined ? {} : { acceptedAnswerPlaceId };
-  if (env.CONTENT_SOURCE_HOSTS === undefined) return Object.freeze({ ...verifier, ...readConsent, ...acceptedAnswers });
+  if (env.CONTENT_SOURCE_HOSTS === undefined) return Object.freeze({ ...verifier, ...readConsent });
   if (!env.CONTENT_SOURCE_HOSTS) throw new ConfigError('CONTENT_SOURCE_HOSTS');
   return Object.freeze({
     fetchConfig: Object.freeze({ allowedHosts: sourceHosts(env.CONTENT_SOURCE_HOSTS) }),
     ...verifier,
     ...readConsent,
-    ...acceptedAnswers,
   });
 }

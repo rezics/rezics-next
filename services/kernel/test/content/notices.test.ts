@@ -121,7 +121,7 @@ test('the notice sweep elects each due owner through the exact time and route fr
     [finalization, newId(finalization), old],
   );
   await db.admin.query(
-    'INSERT INTO content.thread_watch_notice_work(route,post_id,thread_id,published_at) VALUES ($1,$2,$2,$3)',
+    'INSERT INTO content.thread_watch_notice_work(route,source_id,thread_id,published_at) VALUES ($1,$2,$2,$3)',
     [thread, newId(thread), old],
   );
   await db.admin.query(

@@ -1,6 +1,8 @@
+import { linkRequest, matchesLinks } from './discussion-links-schema';
 import {
   isPlatformClosedError,
   type KernelClient,
+  type DiscussionLinksPage,
   type PublicDiscussionClassificationsPage,
   type PublicDiscussionLabelsPage,
   type PublicDiscussionSubjectsPage,
@@ -81,7 +83,10 @@ export const readPublicDiscussionClassifications = createServerFn({ method: 'GET
       async (client, fetch) => {
         const result = await client.realms({ realmId }).publicDiscussionClassifications.get({ query, fetch });
         if (result.status !== 200 || result.error)
-          return failed(result, !!(query.query || query.filters || query.emptyFieldId || query.answerStatus));
+          return failed(
+            result,
+            !!(query.query || query.filters || query.emptyFieldId || query.answerStatus || query.replyStatus),
+          );
         if (!matchesPublicDirectory(result.data, realmId, query)) return { kind: 'unavailable' };
         return { kind: 'ready', page: result.data, client };
       },
@@ -118,6 +123,22 @@ export const readPublicDiscussionLabels = createServerFn({ method: 'GET' })
         .get({ query: { openingRevisionId }, fetch });
       if (result.status !== 200 || result.error) return failed(result);
       if (!matchesPublicLabels(result.data, realmId, threadId, openingRevisionId)) return { kind: 'unavailable' };
+      return { kind: 'ready', page: result.data };
+    });
+  });
+
+// Use the same session-bound transport for both audiences. A refusal never retries on the other route.
+export const readDiscussionLinks = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => v.parse(linkRequest, input))
+  .handler(async ({ data }) => {
+    const { realmId, threadId, subject, locale, directory, ...query } = data;
+    return publicRead<Ready<DiscussionLinksPage>>({ subject, locale }, async (client, fetch) => {
+      const realm = client.realms({ realmId });
+      const result = directory
+        ? await realm.publicDiscussionLinks({ threadId }).get({ query, fetch })
+        : await realm.discussionLinks({ threadId }).get({ query, fetch });
+      if (result.status !== 200 || result.error) return failed(result);
+      if (!matchesLinks(result.data, data)) return { kind: 'unavailable' };
       return { kind: 'ready', page: result.data };
     });
   });

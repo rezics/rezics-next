@@ -10,6 +10,17 @@ export type KnowledgeReadRequest = {
 };
 export type KnowledgeExactCitation = Readonly<{ sha256: string; blockId?: string; publicationId?: string }>;
 
+export type KnowledgePassage = Omit<KnowledgeReadRequest, 'locale'>;
+export const sharedSourceLimit = 4;
+
+export function samePassage(left: KnowledgePassage, right: KnowledgePassage) {
+  return (
+    left.documentId === right.documentId &&
+    left.revisionId === right.revisionId &&
+    left.citation?.blockId === right.citation?.blockId
+  );
+}
+
 /** Admit one native identifier at the route or query boundary. */
 export function knowledgeId(value: unknown): string | null {
   if (typeof value !== 'string') return null;

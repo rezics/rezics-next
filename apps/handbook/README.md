@@ -40,6 +40,14 @@ prioritize engineering titles and source contracts. [Result titles](https://page
 distinguish area briefs, contracts and product guides with the same name. Clear the content cache on static
 builds so links across untouched articles also use the revision being published.
 
+## Match the applications
+
+Use [Starlight’s CSS variables](https://starlight.astro.build/guides/css-and-tailwind/#custom-css-styles)
+for the reading column, site navigation and code. [Handbook styles](src/handbook.css) map them to the
+[shared theme](../../packages/ui/README.md#pages-outside-the-app). Keep Starlight’s theme selector in charge
+of light, dark and automatic mode. A current article has a neutral background. Links in prose retain
+their destination color. On touch screens, leave room to open a group and select the next article separately.
+
 ## Read locally
 
 Use the repository's Bun version and Node.js 22.23.4 or later. Run these commands at the repository root.

@@ -72,6 +72,7 @@ import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { bundledTypeDescriptions } from '@rezics/definitions/bundled-display';
 import { PageHeading } from '../shell/page-heading';
 import { localizedLabel } from './results.tsx';
+import { BookCatalogueNavigation } from './book-catalogue-navigation';
 
 import {
   bookCatalogueSelection,
@@ -1596,8 +1597,16 @@ export function SearchPage({
     navigate(anchor.getAttribute('href')!);
   };
   const textError = data?.recovery?.status === 'invalid' ? data.recovery.textError : undefined;
+  const catalogue =
+    standalone && publicCatalogue && !filtersOnly && committedState.query.trim()
+      ? bookCatalogueSelection(committedState)
+      : undefined;
   const criteriaToolbar = Boolean(
-    standalone && (bookType || assets) && !filtersOnly && !textError && (result || discovery || data?.recovery),
+    standalone &&
+    (bookType || catalogue || assets) &&
+    !filtersOnly &&
+    !textError &&
+    (result || discovery || data?.recovery),
   );
   const visibleFilterCount = bookType
     ? constraints.length
@@ -1808,6 +1817,20 @@ export function SearchPage({
           </div>
         </div>
       )}
+      {catalogue &&
+      !editing &&
+      result?.subjects.length &&
+      data?.recovery?.status === 'ready' &&
+      typeRefinementAvailable &&
+      data.conditionMetadata ? (
+        <BookCatalogueNavigation
+          state={committedState}
+          selection={catalogue}
+          metadata={data.conditionMetadata}
+          locale={locale}
+          hrefFor={hrefFor}
+        />
+      ) : null}
     </div>
   );
 

@@ -33,9 +33,6 @@
   margin: 12px auto 4px;
   width: min(100%, 18rem);
 }
-.welcome-choices button {
-  min-block-size: 42px;
-}
 .launcher-account {
   display: grid;
   gap: 6px;
@@ -54,12 +51,6 @@
   width: 16px;
   height: 16px;
 }
-.launcher-account button {
-  height: auto;
-  min-block-size: 30px;
-  white-space: normal;
-}
-
 .session {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -227,7 +218,7 @@
   gap: 20px;
   border-radius: 12px;
   box-shadow: inset 0 0 0 1px var(--line);
-  background: linear-gradient(106deg, var(--soft), transparent 72%), var(--shell);
+  background: linear-gradient(106deg, var(--soft), transparent 72%), var(--sidebar);
 }
 .game-heading[data-overview='true'] .detail-cover {
   width: clamp(64px, 7vw, 96px);

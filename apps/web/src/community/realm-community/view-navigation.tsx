@@ -23,7 +23,7 @@ export type RealmPageNavigation = {
   view: RealmView;
   path: string;
   current: () => boolean;
-  publicRealm: boolean;
+  classification: boolean;
   polls: boolean;
   hasCatalogue: boolean;
 };
@@ -48,7 +48,7 @@ export function RealmPageLink({
   const navigate = useNavigate();
   const client = useContext(QueryClientContext);
   const pollViewer = to === 'polls' && navigation.polls ? currentPollDirectoryViewer(client) : undefined;
-  if (to === 'classification' && !navigation.publicRealm) return null;
+  if (to === 'classification' && !navigation.classification) return null;
   if (!navigation.hasCatalogue && isCatalogueView(to)) return null;
   if (to === 'polls' && !pollViewer) return null;
   const href =
@@ -134,7 +134,7 @@ function PageLinks({
 
 /** Home places each group with its content. Interior pages keep the other group one menu away. */
 export function RealmViewNavigation({ navigation }: { navigation: RealmPageNavigation }) {
-  if (!navigation.publicRealm && !navigation.hasCatalogue && !navigation.polls) return null;
+  if (!navigation.classification && !navigation.hasCatalogue && !navigation.polls) return null;
   const reading = navigation.hasCatalogue && (navigation.view === 'catalogue' || navigation.view === 'publications');
   const otherGroup = reading ? m.board_threads_heading() : m.rw_realm_public_reading();
   return (

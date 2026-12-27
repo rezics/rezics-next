@@ -16,8 +16,10 @@ visibility. The destination obtains a fresh read and exposes no activity from th
 
 Show the selected period and its openings first. After the page controls, the **Active discussions**
 heading opens the Realm by recent activity across all dates, even on an empty comparison page.
-When the native discussion page supplies a valid question list (including an empty one),
-offer separate links for questions with no public replies and those with replies but no accepted answer.
+Offer separate links to questions with and without visible replies. When the place enables answers,
+the second queue requires replies without a visible accepted answer.
+A protected reply may qualify for this reader even when the public count is zero. Show both
+observations when they differ. Incomplete coverage cannot qualify a row for either queue.
 Both open the active listing with its own access check and pagination. Back restores the comparison and
 focuses the same link if it survives, otherwise the heading.
 

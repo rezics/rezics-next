@@ -50,6 +50,28 @@ when a date cannot be emitted as a structured date.
 page), no target hydration or writes. The [reader Cost](../../apps/web/src/features/catalogue/game-reader/README.md#cost)
 bounds bytes, cursors and retained windows. Shared Subject wiring adds no View enum or route ownership.
 
+## Return to a game
+
+After tracking a game or release, follow **Play log** to its shelf. In Library choose the
+same Type under **Tracked entries**. Switch between tracked games and releases without
+losing the selected state or title query. Start again on page one. Use **Choose release**
+on the work to check a different platform. Inspect the release before tracking it.
+The shelf shows the supplied release description and distinguishes repeated names within
+the page. A missing platform stays unknown.
+
+**Current session** opens the received active session for that exact Subject. Check the
+edition there before editing minutes. **Play log** on another row opens its own Progress
+records. Use the whole profile history to revisit a finish even without a tracked entry.
+A work session with a version still belongs to the work. Neither changing shelf status
+nor choosing a different release copies progress. Follow the existing
+[Library recovery rules](../library/visits.md#commands-retry-and-undo).
+
+**Cost.** The first omitted release can be row 21. Keep the [bounded shelf](../library/visits.md#tracked-entries-and-continue)
+and its native Type, state, title and paging queries. Reuse the session identity and
+description in those 20 rows with no extra reads. Only an explicit visit reads the
+release directory, [session history](../library/progress-discovery.md) or session.
+[Why track releases separately](../research/product-visits/playlog.md)
+
 ## Choose a release for a language or patch
 
 Start in **Releases** on the game or visual novel. Select a platform and language. If a release on

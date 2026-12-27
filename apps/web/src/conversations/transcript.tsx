@@ -55,7 +55,13 @@ function focusMessage(id: string) {
   article?.scrollIntoView({ block: 'start' });
 }
 
-export function ExportConversation({ conversation }: { conversation: Conversation }) {
+export function ExportConversation({
+  conversation,
+  privateCopy,
+}: {
+  conversation: Conversation;
+  privateCopy?: boolean;
+}) {
   const [format, setFormat] = useState<ConversationFormat>('json');
   const [invalid, setInvalid] = useState<Conversation>();
   function download() {
@@ -82,6 +88,11 @@ export function ExportConversation({ conversation }: { conversation: Conversatio
         <Download aria-hidden="true" />
         {m.conversation_download()}
       </Button>
+      {privateCopy && (
+        <p className={help}>
+          {m.conversation_count({ count: String(conversation.messages.length) })} · {m.conversation_txt_full()}
+        </p>
+      )}
       {invalid === conversation && <p role="alert">{m.conversation_invalid()}</p>}
     </div>
   );

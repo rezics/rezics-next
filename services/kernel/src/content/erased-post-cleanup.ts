@@ -8,6 +8,7 @@ import finishPurge from './finish-post-purge.sql';
 import nullRevisions from './null-erased-revisions.sql';
 import eraseMedia from './page-erasure-media.sql';
 import { disposeHostedTitles, hostedLifecycleAnchor } from './account-erasure-authored-hosted.ts';
+import { purgeErasedDiscussionLinks } from './discussion-link-purge.ts';
 import type { ErasureJob } from './erasure-job.ts';
 
 export type PostPurgeStep = <T>(name: string, action: () => Promise<T>) => Promise<T>;
@@ -52,8 +53,9 @@ export async function clearErasedPostRevisions(
     );
   });
   // A retained purge marker proves eligibility even if an earlier worker has
-  // already set Post-only completion. This resumes the separate hosted pages.
+  // already set Post-only completion. Resume the separate link and hosted pages.
   if (purge.started) {
+    await purgeErasedDiscussionLinks(pool, input.postId, until, step);
     const anchor = await hostedLifecycleAnchor(pool, input.postId, until);
     if (anchor)
       await disposeHostedTitles(pool, anchor, until, (name, action) => step(`post:${input.postId}:${name}`, action));

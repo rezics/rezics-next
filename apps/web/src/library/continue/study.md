@@ -29,6 +29,28 @@ and the [Reader](../../books/reader/progress.md#passage-bookmarks) still own fin
   site data loses them. Questions are local writing, so avoid shared browser profiles for
   sensitive work. Deleting the account bookmark leaves a removable question with no answer.
 
+## Practice missed cards
+
+Choose **Practice missed cards** to rehearse every card you have marked **Again** at least
+once in its current history. The most misses come first, with earlier due times breaking ties.
+Check the publication when questions look alike. **Show passage** checks the original answer.
+**Done for now** advances after reveal. **Revisit later** sets the card aside even when the
+passage is unavailable. At the end, **Revisit marked cards** starts a new round of just those
+questions. **Back to schedule** ends practice and hides the answer.
+
+Practice leaves due times, intervals and counts alone, even on a card that becomes due during
+a round. The same edit, source reset, removal and undo rules apply. A replacement stays in
+the current round. A later session uses its new history. Collapse Study cards to pause.
+Opening the source in Reader and going back resumes the round if the deck version still
+matches. If another tab changed it, refresh to review the new deck. Closing Account bookmarks,
+opening a different card from the directory, reloading or changing readers ends the round.
+
+The [round](study-practice.tsx) keeps only card keys and a count in memory. Starting sorts
+at most 256 matching cards in O(n log n). Each step scans or copies at most that many keys.
+The first miss beyond the visible directory page costs no extra directory or chapter read
+to include. Only an explicit reveal or repair requests an excerpt.
+[Why use miss counts?](../../../../../docs/research/product-visits/relearn.md)
+
 ## Boundaries and work
 
 [Storage and scheduling](study-deck.ts) keep one IndexedDB value per reader. One card per

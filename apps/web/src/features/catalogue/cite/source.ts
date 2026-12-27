@@ -1,15 +1,15 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { originalLanguage } from '../../../subject/language';
-import { referenceId } from '../../../subject/pasted-reference';
-import { defaultReader } from '../../../subject/reader';
-import { subjectViewHref } from '../../../subject/subject-href';
+import { defaultReader } from '../../../subject/reader-settings';
+import { overviewHref } from '../../../subject/overview-href';
 import type { SubjectPageData } from '../../pages/page-model';
-import { fieldLabel, pageText } from '../../pages/shared';
+import { fieldLabel, pageText } from '../../pages/reading-values';
 import { subjectBody } from '../../pages/subject-read';
 import { citationFields, editionCitation, type EditionCitationInput } from '../literary-reader/edition-citation';
-import { literaryGrain } from '../literary-reader/model';
+import { literaryGrain } from '../literary-reader/selection';
 import { sourceFact } from '../source-fields';
-import { citationPath, fits, line, type CitationIdentity, type CitationText } from './format';
+import { citationId, citationPath } from './address';
+import { fits, fitsSource, line, type CitationIdentity, type CitationText } from './render';
 
 type Reading = NonNullable<ReturnType<typeof subjectBody>>;
 type Item = ReturnType<typeof editionCitation>;
@@ -18,7 +18,7 @@ export type Source = CitationText & {
   csl?: ReturnType<typeof citationMetadata>;
   subjectType: string;
   sourcesHref: string;
-  missing: string[];
+  missing: { name: string; label: string }[];
   evidence: { label: string; supported: number; total: number }[];
 };
 
@@ -49,7 +49,7 @@ export function citationIdentity(
   item: Item,
 ): CitationIdentity | undefined {
   const type = definitions.types[subject.type];
-  if (!type || !referenceId.test(subject.id) || !Number.isSafeInteger(subject.revision) || subject.revision < 1) return;
+  if (!type || !citationId.test(subject.id) || !Number.isSafeInteger(subject.revision) || subject.revision < 1) return;
   const title = line(item?.title ?? pageText(subject.labels, locale, originalLanguage(subject)).text);
   if (!title || !fits(title)) return;
   const edition = item && literaryGrain(subject.type, definitions) === 'edition';
@@ -73,7 +73,7 @@ function recordingCitation(read: EditionCitationInput) {
   return {
     type: 'song' as const,
     performer: artists.length ? artists.map((literal) => ({ literal })) : undefined,
-    issued: fields.published(read.locale),
+    issued: fields.published(),
   };
 }
 
@@ -120,7 +120,7 @@ export function projectSource(input: EditionCitationInput): Source | undefined {
   const edition = literaryGrain(subject.type, definitions) === 'edition';
   const fields = citationFields(input);
   const recording = recordingCitation(input);
-  const missing: string[] = [];
+  const missing: Source['missing'] = [];
   const evidence: Source['evidence'] = [];
   const inspect = (name: string, present: boolean, expected = true) => {
     const property = `schema:${name}`;
@@ -128,7 +128,7 @@ export function projectSource(input: EditionCitationInput): Source | undefined {
     const label = propertyLabel(input, property);
     if (!definition || !label) return;
     if (!present) {
-      if (expected) missing.push(label);
+      if (expected) missing.push({ name, label });
       return;
     }
     const facts = fields
@@ -153,23 +153,21 @@ export function projectSource(input: EditionCitationInput): Source | undefined {
     inspect('byArtist', !!recording.performer);
     inspect('datePublished', !!recording.issued);
   }
+  const label = pageText(subject.labels, locale, originalLanguage(subject)).text || identity.title;
+  const overview = overviewHref({ id: subject.id, label }, locale);
   const source = {
     ...identity,
     subjectType: subject.type,
     details: citationDetails(input, item, recording),
     ...(item?.ISBN ? { isbn: item.ISBN } : {}),
-    sourcesHref: subjectViewHref(
-      { id: subject.id, label: pageText(subject.labels, locale, originalLanguage(subject)).text },
-      locale,
-      'sources',
-    ),
+    sourcesHref: encodeURI(overview.href) + '/sources',
     missing,
     evidence,
   };
   const projected = { ...source, csl: citationMetadata(item, recording) };
-  if (fits(JSON.stringify(projected), 32768)) return projected;
+  if (fitsSource(projected)) return projected;
   // Never trim credits to fit. Keep the existing text option when only the structured fields overflow.
-  return fits(JSON.stringify(source), 32768) ? source : undefined;
+  return fitsSource(source) ? source : undefined;
 }
 
 export function publicSource(page: SubjectPageData, expected: string, locale: string) {

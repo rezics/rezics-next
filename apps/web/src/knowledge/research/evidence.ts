@@ -1,5 +1,3 @@
-import { fromPlainText } from '@rezics/document';
-import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { knowledgeVisitHref, parseKnowledgeDiscoveryReturnPath } from '../discovery-visit';
 import {
@@ -11,10 +9,10 @@ import {
 } from '../public-read';
 import { inspectedPassage, referenceAddressLimit, replacementLink } from '../reference-paste';
 import { samePassage, sharedAddressLimit, sharedPublicationSources, sharedSourceLimit } from '../public-reference';
-import { visitReferenceNodes, writeReference, type ReferenceDraft } from '../reference-model';
+import { visitReferenceNodes } from '../reference-model';
+import { researchTarget, type Finding } from './draft';
 
 const localOrigin = 'https://rezics.invalid';
-export type Finding = 'supports' | 'challenges' | 'unclear';
 export type Source = {
   request: KnowledgeReadRequest;
   document?: KnowledgePublicDocument;
@@ -121,7 +119,7 @@ export async function checkSource({ request, comment, finding }: Source): Promis
 }
 
 export function passages(document: KnowledgePublicDocument) {
-  const choices: { id: string; text: string }[] = [];
+  const choices: { id: string; text: string; ordinal: number }[] = [];
   visitReferenceNodes(document.body.doc, (node) => {
     const id = node.attrs?.id;
     if (
@@ -133,33 +131,43 @@ export function passages(document: KnowledgePublicDocument) {
     )
       return;
     const text = inspectedPassage(document.body, node).trim();
-    if (text) choices.push({ id, text });
+    if (text) choices.push({ id, text, ordinal: choices.length + 1 });
   });
   return choices;
 }
 
-// Attach each managed citation to the researcher's own assessment. No copied report bytes,
-// notebook identifiers, publication metadata or generated conclusions in the note.
-export function researchDraft(claim: string, conclusion: string, sources: Source[], labels: Record<Finding, string>) {
-  const lines = sources.map(({ comment, finding }) => [labels[finding!], comment.trim()].filter(Boolean).join(' — '));
-  const body = fromPlainText([...lines, conclusion.trim()].join('\n\n'), 'blocks');
-  let draft: ReferenceDraft = { body, references: [] };
-  let start = 0;
-  for (const [index, { request, document }] of sources.entries()) {
-    const { documentId, revisionId, sourceSha256 } = document!;
-    const blockId = request.citation?.blockId;
-    const sourceBlockId = body.doc.content![start]!.attrs!.id as string;
-    draft = writeReference(
-      draft,
-      {
-        id: crypto.randomUUID(),
-        sourceBlockId,
-        role: 'cites',
-        target: { kind: 'revision', documentId, revisionId, sha256: sourceSha256, ...(blockId ? { blockId } : {}) },
-      },
-      blockId ? m.knowledge_public_compare_passage() : m.knowledge_reference_whole(),
-    );
-    start += lines[index]!.split(/\r\n?|\n/).length + 1;
-  }
-  return { title: claim.trim(), ...draft };
+export type VersionCheck =
+  | { state: 'unknown' }
+  | { state: 'current'; document: KnowledgePublicDocument }
+  | { state: 'different'; request: KnowledgeReadRequest; text?: string };
+
+// Only check documents already admitted on this visit. A live read can also verify an
+// exact citation if every coordinate matches. Otherwise the caller still reads the pin.
+export async function checkVersions(rows: Source[]): Promise<VersionCheck[]> {
+  const checks: VersionCheck[] = rows.map(() => ({ state: 'unknown' }));
+  const documents = new Map<string, string>();
+  for (const { document, request } of rows) if (document) documents.set(document.documentId, request.locale);
+  await Promise.all(
+    Array.from(documents, async ([documentId, locale]) => {
+      const { document } = await checkSource({ request: { documentId, revisionId: null, locale }, comment: '' });
+      if (!document) return;
+      let choices: ReturnType<typeof passages> | undefined;
+      for (const [index, row] of rows.entries()) {
+        if (row.document?.documentId !== documentId) continue;
+        const blockId = row.request.citation?.blockId;
+        if (document.revisionId === row.request.revisionId) {
+          if (researchTarget(row.request, document)) checks[index] = { state: 'current', document };
+          continue;
+        }
+        if (blockId) choices ??= passages(document);
+        const match = blockId ? choices?.find((p) => p.id === blockId) : undefined;
+        checks[index] = {
+          state: 'different',
+          request: exactSource(document, locale, match?.id),
+          ...(match ? { text: match.text } : {}),
+        };
+      }
+    }),
+  );
+  return checks;
 }

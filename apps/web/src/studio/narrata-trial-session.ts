@@ -57,6 +57,7 @@ export class TrialBook {
   readonly directory = new Map<string, DraftChapter>();
   readonly labels = new Map<string, string>();
   readonly rows = new Map<string, DraftChapter>();
+  skipped = 0;
   private readonly cursors = new Set<string>();
   private cursor: string | null | undefined;
 
@@ -75,6 +76,7 @@ export class TrialBook {
     if (page.nextCursor && this.cursors.has(page.nextCursor)) throw new DraftIssue('invalid');
     if (page.nextCursor) this.cursors.add(page.nextCursor);
     this.cursor = page.nextCursor;
+    this.skipped += page.skipped;
     for (const item of page.items) this.directory.set(item.occurrenceId, item);
     return page.items;
   }

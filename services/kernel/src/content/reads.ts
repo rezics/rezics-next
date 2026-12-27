@@ -1,3 +1,4 @@
+import type { DiscussionActivity } from './discussion-activity-schema.ts';
 import { ContentNotFoundError } from './read-errors.ts';
 import { reviewTagIds } from '@rezics/composition';
 import { citationFields, revisionCitations, type StoredReviewCitations } from './review-citations.ts';
@@ -207,7 +208,8 @@ export type ItemView = ItemFields & ContentPayload;
 export type WithheldPostEntry = ItemFields & WithheldPayload;
 export type RevisionView = Omit<StoredRevisionView, 'availability' | 'body' | 'sha256'> & ContentPayload;
 export type PostEntry = ItemView | (ErasedPlaceholder & { readonly restorableUntil?: string }) | WithheldPostEntry;
-export type ThreadView = Omit<StoredThreadView, 'firstPost'> & Readonly<{ firstPost: PostEntry }>;
+export type ThreadView = Omit<StoredThreadView, 'firstPost'> &
+  Readonly<{ firstPost: PostEntry; activity?: DiscussionActivity }>;
 
 /** Timing seam for composed tests. It runs after a read's initial Board and Access checks and before its final
  * disclosure; it never changes what the read returns. Production leaves it absent. */
@@ -254,8 +256,8 @@ export type NativeDraftMetadata = Readonly<{
   board: { id: string; title: string | null; realmId: string | null };
 }>;
 /** Exact Post identity under ordinary current disclosure, with no revision body selected.
- * The bounded opening-Post title shares this retained Thread observation; replies
- * never inherit the conversation title. This is internal metadata, not a Post DTO. */
+ * The full Thread title and its compact label share the retained opening observation.
+ * Replies inherit neither. This is internal metadata. */
 export type NativePostMetadata = Readonly<{
   id: string;
   threadId: string;
@@ -270,6 +272,7 @@ export type NativePostMetadata = Readonly<{
   kind: 'discussion' | 'review';
   documentKind: 'opening' | 'reply';
   title: string | null;
+  fullTitle: string | null;
   subjectIds: readonly string[];
 }>;
 export type NativeThreadSearchMetadata = Readonly<{
@@ -292,11 +295,14 @@ type Row = {
   board_id: string | null;
   parent_id: string | null;
   author_id: string | null;
+  author_erased?: boolean;
   published_by_delegate?: boolean;
   head_id: string | null;
   first_post_id: string | null;
   thread_kind: 'discussion' | 'review' | null;
   board_purpose: 'discussion' | 'reviews' | null;
+  answer_mode?: string;
+  answer_revision?: number;
   pin_revision?: (typeof readBoardBatch)['~reylo']['element']['pin_revision'];
   vote_citation: StoredReviewCitations;
   translations?: AvailablePayload['translations'] | null;
@@ -1337,7 +1343,12 @@ export async function readBoardPageCandidateSnapshot<T>(
   boardId: BoardId,
   context: ReadContext,
   decisions: ReadDecisions,
-  candidatePage: (client: AccessClient, partition: Partition, pinRevision: string) => Promise<T>,
+  candidatePage: (
+    client: AccessClient,
+    partition: Partition,
+    pinRevision: string,
+    answers: { mode: string; revision: number },
+  ) => Promise<T>,
   snapshotClient?: AccessClient,
 ): Promise<Readonly<{ board: BoardView; anchor: Anchored<BoardView>; candidate: T }> | null> {
   const observed = await batchSnapshot(
@@ -1354,7 +1365,12 @@ export async function readBoardPageCandidateSnapshot<T>(
       const realms = row.realm_id ? await batchRealms(client, [row.realm_id]) : [];
       // Candidate identities are inert. Read the range before evaluating the two
       // parent decisions, then discard it when either parent is hidden.
-      const candidate = await candidatePage(client, partition, row.pin_revision);
+      if (row.answer_mode === undefined || row.answer_revision === undefined)
+        throw new ProblemError('dependency_unavailable');
+      const candidate = await candidatePage(client, partition, row.pin_revision, {
+        mode: row.answer_mode,
+        revision: row.answer_revision,
+      });
       const checked = await decideBoardAndRealms(client, decisions, context.actor, [row], realms);
       const realmAllowed = !row.realm_id || checked.realms.get(row.realm_id) === true;
       if (!checked.boards.get(row.id) || !realmAllowed) return null;
@@ -1536,6 +1552,38 @@ export async function discloseBoardPageThreads(
   return { ...result, boardAnchor: result.boardAnchor! };
 }
 
+type DiscussionHead = { id: string; title: string | null; openingRevisionId: string };
+
+/** Prepare outside checkout. The Realm edge and both published openings are observed on the
+ * caller's single snapshot, including inside command admission before receipt replay. */
+export async function prepareDiscussionHeads(
+  dependencies: ContentReadDependencies,
+  context: ReadContext,
+  realmId: string,
+  attempt?: CommandAttempt,
+) {
+  const base = { pool: dependencies.pool, deadline: context.deadline };
+  const prepared = await prepareReadDecisions(dependencies.access, {
+    actor: context.actor,
+    actions: new Set(['realm:read', 'board:read', 'thread:read', 'post:read']),
+    context: attempt ? commandAccessContext(base, attempt) : base,
+    ...(attempt && { time: attempt.time }),
+  });
+  const decisions: ReadDecisions = attempt
+    ? { decide: (client, input) => prepared.decide(client, input, attempt.time) }
+    : prepared;
+  return async (client: AccessClient, boardId: string, threadIds: string[]) => {
+    if (threadIds.length > 100) throw new RangeError('At most 100 opening headers');
+    const heads = new Map<string, DiscussionHead>();
+    await discloseSelectedThreads(dependencies, threadIds, context, decisions, undefined, client, {
+      id: boardId,
+      realmId,
+      heads,
+    });
+    return heads;
+  };
+}
+
 async function discloseSelectedThreads(
   dependencies: ContentReadDependencies,
   inputThreadIds: readonly string[],
@@ -1543,24 +1591,29 @@ async function discloseSelectedThreads(
   decisions: ReadDecisions,
   inputSubjectScope?: { subjectId: string; placeId: string },
   snapshotClient?: AccessClient,
-  boardSelection?: Readonly<{
-    id: BoardId;
-    baseline: BoardView;
-    expectedRevisions: ReadonlyMap<string, string>;
-    query: string;
-  }>,
+  boardSelection?:
+    | Readonly<{
+        id: BoardId;
+        baseline: BoardView;
+        expectedRevisions: ReadonlyMap<string, string>;
+        query: string;
+      }>
+    | Readonly<{ id: BoardId; realmId: string; heads: Map<string, DiscussionHead> }>,
 ) {
   const boardId = boardSelection?.id;
-  const baseline = boardSelection && { ...boardSelection.baseline };
-  const query = boardSelection?.query ?? '';
+  const page = boardSelection && 'baseline' in boardSelection ? boardSelection : undefined;
+  const headers = boardSelection && 'heads' in boardSelection ? boardSelection : undefined;
+  const baseline = page && { ...page.baseline };
+  const query = page?.query ?? '';
   const threadIds = [...inputThreadIds];
-  const expectedRevisions = new Map(boardSelection?.expectedRevisions);
+  const expectedRevisions = new Map(page?.expectedRevisions);
   // Retain the Actor object carrying the Session proof and the original absolute deadline.
   const context: ReadContext = { ...inputContext };
   const subjectScope = inputSubjectScope ? { ...inputSubjectScope } : undefined;
   const ids = [...threadIds];
   if (boardId) ids.push(boardId);
   if (baseline?.realmId) ids.push(baseline.realmId);
+  if (headers) ids.push(headers.realmId);
   if (subjectScope) for (const threadId of threadIds) await dependencies.disclosureBarrier?.({ threadId });
   const result = await batchSnapshot(
     dependencies,
@@ -1568,9 +1621,16 @@ async function discloseSelectedThreads(
     context,
     async (client, anchors) => {
       let currentBoard: Row | undefined;
-      if (boardId && baseline) {
+      if (boardId) {
         [currentBoard] = await batchRows(client, 'board', [batchKey(boardId)]);
-        if (!currentBoard || signature(currentBoard) !== signature(boardRowFromView(baseline)))
+        if (
+          !currentBoard ||
+          (baseline && signature(currentBoard) !== signature(boardRowFromView(baseline))) ||
+          (headers &&
+            (currentBoard.realm_id !== headers.realmId ||
+              currentBoard.board_purpose !== 'discussion' ||
+              currentBoard.visibility !== 'published'))
+        )
           return { items: new Map<string, ThreadView | null>(), parentAllowed: false };
         if (subjectScope && (currentBoard.realm_id ?? GLOBAL_CONTEXT) !== subjectScope.placeId)
           return { items: new Map<string, ThreadView | null>(), parentAllowed: false };
@@ -1686,6 +1746,36 @@ async function discloseSelectedThreads(
           continue;
         if (withheld && !postPlaceholder.get(post.id)) continue;
         passed.push(id);
+      }
+      if (headers) {
+        // A readable tombstone or an explicit right to inspect a restricted revision cannot supply a link.
+        for (const id of passed) {
+          const thread = byThread.get(id)!;
+          const post = postByThread.get(id)!;
+          const revision = revisionByPost.get(post.id)!;
+          if (
+            thread.thread_kind !== 'discussion' ||
+            thread.publication_place_id !== headers.realmId ||
+            thread.visibility !== 'published' ||
+            thread.availability !== 'available' ||
+            !thread.published_at ||
+            post.id !== thread.first_post_id ||
+            post.visibility !== 'published' ||
+            post.availability !== 'available' ||
+            post.deleted_at ||
+            post.author_erased ||
+            revision.availability !== 'available' ||
+            revision.revision_restriction !== null ||
+            revision.id !== post.head_id
+          )
+            continue;
+          headers.heads.set(id, {
+            id,
+            title: thread.title,
+            openingRevisionId: revision.id,
+          });
+        }
+        return { items: new Map<string, ThreadView | null>(), parentAllowed: true };
       }
       let matched = new Set(passed);
       if (query && passed.length) {
@@ -2281,6 +2371,7 @@ async function disclose(
       )
         return null;
       if (revision.sha256 === null) throw new Error('Live revision is missing its body digest');
+      const fullTitle = post.id === current.thread.first_post_id ? current.thread.title : null;
       return {
         id: post.id,
         threadId,
@@ -2294,7 +2385,9 @@ async function disclose(
         visibility: post.visibility,
         kind: current.thread.thread_kind!,
         documentKind: post.id === current.thread.first_post_id ? 'opening' : 'reply',
-        title: post.id === current.thread.first_post_id ? (current.thread.title?.slice(0, 512) ?? null) : null,
+        fullTitle,
+        // Chapter and linked-Subject labels are capped at 512 UTF-16 units.
+        title: fullTitle?.slice(0, 512).replace(/[\uD800-\uDBFF]$/u, '') ?? null,
         subjectIds: revision.subject_ids,
       };
     }
@@ -3127,6 +3220,46 @@ export async function prepareRealmSubjectThreadDisclosure(
     },
   };
 }
+
+/** A delivery worker has a recipient account, without a client or delegated session. */
+export async function realmReadableByAccount(
+  dependencies: Pick<ContentReadDependencies, 'pool' | 'access'>,
+  accountId: string,
+  realmId: string,
+  context: Pick<ReadContext, 'deadline'>,
+): Promise<boolean> {
+  const realmRoute = routeOf(realmId);
+  if (realmRoute === null) return false;
+  const identity = { route: realmRoute, id: realmId };
+  try {
+    const decisions = await accountStandingCheck(dependencies.access, {
+      accountId,
+      action: 'realm:read',
+      target: { ...identity, eligibility: realmReadEligibility(identity) },
+      context: { pool: dependencies.pool, deadline: context.deadline },
+    });
+    return decisions[realmId] === true;
+  } catch (error) {
+    if (error instanceof ProblemError && error.code === 'not_found') return false;
+    throw error;
+  }
+}
+
+/** An erased public parent can stand in the path to a reply. Access must still
+ * admit the placeholder, the reply itself and every other row in the chain. */
+function isErasedReplyAncestor(thread: Row, post: Row, ancestor: Row): boolean {
+  return (
+    ancestor.kind === 'post' &&
+    ancestor !== post &&
+    ancestor.id !== thread.first_post_id &&
+    ancestor.availability === 'erased' &&
+    ancestor.visibility === 'published' &&
+    ancestor.revision_restriction === null &&
+    post.availability === 'available' &&
+    (post.visibility === 'published' || post.visibility === 'protected')
+  );
+}
+
 /** Send-time disclosure uses the ordinary read resources and current account standing,
  * without constructing a bearer principal. Release every observation before Access checks. */
 export async function postReadableByAccount(
@@ -3134,46 +3267,45 @@ export async function postReadableByAccount(
   accountId: string,
   threadId: string,
   postId: string,
-  context: Pick<ReadContext, 'deadline'>,
+  context: Pick<ReadContext, 'deadline'> & { purpose?: 'reply-activity' },
+  revisionId?: string,
 ): Promise<boolean> {
   try {
-    const observed = await snapshot(dependencies, threadId, context, (client) => chain(client, threadId, postId));
+    const observed = await snapshot(dependencies, threadId, context, (client) =>
+      chain(client, threadId, postId, revisionId),
+    );
     const initial = observed.value;
     if (!initial || initial.thread.visibility === 'draft' || initial.revision?.revision_restriction === 'hard')
       return false;
+    if (revisionId && initial.revision?.availability !== 'available') return false;
     const realmId = publicationRealm(initial.thread);
     if (realmId === undefined) return false;
+    const post = initial.posts[0];
     const check = async (row: Row) => {
+      const placeholder =
+        context.purpose === 'reply-activity' && !!post?.head_id && isErasedReplyAncestor(initial.thread, post, row);
       const decisions = await accountStandingCheck(dependencies.access, {
         accountId,
         action: `${row.kind}:read`,
         target: readResource(
           row,
           observed,
-          false,
-          false,
+          placeholder,
+          placeholder,
           false,
           undefined,
-          row === initial.posts[0] && initial.revision?.revision_restriction === 'public',
+          row === post && initial.revision?.revision_restriction === 'public',
         ),
         context: { pool: dependencies.pool, deadline: context.deadline },
       });
       return decisions[row.id] === true;
     };
-    const checkRealm = async () => {
-      if (!realmId) return true;
-      const identity = { route: route(realmId), id: realmId };
-      const decisions = await accountStandingCheck(dependencies.access, {
-        accountId,
-        action: 'realm:read',
-        target: { ...identity, eligibility: realmReadEligibility(identity) },
-        context: { pool: dependencies.pool, deadline: context.deadline },
-      });
-      return decisions[identity.id] === true;
-    };
+    const checkRealm = () => !realmId || realmReadableByAccount(dependencies, accountId, realmId, context);
     if (!(await checkRealm()) || !(await check(initial.thread))) return false;
     for (const row of initial.posts) if (!(await check(row))) return false;
-    const current = await snapshot(dependencies, threadId, context, (client) => chain(client, threadId, postId));
+    const current = await snapshot(dependencies, threadId, context, (client) =>
+      chain(client, threadId, postId, revisionId),
+    );
     if (fingerprint(initial) !== fingerprint(current.value)) return false;
     return checkRealm();
   } catch (error) {
@@ -5124,22 +5256,7 @@ async function readPostReferenceContexts<T>(
               while (current && chain.length < 33 && !seen.has(current.id)) {
                 if (current.thread_id !== thread.id) break;
                 if (!permitted.has(current) && !(exactHead && current === post)) {
-                  // A reader may still reach a reply through a deleted public parent. Require
-                  // an intact published slot in this thread and recheck the entire chain below.
-                  if (
-                    !requireOpening ||
-                    context.actor.kind !== 'account' ||
-                    current === post ||
-                    current.id === thread.first_post_id ||
-                    current.board_id !== thread.board_id ||
-                    current.availability !== 'erased' ||
-                    current.visibility !== 'published' ||
-                    current.revision_restriction !== null ||
-                    post.availability !== 'available' ||
-                    (post.visibility !== 'published' && post.visibility !== 'protected') ||
-                    !post.head_id
-                  )
-                    break;
+                  if (!requireOpening || !post.head_id || !isErasedReplyAncestor(thread, post, current)) break;
                   exactHead = { threadId: thread.id, postId: post.id, revisionId: post.head_id };
                 }
                 seen.add(current.id);

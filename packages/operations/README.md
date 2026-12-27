@@ -15,6 +15,7 @@ The adapter reads the remaining operations from the native mounts directly.
 | `@rezics/operations`          | Immutable descriptors, catalogue, rate declarations and protocol headers |
 | `@rezics/operations/protocol` | Session and idempotency header names and exact Library exposure markers  |
 | `@rezics/operations/problem`  | Problem codes, wire documents and possible command effects               |
+| `@rezics/operations/entries`  | Web product paths and stable Desktop workspace keys for navigation       |
 | `@rezics/operations/paths`    | Shared path helpers                                                      |
 | `@rezics/operations/resource` | Resource keys, Collection targets, summaries and membership              |
 

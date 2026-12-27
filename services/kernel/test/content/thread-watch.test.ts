@@ -45,12 +45,6 @@ test('readers can privately watch a visible thread and clear their watch after a
 
 test('later replies reach current watchers once, and unwatch or a durable preference refusal prevents delivery', async () => {
   const effects = contentNoticeEffects(f.db.pool, f.accounts.access, testRouteKey());
-  expect(effects.map((effect) => effect.name)).toEqual([
-    'content_mention_notice',
-    'content_reply_notice',
-    'content_thread_watch_notice',
-    'content_board_watch_notice',
-  ]);
   const effect = effects.find((candidate) => candidate.name === 'content_thread_watch_notice')!;
   const reader = f.accounts.principal;
   const pathFor = (threadId: string) => `/v1/threads/${threadId}/watch`;

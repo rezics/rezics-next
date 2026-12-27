@@ -104,7 +104,7 @@ test('a guest can read the discussion, follow its Realm and continue past a spar
   expect(empty).not.toContain(m.thread_posts_empty());
 });
 
-test('Questions carries a linked Subject list only from a current public Realm discussion', async () => {
+test('Questions carries a linked Subject list from the current discussion in its own public or protected Realm', async () => {
   const reading = await readingPage();
   const { realmId: id, title } = realm.realm;
   const subject = {
@@ -125,7 +125,10 @@ test('Questions carries a linked Subject list only from a current public Realm d
   const html = await render(page, undefined, true, origin);
   expect(html).toContain(`/questions?realm=${id}&amp;placeReturn=${encodeURIComponent(origin)}`);
   const protectedPage: ThreadReadingPage = { ...page, realm: { id, title, visibility: 'protected' } };
-  expect(await render(protectedPage, undefined, true, origin)).not.toContain('threadCursor');
+  expect(await render(protectedPage, undefined, true, origin)).toContain(
+    `/questions?realm=${id}&amp;placeReturn=${encodeURIComponent(origin)}`,
+  );
+  expect(await render(protectedPage, undefined, false, origin)).not.toContain('threadCursor');
   expect(await render(page, undefined, false, origin)).not.toContain('threadCursor');
 });
 

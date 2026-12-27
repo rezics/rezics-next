@@ -18,6 +18,9 @@ keep the whole manuscript on your computer.
 3. Choose **Save** to update the file or **Save As** to create a copy. Pick a new name
    for a copy. Save As leaves existing files alone.
 
+In a narrow window, open **File** for **New**, **Open** and **Save As**.
+**Save** stays on the toolbar.
+
 ## Find a scene
 
 Choose **Outline** or press **Ctrl+Shift+O** (**Command+Shift+O** on macOS).
@@ -70,6 +73,37 @@ If the file changes on disk, Find still searches your open draft. Use **Save**
 to check for a conflict and **Compare** to inspect the other version. A word
 added only on disk will be absent from your search results.
 
+## Make a chapter proof
+
+To send the last chapter of one volume and the first of the next, choose **Proof**
+or press **Ctrl+Shift+P** (**Command+Shift+P** on macOS) in Source or Live Preview.
+
+1. Search for a heading. For two chapters called *Ferry*, compare the volume,
+   the number within that heading level and the inclusive source lines. Use
+   **Down** to enter the list, **Page Down** to reach more headings and **Space**
+   to select or remove one. Changing the search keeps your choices.
+2. Choose **Selected** to see just the checked ranges in manuscript order.
+   A heading includes everything up to the next heading of the same or a higher
+   rank, including scenes and unsaved edits. To narrow a whole volume to one
+   chapter, clear the volume first. Headings inside lists, quotes and code
+   examples cannot split a chapter. Check the lines of underlined headings,
+   which can span a whole paragraph.
+3. Choose **Review proof**. Use **Left** and **Right** to switch chapters.
+   The arrows below a long chapter continue through its exact Markdown.
+   **Edit selection** returns to your choices. Check the first and last lines,
+   especially when a private note follows a chapter without its own heading.
+4. Choose **Save proof** and give the copy a new Markdown filename. Cancelling
+   the file picker keeps the review open. Wait for verification before sharing.
+   **Done** or **Esc** returns to your manuscript. Your editing position, undo
+   history, unsaved changes and any disk conflict stay with the original visit.
+   Closing the proof clears its choices.
+
+The copy joins only the selected source ranges with their original line endings.
+Parent names shown for orientation, unselected introductions and other chapters
+are omitted. A referenced image or footnote outside those ranges must be supplied
+separately. Review pages divide long text for reading. They have no printed size
+or page parity.
+
 ## Start another manuscript
 
 Choose **New** or press **Ctrl+N** (**Command+N** on macOS). If you have unsaved
@@ -97,16 +131,121 @@ shown beside your manuscript. The selected file may already contain your edits.
   draft. **Cancel** or **Esc** closes the comparison without moving the cursor
   or writing either version. Reopen **Compare** to include further edits.
 
-Large files, extensive changes or a long wait can limit the comparison to full
-text. Use the page arrows under each version to read it independently. If the
-other version is unreadable, you can still keep your draft.
+For each change, choose **Keep mine** or **Use disk**. For a replacement,
+**Keep both** puts your passage first and the disk passage on the next line.
+Check repeated headings and quotations for duplicates. **Next choice** skips
+to an undecided passage. You can revisit a change and pick a different reading.
 
-Choose **Save a Copy** or **Save As** and pick a new name before combining
-changes yourself. The editor opens your saved copy and leaves existing files alone.
+1. Once all changes have a choice, open **Review draft**. Use **Left** and
+   **Right** to check the choices in the combined text. **Back to changes**
+   returns to that passage. **Cancel** discards the choices.
+2. Choose **Apply to Draft**, or **Keep draft** if you kept every passage
+   from your edits. The editor checks the file again. If it changed, close
+   the review and compare again. Otherwise, continue in Source. **Undo**
+   reverses a combined edit. The file on disk stays untouched.
+3. Choose **Save a Copy** or **Save As** and pick a new name. The editor
+   opens your saved copy and leaves existing files alone.
+
+A recovery copy, large files, extensive changes or a long wait can limit you
+to inspection. Use the page arrows under each version to read long text.
+If the other version is unreadable, you can still save your draft separately.
+
+See [two revisions of one chapter](../../research/product-visits/markupmove.md)
+for a worked example and the limits of combining adjacent edits.
 
 Saving on disk leaves the [website](web.md) unchanged. To prepare a hosted book,
 start a draft in [Studio](../creation/studio.md). Its [shared editor](editor.md)
 saves revisions there independently of your file.
+
+## Headless Markdown session
+
+A trusted Bun host can edit one temporary manuscript without starting Tauri.
+Run `bun apps/local-editor/scripts/headless-journey.ts` from the repository root
+for a [working example](../../../apps/local-editor/scripts/headless-journey.ts).
+It creates its own files, edits a draft, follows a second page of matches, compares
+an external change, saves a copy and checks both files before removing them.
+
+Keep the [SDK](../../../apps/local-editor/src/headless.ts) in the host. Give
+`openMarkdownSession({ original, copy })` two canonical absolute `.md` paths in
+the same private temporary directory. Keep that directory stable for the visit.
+Use a regular UTF-8 original up to 16 MiB with no symbolic link or additional
+hard links. The host reads it without write access. Choose a new name for the copy.
+
+To keep one visit open over standard input, have the host set `original` and
+`copy` to those paths and start the [Bun example](../../../apps/local-editor/scripts/headless-session.ts)
+from the repository root.
+
+```sh
+bun apps/local-editor/scripts/headless-session.ts "$original" "$copy"
+```
+
+The first line reports `operations` and `state` or an open failure. Send one
+UTF-8 JSON request per line, up to 256 KiB. Wait for each JSON response and
+replace `VERSION` below with its latest `state.version`. Closing standard input
+discards an unsaved visit. A successful `saveCopy` prints the result and exits.
+
+```text
+{"id":"state"}
+{"id":"read","version":"VERSION"}
+{"id":"find","version":"VERSION","query":"Harbour"}
+```
+
+For direct SDK use, call `const visit = await openMarkdownSession({ original, copy })`.
+Give the caller the JSON catalog `editorOperations`. Its keys are operation IDs.
+Each entry describes its parameters and effect. Forward only JSON requests to
+`visit.run(request, signal?)`. Keep paths, the SDK and disposal in the host.
+Unknown fields are rejected. An open failure returns `{ ok: false, error, next }`.
+Each operation returns `ok`, the latest `state`, suggested `next` actions and either
+`data` or an `error` code. The host handles `request-grant` by choosing a fresh pair.
+
+- `{"id":"state"}` reports the version, dirty flag, selection, navigation, length,
+  line count, last observation of the original and whether the session has closed.
+  Include the current `version` in every other request. After `stale-version`,
+  inspect the current draft and reselect the range before editing.
+- `read` returns up to 32,768 UTF-16 units of Source. Line breaks count as one
+  unit. `edit` replaces `[from, to)` with `insert` in memory. Use zero-based Source
+  offsets and keep surrogate pairs together. Lines and columns start at one.
+  Each edit serializes the draft to enforce the same 16 MiB limit as the file.
+- `find` searches unsaved text and returns up to 20 matches with nearby words.
+  Pass a match's `from` and `to` to `jump`. Use `back` or `forward` to revisit a
+  selection. For `read`, `find` and `compare`, repeat the request with
+  `offset: data.nextOffset` while a next offset is present.
+- `check` rereads the original. If `state.original` is `changed`, `compare`
+  returns one change at a time with a Source jump range, or reports `identical`
+  or `full-text`. For full text, use `read` with `side: 'edits'` or
+  `side: 'external'`. Each side uses its own raw offsets including original
+  line endings. When the original is `unavailable`, only the draft can be read.
+- `chapters` lists up to 20 source ranges per request. Follow `nextOffset`.
+  Use `chooseChapter` with the returned one-based `line` and `include` set to
+  true or false. Repeating the same choice is harmless. On `overlap`, remove
+  the containing or contained choice first. List `chapters` with
+  `selectedOnly: true` to check the order. An edit clears the choices.
+- `readProof` starts at `chapter: 0` in that order. Follow `nextOffset` in
+  each chapter, then `nextChapter` with offset zero. Concatenating the returned
+  text reproduces the proposed file, including original line breaks. A change
+  of version requires another review. `saveProof` writes the entire selection
+  to the granted copy after review starts. Check both verification results.
+  The draft stays open. Once `state.copyWritten` is true, neither save operation
+  can use this grant again.
+- `saveCopy` stages the whole draft, then checks the original again. If this
+  reveals a new change, `original-changed` keeps the draft open for review.
+  Use the returned version to save an independent copy. Publication requires
+  [hard link support](https://man7.org/linux/man-pages/man2/link.2.html).
+  If the name is taken, `destination-exists` leaves the other file intact.
+
+After creating the copy, the SDK rereads both files. `data.verification.original`
+compares the original with its last observation before publication.
+`data.verification.copy` compares the new file with the serialized draft or proof.
+Each reports `match`, `changed` for different content or `unavailable` if the
+file cannot be safely identified and read. The result contains no paths or
+file text. Even if verification fails, `data.saved` remains true. Inspect the
+files in the host and avoid repeating the write.
+
+Run one request at a time. Overlapping requests return `busy`. An aborted
+`AbortSignal` stops dispatch. A running search also checks between batches
+and returns `cancelled` without moving the selection. Once a save starts,
+wait for its result. Only a successful whole-draft save closes the session. To abandon
+a draft, call `visit.dispose()` when idle. It returns false during a request.
 
 ## Design and limits
 
@@ -146,6 +285,17 @@ the next block to finish a match. The scan yields between batches, retaining
 one checkpoint per matching block. Result 21 starts a new page of up to 20
 rows. Reading a page skips earlier blocks by count and rescans only the blocks
 needed for those rows. A common letter still requires scanning the full draft.
+
+For a [chapter proof](../../../apps/local-editor/src/proof-selection.ts), the
+[outline parser](../../../apps/local-editor/src/outline-index.ts) reads the whole
+draft and walks its original separators once. The window does this in a worker.
+It retains one range per heading, filters titles across the index and shows up
+to 40 at once. Checking a choice looks up its neighbours in source order and
+copies the selected list. Review and writing use the same disjoint slices.
+The 501st line is still part of the proof even if Live Preview ends at line 500.
+Review splits long text near 32,768 UTF-16 units without splitting a surrogate
+pair or CRLF. Saving joins the full selection and reads back the file, up to
+the same 16 MiB limit as Open.
 
 [Navigation](../../../apps/local-editor/src/manuscript-navigation.ts) keeps up
 to 50 places in memory for this visit. Source positions move with edits. Removing

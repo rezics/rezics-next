@@ -13,6 +13,8 @@ import { ProfileReadingResponse, ProfileReadingStatus } from './reader-presentat
 import type { ProfileReading } from './reader-presentation/adapter';
 import { profileNavigation } from './navigation';
 import { AuthorSearch } from './activity-search/field';
+import { CopyLink } from '../../media/copy-link';
+import { isCanonicalPublicHandle } from './handle';
 import { PublicAccountLinks } from './view';
 import { ContributionWindowRouteScope, type ContributionWindowRoute } from './contribution-windows/route';
 import { AccountStaffLinks } from '../staff-navigation/links';
@@ -117,6 +119,13 @@ export function PublicProfilePage({
               accountActions={
                 <>
                   {props.accountActions}
+                  {publicProfile && isCanonicalPublicHandle(handle) && active === 'overview' && (
+                    <CopyLink
+                      key={JSON.stringify([publicProfile.id, handle, props.locale])}
+                      href={accountHref(props.locale, handle)}
+                      label={m.profile_showcase_copy()}
+                    />
+                  )}
                   {profileReport}
                 </>
               }

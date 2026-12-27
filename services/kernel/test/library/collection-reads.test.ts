@@ -684,6 +684,31 @@ test('member pages preserve order and let a curator manage a withheld occurrence
   );
 });
 
+test('a public agenda seeks past ordinary entries and restarts a split date after a note edit', async () => {
+  const shelf = await create(owner, { title: 'Programme', visibility: 'public' });
+  const later = await add(owner, shelf.id, subjectA, { note: '[readalong 2028-03-10] Epilogue' });
+  await add(owner, shelf.id, subjectB, { note: 'Introduction' });
+  await add(owner, shelf.id, subjectA, { note: '[readalong 2027-02-29] Invalid' });
+  const first = await add(owner, shelf.id, subjectA, { note: '[readalong 2028-02-29] Morning' });
+  const second = await add(owner, shelf.id, subjectA, { note: '[readalong 2028-02-29] Evening' });
+  const start = '2027-02-28';
+  const read = (cursor: string | null) => reads.listReadings(anonymous, shelf.id, start, { limit: 1, cursor });
+  const malformed = await read(null);
+  expect(malformed.members).toEqual([]);
+  expect(malformed.next).toBeTruthy();
+  const morning = await read(malformed.next);
+  expect(morning.members).toEqual([memberOf(first)]);
+  expect(morning.next).toBeTruthy();
+  expect((await read(morning.next)).members).toEqual([memberOf(second)]);
+  expect(
+    await refusal(reads.listReadings(anonymous, shelf.id, '2028-02-29', { limit: 1, cursor: morning.next })),
+  ).toMatchObject({ code: 'invalid_cursor' });
+  await commands.updateMemberNote(owner, shelf.id, later.id, { note: '[readalong 2028-02-01] Moved' }, key());
+  expect(await refusal(read(morning.next))).toMatchObject({ code: 'stale_cursor' });
+  const refreshed = await reads.listReadings(anonymous, shelf.id, '2028-02-01');
+  expect(refreshed.members.map((member) => member.id)).toEqual([later.id, first.id, second.id]);
+});
+
 test('a cursor from before a respacing is stale_cursor', async () => {
   const shelf = await create(owner, { title: 'Respaced', visibility: 'private' });
   const anchor = await add(owner, shelf.id, subjectA, { note: 'Anchor' });

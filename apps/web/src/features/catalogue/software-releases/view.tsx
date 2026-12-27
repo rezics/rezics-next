@@ -157,13 +157,19 @@ export function SoftwareApplicationFacts({
 }
 
 export function SoftwareReleaseFacts({
+  children,
   fields,
   fileScope,
   locale,
   realm,
   returnTo,
   sourcesInFooter,
-}: Reading & { fields: SoftwareFacts; sourcesInFooter?: boolean; fileScope?: FileScope | undefined }) {
+}: Reading & {
+  children?: ReactNode;
+  fields: SoftwareFacts;
+  sourcesInFooter?: boolean;
+  fileScope?: FileScope | undefined;
+}) {
   const facts = useReleaseHeadingFocus(returnTo);
   if (fields.kind !== 'release') return null;
   const files = fields.links.find(({ property }) => property === 'rezics:hasFile');
@@ -252,6 +258,7 @@ export function SoftwareReleaseFacts({
           <Licenses fields={fields} locale={locale} sourcesInFooter={sourcesInFooter} />
         </FactRows>
       )}
+      {children}
       {files && <ReleaseFiles files={files} scope={fileScope} locale={locale} realm={realm} returnTo={returnTo} />}
     </div>
   );
@@ -376,7 +383,7 @@ export function SoftwareReleaseHistory({
         )}
       </span>
     );
-    return { statement, release, label, reference: siblings ? shortenIdentifier(release.id,siblings) : undefined };
+    return { statement, release, label, reference: siblings ? shortenIdentifier(release.id, siblings) : undefined };
   });
   return (
     <div {...region}>

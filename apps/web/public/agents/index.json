@@ -5,7 +5,7 @@
     {
       "topic": "api",
       "name": "rezics-api",
-      "description": "Discover available REZICS tools and inspect the installed Kernel API for the current viewer.",
+      "description": "Find enabled REZICS tools, selected exports in a trusted host and installed Kernel operations for the current viewer.",
       "href": "/agents/skills/rezics-api/SKILL.md"
     },
     {
@@ -19,6 +19,12 @@
       "name": "rezics-feeds",
       "description": "Curate Home or Following, preview ranking rules and edit private feeds, tabs and sidebar groups.",
       "href": "/agents/skills/rezics-feeds/SKILL.md"
+    },
+    {
+      "topic": "library",
+      "name": "rezics-library",
+      "description": "Find where to resume in a private REZICS Library or inspect one page of a confirmed personal export with a trusted host.",
+      "href": "/agents/skills/rezics-library/SKILL.md"
     },
     {
       "topic": "subjects",

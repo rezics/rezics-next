@@ -1,7 +1,7 @@
 import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { SessionRecoveryPage } from '../session';
@@ -12,7 +12,7 @@ import { useLibraryWorkspaceAdmission } from './workspace/library-workspace-admi
 import { LoanControls } from './loan-controls';
 import { LoanFacts, LoanIdentity, LoanReferences } from './loan-reading';
 import { readExactLoanCurrent } from './loans-actions';
-import { loanAddressId, type LoansQuery } from './loans-query';
+import { loanAddressId, loanCalendarDay, type LoansQuery } from './loans-query';
 import { useManagementCurrentOrigin } from './management-current-origin';
 
 const operations = ['copy.list', 'copy.update', 'copy.get'] as const;
@@ -39,6 +39,10 @@ export function ExactLoanCurrent({
   const loanId = loanAddressId(id);
   const origin = useManagementCurrentOrigin(subject, JSON.stringify([id, locale]), 'copy.list', hydrated, operations);
   const heading = useRef<HTMLHeadingElement>(null);
+  const [changedVisit, setChangedVisit] = useState<string>();
+  const saved = useCallback(() => setChangedVisit(origin.id), [origin.id]);
+  const back =
+    changedVisit === origin.id && returnSearch?.cursor ? { ...returnSearch, cursor: undefined } : returnSearch;
   const allowed = hydrated && value.allowed[0] === true && !!subject && origin.isCurrent();
   const reviewId = allowed && returnSearch?.filter ? loanId : undefined;
 
@@ -49,7 +53,7 @@ export function ExactLoanCurrent({
     <section className="min-w-0 max-w-4xl space-y-4 [overflow-wrap:anywhere]">
       <Link
         to="/library/loans"
-        search={returnSearch ?? {}}
+        search={back ?? {}}
         state={(previous) => ({ ...previous, loanReviewId: reviewId })}
         resetScroll={!reviewId}
         preload={false}
@@ -69,6 +73,8 @@ export function ExactLoanCurrent({
           locale={locale}
           subject={subject}
           origin={origin}
+          cutoff={loanCalendarDay(returnSearch?.dueThrough)}
+          onSaved={saved}
           focusResult={() => heading.current?.focus()}
         />
       ) : hydrated && session.state === 'signed-out' ? (
@@ -87,12 +93,16 @@ function ExactLoanRead({
   locale,
   subject,
   origin,
+  cutoff,
+  onSaved,
   focusResult,
 }: {
   loanId: string;
   locale: Locale;
   subject: string;
   origin: ReturnType<typeof useManagementCurrentOrigin>;
+  cutoff: string | undefined;
+  onSaved: () => void;
   focusResult: () => void;
 }) {
   const [invalidVersion, setInvalidVersion] = useState<number | null>(null);
@@ -158,6 +168,8 @@ function ExactLoanRead({
         <LoanControls
           key={readVersion}
           item={ready.item}
+          cutoff={cutoff}
+          onSaved={onSaved}
           today={ready.boundary.today}
           originating={{ ...guard, viewer: subject }}
           disabled={query.isFetching}

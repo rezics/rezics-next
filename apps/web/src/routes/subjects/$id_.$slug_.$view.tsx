@@ -1,6 +1,7 @@
 import { ClassificationReaderContext } from '../../features/pages/subject-classification-assessment-view';
 import { useOperationAdmission } from '../../kernel/exposure';
 import { questionListReturn } from '../../threads/publication-return';
+import { subjectReplyStatus } from '../../threads/subject-discussion-selection';
 import { SubjectCommunityRealmSettings } from '../../community/subject-community-realm-settings';
 import { contextSubjectAddress } from '../../features/pages/context-subject';
 import { PendingPage } from '../../shell/pending';
@@ -151,12 +152,14 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
   validateSearch: (search: Record<string, unknown>) => {
     const node = validatePageNode(search.node);
     const realm = validatePageRealm(search.realm);
+    const replyStatus = subjectReplyStatus(search.replyStatus);
     const streamProperty = search.streamProperty;
     const streamDirection = search.streamDirection;
     const validatedStreamDirection: 'forward' | 'inverse' | undefined =
       streamDirection === 'forward' || streamDirection === 'inverse' ? streamDirection : undefined;
     if (
       (search.cursor !== undefined && node === undefined) ||
+      (search.replyStatus !== undefined && !replyStatus) ||
       (streamProperty !== undefined &&
         (typeof streamProperty !== 'string' ||
           !streamProperty.trim() ||
@@ -170,6 +173,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     return {
       cursor: search.cursor,
       communityCursor: validateViewCursor(search.communityCursor),
+      replyStatus,
       realmsCursor: validateViewCursor(search.realmsCursor),
       realm,
       reviewPlace: validatePageRealm(search.reviewPlace),
@@ -189,6 +193,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
   loaderDeps: ({ search }) => ({
     cursor: search.cursor,
     communityCursor: search.communityCursor,
+    replyStatus: search.replyStatus,
     realmsCursor: search.realmsCursor,
     realm: search.realm,
     reviewPlace: search.reviewPlace,
@@ -226,9 +231,10 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       )
         throw notFound();
       const locale = getLocale();
-      const sort = validateSubjectThreadSort(deps.sort, 'discussion');
+      const sort = deps.sort === 'active' ? 'active' : validateSubjectThreadSort(deps.sort, 'discussion');
       const search = new URLSearchParams({
         ...(sort ? { sort } : {}),
+        ...(deps.replyStatus ? { replyStatus: deps.replyStatus } : {}),
         ...(deps.realm ? { realm: deps.realm } : {}),
         ...(view === 'questions' && deps.placeReturn ? { placeReturn: deps.placeReturn } : {}),
         ...(deps.communityCursor ? { communityCursor: deps.communityCursor } : {}),
@@ -256,6 +262,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
             data: {
               id: frame.id,
               sort,
+              replyStatus: deps.replyStatus,
               view,
               locale,
               ...(deps.realm ? { realm: deps.realm } : {}),
@@ -283,7 +290,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
         cursor: deps.communityCursor ?? deps.realmsCursor,
       };
     }
-    if (deps.communityCursor !== undefined || deps.realmsCursor !== undefined) throw notFound();
+    if (deps.communityCursor !== undefined || deps.realmsCursor !== undefined || deps.replyStatus !== undefined)
+      throw notFound();
     const reader =
       deps.realm || deps.board || deps.reviewPlace
         ? await awaitSubjectRoute(signal, () =>

@@ -512,7 +512,11 @@ test.serial(
     const history = boardHistory(`growth-realm-board-read-${randomUUID()}`);
     const read = async (boardId: string) => {
       const realmId = places.get(boardId)!;
-      const policy = await readPublicationPolicy(db.pool, { placeId: realmId, kind: 'discussion' }, Date.now() + 10_000);
+      const policy = await readPublicationPolicy(
+        db.pool,
+        { placeId: realmId, kind: 'discussion' },
+        Date.now() + 10_000,
+      );
       expect(policy).toBe(boardId);
       const result = await request('GET', listing(boardId), { bearer });
       expect(result.response.status).toBe(200);
@@ -887,6 +891,7 @@ function candidateRows(
         board_id: boardId,
         thread_id: threadId,
         created_at: at,
+        published_at: at,
         source_epoch: 1,
         source_position: position,
         source_revision_id: revisionId,
@@ -935,6 +940,7 @@ function otherBoardCandidatePopulation(
             board_id: otherBoardId,
             thread_id: threadId,
             created_at: createdAt,
+            published_at: createdAt,
             source_epoch: 1,
             source_position: ordinal + 1,
             source_revision_id: null,

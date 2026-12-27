@@ -1,3 +1,4 @@
+import { watchlist } from './film-watchlist';
 import activeDefinitions from '../recorded/definitions-active.json';
 import { recordedProgressPresentation } from './library-progress-labels';
 import type { FakeRoute } from '../fake-modules';
@@ -10,6 +11,7 @@ import { standardRatingQuestion } from './ratings';
 import { shelfArtwork } from '../fixtures/library-artwork';
 
 export type MemberShelfState =
+  | 'watchlist'
   | 'populated'
   | 'sparse'
   | 'large'
@@ -582,6 +584,19 @@ export function createMemberShelfFixture() {
       collectionCount = collections;
       titlePrepared = false;
       const original = next === null || next === 'first-use' ? [] : memberEntries();
+      if (next === 'watchlist') {
+        const template = original.find((row) => row.subject.type === 'schema:Movie')!;
+        population = watchlist.map((film, index) => ({
+          ...template,
+          subjectId: film.id,
+          incarnationId: id(2800 + index),
+          createdAt: film.added,
+          updatedAt: film.added,
+          lastActivityAt: film.added,
+          subject: { ...template.subject, id: film.id, label: { value: film.title, language: 'en' }, cover: null },
+        }));
+        return;
+      }
       population =
         next === 'extended'
           ? largeEntries(original, 8227)

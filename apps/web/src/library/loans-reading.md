@@ -32,7 +32,7 @@ the holding until it settles. Replacing the holding revision or losing the visit
 
 Open and History keep the direction filter. Discard inactive loan windows so a return recorded in one visit
 cannot reappear as an open loan after visiting History. Only Open admits a due-through day. Review links to a fresh exact
-Loan read. Back to loans carries the validated list predicates and cursor. A direct visit or invalid return
+Loan read. Back to loans carries the validated list predicates and any still usable cursor. A direct visit or invalid return
 address links to the first open page. Return parameters supply no point-read authority. Calendar downloads
 continue to omit the loan link unless selected and never include list predicates or a cursor. Show the
 saved all-day date next to the export and distinguish it from a proposed extension. Calendar alerts and
@@ -72,6 +72,20 @@ operations; a read never resets an unknown command. A saved receipt gets focus o
 and focus has not moved elsewhere. Closing preserves the mounted selection, including an unresolved command, for
 reopening. While pending or uncertain, another row cannot replace that selection. Hidden, missing and deleted
 context stays explicit; concealed people have no guessed identity or destination.
+
+### Choosing a deadline across pages
+
+Follow [the reading group](../../../../docs/library/loans.md#planning-a-reading-group). Project
+shortcuts and relative day counts from the accepted Gregorian UTC boundary. Focus that day in an
+empty Calendar without selecting it. Omit shortcuts outside 0001–9999. Choosing a predicate starts
+one native first page. Preserve it through More and exact review. A cutoff on an exact return link can
+suggest a draft date within the admitted extension range. It supplies no command authority.
+
+The first failure is a change to loan 21. The old continuation now refers to an obsolete generation.
+After a receipt, omit it from return links and replace More with a fresh read from the start. Retain the
+receipt until the reader leaves or refreshes. A rejected continuation also offers First page. Each
+step reads one bounded window, with no scan to recreate the old position or estimate totals. Keep
+a transport retry distinct from that restart and from retrying an uncertain command.
 
 ### Comparing a saved return with an open loan
 

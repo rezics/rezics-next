@@ -1,6 +1,8 @@
+import { linkChange } from './discussion-links-schema';
 import {
   isPlatformClosedError,
   type DiscussionAssignmentInput,
+  type DiscussionLinkInput,
   type DiscussionClassificationsPage,
   type DiscussionClassificationsQuery,
   type KernelClient,
@@ -40,6 +42,7 @@ const requestSelection = v.pipe(
   v.check((value) => singleClassificationRead(value)),
 );
 const entry = { id, boardId: id, title: v.nullable(v.pipe(v.string(), v.maxLength(1024))), choices };
+const filingCapacity = v.picklist(['author', 'delegate', 'manager']);
 const response = v.strictObject({
   realmId: id,
   canManage: v.boolean(),
@@ -53,7 +56,7 @@ const response = v.strictObject({
       ...entry,
       revision,
       openingRevisionId: id,
-      canClassify: v.boolean(),
+      filingAs: v.nullable(filingCapacity),
       approvable: v.pipe(v.array(id), v.maxLength(64)),
     }),
   ),
@@ -64,7 +67,7 @@ const decision = v.strictObject({
   ...target.entries,
   threadId: id,
   key: id,
-  asManager: v.boolean(),
+  filingAs: filingCapacity,
   policyRevision: revision,
   revision,
   openingRevisionId: id,
@@ -79,9 +82,10 @@ type Read = Awaited<ReturnType<typeof displayClassifications<DiscussionClassific
 
 function matches(page: DiscussionClassificationsPage, realmId: string, query: DiscussionClassificationsQuery) {
   if (!v.is(response, page) || page.realmId !== realmId || page.thread?.id !== query.threadId) return false;
+  if (page.thread?.filingAs && (page.thread.filingAs === 'manager') !== page.canManage) return false;
   if (query.fieldsOnly && !fieldsAlone(page)) return false;
   if (query.threadId && (page.discussions.length || page.nextCursor)) return false;
-  if (!matchesAcceptance(page, query.answerStatus)) return false;
+  if (!matchesAcceptance(page, query.answerStatus, query.replyStatus)) return false;
   if (query.questionsOnly && page.discussions.some((row) => !row.question)) return false;
   if (page.nextCursor === query.cursor) return false;
   const visible = new Set(page.subjects.map((item) => item.id));
@@ -134,6 +138,7 @@ export const readManagedClassifications = createServerFn({ method: 'GET' })
             (query.cursor ||
               query.query ||
               query.answerStatus ||
+              query.replyStatus ||
               query.subjectId ||
               query.emptyFieldId ||
               query.filters ||
@@ -183,5 +188,30 @@ export const setDiscussionClassification = createServerFn({ method: 'POST' })
       return { kind: 'saved', revision: result.data.revision };
     } catch (error) {
       return { kind: isPlatformClosedError(error) ? 'denied' : 'unknown' };
+    }
+  });
+
+export const setDiscussionLink = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => v.parse(linkChange, input))
+  .handler(async ({ data }): Promise<'saved' | 'denied' | 'conflict' | 'unknown'> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const { subject, realmId, threadId, key, ...input } = data;
+    try {
+      const client = await forViewer(getRequest(), subject);
+      if (!client) return 'denied';
+      const body: DiscussionLinkInput = input;
+      const result = await client
+        .realms({ realmId })
+        .discussionLinks({ threadId })
+        .put(body, {
+          headers: { 'idempotency-key': JSON.stringify(key) },
+        });
+      if (result.status === 401 || result.status === 403 || result.status === 404) return 'denied';
+      if (result.status === 400 || result.status === 409 || result.status === 422) return 'conflict';
+      return result.status === 200 && !result.error && result.data?.linked === !input.removeLinkId
+        ? 'saved'
+        : 'unknown';
+    } catch (error) {
+      return isPlatformClosedError(error) ? 'denied' : 'unknown';
     }
   });

@@ -1,11 +1,7 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { readContentConfig } from '../../src/content/config.ts';
-import { createKernel, type Kernel } from '../../src/http/kernel.ts';
+import type { Kernel } from '../../src/http/kernel.ts';
 import { routeOf } from '../../src/route/route.ts';
-import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
 import { postPublicationFixture, type PublicationPost } from './support/post-publication-fixture.ts';
 import type { ContentCredential } from './support/system.ts';
 
@@ -79,22 +75,16 @@ async function call(
   return text;
 }
 
-test('the question author and Realm moderator manage the exact accepted reply at the configured publication place', async () => {
+test('a Realm manager narrows acceptance without discarding the discussion author or moderator’s exact choice', async () => {
   const fixture = await postPublicationFixture();
   try {
     const { other: author, moderator } = fixture.system.actors;
-    const disabled = fixture.system.kernel;
-    const active = createKernel({
-      pool: fixture.pool,
-      access: fixture.system.access,
-      routeKey: fixture.system.routeKey,
-      tokens: fixture.system.tokenKeys,
-      receiptKeys: testReceiptKeys(),
-      requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
-      content: readContentConfig({ CONTENT_ACCEPTED_ANSWER_PLACE_ID: fixture.realm.realmId }),
-      writeRate: createWriteRateLimiter({ secret: crypto.randomUUID() + crypto.randomUUID() }),
-      ratePeer: () => '127.0.0.1',
-    });
+    const active = fixture.system.kernel;
+    const policy = '/v1/publication-places/' + fixture.realm.realmId + '/answer-policy';
+    const manager = fixture.author;
+    const policyState = async () => JSON.parse(await call(active, policy, 200, manager));
+    expect(await policyState()).toEqual({ placeId: fixture.realm.realmId, revision: 0, mode: 'off', canManage: true });
+    await call(active, policy, 403, author, { mode: 'discussions', expectedRevision: 0 });
     const question = await fixture.call(
       'POST',
       '/v1/threads',
@@ -124,8 +114,8 @@ test('the question author and Realm moderator manage the exact accepted reply at
       answer: Answer | null,
       status = 204,
     ) => call(active, endpoint, status, actor, { expectedSelectionId, answer });
-    const open = async (actor?: ContentCredential, kernel = active): Promise<ReadingPage> =>
-      JSON.parse(await call(kernel, readingPage, 200, actor));
+    const open = async (actor?: ContentCredential): Promise<ReadingPage> =>
+      JSON.parse(await call(active, readingPage, 200, actor));
     const shown = (page: ReadingPage, postId: string) => {
       const post = page.replies.items.find(({ id, availability }) => id === postId && availability === 'available');
       if (!post || post.availability !== 'available')
@@ -160,9 +150,14 @@ test('the question author and Realm moderator manage the exact accepted reply at
     expect(await realmOperations(author)).toEqual([]);
 
     // The same admitted Thread remains readable with the feature disabled.
-    await call(disabled, endpoint, 404, author);
-    await call(disabled, endpoint, 404, author, { expectedSelectionId: null, answer: firstAnswer });
-    expect((await open(undefined, disabled)).acceptedAnswer).toBeUndefined();
+    await call(active, endpoint, 404, author);
+    await call(active, endpoint, 404, author, { expectedSelectionId: null, answer: firstAnswer });
+    expect((await open(author)).answerSelectionEnabled).toBeUndefined();
+    await call(active, policy, 204, manager, { mode: 'questions', expectedRevision: 0 });
+    await decide(author, null, firstAnswer, 404);
+    await call(active, policy, 412, manager, { mode: 'discussions', expectedRevision: 0 });
+    await call(active, policy, 204, manager, { mode: 'discussions', expectedRevision: 1 });
+    expect((await open(author)).answerSelectionEnabled).toBe(true);
     expect(await read(author)).toMatchObject({ selectionId: null, answer: null });
 
     // A visitor needs a signed-in account. A signed-in reader still needs answer authority.
@@ -176,7 +171,11 @@ test('the question author and Realm moderator manage the exact accepted reply at
     const chosen = await read(author);
     expect(chosen).toMatchObject({ selectionId: expect.any(String), answer: firstAnswer });
     expect((await open()).acceptedAnswer).toMatchObject(firstAnswer);
-    expect((await open(undefined, disabled)).acceptedAnswer).toBeUndefined();
+    await call(active, policy, 204, manager, { mode: 'questions', expectedRevision: 2 });
+    expect((await open()).acceptedAnswer).toBeUndefined();
+    await decide(author, chosen.selectionId, null, 404);
+    await call(active, policy, 204, manager, { mode: 'discussions', expectedRevision: 3 });
+    expect(await read(author)).toMatchObject(chosen);
 
     // The reply changes before the author acts on the earlier revision.
     const revised = await fixture.revise(alternate, { body: fromPlainText('Use the revised library reference.') });

@@ -1,7 +1,8 @@
 # Public notebooks
 
 [Knowledge workspaces](../knowledge-workspaces.md#writer-and-reader-experience) ·
-[Public reading](../../apps/web/src/knowledge/public-reading.md)
+[Public reading](../../apps/web/src/knowledge/public-reading.md) ·
+[Reading list or publishing site?](../research/product-visits/anthology.md)
 
 A writer has published two analyses under different private parents. The second
 belongs first in a reading sequence. Open **Publication** on either saved note,
@@ -21,8 +22,30 @@ and any later draft in place. Only a known published version supplies this actio
    **Edit selection** returns to the working order. Copy the link to keep or share it.
    If the clipboard is blocked, select the address manually.
 
-The [reader](../../apps/web/src/routes/knowledge/series.tsx) opens at
-`/knowledge/series`. Each title opens in another tab so the order stays in view.
+## Read and cite one note
+
+Open a shared [notebook](../../apps/web/src/routes/knowledge/series.tsx) at
+`/knowledge/series`. Select a row to read that publication in place. **Next note**
+and **Previous note** follow the curator's order. **Contents** rechecks the set
+and returns focus to the entry just read. Browser Back follows the guest's
+visit. A fragment such as `#note-2` selects only an existing position within
+the validated set. A missing or out-of-range position opens the contents.
+
+Use **Copy exact citation** to send just this note. The address on Main omits
+the order, position and other selections. **Exact citation** opens the
+standalone reader for passage links and source inspection. If copying fails,
+focus the address field to select it.
+
+Follow a numbered reference to see whether it cites the whole document or
+one passage. **Read again** on an unavailable reference rechecks the note
+you are reading. The new public disclosure determines whether that reference
+has a destination. It cannot replace a missing entry in the notebook.
+
+While arranging notes, titles still open separate tabs. During review, read
+in place and use **Contents** to return to the revised order. The preview
+position stays in this tab because the original address may describe a
+different order. Use the reviewed link to send the new notebook.
+
 A guest can make a new version of a set. A changed order has a different address.
 Closing the tab loses changes that have no saved link. There is no claim that
 the curator wrote every note or that a publisher endorsed the order.
@@ -47,23 +70,29 @@ the missing selection, even if its text is identical.
 
 A failed reading hides the entry's title, excerpt and link. Its ordinal comes
 only from the shared order. Other readable entries retain their positions.
-Retry reads the set again. To share a repaired set, explicitly remove or replace
-the failed selection and review again. A prior link still identifies its original
-set. Only the note's publisher can withdraw it through the existing publication
-controls. Already delivered text cannot be recalled.
+Retry in the [reading view](../../apps/web/src/knowledge/series/reading.tsx)
+checks just that entry. Continue to the adjacent position or return to the
+contents, where retry reads the set again. To share a repaired set, explicitly
+remove or replace the failed selection and review again. A prior link still
+identifies its original set. Only the publisher can withdraw a note through
+the existing publication controls. Already delivered text cannot be recalled.
 
 ## Bounds and acceptance
 
-One note already had a reading link. The second previously required sending a
-separate link and explaining the order, or opening Research to compare sources.
+The first transition between notes used to require finding the contents tab
+and opening another tab. Next now needs one exact read regardless of position.
 This [workspace](../../apps/web/src/knowledge/series/workspace.tsx) uses Research's
 public link admission, Subject lookup and four-source ceiling. A fifth note needs
 another set. Inputs are at most 4,096 characters per pasted address and 6,400
 for the encoded set query. Reordering and removal use local state. Opening,
 adding, undoing, reviewing, returning to the tab or retrying checks at most
-four notes in order, each via one native document read. Only one full body
-(up to 2 MiB) is processed at a time per pass. Each retains a summary with at most
-72 code points of visible text. Subject browsing keeps its own page and continuation.
+four notes in order in the contents, each via one native document read.
+Only one full body (up to 2 MiB) is processed at a time per pass. Each row
+retains a summary with at most 72 code points of visible text. Reading a note,
+changing position or returning to the reading tab costs one anonymous read of
+the selected citation. Only that body is retained. The reader uses the public
+reference manifest and public media selection. Subject browsing keeps its own
+page and continuation.
 No cost grows with the number of private siblings. See
 [publication and reference costs](../knowledge-workspaces.md#launch-operation-bounds).
 
@@ -71,6 +100,9 @@ In the [mounted examples](../../apps/web/src/stories/content/knowledge/public-no
 reverse the two same-title notes. Verify the order in the link. Withdraw one
 between selection and review, then compare a temporary interruption with an
 unavailable citation. Neither failed read should offer a new sharing link.
+Open the second position directly and compare its copied citation with the
+one reached through the first note. In **Replaced publication** verify that
+the same revision under another publication supplies neither text nor a link.
 
 ## Reference decisions
 

@@ -1,4 +1,6 @@
 import { m } from '../../paraglide/messages.js';
+import { roleOptions } from './role-options';
+
 const labels = {
   opening: m.work_role_opening,
   ending: m.work_role_ending,
@@ -20,23 +22,7 @@ const labels = {
   mv: m.work_role_mv,
   clip: m.work_role_clip,
 };
-const choices: Record<string, readonly (keyof typeof labels)[]> = {
-  'rezics:musicUse': [
-    'opening',
-    'ending',
-    'theme',
-    'insert',
-    'background',
-    'soundtrack',
-    'image',
-    'character',
-    'promo',
-    'sample',
-  ],
-  'rezics:workUse': ['depiction', 'excerpt', 'sample', 'quotation', 'reference', 'adaptation', 'tribute'],
-  'rezics:galleryVideoPurpose': ['trailer', 'mv', 'opening', 'ending', 'promo', 'clip'],
-};
 
 export function workRoles(id: string, locale: string) {
-  return choices[id]?.map((value) => ({ value, label: labels[value]({}, { locale: locale as never }) }));
+  return roleOptions(id)?.map((value) => ({ value, label: labels[value]({}, { locale: locale as never }) }));
 }

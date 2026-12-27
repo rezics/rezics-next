@@ -103,7 +103,14 @@ Muting gates future optional delivery without acknowledging an existing notice o
 **Decision:** Page reads and target navigation never imply acknowledgement; only the selected-item command or the
 owner-admitted displayed boundary may mark notices read. Unread continuation does not admit bulk mark-through.
 
-Inbox groups replies, mentions and thread-watch notices when their admitted destinations match the same exact
+Answers, Status and Saved views filter either native selection. An accepted answer opens the selected
+reply. A clear, status decision or [saved view match](../community/realm-catalogue-navigation.md#saved-discussion-views)
+opens the first post. A reply, approval or accepted answer can trigger the first match within
+180 days of publication. Keep the delivery reason independent of the trigger. Use only the current
+`target.status` for a status label and keep saved view names and criteria private. Each kind uses
+the same exact Settings target, Post return and individual acknowledgement as replies.
+
+Inbox groups replies, mentions, thread-watch notices and these three kinds when they match the same exact
 thread on the current page. Each expandable group shows its loaded unread count. A collapsed group previews
 the first unread actor and summary in native order, falling back to the first member when all are read.
 Use the Mention filter icon beside the total when any loaded group member has an unread mention.

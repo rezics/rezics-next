@@ -12,6 +12,7 @@ import {
   comparison,
   reportComparison,
   releaseComparison,
+  translationComparison,
   reportForm,
   versionForm,
 } from './benchmark-fixture';
@@ -302,6 +303,11 @@ export const SparseReports: Story = {
 export const ComparedReports: Story = {
   name: 'Compare results across publications',
   render: () => <PageStory visitor="Signed Out" path={reportComparison('comparable')} prepareFixture={prepare} />,
+};
+const translation = () => prepareBenchmarks('translation');
+export const TranslationReleases: Story = {
+  name: 'Check a release choice when two sources disagree',
+  render: () => <PageStory visitor="Signed Out" path={translationComparison} prepareFixture={translation} />,
 };
 export const SameReleaseNames: Story = {
   name: 'Trace a zero score when releases share a name',

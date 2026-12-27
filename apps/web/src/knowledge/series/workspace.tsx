@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { documentTextOutsideSpoilers } from '@rezics/document';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { useHydrated, useLocation, useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, ExternalLink } from 'lucide-react';
 import { useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { CopyLink } from '../../media/copy-link';
@@ -16,8 +16,9 @@ import { sharedSourceLimit } from '../public-reference';
 import { publicPasteOrigin } from '../reference-paste';
 import { checkSource, exactSource, publicSource, sourceHref } from '../research/evidence';
 import { SourceLookup } from '../research/lookup';
-import { knowledgeActionLink, knowledgeControl, knowledgeLink } from '../workspace';
+import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { seriesEntries, seriesHref, type SeriesSearch } from './address';
+import { PublicationLine, SeriesReading } from './reading';
 
 type Entry = { request: KnowledgeReadRequest; expected?: string };
 type Note = Entry & {
@@ -73,6 +74,25 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
   const focus = useRef<number | 'heading' | null>(null);
   const moved = useRef<1 | -1 | null>(null);
   const editing = mode === 'edit';
+  const router = useRouter();
+  const hash = useLocation({ select: (location) => location.hash });
+  const [preview, setPreview] = useState<number | null>(null);
+  const mounted = useHydrated();
+  const selected = mode === 'read' ? notes.findIndex((_, index) => hash === 'note-' + (index + 1)) : preview;
+  const reading = mounted && selected !== null && selected >= 0 ? selected : null;
+  const returning = useRef<number | null>(null);
+
+  function navigate(index: number | null) {
+    // A review belongs to the working order. Its address may still describe the original selection.
+    if (mode === 'review') setPreview(index);
+    else
+      void router.navigate({
+        search: true,
+        hash: index === null ? '' : 'note-' + (index + 1),
+        hashScrollIntoView: false,
+      });
+  }
+
   const complete = notes.length >= 2 && notes.every((note) => note.summary);
   const share =
     mode === 'review' && complete
@@ -92,7 +112,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
       moved.current && target?.querySelector<HTMLButtonElement>('[data-move="' + moved.current + '"]:enabled');
     const control = moved.current ? arrow || target?.querySelector<HTMLButtonElement>('[data-move]:enabled') : null;
     moved.current = null;
-    (control ?? target)?.focus({ preventScroll: true });
+    (control ?? target?.querySelector<HTMLButtonElement>('h2 button') ?? target)?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'center' });
   });
 
@@ -102,17 +122,27 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
   });
 
   useLayoutEffect(() => {
+    if (!mounted) return;
+    if (reading !== null) {
+      returning.current = reading;
+      // Returning must never show an earlier excerpt or an unchecked sharing link.
+      setBusy(true);
+      setNotes((rows) => rows.map(({ request }) => ({ request })));
+      return;
+    }
+    const position = returning.current;
+    returning.current = null;
     document.addEventListener('visibilitychange', onVisibility);
     const id = ++sequence.current;
-    if (initial?.length)
+    if (notes.length)
       queueMicrotask(() => {
-        if (sequence.current === id) void refresh(initial, mode);
+        if (sequence.current === id) void refresh(notes, mode, position ?? undefined);
       });
     return () => {
       sequence.current++;
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [initial]);
+  }, [mounted, reading]);
 
   async function refresh(rows: Note[], next: Mode, position?: number | 'heading') {
     const id = ++sequence.current;
@@ -131,7 +161,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
     setNotes(fresh);
     setBusy(false);
     setMode(next === 'review' && failed !== -1 ? 'edit' : next);
-    if (position !== undefined) focus.current = failed === -1 ? position : failed;
+    if (position !== undefined) focus.current = failed === -1 || next === 'read' ? position : failed;
   }
 
   function add(link: string, reject: (message: string) => void = setNotice) {
@@ -171,6 +201,18 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
     void refresh(rows, 'edit', removed.index);
   }
 
+  if (reading !== null) {
+    return (
+      <SeriesReading
+        key={reading}
+        request={notes[reading]!.request}
+        index={reading}
+        count={notes.length}
+        navigate={navigate}
+      />
+    );
+  }
+
   return (
     <section ref={panel} className="mx-auto w-full min-w-0 max-w-3xl space-y-5 [overflow-wrap:anywhere]">
       <header className="space-y-2">
@@ -189,7 +231,10 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
             key={request.documentId}
             tabIndex={-1}
             data-position={index}
-            className="flex min-w-0 items-start gap-3 py-4 focus-visible:outline-2 focus-visible:outline-ring"
+            className={
+              'relative flex min-w-0 items-start gap-3 py-4 focus-visible:outline-2 focus-visible:outline-ring' +
+              (summary && !editing ? ' hover:bg-muted/50' : '')
+            }
           >
             <span className="w-4 shrink-0 whitespace-nowrap pt-0.5 font-medium tabular-nums text-muted-foreground">
               {index + 1}.
@@ -198,22 +243,28 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
               {summary ? (
                 <div className="min-w-0 space-y-1">
                   <h2 className="text-lg font-semibold leading-snug">
-                    <a className={knowledgeLink + ' gap-1'} href={sourceHref(request)} target="_blank" rel="noreferrer">
-                      <bdi>{summary.title}</bdi>
-                      <ExternalLink className="size-4 shrink-0" aria-hidden />
-                    </a>
+                    {editing ? (
+                      <a
+                        className={knowledgeActionLink + ' gap-1'}
+                        href={sourceHref(request)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <bdi>{summary.title}</bdi>
+                        <ExternalLink className="size-4 shrink-0" aria-hidden />
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        className="cursor-pointer text-start after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
+                        onClick={() => navigate(index)}
+                      >
+                        <span className="sr-only">{index + 1}. </span>
+                        <bdi>{summary.title}</bdi>
+                      </button>
+                    )}
                   </h2>
-                  <p className="text-sm text-muted-foreground">
-                    <time dateTime={summary.publishedAt}>
-                      {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
-                        new Date(summary.publishedAt),
-                      )}
-                    </time>
-                    {' · '}
-                    <bdi dir="ltr" className="font-mono text-xs">
-                      {shortenIdentifier(request.revisionId!, peers)}
-                    </bdi>
-                  </p>
+                  <PublicationLine publishedAt={summary.publishedAt} request={request} peers={peers} />
                   {summary.excerpt && (
                     <p className="text-sm leading-relaxed">
                       <bdi>{summary.excerpt}</bdi>
@@ -264,6 +315,9 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
                 </div>
               )}
             </div>
+            {!editing && summary && (
+              <ChevronRight aria-hidden className="me-2 size-5 shrink-0 self-center text-muted-foreground" />
+            )}
           </li>
         ))}
       </ol>

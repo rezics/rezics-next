@@ -243,6 +243,8 @@ export function Resources({
             <div className="folder-heading">
               <Button
                 variant="ghost"
+                size="lg"
+                className="ui-control-lg"
                 aria-expanded={!folder.collapsed}
                 onClick={() => run(() => setCollapsed(space, folder))}
                 {...dropTarget(folder.id)}

@@ -1,3 +1,4 @@
+import { editionDiscussion, editionDiscussionRow, hasEditionDiscussion } from './book-reply-evidence';
 import { atlasAboutBody, atlasAboutChinese } from '../fixtures/atlas-about';
 import {
   PAGE_GLOBAL_CONTEXT,
@@ -72,6 +73,7 @@ import {
   assignAtlasThemes,
   bookReviewThemes,
   atlasReviewExamples,
+  bookReviewReaderAuthor,
   harbourShowcaseReviewer,
   atlasReviewEditor as editor,
   atlasReviewPopulation,
@@ -98,6 +100,7 @@ export const mergedEditionId = bookId(9901);
 export const staleComparisonEdition = bookEditions[14]!;
 const bunkoRecord = bookStatement('rezics:chapterCount', { amount: '+120', unit: '1' });
 export type BookScenario =
+  | 'serial-updates'
   | 'branching-sequels'
   | 'edition-reading'
   | 'edition-bookmark-retry'
@@ -256,7 +259,7 @@ export const bookStorySubject = (state: BookScenario) =>
   state === 'sparse' ? bookSparse : state === 'long' ? bookLong : state === 'short' ? bookShort : book;
 
 // The recorded reviews, discussions and collections describe the Atlas and its long-title variant.
-const emptyCommunity = (id: string) => id !== book.id && id !== bookLong.id;
+const emptyCommunity = (id: string) => id !== book.id && id !== bookLong.id && !hasEditionDiscussion(id);
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
 const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
 type BookCursor = { scope: string; node: string; offset: number };
@@ -293,6 +296,101 @@ export const bookDiscussionTitles = [
   'Our next group reread',
 ];
 export const bookDiscussionIds = bookDiscussionTitles.map((_, index) => bookId(1100 + index));
+const discussionEdition = bookEditions[2]!;
+const editionRealm = {
+  id: bookRealm,
+  title: 'The Tide Archive reading group',
+  visibility: 'public' as const,
+  official: false,
+  includeInFeed: true,
+};
+const readingTime = '2026-10-29T10:00:00.000Z';
+const editionOpenings = [
+  {
+    title: 'Saturday’s map reading',
+    body: 'We’ll meet at the library at ten. Bring a copy if you have one.',
+    subjectIds: [],
+    placeId: bookRealm,
+  },
+  {
+    title: 'Which harbour names changed in translation?',
+    body: 'The foldout map calls it Beacon Quay, but the English text says Lantern Pier.',
+    subjectIds: [discussionEdition.id],
+    placeId: bookRealm,
+  },
+  {
+    title: 'The extra map on the endpapers',
+    body: 'My English hardback has a small map inside the back cover. Is it in every printing?',
+    subjectIds: [
+      ...bookEditions
+        .filter(({ id }) => id !== discussionEdition.id)
+        .slice(0, 9)
+        .map(({ id }) => id),
+      discussionEdition.id,
+    ],
+    placeId: GLOBAL,
+  },
+  {
+    title: 'A city measured in tides',
+    body: 'I loved the different ways people keep time in each district.',
+    subjectIds: [book.id],
+    placeId: bookRealm,
+  },
+].map(({ title, body, subjectIds, placeId }, index): ReturnType<typeof communityThread> => {
+  const isReview = subjectIds[0] === book.id;
+  const row = withBookReviewAuthor(communityThread(isReview ? 'review' : 'discussion'), index + 1);
+  const id = bookId(7400 + index * 3);
+  const boardId = placeId === GLOBAL ? row.boardId : bookId(isReview ? 7431 : 7430);
+  const createdAt = new Date(Date.UTC(2026, 9, 28 - index)).toISOString();
+  const summary = bookSummary(book.id, 'en');
+  return {
+    ...row,
+    id,
+    boardId,
+    placeId,
+    createdAt,
+    title,
+    subjectIds,
+    ...(isReview && {
+      reviewContext: {
+        target: { state: 'available', subject: { id: book.id, kind: summary.type, label: summary.label } },
+        citation: { state: 'absent' },
+      },
+    }),
+    ...(row.card.state === 'current' &&
+      row.card.comments.state === 'current' && {
+        card: {
+          ...row.card,
+          comments: {
+            ...row.card.comments,
+            count: { kind: 'exact', value: index === 0 ? 1 : 0 },
+            lastActivityAt: index === 0 ? readingTime : null,
+          },
+        },
+      }),
+    firstPost: {
+      ...row.firstPost,
+      id: bookId(7401 + index * 3),
+      threadId: id,
+      boardId,
+      createdAt,
+      subjectIds,
+      revisionId: bookId(7402 + index * 3),
+      voteCitation: null,
+      body: fromPlainText(body, 'blocks'),
+    },
+  };
+});
+export const editionDiscussionIds = editionOpenings.filter((row) => row.kind === 'discussion').map(({ id }) => id);
+const editionReply = {
+  ...editionOpenings[0]!.firstPost,
+  id: bookId(7420),
+  revisionId: bookId(7421),
+  authorId: harbourShowcaseReviewer.id,
+  createdAt: readingTime,
+  body: fromPlainText('I’ll bring the foldout map and a magnifying glass.', 'blocks'),
+};
+
 function bookReviewEntry(
   kind: 'review' | 'discussion',
   subject: { id: string; label: string },
@@ -307,6 +405,7 @@ function bookReviewEntry(
 }
 
 function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) {
+  if (hasEditionDiscussion(id)) return kind === 'discussion' ? [editionDiscussionRow()] : [];
   const subject = { id, label: bookSubjectMap.get(id)!.labels.en! };
   const privateExample = selected.scenario === 'following-reviews' && id === book.id && kind === 'review';
   const examples = privateExample
@@ -509,6 +608,7 @@ export function bookShowcasePage(
     failRelated?: boolean;
     withholdFirstAuthor?: boolean;
     withdrawEditionWork?: boolean;
+    compareIsbn?: boolean;
     readingEditions?: 'edition-reading' | 'edition-coverage';
     sort?: SubjectThreadSort;
     reviewQuery?: SubjectReviewQuery;
@@ -542,6 +642,7 @@ export function bookShowcasePage(
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
       const body = bookPageSubjectRead(id, locale, context.id, view === 'details');
+      if (options.compareIsbn) applyComparisonIsbn(body);
       const listing = options.readingEditions && atlasEditions.find((edition) => edition.id === id);
       if (listing) {
         body.subject.labels = { en: book.label };
@@ -762,6 +863,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       ...(input.stream ? { stream: input.stream } : {}),
       member: request.headers.has('authorization'),
       limited: visit.scenario === 'limited',
+      compareIsbn: visit.scenario === 'isbn-comparison',
       ...((visit.scenario === 'edition-reading' || visit.scenario === 'edition-coverage') && {
         readingEditions: visit.scenario,
       }),
@@ -1038,12 +1140,43 @@ function summaryManager(request: Request) {
 }
 
 const comparisonEditions = [bookEditions[2]!, bookEditions[3]!];
+const comparisonIsbn = editionSpecs[2][4];
+
+// The two lookup hits must keep the same ISBN on their ordinary Edition pages.
+function applyComparisonIsbn({ subject }: ReturnType<typeof bookSubjectRead>) {
+  if (!comparisonEditions.some(({ id }) => id === subject.id)) return;
+  const isbn = subject.statements['schema:isbn']![0]!;
+  subject.statements = {
+    ...subject.statements,
+    'schema:isbn': [{ ...isbn, value: { type: 'value', content: comparisonIsbn } }],
+  };
+}
+
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/follows',
-    story: ({ request }) =>
-      selected.narration && new URL(request.url).searchParams.get('targetType') === 'realm'
+    story: ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      if (
+        selected.scenario === 'serial-updates' &&
+        request.headers.has('authorization') &&
+        query.get('targetType') === 'subject' &&
+        !query.has('accountKind')
+      ) {
+        return {
+          status: 200,
+          follows: Array.from(selected.follows, (targetId) => ({
+            targetId,
+            targetType: 'subject',
+            state: 'following',
+            reason: 'explicit',
+            target: bookSummary(targetId, language(request)),
+          })),
+          next: null,
+        };
+      }
+      return selected.narration && new URL(request.url).searchParams.get('targetType') === 'realm'
         ? {
             status: 200,
             follows: [
@@ -1057,7 +1190,8 @@ export const routes: FakeRoute[] = [
             ],
             next: null,
           }
-        : undefined,
+        : undefined;
+    },
   },
   {
     method: 'GET',
@@ -1100,7 +1234,7 @@ export const routes: FakeRoute[] = [
         return {
           status: 200,
           complete: isbn !== '9784991000034',
-          editions: isbn === '9784991000027' ? comparisonEditions.map(({ id }) => ({ id, label: book.label })) : [],
+          editions: isbn === comparisonIsbn ? comparisonEditions.map(({ id }) => ({ id, label: book.label })) : [],
         };
       }
       const edition = bookEditions[editionSpecs.findIndex((spec) => spec[4] === isbn)];
@@ -1319,9 +1453,9 @@ export const routes: FakeRoute[] = [
         return { status: 308, headers: { location: `/v1/subjects/${to}` }, redirect: { from: id, to } };
       }
       if (id && selected.scenario === 'isbn-comparison' && comparisonEditions.some((item) => item.id === id)) {
-        const read = structuredClone(bookSubjectRead(id, language(request)));
+        const read = bookSubjectRead(id, language(request));
         read.subject.labels = { en: book.label };
-        read.subject.statements['schema:isbn']![0]!.value = { type: 'value', content: '9784991000027' };
+        applyComparisonIsbn(read);
         return {
           status: 200,
           ...read,
@@ -1434,6 +1568,13 @@ export const routes: FakeRoute[] = [
       const id = match?.[1];
       if (!id || !isBookShowcase(id)) return;
       const member = request.headers.has('authorization');
+      if (id === discussionEdition.id && !hasEditionDiscussion(id))
+        return communityFeedRecording(
+          request,
+          { id, label: discussionEdition.labels.en! },
+          editionOpenings,
+          editionRealm,
+        );
       return communityFeedRecording(
         request,
         { id, label: bookSubjectMap.get(id)!.labels.en! },
@@ -1444,8 +1585,11 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/community-realms$/,
-    story: ({ match }) => {
+    story: ({ request, match }) => {
       const id = match?.[1];
+      const realm = new URL(request.url).searchParams.get('realmId');
+      if (id === discussionEdition.id && (!realm || realm === bookRealm))
+        return { status: 200, realms: [editionRealm], next: null };
       if (isBookShowcase(id)) return { status: 200, realms: [], next: null };
     },
   },
@@ -1553,7 +1697,9 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
     story: ({ match }) => {
-      if (!bookDiscussionIds.includes(match?.[1] ?? '')) return;
+      const id = match?.[1];
+      if (!id || (!bookDiscussionIds.includes(id) && !editionDiscussionIds.includes(id) && id !== editionDiscussion.id))
+        return;
       return { status: 200, __responseBody: { version: null, reason: null, canManage: false } };
     },
   },
@@ -1562,14 +1708,23 @@ export const routes: FakeRoute[] = [
     path: workThreadReadPath,
     story: ({ request, match }) => {
       const member = request.headers.has('authorization');
-      const thread = [...currentBookReviews(book.id, member), ...threadRows('discussion', book.id, member)].find(
-        (row) => row.id === match?.[1],
-      );
+      const thread = [
+        ...editionOpenings,
+        ...currentBookReviews(book.id, member),
+        ...threadRows('discussion', book.id, member),
+      ].find((row) => row.id === match?.[1]);
       if (!thread) return;
+      const replies = thread.id === editionReply.threadId ? [editionReply] : [];
+      if (match?.[3] && replies.some((reply) => reply.id === match[3])) return { status: 200, cursor: null };
       if (match?.[3]) return openingPostLocation(thread, match[3]);
-      if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
+      if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost, ...replies], next: null };
       if (!match?.[2]) return { status: 200, thread };
-      const page = workThreadReadingPage(thread, bookSummary(thread.subjectIds[0]!, language(request)));
+      const page = thread.subjectIds[0]
+        ? workThreadReadingPage(thread, bookSummary(thread.subjectIds[0], language(request)))
+        : authoredReadingPage(thread, replies, [
+            ...bookReviewReaderAuthor(thread.authorId),
+            ...bookReviewReaderAuthor(editionReply.authorId),
+          ]);
       if (member) {
         page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };

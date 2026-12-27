@@ -60,7 +60,7 @@ function authorPage(long: boolean): DiscussionClassificationsPage {
       title: 'A translated title overlaps the cover',
       revision: 2,
       openingRevisionId: id(98),
-      canClassify: true,
+      filingAs: 'author',
       approvable: [],
       choices: selected,
     },

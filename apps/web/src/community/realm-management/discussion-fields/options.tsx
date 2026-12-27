@@ -73,7 +73,7 @@ function Combination({ option, other }: { option: Option; other: Reference[] }) 
   );
 }
 
-// A child keeps its own text during repair. Only a complete path can make it public.
+// A child keeps its own text during repair. Readers need a complete path to see it.
 function visibleDescription(value: Option, path: Option[] | null) {
   return !unavailable(value) && path && !path.some(unavailable) ? value.description : undefined;
 }
@@ -172,16 +172,20 @@ export function PolicyInput({
 
 export function Toggle({
   checked,
+  disabled,
+  describedBy,
   onChange,
   children,
 }: {
   checked: boolean;
+  disabled?: boolean | undefined;
+  describedBy?: string | undefined;
   onChange: (value: boolean) => void;
   children: ReactNode;
 }) {
   return (
-    <Label className="min-h-10 cursor-pointer gap-3">
-      <Checkbox checked={checked} onCheckedChange={onChange} />
+    <Label className="min-h-10 cursor-pointer gap-3 has-disabled:cursor-default">
+      <Checkbox checked={checked} disabled={disabled} aria-describedby={describedBy} onCheckedChange={onChange} />
       {children}
     </Label>
   );
@@ -344,7 +348,7 @@ export function OptionEditor({
         apply(next);
       }}
     >
-      {!existing && !approval && (
+      {!existing && !approval && !field.status && (
         <ChoiceField
           label={m.rfm_kind()}
           value={local ? 'local' : 'subject'}
@@ -413,7 +417,7 @@ export function OptionEditor({
           }}
         />
       )}
-      {!approval && (
+      {!approval && !field.status && (
         <div>
           <Toggle checked={value.managerOnly} onChange={(managerOnly) => onChange({ ...value, managerOnly })}>
             {m.rfm_managers()}

@@ -20,6 +20,11 @@ Never use them to identify a reader, link accounts, grant access, prove reading 
 status of another book or edition. The `state` value is opaque. Display `state_label` in its given language
 without assigning a new meaning to it.
 
+The preview follows the [shadcn/ui button variants used by REZICS](../../packages/ui/src/shadcn/button.tsx).
+**Choose JSON file** is the primary action. **Clear preview** has an outline so it stays distinct when
+both actions are available. Keep the browser’s file chooser and the example’s own inline styles so the
+download works without the app stylesheet or a font server.
+
 ### File format
 
 Version 1 is a single UTF-8 JSON object of at most 16,384 bytes. Each field below occurs exactly once.

@@ -7,6 +7,8 @@ import inventory from '../recorded/library-copies.json';
 
 /** Illustrative contracts, not recorded native acceptance or a second loan implementation. */
 export type LoansStoryMode =
+  | 'planning'
+  | 'pages'
   | 'paired'
   | 'open'
   | 'history'
@@ -76,7 +78,49 @@ export function illustrativeLoanPage(mode: LoansStoryMode): LoanPage {
       'A long illustrated collection of stories for the whole reading group',
     ),
   ];
-  if (mode === 'paired') {
+  if (mode === 'planning' || mode === 'pages') {
+    const [paper, cloth, borrowed] = illustrativeLoanPage('paired').items;
+    const digital = inventory.copies[1]!;
+    const ebook = item(
+      illustrativeLoan({
+        id: id(5),
+        copyId: digital.id,
+        direction: 'borrowed',
+        dueOn: '2026-11-19',
+        state: 'due',
+        counterparty: { kind: 'person', state: 'concealed' },
+      }),
+      digital.subject.label,
+      digital.revision,
+    );
+    ebook.copy.kind = 'digital';
+    ebook.copy.holding = { subject: digital.subject, location: digital.location, note: digital.note };
+    const earlier =
+      mode === 'pages'
+        ? Array.from({ length: 20 }, (_, i) =>
+            item(
+              illustrativeLoan({
+                id: id(300 + i),
+                copyId: id(400 + i),
+                dueOn: '2026-11-06',
+                counterparty: { kind: 'name', name: `Workshop table ${i + 1}` },
+              }),
+              `Field journal · Volume ${i + 1}`,
+            ),
+          )
+        : [];
+    items = [
+      ...earlier,
+      paper!,
+      {
+        ...cloth!,
+        loan: { ...cloth!.loan, dueOn: '2026-11-13', counterparty: { kind: 'name', name: '  Jun · Saturday group  ' } },
+      },
+      borrowed!,
+      ebook,
+      items[2]!,
+    ];
+  } else if (mode === 'paired') {
     const original = inventory.copies[0]!;
     const pair = [original, blueBinding].map(({ id: copyId, subject, revision, note, location }, index) => {
       const row = item(illustrativeLoan({ id: index ? id(4) : id(1), copyId }), subject.label, revision);
@@ -273,7 +317,7 @@ async function write(request: Request, routeOperation: StoryLoanWrite['operation
       ...row.loan,
       revision: row.loan.revision + 1,
       ...(operation === 'extend'
-        ? { dueOn: input.dueOn, state: 'due' as const }
+        ? { dueOn: input.dueOn, state: input.dueOn < loanStoryBoundary.today ? ('overdue' as const) : ('due' as const) }
         : operation === 'void'
           ? {
               returnedOn: null,
@@ -294,7 +338,7 @@ async function write(request: Request, routeOperation: StoryLoanWrite['operation
     };
   }
   receipts.set(key, { body, loan });
-  if (mode === 'uncertain' && !lost) {
+  if ((mode === 'uncertain' || (mode === 'pages' && operation === 'extend')) && !lost) {
     lost = true;
     return unavailable;
   }
@@ -329,6 +373,22 @@ export const routes: FakeRoute[] = [
                 (dueThrough === null || (loan.dueOn !== null && loan.dueOn <= dueThrough)),
             )
           : [];
+      if ((mode === 'pages' || mode === 'planning') && !requested && filter === 'open') {
+        items.sort(
+          (a, b) => (a.loan.dueOn ?? 'z').localeCompare(b.loan.dueOn ?? 'z') || a.loan.id.localeCompare(b.loan.id),
+        );
+        const next = `meeting-${page.generation}`;
+        const cursor = query.get('cursor');
+        if (cursor && cursor !== next) return { status: 409, code: 'stale_cursor' };
+        const start = cursor ? 20 : 0;
+        return {
+          status: 200,
+          ...page,
+          filter,
+          items: items.slice(start, start + 20),
+          nextCursor: items.length > start + 20 ? next : null,
+        };
+      }
       if (mode === 'later') {
         const start = query.get('cursor') === 'more-open-loans' ? 100 : 0;
         return {

@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { isRecord } from './shared';
+import { isRecord } from './reading-values';
 
 // Eden retains all successful bodies in data; callers select this type only after status 200.
 export type NativePageBody = Extract<

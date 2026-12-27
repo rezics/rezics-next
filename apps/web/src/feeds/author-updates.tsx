@@ -4,7 +4,6 @@ import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useQuery } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { Bookmark, BookmarkCheck, RefreshCw, Search, X } from 'lucide-react';
 import { useContext, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -14,20 +13,20 @@ import { isMentionHandle } from '../kernel/mention-handles';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
-import { assertReaderCurrent, useReaderCurrentOrigin } from '../session/reader';
+import { useReaderCurrentOrigin } from '../session/reader';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { firstPosition, targetPosition, type Position } from './reading';
-import type { loadAuthorUpdates } from './actions';
+import { operations, Retry, useUpdateRead } from './update-read';
+import { IssueInbox, type InboxPosition, type InboxVisit } from './issue-inbox';
+import type { Issue } from './next-issue';
 
 type Subscription = NonNullable<SidebarSettings['authorUpdates']>[number];
-type Issue = Exclude<Awaited<ReturnType<typeof loadAuthorUpdates>>, 'expired' | null>['items'][number];
 type Order = 'newest' | 'oldest';
 type Visit = { key: string; owner: string; accountId: string; order: Order; position: Position };
-const returns = new WeakMap<AnyRouter, Visit>();
-const operations = ['follow.list'] as const;
+const returns = new WeakMap<AnyRouter, Visit | InboxVisit>();
 
 // A Channel can open an exact preview without putting this account selection in a shared URL.
 const previews = new WeakMap<AnyRouter, { visit: string; accountId: string; session: object }>();
@@ -56,49 +55,6 @@ export function ChannelUpdates({ accountId, title }: { accountId: string; title:
   );
 }
 
-function useUpdateRead<T>(
-  key: unknown,
-  enabled: boolean,
-  read: (options: {
-    data: { subject: string; locale: ReturnType<typeof getLocale> };
-    headers: { 'X-CSRF-Token': string };
-    signal: AbortSignal;
-  }) => Promise<T>,
-) {
-  const locale = getLocale();
-  const origin = useReaderCurrentOrigin('author-updates', operations);
-  return useQuery(
-    {
-      queryKey: ['author-updates', origin.boundary.id, origin.admissionKey(0), locale, key],
-      enabled: enabled && origin.current(0, false),
-      gcTime: 0,
-      retry: false,
-      refetchOnWindowFocus: false,
-      queryFn: async ({ signal }) => {
-        const { subject } = origin;
-        const token = origin.credential(0);
-        assertReaderCurrent(() => origin.current(0), signal);
-        if (!subject || !token) throw new Error('Feed session unavailable');
-        const result = await read({ data: { subject, locale }, headers: { 'X-CSRF-Token': token }, signal });
-        assertReaderCurrent(() => origin.current(0), signal);
-        return result;
-      },
-    },
-    origin.client,
-  );
-}
-
-function Retry({ retry }: { retry: () => void }) {
-  return (
-    <p role="alert" className="text-sm">
-      {m.feeds_unavailable()}{' '}
-      <Button variant="outline" onClick={retry}>
-        {m.library_follow_retry()}
-      </Button>
-    </p>
-  );
-}
-
 function StopUpdates({ author, remove }: { author: string; remove: () => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
   const { busy } = useContext(SidebarContext);
@@ -106,19 +62,20 @@ function StopUpdates({ author, remove }: { author: string; remove: () => Promise
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button variant="outline" disabled={busy}>
+          <Button variant="outline" className="ui-control" disabled={busy}>
             {m.feeds_author_updates_stop()}
           </Button>
         }
       />
-      <DialogContent>
-        <DialogTitle className="wrap-anywhere">{m.feeds_author_updates_confirm({ author })}</DialogTitle>
+      <DialogContent showCloseButton={false}>
+        <DialogTitle className="leading-snug wrap-anywhere">{m.feeds_author_updates_confirm({ author })}</DialogTitle>
         <DialogDescription>{m.feeds_author_updates_effect()}</DialogDescription>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={() => setOpen(false)}>
+          <Button variant="outline" className="ui-control" onClick={() => setOpen(false)}>
             {m.action_cancel()}
           </Button>
           <Button
+            className="ui-control"
             disabled={busy}
             onClick={async () => {
               if (await remove()) setOpen(false);
@@ -142,7 +99,10 @@ export function AuthorUpdates() {
     const last = returns.get(router);
     return last?.owner === owner && last.key === router.history.location.state.__TSR_key ? last : undefined;
   });
+  const inboxVisit = resume && 'inbox' in resume ? resume : undefined;
+  const [position, move] = useState<InboxPosition>(() => inboxVisit?.inbox ?? { offset: 0, scans: {} });
   const [selected, select] = useState(() => {
+    if (inboxVisit) return undefined;
     const channel = previews.get(router);
     const { feedVisit } = router.history.location.state as { feedVisit?: string };
     return (
@@ -162,7 +122,7 @@ export function AuthorUpdates() {
       restore.current = false;
       (choose.current ?? field.current)?.focus();
     }
-  }, [busy, subscriptions.length]);
+  }, [busy, subscriptions.length, position]);
 
   const ids = subscriptions.map((row) => row.accountId);
   if (selected && !ids.includes(selected)) ids.push(selected);
@@ -175,29 +135,41 @@ export function AuthorUpdates() {
     return updateAuthors({ ...options, data: { ...options.data, lookup: { handle } } });
   });
   const found = preview.isError ? undefined : preview.data?.[0];
-  const accountId = handle ? found?.id : (selected ?? subscriptions[0]?.accountId);
+  const accountId = handle ? found?.id : selected;
+  const inbox = !handle && !selected && subscriptions.length > 0;
   const author = handle ? found : directory.isError ? undefined : directory.data?.find((row) => row.id === accountId);
   const saved = subscriptions.find((item) => item.accountId === accountId);
   const full = subscriptions.length >= 16;
   const name = (id: string) => {
-    const person = found?.id === id ? found : directory.data?.find((row) => row.id === id);
+    const person =
+      found?.id === id ? found : directory.isError ? undefined : directory.data?.find((row) => row.id === id);
     return person ? '@' + person.handle : id;
   };
+  function switchTo(id: string) {
+    setInput('');
+    setHandle('');
+    setInvalid(false);
+    setFinding(false);
+    select(id === 'inbox' ? undefined : id);
+  }
   async function change(next: Subscription | null) {
-    if (!accountId || !save || busy || !origin.current(0)) return false;
+    const target = next?.accountId ?? accountId;
+    const existing = subscriptions.some((item) => item.accountId === target);
+    if (!target || !save || busy || !origin.current(0)) return false;
     const authorUpdates = next
-      ? saved
-        ? subscriptions.map((item) => (item.accountId === accountId ? next : item))
+      ? existing
+        ? subscriptions.map((item) => (item.accountId === target ? next : item))
         : [...subscriptions, next]
-      : subscriptions.filter((item) => item.accountId !== accountId);
+      : subscriptions.filter((item) => item.accountId !== target);
     const updated = { ...settings, authorUpdates };
     if (!isSidebarSettings(updated)) {
       toast.add({ title: m.feeds_topic_space() });
       return false;
     }
     if (!(await save(updated)) || !origin.current(0)) return false;
-    if (!next || !saved) {
-      if (!next) setHandle('');
+    if (!next || !existing) {
+      setHandle('');
+      move({ offset: 0, scans: {} });
       setInput('');
       select(next?.accountId);
       setFinding(false);
@@ -209,7 +181,7 @@ export function AuthorUpdates() {
   return (
     <div className="grid min-w-0 gap-3 px-3 sm:px-0">
       <PageHeading>{m.feeds_author_updates_title()}</PageHeading>
-      {!saved && <p className="text-sm text-muted-foreground">{m.feeds_author_updates_intro()}</p>}
+      {!saved && !inbox && <p className="text-sm text-muted-foreground">{m.feeds_author_updates_intro()}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {subscriptions.length > 0 && (
           <ChoiceField
@@ -218,22 +190,19 @@ export function AuthorUpdates() {
             ref={choose}
             aria-label={m.feeds_authors()}
             disabled={busy}
-            value={saved?.accountId ?? ''}
+            value={inbox ? 'inbox' : (saved?.accountId ?? '')}
             items={[
-              ...(!saved ? [{ value: '', label: m.feeds_authors() }] : []),
+              ...(!saved && !inbox ? [{ value: '', label: m.feeds_authors() }] : []),
+              { value: 'inbox', label: m.feeds_issues_inbox() },
               ...subscriptions.map(({ accountId }) => ({ value: accountId, label: name(accountId) })),
             ]}
             onValueChange={(id) => {
               if (!id) return;
-              setInput('');
-              setHandle('');
-              setInvalid(false);
-              setFinding(false);
-              select(id);
+              switchTo(id);
             }}
           />
         )}
-        {saved && (
+        {(saved || inbox) && (
           <Button
             variant="outline"
             className="ui-control"
@@ -247,7 +216,7 @@ export function AuthorUpdates() {
             {finding ? m.action_cancel() : m.access_find_account()}
           </Button>
         )}
-        {(!saved || finding) && (
+        {((!saved && !inbox) || finding) && (
           <form
             className="flex min-w-0 flex-1 basis-full items-center gap-2"
             onSubmit={(event) => {
@@ -300,6 +269,31 @@ export function AuthorUpdates() {
         ) : (
           !found && <p role="status">{m.account_profile_missing()}</p>
         ))}
+      {inbox &&
+        !directory.isError &&
+        (directory.isFetching || !directory.data ? (
+          <p role="status">{m.candidate_loading()}</p>
+        ) : (
+          <IssueInbox
+            owner={owner}
+            subscriptions={subscriptions}
+            authors={directory.data}
+            choose={(id) => {
+              switchTo(id);
+              choose.current?.focus();
+            }}
+            change={change}
+            position={position}
+            move={move}
+            returnTo={inboxVisit?.accountId}
+            remember={(visit) => returns.set(router, visit)}
+            refresh={() => {
+              restore.current = true;
+              move({ offset: position.offset, scans: {} });
+              void directory.refetch();
+            }}
+          />
+        ))}
       {accountId && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t pt-3">
           <h2 className="grid min-w-0 flex-1 basis-44 wrap-anywhere text-lg font-semibold">
@@ -338,7 +332,14 @@ export function AuthorUpdates() {
         </div>
       )}
       {author && (
-        <Issues key={author.id} accountId={author.id} saved={saved} owner={owner} resume={resume} change={change} />
+        <Issues
+          key={author.id}
+          accountId={author.id}
+          saved={saved}
+          owner={owner}
+          resume={resume && 'order' in resume ? resume : undefined}
+          change={change}
+        />
       )}
     </div>
   );

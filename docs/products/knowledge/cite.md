@@ -35,6 +35,23 @@ evidence for each credit. Check any missing details yourself.
    after checking the new copy. Save your changes. The arrows move
    a citation by one position. You can undo the last removal.
 
+## Add missing book authors
+
+If a book has no author credit, check the title page of your copy. Choose **Add author**
+and enter the family and given names separately. For an organization or a name that
+should stay together, choose **Add group or single name**. Use the arrows to match
+the printed order. Check the preview, then add or save the citation.
+
+These names appear in the project and exports for every passage from this book.
+Other editions and the public catalogue stay unchanged. The text marks your additions.
+Choose **Edit** on any of those passages to change the names or remove them all.
+**Cancel** discards the current edit. For more than eight authors or a list exceeding
+1 KiB, enter the complete list in your citation manager.
+
+If the public record later supplies authors, compare them with your copy. Remove your
+additions and save to use the current credits. Keep a saved project if you need more
+time to investigate.
+
 ## Export or return later
 
 **Check & export** reads the public records again. If a record changed, review
@@ -72,7 +89,8 @@ The selection for a sentence lasts only for the current preview.
 1. Choose **CSL-JSON**. Check the source count. Two page references to one edition
    and a timestamp in a recording give you three citations and two sources.
 2. Expand **Incomplete records** if shown. Check the listed fields against your
-   copy. A translator stays a translator even when the author is unknown.
+   copy. Choose **Add author** on a book to supply a missing byline. Saving brings
+   you back to the checked export. A translator keeps that role.
    For entries outside Books, editions and music recordings, Cite exports the
    catalogue webpage itself.
 3. Choose **Download .csl.json** and import `bibliography.csl.json` as CSL-JSON
@@ -92,6 +110,6 @@ you cite the source in your document.
 Use **Save project** and keep `citations.rezics.json` private.
 On an empty Cite page, choose **Open project**. The browser reads the file locally
 and requests each current public record by ID. The file retains your order,
-numbering choice, locations and observed revisions. Entries awaiting review stay
+numbering choice, locations, authors you added and observed revisions. Entries awaiting review stay
 marked. The file contains no catalogue text. Add or save your current edit before
 leaving or changing accounts.

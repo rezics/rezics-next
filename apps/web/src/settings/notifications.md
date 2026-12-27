@@ -9,6 +9,14 @@ command separate from current advice throughout recovery.
 
 ## Notifications
 
+The [Accounts catalogue](../../../../services/kernel/src/access/preferences-contract.md#viewer-preferences)
+sets defaults. Reply alerts for watched threads, accepted answer changes and manager-controlled status
+changes have separate switches. An answer author can opt into acceptance of their reply without watching
+the thread. Saved-view notices apply only to views with an explicit subscription. Changing a switch or
+restoring defaults leaves every watch and subscription intact. The Settings finder includes localized
+labels from the current catalogue without indexing values. Native form saves return to the Notifications
+section.
+
 An Inbox reason addresses one optional row with `/settings?notification=<kind>#notifications`. The query selects a
 preference only. The row identifies the last confirmed value separately from a retained draft and leads directly to
 the existing recovery message. A disabled row can receive focus by name. Keeping the current values returns keyboard

@@ -73,12 +73,14 @@ mock.module('../src/community/realm-actions', () => ({
 mock.module('../src/session/query', () => ({ sessionQuery }));
 const classificationAdmission = new Set<string>();
 let policyReads = 0;
+let policyUnavailable = false;
 mock.module('../src/kernel/exposure', () => ({
   useOperationAdmission: (operation: string) => (classificationAdmission.has(operation) ? 'available' : 'denied'),
 }));
 mock.module('../src/community/realm-management/discussion-fields/actions', () => ({
   readDiscussionFields: async () => {
     policyReads++;
+    if (policyUnavailable) return { kind: 'unavailable' };
     return { kind: 'ready', policy: { policyRevision: 1, subjects: [], fields: [] } };
   },
   writeDiscussionFields: async () => {
@@ -223,6 +225,7 @@ afterEach(async () => {
   advice = none;
   setupReads = appearanceVisits = 0;
   policyReads = 0;
+  policyUnavailable = false;
   classificationAdmission.clear();
   appReads.length = appWrites.length = 0;
 });
@@ -288,14 +291,10 @@ test('direct member and narrower visits never mount setup or appearance, includi
   expect(appearanceVisits).toBe(0);
 });
 
-test('a catalogue-free manager needs both policy read and write admission to enter or retain the editor', async () => {
+test('a protected Realm without a catalogue needs both policy read and write admission to enter or retain the editor', async () => {
   const policy = 'realm.discussion_classifications';
   const edit = 'realm.discussion_fields_set';
-  classificationAdmission.add(policy).add(edit);
-  await show(read(true, null, undefined, 'protected'), 'classification');
-  expect(workspaceLinks()).not.toContain('classification');
-
-  const source = read(true, null);
+  const source = read(true, null, undefined, 'protected');
   for (const operation of [policy, edit]) {
     classificationAdmission.clear();
     classificationAdmission.add(operation);
@@ -317,6 +316,17 @@ test('a catalogue-free manager needs both policy read and write admission to ent
   const draft = host.querySelector('input')!;
   await show(source, 'overview');
   expect(draft.closest('[inert]')).not.toBeNull();
+  policyUnavailable = true;
+  await show(source, 'classification');
+  expect(host.textContent).toContain(m.rfm_unavailable());
+  expect(draft.closest('[inert]')).not.toBeNull();
+  policyUnavailable = false;
+  const retry = [...host.querySelectorAll('button')].find((button) => button.textContent === m.status_retry());
+  await act(async () => {
+    retry!.click();
+  });
+  expect(host.contains(draft)).toBe(true);
+  expect(draft.closest('[inert]')).toBeNull();
   classificationAdmission.delete(policy);
   await show(source, 'classification');
   expect(host.contains(draft)).toBe(false);

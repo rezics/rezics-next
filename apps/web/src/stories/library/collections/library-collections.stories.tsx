@@ -573,7 +573,7 @@ export const CollectionsUnavailablePin: Story = {
     const row = title.closest('li');
     if (!row) throw new globalThis.Error('The unavailable pin has no list row.');
     expect(within(row).queryByRole('link')).toBeNull();
-    await choosePinAction(row, m.library_pin_unpin());
+    await choosePinAction(row, m.library_pin_unpin(), m.library_pin_unavailable());
     await waitFor(() => expect(main.querySelector('[data-library-pin-manager] details')).toBeNull());
   },
 };
@@ -636,9 +636,14 @@ export const MovePinnedCollection: Story = {
     const rows = () => [...section.querySelectorAll<HTMLElement>('li')];
     await expect(rows()[0]!).toHaveTextContent('To read this winter');
     await choosePinAction(rows()[1]!, m.library_pin_move_up(), 'Books I come back to');
-    await expect(rows()[0]!).toHaveTextContent('Books I come back to');
+    await waitFor(() => expect(rows()[0]!).toHaveTextContent('Books I come back to'));
+    await waitFor(() => expect(rows()[0]!.querySelector('[data-pin-trigger]')).toHaveFocus());
     await choosePinAction(rows()[0]!, m.library_pin_move_down(), 'Books I come back to');
-    await expect(rows()[1]!).toHaveTextContent('Books I come back to');
+    await waitFor(() => expect(rows()[1]!).toHaveTextContent('Books I come back to'));
+    const next = rows()[2]!.querySelector('[data-pin-trigger]');
+    await choosePinAction(rows()[1]!, m.library_pin_unpin(), 'Books I come back to');
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    await waitFor(() => expect(next).toHaveFocus());
   },
 };
 

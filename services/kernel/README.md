@@ -191,7 +191,7 @@ and `KERNEL_HTTP_SUBJECT_QUEUES`.
   `REZICS_BOOK_RANK_LIFETIME_DOMAIN` configure the Book rank receiver.
   [Publication state](src/semantic/book-lifecycle.ts) reads `KERNEL_BOOK_PUBLICATION_SCHEME`.
 - [Content](docs/content.md) reads `CONTENT_TURNSTILE_SECRET` and `CONTENT_TURNSTILE_HOSTNAME`
-  for anonymous reports, `CONTENT_ACCEPTED_ANSWER_PLACE_ID` for accepted answers and
+  for anonymous reports and
   `CONTENT_SOURCE_HOSTS` for imports. Use `CONTENT_R2_ENDPOINT`, `CONTENT_R2_BUCKET`,
   `CONTENT_R2_ACCESS_KEY_ID` and `CONTENT_R2_SECRET_ACCESS_KEY` together or the development-only
   `CONTENT_LOCAL_MEDIA_ROOT`. The optional classifier reads `CONTENT_MODERATION_CLASSIFIER_URL`,

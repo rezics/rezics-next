@@ -18,7 +18,10 @@ import {
   settlePublication,
   type PublicationDraft,
 } from './logs-publication';
-import { hasMeaningfulPublicationNote, usePublicationNoteDraftNavigation } from '../../publication-note-draft-navigation';
+import {
+  hasMeaningfulPublicationNote,
+  usePublicationNoteDraftNavigation,
+} from '../../publication-note-draft-navigation';
 import type { ProgressSessionPage } from '../progress/progress-reads';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -27,10 +30,7 @@ import { ContentItem } from '@rezics/ui/content-item';
 
 export { RelativeTime } from './logs-relative-time';
 
-const buttonClass = cn(
-  buttonVariants({ variant: 'outline', size: 'sm' }),
-  'ui-control-sm text-start',
-);
+const buttonClass = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm text-start');
 
 // Private same-owner intent survives a retired read/operation view. This is never authority.
 const publications = new WeakMap<object, PublicationDraft>();
@@ -136,7 +136,7 @@ function PublishLog({
     <details className="min-w-0 space-y-3 border-t border-border pt-3">
       <LibraryDisclosureSummary className="rounded-md">
         <h2 id="publish-log-heading" className="inline text-lg font-semibold">
-          {m.library_logs_publish_heading()}
+          {page.session.subject?.type === 'schema:Movie' ? m.library_film_publish() : m.library_logs_publish_heading()}
         </h2>
       </LibraryDisclosureSummary>
       <p className="max-w-prose text-sm text-muted-foreground">{m.library_journal_public_boundary()}</p>
@@ -179,12 +179,7 @@ function PublishLog({
                   : m.library_logs_write_failed()}
             </p>
           ) : null}
-          <Button
-            type="submit"
-            disabled={!!lifetime.flight}
-            size="sm"
-            className="ui-control-sm"
-          >
+          <Button type="submit" disabled={!!lifetime.flight} size="sm" className="ui-control-sm">
             {m.library_logs_publish()}
           </Button>
         </form>

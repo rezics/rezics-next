@@ -53,18 +53,29 @@ test('an Agent write distinguishes a lost reply, delayed refusal and applied eff
     } catch (error) {
       if (!(error instanceof AgentError)) throw error;
       expect(error.message).not.toContain('private');
+      expect(JSON.stringify(error)).not.toContain('private');
       return error;
     }
     throw new Error('Expected a write failure');
   };
   const lost = await write();
+  expect(lost.toJSON()).toMatchObject({ code: 'transport', next: 'reconcile' });
   expect(lost.message).not.toContain('503');
   expect(lost.message).toContain('original key');
   const refused = await write();
+  expect(refused.toJSON()).toMatchObject({
+    code: 'rate_limited',
+    status: 429,
+    request_id: limited.request_id,
+    retryAfterSeconds: 15,
+    effect_status: 'not_applied',
+    next: 'retry_same_request',
+  });
   expect(refused.message).toContain('15 seconds');
   expect(refused.message).toContain(limited.request_id);
   expect(refused.cause).toMatchObject({ kind: 'problem', problem: limited });
   const known = await write();
+  expect(known.toJSON()).toMatchObject({ effect_status: 'applied', next: 'read_state' });
   expect(known.message).toContain('without resubmitting');
   expect(known.cause).toMatchObject({ kind: 'problem', problem: applied });
 });

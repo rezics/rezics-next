@@ -1,5 +1,6 @@
 import { ActionBar } from '@rezics/ui/toolbar';
 import { ImportNotebookPage } from './notebook-page-import';
+import { NotebookHandover } from './notebook-handover';
 import { InsertSavedMemo } from './memo-insert';
 import { useNotebookMemoReader, type NotebookMemoReader } from './memo-source';
 import { knowledgeEditorLabels } from './editor-labels';
@@ -2815,6 +2816,36 @@ function PrivateKnowledgeEditor({
         <>
           {returnLink}
           {sourceReturn}
+          {access.collaborationRole === 'editor' && access.revise === 'available' && (
+            <NotebookHandover
+              head={head}
+              body={draft.body}
+              locale={locale}
+              saved={canRestoreVersion}
+              disabled={
+                formLocked ||
+                editorPending ||
+                pending ||
+                readBusy ||
+                requiresHeadReview ||
+                (!!revisionReceipt && readbackState !== 'ready')
+              }
+              insert={(body) => {
+                if (
+                  !active.current ||
+                  editorPendingRef.current ||
+                  commandInFlight.current ||
+                  readBusyRef.current ||
+                  draftRef.current !== draft
+                )
+                  return false;
+                setDraft({ ...draft, body });
+                setEditorGeneration((version) => version + 1);
+                setPreview(true);
+                return true;
+              }}
+            />
+          )}
           {(localSource || showHistory || showPublication) && (
             <div className="flex min-w-0 flex-wrap gap-x-1 sm:gap-x-4">
               {localSource && (
@@ -3181,7 +3212,9 @@ function PrivateKnowledgeEditor({
                   backlinks: {
                     admission: access.backlinks ?? 'unavailable',
                     ownedAdmission: access.listNotebooks,
-                    repairAdmission: access.revise,
+                    repairAdmission: formLocked || readBusy || publicationBusy ? 'unavailable' : access.revise,
+                    returnToDocument,
+                    source: operations,
                     ...operations.backlinks,
                   },
                 }

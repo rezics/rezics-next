@@ -4,6 +4,7 @@ import {
   type ChapterQuery,
   type ChapterFacetQuery,
 } from '@rezics/client/chapter-discovery';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { ChapterQuerySchema, ChapterFacetQuerySchema } from '@rezics/composition/chapter-discovery';
 import { Value } from 'typebox/value';
 import { chapterWindow, linkedChapterTitle } from './catalogue-chapters';
@@ -176,12 +177,27 @@ export const readChapterMatches = createServerFn({ method: 'POST', strict: false
     v.parse(
       v.strictObject({
         ...discoveryReader,
+        publicCatalogue: v.optional(v.literal(true)),
         query: v.custom<ChapterQuery>((input) => Value.Check(ChapterQuerySchema, input)),
       }),
       value,
     ),
   )
   .handler(async ({ data }) => {
+    if (data.publicCatalogue) {
+      // The public comparison must still see the anonymous directory in a signed-in browser.
+      setResponseHeader('cache-control', 'private, no-store');
+      const { query } = data;
+      if (
+        data.viewer !== null ||
+        query.context !== PAGE_GLOBAL_CONTEXT ||
+        query.scope.kind !== 'catalogue' ||
+        query.spoilerThreshold !== 0 ||
+        !hasKernelOrigin()
+      )
+        return null;
+      return searchChapters(kernelClient(data.locale), data.id, query, getRequest().signal);
+    }
     const reader = await preparedContentReader(data.locale, data.viewer);
     if (reader.state !== 'prepared') return null;
     return searchChapters(reader.client, data.id, data.query, reader.signal);

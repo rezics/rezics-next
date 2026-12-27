@@ -17,6 +17,8 @@ import { seriesEntries, seriesSearch } from './knowledge/series/address';
 import { isWithinGlobalSearchQueryLimit } from './search/query-text-limit';
 import { collectionFindTarget, sharedCollectionMemberReturn } from './subject/collection-return';
 import { referenceId } from './subject/pasted-reference';
+import { replyReference, replySelector } from './threads/exact-revision-href';
+import { postFromLink } from './threads/post-link';
 import { zoneSubjectVisitReturn, zoneVisitReturn } from './zones/visit';
 import { baseLocale, locales } from './paraglide/runtime.js';
 import { isApplicationDocument, routedIdPattern } from './paths/address';
@@ -101,6 +103,12 @@ function subjectResult(
   entry?: ProductEntry,
 ) {
   if (!referenceId.test(id)) return;
+  if (view === 'edit' && url.searchParams.has('reply')) {
+    const reply = replyReference(select(url, 'reply').reply);
+    if (!reply) return;
+    target.searchParams.set('reply', replySelector(reply));
+    return target;
+  }
   if (view === 'value') {
     const fields = select(url, 'property', 'statement', 'context', 'realm');
     const value = valueRequest({ ...fields, id, locale });
@@ -156,6 +164,13 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
       if (!referenceId.test(source)) return;
       target.searchParams.set('source', source.toLowerCase());
     }
+  } else if (parts[1] === 'threads' && (url.searchParams.has('post') || url.hash.startsWith('#post-'))) {
+    // The Worker receives only the query. Rebuild both selectors so the same reply opens from either exit.
+    if (!id || !routedId.test(id)) return;
+    const post = postFromLink(url.href, url.origin);
+    if (!post) return;
+    target.searchParams.set('post', post);
+    target.hash = '#post-' + post;
   } else if (path === '/conversations') {
     const filters = select(url, 'subjectId', 'role');
     if (
@@ -184,12 +199,14 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
       'bodyRevision',
       'bodySha256',
       'bodyLanguage',
+      'start',
     );
     const visit = safeParse(hostedBookVisitSchema, { catalogueId: id, locale, search });
     if (!visit.success) return;
     const book = visit.output;
     const selection = exactChapter(book.search)?.search ?? book.search;
-    return new URL(hostedBookHref(book.catalogueId, book.locale, selection), localOrigin);
+    const reading = book.search.start ? { ...selection, start: book.search.start } : selection;
+    return new URL(hostedBookHref(book.catalogueId, book.locale, reading), localOrigin);
   } else if (path === '/knowledge') {
     const { view } = select(url, 'view');
     if (view === 'notebooks' || view === 'table') target.searchParams.set('view', view);

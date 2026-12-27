@@ -1,3 +1,4 @@
+import { setLibraryEntriesStoryMode, setLibraryMemberStoryState } from '../../../kernel/fake/library-entries-story';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -83,6 +84,21 @@ function diaryRoute(scenario: PrivateDiaryScenario, path = '/library/history', i
   };
 }
 const occurrencePath = `/library/progress/${diarySessionId}`;
+export const FilmJournal = diaryRoute(
+  'film',
+  '/library/history',
+  'Illustrative viewings of Brazil. Compare the two cuts recorded on the same day. Change only the studio cut’s reported finish and open the saved month. A later page has a linked version with no visible label and no reported date.',
+);
+export const Watchlist: Story = {
+  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
+  beforeEach() {
+    setPrivateDiaryScenario('film');
+    setLibraryMemberStoryState('watchlist');
+    return () => setLibraryEntriesStoryMode('recorded');
+  },
+  render: () => <PageStory visitor="Signed In" path="/library/history" />,
+};
+
 export const PastMonth = diaryRoute(
   'deep',
   '/library/history?year=2026&month=11',

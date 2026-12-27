@@ -15,9 +15,10 @@ import {
 import type { LocalSession } from './local-session.ts';
 import { ManuscriptOutline, type OutlineControls } from './manuscript-outline.tsx';
 import type { PreviewTarget } from './manuscript-preview.tsx';
-import { markdownBuffer, markdownSource } from './markdown-buffer.ts';
+import type { ReviewedDraft } from './reviewed-draft.ts';
+import { markdownBuffer, markdownSource, reviewTransaction } from './markdown-buffer.ts';
 import { FindDialog } from './find-dialog.tsx';
-import type { ManuscriptNavigation, Place, PreviewPosition } from './manuscript-navigation.ts';
+import { lineAnchor, type ManuscriptNavigation, type Place, type PreviewPosition } from './manuscript-navigation.ts';
 
 const ManuscriptPreview = lazy(() => import('./manuscript-preview.tsx'));
 
@@ -32,6 +33,7 @@ export type ManuscriptControls = {
   focusView: () => void;
   covered: () => boolean;
   revealLine: (line: number) => void;
+  apply: (draft: ReviewedDraft) => boolean;
   go: (direction: 'back' | 'forward') => void;
 };
 
@@ -171,10 +173,7 @@ export function SourceEditor({
 
   function revealLine(number: number, heading?: PreviewTarget) {
     if (!view) return;
-    const doc = view.state.doc;
-    const line = doc.line(Math.min(number, doc.lines));
-    const anchor = number > doc.lines ? doc.length : line.from + Number(number === 1 && line.text.startsWith('\uFEFF'));
-    jump(EditorSelection.single(anchor), heading);
+    jump(EditorSelection.single(lineAnchor(view.state.doc, number)), heading);
   }
 
   function go(direction: 'back' | 'forward') {
@@ -183,7 +182,21 @@ export function SourceEditor({
     if (destination) visit(view, destination);
   }
 
+  function apply(draft: ReviewedDraft) {
+    if (!view || view.state.readOnly || view.composing) return false;
+    const transaction = reviewTransaction(view.state, draft);
+    if (!transaction) return false;
+    const first = draft.revisions[0];
+    if (first || preview) navigation.leave(here(view));
+    session.markReviewed();
+    if (first) view.dispatch(transaction);
+    const selection = first ? EditorSelection.single(lineAnchor(view.state.doc, first.line)) : view.state.selection;
+    visit(view, { selection });
+    return true;
+  }
+
   useImperativeHandle(ref, () => ({
+    apply,
     focusOutline: () => outline.current?.focus(),
     focusView,
     covered,

@@ -6,7 +6,7 @@ again when [Content sends a notice](../content/notifications-contract.md).
 ## Viewer preferences
 
 Access stores one optional `account_preferences` row on the account's route and partition. Missing storage means
-`{ "spoilerLevel": 0, "suitability": "blur", "shelf": {}, "editor": {}, "sidebar": null, "notifications": { "reply": true, "mention": true, "thread_watch": true, "publication_activity": true, "geo_subscription": true }, "version": 0 }`.
+`{ "spoilerLevel": 0, "suitability": "blur", "shelf": {}, "editor": {}, "sidebar": null, "notifications": { "reply": true, "mention": true, "thread_watch": true, "answer_change": false, "status_change": false, "publication_activity": true, "discussion_view": true, "geo_subscription": true }, "version": 0 }`.
 Anonymous viewers use these defaults locally.
 
 [Application Data](../application-data/README.md) owns portable Launcher settings and its other private
@@ -98,8 +98,10 @@ records. Each record has its own revision and uses dedicated application permiss
 
 - `notifications` maps every optional in-app notification kind to its effective boolean, using the saved override
   or the catalogue default. [`notification-kinds.ts`](notification-kinds.ts) is the frozen catalogue: `reply`,
-  `mention`, `thread_watch`, `publication_activity` and `geo_subscription` are optional and enabled by default; `moderation_decision` is mandatory
-  and cannot be turned off. Thread-watch notices use their own preference.
+  `mention`, `thread_watch`, `publication_activity`, `discussion_view` and `geo_subscription` are optional and enabled
+  by default. `answer_change` and `status_change` require opt-in. `moderation_decision` is mandatory.
+  Changing a delivery preference never creates a watch or subscribes a saved view.
+  [Content](../content/notifications-contract.md) checks eligibility for each notice independently.
   Mandatory kinds are absent from this field. Content appends kinds to the catalogue, at most 32 total, with unique
   lowercase snake case keys and an `optional` flag and `default` boolean. Moderation decisions include the statement
   of reasons owed to a content author, the decision owed to a notifier and required appeal outcomes. These

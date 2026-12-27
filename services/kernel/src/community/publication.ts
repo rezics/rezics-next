@@ -360,7 +360,12 @@ export async function readAdoptedRealm(
 ) {
   const result = await observePublication(deps, realmId, subjectId, context);
   return result.state === 'current' && result.publication
-    ? { publication: result.publication, title: result.title, realmHead: result.binding.realmHead }
+    ? {
+        publication: result.publication,
+        title: result.title,
+        visibility: result.visibility,
+        realmHead: result.binding.realmHead,
+      }
     : null;
 }
 
@@ -372,6 +377,7 @@ type PublicationObservation =
       state: 'current';
       binding: ContainerBinding;
       title: string;
+      visibility: 'public' | 'protected';
       address?: string;
       publication: PublicationHead | null;
     };
@@ -454,6 +460,7 @@ async function observePublication(
         state: 'current',
         binding: before,
         title: current.title,
+        visibility: current.visibility === 'public' ? 'public' : 'protected',
         ...(address && claim?.realmId === realmId && current.address === address ? { address } : {}),
         publication,
       };

@@ -26,6 +26,7 @@ export type ExactRevisionState =
   | {
       state: 'ready';
       revision: ExactRevision;
+      linkedReply?: true;
       verification?: VerificationConfig;
       thread: { id: string; title: string | null; boardId?: string; placeId?: string; differentHead: boolean };
       rulesRealm?: { id: string; title: string; adopted: boolean };
@@ -137,6 +138,17 @@ export async function loadExactRevision(
     return {
       state: 'ready',
       revision,
+      ...(!prose &&
+      revision.visibility === 'published' &&
+      thread.kind === 'discussion' &&
+      thread.visibility === 'published' &&
+      thread.availability === 'available' &&
+      opening.availability === 'available' &&
+      opening.visibility === 'published' &&
+      opening.id !== revision.id &&
+      revision.subjectIds?.some((id) => thread.subjectIds?.includes(id) && opening.subjectIds?.includes(id))
+        ? { linkedReply: true as const }
+        : {}),
       ...(rulesRealm ? { rulesRealm } : {}),
       // Do not serialize today's body, subjects or vote, or a title remembered on another page.
       thread: {

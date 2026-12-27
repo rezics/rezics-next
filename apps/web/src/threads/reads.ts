@@ -14,7 +14,6 @@ import { kernelClient } from '../kernel/client';
 import { checkThreadRead } from './thread-page-errors';
 import { threadTitle } from './thread-href';
 import { loadThreadPageWithAuthors } from '../identity/page-loaders';
-import { boardQuestionStatus, type BoardQuestionStatus } from './board-question-status';
 import type { ThreadPost, ThreadSlugRedirect } from './thread-page';
 import { readAuthorRevisionVotes, readRevisionSubjects, type RevisionVotes } from './revision-provenance';
 import { loadPostHistoryPage, type PostHistoryReadData } from './post-history-read';
@@ -51,9 +50,9 @@ type PageInput = {
   cursor?: string;
   post?: string;
   sort?: 'new';
-  questionStatus?: BoardQuestionStatus;
   expectedSlug?: string;
   expectedReaderSubject?: string;
+  feedSubjectId?: string;
   credentialMode?: ReadCredentialMode;
 };
 function validatePageInput(input: unknown): PageInput {
@@ -66,8 +65,8 @@ function validatePageInput(input: unknown): PageInput {
     ('cursor' in input && input.cursor !== undefined && typeof input.cursor !== 'string') ||
     ('post' in input && input.post !== undefined && (typeof input.post !== 'string' || input.post.length > 128)) ||
     ('sort' in input && input.sort !== undefined && input.sort !== 'new') ||
-    ('questionStatus' in input && input.questionStatus !== undefined && !boardQuestionStatus(input.questionStatus)) ||
     ('expectedSlug' in input && input.expectedSlug !== undefined && typeof input.expectedSlug !== 'string') ||
+    ('feedSubjectId' in input && input.feedSubjectId !== undefined && !isPublicationScopeId(input.feedSubjectId)) ||
     ('expectedReaderSubject' in input &&
       input.expectedReaderSubject !== undefined &&
       (!('credentialMode' in input) ||
@@ -81,14 +80,15 @@ function validatePageInput(input: unknown): PageInput {
       input.credentialMode !== 'session')
   )
     throw notFound();
-  const questionStatus = 'questionStatus' in input ? boardQuestionStatus(input.questionStatus) : undefined;
   return {
     id: input.id,
     ...('cursor' in input && typeof input.cursor === 'string' ? { cursor: input.cursor } : {}),
     ...('post' in input && typeof input.post === 'string' ? { post: input.post } : {}),
     ...('sort' in input && input.sort === 'new' ? { sort: input.sort } : {}),
-    ...(questionStatus === undefined ? {} : { questionStatus }),
     ...('expectedSlug' in input && typeof input.expectedSlug === 'string' ? { expectedSlug: input.expectedSlug } : {}),
+    ...('feedSubjectId' in input && typeof input.feedSubjectId === 'string'
+      ? { feedSubjectId: input.feedSubjectId }
+      : {}),
     ...('expectedReaderSubject' in input && typeof input.expectedReaderSubject === 'string'
       ? { expectedReaderSubject: input.expectedReaderSubject }
       : {}),

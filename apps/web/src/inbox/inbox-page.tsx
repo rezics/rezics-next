@@ -19,7 +19,19 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Pagination } from '@rezics/ui/shadcn/pagination';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { ArrowDown, AtSign, Ellipsis, Gavel, Info, Reply, Settings2, X } from 'lucide-react';
+import {
+  ArrowDown,
+  AtSign,
+  Bookmark,
+  CircleCheck,
+  ListChecks,
+  Ellipsis,
+  Gavel,
+  Info,
+  Reply,
+  Settings2,
+  X,
+} from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ActivityTime } from '@rezics/ui/relative-time';
@@ -130,7 +142,8 @@ function unreadNoticeFocus(intent: InboxPageIntent, event: MouseEvent<HTMLButton
 
 function supplementalKind(item: ResolvedInboxPage['items'][number], title: string) {
   const label = inboxKindLabel(item);
-  if (item.kind === 'geo_subscription' || label === title) return null;
+  if (['geo_subscription', 'answer_change', 'status_change', 'discussion_view'].includes(item.kind) || label === title)
+    return null;
   if (item.kind === 'moderation_decision' && item.actor?.state === 'system' && item.actions?.open) return null;
   if (!item.watch && !item.reportId) {
     if (item.kind === 'reply' && title === m.inbox_notice_reply_summary()) return null;
@@ -1038,7 +1051,7 @@ export function ViewerInboxPage({
     const completed = completeInboxReturn(router, receipt.id);
     if (!completed) return;
     resolvedReturnId.current = receipt.id;
-    // The additional projection restores its own link after reading the current award.
+    // Each additional panel restores its own link after reading its current notice.
     if (completed.receipt.source === 'achievements' || completed.receipt.source === 'openings') return;
     if (completed.receipt.source === 'settings') {
       if (matchesAddress && completed.restoreFocus && episodeOwnerCurrent()) settingsLink.current?.focus();
@@ -1555,7 +1568,7 @@ export function ViewerInboxPage({
     if (appliedKind === 'moderation_decision')
       return unread ? m.inbox_triage_no_unread_moderation() : m.inbox_triage_no_moderation();
     if (appliedKind === 'mention') return unread ? m.inbox_triage_no_unread_mentions() : m.inbox_triage_no_mentions();
-    return unread ? m.inbox_triage_no_unread_loaded() : m.inbox_empty();
+    return unread ? m.inbox_triage_no_unread_loaded() : appliedKind ? m.inbox_triage_no_loaded() : m.inbox_empty();
   }
   const failure = showPageFailure ? (
     <section
@@ -1849,6 +1862,23 @@ export function ViewerInboxPage({
                         )}
                         {m.inbox_triage_filter_moderation()}
                       </ToggleGroupItem>
+                      {(
+                        [
+                          ['answer_change', CircleCheck],
+                          ['status_change', ListChecks],
+                          ['discussion_view', Bookmark],
+                        ] as const
+                      ).map(([value, Icon]) => (
+                        <ToggleGroupItem
+                          key={value}
+                          value={value}
+                          aria-disabled={pageQuery.isFetching}
+                          className={choiceItemClass}
+                        >
+                          {appliedKind === value ? <X aria-hidden="true" /> : <Icon aria-hidden="true" />}
+                          {inboxKindLabel({ kind: value, reportId: null })}
+                        </ToggleGroupItem>
+                      ))}
                     </ToggleGroup>
                   </div>
                 }
