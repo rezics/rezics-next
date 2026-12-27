@@ -2,15 +2,14 @@ import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import canonicalize from 'canonicalize';
 import subjects from '../../db/search/indices/subjects.json';
+import image from '../../db/search/opensearch/image.json';
 import { MAX_NAME_SORT_CHARACTERS } from './document.ts';
 import { ANALYSIS_ICU_PLUGIN, ENGINE_ANALYSIS_LIMITS, NAME_KEY_NORMALIZER } from './engine-analysis.ts';
 import { SUBJECT_SORT_FORMAT, subjectAlias, subjectIndexName } from './indices.ts';
 import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 
-// Keep in step with db/search/opensearch/Dockerfile. The base digest does not
-// attest a running container. Deployment must pin the complete plugin image.
-const engine = '3.10.1';
-const base = 'sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464';
+// Deployment must also pin the complete image containing the installed plugins.
+const { version: engine, digest: base } = image;
 const analysis = subjects.settings.analysis;
 const nameSort = subjects.mappings.properties.name_sort;
 const normalizer = analysis.normalizer[NAME_KEY_NORMALIZER];

@@ -56,10 +56,10 @@ Let `s` be the output slots of one read (`1 ≤ s ≤ 100`), `R` the distinct re
    per backend, shared by all its reads.
 
    Measure catalogue engine iterator steps by summing `next_doc_count` and `advance_count` from
-   the query profile over the whole query tree and all shards. These are the pinned OpenSearch 3.9.0 breakdown
+   the query profile over the whole query tree and all shards. These are the pinned OpenSearch 3.10.1 breakdown
    field names, as verified in its
-   [query timing types](https://github.com/opensearch-project/OpenSearch/blob/4ee42a94e87f66fbf1e62a9871b1b87f91e02472/server/src/main/java/org/opensearch/search/profile/query/QueryTimingType.java)
-   and [timer serialization](https://github.com/opensearch-project/OpenSearch/blob/4ee42a94e87f66fbf1e62a9871b1b87f91e02472/server/src/main/java/org/opensearch/search/profile/Timer.java).
+   [query timing types](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/search/profile/query/QueryTimingType.java)
+   and [timer serialization](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/search/profile/Timer.java).
    Iterator work must be constant or logarithmic in the population and in the number of matching
    documents for fixed `s` and `ℓ`. Sorting or counting every match fails that bound and requires
    preparation.

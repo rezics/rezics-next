@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import subjects from '../../db/search/indices/subjects.json';
+import image from '../../db/search/opensearch/image.json';
 import {
   collectionTitleFormat,
   collectionTitleInstallation,
@@ -51,7 +52,7 @@ test('missing-last keys distinguish visible absence, normalized overflow and wit
 test('an unchanged UUID cannot admit a modified normalizer or a partial or mixed plugin inventory', async () => {
   const settings = { uuid: 'one', analysis: structuredClone(subjects.settings.analysis) };
   const entry = { settings: { index: settings }, mappings: subjects.mappings };
-  const version = '3.10.1';
+  const { version } = image;
   const first = { version, build_hash: 'ab68dd2', plugins: [{ name: 'analysis-icu', version }] };
   const second = structuredClone(first);
   const counts = { total: 2, successful: 2, failed: 0 };

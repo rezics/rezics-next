@@ -58,7 +58,7 @@ only PITs it owns, leaving supplied pools, engine and Source open. Closed or unc
 become synthetic success. All returned native work costs include failed/replayed metadata, SQL, engine,
 projection and visibility operations under the existing ceilings.
 
-Pinned native source read: OpenSearch `4ee42a94e87f66fbf1e62a9871b1b87f91e02472`,
+The native reader follows OpenSearch `8f41a7a09efd4fc25dfb52f8fa392a1bb930c260`,
 `server/src/main/java/org/opensearch/search/builder/PointInTimeBuilder.java`, `action/search/SearchResponse.java`,
 `search/profile/query/QueryTimingType.java`, `search/profile/Timer.java` and `action/bulk/BulkItemResponse.java`.
 Native acceptance remains separate from local workspace typing.
