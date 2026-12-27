@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import type { KernelClient } from '@rezics/client';
+import { validVoteRevision } from '../../ratings/question-contract';
 import { createOwnVoteClient } from '../../ratings/own-votes/transport';
 import { readOriginalOwnVote, type OwnVoteReadback } from '../../ratings/own-votes/readback';
 import {
@@ -18,7 +19,10 @@ import type { RecordAudience } from '../../library/record-audience';
 import { showcaseWorkKind } from './showcase-work/model';
 
 type Change = Readonly<
-  { key: string } & ({ units: number; audience: RecordAudience; expectedRevision: number | null } | { units: null })
+  { key: string } & (
+    | { units: number; audience: RecordAudience; expectedRevision: number | null }
+    | { units: null; expectedRevision: number }
+  )
 >;
 
 export type WorkQuestionRequest = ExpectedReader & {
@@ -62,11 +66,11 @@ function validate(input: WorkQuestionRequest) {
     (!change ||
       typeof change.key !== 'string' ||
       !uuid.test(change.key) ||
-      (change.units !== null &&
-        ((change.audience !== 'public' && change.audience !== 'private') ||
+      (change.units === null
+        ? !validVoteRevision(change.expectedRevision)
+        : (change.audience !== 'public' && change.audience !== 'private') ||
           !Number.isSafeInteger(change.units) ||
-          (change.expectedRevision !== null &&
-            (!Number.isSafeInteger(change.expectedRevision) || change.expectedRevision < 1)))))
+          (change.expectedRevision !== null && !validVoteRevision(change.expectedRevision))))
   )
     throw new Error('Invalid work rating change');
   return input;
@@ -128,7 +132,8 @@ export async function resolveWorkQuestionVote(
       questionId,
       units: change.units,
       idempotencyKey: change.key,
-      ...(change.units === null ? {} : { audience: change.audience, expectedRevision: change.expectedRevision }),
+      expectedRevision: change.expectedRevision,
+      ...(change.units === null ? {} : { audience: change.audience }),
     });
     if (outcome !== 'successful') return { kind: outcome };
   }
@@ -143,7 +148,8 @@ export async function resolveWorkQuestionVote(
   return {
     kind: change ? 'acknowledged' : 'read',
     answer:
-      answer.kind === 'current' && (answer.revision < 1 || !validRatingUnits(answer.units, question.scale))
+      answer.kind === 'current' &&
+      (!validVoteRevision(answer.revision) || !validRatingUnits(answer.units, question.scale))
         ? { kind: 'unavailable' }
         : answer,
   };
