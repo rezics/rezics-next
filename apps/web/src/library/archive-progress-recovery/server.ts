@@ -10,7 +10,7 @@ import {
   originalEntryRestoreCredential,
   readArchiveSender,
 } from '../entry-restore-credential';
-import { progressFormChoices } from '../progress-profile';
+import { progressFormChoices } from '../activity/progress/progress-profile';
 import { progressRecoveryNative, type NativePort, UPLOAD_BYTES } from './native';
 
 export const progressRecoverySender = createServerFn({ method: 'POST' })

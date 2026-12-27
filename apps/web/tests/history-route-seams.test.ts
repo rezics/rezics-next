@@ -4,8 +4,8 @@ import { createKernelClient } from '@rezics/client';
 import { routes, setMyLogsStory } from '../src/kernel/fake/my-logs';
 import { storyViewerId } from '../src/kernel/fake/identities';
 import recording from '../src/kernel/recorded/library-published-log.json';
-import { loadMyPublishedLogs, loadPublishedLogCurrent } from '../src/library/logs-read';
-import { loadProgressSession } from '../src/library/progress-reads';
+import { loadMyPublishedLogs, loadPublishedLogCurrent } from '../src/library/activity/logs/logs-read';
+import { loadProgressSession } from '../src/library/activity/progress/progress-reads';
 import {
   routes as progressRoutes,
   originalHistoryCursors,

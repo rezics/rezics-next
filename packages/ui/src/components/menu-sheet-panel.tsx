@@ -5,7 +5,7 @@ import { Button } from '../shadcn/button.tsx';
 import { Field, FieldLabel } from '../shadcn/field.tsx';
 import { RadioGroup, RadioGroupItem } from '../shadcn/radio-group.tsx';
 import { Separator } from '../shadcn/separator.tsx';
-import { EntryLabel, entryLinkProps } from './menu-entry-label.tsx';
+import { EntryLabel, entryLinkProps, menuRadioClass } from './menu-entry-label.tsx';
 import type { MenuEntry } from './menu.tsx';
 
 export function MenuSheet({
@@ -83,9 +83,24 @@ export function MenuSheet({
                       <Field
                         key={option.value}
                         orientation="horizontal"
-                        className="min-w-0 items-center gap-2.5 rounded-xl px-3 hover:bg-muted"
+                        className="min-w-0 items-center gap-2.5 rounded-xl px-3 hover:bg-muted has-focus-visible:bg-muted"
+                        onClickCapture={(event) => {
+                          if (option.value !== entry.value) return;
+                          // A checked row emits no change. Its label must not refocus the exiting radio.
+                          event.preventDefault();
+                          close();
+                        }}
                       >
-                        <RadioGroupItem id={`${radioName}-${index}-${option.value}`} value={option.value} />
+                        <RadioGroupItem
+                          className={menuRadioClass}
+                          id={`${radioName}-${index}-${option.value}`}
+                          value={option.value}
+                          // These choices can navigate or write data. Arrows move focus only.
+                          onFocus={(event) => event.preventBaseUIHandler()}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') event.currentTarget.click();
+                          }}
+                        />
                         <FieldLabel
                           htmlFor={`${radioName}-${index}-${option.value}`}
                           lang={option.lang}

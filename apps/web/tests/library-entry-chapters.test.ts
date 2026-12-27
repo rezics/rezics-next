@@ -1,9 +1,9 @@
 import { expect, mock, test } from 'bun:test';
 import { hostedBookHref } from '../src/books/reader/address';
-import { entryChapterTime } from '../src/library/received-entry-reading/chapter-time';
+import { entryChapterTime } from '../src/library/shelf/received-entry-reading/chapter-time';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { disclosedChapters, chaptersSinceEntry } = await import('../src/library/received-entry-reading/chapter-read');
+const { disclosedChapters, chaptersSinceEntry } = await import('../src/library/shelf/received-entry-reading/chapter-read');
 const id = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(n).padStart(12, '0');
 const request = { viewer: id(1), subjectId: id(2), locale: 'en' as const };
 const publication = {

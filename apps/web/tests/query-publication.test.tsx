@@ -7,7 +7,7 @@ import {
   readQueryPublicationNative,
   queryPublicationInput,
   queryPublicationResponse,
-} from '../src/library/saved-query-publication/query';
+} from '../src/library/collections/editor/publication/saved-query-publication/query';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
 
@@ -91,7 +91,7 @@ test('returning to publication retries an unacknowledged request, then resumes t
   });
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { QueryPublicationView } = await import('../src/library/saved-query-publication/query-view');
+  const { QueryPublicationView } = await import('../src/library/collections/editor/publication/saved-query-publication/query-view');
   const { m } = await import('../src/paraglide/messages.js');
   const host = document.createElement('div');
   document.body.append(host);

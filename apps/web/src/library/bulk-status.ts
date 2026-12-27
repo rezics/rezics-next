@@ -4,9 +4,9 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
-import { libraryEntryStateWrite } from './entries-read';
-import type { LibraryEntryStateWrite } from './entries-read';
-import { commonShelfStates, selectableEntry, type ShelfSelectionCandidate } from './shelf-selection';
+import { libraryEntryStateWrite } from './shelf/entries-read';
+import type { LibraryEntryStateWrite } from './shelf/entries-read';
+import { commonShelfStates, selectableEntry, type ShelfSelectionCandidate } from './shelf/shelf-selection';
 
 // These preflight limits mirror the mounted native command. Native admission remains authoritative.
 export const bulkStatusTargetLimit = 1_000;

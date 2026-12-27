@@ -53,7 +53,7 @@ from `@rezics/ui/list-presentation` and the `ListPresentation` type from `@rezic
 or square 1:1; `keyFacts` selects up to four ordered unique effective property CURIEs. The renderer never invents
 inherited hints or fact values. The caller supplies already available, localized facts as content or card metadata.
 
-Use `MemberListRow` for the [Library presentation preview](../../../apps/web/src/library/collection-presentation-review/loaded-preview.tsx).
+Use `MemberListRow` for the [Library presentation preview](../../../apps/web/src/library/collections/editor/collection-presentation-review/loaded-preview.tsx).
 It composes `ContentItem` with a decorative cover, a linked heading, supplied metadata and an independent trailing
 control. The caller supplies localized facts and links. For search matches and credits use `SearchResultRow`
 from `@rezics/ui/search-result`. For other linked summaries see [Content items](#content-items).
@@ -98,10 +98,10 @@ the order, current window and selection.
 
 | Operation | Control | Caller |
 | --- | --- | --- |
-| Apply one order immediately | `SortMenu` from [sort-selector](../src/components/sort-selector.tsx). Supply fields and optional direction and grouping. The menu separates the two radio groups and opens Group by as a submenu. The same choices open in a sheet on touch. | [Library](../../../apps/web/src/library/entries-current.tsx) and [installed games](../../../apps/launcher/src/renderer/library/shelf/installed-games.tsx) |
+| Apply one order immediately | `SortMenu` from [sort-selector](../src/components/sort-selector.tsx). Supply fields and optional direction and grouping. The menu separates the two radio groups and opens Group by as a submenu. The same choices open in a sheet on touch. | [Library](../../../apps/web/src/library/shelf/entries-current.tsx) and [installed games](../../../apps/launcher/src/renderer/library/shelf/installed-games.tsx) |
 | Follow order links or mix scopes | `SortSelector` and `SortOption` from the same entry. Keep anchors, modified clicks and explicit headings for local choices. | [Discussions](../../../apps/web/src/threads/discussion-sort.tsx) and [Following](../../../apps/web/src/features/pages/home-feed.tsx) |
-| Switch between two views | [ViewPair](../src/components/view-menu.tsx) shows two named icon buttons in the supplied order. Give the active choice its value, or pass `undefined` while an extension controls the presentation. | [Collection reader](../../../apps/web/src/library/collection-reading-toolbar.tsx) and [directory](../../../apps/web/src/library/collection-browser.tsx) |
-| Choose a view with multiple presets | [ViewMenu](../src/components/view-menu.tsx) shows one radio group. Supply `show` for independent fields and `reset` for explicit presentation overrides. Keep display preferences in settings. | [Tracked entries](../../../apps/web/src/library/entries-current.tsx) |
+| Switch between two views | [ViewPair](../src/components/view-menu.tsx) shows two named icon buttons in the supplied order. Give the active choice its value, or pass `undefined` while an extension controls the presentation. | [Collection reader](../../../apps/web/src/library/collections/reader/collection-reading-toolbar.tsx) and [directory](../../../apps/web/src/library/collections/directory/collection-browser.tsx) |
+| Choose a view with multiple presets | [ViewMenu](../src/components/view-menu.tsx) shows one radio group. Supply `show` for independent fields and `reset` for explicit presentation overrides. Keep display preferences in settings. | [Tracked entries](../../../apps/web/src/library/shelf/entries-current.tsx) |
 | Commit order with dependent fields | Keep a labelled disclosure and a single form. Show the applied choice on the trigger until submission. | [Search](../../../apps/web/src/search/search-regions/results.tsx) |
 | Reverse a visible column | Use a sortable header and `aria-sort`. Keep the same state when the column is hidden or the reader changes layout. | [ShelfTable](../src/components/shelf-table.tsx) |
 

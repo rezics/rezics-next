@@ -1,8 +1,8 @@
 import type { KernelClient } from '@rezics/client';
-import type { MineCollection } from '../../src/library/mine-collections';
-import type { MineCollectionsViewerPage } from '../../src/library/mine-collections-route';
-import type { LibraryPin } from '../../src/library/pins-read';
-import { collectionPresentationOf } from '../../src/library/collection-presentation';
+import type { MineCollection } from '../../src/library/collections/directory/mine-collections';
+import type { MineCollectionsViewerPage } from '../../src/library/collections/directory/mine-collections-route';
+import type { LibraryPin } from '../../src/library/workspace/pins-read';
+import { collectionPresentationOf } from '../../src/library/collections/collection-presentation';
 import { librarySubject, subjectSummary } from './subjects';
 
 type Page = Extract<

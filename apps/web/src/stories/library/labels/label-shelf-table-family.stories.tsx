@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import type { LabelShelfEntry } from '../../../library/label-shelf-read';
+import type { LabelShelfEntry } from '../../../library/shelf/label-shelf-read';
 import { libraryStateLabel } from '../../../library/profiles';
-import { LabelShelfEntries } from '../../../library/shelf-view';
+import { LabelShelfEntries } from '../../../library/shelf/shelf-view';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import recording from '../../../kernel/recorded/library-entries.json';
 import { m } from '../../../paraglide/messages.js';

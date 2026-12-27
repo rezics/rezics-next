@@ -1,9 +1,9 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, type ReactNode } from 'react';
-import type { ProgressDetail, ProgressDetailAddress } from '../src/library/progress-detail-server';
-import type { ProgressRecorded, ProgressFailure } from '../src/library/progress-reads';
-import type { PublishedLogCurrentRead, PublishedLogWriteResult } from '../src/library/logs-read';
+import type { ProgressDetail, ProgressDetailAddress } from '../src/library/activity/progress/progress-detail-server';
+import type { ProgressRecorded, ProgressFailure } from '../src/library/activity/progress/progress-reads';
+import type { PublishedLogCurrentRead, PublishedLogWriteResult } from '../src/library/activity/logs/logs-read';
 
 // UNRUN: composed regressions for integration. Native, browser and original acceptance remain deferred.
 const { Window } = await import('happy-dom');
@@ -132,7 +132,9 @@ mock.module('../src/kernel/client', () => ({
     },
   }),
 }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': current.csrfToken ?? '' }) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'x-csrf-token': current.csrfToken ?? '',
+}));
 const reads: { data: ProgressDetailAddress; work: ReturnType<typeof deferred<ProgressDetail>> }[] = [];
 const owners: { data: { id: string }; work: ReturnType<typeof deferred<PublishedLogCurrentRead>> }[] = [];
 const writes: {
@@ -146,21 +148,21 @@ function command(kind: string, input: { data: Record<string, unknown>; headers?:
   writes.push({ kind, data: structuredClone(input.data), headers: input.headers, work });
   return work.promise;
 }
-mock.module('../src/library/progress-detail-server', () => ({
+mock.module('../src/library/activity/progress/progress-detail-server', () => ({
   readProgressDetail: ({ data }: { data: ProgressDetailAddress }) => {
     const work = deferred<ProgressDetail>();
     reads.push({ data, work });
     return work.promise;
   },
 }));
-mock.module('../src/library/progress-server', () => ({
+mock.module('../src/library/activity/progress/progress-server', () => ({
   recordProgressSession: (input: Parameters<typeof command>[1]) => command('record', input),
   finishProgressSession: (input: Parameters<typeof command>[1]) => command(String(input.data.action), input),
   readProgressSession: () => {
     throw new Error('The complete detail must use its same-reader provenance');
   },
 }));
-mock.module('../src/library/logs-server', () => ({
+mock.module('../src/library/activity/logs/logs-server', () => ({
   publishProgressLog: (input: Parameters<typeof command>[1]) => command('publish', input),
   removePublishedLog: (input: Parameters<typeof command>[1]) => command('remove', input),
   restorePublishedLog: (input: Parameters<typeof command>[1]) => command('restore', input),
@@ -191,8 +193,8 @@ mock.module('@rezics/ui/menu', () => ({
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const exposure = await import('../src/kernel/exposure');
-const { CurrentProgressDetail } = await import('../src/library/progress-session');
-const { CurrentPublishedLog } = await import('../src/library/log-current');
+const { CurrentProgressDetail } = await import('../src/library/activity/progress/progress-session');
+const { CurrentPublishedLog } = await import('../src/library/activity/logs/log-current');
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');

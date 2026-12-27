@@ -10,13 +10,13 @@ import {
   readEntryPage,
   removePersonalLibraryEntry,
   restorePersonalLibraryEntry,
-} from '../src/library/entries-read';
+} from '../src/library/shelf/entries-read';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
-const { loadShelfTypes } = await import('../src/library/shelf-types-read');
+const { loadShelfTypes } = await import('../src/library/shelf/shelf-types-read');
 const { libraryEntryFormResponse } = await import('../src/library/entry-form');
-const { loadPersonalLibraryCurrent } = await import('../src/library/personal-library-server');
+const { loadPersonalLibraryCurrent } = await import('../src/library/shelf/personal-library-server');
 
 const origin = 'https://site.test';
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000011';

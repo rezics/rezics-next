@@ -4,7 +4,7 @@ import { ImportCleanupRecovery, ImportCleanupReceipts } from './cleanup';
 import { ImportDetails, ImportJourney, ImportReturn } from './presentation';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLibraryWorkspaceAdmission } from '../library-workspace-admission';
+import { useLibraryWorkspaceAdmission } from '../workspace/library-workspace-admission';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';

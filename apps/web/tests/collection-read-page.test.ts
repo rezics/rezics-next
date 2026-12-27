@@ -8,15 +8,15 @@ import {
   collectionRequestVariant,
   loadDynamicMembers,
   loadEditableCollectionPage,
-} from '../src/library/collection-load';
-import { admitsCollectionOperation, readCollectionViewerActions } from '../src/library/collection-records';
-import { collectionMemberRatio, collectionPageAddress } from '../src/library/collection-presentation';
+} from '../src/library/collections/reader/collection-load';
+import { admitsCollectionOperation, readCollectionViewerActions } from '../src/library/collections/collection-records';
+import { collectionMemberRatio, collectionPageAddress } from '../src/library/collections/collection-presentation';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
-const { CollectionMemberOccurrenceDetails } = await import('../src/library/collection-member-details');
-const { CollectionReadMembers } = await import('../src/library/collection-reading');
-const { CollectionMembersStatus } = await import('../src/library/collection-members-status');
+const { CollectionMemberOccurrenceDetails } = await import('../src/library/collections/reader/collection-member-details');
+const { CollectionReadMembers } = await import('../src/library/collections/reader/collection-reading');
+const { CollectionMembersStatus } = await import('../src/library/collections/reader/collection-members-status');
 
 const id = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
 const stamp = '2026-10-30T12:00:00.000Z';
@@ -432,7 +432,7 @@ test('Members status exposes native preparation, unavailable admission and faile
 
 test('Collection header outages retain native status and delay across the server result boundary', async () => {
   const { captureCollectionRead, admitCollectionRead } =
-    await import('../src/library/collection-public-reading/failure');
+    await import('../src/library/collections/reader/collection-public-reading/failure');
   const { routeFailure } = await import('../src/shell/error-state');
   let status = 503;
   let calls = 0;

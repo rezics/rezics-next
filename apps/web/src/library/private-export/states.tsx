@@ -2,7 +2,7 @@ import { PageContent } from '../../shell/page-content';
 import type { MouseEventHandler, ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
-import { LibraryReturnLink } from '../library-return-link';
+import { LibraryReturnLink } from '../workspace/library-return-link';
 import { ExportAction } from './controls';
 import { exportTerminalLabel } from './meaning';
 import type { ExportStage } from './controller';

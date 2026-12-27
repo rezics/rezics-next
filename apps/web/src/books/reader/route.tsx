@@ -14,8 +14,8 @@ import {
 } from 'react';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
-import type { SavedChapterExit } from '../../library/hosted-checkpoint-return';
-import type { PassageExit } from '../../library/passage-directory-return';
+import type { SavedChapterExit } from '../../library/continue/hosted-checkpoint-return';
+import type { PassageExit } from '../../library/continue/passage-directory-return';
 import { websiteSignInHref } from '../../session/return-target';
 import { readerSessionSource, type ReaderSessionSource } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';

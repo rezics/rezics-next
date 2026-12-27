@@ -4,7 +4,7 @@ import { OutcomeTitle } from './bulk-operation-item';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import type { CollectionMember } from './reads';
-import { memberTitle } from './collection-resource';
+import { memberTitle } from './collections/collection-resource';
 import { resourceKindLabel } from '../shell/resource-href';
 import { m } from '../paraglide/messages.js';
 import { Button } from '@rezics/ui/shadcn/button';

@@ -30,14 +30,14 @@ const { createRootRoute, createRoute, createMemoryHistory, createRouter, Outlet,
   await import('@tanstack/react-router');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
-const { LibraryPresentationBoundary } = await import('../src/library/shelf-preferences-current');
-const { DisplayControls } = await import('../src/library/entries-current');
-const { ShelfTypes } = await import('../src/library/shelf-types');
-const { shelfHref } = await import('../src/library/shelf-params');
+const { LibraryPresentationBoundary } = await import('../src/library/shelf/shelf-preferences-current');
+const { DisplayControls } = await import('../src/library/shelf/entries-current');
+const { ShelfTypes } = await import('../src/library/shelf/shelf-types');
+const { shelfHref } = await import('../src/library/shelf/shelf-params');
 const { browserObservation } = await import('../src/reader/lifetime/index');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-const { SHELF_TYPES_LIMIT } = await import('../src/library/shelf-types-read');
+const { SHELF_TYPES_LIMIT } = await import('../src/library/shelf/shelf-types-read');
 import type { ShelfPreferenceSnapshot } from '../src/settings/shelf-preferences-current';
 import type { ShelfPreferences } from '../src/settings/preferences';
 type BoundaryData = ComponentProps<typeof LibraryPresentationBoundary>['data'];
@@ -197,7 +197,7 @@ function searchParams(href: string) {
 }
 
 test('mounted Library boundary resolves saved scopes, carries deliberate URL choices, and restores only display defaults', async () => {
-  const reads = await import('../src/library/shelf-types-read');
+  const reads = await import('../src/library/shelf/shelf-types-read');
   const readTypes = spyOn(reads, 'readShelfTypesCurrent').mockResolvedValue({
     sessionSubject: accountId,
     authorizationAgrees: true,

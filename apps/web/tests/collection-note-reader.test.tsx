@@ -3,7 +3,7 @@ import { expect, mock, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import recorded from '../src/kernel/recorded/library-collection-members.json';
-import { CollectionMemberList } from '../src/library/collection-editor';
+import { CollectionMemberList } from '../src/library/collections/editor/collection-editor';
 import { subjectOf, type CollectionMember } from '../src/library/reads';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';

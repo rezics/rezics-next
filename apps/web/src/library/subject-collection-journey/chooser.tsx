@@ -3,8 +3,8 @@ import { collectionItemCount } from '../../shell/collection-item-count';
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { collectionFindHref } from '../../subject/collection-return';
-import { compareCollectionTitles } from '../collection-comparison';
-import { mineCollectionsTitleLimit } from '../mine-collections-address';
+import { compareCollectionTitles } from '../collections/collection-comparison';
+import { mineCollectionsTitleLimit } from '../collections/directory/mine-collections-address';
 import {
   useEffect,
   useId,
@@ -16,8 +16,8 @@ import {
   type ReactNode,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { visibilityLabel } from '../collection-visibility-field';
-import { CollectionAddReview, collectionAddLabel } from '../collection-add-review';
+import { visibilityLabel } from '../collections/editor/collection-visibility-field';
+import { CollectionAddReview, collectionAddLabel } from '../collections/editor/collection-add-review';
 import { Check, ChevronRight, Circle, CircleCheck, Info, Search, X } from 'lucide-react';
 import type { SubjectReference } from '../subject-ref';
 import { ReceivedCollectionDetails } from '../subject-collection-choice-reading/details';

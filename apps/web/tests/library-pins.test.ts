@@ -3,15 +3,15 @@ import { createKernelClient } from '@rezics/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { m } from '../src/paraglide/messages.js';
-import { builtinCollectionDestinations } from '../src/library/builtin-collections';
-import { LibraryNavigation } from '../src/library/library-nav';
+import { builtinCollectionDestinations } from '../src/library/workspace/builtin-collections';
+import { LibraryNavigation } from '../src/library/workspace/library-nav';
 import { PlatformClosedError } from '../src/kernel/platform-closed';
 import { operationIsAdmitted } from '../src/kernel/exposure';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 afterAll(() => mock.restore());
-const { libraryPinsListExposed, loadLibraryNavigation, readLibraryPins } = await import('../src/library/pins-read');
-const { deleteLibraryPin, putLibraryPin } = await import('../src/library/pins-actions');
+const { libraryPinsListExposed, loadLibraryNavigation, readLibraryPins } = await import('../src/library/workspace/pins-read');
+const { deleteLibraryPin, putLibraryPin } = await import('../src/library/workspace/pins-actions');
 
 const collection = (id: string, title: string, builtinKind?: 'everything' | 'liked' | 'state') => ({
   id,

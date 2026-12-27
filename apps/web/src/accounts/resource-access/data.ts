@@ -3,7 +3,7 @@ import { reviewWithin } from './request';
 import { grantAcknowledged, accessPreparing } from './response';
 import type { OwnerTransfer, TransferResult } from './owner-transfer.ts';
 import type { KernelClient } from '@rezics/client';
-import type { readCollectionChoice } from '../../library/collection-choice';
+import type { readCollectionChoice } from '../../library/collections/collection-choice';
 
 export type AccessSnapshot = NonNullable<Awaited<ReturnType<KernelClient['grants']['get']>>['data']>;
 export type Grant = AccessSnapshot['grants'][number];

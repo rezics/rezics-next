@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { DynamicCollectionPage } from '../../../library/dynamic-collection-page';
-import type { DynamicCollectionPage as Page } from '../../../library/dynamic-collection';
+import { DynamicCollectionPage } from '../../../library/collections/reader/dynamic-collection-page';
+import type { DynamicCollectionPage as Page } from '../../../library/collections/reader/dynamic-collection';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PatternStory } from '../../page';

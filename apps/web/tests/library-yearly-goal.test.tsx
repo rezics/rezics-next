@@ -3,7 +3,7 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { yearlyGoalSearch } from '../src/library/yearly-goal-address';
+import { yearlyGoalSearch } from '../src/library/activity/statistics/yearly-goal-address';
 import {
   YearlyGoalPage,
   type YearlyGoalCommand,
@@ -11,7 +11,7 @@ import {
   type YearlyGoalReadResult,
   type YearlyGoalSnapshot,
   type YearlyGoalWriteResult,
-} from '../src/library/yearly-goal-page';
+} from '../src/library/activity/statistics/yearly-goal-page';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import { nativeYearlyGoalSnapshot } from './yearly-goal.native-fixture';

@@ -2,7 +2,7 @@ import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
 import { profileSession } from '../src/kernel/fake/progress-profiles';
-import type { ProgressIndex } from '../src/library/progress-reads';
+import type { ProgressIndex } from '../src/library/activity/progress/progress-reads';
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://rezics.test/en/library/progress' });
@@ -57,7 +57,7 @@ mock.module('@rezics/ui/entity-picker', () => ({ EntityPicker: () => null }));
 const request = mock(() => {
   throw new Error('Opening a disclosed destination must not request data');
 });
-mock.module('../src/library/progress-server', () => ({
+mock.module('../src/library/activity/progress/progress-server', () => ({
   startProgressSession: request,
   finishProgressSession: request,
   recordProgressSession: request,
@@ -70,7 +70,7 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { ProgressIndexPage } = await import('../src/library/progress-page');
+const { ProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
 const { LibraryApplicationContext } = await import('../src/library/application');
 const { libraryApplication } = await import('../src/session/library-application');
 const {
@@ -78,7 +78,7 @@ const {
   progressReturnContextFromLocationState,
   progressReturnLocationState,
   progressIndexReturnSelectionFromLocationState,
-} = await import('../src/library/progress-start-draft-navigation');
+} = await import('../src/library/activity/progress/progress-start-draft-navigation');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { subjectHref } = await import('../src/subject/subject-href');

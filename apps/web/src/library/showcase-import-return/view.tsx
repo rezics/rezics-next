@@ -4,7 +4,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { importActionClass } from '../../features/import-review/controls';
-import type { ShelfLayout, ShelfSize } from '../shelf-params';
+import type { ShelfLayout, ShelfSize } from '../shelf/shelf-params';
 import type { ImportLibraryRead } from './read';
 import type { ImportLibrarySnapshot } from './browser';
 import { importLibraryRows } from './presentation';

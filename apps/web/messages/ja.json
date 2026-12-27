@@ -10379,7 +10379,6 @@
   "library_shelf_restore_defaults": "保存した表示設定を使う",
   "library_shelf_save_limit": "この絞り込みを保存できないのはなぜですか？",
   "library_shelf_status_filtered": "「{title}」を「{status}」に変更したため、現在の絞り込み条件から外れました。",
-  "library_shelf_tools": "表示オプション",
   "library_shelf_view_details": "表示の詳細",
   "library_sign_in": "ライブラリを見るにはサインインしてください。",
   "library_size": "サイズ",

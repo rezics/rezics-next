@@ -1,6 +1,6 @@
 import type { EntryAnnotationCorrectionSelection, EntryAnnotationCorrectionOperation } from '@rezics/client';
 import { annotationIssues, annotationNoteBytes } from '../rich-private-entry/contract';
-import type { PersonalLibraryEntry } from '../entries-read';
+import type { PersonalLibraryEntry } from '../shelf/entries-read';
 
 export type SelectedEntry = Pick<EntryAnnotationCorrectionSelection, 'subjectId' | 'incarnationId' | 'currentRevision'>;
 export type CorrectionDraft = {

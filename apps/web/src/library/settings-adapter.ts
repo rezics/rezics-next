@@ -1,14 +1,14 @@
 import { readLibraryResult } from './reads';
-import { dynamicCollectionTitle } from './dynamic-collection';
-import { shelfColumnLabel } from './shelf-column-label';
-import { libraryShelfType, shelfHref } from './shelf-params';
+import { dynamicCollectionTitle } from './collections/reader/dynamic-collection';
+import { shelfColumnLabel } from './shelf/shelf-column-label';
+import { libraryShelfType, shelfHref } from './shelf/shelf-params';
 import {
   libraryOrderFromShelf,
   shelfOrderFromLibrary,
   unsupportedShelfColumns,
   unsupportedShelfSorts,
-} from './shelf-preferences';
-import { readShelfTypesCurrent } from './shelf-types-read';
+} from './shelf/shelf-preferences';
+import { readShelfTypesCurrent } from './shelf/shelf-types-read';
 import {
   SHELF_TYPES_LIMIT,
   ShelfTypeWindowNavigation,

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { progressIndexSubjects, progressSubjects } from '../src/library/progress-subjects';
-import type { PublishedLogPage } from '../src/library/logs-read';
-import type { ProgressSessionCore, ProgressSessionPage } from '../src/library/progress-reads';
+import { progressIndexSubjects, progressSubjects } from '../src/library/activity/progress/progress-subjects';
+import type { PublishedLogPage } from '../src/library/activity/logs/logs-read';
+import type { ProgressSessionCore, ProgressSessionPage } from '../src/library/activity/progress/progress-reads';
 import type { LibrarySubject } from '../src/library/reads';
 
 const book: LibrarySubject = {

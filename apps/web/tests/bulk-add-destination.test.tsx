@@ -6,8 +6,8 @@ import { captureBulkAddSelection, type BulkAddCapture } from '../src/library/bul
 
 const original = { ...collection.collection };
 let placementReads = 0;
-mock.module('../src/library/collection-read', () => ({ readCollectionDestination: async () => original }));
-mock.module('../src/library/collection-move-read', () => ({
+mock.module('../src/library/collections/reader/collection-read', () => ({ readCollectionDestination: async () => original }));
+mock.module('../src/library/collections/editor/collection-move-read', () => ({
   readCollectionMoveChoices: async ({ data }: { data?: string }) => ({
     collections: [{ id: original.id, title: data ? 'Refreshed destination' : original.title }],
     next: data ? null : 'next',

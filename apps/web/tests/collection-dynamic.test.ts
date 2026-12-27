@@ -6,10 +6,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LibraryApplicationContext } from '../src/library/application';
 import { libraryApplication } from '../src/session/library-application';
 import { withPlatformClosedRecognition } from '../src/kernel/platform-closed.ts';
-import { DynamicCollectionPage } from '../src/library/dynamic-collection-page.tsx';
+import { DynamicCollectionPage } from '../src/library/collections/reader/dynamic-collection-page.tsx';
 import { m } from '../src/paraglide/messages.js';
-import { dynamicCollectionTitle } from '../src/library/dynamic-collection.ts';
-import { loadDynamicMembers, loadEditableCollectionPage } from '../src/library/collection-load.ts';
+import { dynamicCollectionTitle } from '../src/library/collections/reader/dynamic-collection.ts';
+import { loadDynamicMembers, loadEditableCollectionPage } from '../src/library/collections/reader/collection-load.ts';
 
 function renderToStaticMarkup(content: React.ReactNode) {
   return render(

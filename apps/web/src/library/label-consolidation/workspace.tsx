@@ -1,12 +1,12 @@
-import { currentShelfWorkContext } from '../shelf-work-context/context';
+import { currentShelfWorkContext } from '../shelf/shelf-work-context/context';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { m } from '../../paraglide/messages.js';
 import { readSubjectLabelPage } from '../labels-actions';
-import type { LabelShelfEntry, LabelShelfPageData } from '../label-shelf-read';
+import type { LabelShelfEntry, LabelShelfPageData } from '../shelf/label-shelf-read';
 import type { LibraryLabelSummary } from '../subject-labels.ts';
-import { useLibraryWorkspaceAdmission } from '../library-workspace-admission';
+import { useLibraryWorkspaceAdmission } from '../workspace/library-workspace-admission';
 import { displayLibraryTitle } from '../title';
 import { mutateSubjectLabelAction } from '../subject-slot-actions';
 import type { ConsolidationTransport } from './client';

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { collectionFindHref } from '../../subject/collection-return';
 import { useLibraryApplication, useLibraryWorkspaceAdmission } from '../application';
-import { memberTitle } from '../collection-resource';
+import { memberTitle } from '../collections/collection-resource';
 import type { RailMembersModel, RailSelection } from './rail-model';
 import { railSize, readRailMembers, type RailAddress, type RailPage } from './rail-read';
 

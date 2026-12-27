@@ -6,10 +6,10 @@ import {
   labelReviewSkip,
   reviewShelfLabelTargets,
   type ShelfLabelRequest,
-} from '../src/library/shelf-label-request';
-import { createShelfLabelSelection, type ShelfLabelTarget } from '../src/library/shelf-label-selection';
-import { shelfSelectionLimit, type ShelfLabelIntent, type ShelfLabelOutcome } from '../src/library/shelf-selection';
-import type { PersonalLibraryEntry } from '../src/library/entries-read';
+} from '../src/library/shelf/shelf-label-request';
+import { createShelfLabelSelection, type ShelfLabelTarget } from '../src/library/shelf/shelf-label-selection';
+import { shelfSelectionLimit, type ShelfLabelIntent, type ShelfLabelOutcome } from '../src/library/shelf/shelf-selection';
+import type { PersonalLibraryEntry } from '../src/library/shelf/entries-read';
 
 const entry = (id: string): PersonalLibraryEntry => ({
   subjectId: id,

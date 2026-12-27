@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { HistoryOrigin } from '../history-current-origin';
+import type { HistoryOrigin } from '../activity/history-current-origin';
 import type { FollowingRow } from './presentation';
 
 export type FollowingSelection = {

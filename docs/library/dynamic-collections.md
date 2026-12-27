@@ -125,7 +125,7 @@ Native growth fixtures stage real nonmatching catalogue subjects before scenario
 The Collection resource and `GET /v1/collections/{collectionId}/members` supply the canonical page
 for both membership kinds. Built-in dynamic Collections use the ordinary Collection reader.
 The [tracked shelf](visits.md#tracked-entries-and-continue) reads explicit entries separately.
-An expanded [Library shortcut](../../apps/web/src/library/collections.md#expand-a-collection-in-the-library)
+An expanded [Library shortcut](../../apps/web/src/library/collections/README.md#expand-a-collection-in-the-library)
 uses the Collection member endpoint and preserves its cursor when opening the full reader.
 Collection list and detail reads include built-ins visible to the curator. Curated response fields and occurrence
 behavior remain intact. Both kinds use the same page envelope, page-size limit, filter and sort validation,

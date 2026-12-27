@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { collectionFilterAddress, readCollectionFilterParams } from '../src/library/collection-filter-params';
-import { collectionFilterSearch, readCollectionFilterAddress } from '../src/library/collection-filter-address-read';
-import { CollectionFilterAddressState } from '../src/library/collection-filter-address-state';
-import { loadEditableCollectionPage } from '../src/library/collection-load';
+import { collectionFilterAddress, readCollectionFilterParams } from '../src/library/collections/reader/collection-filter-params';
+import { collectionFilterSearch, readCollectionFilterAddress } from '../src/library/collections/reader/collection-filter-address-read';
+import { CollectionFilterAddressState } from '../src/library/collections/reader/collection-filter-address-state';
+import { loadEditableCollectionPage } from '../src/library/collections/reader/collection-load';
 import { m } from '../src/paraglide/messages.js';
 
 const type = 'schema:Book';

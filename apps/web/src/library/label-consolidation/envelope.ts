@@ -1,4 +1,4 @@
-import type { usePrivateReportOrigin } from '../private-report-current-origin';
+import type { usePrivateReportOrigin } from '../activity/statistics/private-report-current-origin';
 import type { ConsolidationEnvelope } from './visit';
 
 type Origin = ReturnType<typeof usePrivateReportOrigin>['origin'];

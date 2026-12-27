@@ -4,8 +4,8 @@ import { act, StrictMode } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import type { SessionEnv } from '../src/session/client';
-import type { ProgressDetail, ProgressDetailAddress } from '../src/library/progress-detail-server';
-import type { NativeProgressSession } from '../src/library/progress-reads';
+import type { ProgressDetail, ProgressDetailAddress } from '../src/library/activity/progress/progress-detail-server';
+import type { NativeProgressSession } from '../src/library/activity/progress/progress-reads';
 import type { EpisodeLoad } from '../src/library/episode-checklist/load';
 
 const { Window } = await import('happy-dom');
@@ -213,7 +213,9 @@ mock.module('../src/subject/definitions', () => ({
     throw new Error('No definition hydration belongs in this read');
   },
 }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': current.csrfToken ?? '' }) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'x-csrf-token': current.csrfToken ?? '',
+}));
 const { readyVisit } = await import('../src/library/episode-checklist/controller');
 const { emptyChecklistWork } = await import('../src/library/episode-checklist/cost');
 mock.module('../src/library/episode-checklist/server', () => ({
@@ -237,10 +239,10 @@ mock.module('../src/library/episode-checklist/server', () => ({
     throw new Error('History is not a canonical episode operand');
   },
 }));
-const detailModule = await import('../src/library/progress-detail-server');
+const detailModule = await import('../src/library/activity/progress/progress-detail-server');
 const actualDetail = detailModule.readProgressDetail;
 const { prepareSession } = await import('../src/session/request');
-const { CurrentProgressDetail } = await import('../src/library/progress-session');
+const { CurrentProgressDetail } = await import('../src/library/activity/progress/progress-session');
 const { LibraryApplicationContext } = await import('../src/library/application');
 const { libraryApplication } = await import('../src/session/library-application');
 const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
@@ -254,7 +256,7 @@ const { within, userEvent } = await import('storybook/test');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-const { progressReturnLocationState } = await import('../src/library/progress-start-draft-navigation');
+const { progressReturnLocationState } = await import('../src/library/activity/progress/progress-start-draft-navigation');
 setLocale('en', { reload: false });
 const settle = async (action: () => void) =>
   act(async () => {

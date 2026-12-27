@@ -4,13 +4,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { LibraryQueryProvider } from './helpers/library-query';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import type { ContinueEntry, ContinueView } from '../src/library/continue-source';
+import type { ContinueEntry, ContinueView } from '../src/library/continue/continue-source';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { PersonalLibraryPage } = await import('../src/library/entries-page');
-const { ContinueSection } = await import('../src/library/continue');
-const { continueProgress } = await import('../src/library/continue-read');
+const { PersonalLibraryPage } = await import('../src/library/shelf/entries-page');
+const { ContinueSection } = await import('../src/library/continue/continue');
+const { continueProgress } = await import('../src/library/continue/continue-read');
 const { recordedContinueSessions } = await import('../src/kernel/fake/library-continue');
 
 async function personalLibrary(continueState?: ContinueView, continueEntries?: ContinueEntry[]) {
@@ -112,7 +112,7 @@ test('the full Continue destination retains its exhausted message and continuati
 });
 
 test('chronological Library addresses retain exact profile states and effective order while label shelves keep assignment order', async () => {
-  const { validateShelfSearch, shelfSort, shelfHref } = await import('../src/library/shelf-params');
+  const { validateShelfSearch, shelfSort, shelfHref } = await import('../src/library/shelf/shelf-params');
   const selected = validateShelfSearch({
     state: 'reading.arc-1',
     orderBy: 'finishedAt',
@@ -151,7 +151,7 @@ test('chronological Library addresses retain exact profile states and effective 
 });
 
 test('personal chronological reads send native sort and preserve the historical shared list query', async () => {
-  const { readEntryPage } = await import('../src/library/entries-read');
+  const { readEntryPage } = await import('../src/library/shelf/entries-read');
   const { libraryListQuery, StaleCursorError } = await import('../src/library/reads');
   const calls: unknown[] = [];
   let response: unknown = { status: 200, data: { libraryEntries: [], next: null }, error: null };
@@ -196,8 +196,8 @@ test('personal chronological reads send native sort and preserve the historical 
 });
 
 test('tracked window coordinates cap predecessors, reset predicates, and preserve opaque address bytes', async () => {
-  const { EntriesWindowNavigation, entriesWindowHref } = await import('../src/library/entries-window-navigation');
-  const { personalLibraryAddress } = await import('../src/library/personal-library-server');
+  const { EntriesWindowNavigation, entriesWindowHref } = await import('../src/library/shelf/entries-window-navigation');
+  const { personalLibraryAddress } = await import('../src/library/shelf/personal-library-server');
   const windows = new EntriesWindowNavigation();
   const first = personalLibraryAddress({}, 'en');
   windows.bind('viewer', first);

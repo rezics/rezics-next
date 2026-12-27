@@ -4,8 +4,8 @@ import { act, useState } from 'react';
 import * as start from '../.storybook/react-start';
 import { profileSession } from '../src/kernel/fake/progress-profiles';
 import recording from '../src/kernel/recorded/library-published-logs.json';
-import type { PublishedLog, PublishedLogPage } from '../src/library/logs-read';
-import type { ProgressSessionPage } from '../src/library/progress-reads';
+import type { PublishedLog, PublishedLogPage } from '../src/library/activity/logs/logs-read';
+import type { ProgressSessionPage } from '../src/library/activity/progress/progress-reads';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -28,12 +28,12 @@ test('Published progress log items preserve immutable supplied snapshots and adm
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
     await import('@tanstack/react-router');
-  const { ProgressLogs } = await import('../src/library/logs-progress');
+  const { ProgressLogs } = await import('../src/library/activity/logs/logs-progress');
   const { subjectOf } = await import('../src/library/reads');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, overwriteGetLocale, deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
-  const { fullDateTime } = await import('../src/threads/byline');
+  const { fullDateTime } = await import('../src/threads/byline-time');
   const { within } = await import('@testing-library/dom');
   const previousLocale = getLocale;
   overwriteGetLocale(() => 'en');

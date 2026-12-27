@@ -17406,16 +17406,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/feed/home-feed-item.tsx",
-          "edge": "value import \"../../library/continue-source\" #1 => apps/web/src/library/continue-source.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/feed/home-feed-item.tsx",
-          "edge": "value import \"../../library/progress-label\" #1 => apps/web/src/library/progress-label.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/feed/home-feed-item.tsx",
           "edge": "value import \"../../threads/activity\" #1 => apps/web/src/threads/activity.ts"
         },
         {
@@ -17602,11 +17592,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/shell/shell.tsx",
           "edge": "value import \"../search/header-search/shell-search\" #1 => apps/web/src/search/header-search/shell-search.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/shell/side-nav.tsx",
-          "edge": "value import \"../library/history-current-origin\" #1 => apps/web/src/library/history-current-origin.tsx"
         },
         {
           "rule": "rule 2",
@@ -17992,11 +17977,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/checkout/creator-statements.ts",
-          "edge": "value import \"../security/page-cache\" #1 => apps/web/src/security/page-cache.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/checkout/creator-statements.ts",
           "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
         },
         {
@@ -18023,11 +18003,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/checkout/entitlements.ts",
           "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/checkout/entitlements.ts",
-          "edge": "value import \"../security/page-cache\" #1 => apps/web/src/security/page-cache.ts"
         },
         {
           "rule": "rule 2",
@@ -18103,11 +18078,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/checkout/orders-current.tsx",
           "edge": "value import \"../kernel/query\" #1 => apps/web/src/kernel/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/checkout/orders-current.tsx",
-          "edge": "value import \"../shell/pending\" #1 => apps/web/src/shell/pending.tsx"
         },
         {
           "rule": "rule 2",
@@ -18258,11 +18228,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/__root.tsx",
-          "edge": "value import \"../library/my-logs\" #1 => apps/web/src/library/my-logs.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/__root.tsx",
           "edge": "value import \"../library/navigation\" #1 => apps/web/src/library/navigation.ts"
         },
         {
@@ -18304,11 +18269,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/__root.tsx",
           "edge": "value import \"../shell/locale-navigation/context\" #1 => apps/web/src/shell/locale-navigation/context.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/__root.tsx",
-          "edge": "value import \"../shell/navigation\" #1 => apps/web/src/shell/navigation.ts"
         },
         {
           "rule": "rule 2",
@@ -18788,11 +18748,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/collections/$id_.publish.tsx",
-          "edge": "value import \"../../library/collection-publication-page\" #1 => apps/web/src/library/collection-publication-page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/$id_.publish.tsx",
           "edge": "value import \"../../session/guard\" #1 => apps/web/src/session/guard.ts"
         },
         {
@@ -18804,16 +18759,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/collections/$id_.publish.tsx",
           "edge": "value import \"../../shell/head\" #1 => apps/web/src/shell/head.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/$id_.rule.tsx",
-          "edge": "value import \"../../library/collection-rule-actions\" #1 => apps/web/src/library/collection-rule-actions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/$id_.rule.tsx",
-          "edge": "value import \"../../library/collection-rule-current\" #1 => apps/web/src/library/collection-rule-current.tsx"
         },
         {
           "rule": "rule 2",
@@ -18839,31 +18784,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/collections/$id.tsx",
           "edge": "value import \"../../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/$id.tsx",
-          "edge": "value import \"../../library/collection-access\" #1 => apps/web/src/library/collection-access.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/$id.tsx",
-          "edge": "value import \"../../library/collection-load\" #1 => apps/web/src/library/collection-load.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/$id.tsx",
-          "edge": "value import \"../../library/collection-page\" #1 => apps/web/src/library/collection-page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/$id.tsx",
-          "edge": "value import \"../../library/collection-queries\" #1 => apps/web/src/library/collection-queries.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/$id.tsx",
-          "edge": "value import \"../../library/dynamic-collection-page\" #1 => apps/web/src/library/dynamic-collection-page.tsx"
         },
         {
           "rule": "rule 2",
@@ -18903,42 +18823,12 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/collections/new.tsx",
-          "edge": "type import \"../../library/collection-presentation\" #1 => apps/web/src/library/collection-presentation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/new.tsx",
           "edge": "type import \"../../library/reads\" #1 => apps/web/src/library/reads.ts"
         },
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/collections/new.tsx",
           "edge": "value import \"../../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/new.tsx",
-          "edge": "value import \"../../library/collection-edit\" #1 => apps/web/src/library/collection-edit.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/new.tsx",
-          "edge": "value import \"../../library/collection-editor\" #1 => apps/web/src/library/collection-editor.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/new.tsx",
-          "edge": "value import \"../../library/collection-page\" #1 => apps/web/src/library/collection-page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/new.tsx",
-          "edge": "value import \"../../library/collection-text-input-field\" #1 => apps/web/src/library/collection-text-input-field.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/collections/new.tsx",
-          "edge": "value import \"../../library/collection-text-input\" #1 => apps/web/src/library/collection-text-input.ts"
         },
         {
           "rule": "rule 2",
@@ -19074,11 +18964,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/creator/sales/index.tsx",
           "edge": "value import \"../../../session/guard\" #1 => apps/web/src/session/guard.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/creator/sales/index.tsx",
-          "edge": "value import \"../../../session/private-page\" #1 => apps/web/src/session/private-page.tsx"
         },
         {
           "rule": "rule 2",
@@ -19453,16 +19338,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/classification-assessments.tsx",
-          "edge": "value import \"../../library/history-current-origin\" #1 => apps/web/src/library/history-current-origin.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/classification-assessments.tsx",
-          "edge": "value import \"../../library/library-workspace-admission\" #1 => apps/web/src/library/library-workspace-admission.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/classification-assessments.tsx",
           "edge": "value import \"../../ratings/own-classifications/actions\" #1 => apps/web/src/ratings/own-classifications/actions.ts"
         },
         {
@@ -19498,21 +19373,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/collections.tsx",
-          "edge": "value import \"../../library/mine-collections-address\" #1 => apps/web/src/library/mine-collections-address.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/collections.tsx",
-          "edge": "value import \"../../library/mine-collections-page\" #1 => apps/web/src/library/mine-collections-page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/collections.tsx",
-          "edge": "value import \"../../library/mine-collections-route\" #1 => apps/web/src/library/mine-collections-route.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/collections.tsx",
           "edge": "value import \"../../session/guard\" #1 => apps/web/src/session/guard.ts"
         },
         {
@@ -19529,31 +19389,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/continue.tsx",
           "edge": "value import \"../../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/continue.tsx",
-          "edge": "value import \"../../library/continue-address\" #1 => apps/web/src/library/continue-address.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/continue.tsx",
-          "edge": "value import \"../../library/continue-read\" #1 => apps/web/src/library/continue-read.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/continue.tsx",
-          "edge": "value import \"../../library/continue\" #1 => apps/web/src/library/continue.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/continue.tsx",
-          "edge": "value import \"../../library/library-nav\" #1 => apps/web/src/library/library-nav.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/continue.tsx",
-          "edge": "value import \"../../library/pins-current\" #1 => apps/web/src/library/pins-current.tsx"
         },
         {
           "rule": "rule 2",
@@ -19713,16 +19548,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/goals.tsx",
-          "edge": "value import \"../../library/yearly-goal-address\" #1 => apps/web/src/library/yearly-goal-address.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/goals.tsx",
-          "edge": "value import \"../../library/yearly-goal-page\" #1 => apps/web/src/library/yearly-goal-page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/goals.tsx",
           "edge": "value import \"../../session/guard\" #1 => apps/web/src/session/guard.ts"
         },
         {
@@ -19744,21 +19569,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/history.tsx",
           "edge": "value import \"../../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/history.tsx",
-          "edge": "value import \"../../library/private-diary/address\" #1 => apps/web/src/library/private-diary/address.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/history.tsx",
-          "edge": "value import \"../../library/private-diary/page\" #1 => apps/web/src/library/private-diary/page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/history.tsx",
-          "edge": "value import \"../../library/private-diary/server\" #1 => apps/web/src/library/private-diary/server.ts"
         },
         {
           "rule": "rule 2",
@@ -19928,42 +19738,12 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/index.tsx",
-          "edge": "value import \"../../library/label-shelf-read\" #1 => apps/web/src/library/label-shelf-read.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/index.tsx",
-          "edge": "value import \"../../library/personal-library-server\" #1 => apps/web/src/library/personal-library-server.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/index.tsx",
-          "edge": "value import \"../../library/shelf-params\" #1 => apps/web/src/library/shelf-params.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/index.tsx",
-          "edge": "value import \"../../library/shelf-preferences-current\" #1 => apps/web/src/library/shelf-preferences-current.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/index.tsx",
-          "edge": "value import \"../../library/shelf-preferences\" #1 => apps/web/src/library/shelf-preferences.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/index.tsx",
           "edge": "value import \"../../library/subject-slot-form-action\" #1 => apps/web/src/library/subject-slot-form-action.ts"
         },
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/index.tsx",
           "edge": "value import \"../../session/guard\" #1 => apps/web/src/session/guard.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/index.tsx",
-          "edge": "value import \"../../session/private-page\" #1 => apps/web/src/session/private-page.tsx"
         },
         {
           "rule": "rule 2",
@@ -20019,21 +19799,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/labels.tsx",
           "edge": "value import \"../../shell/head\" #1 => apps/web/src/shell/head.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/logs.tsx",
-          "edge": "value import \"../../library/logs-server\" #1 => apps/web/src/library/logs-server.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/logs.tsx",
-          "edge": "value import \"../../library/my-logs-page\" #1 => apps/web/src/library/my-logs-page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/logs.tsx",
-          "edge": "value import \"../../library/my-logs\" #1 => apps/web/src/library/my-logs.ts"
         },
         {
           "rule": "rule 2",
@@ -20118,11 +19883,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/operations/$id.tsx",
-          "edge": "value import \"../../../library/private-report-current-origin\" #1 => apps/web/src/library/private-report-current-origin.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/operations/$id.tsx",
           "edge": "value import \"../../../session/guard\" #1 => apps/web/src/session/guard.ts"
         },
         {
@@ -20143,31 +19903,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/progress.$id.tsx",
-          "edge": "value import \"../../library/private-diary/address\" #1 => apps/web/src/library/private-diary/address.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/progress.$id.tsx",
-          "edge": "value import \"../../library/progress-address-correction\" #1 => apps/web/src/library/progress-address-correction.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/progress.$id.tsx",
-          "edge": "value import \"../../library/progress-address\" #1 => apps/web/src/library/progress-address.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/progress.$id.tsx",
-          "edge": "value import \"../../library/progress-detail-server\" #1 => apps/web/src/library/progress-detail-server.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/progress.$id.tsx",
-          "edge": "value import \"../../library/progress-session\" #1 => apps/web/src/library/progress-session.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/progress.$id.tsx",
           "edge": "value import \"../../session/guard\" #1 => apps/web/src/session/guard.ts"
         },
         {
@@ -20184,21 +19919,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/progress.index.tsx",
           "edge": "value import \"../../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/progress.index.tsx",
-          "edge": "value import \"../../library/progress-address\" #1 => apps/web/src/library/progress-address.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/progress.index.tsx",
-          "edge": "value import \"../../library/progress-page\" #1 => apps/web/src/library/progress-page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/progress.index.tsx",
-          "edge": "value import \"../../library/progress-server\" #1 => apps/web/src/library/progress-server.ts"
         },
         {
           "rule": "rule 2",
@@ -20298,16 +20018,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/rules/new.tsx",
-          "edge": "value import \"../../../library/collection-rule-actions\" #1 => apps/web/src/library/collection-rule-actions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/rules/new.tsx",
-          "edge": "value import \"../../../library/saved-query-editor/editor\" #1 => apps/web/src/library/saved-query-editor/editor.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/rules/new.tsx",
           "edge": "value import \"../../../session/guard\" #1 => apps/web/src/session/guard.ts"
         },
         {
@@ -20319,16 +20029,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/rules/new.tsx",
           "edge": "value import \"../../../shell/head\" #1 => apps/web/src/shell/head.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/logs/$id.tsx",
-          "edge": "value import \"../../library/log-current\" #1 => apps/web/src/library/log-current.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/logs/$id.tsx",
-          "edge": "value import \"../../library/logs-server\" #1 => apps/web/src/library/logs-server.ts"
         },
         {
           "rule": "rule 2",
@@ -21048,11 +20748,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/realms/index.tsx",
-          "edge": "value import \"../../session/private-page\" #1 => apps/web/src/session/private-page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/realms/index.tsx",
           "edge": "value import \"../../shell/closed\" #1 => apps/web/src/shell/closed.tsx"
         },
         {
@@ -21222,11 +20917,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/settings.tsx",
-          "edge": "value import \"../session/private-page\" #1 => apps/web/src/session/private-page.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/subjects/$id_.$slug_.$view.tsx",
           "edge": "value import \"../../features/pages/context-reader\" #1 => apps/web/src/features/pages/context-reader.ts"
         },
@@ -21304,11 +20994,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/subjects/$id_.$slug_.$view.tsx",
           "edge": "value import \"../../shell/head-context\" #1 => apps/web/src/shell/head-context.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug_.$view.tsx",
-          "edge": "value import \"../../shell/pending\" #1 => apps/web/src/shell/pending.tsx"
         },
         {
           "rule": "rule 2",
@@ -21489,11 +21174,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/subjects/$id_.$slug_.context-review.tsx",
           "edge": "value import \"../../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug_.context-review.tsx",
-          "edge": "value import \"../../shell/pending\" #1 => apps/web/src/shell/pending.tsx"
         },
         {
           "rule": "rule 2",
@@ -21779,11 +21459,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/subjects/$id_.$slug_.relations.tsx",
           "edge": "value import \"../../shell/head-context\" #1 => apps/web/src/shell/head-context.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug_.relations.tsx",
-          "edge": "value import \"../../shell/pending\" #1 => apps/web/src/shell/pending.tsx"
         },
         {
           "rule": "rule 2",
@@ -22182,11 +21857,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug.tsx",
-          "edge": "value import \"../../shell/pending\" #1 => apps/web/src/shell/pending.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/subjects/$id_.relations.tsx",
           "edge": "value import \"../../features/pages/subject-queries\" #1 => apps/web/src/features/pages/subject-queries.ts"
         },
@@ -22249,11 +21919,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/threads/$id_.$slug.tsx",
           "edge": "value import \"../../features/feed/action-bar\" #1 => apps/web/src/features/feed/action-bar.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/threads/$id_.$slug.tsx",
-          "edge": "value import \"../../report/content-actions\" #1 => apps/web/src/report/content-actions.tsx"
         },
         {
           "rule": "rule 2",
@@ -22478,11 +22143,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/community/navigation.ts",
-          "edge": "type import \"../shell/navigation\" #1 => apps/web/src/shell/navigation.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/community/publication-controls-view.tsx",
           "edge": "value import \"../features/feed/card-attribution\" #1 => apps/web/src/features/feed/card-attribution.tsx"
         },
@@ -22665,16 +22325,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/media/own-inventory/current-origin.tsx",
           "edge": "value import \"../../kernel/query\" #1 => apps/web/src/kernel/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/media/own-inventory/current-origin.tsx",
-          "edge": "value import \"../../library/history-current-origin\" #1 => apps/web/src/library/history-current-origin.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/media/own-inventory/current-origin.tsx",
-          "edge": "value import \"../../library/library-workspace-admission\" #1 => apps/web/src/library/library-workspace-admission.tsx"
         },
         {
           "rule": "rule 2",
@@ -23093,11 +22743,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/threads/navigation.ts",
-          "edge": "type import \"../shell/navigation\" #1 => apps/web/src/shell/navigation.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/threads/new-thread-read.ts",
           "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
         },
@@ -23479,11 +23124,6 @@
       "violations": [
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/import-review/navigation.ts",
-          "edge": "type import \"../../shell/navigation\" #1 => apps/web/src/shell/navigation.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/import-review/provider-context-choice-view.tsx",
           "edge": "value import \"../contexts/choice-native\" #1 => apps/web/src/features/contexts/choice-native.ts"
         },
@@ -23691,11 +23331,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/library/bulk-operation-recovery-server.ts",
-          "edge": "value import \"../security/page-cache\" #1 => apps/web/src/security/page-cache.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/bulk-operation-recovery-server.ts",
           "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
         },
         {
@@ -23727,376 +23362,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/library/bulk-status.ts",
           "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-access.tsx",
-          "edge": "value import \"../shell/pending\" #1 => apps/web/src/shell/pending.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-access.tsx",
-          "edge": "value import \"../shell/shell\" #1 => apps/web/src/shell/shell.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-add-members.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-add-members.tsx",
-          "edge": "value import \"../threads/content-subject-search\" #1 => apps/web/src/threads/content-subject-search.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-browser.tsx",
-          "edge": "value import \"../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-commands.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-comparison/model.ts",
-          "edge": "value import \"../../features/pages/subject-visit-navigation\" #1 => apps/web/src/features/pages/subject-visit-navigation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-comparison/model.ts",
-          "edge": "value import \"../../media/type-presentation\" #1 => apps/web/src/media/type-presentation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-comparison/model.ts",
-          "edge": "value import \"../../search/work-context/facts\" #1 => apps/web/src/search/work-context/facts.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-comparison/model.ts",
-          "edge": "value import \"../../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-current-admission.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-current-admission.tsx",
-          "edge": "value import \"../kernel/viewer-exposure\" #1 => apps/web/src/kernel/viewer-exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-current-admission.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-edit.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-editor.tsx",
-          "edge": "value import \"../features/pages/shared\" #1 => apps/web/src/features/pages/shared.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-editor.tsx",
-          "edge": "value import \"../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-export-read.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-export-request.ts",
-          "edge": "value import \"../features/pages/shared\" #1 => apps/web/src/features/pages/shared.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-export-request.ts",
-          "edge": "value import \"../shell/origin\" #1 => apps/web/src/shell/origin.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-export-request.ts",
-          "edge": "value import \"../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-facet-values.ts",
-          "edge": "value import \"../search/refinement/model\" #1 => apps/web/src/search/refinement/model.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-facet-values.ts",
-          "edge": "value import \"../search/refinement/request\" #1 => apps/web/src/search/refinement/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-filters.tsx",
-          "edge": "type import \"../search/refinement/model\" #1 => apps/web/src/search/refinement/model.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-filters.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-filters.tsx",
-          "edge": "value import \"../kernel/languages\" #1 => apps/web/src/kernel/languages.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-filters.tsx",
-          "edge": "value import \"../search/refinement/facet-continuation\" #1 => apps/web/src/search/refinement/facet-continuation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-filters.tsx",
-          "edge": "value import \"../search/refinement/range-draft\" #1 => apps/web/src/search/refinement/range-draft.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-filters.tsx",
-          "edge": "value import \"../search/refinement/refinement\" #1 => apps/web/src/search/refinement/refinement.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-load.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-load.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-member-row.tsx",
-          "edge": "value import \"../features/pages/shared\" #1 => apps/web/src/features/pages/shared.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-member-row.tsx",
-          "edge": "value import \"../features/pages/subject-ratings\" #1 => apps/web/src/features/pages/subject-ratings.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-move-read.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-move-read.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-owner-current.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-owner-current.tsx",
-          "edge": "value import \"../kernel/viewer-exposure\" #1 => apps/web/src/kernel/viewer-exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-owner-current.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-page.tsx",
-          "edge": "value import \"../accounts/resource-access/link\" #1 => apps/web/src/accounts/resource-access/link.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-page.tsx",
-          "edge": "value import \"../features/pages/shared\" #1 => apps/web/src/features/pages/shared.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-page.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-page.tsx",
-          "edge": "value import \"../shell/head\" #1 => apps/web/src/shell/head.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-page.tsx",
-          "edge": "value import \"../shell/origin\" #1 => apps/web/src/shell/origin.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-page.tsx",
-          "edge": "value import \"../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-public-document.ts",
-          "edge": "type import \"../shell/head\" #1 => apps/web/src/shell/head.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-public-document.ts",
-          "edge": "value import \"../features/pages/shared\" #1 => apps/web/src/features/pages/shared.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-public-document.ts",
-          "edge": "value import \"../shell/origin\" #1 => apps/web/src/shell/origin.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-public-document.ts",
-          "edge": "value import \"../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-publication-page.tsx",
-          "edge": "value import \"../shell/page-heading\" #1 => apps/web/src/shell/page-heading.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-publication-page.tsx",
-          "edge": "value import \"../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-publication-review.tsx",
-          "edge": "value import \"../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-publication.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-publication.ts",
-          "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-publication.ts",
-          "edge": "value import \"../kernel/query\" #1 => apps/web/src/kernel/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-publication.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-queries.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-queries.ts",
-          "edge": "value import \"../kernel/query\" #1 => apps/web/src/kernel/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-queries.ts",
-          "edge": "value import \"../search/refinement/model\" #1 => apps/web/src/search/refinement/model.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-queries.ts",
-          "edge": "value import \"../security/page-cache\" #1 => apps/web/src/security/page-cache.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-read.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-read.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-records.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-records.ts",
-          "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-records.ts",
-          "edge": "value import \"../media/kernel\" #1 => apps/web/src/media/kernel.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-records.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-rule-actions.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-rule-editor.tsx",
-          "edge": "value import \"../search/condition-editor\" #1 => apps/web/src/search/condition-editor.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-rule-editor.tsx",
-          "edge": "value import \"../search/results\" #1 => apps/web/src/search/results.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-rule-editor.tsx",
-          "edge": "value import \"../shell/page-heading\" #1 => apps/web/src/shell/page-heading.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-rule-read.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-rule-read.ts",
-          "edge": "value import \"../search/condition-editor-model\" #1 => apps/web/src/search/condition-editor-model.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-rule-read.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-shortcuts.tsx",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-shortcuts.tsx",
-          "edge": "value import \"../kernel/query\" #1 => apps/web/src/kernel/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-viewer/model.ts",
-          "edge": "value import \"../../features/pages/subject-ratings\" #1 => apps/web/src/features/pages/subject-ratings.ts"
         },
         {
           "rule": "rule 2",
@@ -24157,51 +23422,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/library/configured-profile-controls/visit.ts",
           "edge": "value import \"../../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/continue-read.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/continue-read.ts",
-          "edge": "value import \"../kernel/query\" #1 => apps/web/src/kernel/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/continue-read.ts",
-          "edge": "value import \"../media/kernel\" #1 => apps/web/src/media/kernel.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/continue-read.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/continue-source.ts",
-          "edge": "type import \"../media/summary\" #1 => apps/web/src/media/summary.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/continue.tsx",
-          "edge": "value import \"../features/pages/shared\" #1 => apps/web/src/features/pages/shared.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/continue.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/continue.tsx",
-          "edge": "value import \"../media/summary\" #1 => apps/web/src/media/summary.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/continue.tsx",
-          "edge": "value import \"../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
         },
         {
           "rule": "rule 2",
@@ -24306,11 +23526,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/library/copy-reading-context/read.ts",
-          "edge": "value import \"../../media/type-presentation\" #1 => apps/web/src/media/type-presentation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/copy-reading-context/read.ts",
           "edge": "value import \"../../subject/relations\" #1 => apps/web/src/subject/relations.ts"
         },
         {
@@ -24327,61 +23542,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/library/copy-reading-context/view.tsx",
           "edge": "value import \"../../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/dynamic-collection-page.tsx",
-          "edge": "value import \"../shell/page-heading\" #1 => apps/web/src/shell/page-heading.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/dynamic-collection-page.tsx",
-          "edge": "value import \"../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/entries-actions.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/entries-current.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/entries-page.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/entries-page.tsx",
-          "edge": "value import \"../shell/page-heading\" #1 => apps/web/src/shell/page-heading.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/entries-read.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/entries-read.ts",
-          "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/entries-read.ts",
-          "edge": "value import \"../media/kernel\" #1 => apps/web/src/media/kernel.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/entries-read.ts",
-          "edge": "value import \"../session/expected-reader\" #1 => apps/web/src/session/expected-reader.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/entries-read.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
         },
         {
           "rule": "rule 2",
@@ -24412,11 +23572,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/library/entry-restore-credential.ts",
           "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/entry-undo.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
         },
         {
           "rule": "rule 2",
@@ -24555,16 +23710,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/library/label-shelf-read.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/label-shelf-read.ts",
-          "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/library/labels-actions.ts",
           "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
         },
@@ -24625,71 +23770,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/library/log-current.tsx",
-          "edge": "value import \"../kernel/query\" #1 => apps/web/src/kernel/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/log-page.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/log-page.tsx",
-          "edge": "value import \"../shell/page-heading\" #1 => apps/web/src/shell/page-heading.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/log-page.tsx",
-          "edge": "value import \"../threads/composer\" #1 => apps/web/src/threads/composer.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/logs-progress.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/logs-progress.tsx",
-          "edge": "value import \"../threads/byline\" #1 => apps/web/src/threads/byline.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/logs-progress.tsx",
-          "edge": "value import \"../threads/composer\" #1 => apps/web/src/threads/composer.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/logs-read.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/logs-read.ts",
-          "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/logs-read.ts",
-          "edge": "value import \"../security/page-cache\" #1 => apps/web/src/security/page-cache.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/logs-read.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/logs-server.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/logs-server.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/library/management-current-origin.tsx",
           "edge": "type import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
         },
@@ -24700,56 +23780,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/library/mine-collections-address-recovery.tsx",
-          "edge": "value import \"../shell/page-heading\" #1 => apps/web/src/shell/page-heading.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/mine-collections-page.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/mine-collections-page.tsx",
-          "edge": "value import \"../kernel/query\" #1 => apps/web/src/kernel/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/mine-collections-page.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/mine-collections-page.tsx",
-          "edge": "value import \"../shell/page-heading\" #1 => apps/web/src/shell/page-heading.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/mine-collections-route.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/mine-collections-route.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/mine-collections.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/mine-collections.ts",
-          "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/mine-collections.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/library/mine-following-actions.ts",
           "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
         },
@@ -24787,41 +23817,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/library/mine-following.ts",
           "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/my-logs-page.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/my-logs-page.tsx",
-          "edge": "value import \"../kernel/query\" #1 => apps/web/src/kernel/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/my-logs-page.tsx",
-          "edge": "value import \"../shell/page-heading\" #1 => apps/web/src/shell/page-heading.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/my-logs-page.tsx",
-          "edge": "value import \"../threads/byline\" #1 => apps/web/src/threads/byline.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/my-logs.ts",
-          "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/my-logs.ts",
-          "edge": "value import \"../shell/navigation\" #1 => apps/web/src/shell/navigation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/navigation.ts",
-          "edge": "type import \"../shell/navigation\" #1 => apps/web/src/shell/navigation.ts"
         },
         {
           "rule": "rule 2",
@@ -24905,31 +23900,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/library/personal-library-current.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/personal-library-current.tsx",
-          "edge": "value import \"../kernel/query\" #1 => apps/web/src/kernel/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/personal-library-current.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/personal-library-server.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/personal-library-server.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/library/personal-list-import/native.ts",
           "edge": "type import \"../../session/client\" #1 => apps/web/src/session/client.ts"
         },
@@ -24991,86 +23961,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/library/personal-mal-import/server.ts",
-          "edge": "type import \"../../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/personal-shelf-origin.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/pin-control.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/pin-control.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/pin-control.tsx",
-          "edge": "value import \"../threads/composer\" #1 => apps/web/src/threads/composer.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/pins-actions.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/pins-actions.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/pins-current.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/pins-read.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/pins-read.ts",
-          "edge": "value import \"../kernel/query\" #1 => apps/web/src/kernel/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/pins-read.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/private-diary/occurrence-detail.tsx",
-          "edge": "value import \"../../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/private-diary/occurrence-detail.tsx",
-          "edge": "value import \"../../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/private-diary/occurrence-server.ts",
-          "edge": "type import \"../../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/private-diary/page.tsx",
-          "edge": "type import \"../../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/private-diary/page.tsx",
-          "edge": "value import \"../../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/private-diary/server.ts",
           "edge": "type import \"../../session/client\" #1 => apps/web/src/session/client.ts"
         },
         {
@@ -25150,191 +24040,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/library/private-report-current-origin.tsx",
-          "edge": "value import \"../kernel/viewer-exposure\" #1 => apps/web/src/kernel/viewer-exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/private-report-current-origin.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-detail-server.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-detail-server.ts",
-          "edge": "value import \"../security/page-cache\" #1 => apps/web/src/security/page-cache.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-detail-server.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-index-origin.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-index-origin.tsx",
-          "edge": "value import \"../kernel/viewer-exposure\" #1 => apps/web/src/kernel/viewer-exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-index-origin.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-page.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-page.tsx",
-          "edge": "value import \"../kernel/query\" #1 => apps/web/src/kernel/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-page.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-page.tsx",
-          "edge": "value import \"../shell/page-heading\" #1 => apps/web/src/shell/page-heading.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-page.tsx",
-          "edge": "value import \"../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-page.tsx",
-          "edge": "value import \"../threads/authoring-departure\" #1 => apps/web/src/threads/authoring-departure.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-page.tsx",
-          "edge": "value import \"../threads/byline\" #1 => apps/web/src/threads/byline.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-page.tsx",
-          "edge": "value import \"../threads/composer\" #1 => apps/web/src/threads/composer.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-picker.tsx",
-          "edge": "type import \"../search/suggestions\" #1 => apps/web/src/search/suggestions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-picker.tsx",
-          "edge": "value import \"../media/summary\" #1 => apps/web/src/media/summary.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-picker.tsx",
-          "edge": "value import \"../search/results\" #1 => apps/web/src/search/results.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-reads.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-reads.ts",
-          "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-reads.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-server.ts",
-          "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-server.ts",
-          "edge": "value import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-server.ts",
-          "edge": "value import \"../session/cookies\" #1 => apps/web/src/session/cookies.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-server.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-session.tsx",
-          "edge": "type import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-session.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-session.tsx",
-          "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-session.tsx",
-          "edge": "value import \"../kernel/query\" #1 => apps/web/src/kernel/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-session.tsx",
-          "edge": "value import \"../shell/page-heading\" #1 => apps/web/src/shell/page-heading.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-session.tsx",
-          "edge": "value import \"../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-session.tsx",
-          "edge": "value import \"../threads/composer\" #1 => apps/web/src/threads/composer.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/progress-start-draft-navigation.ts",
-          "edge": "type import \"../threads/authoring-departure\" #1 => apps/web/src/threads/authoring-departure.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/reading-detail-current-origin.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/reading-detail-current-origin.tsx",
-          "edge": "value import \"../kernel/viewer-exposure\" #1 => apps/web/src/kernel/viewer-exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/reading-detail-current-origin.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/library/reads.ts",
           "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
         },
@@ -25397,121 +24102,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/library/saved-filter-review/read.ts",
           "edge": "value import \"../../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/saved-query-editor/correction.tsx",
-          "edge": "value import \"../../shell/page-heading\" #1 => apps/web/src/shell/page-heading.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/saved-query-management/index.tsx",
-          "edge": "value import \"../../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-labels.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-labels.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-preferences-current.tsx",
-          "edge": "value import \"../session/private-page\" #1 => apps/web/src/session/private-page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-preferences-current.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-rows.ts",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-rows.ts",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-rows.ts",
-          "edge": "value import \"../threads/authoring-departure\" #1 => apps/web/src/threads/authoring-departure.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-rows.ts",
-          "edge": "value import \"../threads/composer\" #1 => apps/web/src/threads/composer.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-summary-read.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-summary-read.ts",
-          "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-summary-read.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-summary-view.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-types-current.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-types-read.ts",
-          "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-types-read.ts",
-          "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-types-read.ts",
-          "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-view.tsx",
-          "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-view.tsx",
-          "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-view.tsx",
-          "edge": "value import \"../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-work-context/context.ts",
-          "edge": "value import \"../../media/type-presentation\" #1 => apps/web/src/media/type-presentation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-work-context/context.ts",
-          "edge": "value import \"../../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
         },
         {
           "rule": "rule 2",
@@ -25917,11 +24507,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/catalogue-list-context/secondary.tsx",
-          "edge": "value import \"../../../media/type-presentation\" #1 => apps/web/src/media/type-presentation.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/pages/character-relationships.tsx",
           "edge": "value import \"../../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
         },
@@ -25949,11 +24534,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/cover-list.tsx",
           "edge": "value import \"../../media/summary\" #1 => apps/web/src/media/summary.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/cover-list.tsx",
-          "edge": "value import \"../../media/type-presentation\" #1 => apps/web/src/media/type-presentation.ts"
         },
         {
           "rule": "rule 2",
@@ -26838,11 +25418,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-community-interactions.tsx",
-          "edge": "value import \"../../report/content-actions\" #1 => apps/web/src/report/content-actions.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-community-interactions.tsx",
           "edge": "value import \"../../session/browser-state\" #1 => apps/web/src/session/browser-state.ts"
         },
         {
@@ -27259,11 +25834,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-reactions-view.tsx",
           "edge": "value import \"../../library/follow-target-control\" #1 => apps/web/src/library/follow-target-control.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-reactions-view.tsx",
-          "edge": "value import \"../../report/content-actions\" #1 => apps/web/src/report/content-actions.tsx"
         },
         {
           "rule": "rule 2",
@@ -27914,11 +26484,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/search/results.tsx",
           "edge": "value import \"../media/summary\" #1 => apps/web/src/media/summary.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/search/results.tsx",
-          "edge": "value import \"../media/type-presentation\" #1 => apps/web/src/media/type-presentation.ts"
         },
         {
           "rule": "rule 2",
@@ -30518,11 +29083,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/navigation.ts",
-          "edge": "type import \"../../shell/navigation\" #1 => apps/web/src/shell/navigation.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/organization-reader/view.tsx",
           "edge": "value import \"../../../subject/subject-href\" #1 => apps/web/src/subject/subject-href.ts"
         },
@@ -32043,11 +30603,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/contexts/navigation.ts",
-          "edge": "type import \"../../shell/navigation\" #1 => apps/web/src/shell/navigation.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/contexts/session.tsx",
           "edge": "value import \"../../kernel/query\" #1 => apps/web/src/kernel/query.ts"
         },
@@ -32133,23 +30688,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/zones/manage/create-navigation.tsx",
-          "edge": "type import \"../../../shell/navigation\" #1 => apps/web/src/shell/navigation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/zones/manage/create.tsx",
-          "edge": "type import \"../../../shell/navigation\" #1 => apps/web/src/shell/navigation.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/zones/manage/create.tsx",
           "edge": "value import \"../../../shell/page-heading\" #1 => apps/web/src/shell/page-heading.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/zones/manage/navigation.ts",
-          "edge": "type import \"../../../shell/navigation\" #1 => apps/web/src/shell/navigation.ts"
         },
         {
           "rule": "rule 2",

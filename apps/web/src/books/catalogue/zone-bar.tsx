@@ -6,7 +6,7 @@ import { ShellPathLink } from '../../shell/path-link';
 import { hostedBookHref } from '../reader/address';
 
 const ContinueReading = lazy(async () => ({
-  default: (await import('../../library/hosted-checkpoint-books')).HostedCheckpointBooks,
+  default: (await import('../../library/continue/hosted-checkpoint-books')).HostedCheckpointBooks,
 }));
 
 const destination =

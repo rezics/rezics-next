@@ -1,4 +1,4 @@
-import { PROGRESS_MEASURE_CAP } from '../progress-reads';
+import { PROGRESS_MEASURE_CAP } from '../activity/progress/progress-reads';
 import type { IndependentMeasure } from './contract';
 
 /** Fixed native components for one independent-measure visit; never a function of owner history N. */

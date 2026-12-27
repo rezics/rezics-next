@@ -7,7 +7,7 @@ import {
   setLibraryProgressLogsStory,
 } from '../src/kernel/fake/library-progress-logs-story';
 import recording from '../src/kernel/recorded/library-published-logs.json';
-import { loadMyPublishedLogs } from '../src/library/logs-read';
+import { loadMyPublishedLogs } from '../src/library/activity/logs/logs-read';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
 

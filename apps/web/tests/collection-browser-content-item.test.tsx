@@ -1,7 +1,7 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
-import type { CollectionBrowseRecord } from '../src/library/collection-browser';
+import type { CollectionBrowseRecord } from '../src/library/collections/directory/collection-browser';
 import recordedMembers from '../src/kernel/recorded/library-collection-members.json';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
@@ -29,7 +29,7 @@ test('Collection browser shares item anatomy with honest preview states exact de
     matchMedia: window.matchMedia.bind(window),
   });
   const { browseCollectionTitle, CollectionBrowseList, CollectionCopyMenu } =
-    await import('../src/library/collection-browser');
+    await import('../src/library/collections/directory/collection-browser');
   const { within, waitFor } = await import('@testing-library/dom');
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document });

@@ -16,7 +16,7 @@ import {
   settingsCollection,
   settingsCurator,
 } from '../../../kernel/fake/collection-page-stories';
-import { readCollectionPage } from '../../../library/collection-queries';
+import { readCollectionPage } from '../../../library/collections/collection-queries';
 import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import { subject } from '../../../kernel/recorded/subject.json';
 import { PageStory, type PageStoryContext } from '../../page';

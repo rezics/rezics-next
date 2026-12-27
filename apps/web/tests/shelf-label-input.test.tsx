@@ -1,7 +1,7 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createContext, createElement } from 'react';
-import type { ShelfOrigin } from '../src/library/personal-shelf-origin';
+import type { ShelfOrigin } from '../src/library/shelf/personal-shelf-origin';
 
 test('assign and unassign label search keeps raw drafts, validates normalized prefixes and retires stale choices', async () => {
   const { Window } = await import('happy-dom');
@@ -44,7 +44,7 @@ test('assign and unassign label search keeps raw drafts, validates normalized pr
     useOperation: () => exposed,
     useSession: () => ({ state: 'signed-in', subject: viewer }),
   }));
-  mock.module('../src/library/personal-shelf-origin', () => ({ PersonalShelfOrigin: context }));
+  mock.module('../src/library/shelf/personal-shelf-origin', () => ({ PersonalShelfOrigin: context }));
   mock.module('../src/library/labels-actions', () => ({
     readSubjectLabelPage: ({ data }: { data: { query: string; cursor?: string } }) => {
       reads.push(data);
@@ -58,7 +58,7 @@ test('assign and unassign label search keeps raw drafts, validates normalized pr
     SubjectLabelReadNotice: () => null,
   }));
 
-  const { ShelfLabelAction } = await import('../src/library/shelf-labels');
+  const { ShelfLabelAction } = await import('../src/library/shelf/shelf-labels');
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div');
   window.document.body.append(host);

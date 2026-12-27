@@ -11,8 +11,8 @@ import type {
   ReviewPage,
 } from '../../../library/label-consolidation/client';
 import { ConsolidationWorkspace } from '../../../library/label-consolidation/workspace';
-import type { LabelShelfEntry } from '../../../library/label-shelf-read';
-import { LabelShelfEntries } from '../../../library/shelf-view';
+import type { LabelShelfEntry } from '../../../library/shelf/label-shelf-read';
+import { LabelShelfEntries } from '../../../library/shelf/shelf-view';
 import type { ConsolidationEnvelope, RestoreSource } from '../../../library/label-consolidation/visit';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';

@@ -1,4 +1,4 @@
-import { ProgressPicker, type ProgressPickerSubject } from '../library/progress-picker';
+import { ProgressPicker, type ProgressPickerSubject } from '../library/activity/progress/progress-picker';
 
 export type { ProgressPickerSubject };
 

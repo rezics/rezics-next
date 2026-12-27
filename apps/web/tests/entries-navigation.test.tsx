@@ -13,8 +13,8 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router';
-import { shelfDisplay, shelfSort, validateShelfSearch } from '../src/library/shelf-params';
-import type { PersonalLibraryView } from '../src/library/entries-read';
+import { shelfDisplay, shelfSort, validateShelfSearch } from '../src/library/shelf/shelf-params';
+import type { PersonalLibraryView } from '../src/library/shelf/entries-read';
 import { m } from '../src/paraglide/messages.js';
 import * as start from '../.storybook/react-start';
 
@@ -22,8 +22,8 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { shelfApplication } = await import('./helpers/shelf-application');
-const { shelfContextExamples } = await import('../src/library/shelf-work-context/examples');
-const { PersonalLibraryPage } = await import('../src/library/entries-page');
+const { shelfContextExamples } = await import('../src/stories/library/shelf/work-context-examples');
+const { PersonalLibraryPage } = await import('../src/library/shelf/entries-page');
 afterAll(() => mock.restore());
 const initial = {
   type: 'schema:Book',

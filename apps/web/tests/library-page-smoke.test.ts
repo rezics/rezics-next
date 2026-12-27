@@ -8,8 +8,8 @@ import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { PersonalLibraryPage } = await import('../src/library/entries-page');
-const { DisplayControls } = await import('../src/library/entries-current');
+const { PersonalLibraryPage } = await import('../src/library/shelf/entries-page');
+const { DisplayControls } = await import('../src/library/shelf/entries-current');
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 
 test('the empty filtered shelf names its state and offers a localized way back to all entries', async () => {

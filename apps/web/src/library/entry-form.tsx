@@ -15,13 +15,13 @@ import {
   type LibraryRemoveInput,
   type LibraryRestoreInput,
   type LibraryRestoreResult,
-} from './entries-read';
+} from './shelf/entries-read';
 import {
   captureLibraryEntryRestoreCredential,
   isLibraryEntryRestoreCredential,
   originalEntryRestoreCredential,
 } from './entry-restore-credential';
-import { EntryFormPage } from './entry-undo';
+import { EntryFormPage } from './shelf/entry-undo';
 
 async function boundedForm(request: Request): Promise<URLSearchParams> {
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/x-www-form-urlencoded')

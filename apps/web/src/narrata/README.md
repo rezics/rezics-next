@@ -118,7 +118,7 @@ operation key and original counters before submission so reloading can verify a 
 An additional trial waits behind an unconfirmed one. Neither the offer nor the play URL contains
 a copy of the account history. Closing the tab can lose untransferred visits.
 
-[Continue](../library/reading.md#interactive-reading) lists the last language saved with each edition.
+[Continue](../library/activity/README.md#interactive-reading) lists the last language saved with each edition.
 The reader can manage space there even after a source is withdrawn. Deleting progress removes the
 selected edition's paths, names and reached endings. Starting again keeps them.
 

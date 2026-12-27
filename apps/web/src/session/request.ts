@@ -67,6 +67,12 @@ export async function prepareSession(
   return false;
 }
 
+/** Check the cookie format without reading any prepared session identity. */
+export function hasValidSessionCookie(request: Request): boolean {
+  assertPublicCacheReadAllowed(request, 'session');
+  return validId(cookie(request, SESSION_COOKIE));
+}
+
 export function sessionSubject(request: Request): string | undefined {
   assertPublicCacheReadAllowed(request, 'session');
   return subjects.get(request);

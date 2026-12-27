@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { CollectionMoveChooser } from './collection-move-chooser';
-import type { CollectionDestination } from './collection-read';
+import { CollectionMoveChooser } from './collections/editor/collection-move-chooser';
+import type { CollectionDestination } from './collections/reader/collection-read';
 import { captureBulkAddDestination, type BulkAddCapture, type BulkAddSelection } from './bulk-add-selection';
 
 /** Destination capture only; the receiving native preview is supplied by the enclosing journey. */

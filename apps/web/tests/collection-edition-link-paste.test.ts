@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { editionLinkAddress, editionLinkLines, previewEditionLinkRows } from '../src/library/collection-edition-links';
-import { addCollectionMemberRecord } from '../src/library/collection-records';
+import { editionLinkAddress, editionLinkLines, previewEditionLinkRows } from '../src/library/collections/editor/collection-edition-links';
+import { addCollectionMemberRecord } from '../src/library/collections/collection-records';
 
 const collectionId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 const edition = '0192f3a0-6c1e-7b2a-9d4e-000000000002';

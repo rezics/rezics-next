@@ -3,7 +3,7 @@ import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, useState, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
-import type { CollectionWriteResult, readNewCollection } from '../src/library/collection-edit';
+import type { CollectionWriteResult, readNewCollection } from '../src/library/collections/editor/collection-edit';
 
 // Mounted deferred-result regressions for integration; execution belongs to the verifier.
 // Controlled BFF responses establish neither native authority/receipt nor browser/visual proof.
@@ -68,9 +68,9 @@ async function mountForm(hydrate = false) {
     await import('@tanstack/react-router');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-  const edits = await import('../src/library/collection-edit');
+  const edits = await import('../src/library/collections/editor/collection-edit');
   const { Route } = await import('../src/routes/collections/new');
-  const { NewCollectionForm } = await import('../src/library/new-collection-form');
+  const { NewCollectionForm } = await import('../src/library/collections/editor/new-collection-form');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale } = await import('../src/paraglide/runtime.js');
   let loaded = loader();

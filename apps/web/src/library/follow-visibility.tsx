@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
-import { assertHistoryCurrent, useHistoryAddress, useHistoryCurrentOrigin } from './history-current-origin';
+import { assertHistoryCurrent, useHistoryAddress, useHistoryCurrentOrigin } from './activity/history-current-origin';
 import { readMyProfileCollections } from './record-entries-server';
 import { readFollowVisibility } from './follow-visibility-server';
 import { changeSavedAudience } from './saved-record-actions';

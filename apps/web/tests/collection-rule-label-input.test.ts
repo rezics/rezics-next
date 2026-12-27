@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { validateRuleLabelPage } from '../src/library/collection-rule-label-input';
-import { loadRuleChoices } from '../src/library/collection-rule-read';
+import { validateRuleLabelPage } from '../src/library/collections/editor/rules/collection-rule-label-input';
+import { loadRuleChoices } from '../src/library/collections/editor/rules/collection-rule-read';
 
 test('rule label action bounds raw input separately and validates the native normalized prefix', () => {
   expect(validateRuleLabelPage({ q: ' e\u0301\u00a0 x ', cursor: 'next' })).toEqual({ q: 'é x', cursor: 'next' });

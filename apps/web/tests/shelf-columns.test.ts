@@ -83,8 +83,8 @@ test('a reader chooses personal Library table columns on the actual page and ret
   mock.module('cloudflare:workers', () => ({ env: sessionEnv }));
   const { libraryStateOptions } = await import('../src/library/profiles');
   const { m } = await import('../src/paraglide/messages.js');
-  const { shelfColumnIds } = await import('../src/library/shelf-params');
-  const { shelfColumnLabel } = await import('../src/library/shelf-columns');
+  const { shelfColumnIds } = await import('../src/library/shelf/shelf-params');
+  const { shelfColumnLabel } = await import('../src/library/shelf/shelf-columns');
   const { Route } = await import('../src/routes/library/index');
   const { sessionQuery } = await import('../src/session/query');
   const { QueryClient } = await import('@tanstack/react-query');

@@ -5,7 +5,7 @@ import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import { ChevronDownIcon, EyeIcon, RefreshCwIcon, Rss } from 'lucide-react';
-import { libraryKindLink } from '../library-kinds';
+import { libraryKindLink } from '../workspace/library-kinds';
 import { recordHref } from '../record-links';
 import { PersonalToolReturn, personalToolLink } from '../personal-tool-return';
 import { PageHeading } from '../../shell/page-heading';

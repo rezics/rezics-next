@@ -1,7 +1,8 @@
-import { ArrowDownUpIcon, ArrowDownWideNarrowIcon, ArrowUpNarrowWideIcon, CheckIcon } from 'lucide-react';
+import { ArrowDownUpIcon, ArrowDownWideNarrowIcon, ArrowUpNarrowWideIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../shadcn/dropdown-menu.tsx';
 import { Menu, type MenuEntry } from './menu.tsx';
+import { MenuChoiceMark } from './menu-entry-label.tsx';
 import { ToolbarButton } from './toolbar.tsx';
 
 type Choice<T extends string> = {
@@ -139,10 +140,10 @@ export function SortOption({
       {...(link
         ? { render: link, 'aria-current': selected ? ('page' as const) : undefined }
         : { onClick: onSelect, 'aria-current': selected })}
-      className="ui-touch-target min-w-0 justify-between wrap-anywhere"
+      className="ui-touch-target min-w-0 gap-2.5 wrap-anywhere"
     >
+      <MenuChoiceMark selected={selected} />
       {children}
-      {selected && <CheckIcon aria-hidden className="size-4" />}
     </DropdownMenuItem>
   );
 }

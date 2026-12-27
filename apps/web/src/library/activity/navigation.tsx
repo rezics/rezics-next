@@ -3,9 +3,9 @@ import type { MouseEventHandler } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
-import { LibraryKinds, libraryKindLink } from '../library-kinds';
-import { diaryReturnContext } from '../private-diary/address';
-import { insightsHref } from '../reading-insights/address';
+import { LibraryKinds, libraryKindLink } from '../workspace/library-kinds';
+import { diaryReturnContext } from './private-diary/address';
+import { insightsHref } from './statistics/reading-insights/address';
 import { LibrarySections, useLibraryProgressNavigation } from '../workspace/sections';
 
 type Report = 'insights' | 'goals';

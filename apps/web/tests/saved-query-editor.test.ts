@@ -6,7 +6,7 @@ import {
   savedQueryCreateHref,
   savedQuerySeed,
   savedQuerySourceSeed,
-} from '../src/library/saved-query-editor/selection';
+} from '../src/library/collections/editor/rules/saved-query-editor/selection';
 import { locales } from '../src/paraglide/runtime.js';
 
 const document = parseFilter({ statement: { property: 'schema:keywords', in: ['space opera'] } });

@@ -1,8 +1,8 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useOperation } from '../../kernel/exposure';
-import { startHostedReaderProgress } from '../../library/progress-server';
-import type { HostedProgressSource } from '../../library/hosted-checkpoint-source';
+import { startHostedReaderProgress } from '../../library/activity/progress/progress-server';
+import type { HostedProgressSource } from '../../library/continue/hosted-checkpoint-source';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';

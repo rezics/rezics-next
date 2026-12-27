@@ -4,10 +4,10 @@ import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
-import type { PersonalLibraryCurrentRead, PersonalContinueRead } from '../src/library/personal-library-server';
-import type { LibraryMutationResult, PersonalLibraryEntry } from '../src/library/entries-read';
+import type { PersonalLibraryCurrentRead, PersonalContinueRead } from '../src/library/shelf/personal-library-server';
+import type { LibraryMutationResult, PersonalLibraryEntry } from '../src/library/shelf/entries-read';
 import { nativeCollection } from './factories/collections';
-import type { ShelfDisplay, ShelfSearch } from '../src/library/shelf-params';
+import type { ShelfDisplay, ShelfSearch } from '../src/library/shelf/shelf-params';
 
 // UNRUN: controller integration owns execution and native/visual proof. This fixture covers the server export
 // and mounted composition with real shelf children against the generated kernel client.
@@ -141,7 +141,7 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library' });
   const restoreDomGlobals = installLayoutGlobals(window);
-  const reads = await import('../src/library/personal-library-server');
+  const reads = await import('../src/library/shelf/personal-library-server');
   const calls: Request[] = [];
   let stale = false;
   const native = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -300,16 +300,16 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
   const { libraryApplication } = await import('../src/session/library-application');
   const { createRootRoute, createRouter, createMemoryHistory, RouterContextProvider } =
     await import('@tanstack/react-router');
-  const { PersonalLibraryCurrent } = await import('../src/library/personal-library-current');
+  const { PersonalLibraryCurrent } = await import('../src/library/shelf/personal-library-current');
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-  const { EntriesWindowNavigation } = await import('../src/library/entries-window-navigation');
+  const { EntriesWindowNavigation } = await import('../src/library/shelf/entries-window-navigation');
   const windows = new EntriesWindowNavigation();
   const { Route } = await import('../src/routes/library/index');
   expect(String(Route.options.component)).toContain('LibraryPresentationBoundary');
-  const actions = await import('../src/library/entries-actions');
+  const actions = await import('../src/library/shelf/entries-actions');
   const labelActions = await import('../src/library/subject-slot-actions');
   const labelReads = await import('../src/library/labels-actions');
-  const rows = await import('../src/library/shelf-rows');
+  const rows = await import('../src/library/shelf/shelf-rows');
   const toasts = await import('@rezics/ui/undo-toast');
   const { m } = await import('../src/paraglide/messages.js');
   let controls!: ReturnType<typeof rows.useShelfRows>;

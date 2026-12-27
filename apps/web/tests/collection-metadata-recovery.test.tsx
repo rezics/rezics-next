@@ -4,12 +4,12 @@ import { act, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/library-collection.json';
 import recordedMembers from '../src/kernel/recorded/library-collection-members.json';
-import type { EditableCollectionPage } from '../src/library/collection-load';
+import type { EditableCollectionPage } from '../src/library/collections/reader/collection-load';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 // Fix unrelated authority/navigation boundaries; exercise the real editor, fields and request callbacks.
-mock.module('../src/library/collection-current-admission', () => ({
+mock.module('../src/library/collections/reader/collection-current-admission', () => ({
   useCollectionCurrentAdmission: () => ({
     owner: 1,
     current: () => true,
@@ -18,8 +18,8 @@ mock.module('../src/library/collection-current-admission', () => ({
     csrf: () => 'csrf',
   }),
 }));
-mock.module('../src/library/pins-current', () => ({ useCurrentLibraryNavigation: () => ({}) }));
-mock.module('../src/library/pin-control', () => ({
+mock.module('../src/library/workspace/pins-current', () => ({ useCurrentLibraryNavigation: () => ({}) }));
+mock.module('../src/library/workspace/pin-control', () => ({
   usePinControlActions: () => ({ entries: [], notice: '' }),
   PinControlNotice: () => null,
 }));
@@ -48,15 +48,15 @@ const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const locale = getLocale();
 setLocale('en', { reload: false });
-const editors = await import('../src/library/collection-editor');
+const editors = await import('../src/library/collections/editor/collection-editor');
 let members: ComponentProps<typeof editors.CollectionMemberList>;
 const OriginalMembers = editors.CollectionMemberList;
 spyOn(editors, 'CollectionMemberList').mockImplementation((props) => {
   members = props;
   return <OriginalMembers {...props} />;
 });
-const { CollectionPage } = await import('../src/library/collection-page');
-const edits = await import('../src/library/collection-edit');
+const { CollectionPage } = await import('../src/library/collections/reader/collection-page');
+const edits = await import('../src/library/collections/editor/collection-edit');
 const { subjectOf } = await import('../src/library/reads');
 const settle = (work: () => void) =>
   act(async () => {

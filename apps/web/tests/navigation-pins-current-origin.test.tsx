@@ -4,11 +4,11 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
-import type { LibraryNavigationRead } from '../src/library/pins-read';
-import type { PinMutation } from '../src/library/pins-actions';
-import type { usePinControlActions } from '../src/library/pin-control';
+import type { LibraryNavigationRead } from '../src/library/workspace/pins-read';
+import type { PinMutation } from '../src/library/workspace/pins-actions';
+import type { usePinControlActions } from '../src/library/workspace/pin-control';
 import type { MenuProps } from '@rezics/ui/menu';
-import type { DynamicCollectionPage as DynamicPage } from '../src/library/dynamic-collection';
+import type { DynamicCollectionPage as DynamicPage } from '../src/library/collections/reader/dynamic-collection';
 
 let actualSubject: string | undefined = 'A';
 let preparation: 'active' | 'absent' = 'active';
@@ -79,7 +79,7 @@ test('Prepared navigation origin, independent admissions, retired callbacks and 
     ResizeObserver: window.ResizeObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
   });
-  const reads = await import('../src/library/pins-read');
+  const reads = await import('../src/library/workspace/pins-read');
   const nativeCalls: string[] = [];
   let exposed = true;
   let preparing = false;
@@ -161,10 +161,10 @@ test('Prepared navigation origin, independent admissions, retired callbacks and 
   const { sessionQuery } = await import('../src/session/query');
   const { viewerExposureQuery, viewerExposureLifetime } = await import('../src/kernel/viewer-exposure');
   const { workspaceAdmission } = await import('../src/reader/workspace-admission');
-  const { useCurrentLibraryNavigation } = await import('../src/library/pins-current');
-  const { usePinControlActions: useActions, PinControlNotice } = await import('../src/library/pin-control');
-  const { LibraryNavigation } = await import('../src/library/library-nav');
-  const actions = await import('../src/library/pins-actions');
+  const { useCurrentLibraryNavigation } = await import('../src/library/workspace/pins-current');
+  const { usePinControlActions: useActions, PinControlNotice } = await import('../src/library/workspace/pin-control');
+  const { LibraryNavigation } = await import('../src/library/workspace/library-nav');
+  const actions = await import('../src/library/workspace/pins-actions');
   const { m } = await import('../src/paraglide/messages.js');
   const pendingReads: ReturnType<typeof deferred<LibraryNavigationRead>>[] = [];
   const read = spyOn(reads, 'readLibraryNavigationPage').mockImplementation(() => {
@@ -386,7 +386,7 @@ test('Prepared navigation origin, independent admissions, retired callbacks and 
     await act(async () => admit(['personal_library', 'collections']));
     await tick();
 
-    const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page');
+    const { DynamicCollectionPage } = await import('../src/library/collections/reader/dynamic-collection-page');
     const embedded = response('A');
     let publicPage: DynamicPage = {
       id: 'b',

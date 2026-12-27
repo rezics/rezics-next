@@ -13,7 +13,7 @@ import { realmReadingReturn } from '../../community/realm-reading-return';
 import { subjectHref } from '../../subject/subject-href';
 import { CAST_PROPERTIES } from '../../subject/cast';
 import { sharedCollectionMemberReturn } from '../../subject/collection-return';
-import { savedQueryReturnTo as savedQueryDirectoryReturn } from '../../library/saved-query-management/return-to';
+import { savedQueryReturnTo as savedQueryDirectoryReturn } from '../../library/collections/editor/saved-query-management/return-to';
 import { realmCatalogueReturnHref } from '../../search/realm-catalogue-handoff';
 import { PAGE_GLOBAL_CONTEXT, isView, parseSubjectReviewQuery } from '@rezics/composition';
 import { copiesAddress } from '../../library/copies-query';

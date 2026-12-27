@@ -1,4 +1,4 @@
-import { memberPageLabel } from '../../../library/collection-page-trail';
+import { memberPageLabel } from '../../../library/collections/directory/collection-page-trail';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { installProfileAccessFixture } from '../../account/profile/profile-access-fixture';
 import { collectionItemCount } from '../../../shell/collection-item-count';
@@ -16,7 +16,7 @@ import {
 import { displayTypeLabel } from '../../../subject/definitions';
 import { pickText } from '@rezics/composition';
 import { defaultCoverRatio, parseListPresentation } from '@rezics/ui/cover';
-import { CollectionReadMembers } from '../../../library/collection-reading';
+import { CollectionReadMembers } from '../../../library/collections/reader/collection-reading';
 import { subjectOf, type CollectionMember } from '../../../library/reads';
 import { getLocale } from '../../../paraglide/runtime.js';
 import collectionRecording from '../../../kernel/recorded/library-collection.json';

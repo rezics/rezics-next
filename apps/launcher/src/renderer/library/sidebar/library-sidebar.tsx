@@ -218,7 +218,8 @@ export function GameSidebar({
         }}
         save={save}
       />
-      <nav className="rail-games" aria-label="Game list">
+      {/* Start each result set at its first window without remounting the search field. */}
+      <nav key={JSON.stringify([grouping, filter])} className="rail-games" aria-label="Game list">
         {filtered ? toolMatches : pinned}
         {rows.map((row) => (
           <GameRows

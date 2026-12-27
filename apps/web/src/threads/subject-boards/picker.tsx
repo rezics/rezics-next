@@ -53,8 +53,8 @@ async function candidates(
     if (source === 'collection') {
       const id = collectionId(input);
       if (!reader || !id) throw new Error('Invalid collection');
-      const { readCollectionPage } = await import('../../library/collection-queries');
-      const { collectionResultMatches } = await import('../../library/collection-load');
+      const { readCollectionPage } = await import('../../library/collections/collection-queries');
+      const { collectionResultMatches } = await import('../../library/collections/reader/collection-load');
       const address = { id, ...(cursor ? { cursor } : {}) };
       const page = await readCollectionPage({ data: { ...address, credentialMode: 'session' }, signal });
       if (

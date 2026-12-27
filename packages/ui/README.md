@@ -78,7 +78,7 @@ with the keyboard or by touch.
 [ViewPair and ViewMenu](src/components/view-menu.tsx) offer two direct controls or one menu of presets.
 [MemberReadingItem](docs/lists.md#list-presentation) renders a Collection entry with its own Inspect detail.
 [Switch views](https://storybook.rezics.com/?path=/story/pages-collections-showcase--books) from the
-[toolbar](../../apps/web/src/library/collection-reading-toolbar.tsx). The [reader](../../apps/web/src/library/collection-reading.tsx)
+[toolbar](../../apps/web/src/library/collections/reader/collection-reading-toolbar.tsx). The [reader](../../apps/web/src/library/collections/reader/collection-reading.tsx)
 owns selection.
 
 ### Content items

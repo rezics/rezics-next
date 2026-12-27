@@ -1,9 +1,9 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
-import type { EditableCollectionPage } from '../src/library/collection-load';
-import type { CollectionPublicContext } from '../src/library/collection-public-document';
-import type { CollectionExportCapture, CollectionExportFormat } from '../src/library/collection-export-request';
+import type { EditableCollectionPage } from '../src/library/collections/reader/collection-load';
+import type { CollectionPublicContext } from '../src/library/collections/reader/collection-public-document';
+import type { CollectionExportCapture, CollectionExportFormat } from '../src/library/collections/reader/collection-export-request';
 
 function deferred() {
   let resolve!: () => void;
@@ -34,7 +34,7 @@ test('a replacement public Collection export stays usable while retired clipboar
     getComputedStyle: window.getComputedStyle.bind(window),
   });
   const { createRoot } = await import('react-dom/client');
-  const { CollectionExport } = await import('../src/library/collection-export');
+  const { CollectionExport } = await import('../src/library/collections/reader/collection-export');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const { m } = await import('../src/paraglide/messages.js');
   const previousLocale = getLocale();

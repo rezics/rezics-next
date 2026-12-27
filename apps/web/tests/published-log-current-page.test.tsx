@@ -1,13 +1,13 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { act, Children, Fragment, isValidElement, StrictMode, type ReactNode } from 'react';
-import type { PublishedLog, PublishedLogWriteResult } from '../src/library/logs-read';
+import type { PublishedLog, PublishedLogWriteResult } from '../src/library/activity/logs/logs-read';
 import {
   bindLogsReturnVisit,
   logsDestinationClick,
   logsReturnFrontier,
   logsReturnLocationState,
-} from '../src/library/logs-return';
+} from '../src/library/activity/logs/logs-return';
 import { m } from '../src/paraglide/messages.js';
 
 // UNRUN: mounted deferred-result regressions for integration; no native/transport outcome claim.
@@ -46,12 +46,14 @@ function transport(calls: Call[], input: Input) {
   return call.promise;
 }
 mock.module('cloudflare:workers', () => ({ env: {} }));
-mock.module('../src/library/logs-server', () => ({
+mock.module('../src/library/activity/logs/logs-server', () => ({
   publishProgressLog: async () => ({ ok: false, reason: 'closed' }),
   removePublishedLog: (input: Input) => transport(removes, input),
   restorePublishedLog: (input: Input) => transport(restores, input),
 }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': 'csrf' }) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'x-csrf-token': 'csrf',
+}));
 // Grant exposure, observing real callbacks so retired controls can also be exercised before dispatch.
 let deleteAction: (() => void) | undefined;
 function observeDelete(children: ReactNode) {
@@ -80,7 +82,7 @@ mock.module('../src/library/copies-undo', () => ({
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { PublishedLogPageView } = await import('../src/library/log-page');
+const { PublishedLogPageView } = await import('../src/library/activity/logs/log-page');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
 type Page = Parameters<typeof PublishedLogPageView>[0];

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { collectionTextIssue } from '../src/library/collection-text-input';
+import { collectionTextIssue } from '../src/library/collections/editor/collection-text-input';
 
 test('native Collection scalar bounds retain exact whitespace, supplementary characters and optional values', () => {
   for (const [field, limit] of [

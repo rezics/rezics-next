@@ -5,8 +5,8 @@ import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import { PlatformClosedError, withPlatformClosedRecognition } from '../src/kernel/platform-closed';
 import { parseSearch, stringifySearch } from '../src/router-search';
-import { diaryRouteSearch, diarySearch, diaryReturnContext, historyReturn } from '../src/library/private-diary/address';
-import { recordedDayLabel } from '../src/library/private-diary/timeline';
+import { diaryRouteSearch, diarySearch, diaryReturnContext, historyReturn } from '../src/library/activity/private-diary/address';
+import { recordedDayLabel } from '../src/library/activity/private-diary/timeline';
 import {
   readDiaryPage,
   readReportedYearSummary,
@@ -14,8 +14,8 @@ import {
   type DiaryOccurrence as KernelDiaryOccurrence,
   type DiaryPage,
   type ReportedYearSummary,
-} from '../src/library/private-diary/native';
-import type { PrivateDiaryLoad } from '../src/library/private-diary/server';
+} from '../src/library/activity/private-diary/native';
+import type { PrivateDiaryLoad } from '../src/library/activity/private-diary/server';
 
 let sessionRead = true;
 mock.module('../src/library/application', () => ({
@@ -38,7 +38,7 @@ mock.module('../src/library/subject-slot', () => ({
     authorization: 'Bearer current',
   }),
 }));
-const { readPrivateDiary } = await import('../src/library/private-diary/server');
+const { readPrivateDiary } = await import('../src/library/activity/private-diary/server');
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/library/history?year=2020', width: 390 });
 const names = [
@@ -72,8 +72,8 @@ afterAll(async () => {
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { PrivateDiaryPage } = await import('../src/library/private-diary/page');
-type PrivateDiaryReadingLoadResult = import('../src/library/private-diary/page').PrivateDiaryReadingLoadResult;
+const { PrivateDiaryPage } = await import('../src/library/activity/private-diary/page');
+type PrivateDiaryReadingLoadResult = import('../src/library/activity/private-diary/page').PrivateDiaryReadingLoadResult;
 const { m } = await import('../src/paraglide/messages.js');
 
 async function openRecording(root: HTMLElement) {

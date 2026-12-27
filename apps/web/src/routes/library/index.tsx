@@ -9,10 +9,10 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../kernel/client';
-import { readPersonalLibraryCurrent } from '../../library/personal-library-server';
-import { loadCurrentLabelShelfPage, type CurrentLabelShelfData } from '../../library/label-shelf-read';
+import { readPersonalLibraryCurrent } from '../../library/shelf/personal-library-server';
+import { loadCurrentLabelShelfPage, type CurrentLabelShelfData } from '../../library/shelf/label-shelf-read';
 import { labelUndoRevisionParam } from '../../library/labels-address';
-import { resolveShelfPresentation } from '../../library/shelf-preferences';
+import { resolveShelfPresentation } from '../../library/shelf/shelf-preferences';
 import { submitSubjectLabelForm } from '../../library/subject-slot-form-action';
 import type { SessionEnv } from '../../session/client';
 import {
@@ -21,8 +21,8 @@ import {
   shelfCursor,
   validateShelfSearch,
   type ShelfSearch,
-} from '../../library/shelf-params';
-import { LibraryPresentationBoundary } from '../../library/shelf-preferences-current';
+} from '../../library/shelf/shelf-params';
+import { LibraryPresentationBoundary } from '../../library/shelf/shelf-preferences-current';
 import { AssetLibrary } from '../../library/asset-library';
 import { readCurrentShelfPreferences } from '../../settings/shelf-preferences-current';
 import type { ShelfPreferenceSnapshot } from '../../library/settings-adapter';

@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { QueryClient } from '@tanstack/react-query';
-import { loadMyPublishedLogs } from '../src/library/logs-read';
-import { myLogsNavigation, myLogsResult, myLogsSearch } from '../src/library/my-logs';
+import { loadMyPublishedLogs } from '../src/library/activity/logs/logs-read';
+import { myLogsNavigation, myLogsResult, myLogsSearch } from '../src/library/activity/logs/my-logs';
 import {
   MyLogsWindowNavigation,
   myLogsWindowHrefs,
   myLogsWindowNavigation,
-} from '../src/library/my-logs-window-navigation';
+} from '../src/library/activity/logs/my-logs-window-navigation';
 import { resolveNavigation } from '../src/shell/navigation';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';

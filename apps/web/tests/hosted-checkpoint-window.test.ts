@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import type { RecoveryObservation, RecoveryObserver } from '../src/library/application';
-import { HostedCheckpointWindow } from '../src/library/hosted-checkpoint-window';
+import { HostedCheckpointWindow } from '../src/library/continue/hosted-checkpoint-window';
 import {
   presentHostedCheckpoints,
   type HostedCheckpointRequest,
   type HostedCheckpointResult,
-} from '../src/library/hosted-checkpoint-source';
+} from '../src/library/continue/hosted-checkpoint-source';
 
 test('checkpoint list decoding accepts safe positions and preserves exact target and document bounds', () => {
   const id = '00000000-0000-7000-8000-000000000001';

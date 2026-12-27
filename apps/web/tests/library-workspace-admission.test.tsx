@@ -5,11 +5,11 @@ import { act, StrictMode, type ComponentProps, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { LabelsCurrentRead } from '../src/library/labels-read-route';
 import type { CopiesCurrentRead } from '../src/library/copies-actions';
-import type { LibraryNavigationRead } from '../src/library/pins-read';
-import type { PinMutation } from '../src/library/pins-actions';
-import type { PersonalLibraryCurrentRead } from '../src/library/personal-library-server';
-import type { LibraryMutationResult } from '../src/library/entries-read';
-import type { CurrentViewerProgressIndex } from '../src/library/progress-server';
+import type { LibraryNavigationRead } from '../src/library/workspace/pins-read';
+import type { PinMutation } from '../src/library/workspace/pins-actions';
+import type { PersonalLibraryCurrentRead } from '../src/library/shelf/personal-library-server';
+import type { LibraryMutationResult } from '../src/library/shelf/entries-read';
+import type { CurrentViewerProgressIndex } from '../src/library/activity/progress/progress-server';
 
 // UNRUN: composed actual scoped-observation regressions for the integration controller.
 // Only private read/write transports and presenter observation are substituted; session,
@@ -310,10 +310,10 @@ function navigationResponse(subject: string, limit: 8 | 100 = 100): LibraryNavig
   };
 }
 test('Actual navigation and pin controls retain exact uncertain intent through healthy rotation and keep B usable while A is unresolved', async () => {
-  const reads = await import('../src/library/pins-read');
-  const actions = await import('../src/library/pins-actions');
-  const { useCurrentLibraryNavigation } = await import('../src/library/pins-current');
-  const { usePinControlActions } = await import('../src/library/pin-control');
+  const reads = await import('../src/library/workspace/pins-read');
+  const actions = await import('../src/library/workspace/pins-actions');
+  const { useCurrentLibraryNavigation } = await import('../src/library/workspace/pins-current');
+  const { usePinControlActions } = await import('../src/library/workspace/pin-control');
   const pendingReads: ReturnType<typeof deferred<LibraryNavigationRead>>[] = [];
   const writes: {
     input: Parameters<typeof actions.pinCollection>[0];
@@ -438,12 +438,12 @@ function shelfResponse(subject: string): PersonalLibraryCurrentRead {
   };
 }
 test('The actual personal Shelf keeps uncertain entry intent while its scoped chooser and independent history operands retire before commit', async () => {
-  const rows = await import('../src/library/shelf-rows');
-  const actions = await import('../src/library/entries-actions');
+  const rows = await import('../src/library/shelf/shelf-rows');
+  const actions = await import('../src/library/shelf/entries-actions');
   const labels = await import('../src/library/labels-actions');
-  const { PersonalLibraryCurrent } = await import('../src/library/personal-library-current');
-  const { useShelfTypesLifetime } = await import('../src/library/shelf-types-current');
-  const { useHistoryCurrentOrigin } = await import('../src/library/history-current-origin');
+  const { PersonalLibraryCurrent } = await import('../src/library/shelf/personal-library-current');
+  const { useShelfTypesLifetime } = await import('../src/library/shelf/shelf-types-current');
+  const { useHistoryCurrentOrigin } = await import('../src/library/activity/history-current-origin');
   const historyOperations = ['follow.list', 'published_log.list'] as const;
   let controls!: ReturnType<typeof rows.useShelfRows>;
   let types!: ReturnType<typeof useShelfTypesLifetime>;
@@ -556,8 +556,8 @@ test('The actual personal Shelf keeps uncertain entry intent while its scoped ch
 });
 
 test('Actual Progress start preserves sparse choice input and key on healthy observation churn; wrong reader address closes retained actions', async () => {
-  const server = await import('../src/library/progress-server');
-  const pages = await import('../src/library/progress-page');
+  const server = await import('../src/library/activity/progress/progress-server');
+  const pages = await import('../src/library/activity/progress/progress-page');
   const subject = { id: id(1), type: 'Book', label: 'Private progress A', cover: null };
   const loader: CurrentViewerProgressIndex = {
     viewer: 'A',
@@ -740,9 +740,9 @@ test('catalogue, History and My ratings share retirement while read admission su
   }));
   const { candidateSession, useCandidateWork } = await import('../src/subject/candidate-lifetime');
   const { catalogueEditor, useEditorLifetime } = await import('../src/features/catalogue/editor-lifetime');
-  const { MyLogsCurrentViewer } = await import('../src/library/my-logs-page');
+  const { MyLogsCurrentViewer } = await import('../src/library/activity/logs/my-logs-page');
   const { useOwnVotesCurrentOrigin } = await import('../src/ratings/own-votes/current-origin');
-  const { useHistoryCurrentOrigin } = await import('../src/library/history-current-origin');
+  const { useHistoryCurrentOrigin } = await import('../src/library/activity/history-current-origin');
   const { OWN_VOTES_SOURCE } = await import('../src/ratings/own-votes/inventory');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const cacheSubscription = spyOn(client.getQueryCache(), 'subscribe');

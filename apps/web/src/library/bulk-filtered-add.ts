@@ -1,4 +1,4 @@
-import type { CollectionDestination } from './collection-read';
+import type { CollectionDestination } from './collections/reader/collection-read';
 import type {
   FilteredAddCommand,
   FilteredAddOperation,

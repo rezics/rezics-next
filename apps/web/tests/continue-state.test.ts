@@ -1,10 +1,10 @@
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { PlatformClosedError } from '../src/kernel/platform-closed';
-import { continueFailure, continueRetryDelay, type ContinueSource } from '../src/library/continue-source';
+import { continueFailure, continueRetryDelay, type ContinueSource } from '../src/library/continue/continue-source';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { loadContinueState } = await import('../src/library/continue-read');
+const { loadContinueState } = await import('../src/library/continue/continue-read');
 const client = createKernelClient('https://kernel.example.test');
 const request = () =>
   new Request('https://site.example.test/en/library/continue', { headers: { authorization: 'Bearer owner' } });

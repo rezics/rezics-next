@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { CollectionRuleControls } from '../src/library/collection-rule-controls';
+import { CollectionRuleControls } from '../src/library/collections/editor/rules/collection-rule-controls';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale } from '../src/paraglide/runtime.js';
 

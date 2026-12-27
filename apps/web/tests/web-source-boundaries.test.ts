@@ -44,7 +44,7 @@ test('Web respects package entry points, shared UI and the owners of verificatio
         violations.push(`${file}: use the shared responsive menu for ${path}`);
     }
   }
-  expect(entryWriters).toEqual(['library/entries-read.ts']);
+  expect(entryWriters).toEqual(['library/shelf/entries-read.ts']);
   expect([...verificationFiles]).toEqual([]);
   expect(violations.sort()).toEqual([]);
 });

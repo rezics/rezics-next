@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient, SESSION_HEADER } from '@rezics/client';
 import { withPlatformClosedRecognition } from '../src/kernel/platform-closed';
-import { nativeContinueSource, type NativeContinuePage } from '../src/library/continue-adapter';
-import { continueFailure } from '../src/library/continue-source';
+import { nativeContinueSource, type NativeContinuePage } from '../src/library/continue/continue-adapter';
+import { continueFailure } from '../src/library/continue/continue-source';
 
 test('Continue accepts genuine native empty and forwards the opaque cursor unchanged', async () => {
   const calls: Request[] = [];

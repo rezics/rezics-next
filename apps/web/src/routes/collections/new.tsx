@@ -4,11 +4,11 @@ import { useSession } from '../../session/query';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { createFileRoute } from '@tanstack/react-router';
-import { createCollection, readNewCollection } from '../../library/collection-edit';
+import { createCollection, readNewCollection } from '../../library/collections/editor/collection-edit';
 import { m } from '../../paraglide/messages.js';
 import { RouteState } from '../../shell/route-state';
 import { PageHeading } from '../../shell/page-heading';
-import { NewCollectionForm } from '../../library/new-collection-form';
+import { NewCollectionForm } from '../../library/collections/editor/new-collection-form';
 
 export const Route = createFileRoute('/collections/new')({
   beforeLoad: requireSignedIn,

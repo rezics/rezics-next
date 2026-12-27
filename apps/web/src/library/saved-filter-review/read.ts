@@ -8,7 +8,7 @@ import { conditionMetadata, type ConditionMetadata } from '../../search/conditio
 import { kernelClient } from '../../kernel/client';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import type { SavedRule } from '../collection-rule-read';
+import type { SavedRule } from '../collections/editor/rules/collection-rule-read';
 
 export type ReviewMetadataState = 'ready' | 'preparing' | 'unavailable';
 export type ReviewRelease = {

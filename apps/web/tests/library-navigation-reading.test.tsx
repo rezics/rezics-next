@@ -1,7 +1,7 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { act } from 'react';
-import type { LibraryPinsRead } from '../src/library/pins-read';
+import type { LibraryPinsRead } from '../src/library/workspace/pins-read';
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
@@ -36,7 +36,7 @@ const restoreDomGlobals = installDomGlobals(globals);
 const { createRoot } = await import('react-dom/client');
 const { within, waitFor } = await import('@testing-library/dom');
 const { default: userEvent } = await import('@testing-library/user-event');
-const { LibraryNavigation } = await import('../src/library/library-nav');
+const { LibraryNavigation } = await import('../src/library/workspace/library-nav');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const originalLocale = getLocale();

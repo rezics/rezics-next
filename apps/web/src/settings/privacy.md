@@ -75,7 +75,7 @@ reports the subsequent change. Denied reads hide the title and all three values 
 Open Shelf settings at `/settings#shelf` from Library, the preferences group or the settings finder.
 Use this same destination for a pending shelf draft. Display and editor settings remain separate.
 The account preference `bookAction` selects Read, Details or Contents when opening a shelf book.
-Read is the default. Follow [the Library destination](../library/shelf-destination.ts) for named
+Read is the default. Follow [the Library destination](../library/shelf/shelf-destination.ts) for named
 actions and other work types. Keep opening, layout and size next to Save. Offer per-status sort,
 columns and per-type layout under their own disclosures. Each change uses the same versioned
 shelf patch, including conflict review, reset and retry. An unrelated write preserves the choice.
@@ -128,7 +128,7 @@ matching current values as a committed original. Save stays a separate command a
 unresolved original is unchanged. A confirmed receipt consumes its operands so they cannot roll back a newer
 current snapshot; a later edit remains. Reset review keeps later edits and drops pre-reset choices.
 
-Type discovery uses the [Library retained-coordinate contract](../library/shelves.md#saved-shelf-presentation)
+Type discovery uses the [Library retained-coordinate contract](../library/shelf/README.md#saved-shelf-presentation)
 independently for each current defaults editor. Browsing Previous, Next, First or exact Retry never edits a layout,
 selected override, global scope, unsent draft or original command. Only the current admitted 20-row page supplies
 new choices; absent saved overrides remain visible and removable within the existing 32-layout/256-scope bounds.

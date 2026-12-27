@@ -1,4 +1,4 @@
-import type { CollectionReadMember } from '../collection-member-details';
+import type { CollectionReadMember } from '../collections/reader/collection-member-details';
 
 export type RailSelection = {
   collectionId: string;

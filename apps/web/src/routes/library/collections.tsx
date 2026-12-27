@@ -3,10 +3,10 @@ import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
-import { readCollectionWindow } from '../../library/mine-collections-window';
-import { MineCollectionsCurrentViewer } from '../../library/mine-collections-page';
-import { MineCollectionsWindowsVisit } from '../../library/mine-collections-windows/visit';
-import { admitMineCollectionsAddress } from '../../library/mine-collections-address';
+import { readCollectionWindow } from '../../library/collections/directory/mine-collections-window';
+import { MineCollectionsCurrentViewer } from '../../library/collections/directory/mine-collections-page';
+import { MineCollectionsWindowsVisit } from '../../library/collections/directory/mine-collections-windows/visit';
+import { admitMineCollectionsAddress } from '../../library/collections/directory/mine-collections-address';
 import { m } from '../../paraglide/messages.js';
 
 export const Route = createFileRoute('/library/collections')({

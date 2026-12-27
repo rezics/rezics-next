@@ -1,10 +1,10 @@
 import type { KernelClient } from '@rezics/client';
-import { readEntryPage } from '../entries-read';
+import { readEntryPage } from '../shelf/entries-read';
 import { isPlatformClosedError } from '../../session/reading-policy';
 import type { SessionEnv } from '../../session/client';
 import { prepareExpectedReader, type ExpectedReader } from '../../session/expected-reader';
 import { sessionSubject } from '../../session/request';
-import { shelfCursor } from '../shelf-params';
+import { shelfCursor } from '../shelf/shelf-params';
 import { StaleCursorError } from '../reads';
 import type { ImportLibraryLabels } from './presentation';
 

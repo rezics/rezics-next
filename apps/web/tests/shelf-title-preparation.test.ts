@@ -1,13 +1,13 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { ShelfTitlePreparationSteps } from '../src/library/shelf-title-preparation';
+import { ShelfTitlePreparationSteps } from '../src/library/shelf/shelf-title-preparation';
 import * as start from '../.storybook/react-start';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 afterAll(() => mock.restore());
-const { prepareShelfTitleStep, prepareShelfScoreStep } = await import('../src/library/personal-library-server');
+const { prepareShelfTitleStep, prepareShelfScoreStep } = await import('../src/library/shelf/personal-library-server');
 
 test('title preparation retries the exact key and allocates the next key only for the next explicit step', async () => {
   const steps = new ShelfTitlePreparationSteps();

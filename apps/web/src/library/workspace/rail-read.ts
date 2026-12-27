@@ -95,6 +95,7 @@ export const readRailMembers = createServerFn({ method: 'GET' })
         if (!id || seen.has(id)) return { state: 'unavailable' };
         seen.add(id);
         if (dynamic) {
+          // Keep the original placement key for Find. Only the disclosed canonical Subject can supply a preview.
           const subject = subjectOf(row.subject);
           members.push(subject ? { subjectId: id, subject, ...(row.facts ? { facts: row.facts } : {}) } : null);
         } else {

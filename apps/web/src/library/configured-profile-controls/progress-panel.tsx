@@ -2,11 +2,11 @@ import { useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { Exposure } from '../../kernel/exposure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { ProgressDecimalInput, ProgressInputError } from '../progress-decimal-input-field';
-import { progressDecimalIssue } from '../progress-decimal-input';
+import { ProgressDecimalInput, ProgressInputError } from '../activity/progress/progress-decimal-input-field';
+import { progressDecimalIssue } from '../activity/progress/progress-decimal-input';
 import { libraryUnitLabel } from '../profiles';
 import type { Release } from '../../subject/definitions';
-import { recordProgressSession, startProgressSession } from '../progress-server';
+import { recordProgressSession, startProgressSession } from '../activity/progress/progress-server';
 import { readConfiguredProgressHistory } from './actions';
 import {
   createGuardedCommand,
@@ -25,8 +25,8 @@ import type {
   ProgressSessionPage,
   ProgressStartInput,
   ProgressStarted,
-} from '../progress-reads';
-import { progressFailureMessage, progressView } from '../progress-label';
+} from '../activity/progress/progress-reads';
+import { progressFailureMessage, progressView } from '../activity/progress/progress-label';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 

@@ -1,8 +1,8 @@
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { manualProgressSessions } from '../src/kernel/fake/progress-profile-stories';
-import type { NativeProgressPresentation, NativeProgressSession } from '../src/library/progress-reads';
-import { progressView } from '../src/library/progress-label';
+import type { NativeProgressPresentation, NativeProgressSession } from '../src/library/activity/progress/progress-reads';
+import { progressView } from '../src/library/activity/progress/progress-label';
 
 let credential: string | null = 'Bearer progress-owner';
 mock.module('../src/session/request', () => ({
@@ -11,7 +11,7 @@ mock.module('../src/session/request', () => ({
 }));
 
 const { loadProgressIndex, loadProgressSession, nativeProgressPresentationQuery, recordProgress } =
-  await import('../src/library/progress-reads');
+  await import('../src/library/activity/progress/progress-reads');
 const request = new Request('https://web.test/en/library/progress');
 const original = manualProgressSessions[0]!;
 // Explicit native DTO example: accepted vocabulary and current numeric hints are separate inputs.

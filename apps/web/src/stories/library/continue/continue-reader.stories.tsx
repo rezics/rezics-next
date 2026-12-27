@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { ContinueSection, useContinueRefresh } from '../../../library/continue';
-import { presentContinuePage, type NativeContinuePage } from '../../../library/continue-adapter';
-import type { ContinueResult, ContinueView } from '../../../library/continue-source';
+import { ContinueSection, useContinueRefresh } from '../../../library/continue/continue';
+import { presentContinuePage, type NativeContinuePage } from '../../../library/continue/continue-adapter';
+import type { ContinueResult, ContinueView } from '../../../library/continue/continue-source';
 import recording from '../../../kernel/recorded/library-continue-progress-sessions.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';

@@ -137,9 +137,9 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     await import('@tanstack/react-router');
   const { sessionQuery } = await import('../src/session/query');
   const { Route: libraryRoute } = await import('../src/routes/library/index');
-  const { readPersonalLibrary } = await import('../src/library/entries-actions');
-  const { readShelfTypes } = await import('../src/library/shelf-types-read');
-  const { validateShelfSearch, shelfHref, shelfDisplay } = await import('../src/library/shelf-params');
+  const { readPersonalLibrary } = await import('../src/library/shelf/entries-actions');
+  const { readShelfTypes } = await import('../src/library/shelf/shelf-types-read');
+  const { validateShelfSearch, shelfHref, shelfDisplay } = await import('../src/library/shelf/shelf-params');
   const { m } = await import('../src/paraglide/messages.js');
   const { createRoot } = await import('react-dom/client');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
@@ -330,7 +330,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
 });
 
 test('Type navigation bounds coordinates and commits only admitted exact staged movements', async () => {
-  const { ShelfTypeWindowNavigation } = await import('../src/library/shelf-type-window-navigation');
+  const { ShelfTypeWindowNavigation } = await import('../src/library/shelf/shelf-type-window-navigation');
   const path = new ShelfTypeWindowNavigation();
   expect(path.stage('previous')).toBeUndefined();
   path.stage('read');

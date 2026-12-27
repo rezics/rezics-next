@@ -2,7 +2,7 @@ import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
 import members from '../src/kernel/recorded/library-collection-members.json';
-import type { CollectionWriteResult } from '../src/library/collection-edit';
+import type { CollectionWriteResult } from '../src/library/collections/editor/collection-edit';
 import type { SessionEnv } from '../src/session/client';
 
 // UNRUN mounted coverage. The real picker, form, router and scoped admission consume supplied
@@ -48,9 +48,9 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-const { CollectionAddMembers } = await import('../src/library/collection-add-members');
-const edits = await import('../src/library/collection-edit');
-const { addCollectionMemberRecord } = await import('../src/library/collection-records');
+const { CollectionAddMembers } = await import('../src/library/collections/editor/collection-add-members');
+const edits = await import('../src/library/collections/editor/collection-edit');
+const { addCollectionMemberRecord } = await import('../src/library/collections/collection-records');
 const { createKernelClient } = await import('@rezics/client');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');

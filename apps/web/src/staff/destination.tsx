@@ -7,7 +7,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { routedId } from '../accounts/identity-lookup';
 import { RealmPicker, type RealmChoice } from '../community/realm-picker';
-import { CollectionPicker, type CollectionChoice } from '../library/collection-picker';
+import { CollectionPicker, type CollectionChoice } from '../library/collections/collection-picker';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { siteLink } from '../threads/post-link';

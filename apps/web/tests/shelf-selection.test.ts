@@ -3,7 +3,7 @@ import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, StrictMode, useReducer } from 'react';
 import definitions from '../src/kernel/recorded/definitions-release.json';
-import type { PersonalLibraryEntry } from '../src/library/entries-read';
+import type { PersonalLibraryEntry } from '../src/library/shelf/entries-read';
 import type { Release } from '../src/subject/definitions';
 
 // Source regression inputs at HTTP, not a native positive recording or a replacement mutation adapter.
@@ -79,7 +79,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
   mock.module('@tanstack/react-start/server', () => ({ getRequest: () => currentRequest, setResponseHeader() {} }));
   mock.module('cloudflare:workers', () => ({ env: sessionEnv }));
   const { libraryStateOptions } = await import('../src/library/profiles');
-  const { commonShelfStates, matchesShelfIntent, shelfStateIntent } = await import('../src/library/shelf-selection');
+  const { commonShelfStates, matchesShelfIntent, shelfStateIntent } = await import('../src/library/shelf/shelf-selection');
   const options = libraryStateOptions(definitions.release as unknown as Release, 'schema:Book', 'en');
   const before = options[0]!.id;
   const chosen = options[1]!.id;
@@ -196,9 +196,9 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     }
     return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
   }) as typeof fetch;
-  const { readPersonalLibrary } = await import('../src/library/entries-actions');
-  const { ShelfEntries } = await import('../src/library/shelf-view');
-  const { PersonalShelfOrigin } = await import('../src/library/personal-shelf-origin');
+  const { readPersonalLibrary } = await import('../src/library/shelf/entries-actions');
+  const { ShelfEntries } = await import('../src/library/shelf/shelf-view');
+  const { PersonalShelfOrigin } = await import('../src/library/shelf/personal-shelf-origin');
   const originListeners = new Set<() => void>();
   let authorityCurrent = true;
   const shelfOrigin = {

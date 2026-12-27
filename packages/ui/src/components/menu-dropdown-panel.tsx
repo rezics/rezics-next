@@ -1,5 +1,5 @@
 import * as D from '../shadcn/dropdown-menu.tsx';
-import { EntryLabel, entryLinkProps } from './menu-entry-label.tsx';
+import { EntryLabel, MenuChoiceMark, entryLinkProps } from './menu-entry-label.tsx';
 import type { MenuEntry } from './menu.tsx';
 
 export { DropdownMenuContent } from '../shadcn/dropdown-menu.tsx';
@@ -36,8 +36,9 @@ export function DropdownEntries({
               key={option.value}
               value={option.value}
               lang={option.lang}
-              className={entryRowClassName}
+              className={`${entryRowClassName} pr-3 [&>[data-slot=dropdown-menu-radio-item-indicator]]:hidden`}
             >
+              <MenuChoiceMark selected={entry.value === option.value} />
               <EntryLabel label={option.label} />
             </D.DropdownMenuRadioItem>
           ))}

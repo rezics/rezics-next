@@ -16,7 +16,7 @@ import {
 } from './collection-stories';
 import collections from '../recorded/library-collections.json';
 import subject from '../recorded/subject.json';
-import type { CollectionPresentationData } from '../../library/collection-presentation';
+import type { CollectionPresentationData } from '../../library/collections/collection-presentation';
 
 export type CollectionStoryMode =
   | 'many'

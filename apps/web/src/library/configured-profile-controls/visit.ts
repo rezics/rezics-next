@@ -7,7 +7,7 @@ import { libraryFullQuery, libraryListQuery, readLibraryResult } from '../reads'
 import type { CopyItem, CopiesPageData } from '../copies-read';
 import { loadCopiesPage } from '../copies-read';
 import { copiesSubjectId } from '../copies-query';
-import { nativeProgressPresentation, type ProgressMode, type ProgressSessionCore } from '../progress-reads';
+import { nativeProgressPresentation, type ProgressMode, type ProgressSessionCore } from '../activity/progress/progress-reads';
 import { libraryChoices, libraryStateLabel, type LibraryChoices } from '../profiles';
 import { m } from '../../paraglide/messages.js';
 import {
@@ -19,7 +19,7 @@ import {
 import { emptyVisitWork, finishVisitWork, observeLibraryWork, type VisitWork } from './cost';
 import type { CopyProfile } from '../copies-profiles';
 import type { ManualProgressMeasure } from '../profiles';
-import type { ProgressInputRules } from '../progress-profile';
+import type { ProgressInputRules } from '../activity/progress/progress-profile';
 
 export type VisitEntry =
   | { meaning: 'unsupported' }

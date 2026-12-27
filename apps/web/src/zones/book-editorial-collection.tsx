@@ -6,7 +6,7 @@ import {
   nativeCollections,
   type CollectionChoice,
   type CollectionPickerSource,
-} from '../library/collection-picker';
+} from '../library/collections/collection-picker';
 import { m } from '../paraglide/messages.js';
 import { parsePublicCollectionDirectoryAddress } from '../search/contracts/collection-directory';
 import { readPublicCollectionDiscovery } from '../search/public-collection-directory/server';

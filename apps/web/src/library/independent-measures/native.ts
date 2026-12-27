@@ -7,7 +7,7 @@ import {
   type ProgressRecorded,
   type ProgressRecordInput,
   type ProgressFailure,
-} from '../progress-reads';
+} from '../activity/progress/progress-reads';
 import { libraryFullQuery } from '../reads';
 import {
   INDEPENDENT_MEASURE_CREATE_SEAM,

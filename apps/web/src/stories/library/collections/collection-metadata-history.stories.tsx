@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { CollectionMetadataHistory } from '../../../library/collection-metadata-history-view';
+import { CollectionMetadataHistory } from '../../../library/collections/editor/collection-metadata-history-view';
 import type {
   CollectionMetadataHistoryPage,
   CollectionMetadataHistorySource,
-} from '../../../library/collection-metadata-history';
+} from '../../../library/collections/editor/collection-metadata-history';
 import { m } from '../../../paraglide/messages.js';
 
 const basis = {

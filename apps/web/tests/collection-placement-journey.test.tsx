@@ -5,7 +5,7 @@ import {
   moveReadFailure,
   nextPageVisit,
   previousPageVisit,
-} from '../src/library/collection-placement-journey/model';
+} from '../src/library/collections/editor/collection-placement-journey/model';
 
 test('Collection browsing keeps one previous cursor, explicit restart, and the installed cursor bound', () => {
   const page1 = firstPageVisit();

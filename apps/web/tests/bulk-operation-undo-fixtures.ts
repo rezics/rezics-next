@@ -1,6 +1,6 @@
 import type { BulkOperation } from '../src/library/bulk-operation-recovery-native';
 import type { BulkUndoOutcome } from '../src/library/bulk-operation-undo-evidence';
-import type { LibraryRestoreResult } from '../src/library/entries-read';
+import type { LibraryRestoreResult } from '../src/library/shelf/entries-read';
 export const id = '12345678-1234-4234-8234-123456789abc';
 export const operation: BulkOperation = {
   id,

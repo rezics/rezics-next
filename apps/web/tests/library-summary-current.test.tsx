@@ -5,9 +5,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router';
 import * as start from '../.storybook/react-start';
-import type { ShelfSummaryCurrentRead, ShelfSummary } from '../src/library/shelf-summary-read';
-import type { ShelfOrigin } from '../src/library/personal-shelf-origin';
-import { shelfSummaryObservation } from '../src/library/shelf-summary-observation';
+import type { ShelfSummaryCurrentRead, ShelfSummary } from '../src/library/shelf/shelf-summary-read';
+import type { ShelfOrigin } from '../src/library/shelf/personal-shelf-origin';
+import { shelfSummaryObservation } from '../src/library/shelf/shelf-summary-observation';
 import { locales, getLocale, setLocale } from '../src/paraglide/runtime.js';
 
 mock.module('@tanstack/react-start', () => start);
@@ -19,10 +19,10 @@ mock.module(Bun.resolveSync('../src/kernel/exposure', import.meta.dir), () => ({
     admittedOperations.has(operation) ? children : null,
 }));
 afterAll(() => mock.restore());
-const reads = await import('../src/library/shelf-summary-read');
-const { useShelfSummaryCurrent } = await import('../src/library/shelf-summary-current');
+const reads = await import('../src/library/shelf/shelf-summary-read');
+const { useShelfSummaryCurrent } = await import('../src/library/shelf/shelf-summary-current');
 const { ShelfStateFilter, ShelfSummaryCount, ShelfSummaryFirstUseLinks, shelfSummaryFirstUse } =
-  await import('../src/library/shelf-summary-view');
+  await import('../src/library/shelf/shelf-summary-view');
 const { libraryNavigation } = await import('../src/library/navigation');
 const messages = await import('../src/paraglide/messages.js');
 const binding = { subject: 'owner', type: null, locale: 'en', source: 'https://site.test/en/library' };

@@ -3,7 +3,7 @@ import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import { storyViewerId } from '../src/kernel/fake';
 import { myLogsStoryActivity, routes, setMyLogsStory } from '../src/kernel/fake/my-logs';
-import { loadMyPublishedLogs } from '../src/library/logs-read';
+import { loadMyPublishedLogs } from '../src/library/activity/logs/logs-read';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
 

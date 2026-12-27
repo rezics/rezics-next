@@ -4,7 +4,7 @@ import { act, StrictMode, useLayoutEffect, type ComponentProps, type ComponentTy
 import * as start from '../.storybook/react-start';
 import collectionRecording from '../src/kernel/recorded/library-collection.json';
 import membersRecording from '../src/kernel/recorded/library-collection-members.json';
-import type { CollectionPageResult, CollectionReadAddress, DynamicMembersResult } from '../src/library/collection-load';
+import type { CollectionPageResult, CollectionReadAddress, DynamicMembersResult } from '../src/library/collections/reader/collection-load';
 import type { SessionEnv } from '../src/session/client';
 
 // Mounted browser reads with deferred responses and recorded native subjects.
@@ -73,10 +73,10 @@ const { LibraryQueryProvider } = await import('./helpers/library-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { collectionRequestVariant, collectionResultMatches, loadEditableCollectionPage } =
-  await import('../src/library/collection-load');
+  await import('../src/library/collections/reader/collection-load');
 const { subjectOf } = await import('../src/library/reads');
-const pageModule = await import('../src/library/collection-page');
-const dynamicModule = await import('../src/library/dynamic-collection-page');
+const pageModule = await import('../src/library/collections/reader/collection-page');
+const dynamicModule = await import('../src/library/collections/reader/dynamic-collection-page');
 type PageProps = ComponentProps<typeof pageModule.CollectionPage>;
 type DynamicProps = ComponentProps<typeof dynamicModule.DynamicCollectionPage>;
 let pageProps: PageProps | undefined;
@@ -94,8 +94,8 @@ spyOn(dynamicModule, 'DynamicCollectionPage').mockImplementation((props) => {
 const { Route } = await import('../src/routes/collections/$id');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-const { libraryNavigationQuery } = await import('../src/library/pins-read');
-const moveReads = await import('../src/library/collection-move-read');
+const { libraryNavigationQuery } = await import('../src/library/workspace/pins-read');
+const moveReads = await import('../src/library/collections/editor/collection-move-read');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 setLocale('en', { reload: false });
@@ -411,7 +411,7 @@ test('a mounted editor draft survives ordinary current reads and retires before 
 
 test('a dispatched native save cannot send its next member write with replacement credentials', async () => {
   const ui = await mount();
-  const edits = await import('../src/library/collection-edit');
+  const edits = await import('../src/library/collections/editor/collection-edit');
   const parent = deferred<{ ok: true; id: string; revision: number }>();
   const update = spyOn(edits, 'updateCollection').mockImplementation(() => parent.promise);
   const note = spyOn(edits, 'updateMemberNote').mockResolvedValue({ ok: true, id: 'member' });
@@ -511,9 +511,9 @@ async function stageDraft(ui: MountedCollection, next: 'transfer' | 'batch' | 'm
 }
 
 test('originating member saves stop their continuation on viewer, admission, address retirement and unmount', async () => {
-  const edits = await import('../src/library/collection-edit');
-  const commands = await import('../src/library/collection-commands');
-  const reads = await import('../src/library/collection-read');
+  const edits = await import('../src/library/collections/editor/collection-edit');
+  const commands = await import('../src/library/collections/collection-commands');
+  const reads = await import('../src/library/collections/reader/collection-read');
   for (const retirement of ['viewer', 'admission', 'revocation', 'authority', 'address', 'unmount'] as const) {
     for (const next of ['member'] as const) {
       const ui = await mount();
@@ -582,9 +582,9 @@ test('originating member saves stop their continuation on viewer, admission, add
 });
 
 test('retirement during transfer, batch or member IO keeps its native outcome without later commands or reload effects', async () => {
-  const edits = await import('../src/library/collection-edit');
-  const commands = await import('../src/library/collection-commands');
-  const reads = await import('../src/library/collection-read');
+  const edits = await import('../src/library/collections/editor/collection-edit');
+  const commands = await import('../src/library/collections/collection-commands');
+  const reads = await import('../src/library/collections/reader/collection-read');
   for (const pending of ['transfer', 'batch', 'member'] as const) {
     const ui = await mount();
     const transferResult = deferred<{ ok: true; revision: number; destinationRevision: number }>();
@@ -643,7 +643,7 @@ test('retirement during transfer, batch or member IO keeps its native outcome wi
 
 test('a current editor keeps its exact uncertain save payload and key across nonempty CSRF rotation and ordinary refetch', async () => {
   const ui = await mount();
-  const edits = await import('../src/library/collection-edit');
+  const edits = await import('../src/library/collections/editor/collection-edit');
   const uncertain = deferred<{ ok: false; reason: 'unavailable' }>();
   const update = spyOn(edits, 'updateCollection')
     .mockImplementationOnce(() => uncertain.promise)
@@ -965,9 +965,9 @@ test('server provenance comes from the actual prepared subject for curated/dynam
 });
 
 test('the real Collection editor keeps and retries one exact duplicate-preserving transfer through deep browsing', async () => {
-  const commands = await import('../src/library/collection-commands');
-  const reads = await import('../src/library/collection-read');
-  const edits = await import('../src/library/collection-edit');
+  const commands = await import('../src/library/collections/collection-commands');
+  const reads = await import('../src/library/collections/reader/collection-read');
+  const edits = await import('../src/library/collections/editor/collection-edit');
   const sourceMembers = [0, 1].map((index) => {
     const source = membersRecording.members[0]!;
     return {
@@ -1081,8 +1081,8 @@ test('the real Collection editor keeps and retries one exact duplicate-preservin
 });
 
 test('abandoned transfer review is inert and a capacity refusal keeps review until current reads finish', async () => {
-  const commands = await import('../src/library/collection-commands');
-  const reads = await import('../src/library/collection-read');
+  const commands = await import('../src/library/collections/collection-commands');
+  const reads = await import('../src/library/collections/reader/collection-read');
   const ui = await mount();
   moveChoicesRead.mockResolvedValue({
     collections: [{ id: collectionRecording.collection.id, title: 'Destination' }],
@@ -1136,8 +1136,8 @@ test('abandoned transfer review is inert and a capacity refusal keeps review unt
 });
 
 test('source revision conflict keeps the captured transfer review until an explicit current-source read', async () => {
-  const commands = await import('../src/library/collection-commands');
-  const reads = await import('../src/library/collection-read');
+  const commands = await import('../src/library/collections/collection-commands');
+  const reads = await import('../src/library/collections/reader/collection-read');
   const ui = await mount();
   moveChoicesRead.mockResolvedValue({
     collections: [{ id: collectionRecording.collection.id, title: 'Destination' }],

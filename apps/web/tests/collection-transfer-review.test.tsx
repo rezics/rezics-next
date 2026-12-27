@@ -7,9 +7,9 @@ import {
   collectionTransferReceipt,
   collectionTransferReceiptUpdate,
   type CollectionTransferReview,
-} from '../src/library/collection-placement-journey/transfer';
-import { CollectionTransferReceiptPanel } from '../src/library/collection-transfer-receipt';
-import { CollectionTransferReviewPanel } from '../src/library/collection-transfer-review';
+} from '../src/library/collections/editor/collection-placement-journey/transfer';
+import { CollectionTransferReceiptPanel } from '../src/library/collections/editor/collection-transfer-receipt';
+import { CollectionTransferReviewPanel } from '../src/library/collections/editor/collection-transfer-review';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
 

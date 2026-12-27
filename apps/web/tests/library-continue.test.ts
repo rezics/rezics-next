@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import recording from '../src/kernel/recorded/library-continue-progress-sessions.json';
-import { nativeContinueSource, type NativeContinuePage } from '../src/library/continue-adapter';
-import { progressView } from '../src/library/progress-label';
+import { nativeContinueSource, type NativeContinuePage } from '../src/library/continue/continue-adapter';
+import { progressView } from '../src/library/activity/progress/progress-label';
 
 /** Retained presentation inputs projected onto the actual generated FULL DTO; this is no native readiness proof. */
 const subjects: NativeContinuePage['subjects'] = recording.progressSessions.map((session) => {

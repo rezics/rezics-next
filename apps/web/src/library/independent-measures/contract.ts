@@ -4,7 +4,7 @@ import {
   type ProgressRecordInput,
   type ProgressSessionView,
   type ProgressSnapshot,
-} from '../progress-reads';
+} from '../activity/progress/progress-reads';
 
 export const INDEPENDENT_MEASURE_SEAM = 'KernelClient.progressSessions({ sessionId }).$record.post';
 export const INDEPENDENT_MEASURE_READ_SEAM = 'KernelClient.progressSessions({ sessionId }).get';

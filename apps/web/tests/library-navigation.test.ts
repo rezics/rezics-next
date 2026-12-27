@@ -8,9 +8,9 @@ import {
   libraryNavigationEntries,
   libraryNavigationMenuEntries,
   type LibraryDestination,
-} from '../src/library/library-nav';
-import type { BuiltinCollectionRecord } from '../src/library/builtin-collections';
-import type { LibraryPin, LibraryPinsRead } from '../src/library/pins-read';
+} from '../src/library/workspace/library-nav';
+import type { BuiltinCollectionRecord } from '../src/library/workspace/builtin-collections';
+import type { LibraryPin, LibraryPinsRead } from '../src/library/workspace/pins-read';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import collectionRecording from '../src/kernel/recorded/library-collection.json';

@@ -71,7 +71,7 @@ owner key in catalogue and publication UUID order. This order carries no recency
 Read four complete sets with one lookahead and validate the stored addresses before returning
 only the publication pairs and up to 32 private ID and name pairs per set. No Content lookups
 or exported notebook are involved. A name conveys no chapter access. The
-[Library caller](../../../../apps/web/src/library/reading.md#account-bookmarks) rereads the selected
+[Library caller](../../../../apps/web/src/library/activity/README.md#account-bookmarks) rereads the selected
 set and checks current admission on use.
 
 ## Continue and statistics

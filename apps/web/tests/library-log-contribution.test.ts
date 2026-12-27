@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { logByline } from '../src/library/log-contributor';
-import { logContribution, logContributionLabel } from '../src/library/log-contribution';
+import { logByline } from '../src/library/activity/logs/log-contributor';
+import { logContribution, logContributionLabel } from '../src/library/activity/logs/log-contribution';
 
 const liveId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 

@@ -4,10 +4,10 @@ import { within } from '@testing-library/dom';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { expect, test } from 'bun:test';
 import { act, createElement, useState, type ComponentProps } from 'react';
-import type { CollectionRuleEditor } from '../src/library/collection-rule-editor';
-import type { RuleWrite } from '../src/library/collection-rule-actions';
-import type { CollectionWriteResult } from '../src/library/collection-records';
-import { unavailableRuleChoices } from '../src/library/collection-rule-read';
+import type { CollectionRuleEditor } from '../src/library/collections/editor/rules/collection-rule-editor';
+import type { RuleWrite } from '../src/library/collections/editor/rules/collection-rule-actions';
+import type { CollectionWriteResult } from '../src/library/collections/collection-records';
+import { unavailableRuleChoices } from '../src/library/collections/editor/rules/collection-rule-read';
 
 test('new and saved rule drafts protect navigation, preserve originals and retire with authority', async () => {
   const { Window } = await import('happy-dom');
@@ -23,8 +23,8 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
     HTMLFormElement: window.HTMLFormElement,
     matchMedia: window.matchMedia.bind(window),
   });
-  const { CollectionRuleEditor } = await import('../src/library/collection-rule-editor');
-  const { ruleDraftSnapshot } = await import('../src/library/collection-rule-draft-navigation');
+  const { CollectionRuleEditor } = await import('../src/library/collections/editor/rules/collection-rule-editor');
+  const { ruleDraftSnapshot } = await import('../src/library/collections/editor/rules/collection-rule-draft-navigation');
   const { m } = await import('../src/paraglide/messages.js');
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =

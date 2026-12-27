@@ -2,8 +2,8 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
-import { MineCollectionsWindowsVisit } from '../src/library/mine-collections-windows/visit';
-import type { MineCollectionsViewerPage } from '../src/library/mine-collections-route';
+import { MineCollectionsWindowsVisit } from '../src/library/collections/directory/mine-collections-windows/visit';
+import type { MineCollectionsViewerPage } from '../src/library/collections/directory/mine-collections-route';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => ({
@@ -119,7 +119,7 @@ test('the private Collections route retains admitted cursor coordinates across l
   const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { m } = await import('../src/paraglide/messages.js');
   const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
-  const reads = await import('../src/library/mine-collections-route');
+  const reads = await import('../src/library/collections/directory/mine-collections-route');
   const inputs: { cursor: string | null; layout: 'rows' | 'previews' }[] = [];
   let allowRetry = false;
   const reader = spyOn(reads, 'readMineCollectionsViewerPage').mockImplementation(async ({ data }) => {

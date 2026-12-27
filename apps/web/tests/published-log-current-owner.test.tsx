@@ -4,7 +4,7 @@ import { act, StrictMode } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import type { SessionEnv } from '../src/session/client';
-import type { PublishedLogCurrentRead } from '../src/library/logs-read';
+import type { PublishedLogCurrentRead } from '../src/library/activity/logs/logs-read';
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/logs/original' });
@@ -114,7 +114,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => ({ ...start, getRequest: () => request }));
 mock.module('../src/kernel/client', () => ({ kernelClient: () => client }));
 mock.module('../src/subject/definitions', () => ({ nameSubjectTypes: async () => {} }));
-const server = await import('../src/library/logs-server');
+const server = await import('../src/library/activity/logs/logs-server');
 const actualRead = server.readPublishedLogCurrent;
 const { prepareSession } = await import('../src/session/request');
 const { UndoNotice } = await import('../src/library/copies-undo');
@@ -125,7 +125,7 @@ mock.module('../src/library/copies-undo', () => ({
     return <UndoNotice {...props} />;
   },
 }));
-const { CurrentPublishedLog } = await import('../src/library/log-current');
+const { CurrentPublishedLog } = await import('../src/library/activity/logs/log-current');
 const exposure = await import('../src/kernel/exposure');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const buttons = await import('@rezics/ui/shadcn/button');

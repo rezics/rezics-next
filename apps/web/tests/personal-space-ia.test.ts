@@ -17,11 +17,11 @@ const [
   { CollectionFilterFeedback },
   { SubjectLibrarySlot },
 ] = await Promise.all([
-  import('../src/library/mine-collections'),
-  import('../src/library/entries-page'),
-  import('../src/library/entries-read'),
-  import('../src/library/pins-read'),
-  import('../src/library/collection-filters'),
+  import('../src/library/collections/directory/mine-collections'),
+  import('../src/library/shelf/entries-page'),
+  import('../src/library/shelf/entries-read'),
+  import('../src/library/workspace/pins-read'),
+  import('../src/library/collections/reader/collection-filters'),
   import('../src/library/subject-slot-view'),
 ]);
 

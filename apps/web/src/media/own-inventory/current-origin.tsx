@@ -2,13 +2,13 @@ import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { personalRead } from '../../kernel/query';
-import { useLibraryWorkspaceAdmission } from '../../library/library-workspace-admission';
+import { useLibraryWorkspaceAdmission } from '../../library/workspace/library-workspace-admission';
 import {
   assertHistoryCurrent,
   useHistoryAddress,
   useHistoryCurrentOrigin,
   useHistoryReadOrigin,
-} from '../../library/history-current-origin';
+} from '../../library/activity/history-current-origin';
 import { OWN_MEDIA_ADMISSION_OPERATION, OWN_MEDIA_OPERATION, OWN_MEDIA_SOURCE } from './inventory';
 import { readOwnMediaInventoryForViewer, type OwnMediaRead } from './actions';
 import type { OwnMediaInventoryPage } from './wire';

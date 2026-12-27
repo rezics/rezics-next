@@ -9,8 +9,8 @@ import type {
   ProgressRecorded,
   ProgressStartInput,
   ProgressStarted,
-} from '../src/library/progress-reads';
-import type { ProgressChoices } from '../src/library/progress-profile';
+} from '../src/library/activity/progress/progress-reads';
+import type { ProgressChoices } from '../src/library/activity/progress/progress-profile';
 
 // UNRUN: mounted UI regressions for controller execution; no native or browser evidence.
 const { Window } = await import('happy-dom');
@@ -57,13 +57,15 @@ function command(kind: Kind, input: { data: ProgressStartInput | ProgressFinishI
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
 mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': 'csrf' }) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'x-csrf-token': 'csrf',
+}));
 // Substitute admission and transports; exercise the shipped forms, picker, menu and router.
 mock.module('../src/kernel/exposure', () => ({
   useOperation: () => true,
   Exposure: ({ children }: { children: ReactNode }) => <Fragment>{children}</Fragment>,
 }));
-mock.module('../src/library/progress-server', () => ({
+mock.module('../src/library/activity/progress/progress-server', () => ({
   startProgressSession: (input: { data: ProgressStartInput }) => command('start', input),
   finishProgressSession: (input: { data: ProgressFinishInput }) => command(input.data.action, input),
   readProgressChoices: ({ data }: { data: string }) => {
@@ -77,7 +79,7 @@ const { renderToString } = await import('react-dom/server');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { within, userEvent } = await import('storybook/test');
-const { ProgressIndexPage } = await import('../src/library/progress-page');
+const { ProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });

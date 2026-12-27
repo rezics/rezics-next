@@ -1,5 +1,5 @@
-import type { YearlyGoalSnapshot } from '../src/library/yearly-goal-page';
-import type { ReportedYearSummary } from '../src/library/private-diary/native';
+import type { YearlyGoalSnapshot } from '../src/library/activity/statistics/yearly-goal-page';
+import type { ReportedYearSummary } from '../src/library/activity/private-diary/native';
 
 function bucket(completedOccurrences: string, repeatOccurrences: string) {
   const zero = completedOccurrences === '0';

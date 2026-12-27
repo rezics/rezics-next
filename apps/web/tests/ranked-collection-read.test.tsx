@@ -2,14 +2,14 @@ import { expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CoverSummary } from '@rezics/ui/cover';
 import type { CollectionMember } from '../src/library/reads';
-import { CollectionDescriptionReader } from '../src/library/collection-description-reader';
+import { CollectionDescriptionReader } from '../src/library/collections/reader/collection-description-reader';
 import { m } from '../src/paraglide/messages.js';
 import * as start from '../.storybook/react-start';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
-const { CollectionReadMembers } = await import('../src/library/collection-reading');
+const { CollectionReadMembers } = await import('../src/library/collections/reader/collection-reading');
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const collectionId = id(20);

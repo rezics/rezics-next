@@ -6,10 +6,10 @@ import {
   updateCollectionRecord,
   removeCollectionMemberWithUndoRecord,
   restoreCollectionMemberRecord,
-} from '../src/library/collection-records';
-import { loadEditableCollectionPage } from '../src/library/collection-load';
-import { loadMineCollectionsForOwner } from '../src/library/mine-collections';
-import { collectionMemberRatio } from '../src/library/collection-presentation';
+} from '../src/library/collections/collection-records';
+import { loadEditableCollectionPage } from '../src/library/collections/reader/collection-load';
+import { loadMineCollectionsForOwner } from '../src/library/collections/directory/mine-collections';
+import { collectionMemberRatio } from '../src/library/collections/collection-presentation';
 import collection from '../src/kernel/recorded/library-collection.json';
 import memberPage from '../src/kernel/recorded/library-collection-members.json';
 import subject from '../src/kernel/recorded/subject.json';

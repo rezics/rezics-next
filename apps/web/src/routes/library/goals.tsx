@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { preparePrivatePage } from '../../kernel/client';
-import { yearlyGoalSearch } from '../../library/yearly-goal-address';
-import { CurrentYearlyGoal } from '../../library/yearly-goal-current';
+import { yearlyGoalSearch } from '../../library/activity/statistics/yearly-goal-address';
+import { CurrentYearlyGoal } from '../../library/activity/statistics/yearly-goal-current';
 import { m } from '../../paraglide/messages.js';
 import { requirePrivatePageAccess } from '../../session/guard';
 import { pageHead } from '../../shell/head';

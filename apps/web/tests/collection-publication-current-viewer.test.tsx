@@ -8,7 +8,7 @@ import type {
   PublicationPage,
   PublicationResult,
   PublicationViewer,
-} from '../src/library/collection-publication';
+} from '../src/library/collections/editor/publication/collection-publication';
 
 // UNRUN: mounted deferred-result regressions for controller integration. Reuse the installed DOM and
 // canonical recorded subjects. Controlled BFF responses do not prove native authority or browser behavior.
@@ -55,8 +55,8 @@ async function mount() {
   const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
     await import('@tanstack/react-router');
   const { CollectionPublicationPage, CollectionPublicationPageView } =
-    await import('../src/library/collection-publication-page');
-  const { collectionPublicationQuery, publicationCandidates } = await import('../src/library/collection-publication');
+    await import('../src/library/collections/editor/publication/collection-publication-page');
+  const { collectionPublicationQuery, publicationCandidates } = await import('../src/library/collections/editor/publication/collection-publication');
   const { publicationExample } = await import('../src/kernel/fake/collection-publication');
   const { sessionQuery } = await import('../src/session/query');
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');

@@ -4,9 +4,9 @@ import {
   collectionFacetRequest,
   loadCollectionFacetValues,
   type CollectionFacetLoader,
-} from '../collection-facet-values';
-import { RuleEditLink } from '../saved-query-results';
-import { useCollectionOwnerCurrent } from '../collection-owner-current';
+} from '../collections/reader/collection-facet-values';
+import { RuleEditLink } from '../collections/reader/saved-query-results';
+import { useCollectionOwnerCurrent } from '../collections/collection-owner-current';
 import { requestLanguages } from '../../kernel/languages';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';

@@ -194,7 +194,7 @@ through the page callback, with only the source's existing one-time stale-cursor
 the acknowledged move and offers read recovery without issuing another mutation or claiming its global location
 has been loaded. Intervening pages are never fetched.
 
-For a move or copy between Collections, [placement browsing](../../apps/web/src/library/collection-placement-journey.md)
+For a move or copy between Collections, [placement browsing](../../apps/web/src/library/collections/editor/collection-placement-journey.md)
 owns destination and anchor selection, exact occurrence review and native transfer recovery. Keep
 only the current page and one previous cursor. Previous steps back once. Restart explicitly reads
 page one. [Bulk operations](bulk.md) distinguish selected rows from the complete filtered source.

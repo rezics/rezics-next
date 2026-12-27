@@ -7,14 +7,14 @@ import {
   publishSelectedNative,
   type PublicationInput,
   type PublicationPage,
-} from '../src/library/collection-publication';
-import { CollectionPublicationPageView } from '../src/library/collection-publication-page';
+} from '../src/library/collections/editor/publication/collection-publication';
+import { CollectionPublicationPageView } from '../src/library/collections/editor/publication/collection-publication-page';
 import {
   admitsSavedQueryPublication,
   publishedMembershipFromDto,
   publishedMembershipFromComplete,
   SavedQueryPublicationAction,
-} from '../src/library/saved-query-publication';
+} from '../src/library/collections/editor/publication/saved-query-publication';
 import { m } from '../src/paraglide/messages.js';
 import { locales } from '../src/paraglide/runtime.js';
 import { readFileSync } from 'node:fs';
@@ -158,7 +158,7 @@ test('all launch locales name current results, previous membership and recovery'
 });
 
 test('generated owner directory retains a sparse frontier and retries the attempted bounded page', async () => {
-  const { loadMineCollectionsPage } = await import('../src/library/mine-collections');
+  const { loadMineCollectionsPage } = await import('../src/library/collections/directory/mine-collections');
   const calls: URL[] = [];
   let unavailable = false;
   const client = createKernelClient('https://kernel.test', {

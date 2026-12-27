@@ -9,9 +9,9 @@ import {
   manualVersionId,
   routes,
 } from '../src/kernel/fake/progress-profile-stories';
-import type { NativeProgressSession, ProgressSessionPage } from '../src/library/progress-reads';
-import { progressIndexSubjects, progressSubjects } from '../src/library/progress-subjects';
-import type { PublishedLogPage } from '../src/library/logs-read';
+import type { NativeProgressSession, ProgressSessionPage } from '../src/library/activity/progress/progress-reads';
+import { progressIndexSubjects, progressSubjects } from '../src/library/activity/progress/progress-subjects';
+import type { PublishedLogPage } from '../src/library/activity/logs/logs-read';
 
 // Interface transport fixtures only: no modeled grants, profile pins or native presentation producer.
 mock.module('../src/session/request', () => ({
@@ -20,7 +20,7 @@ mock.module('../src/session/request', () => ({
 }));
 
 const { loadProgressSession, startProgress, recordProgress, finishProgress } =
-  await import('../src/library/progress-reads');
+  await import('../src/library/activity/progress/progress-reads');
 const request = new Request('https://web.test/en/library/progress');
 const key = '0192f3a0-6c1e-7b2a-9d4e-000000000899';
 const newId = '0192f3a0-6c1e-7b2a-9d4e-000000000898';

@@ -2,7 +2,7 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, useState, type ReactNode } from 'react';
 import { createKernelClient } from '@rezics/client';
-import { supportedProgressState } from '../src/library/progress-reads';
+import { supportedProgressState } from '../src/library/activity/progress/progress-reads';
 import type {
   ProgressFailure,
   ProgressRecorded,
@@ -10,7 +10,7 @@ import type {
   ProgressSnapshot,
   ProgressSessionPage,
   ProgressSessionView,
-} from '../src/library/progress-reads';
+} from '../src/library/activity/progress/progress-reads';
 import {
   collectEdits,
   draftsFrom,
@@ -43,7 +43,7 @@ mock.module('../src/session/request', () => ({
   prepareSession: async () => {},
   viewerCredential: () => 'Bearer progress-owner',
 }));
-mock.module('../src/library/progress-server', () => ({
+mock.module('../src/library/activity/progress/progress-server', () => ({
   recordProgressSession: () => {
     throw new Error('The mounted visit must use its supplied sender');
   },

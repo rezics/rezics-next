@@ -1,4 +1,4 @@
-import { shelfHref, type ShelfLayout, type ShelfSize } from '../shelf-params';
+import { shelfHref, type ShelfLayout, type ShelfSize } from '../shelf/shelf-params';
 import { subjectHref } from '../../subject/subject-href';
 import { withSubjectVisitReturn } from '../../features/pages/subject-visit-navigation';
 import type { ImportLibraryRow } from './presentation';

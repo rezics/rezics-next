@@ -9,7 +9,7 @@ import {
   savedQueryResultsAddress,
   SavedQueryResultsContext,
   savedQueryRuleReturn,
-} from '../src/library/saved-query-results.tsx';
+} from '../src/library/collections/reader/saved-query-results.tsx';
 import {
   admitSavedQueryResultsWindow,
   cancelSavedQueryResultsWindowFocus,
@@ -19,7 +19,7 @@ import {
   retireSavedQueryResultsWindows,
   savedQueryResultsWindowBase,
   stageSavedQueryResultsWindowMove,
-} from '../src/library/saved-query-results-windows';
+} from '../src/library/collections/reader/saved-query-results-windows';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -27,9 +27,9 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
-const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page.tsx');
-const { loadEditableCollectionPage } = await import('../src/library/collection-load.ts');
-const { libraryNavigationQuery } = await import('../src/library/pins-read');
+const { DynamicCollectionPage } = await import('../src/library/collections/reader/dynamic-collection-page.tsx');
+const { loadEditableCollectionPage } = await import('../src/library/collections/reader/collection-load.ts');
+const { libraryNavigationQuery } = await import('../src/library/workspace/pins-read');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { getLocale } = await import('../src/paraglide/runtime.js');
@@ -214,7 +214,7 @@ test('rule returns retain the directory origin and reset only the result cursor 
 test('default results and rule routes preserve the full admitted directory return through correction and deletion', async () => {
   const { Route: results } = await import('../src/routes/collections/$id');
   const { Route: rule } = await import('../src/routes/collections/$id_.rule');
-  const { savedQueryReturnTo } = await import('../src/library/saved-query-management/return-to');
+  const { savedQueryReturnTo } = await import('../src/library/collections/editor/saved-query-management/return-to');
   const validate = (route: typeof results | typeof rule, returnTo: string) =>
     (route.options.validateSearch as (input: Record<string, unknown>) => { returnTo?: string })({ returnTo }).returnTo;
   for (const cursor of ['x'.repeat(4096), '%+'.repeat(2048), '\u0800'.repeat(4096)]) {

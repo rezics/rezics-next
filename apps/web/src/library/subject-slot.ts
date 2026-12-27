@@ -1,10 +1,10 @@
-import type { LibraryRestoreReceipt, LibraryRestoreResult } from './entries-read';
+import type { LibraryRestoreReceipt, LibraryRestoreResult } from './shelf/entries-read';
 import type { KernelClient } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
 import { isPlatformClosedError } from '../session/reading-policy';
 import { configured, type SessionEnv } from '../session/client';
 import { cookie, SESSION_COOKIE, validId } from '../session/cookies';
-import { type LibraryEntryStateWrite } from './entries-read';
+import { type LibraryEntryStateWrite } from './shelf/entries-read';
 import {
   libraryStateLabel,
   libraryStateOptions,
@@ -12,7 +12,7 @@ import {
   type LibraryStateChoice,
   type LibraryStateRole,
 } from './profiles';
-import { collectionTypeLabel } from './collection-presentation';
+import { collectionTypeLabel } from './collections/collection-presentation';
 import { readRelease } from '../subject/definitions';
 import { requestLocale } from '../kernel/client';
 import { operationIsAdmitted } from '../kernel/exposure';

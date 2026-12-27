@@ -2,7 +2,7 @@ import { Cover } from '@rezics/ui/cover';
 import { LibraryRailItem } from '@rezics/ui/library-rail';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronFirst, ChevronLeft, ChevronRight, FileText } from 'lucide-react';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { coverSubject } from '../subject-row';
@@ -56,33 +56,38 @@ function Thumbnail({ member }: Pick<RailSelection, 'member'>) {
 /** Members are links, independent of their group's disclosure and collection-level destination. */
 export function RailMembers({
   model,
+  moving,
   current,
   renderLink,
 }: {
   model: RailMembersModel;
+  moving: RefObject<Element | null>;
   current?: string | null | undefined;
   renderLink?: ((selection: RailSelection, content: ReactNode) => ReactNode) | undefined;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const moving = useRef(false);
   const status = notice(model);
-  useLayoutEffect(() => {
+  // The window owner admits this model in its layout effect. Respect focus moved elsewhere
+  // while waiting, including a dismissed chooser or a replacement navigation host.
+  useEffect(() => {
     const root = host.current;
     if (!root || !moving.current) return;
     const active = root.ownerDocument.activeElement;
-    if (active !== root.ownerDocument.body && active !== root) {
-      moving.current = false;
+    if (!moving.current.contains(root) || !model.current() ||
+      (active !== root.ownerDocument.body && active !== root && active !== root.closest('[role="dialog"]'))) {
+      moving.current = null;
       return;
     }
     if (model.state === 'loading') {
       root.focus({ preventScroll: true });
       return;
     }
-    moving.current = false;
+    moving.current = null;
     (root.querySelector<HTMLElement>('a, button') ?? root).focus();
-  }, [model]);
+  }, [model, moving]);
   const move = (action: () => void) => {
-    moving.current = true;
+    if (!model.current()) return;
+    moving.current = host.current?.closest('[data-library-rail]') ?? null;
     host.current?.focus({ preventScroll: true });
     action();
   };

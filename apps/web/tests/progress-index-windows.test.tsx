@@ -8,7 +8,7 @@ import {
   progressIndexWindowSnapshot,
   stageProgressIndexWindow,
   startProgressIndexWindows,
-} from '../src/library/progress-index-windows';
+} from '../src/library/activity/progress/progress-index-windows';
 
 const id = (n: number) => `019a1b2c-3d4e-7f00-8a00-${String(n).padStart(12, '0')}`;
 

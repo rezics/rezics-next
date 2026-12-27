@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
-import { readCollectionFilterParams } from '../src/library/collection-filter-params';
-import type { EditableCollectionPage } from '../src/library/collection-load';
+import { readCollectionFilterParams } from '../src/library/collections/reader/collection-filter-params';
+import type { EditableCollectionPage } from '../src/library/collections/reader/collection-load';
 import collection from '../src/kernel/recorded/library-collection.json';
 import { collectionStoryMembers } from '../src/kernel/fake/collection-stories';
 
@@ -46,8 +46,8 @@ test('Collection filters open a correctly sized dialog or phone sheet and apply 
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
   const { LibraryApplicationContext } = await import('../src/library/application');
   const { libraryApplication } = await import('../src/session/library-application');
-  const { CollectionPage } = await import('../src/library/collection-page');
-  const { libraryNavigationQuery } = await import('../src/library/pins-read');
+  const { CollectionPage } = await import('../src/library/collections/reader/collection-page');
+  const { libraryNavigationQuery } = await import('../src/library/workspace/pins-read');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
   const concept = '00000000-0000-4000-8000-000000000123';

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { removePersonalLibraryEntry, restorePersonalLibraryEntry } from '../src/library/entries-read';
+import { removePersonalLibraryEntry, restorePersonalLibraryEntry } from '../src/library/shelf/entries-read';
 import { PlatformClosedError } from '../src/kernel/platform-closed';
 import { MediaProblem } from '../src/media/kernel';
 
@@ -270,7 +270,7 @@ test('shelf and subject SSR withhold personal Undo until the document authorizes
   const { mock } = await import('bun:test');
   // Server functions are not executed by a static render. Keep the UI's actual components and exposure queries.
   mock.module('cloudflare:workers', () => ({ env: {} }));
-  mock.module('../src/library/entries-actions', () => ({
+  mock.module('../src/library/shelf/entries-actions', () => ({
     savePersonalLibraryEntry: () => {},
     deletePersonalLibraryEntry: () => {},
     restorePersonalLibraryEntryAction: () => {},
@@ -288,7 +288,7 @@ test('shelf and subject SSR withhold personal Undo until the document authorizes
   }));
   const LibraryQueryProvider = await routedLibrary();
   const { QueryClient } = await import('@tanstack/react-query');
-  const { PersonalLibraryPage } = await import('../src/library/entries-page');
+  const { PersonalLibraryPage } = await import('../src/library/shelf/entries-page');
   const { SubjectLibrarySlot } = await import('../src/library/subject-slot-view');
   const { m } = await import('../src/paraglide/messages.js');
   const client = new QueryClient();
@@ -326,7 +326,7 @@ test('shelf and subject SSR withhold personal Undo until the document authorizes
     expect(html).not.toContain('name="deletionId"');
     expect(html).not.toContain('name="intent" value="restore"');
   }
-  const { EntryUndoForm } = await import('../src/library/entry-undo');
+  const { EntryUndoForm } = await import('../src/library/shelf/entry-undo');
   const { operationIsAdmitted } = await import('../src/kernel/exposure');
   const document = (grants: string[]) =>
     render(EntryUndoForm, {
@@ -367,7 +367,7 @@ test.each(['occupied', 'stale', 'expired'] as const)(
     const { createElement } = await import('react');
     const LibraryQueryProvider = await routedLibrary();
     const { QueryClient } = await import('@tanstack/react-query');
-    const { PersonalLibraryPage } = await import('../src/library/entries-page');
+    const { PersonalLibraryPage } = await import('../src/library/shelf/entries-page');
     const { SubjectLibrarySlot } = await import('../src/library/subject-slot-view');
     const { m } = await import('../src/paraglide/messages.js');
     const client = new QueryClient();
@@ -589,7 +589,7 @@ test.each([
   const { createElement } = await import('react');
   const LibraryQueryProvider = await routedLibrary();
   const { QueryClient } = await import('@tanstack/react-query');
-  const { EntryRemoveForm } = await import('../src/library/entry-undo');
+  const { EntryRemoveForm } = await import('../src/library/shelf/entry-undo');
   const { operationIsAdmitted } = await import('../src/kernel/exposure');
   const client = new QueryClient();
   const html = renderToStaticMarkup(
@@ -614,7 +614,7 @@ test('both page components render the restored entry supplied in the restore res
   const { createElement } = await import('react');
   const LibraryQueryProvider = await routedLibrary();
   const { QueryClient } = await import('@tanstack/react-query');
-  const { PersonalLibraryPage } = await import('../src/library/entries-page');
+  const { PersonalLibraryPage } = await import('../src/library/shelf/entries-page');
   const { SubjectLibrarySlot } = await import('../src/library/subject-slot-view');
   const client = new QueryClient();
   client.setQueryData(['exposure', 'anonymous'], ['personal_library', 'library_entry.restore']);

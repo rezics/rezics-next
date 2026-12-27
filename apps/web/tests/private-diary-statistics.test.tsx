@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { ConsumptionSummary } from '../src/library/private-diary/native';
-import { consumptionStatistics, reportedDate } from '../src/library/private-diary/presentation';
+import type { ConsumptionSummary } from '../src/library/activity/private-diary/native';
+import { consumptionStatistics, reportedDate } from '../src/library/activity/private-diary/presentation';
 
 const summary: ConsumptionSummary = {
   scope: 'retained_native_sessions',

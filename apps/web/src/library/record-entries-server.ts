@@ -6,7 +6,7 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { nameSubjectTypes, readRelease } from '../subject/definitions';
 import { libraryAnyStateLabel, libraryStateLabel, shelfFilterLabels } from './profiles';
-import { libraryEntryStateWrite } from './shelf-params';
+import { libraryEntryStateWrite } from './shelf/shelf-params';
 import type { AudienceSelection } from './record-links';
 import type { RecordAudience } from './record-audience';
 import { subjectOf, type LibrarySubject } from './reads';

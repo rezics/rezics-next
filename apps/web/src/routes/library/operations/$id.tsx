@@ -15,7 +15,7 @@ import {
   type LibraryBulkRecoveryRead,
 } from '../../../library/bulk-operation-recovery';
 import { LibraryBulkOperationRecoveryView } from '../../../library/bulk-operation-recovery-view';
-import { bulkOperationRead, usePrivateReportOrigin } from '../../../library/private-report-current-origin';
+import { bulkOperationRead, usePrivateReportOrigin } from '../../../library/activity/statistics/private-report-current-origin';
 import { prepareExposure } from '../../../kernel/exposure';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';

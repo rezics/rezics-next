@@ -4,7 +4,7 @@ import { readResourceAccess, findAccessIdentity, saveResourceAccess, transferRes
 import { ResourceAccessPage, type StaffGrantOptions } from './page';
 import type { AccessIO, AccessState } from './data';
 import { accessRecoveryVisits } from './visits';
-import { readCollectionChoice } from '../../library/collection-choice';
+import { readCollectionChoice } from '../../library/collections/collection-choice';
 import { getLocale } from '../../paraglide/runtime.js';
 import { postCommandSessionSource } from '../../threads/post-command-lifetime';
 

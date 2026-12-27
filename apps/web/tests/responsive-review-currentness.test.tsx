@@ -2,7 +2,7 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, useRef, useState } from 'react';
-import { type CollectionFacetRequest } from '../src/library/collection-facet-values';
+import { type CollectionFacetRequest } from '../src/library/collections/reader/collection-facet-values';
 import { type FacetState } from '../src/search/refinement/request';
 
 test('retired Collection and selection review episodes cannot publish, focus, or reopen through ABA', async () => {
@@ -27,7 +27,7 @@ test('retired Collection and selection review episodes cannot publish, focus, or
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
-  const { CollectionFilters } = await import('../src/library/collection-filters');
+  const { CollectionFilters } = await import('../src/library/collections/reader/collection-filters');
   const { SelectionReviewView } = await import('../src/library/selection-review-view');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');

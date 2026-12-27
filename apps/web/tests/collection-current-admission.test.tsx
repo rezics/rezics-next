@@ -4,8 +4,8 @@ import { act, StrictMode, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
 import collection from '../src/kernel/recorded/library-collection.json';
 import memberRecording from '../src/kernel/recorded/library-collection-members.json';
-import type { EditableCollectionPage } from '../src/library/collection-load';
-import type { CollectionWriteResult } from '../src/library/collection-records';
+import type { EditableCollectionPage } from '../src/library/collections/reader/collection-load';
+import type { CollectionWriteResult } from '../src/library/collections/collection-records';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -70,7 +70,7 @@ const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const oldLocale = getLocale();
 setLocale('en', { reload: false });
 const menus = await import('@rezics/ui/menu');
-const editors = await import('../src/library/collection-editor');
+const editors = await import('../src/library/collections/editor/collection-editor');
 const pickers = await import('@rezics/ui/entity-picker');
 const OriginalMenu = menus.Menu;
 const OriginalMembers = editors.CollectionMemberList;
@@ -91,10 +91,10 @@ spyOn(pickers, 'EntityPicker').mockImplementation((props) => {
   picker = props;
   return <OriginalPicker {...props} />;
 });
-const { CollectionPage } = await import('../src/library/collection-page');
-const { CollectionAddMembers } = await import('../src/library/collection-add-members');
-const edits = await import('../src/library/collection-edit');
-const commands = await import('../src/library/collection-commands');
+const { CollectionPage } = await import('../src/library/collections/reader/collection-page');
+const { CollectionAddMembers } = await import('../src/library/collections/editor/collection-add-members');
+const edits = await import('../src/library/collections/editor/collection-edit');
+const commands = await import('../src/library/collections/collection-commands');
 afterAll(async () => {
   setLocale(oldLocale, { reload: false });
   await window.happyDOM.close();

@@ -5,21 +5,22 @@ import { ExternalLinkIcon, ListIcon } from 'lucide-react';
 import { coverSrc } from '../../media/cover-src';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
-import { CollectionMemberNote, CollectionMemberSummary } from '../collection-member-details';
-import { memberHref } from '../collection-resource';
-import { ResourceVisual } from '../collection-resource-visual';
+import { CollectionMemberNote, CollectionMemberSummary } from '../collections/reader/collection-member-details';
+import { memberHref } from '../collections/collection-resource';
+import { ResourceVisual } from '../collections/collection-resource-visual';
 import { coverSubject } from '../subject-row';
 import { InspectionControls, useLibraryPanes } from './panes';
 import type { RailMembersModel, RailSelection } from './rail-model';
 
-export function MemberInspection({ model, selection, listHref, source, choose, close }: {
+export function MemberInspection({ model, visit, listHref, source, choose, close }: {
   model: RailMembersModel;
-  selection: RailSelection;
+  visit: { selection: RailSelection };
   source: string;
   listHref: string;
   choose: (selection: RailSelection) => void;
   close: () => void;
 }) {
+  const { selection } = visit;
   const heading = useRef<HTMLHeadingElement>(null);
   const attach = useLibraryPanes()?.attachSummary;
   const subjectId = selection.member.subject?.id;
@@ -27,9 +28,10 @@ export function MemberInspection({ model, selection, listHref, source, choose, c
     attach?.(element && subjectId ? {element,subjectId} : null);
   },[attach, subjectId]);
   const headingId = useId();
+  // Reopening the same occurrence from the chooser is a new request for heading focus.
   useLayoutEffect(() => {
     if (model.current()) heading.current?.focus();
-  }, [model, selection]);
+  }, [model, visit]);
   const { member, title } = selection;
   const target = memberHref(member, getLocale());
   const { subject, resource } = member;

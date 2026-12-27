@@ -4,11 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router';
 import * as start from '../.storybook/react-start';
 import { createMemberShelfFixture } from '../src/kernel/fake/library-member-fixture';
-import { shelfHref } from '../src/library/shelf-params';
-import type { ShelfSummary } from '../src/library/shelf-summary-read';
+import { shelfHref } from '../src/library/shelf/shelf-params';
+import type { ShelfSummary } from '../src/library/shelf/shelf-summary-read';
 import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
-import { shelfContextExamples } from '../src/library/shelf-work-context/examples';
+import { shelfContextExamples } from '../src/stories/library/shelf/work-context-examples';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -18,9 +18,9 @@ mock.module(Bun.resolveSync('../src/kernel/exposure', import.meta.dir), () => ({
   useOperation: () => false,
 }));
 afterAll(() => mock.restore());
-const { ShelfStateFilter, ShelfSummaryNotice } = await import('../src/library/shelf-summary-view');
-const { LabelShelfPage } = await import('../src/library/entries-page');
-const { LabelShelfEntries } = await import('../src/library/shelf-view');
+const { ShelfStateFilter, ShelfSummaryNotice } = await import('../src/library/shelf/shelf-summary-view');
+const { LabelShelfPage } = await import('../src/library/shelf/entries-page');
+const { LabelShelfEntries } = await import('../src/library/shelf/shelf-view');
 const request = (search = '') => new Request(`https://kernel.test/v1/libraryEntries${search}`);
 
 // Deferred source acceptance: the dev verifier owns execution and browser/native acceptance.

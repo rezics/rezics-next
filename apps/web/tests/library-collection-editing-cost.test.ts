@@ -10,8 +10,8 @@ import {
   unfollowCollectionRecord,
   updateCollectionRecord,
   updateMemberNoteRecord,
-} from '../src/library/collection-records.ts';
-import { loadEditableCollectionPage } from '../src/library/collection-load.ts';
+} from '../src/library/collections/collection-records.ts';
+import { loadEditableCollectionPage } from '../src/library/collections/reader/collection-load.ts';
 import type { SessionEnv } from '../src/session/client.ts';
 import type { SessionStore } from '../src/session/store.ts';
 

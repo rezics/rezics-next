@@ -1,7 +1,7 @@
 import type { FilterDocument } from '@rezics/filter';
 import type { Kernel } from '@rezics/client';
-import { libraryEntryStateWrite } from './shelf-params';
-import { collectionFilterQuery } from './collection-filter-params';
+import { libraryEntryStateWrite } from './shelf/shelf-params';
+import { collectionFilterQuery } from './collections/reader/collection-filter-params';
 import type { BulkRead, OperationAddress } from './bulk-operation-recovery-native';
 
 export type FilteredStatusOperation =

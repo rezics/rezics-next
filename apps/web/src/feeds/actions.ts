@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
 import { kernelClient } from '../kernel/client';
-import { dynamicCollectionTitle } from '../library/dynamic-collection';
+import { dynamicCollectionTitle } from '../library/collections/reader/dynamic-collection';
 import { libraryListQuery, readLibraryResult, StaleCursorError } from '../library/reads';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';

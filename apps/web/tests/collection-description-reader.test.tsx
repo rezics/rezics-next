@@ -1,7 +1,7 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
-import { CollectionDescriptionReader } from '../src/library/collection-description-reader';
+import { CollectionDescriptionReader } from '../src/library/collections/reader/collection-description-reader';
 import { m } from '../src/paraglide/messages.js';
 
 test('description disclosure preserves exact text and keyboard focus, and only offers expansion for overflow', async () => {

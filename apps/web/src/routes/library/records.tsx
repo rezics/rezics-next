@@ -6,7 +6,7 @@ import { accountPattern, loadRecordOwner } from '../../library/record-entries-se
 import { RecordEntries } from '../../library/record-entries';
 import { recordHref, recordKinds, RecordKinds, RecordFilters, type RecordSelection } from '../../library/record-links';
 import { LibrarySignInLink } from '../../library/page-status';
-import { libraryEntryStateWrite } from '../../library/shelf-params';
+import { libraryEntryStateWrite } from '../../library/shelf/shelf-params';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { browserObservation } from '../../reader/lifetime/index';

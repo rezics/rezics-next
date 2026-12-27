@@ -15,7 +15,7 @@ import {
   parseKnowledgePrivateSubjectSearch,
   type KnowledgeChildNoteAddress,
 } from '../../knowledge/private-knowledge';
-import { ProgressPicker, type ProgressPickerSubject } from '../../library/progress-picker';
+import { ProgressPicker, type ProgressPickerSubject } from '../../library/activity/progress/progress-picker';
 import { m } from '../../paraglide/messages.js';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';

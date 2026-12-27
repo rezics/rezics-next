@@ -1,7 +1,7 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
-import type { LabelShelfEntry } from '../src/library/label-shelf-read';
+import type { LabelShelfEntry } from '../src/library/shelf/label-shelf-read';
 import * as start from '../.storybook/react-start';
 
 // Focused table-family outcomes; broader native and rendered acceptance remains with the controller.
@@ -28,7 +28,7 @@ test('Label-shelf table respects supported selected columns, assignment identity
   const admission = spyOn(exposure, 'useOperation').mockImplementation(
     (operation) => operation === 'library_label.unassign' && admitted,
   );
-  const { LabelShelfEntries } = await import('../src/library/shelf-view');
+  const { LabelShelfEntries } = await import('../src/library/shelf/shelf-view');
   const { m } = await import('../src/paraglide/messages.js');
   const { subjectHref } = await import('../src/subject/subject-href');
   const { createRoot } = await import('react-dom/client');
@@ -266,11 +266,11 @@ test('Label-shelf table respects supported selected columns, assignment identity
 
 test('received-assignment reading keeps exact supplied values, bounded comparison, accessible controls and focus independently of mutations', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
-  const { contextExampleRelease, shelfContextExamples } = await import('../src/library/shelf-work-context/examples');
-  const { prepareShelfWorkContext } = await import('../src/library/shelf-work-context/context');
-  const { ReceivedAssignmentReader } = await import('../src/library/received-label-assignment-reading/view');
-  const selection = await import('../src/library/received-label-assignment-reading/selection');
-  const current = await import('../src/library/received-label-assignment-reading/current');
+  const { contextExampleRelease, shelfContextExamples } = await import('../src/stories/library/shelf/work-context-examples');
+  const { prepareShelfWorkContext } = await import('../src/library/shelf/shelf-work-context/context');
+  const { ReceivedAssignmentReader } = await import('../src/library/shelf/received-label-assignment-reading/view');
+  const selection = await import('../src/library/shelf/received-label-assignment-reading/selection');
+  const current = await import('../src/library/shelf/received-label-assignment-reading/current');
   const sample = shelfContextExamples('en')[0]!;
   const label = { id: 'label', name: 'Reading' };
   const rows: LabelShelfEntry[] = [
@@ -385,7 +385,7 @@ test('received-assignment reading keeps exact supplied values, bounded compariso
   const admission = spyOn(exposure, 'useOperation').mockImplementation(
     (operation) => operation === 'library_label.unassign' && admitted,
   );
-  const { LabelShelfEntries } = await import('../src/library/shelf-view');
+  const { LabelShelfEntries } = await import('../src/library/shelf/shelf-view');
   const { subjectHref } = await import('../src/subject/subject-href');
   const { m } = await import('../src/paraglide/messages.js');
   const { createRoot } = await import('react-dom/client');

@@ -5,7 +5,7 @@ import {
   CollectionBrowseRow,
   CollectionCopyMenu,
   type CollectionBrowseRecord,
-} from '../../../library/collection-browser';
+} from '../../../library/collections/directory/collection-browser';
 import recording from '../../../kernel/recorded/library-collection.json';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';

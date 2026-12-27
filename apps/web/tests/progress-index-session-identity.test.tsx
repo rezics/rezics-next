@@ -1,8 +1,8 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, Fragment, StrictMode, type ReactNode } from 'react';
-import type { ProgressIndex } from '../src/library/progress-reads';
-import type { ProgressIndexReturnSelection } from '../src/library/progress-start-draft-navigation';
+import type { ProgressIndex } from '../src/library/activity/progress/progress-reads';
+import type { ProgressIndexReturnSelection } from '../src/library/activity/progress/progress-start-draft-navigation';
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://rezics.test/en/library/progress', width: 1280, height: 900 });
@@ -31,12 +31,14 @@ const unexpectedRead = () => {
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
 mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': 'csrf' }) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'x-csrf-token': 'csrf',
+}));
 mock.module('../src/kernel/exposure', () => ({
   useOperation: () => true,
   Exposure: ({ children }: { operation: string; children: ReactNode }) => <Fragment>{children}</Fragment>,
 }));
-mock.module('../src/library/progress-server', () => ({
+mock.module('../src/library/activity/progress/progress-server', () => ({
   finishProgressSession: unexpectedRead,
   startProgressSession: unexpectedRead,
   readProgressChoices: unexpectedRead,
@@ -47,10 +49,10 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
   await import('@tanstack/react-router');
 const { LibraryQueryProvider } = await import('./helpers/library-query');
 const { QueryClient } = await import('@tanstack/react-query');
-const { ProgressIndexPage } = await import('../src/library/progress-page');
+const { ProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
-const { fullDateTime } = await import('../src/threads/byline');
+const { fullDateTime } = await import('../src/threads/byline-time');
 
 const id = (n: number) => `019a1b2c-3d4e-7f00-8a00-${String(n).padStart(12, '0')}`;
 type Session = ProgressIndex['sessions'][number];

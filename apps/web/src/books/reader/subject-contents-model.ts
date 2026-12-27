@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { bodySearch, hostedBookHref } from './address';
 import { readHostedDiscovery, solePublication, type HostedDiscoveryPage } from './discovery';
 import { readHostedCheckpoint } from './checkpoint-api';
-import { hostedCheckpointHref } from '../../library/hosted-checkpoint-source';
+import { hostedCheckpointHref } from '../../library/continue/hosted-checkpoint-source';
 import {
   createHostedCatalogueApi,
   type HostedEstimates,

@@ -1,5 +1,5 @@
 import { emptyProgressJournal } from './empty-progress-journal';
-import type { NativeProgressSession } from '../../library/progress-reads';
+import type { NativeProgressSession } from '../../library/activity/progress/progress-reads';
 import type { FakeRoute } from '../fake-modules';
 
 export const manualScalarId = '0192f3a0-6c1e-7b2a-9d4e-000000000811';

@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { savedQueryCollection as collection } from './factories/collections';
-import { SavedQueryDirectory } from '../src/library/saved-query-directory';
-import { savedQueryRuleReturn } from '../src/library/saved-query-results';
+import { SavedQueryDirectory } from '../src/library/collections/directory/saved-query-directory';
+import { savedQueryRuleReturn } from '../src/library/collections/reader/saved-query-results';
 import { m } from '../src/paraglide/messages.js';
 
 function directory(props: Partial<Parameters<typeof SavedQueryDirectory>[0]> = {}) {

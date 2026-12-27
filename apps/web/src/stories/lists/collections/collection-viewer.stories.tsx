@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { CollectionReadMembers } from '../../../library/collection-reading';
-import type { CollectionViewerProjection } from '../../../library/collection-viewer/model';
+import { CollectionReadMembers } from '../../../library/collections/reader/collection-reading';
+import type { CollectionViewerProjection } from '../../../library/collections/reader/collection-viewer/model';
 import { pickText } from '@rezics/composition';
 import {
   reviewBooks,
@@ -13,8 +13,8 @@ import {
 } from '../../../kernel/fixtures/collection-showcase';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import { CoverSources } from '../../../shell/cover-credit';
-import { CollectionHeader } from '../../../library/collection-header';
-import { copyCollectionMemberReference } from '../../../library/collection-member-details';
+import { CollectionHeader } from '../../../library/collections/reader/collection-header';
+import { copyCollectionMemberReference } from '../../../library/collections/reader/collection-member-details';
 import { m } from '../../../paraglide/messages.js';
 import { readerStateText } from '../../../shell/reader-facts';
 import { getLocale } from '../../../paraglide/runtime.js';

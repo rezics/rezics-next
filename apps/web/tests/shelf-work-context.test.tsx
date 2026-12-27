@@ -3,18 +3,18 @@ import { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
 import type { Locale } from '../src/paraglide/runtime.js';
-import { currentShelfWorkContext, prepareShelfWorkContext } from '../src/library/shelf-work-context/context';
+import { currentShelfWorkContext, prepareShelfWorkContext } from '../src/library/shelf/shelf-work-context/context';
 import {
   contextExampleRelease,
   shelfContextExamples,
   shelfExampleId,
-} from '../src/library/shelf-work-context/examples';
-import { ShelfWorkContextView } from '../src/library/shelf-work-context/view';
+} from '../src/stories/library/shelf/work-context-examples';
+import { ShelfWorkContextView } from '../src/library/shelf/shelf-work-context/view';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { shelfEditionPeers } from '../src/library/received-entry-reading/edition';
-import { ReceivedEntryReader } from '../src/library/received-entry-reading/view';
-import type { ShelfRow } from '../src/library/shelf-rows';
-import { shelfHref } from '../src/library/shelf-params';
+import { shelfEditionPeers } from '../src/library/shelf/received-entry-reading/edition';
+import { ReceivedEntryReader } from '../src/library/shelf/received-entry-reading/view';
+import type { ShelfRow } from '../src/library/shelf/shelf-rows';
+import { shelfHref } from '../src/library/shelf/shelf-params';
 import { displayLibraryTitle } from '../src/library/title';
 import { subjectHref } from '../src/subject/subject-href';
 import * as start from '../.storybook/react-start';
@@ -111,7 +111,7 @@ test('actual label shelf list, grid and table retain context, state and progress
   const exposure = await import('../src/kernel/exposure');
   const admission = spyOn(exposure, 'useOperation').mockReturnValue(false);
   try {
-    const { LabelShelfEntries } = await import('../src/library/shelf-view');
+    const { LabelShelfEntries } = await import('../src/library/shelf/shelf-view');
     const label = { id: shelfExampleId(800), name: 'Adaptations' };
     const entries = shelfContextExamples('en').map((entry, index) => {
       const row = { ...entry, id: shelfExampleId(900 + index), labelId: label.id };

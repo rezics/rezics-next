@@ -1,14 +1,14 @@
-import { historyReturn } from '../../library/private-diary/address';
-import { progressSessionAddress, progressAddressIssue } from '../../library/progress-address';
-import { ProgressAddressCorrection } from '../../library/progress-address-correction';
+import { historyReturn } from '../../library/activity/private-diary/address';
+import { progressSessionAddress, progressAddressIssue } from '../../library/activity/progress/progress-address';
+import { ProgressAddressCorrection } from '../../library/activity/progress/progress-address-correction';
 import { requireSignedIn } from '../../session/guard';
 import { prepareExposure } from '../../kernel/exposure';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { createFileRoute, useLocation } from '@tanstack/react-router';
-import { CurrentProgressDetail } from '../../library/progress-session';
-import { readProgressDetail } from '../../library/progress-detail-server';
-import { progressReturnContextFromLocationState } from '../../library/progress-start-draft-navigation';
+import { CurrentProgressDetail } from '../../library/activity/progress/progress-session';
+import { readProgressDetail } from '../../library/activity/progress/progress-detail-server';
+import { progressReturnContextFromLocationState } from '../../library/activity/progress/progress-start-draft-navigation';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 

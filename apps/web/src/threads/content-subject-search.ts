@@ -12,18 +12,27 @@ export class ContentSubjectSearchError extends Error {
   }
 }
 
-/** Discussions and reviews use the same bounded, authenticated suggestion route. */
+/** Primary type controls the available operations. Cover types only describe presentation. */
+export type ContentSubjectChoice = EntityPickerSubject & { type: string };
+
+/** Discussions, reviews and Library share the bounded, authenticated suggestion route. */
 export async function searchContentSubjects(
   text: string,
   signal: AbortSignal,
   subjectType?: string,
-): Promise<EntityPickerSubject[]> {
-  signal.throwIfAborted();
+  isCurrent?: () => boolean,
+): Promise<ContentSubjectChoice[]> {
+  const check = () => {
+    signal.throwIfAborted();
+    if (isCurrent && !isCurrent()) throw new DOMException('Subject search retired', 'AbortError');
+  };
+  check();
   const locale = getLocale();
   const target = subjectType ? { type: { in: [subjectType] } } : undefined;
   const request = pickerSuggestionRequest(text, locale, target);
   if (!request) return [];
   const response = await fetch(request.href, { signal });
+  check();
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { code?: unknown } | null;
     throw new ContentSubjectSearchError(
@@ -35,7 +44,7 @@ export async function searchContentSubjects(
     );
   }
   const result = (await response.json()) as SuggestionResult;
-  signal.throwIfAborted();
+  check();
   return result.subjects
     .filter(request.matches)
     .filter((subject) => !subjectType || subject.type === subjectType)
@@ -43,6 +52,7 @@ export async function searchContentSubjects(
       const title = pickText(subject.labels, locale).text;
       return {
         id: subject.id,
+        type: subject.type,
         title,
         types: coverSubject(subject.id, title, subject.summary, subject.type).types,
         typeLabel: pickText(result.types[subject.type] ?? {}, locale).text,

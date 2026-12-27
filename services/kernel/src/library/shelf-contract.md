@@ -93,7 +93,7 @@ Counts measure Entries rather than Works, progress, loaded rows or Collection me
 legacy buckets still contribute to `all`. Counts and separately admitted shelf rows are independent observations.
 
 The Web transport seam is `readShelfSummaryCurrent` / `loadShelfSummaryCurrent` in
-`apps/web/src/library/shelf-summary-read.ts`. It derives `ShelfSummary` from the installed root `KernelClient` method,
+`apps/web/src/library/shelf/shelf-summary-read.ts`. It derives `ShelfSummary` from the installed root `KernelClient` method,
 performs one no-store GET with only Entry-list authority, validates all seven safe nonnegative count pairs, and returns
 `{sessionSubject, authorizationAgrees, requested: {type, locale, source}, page}`. The page discriminates loaded,
 signed-out, closed, denied, preparing and unavailable; only loaded includes a summary. No omitted or refused observation

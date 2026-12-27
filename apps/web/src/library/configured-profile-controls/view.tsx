@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { personalRead } from '../../session/reading-policy';
 import { Exposure, useOperation, type GatedOperation } from '../../kernel/exposure';
-import { useLibraryWorkspaceAdmission } from '../library-workspace-admission';
+import { useLibraryWorkspaceAdmission } from '../workspace/library-workspace-admission';
 import { csrfHeaders } from '../../threads/composer';
 import type { useSession } from '../../session';
 import type { Release } from '../../subject/definitions';

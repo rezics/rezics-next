@@ -6,7 +6,7 @@ import membersRecording from '../recorded/library-collection-members.json';
 import { bookReviewMembers, readingGroupMembers, reviewBooks, reviewId, reviewMember } from '../fixtures/collection-showcase';
 import entries from '../recorded/library-entries.json';
 import { shelfArtwork } from '../fixtures/library-artwork';
-import type { CollectionPreview } from '../../library/collection-preview';
+import type { CollectionPreview } from '../../library/collections/directory/collection-preview';
 
 export type LibraryNavigationStoryState = {
   pinCount: number;

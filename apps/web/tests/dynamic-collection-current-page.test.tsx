@@ -2,11 +2,11 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, useLayoutEffect } from 'react';
-import type { DynamicCollectionPage as Page } from '../src/library/dynamic-collection';
-import type { RulePage } from '../src/library/collection-rule-read';
-import type { RuleWrite } from '../src/library/collection-rule-actions';
-import type { CollectionWriteResult } from '../src/library/collection-records';
-import type { DynamicMembersResult } from '../src/library/collection-load';
+import type { DynamicCollectionPage as Page } from '../src/library/collections/reader/dynamic-collection';
+import type { RulePage } from '../src/library/collections/editor/rules/collection-rule-read';
+import type { RuleWrite } from '../src/library/collections/editor/rules/collection-rule-actions';
+import type { CollectionWriteResult } from '../src/library/collections/collection-records';
+import type { DynamicMembersResult } from '../src/library/collections/reader/collection-load';
 import type { FilterDocument } from '@rezics/filter';
 import subjectRecording from '../src/kernel/recorded/subject.json';
 import { m } from '../src/paraglide/messages.js';
@@ -31,17 +31,17 @@ const {
   readSavedQueryResultsWindow,
   savedQueryResultsWindowBase,
   stageSavedQueryResultsWindowMove,
-} = await import('../src/library/saved-query-results-windows');
+} = await import('../src/library/collections/reader/saved-query-results-windows');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
-const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page');
+const { DynamicCollectionPage } = await import('../src/library/collections/reader/dynamic-collection-page');
 const { savedQueryResultsAddress, savedQueryRuleReturn, RuleEditLink } =
-  await import('../src/library/saved-query-results');
-const { CollectionRuleEditor } = await import('../src/library/collection-rule-editor');
-const { CollectionRuleControls, CollectionRuleReturn } = await import('../src/library/collection-rule-controls');
+  await import('../src/library/collections/reader/saved-query-results');
+const { CollectionRuleEditor } = await import('../src/library/collections/editor/rules/collection-rule-editor');
+const { CollectionRuleControls, CollectionRuleReturn } = await import('../src/library/collections/editor/rules/collection-rule-controls');
 const { renderToStaticMarkup } = await import('react-dom/server');
-const { libraryNavigationQuery } = await import('../src/library/pins-read');
+const { libraryNavigationQuery } = await import('../src/library/workspace/pins-read');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { setLocale } = await import('../src/paraglide/runtime.js');

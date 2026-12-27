@@ -5,10 +5,10 @@ import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { requireSignedIn } from '../../session/guard';
 import { useSession } from '../../session/query';
-import { PrivateDiaryPage } from '../../library/private-diary/page';
-import { readPrivateDiary } from '../../library/private-diary/server';
+import { PrivateDiaryPage } from '../../library/activity/private-diary/page';
+import { readPrivateDiary } from '../../library/activity/private-diary/server';
 
-import { diaryRouteSearch, diarySearch } from '../../library/private-diary/address';
+import { diaryRouteSearch, diarySearch } from '../../library/activity/private-diary/address';
 
 export const Route = createFileRoute('/library/history')({
   staticData: { readingWindowSearch: /^(cursor|startAt|focus|returnTo)$/ },

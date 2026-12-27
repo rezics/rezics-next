@@ -2,19 +2,19 @@ import { expect, mock, test } from 'bun:test';
 import type { KernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { InvalidShelfAddressError, readEntryPage } from '../src/library/entries-read';
+import { InvalidShelfAddressError, readEntryPage } from '../src/library/shelf/entries-read';
 import {
   ShelfAddressRecovery,
   ShelfStaleCursorRecovery,
   shelfPageResetCursor,
-} from '../src/library/shelf-address-recovery';
+} from '../src/library/shelf/shelf-address-recovery';
 import { performanceAmbientTree } from './performance-ambient';
 import {
   SHELF_CURSOR_MAX_LENGTH,
   shelfAddressCorrectionHref,
   shelfAddressIssues,
   validateShelfSearch,
-} from '../src/library/shelf-params';
+} from '../src/library/shelf/shelf-params';
 
 const label = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
 

@@ -6,8 +6,8 @@ Keep page recovery and command recovery separate.
 
 ## Destinations and actions
 
-[Library navigation](../../apps/web/src/library/shelves.md#library-navigation) connects **Shelf**,
-**Collections** and [Activity](../../apps/web/src/library/reading.md#library-activity). Shelf holds
+[Library navigation](../../apps/web/src/library/shelf/README.md#library-navigation) connects **Shelf**,
+**Collections** and [Activity](../../apps/web/src/library/activity/README.md#library-activity). Shelf holds
 tracked entries and a separate Continue destination. The private tracked-entry list covers explicit
 entries. [Everything](collections.md#built-in-membership) has a wider population, including works
 with only a label, annotation or Copy. Find [Following and private counts](#following-and-private-counts)
@@ -51,7 +51,7 @@ Keep the original sender, credential, headers, operands and key. Retry that comm
 the original viewer’s admission. A page refresh cannot rebase it. Only a native receipt settles the
 change or supplies exact Undo.
 
-Opening a [shelf record](../../apps/web/src/library/shelves.md#inspect-a-shelf-record) uses the
+Opening a [shelf record](../../apps/web/src/library/shelf/README.md#inspect-a-shelf-record) uses the
 admitted row itself, without an additional read or write. Local navigation between received records
 keeps the shelf visit. A changed source or row identity retires the view. Command uncertainty stays
 with the originating row.
@@ -98,7 +98,7 @@ The tracked shelf has one order menu. Choosing a different field starts with new
 personal scores, titles A–Z or priority rank 1 first. Use the direction choices to reverse that field.
 Each change writes both `orderBy` and `direction` to the address and starts on the first page, retaining
 State, Type and display choices. The same three date orders are available from wide table headers.
-Changing the order leaves saved defaults intact. [Shelf presentation](../../apps/web/src/library/shelves.md#resolve-saved-preferences)
+Changing the order leaves saved defaults intact. [Shelf presentation](../../apps/web/src/library/shelf/README.md#resolve-saved-preferences)
 owns the per-state defaults.
 
 In the private shelf header, **Title contains** finds a remembered fragment anywhere in the selected
@@ -145,21 +145,21 @@ preparation, native grant fixtures and cost evidence.
 
 ## Collection and Subject visits
 
-An explicit [Collection disclosure](../../apps/web/src/library/collections.md#expand-a-collection-in-the-library)
+An explicit [Collection disclosure](../../apps/web/src/library/collections/README.md#expand-a-collection-in-the-library)
 uses one current member window. Inspecting a member keeps the source visit and the item’s identity.
 Each curated occurrence keeps its own note and position. Dynamic results identify Subjects. A
 directory preview or pin is insufficient to identify either placement. The ordinary reader checks
 access again when opened from that window. Keep private return coordinates out of
 [public occurrence links](collections.md#share-a-public-occurrence).
 
-[My Collections](../../apps/web/src/library/collection-editing.md#my-collections-cursor-windows) accepts a
+[My Collections](../../apps/web/src/library/collections/editor/README.md#my-collections-cursor-windows) accepts a
 nonempty string cursor of up to 4,096 characters when supplied and a layout of rows or previews.
 Omitted layout means rows. Malformed addresses retain bounded escaped context and perform no private
 directory or pin read until an explicit GET correction or restart. Preserve a valid layout during
 cursor recovery. Correcting layout starts on page one because the two page sizes differ.
 Keep native stale-cursor recovery and its notice separate.
 
-The [saved-query directory](../../apps/web/src/library/saved-query-directory.md) uses the supplied
+The [saved-query directory](../../apps/web/src/library/collections/directory/saved-query-directory.md) uses the supplied
 continuation in both layouts. Keep each result’s bounded directory origin. Edit rule returns to
 that result and then the directory. A current owner opening the exact null-Collection address sees
 a new rule once admitted. Released definitions remain usable when Label choices are separately
@@ -264,7 +264,7 @@ corrections share one Stay or Discard choice. Only an explicit Publish sends a l
 ### Published logs
 
 A malformed saved position explains the problem and offers a localized GET to the newest
-[log page](../../apps/web/src/library/reading.md#my-logs-cursor-windows). Read only after the owner
+[log page](../../apps/web/src/library/activity/README.md#my-logs-cursor-windows). Read only after the owner
 opens that link. Corrections, publication and withdrawal require the mutation credential.
 
 At `/library/logs`, the title opens that exact publication at `/logs/$id`. Keep the owner’s page position

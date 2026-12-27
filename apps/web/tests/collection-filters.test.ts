@@ -7,11 +7,11 @@ import {
   readCollectionFilterParams,
   collectionFilterQuery,
   collectionFilterAddress,
-} from '../src/library/collection-filter-params';
+} from '../src/library/collections/reader/collection-filter-params';
 import { createRecordedKernelFetch } from '../src/kernel/fake';
-import { CollectionFilterFeedback } from '../src/library/collection-filters';
+import { CollectionFilterFeedback } from '../src/library/collections/reader/collection-filters';
 import { m } from '../src/paraglide/messages.js';
-import { loadEditableCollectionPage } from '../src/library/collection-load';
+import { loadEditableCollectionPage } from '../src/library/collections/reader/collection-load';
 
 import {
   collectionFilterStoryId,

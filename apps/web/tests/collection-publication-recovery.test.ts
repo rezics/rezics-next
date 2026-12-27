@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { publicationReview } from '../src/library/collection-publication-review';
+import { publicationReview } from '../src/library/collections/editor/publication/collection-publication-review';
 import { publicationExample } from '../src/kernel/fake/collection-publication';
 
 test('the private publication review copies only selected public metadata in native canonical order', () => {

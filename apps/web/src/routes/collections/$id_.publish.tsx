@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { CollectionPublicationPage } from '../../library/collection-publication-page';
+import { CollectionPublicationPage } from '../../library/collections/editor/publication/collection-publication-page';
 import { m } from '../../paraglide/messages.js';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';

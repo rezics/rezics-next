@@ -9,16 +9,16 @@ import {
   readHostedCheckpointPage,
   type HostedCheckpointPage,
   type HostedCheckpointTransport,
-} from '../src/library/hosted-checkpoint-source';
-import { compareHostedCheckpoint } from '../src/library/hosted-checkpoint-update';
+} from '../src/library/continue/hosted-checkpoint-source';
+import { compareHostedCheckpoint } from '../src/library/continue/hosted-checkpoint-update';
 import { hostedBookHref } from '../src/books/reader/address';
-import { HostedCheckpointBooksView } from '../src/library/hosted-checkpoint-books';
+import { HostedCheckpointBooksView } from '../src/library/continue/hosted-checkpoint-books';
 import { m } from '../src/paraglide/messages.js';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { loadHostedCheckpointState } = await import('../src/library/hosted-checkpoint-read');
+const { loadHostedCheckpointState } = await import('../src/library/continue/hosted-checkpoint-read');
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const row = (n: number): HostedCheckpointPage['items'][number] => ({
   subjectId: id(n),

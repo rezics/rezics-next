@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { collectionPageMoveAnchor, collectionPagePositions } from '../src/library/collection-page-order';
-import { buildCollectionMemberEditPlan } from '../src/library/collection-member-edit-plan';
+import { collectionPageMoveAnchor, collectionPagePositions } from '../src/library/collections/reader/collection-page-order';
+import { buildCollectionMemberEditPlan } from '../src/library/collections/editor/collection-member-edit-plan';
 
 test('page order uses disclosed titles, keeps repeated titles stable and preserves original occurrence positions', () => {
   const titles = Object.freeze(['Book 10', undefined, 'Book 2', 'Book 2', '', 'A winter train']);

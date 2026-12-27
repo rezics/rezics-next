@@ -1,7 +1,7 @@
 import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@rezics/ui/shadcn/pagination';
 import { useRouter } from '@tanstack/react-router';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import { VisitedPages } from '../library/shelf-pagination';
+import { VisitedPages } from '../library/shelf/shelf-pagination';
 import { m } from '../paraglide/messages.js';
 import type { useDiscussionTrail } from './discussion-trail';
 

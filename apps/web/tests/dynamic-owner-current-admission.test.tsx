@@ -8,9 +8,9 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('@tanstack/react-start', () => start);
 afterAll(() => mock.restore());
 
-const { loadCollectionRule, loadCollectionRuleChoices } = await import('../src/library/collection-rule-read');
-const { loadCollectionPublication } = await import('../src/library/collection-publication');
-const { collectionRequestVariant, loadEditableCollectionPage } = await import('../src/library/collection-load');
+const { loadCollectionRule, loadCollectionRuleChoices } = await import('../src/library/collections/editor/rules/collection-rule-read');
+const { loadCollectionPublication } = await import('../src/library/collections/editor/publication/collection-publication');
+const { collectionRequestVariant, loadEditableCollectionPage } = await import('../src/library/collections/reader/collection-load');
 
 // The contract's acceptance name is deliberately retained as the composed outcome boundary.
 describe('Saved dynamic rule creation editing choices and selected publication accept only the actual current admitted owner and originating address lifetime', () => {

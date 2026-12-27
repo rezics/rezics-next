@@ -1,9 +1,9 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act } from 'react';
-import type { DynamicMembersResult } from '../src/library/collection-load';
-import type { DynamicCollectionPage as Page } from '../src/library/dynamic-collection';
-import { savedQueryResultsAddress } from '../src/library/saved-query-results';
+import type { DynamicMembersResult } from '../src/library/collections/reader/collection-load';
+import type { DynamicCollectionPage as Page } from '../src/library/collections/reader/dynamic-collection';
+import { savedQueryResultsAddress } from '../src/library/collections/reader/saved-query-results';
 import { m } from '../src/paraglide/messages.js';
 
 // UNRUN: actual page and shared feedback/member components; native, browser and Storybook
@@ -26,8 +26,8 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
-const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page');
-const { libraryNavigationQuery } = await import('../src/library/pins-read');
+const { DynamicCollectionPage } = await import('../src/library/collections/reader/dynamic-collection-page');
+const { libraryNavigationQuery } = await import('../src/library/workspace/pins-read');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
 const { setLocale, getLocale, locales, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const originalGetLocale = getLocale;

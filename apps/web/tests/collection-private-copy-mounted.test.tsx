@@ -1,8 +1,8 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
-import type { CollectionCopyCommand } from '../src/library/collection-private-copy';
-import { collectionPrivateCopyLabels } from '../src/library/collection-private-copy-labels';
+import type { CollectionCopyCommand } from '../src/library/collections/editor/collection-private-copy';
+import { collectionPrivateCopyLabels } from '../src/library/collections/editor/collection-private-copy-labels';
 import type { CollectionMember } from '../src/library/reads';
 
 const id = (value: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(value).padStart(12, '0')}`;
@@ -25,7 +25,7 @@ const previews: unknown[] = [];
 const commands: CollectionCopyCommand[] = [];
 const viewer = id(7);
 const destination = id(8);
-mock.module('../src/library/collection-owner-current', () => ({
+mock.module('../src/library/collections/collection-owner-current', () => ({
   useCollectionOwnerCurrent: () => ({
     subject: viewer,
     csrfToken: 'original-csrf',
@@ -36,7 +36,7 @@ mock.module('../src/library/collection-owner-current', () => ({
     credential: () => 'original-csrf',
   }),
 }));
-mock.module('../src/library/collection-private-copy-server', () => ({
+mock.module('../src/library/collections/editor/collection-private-copy-server', () => ({
   previewCollectionPrivateCopy: async (request: unknown) => {
     previews.push(request);
     return {
@@ -63,7 +63,7 @@ const restoreDomGlobals = installReactGlobals(window, {
 });
 
 const { createRoot } = await import('react-dom/client');
-const { CollectionPrivateCopy } = await import('../src/library/collection-private-copy-view');
+const { CollectionPrivateCopy } = await import('../src/library/collections/editor/collection-private-copy-view');
 const { collectionItemCount } = await import('../src/shell/collection-item-count');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');

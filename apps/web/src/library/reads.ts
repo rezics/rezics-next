@@ -96,6 +96,7 @@ export type RawMember = CollectionMembership & {
 /** Keep the occurrence even when the owner's source has been withheld. */
 export function collectionMemberOf(member: RawMember): CollectionMember {
   const { id, addedAt, note, target, resource, subjectId } = member;
+  // A stored target can resolve to a canonical Subject after a merge. Keep both identities.
   const subject = target?.family === 'subject' && target.id === subjectId ? subjectOf(member.subject) : null;
   return {
     id,

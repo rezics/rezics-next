@@ -6,9 +6,9 @@ import { subjectHref } from '../../../subject/subject-href';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import { ContinueExample, continueExamples, shelfExamples } from './example';
-import type { ContinueView } from '../../../library/continue-source';
-import { ContinueSection } from '../../../library/continue';
-import { continueCursorHref } from '../../../library/continue-address';
+import type { ContinueView } from '../../../library/continue/continue-source';
+import { ContinueSection } from '../../../library/continue/continue';
+import { continueCursorHref } from '../../../library/continue/continue-address';
 import { libraryShortcuts } from '../navigation';
 import { expectCompactMiraTarget } from '../mira-control-target';
 

@@ -1,7 +1,7 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
-import type { CurrentLabelShelfData, LabelShelfSource } from '../src/library/label-shelf-read';
+import type { CurrentLabelShelfData, LabelShelfSource } from '../src/library/shelf/label-shelf-read';
 import type { ConsolidationWorkspaceProps } from '../src/library/label-consolidation/workspace';
 import type { SessionEnv } from '../src/session/client';
 import definitions from '../src/kernel/recorded/definitions-release.json';
@@ -157,10 +157,10 @@ test('The actual named-label Library renders private FULL assignments and remove
     await import('@tanstack/react-router');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-  const shelfReaders = await import('../src/library/label-shelf-read');
+  const shelfReaders = await import('../src/library/shelf/label-shelf-read');
   const { loadCurrentLabelShelfPage, loadLabelShelfPage } = shelfReaders;
   let receive = (page: CurrentLabelShelfData): CurrentLabelShelfData => page;
-  mock.module('../src/library/label-shelf-read', () => ({
+  mock.module('../src/library/shelf/label-shelf-read', () => ({
     ...shelfReaders,
     loadCurrentLabelShelfPage: async (...args: Parameters<typeof loadCurrentLabelShelfPage>) =>
       receive(await loadCurrentLabelShelfPage(...args)),

@@ -1,0 +1,592 @@
+import { Cover } from '@rezics/ui/cover';
+import { coverSrc } from '../../media/cover-src';
+import { ActivityTime, fullDateTime } from '@rezics/ui/relative-time';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { BookOpenIcon, ChevronDownIcon } from 'lucide-react';
+import { ContentSectionTitleLink } from '@rezics/ui/content-section';
+import {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+  type Ref,
+} from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
+import { Button } from '@rezics/ui/shadcn/button';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
+import { browserObservation } from '../../reader/lifetime/index';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
+import { languageName } from '../../subject/language';
+import { useLibraryApplication, useSession } from '../application';
+import { rememberSavedChapter, savedChapterOrigin } from './hosted-checkpoint-return';
+import { SectionHeading } from '../section-heading';
+import { HostedCheckpointComparison, type AvailableChapter, type CheckChapter } from './hosted-checkpoint-comparison';
+import { checkLibraryHostedChapter, readLibraryHostedCheckpoints } from './hosted-checkpoint-read';
+import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointRead } from './hosted-checkpoint-source';
+import { HostedCheckpointWindow, type HostedCheckpointWindowSnapshot } from './hosted-checkpoint-window';
+
+const read: HostedCheckpointRead = (data, signal) => readLibraryHostedCheckpoints({ data, signal });
+const readPreview: HostedCheckpointRead = (data, signal) =>
+  readLibraryHostedCheckpoints({ data: { ...data, preview: true }, signal });
+type Props = { locale: Locale; bookHref: HostedCheckpointHref; preview?: boolean | 'books' };
+
+/** Mounted alongside Entry progress, with no shared address or cursor state. */
+export function HostedCheckpointBooks(props: Props) {
+  const session = useSession();
+  if (session.state !== 'signed-in' || !session.subject) {
+    const state =
+      session.state === 'signed-out' ? 'signed-out' : session.state === 'unknown' ? 'loading' : 'unavailable';
+    return (
+      <HostedCheckpointBooksView
+        {...props}
+        snapshot={{
+          result: { state },
+          busy: state === 'loading',
+          cursor: null,
+          previous: false,
+          first: false,
+        }}
+      />
+    );
+  }
+  return <CurrentHostedCheckpointBooks {...props} />;
+}
+
+function CurrentHostedCheckpointBooks(props: Props) {
+  const application = useLibraryApplication();
+  const client = useQueryClient();
+  const router = useRouter();
+  const observer = useMemo(() => application.recoveryObservation(client), [application, client]);
+  const { locale, preview } = props;
+  const controller = useMemo(
+    () =>
+      new HostedCheckpointWindow(observer, locale, preview ? readPreview : read, browserObservation(client).publish),
+    [observer, locale, preview, client],
+  );
+  const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getServerSnapshot);
+  const list = useRef<HTMLUListElement>(null);
+  const restored = useRef<string | null>(null);
+  const origin = preview ? savedChapterOrigin(router) : undefined;
+  const returningTo = origin?.current(client, locale, observer.read().subject) ? origin.subjectId : undefined;
+  useLayoutEffect(() => {
+    const previous = savedChapterOrigin(router);
+    const page = previous && previous.current(client, locale, observer.read().subject) ? previous.page : undefined;
+    return controller.start(page ?? undefined);
+  }, [controller, router, client, locale, observer]);
+  useLayoutEffect(() => {
+    if (snapshot.busy) return;
+    const previous = savedChapterOrigin(router);
+    if (!previous) return;
+    if (snapshot !== controller.getSnapshot()) return;
+    const rows = list.current;
+    const owner = observer.read().subject;
+    const page = controller.returnPage(snapshot);
+    if (!rows || !owner || !page) {
+      previous.retire();
+      return;
+    }
+    if (previous.current(client, locale, owner)) {
+      // Forward and Back can revisit the same entry. Keep its latest cursor, never a chapter address.
+      previous.page = page;
+      restored.current = previous.key;
+    } else {
+      // Refreshing admission can replace the just-focused list. Retire its private cursor.
+      // Only follow an already accepted return to the same visible save in this session.
+      previous.retire();
+      if (restored.current !== previous.key) return;
+      restored.current = null;
+    }
+    // One checkpoint belongs to each work. A deliberate replacement changes its address and order.
+    restoreHistoryReturnFocus(router, 'saved-chapters', rows, owner, (subject) =>
+      Array.from(rows.querySelectorAll<HTMLAnchorElement>('a[href]')).find(
+        (link) => link.dataset.historyReturnKey === subject,
+      ),
+    );
+  }, [router, snapshot, observer, controller, client, locale]);
+  const captureFocusScope = useCallback(() => {
+    const identity = observer.read().identity;
+    const location = router.history.location;
+    return () => observer.read().identity === identity && router.history.location === location;
+  }, [observer, router, controller]);
+  const checkChapter = useCallback<CheckChapter>(
+    async ({ subjectId, revision }, signal) => {
+      const { subject: viewer } = observer.read();
+      if (!viewer || controller.getSnapshot() !== snapshot) return { state: 'stale' };
+      const result = await checkLibraryHostedChapter({ data: { viewer, locale, subjectId, revision }, signal });
+      return controller.getSnapshot() === snapshot ? result : { state: 'stale' };
+    },
+    [controller, locale, observer, snapshot],
+  );
+  return (
+    <HostedCheckpointBooksView
+      {...props}
+      checkChapter={checkChapter}
+      returningTo={returningTo}
+      listRef={list}
+      snapshot={snapshot}
+      captureFocusScope={captureFocusScope}
+      openChapter={(event) => {
+        if (event.defaultPrevented) return;
+        if (controller.getSnapshot() !== snapshot) {
+          event.preventDefault();
+          return;
+        }
+        const link = event.currentTarget;
+        if (
+          event.button !== 0 ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          link.target ||
+          link.hasAttribute('download')
+        )
+          return;
+        const href = link.getAttribute('href');
+        if (
+          (!href?.startsWith(`/${props.locale}/books/`) && !href?.startsWith(`/${props.locale}/subjects/`)) ||
+          link.origin !== link.ownerDocument.location.origin
+        )
+          return;
+        const owner = observer.read();
+        const page = controller.returnPage(snapshot);
+        const key = router.history.location.state.__TSR_key;
+        const subjectId = link.dataset.historyReturnKey;
+        if (
+          key &&
+          subjectId &&
+          page &&
+          owner.subject &&
+          rememberHistoryReturnFocus(router, 'saved-chapters', event, owner.subject)
+        ) {
+          const { identity, subject } = owner;
+          rememberSavedChapter(router, href, {
+            key,
+            page,
+            subjectId,
+            preview: preview ?? false,
+            current: (cache, language, viewer) =>
+              cache === client && locale === language && viewer === subject && observer.read().identity === identity,
+          });
+        }
+        // Keep this window for Back. The chapter or catalogue route checks its own admission.
+        event.preventDefault();
+        void router.navigate({ href });
+      }}
+      actions={{
+        next: () => controller.next(snapshot),
+        previous: () => controller.previous(snapshot),
+        first: () => controller.first(snapshot),
+        retry: () => controller.retry(snapshot),
+        refresh: () => controller.refresh(snapshot),
+      }}
+    />
+  );
+}
+
+type Actions = { next: () => void; previous: () => void; first: () => void; retry: () => void; refresh: () => void };
+type CaptureFocusScope = () => () => boolean;
+type FocusIntent = {
+  action: keyof Actions;
+  from: HostedCheckpointWindowSnapshot;
+  origin: HTMLElement;
+  scope: CaptureFocusScope;
+  current: () => boolean;
+};
+
+/** Titles come only from the native available metadata branch; withheld rows have no link operands. */
+export function HostedCheckpointBooksView({
+  locale,
+  bookHref,
+  preview = false,
+  snapshot,
+  actions,
+  captureFocusScope,
+  openChapter,
+  checkChapter,
+  listRef,
+  returningTo,
+}: Props & {
+  snapshot: HostedCheckpointWindowSnapshot;
+  actions?: Actions;
+  captureFocusScope?: CaptureFocusScope;
+  openChapter?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  checkChapter?: CheckChapter;
+  listRef?: Ref<HTMLUListElement>;
+  returningTo?: string | undefined;
+}) {
+  const options = { locale };
+  const { result } = snapshot;
+  const section = useRef<HTMLElement>(null);
+  const navigation = useRef<HTMLElement>(null);
+  const focusIntent = useRef<FocusIntent | null>(null);
+  const [requested, setRequested] = useState(false);
+  const disclosure = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState<AvailableChapter | null>(null);
+  const panelId = useId();
+  useLayoutEffect(() => {
+    setExpanded(null);
+    const clear = () => setExpanded(null);
+    window.addEventListener('pagehide', clear);
+    return () => window.removeEventListener('pagehide', clear);
+  }, [snapshot]);
+  const message =
+    result.state === 'loading'
+      ? m.library_hosted_loading({}, options)
+      : result.state === 'signed-out'
+        ? m.library_hosted_signed_out({}, options)
+        : result.state === 'denied'
+          ? m.library_hosted_denied({}, options)
+          : result.state === 'stale'
+            ? m.library_hosted_stale({}, options)
+            : result.state === 'unavailable'
+              ? m.library_hosted_unavailable({}, options)
+              : null;
+  const empty = result.state === 'loaded' && result.items.length === 0;
+  const continuation = result.state === 'loaded' && (snapshot.cursor !== null || result.nextCursor !== null);
+  const recoverable = result.state === 'loaded' || result.state === 'unavailable' || result.state === 'stale';
+
+  useLayoutEffect(() => {
+    const intent = focusIntent.current;
+    const host = section.current;
+    if (!intent || !host) return;
+    const { activeElement, body } = host.ownerDocument;
+    // Removing the activating button can briefly return focus to the body.
+    const removedTrigger = activeElement === body && !intent.origin.isConnected;
+    const ownsFocus = activeElement === intent.origin || removedTrigger;
+    if (intent.scope !== captureFocusScope || !intent.current() || !ownsFocus) {
+      focusIntent.current = null;
+      return;
+    }
+    if (snapshot === intent.from) return;
+    if (snapshot.busy) {
+      intent.origin = host;
+      if (activeElement !== host) host.focus({ preventScroll: true });
+      return;
+    }
+    focusIntent.current = null;
+    if (!recoverable) return;
+    const preferred = result.state === 'unavailable' ? 'retry' : result.state === 'stale' ? 'first' : intent.action;
+    const control =
+      navigation.current?.querySelector<HTMLButtonElement>(
+        `button[data-books-action="${preferred}"]:not([disabled])`,
+      ) ?? navigation.current?.querySelector<HTMLButtonElement>('button:not([disabled])');
+    (control ?? host).focus();
+  }, [captureFocusScope, recoverable, result.state, snapshot]);
+
+  const actionProps = (action: keyof Actions) => ({
+    disabled: snapshot.busy,
+    'data-books-action': action,
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      const origin = event.currentTarget;
+      focusIntent.current =
+        event.detail === 0 && origin === origin.ownerDocument.activeElement && captureFocusScope
+          ? { action, from: snapshot, origin, scope: captureFocusScope, current: captureFocusScope() }
+          : null;
+      if (preview) setRequested(true);
+      actions?.[action]();
+    },
+  });
+
+  // An explicit retry needs a visible result and a focus target even when the page is empty.
+  if (preview && empty && !continuation && !requested) return null;
+  const compactNotice = preview && message !== null;
+  const items = result.state === 'loaded' ? result.items : [];
+  // A failed title batch can leave several unrelated saves displaying just "Chapter 2".
+  const peers = identityPeers(
+    items.filter((item): item is AvailableChapter => item.availability === 'available'),
+    (item) => item.subjectId,
+    (item) => [item.work?.value ?? item.title, item.work?.edition?.value],
+  );
+  function subjectClue(item: AvailableChapter) {
+    const tied = peers.get(item.subjectId);
+    const edition = item.work?.edition;
+    return tied ? (
+      <bdi dir="ltr">{shortenIdentifier(item.subjectId, tied)}</bdi>
+    ) : edition ? (
+      <bdi lang={edition.language}>{edition.value}</bdi>
+    ) : null;
+  }
+  function saveTime(item: AvailableChapter) {
+    const value = item.activityAt;
+    const className = 'text-xs text-muted-foreground';
+    // Two saves on different days can otherwise both say "1mo" beside the same chapter title.
+    if (!item.work && peers.has(item.subjectId) && Number.isFinite(Date.parse(value))) {
+      const exact = fullDateTime(value, locale);
+      return (
+        <time className={className} dateTime={value} title={exact} aria-label={exact}>
+          {new Date(value).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' })}
+        </time>
+      );
+    }
+    return <ActivityTime value={value} locale={locale} className={className} />;
+  }
+  // A narrow shelf leads with one readable save. A live return can point at another row
+  // after a save, reordering, or a change from a wide to a narrow window.
+  const latest = items.find((item) => item.availability === 'available') ?? items[0];
+  const featured =
+    (returningTo && items.find((item) => item.availability === 'available' && item.subjectId === returningTo)) ||
+    latest;
+  if (preview === 'books') {
+    const item = featured;
+    if (!item || item.availability !== 'available') return null;
+    const language = item.bodyLanguage ?? item.resolvedLanguage;
+    const clue = subjectClue(item);
+    return (
+      <ul ref={listRef} className="min-w-0 border-b">
+        <li>
+          <a
+            data-history-return-key={item.subjectId}
+            href={hostedCheckpointHref(item, locale, bookHref)}
+            hrefLang={language}
+            onClick={openChapter}
+            className="group flex min-w-0 items-center gap-3 py-2 text-sm"
+          >
+            <span className="min-w-0 flex-1">
+              <bdi className="line-clamp-1 font-semibold group-hover:underline" lang={item.work?.language ?? language}>
+                {item.work?.value ?? item.title}
+              </bdi>
+              {(item.work || clue) && (
+                <span
+                  className={clue ? 'block wrap-anywhere text-muted-foreground' : 'line-clamp-1 text-muted-foreground'}
+                >
+                  {clue}
+                  {clue && item.work ? ' · ' : null}
+                  {item.work && <bdi lang={language}>{item.title}</bdi>}
+                </span>
+              )}
+            </span>
+            <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">
+              {m.library_continue({}, options)}
+            </span>
+          </a>
+        </li>
+      </ul>
+    );
+  }
+  return (
+    <section
+      ref={section}
+      aria-labelledby="library-hosted-books"
+      aria-busy={snapshot.busy}
+      tabIndex={-1}
+      onBlur={(event) => {
+        if (
+          event.relatedTarget !== event.currentTarget &&
+          (event.target === event.currentTarget || event.relatedTarget !== null)
+        )
+          focusIntent.current = null;
+      }}
+      className={`@container/checkpoints min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring ${compactNotice ? 'flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-1' : preview ? 'space-y-0.5' : 'space-y-2'}`}
+    >
+      <div className={compactNotice ? 'sr-only' : 'flex flex-wrap items-center justify-between gap-x-4'}>
+        {preview && result.state === 'loaded' && (items.length > 1 || continuation) ? (
+          <ContentSectionTitleLink
+            id="library-hosted-books"
+            href={`/${locale}/library/continue`}
+            className="text-lg font-semibold tracking-tight"
+          >
+            {m.library_hosted_title({}, options)}
+          </ContentSectionTitleLink>
+        ) : preview ? (
+          <h2 id="library-hosted-books" className="text-lg font-semibold tracking-tight">
+            {m.library_hosted_title({}, options)}
+          </h2>
+        ) : (
+          <SectionHeading id="library-hosted-books">{m.library_hosted_title({}, options)}</SectionHeading>
+        )}
+      </div>
+      <div aria-live="polite" aria-atomic="true" className="min-w-0 flex-1 wrap-anywhere empty:hidden">
+        {message ? <p className="text-sm text-muted-foreground">{message}</p> : null}
+        {empty ? (
+          <p className="text-sm text-muted-foreground">
+            {continuation ? m.library_hosted_empty_page({}, options) : m.library_hosted_empty({}, options)}
+          </p>
+        ) : null}
+      </div>
+      {items.length ? (
+        <ul
+          ref={listRef}
+          className={
+            preview
+              ? 'grid min-w-0 gap-x-5 @min-[48rem]/checkpoints:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]'
+              : 'grid min-w-0 gap-x-8 lg:grid-cols-2'
+          }
+        >
+          {items.map((item, index) => {
+            const language =
+              item.availability === 'available' ? (item.bodyLanguage ?? item.resolvedLanguage) : undefined;
+            const clue = item.availability === 'available' ? subjectClue(item) : null;
+            const open = item === expanded;
+            const panel = panelId + '-' + index;
+            return (
+              <li
+                key={
+                  item.availability === 'available'
+                    ? `${item.subjectId}:${item.revision}:${index}`
+                    : `withheld:${index}`
+                }
+                className={`min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-2 ${
+                  preview
+                    ? item === featured || open
+                      ? 'grid'
+                      : 'hidden focus-within:grid @min-[48rem]/checkpoints:grid'
+                    : 'grid border-b last:border-0 lg:last:border-b'
+                }`}
+              >
+                {item.availability === 'available' ? (
+                  <>
+                    <a
+                      data-history-return-key={item.subjectId}
+                      href={hostedCheckpointHref(item, locale, bookHref)}
+                      hrefLang={language}
+                      onClick={openChapter}
+                      className="group flex min-w-0 items-center gap-3 rounded-sm px-1 py-2.5 wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    >
+                      {preview && (
+                        <span className="block w-12 shrink-0">
+                          <Cover
+                            inline
+                            decorative
+                            size="fill"
+                            subject={{
+                              id: item.subjectId,
+                              title: item.work?.value ?? item.title,
+                              types: ['schema:Book'],
+                            }}
+                            cover={null}
+                            ratio="5:7"
+                            src={coverSrc}
+                          />
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-baseline gap-x-2">
+                          <bdi
+                            className="font-semibold leading-snug text-foreground group-hover:underline"
+                            lang={item.work?.language ?? language}
+                          >
+                            {item.work?.value ?? item.title}
+                          </bdi>
+                          {!item.work && clue && <span className="text-xs text-muted-foreground">{clue}</span>}
+                        </span>
+                        <span className="block text-sm text-muted-foreground">
+                          {clue && item.work && <>{clue} · </>}
+                          {item.work ? <bdi lang={language}>{item.title}</bdi> : null}
+                          {language ? (
+                            <>
+                              {item.work ? ' · ' : null}
+                              <bdi>{languageName(language, locale) ?? language}</bdi>
+                            </>
+                          ) : null}
+                        </span>
+                        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                          <span className="inline-flex items-center gap-1 font-medium text-destination">
+                            <BookOpenIcon aria-hidden className="size-4" />
+                            {item.hasSavedPosition
+                              ? m.book_reader_checkpoint_resume({}, options)
+                              : m.library_hosted_chapter_start({}, options)}
+                          </span>
+                          {(!preview || !item.work) && saveTime(item)}
+                        </span>
+                      </span>
+                    </a>
+                    {checkChapter && actions ? (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          ref={open ? disclosure : undefined}
+                          aria-expanded={open}
+                          aria-controls={panel}
+                          className="ui-control-sm max-w-32 gap-1 whitespace-normal px-1.5 text-muted-foreground"
+                          onClick={() => setExpanded(open ? null : item)}
+                        >
+                          <span className={preview ? '@max-[22rem]/checkpoints:sr-only' : undefined}>
+                            {m.library_hosted_updates({}, options)}
+                          </span>
+                          <span className="sr-only">
+                            {' '}
+                            {item.work?.value ?? item.title}
+                            {clue && <> · {clue}</>}
+                          </span>
+                          <ChevronDownIcon aria-hidden className={open ? 'rotate-180' : ''} />
+                        </Button>
+                        <div
+                          id={panel}
+                          aria-live="polite"
+                          aria-atomic="true"
+                          className="col-span-full mb-2 grid min-w-0 justify-items-start gap-y-1 border-s-2 border-destination ps-3 py-1 text-sm wrap-anywhere empty:hidden"
+                        >
+                          {open ? (
+                            <HostedCheckpointComparison
+                              item={item}
+                              check={checkChapter}
+                              focusTrigger={() => disclosure.current?.focus()}
+                              openChapter={openChapter}
+                              locale={locale}
+                              refresh={actionProps('refresh').onClick}
+                            />
+                          ) : null}
+                        </div>
+                      </>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="col-span-full flex h-full items-center px-1 py-2.5 text-sm wrap-anywhere text-muted-foreground">
+                    {m.book_reader_checkpoint_withheld({}, options)}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {actions && recoverable && (!preview || result.state !== 'loaded') ? (
+        <nav
+          ref={navigation}
+          aria-label={m.library_hosted_title({}, options)}
+          className={compactNotice ? 'flex max-w-[45%] flex-wrap gap-2' : 'flex flex-wrap gap-2'}
+        >
+          {snapshot.previous ? (
+            <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('previous')}>
+              {m.library_continue_previous_window({}, options)}
+            </Button>
+          ) : null}
+          {result.state === 'loaded' && result.nextCursor !== null ? (
+            <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('next')}>
+              {m.library_next_page({}, options)}
+            </Button>
+          ) : null}
+          {snapshot.first ? (
+            <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('first')}>
+              {m.library_continue_address_newest({}, options)}
+            </Button>
+          ) : null}
+          {result.state === 'unavailable' ? (
+            <Button
+              className="ui-control-sm max-w-full whitespace-normal"
+              variant={preview ? 'link' : 'outline'}
+              size="sm"
+              {...actionProps('retry')}
+            >
+              {m.library_hosted_retry({}, options)}
+            </Button>
+          ) : null}
+          {result.state === 'loaded' ? (
+            <Button className="ui-control-sm" variant="ghost" size="sm" {...actionProps('refresh')}>
+              {m.library_hosted_refresh({}, options)}
+            </Button>
+          ) : null}
+        </nav>
+      ) : null}
+    </section>
+  );
+}

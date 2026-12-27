@@ -1,6 +1,6 @@
 import { m } from '../../paraglide/messages.js';
 import { ImportAction } from '../../features/import-review/controls';
-import type { ShelfLayout, ShelfSize } from '../shelf-params';
+import type { ShelfLayout, ShelfSize } from '../shelf/shelf-params';
 import type { ImportLibrarySnapshot } from './browser';
 
 export type ImportLibraryActions = {

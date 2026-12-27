@@ -10379,7 +10379,6 @@
   "library_shelf_restore_defaults": "Utiliser l’affichage par défaut enregistré",
   "library_shelf_save_limit": "Pourquoi ce filtre ne peut-il pas être enregistré ?",
   "library_shelf_status_filtered": "Le statut de « {title} » est désormais « {status} ». Cette œuvre ne correspond plus au filtre.",
-  "library_shelf_tools": "Options d’affichage",
   "library_shelf_view_details": "Détails de la vue",
   "library_sign_in": "Connectez-vous pour voir votre bibliothèque.",
   "library_size": "Taille",

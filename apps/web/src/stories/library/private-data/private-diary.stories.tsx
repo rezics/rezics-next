@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { recordedDayLabel } from '../../../library/private-diary/timeline';
-import { ReadingPeriod } from '../../../library/private-diary/reading-period';
-import type { ReportedYearSummary } from '../../../library/private-diary/native';
+import { recordedDayLabel } from '../../../library/activity/private-diary/timeline';
+import { ReadingPeriod } from '../../../library/activity/private-diary/reading-period';
+import type { ReportedYearSummary } from '../../../library/activity/private-diary/native';
 import { PageStory, PatternStory } from '../../page';
 import { diarySessionId, setPrivateDiaryScenario, type PrivateDiaryScenario } from '../../../kernel/fake/private-diary';
 

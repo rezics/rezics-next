@@ -3,7 +3,7 @@ import {
   captureCollectionCopyCommand,
   captureCollectionCopySelection,
   collectionCopyPreviewMatches,
-} from '../src/library/collection-private-copy';
+} from '../src/library/collections/editor/collection-private-copy';
 
 const id = (value: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(value).padStart(12, '0')}`;
 const source = { id: id(1), revision: 4, title: 'Original' };

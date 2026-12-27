@@ -8,7 +8,7 @@ import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { browserObservation } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
-import { shelfHref } from './shelf-params';
+import { shelfHref } from './shelf/shelf-params';
 import { subjectLabelInputIssue, subjectLabelInputLimit } from './subject-label-input.ts';
 import type { LibraryLabelSummary, SubjectLabel } from './subject-labels.ts';
 import type { WishCreation, WishRead } from './wish-actions';

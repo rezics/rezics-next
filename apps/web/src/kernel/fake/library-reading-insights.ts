@@ -1,5 +1,5 @@
-import { insightsSearch } from '../../library/reading-insights/address';
-import { readingInsightsExample } from '../../library/reading-insights/story-values';
+import { insightsSearch } from '../../library/activity/statistics/reading-insights/address';
+import { readingInsightsExample } from '../../library/activity/statistics/reading-insights/story-values';
 import type { FakeRoute } from '../fake-modules';
 
 export const readingInsightsYear = 2026;

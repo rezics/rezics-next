@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ContinueSection } from '../../../library/continue';
-import { continueProgress } from '../../../library/continue-read';
-import type { ContinueEntry, ContinueView } from '../../../library/continue-source';
-import { LibraryNavigation } from '../../../library/library-nav';
+import { ContinueSection } from '../../../library/continue/continue';
+import { continueProgress } from '../../../library/continue/continue-read';
+import type { ContinueEntry, ContinueView } from '../../../library/continue/continue-source';
+import { LibraryNavigation } from '../../../library/workspace/library-nav';
 import { LibraryWorkspace, LibraryWorkspaceBody } from '../../../library/workspace/panes';
 import { LibrarySections } from '../../../library/workspace/sections';
 import { PageHeading } from '../../../shell/page-heading';

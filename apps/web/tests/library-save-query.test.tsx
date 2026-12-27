@@ -1,11 +1,11 @@
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { parseFilter } from '@rezics/filter';
-import { createSavedQueryHandoffStore } from '../src/library/save-query';
-import { admitSavedQuerySelection, collectionQuerySelection } from '../src/library/saved-query-editor/selection';
+import { createSavedQueryHandoffStore } from '../src/library/collections/editor/rules/save-query';
+import { admitSavedQuerySelection, collectionQuerySelection } from '../src/library/collections/editor/rules/saved-query-editor/selection';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { submitCollectionRule } = await import('../src/library/collection-rule-actions');
+const { submitCollectionRule } = await import('../src/library/collections/editor/rules/collection-rule-actions');
 
 const filter = parseFilter({
   and: [

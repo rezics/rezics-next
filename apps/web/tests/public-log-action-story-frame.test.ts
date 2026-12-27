@@ -38,7 +38,7 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { AppShell } = await import('../src/shell/shell');
-const { PublishedLogPageView } = await import('../src/library/log-page');
+const { PublishedLogPageView } = await import('../src/library/activity/logs/log-page');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
 

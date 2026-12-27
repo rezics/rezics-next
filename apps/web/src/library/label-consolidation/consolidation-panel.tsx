@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/u
 import { m } from '../../paraglide/messages.js';
 import { readSubjectLabelPage } from '../labels-actions';
 import type { LibraryLabelSummary } from '../subject-labels.ts';
-import { shelfHref } from '../shelf-params';
+import { shelfHref } from '../shelf/shelf-params';
 import type { ConsolidationResult, SelectedAssignment } from './client';
 import type { ConsolidationVisit, SourceRestoration, VisitOutcome } from './visit';
 import { ConsolidationImpactPreview, AssignmentDetail } from './impact-preview';

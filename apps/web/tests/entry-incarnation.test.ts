@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import type { KernelClient } from '@rezics/client';
-import { changePersonalLibraryEntry, removePersonalLibraryEntry } from '../src/library/entries-read';
+import { changePersonalLibraryEntry, removePersonalLibraryEntry } from '../src/library/shelf/entries-read';
 
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
 const incarnationId = '0192f3a0-6c1e-7b2a-9d4e-000000000099';

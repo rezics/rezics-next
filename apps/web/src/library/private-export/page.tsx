@@ -18,7 +18,7 @@ import { useLibraryExportPort } from './port';
 import type { ExportNoteSelection } from './preview';
 import { ExportProgress } from './progress';
 import { ExportReady } from './ready';
-import { LibraryReturnLink } from '../library-return-link';
+import { LibraryReturnLink } from '../workspace/library-return-link';
 import { ExportSignedOut, ExportTerminal, ExportUnavailable } from './states';
 import { useExportVisit, type ExportVisit } from './visit';
 

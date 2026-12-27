@@ -22,7 +22,7 @@ const restoreDomGlobals = installReactGlobals(window, {
 
 test('journal Stay/Leave owns links, history and unload with one Progress decision', async () => {
   const { PrivateJournalDraftNavigation, usePrivateJournalDraftNavigation } =
-    await import('../src/library/private-diary/draft-navigation');
+    await import('../src/library/activity/private-diary/draft-navigation');
   const { PublicationNoteDraftNavigation, usePublicationNoteDraftNavigation } =
     await import('../src/library/publication-note-draft-navigation');
   const { m } = await import('../src/paraglide/messages.js');

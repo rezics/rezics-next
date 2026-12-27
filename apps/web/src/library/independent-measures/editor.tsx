@@ -5,8 +5,8 @@ import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../../paraglide/messages.js';
 
 import { Exposure } from '../../kernel/exposure';
-import { ProgressDecimalInput } from '../progress-decimal-input-field';
-import { progressDecimalIssue } from '../progress-decimal-input';
+import { ProgressDecimalInput } from '../activity/progress/progress-decimal-input-field';
+import { progressDecimalIssue } from '../activity/progress/progress-decimal-input';
 
 import { collectEdits, type IndependentMeasure, type MeasureDraft, type IndependentVisit } from './contract';
 import { needsReconciliation } from './controller';

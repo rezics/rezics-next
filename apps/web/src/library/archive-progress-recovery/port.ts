@@ -1,6 +1,6 @@
 import type { ExpectedReader } from '../../session/expected-reader';
 import { archiveTransportLost } from '../archive-entry-recovery/native';
-import type { ProgressChoices } from '../progress-profile';
+import type { ProgressChoices } from '../activity/progress/progress-profile';
 import type { NativePort, ProgressRecoveryPort } from './native';
 export type Port = ProgressRecoveryPort<ProgressChoices>;
 

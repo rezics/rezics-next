@@ -15,7 +15,7 @@ import { CopyForm, CopyRow, type CopiesOrigin } from './copies-page';
 import { copiesAddress, copiesSubjectId, sameCopiesAddress } from './copies-query';
 import type { CopyDetailResult, CopyItem, CopyRemoved } from './copies-read';
 import { UndoNotice } from './copies-undo';
-import { useLibraryWorkspaceAdmission } from './library-workspace-admission';
+import { useLibraryWorkspaceAdmission } from './workspace/library-workspace-admission';
 import type { loansReadQuery } from './loans-query';
 import { useManagementCurrentOrigin, type ManagementGuard } from './management-current-origin';
 import { rowRatio } from './subject-row';

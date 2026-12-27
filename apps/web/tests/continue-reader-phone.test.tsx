@@ -4,8 +4,8 @@ import { act } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/library-continue-progress-sessions.json';
-import type { NativeContinuePage } from '../src/library/continue-adapter';
-import type { ContinueResult, ContinueView } from '../src/library/continue-source';
+import type { NativeContinuePage } from '../src/library/continue/continue-adapter';
+import type { ContinueResult, ContinueView } from '../src/library/continue/continue-source';
 
 // UNRUN: mounted presentation regressions. DOM geometry is not physical layout proof;
 // the connected stories carry future browser target, focus and overflow assertions.
@@ -24,8 +24,8 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-const { ContinueSection, useContinueRefresh } = await import('../src/library/continue');
-const { nativeContinueSource, presentContinuePage } = await import('../src/library/continue-adapter');
+const { ContinueSection, useContinueRefresh } = await import('../src/library/continue/continue');
+const { nativeContinueSource, presentContinuePage } = await import('../src/library/continue/continue-adapter');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const oldLocale = getLocale();

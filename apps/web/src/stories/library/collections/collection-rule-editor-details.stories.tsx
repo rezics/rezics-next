@@ -2,8 +2,8 @@ import { openResourceDetails } from '../../support/resource-details';
 import { SavedQueryConditionInput } from '../../../search/saved-query-condition-input';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { CollectionRuleEditor } from '../../../library/collection-rule-editor';
-import type { RuleChoices, RulePage } from '../../../library/collection-rule-read';
+import { CollectionRuleEditor } from '../../../library/collections/editor/rules/collection-rule-editor';
+import type { RuleChoices, RulePage } from '../../../library/collections/editor/rules/collection-rule-read';
 import { m } from '../../../paraglide/messages.js';
 
 const meta = {

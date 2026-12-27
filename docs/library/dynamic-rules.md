@@ -22,7 +22,7 @@ Decision: typecheck repairs keep those assertions; fixtures carry `source` (owne
 Decision: members GET copies readonly saved-catalogue pages into a mutable HTTP body (dynamic `kind`/`subjectId` or curated occurrence fields, optional subject/facts/viewerFacts). Search's `SavedCatalogueMembersPage` stays readonly.
 Decision: Web reads ordinary saved identities through the existing Dynamic Collection reader and members GET;
 owner-only rule edit stays off the public page, and 202/empty 200/503/stale-cursor recovery follow
-[saved-query results](../../apps/web/src/library/saved-query-results.md).
+[saved-query results](../../apps/web/src/library/collections/reader/saved-query-results.md).
 
 Private saved-member evaluation fails closed when a live label assignment lacks its native slot or assignment
 identity, including under `NOT`; incomplete facts never become label absence. The existing partial owner-label

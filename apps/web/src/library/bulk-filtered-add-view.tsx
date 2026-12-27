@@ -5,9 +5,9 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { OperationDetailsLink } from './bulk-operation-presentation';
-import { CollectionMoveChooser } from './collection-move-chooser';
-import type { CollectionDestination } from './collection-read';
-import { useCollectionOwnerCurrent } from './collection-owner-current';
+import { CollectionMoveChooser } from './collections/editor/collection-move-chooser';
+import type { CollectionDestination } from './collections/reader/collection-read';
+import { useCollectionOwnerCurrent } from './collections/collection-owner-current';
 import {
   captureFilteredAdd,
   FilteredAddJourney,

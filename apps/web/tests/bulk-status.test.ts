@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ShelfSelectionCandidate } from '../src/library/shelf-selection';
+import type { ShelfSelectionCandidate } from '../src/library/shelf/shelf-selection';
 import {
   bulkStatusReviewMatches,
   bulkStatusSelectionSignature,

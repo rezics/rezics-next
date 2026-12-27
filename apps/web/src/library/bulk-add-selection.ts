@@ -1,4 +1,4 @@
-import type { CollectionDestination } from './collection-read';
+import type { CollectionDestination } from './collections/reader/collection-read';
 
 type LoadedSubject = Readonly<{ subjectId?: string; subject: Readonly<{ id: string }> | null }>;
 export type BulkAddSelection = Readonly<{ ok: true; subjects: readonly string[] }>;

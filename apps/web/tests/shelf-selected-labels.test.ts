@@ -3,7 +3,7 @@ import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, StrictMode, useReducer } from 'react';
 import definitions from '../src/kernel/recorded/definitions-release.json';
-import type { PersonalLibraryEntry } from '../src/library/entries-read';
+import type { PersonalLibraryEntry } from '../src/library/shelf/entries-read';
 import type { Release } from '../src/subject/definitions';
 
 // Constructed native-shaped HTTP inputs exercise the default composition; they are not native proof.
@@ -209,8 +209,8 @@ test('selected loaded entries use ordinary paged label search and serialized ass
       active--;
     }
   }) as typeof fetch;
-  const { readPersonalLibrary } = await import('../src/library/entries-actions');
-  const { ShelfEntries } = await import('../src/library/shelf-view');
+  const { readPersonalLibrary } = await import('../src/library/shelf/entries-actions');
+  const { ShelfEntries } = await import('../src/library/shelf/shelf-view');
   const { QueryClient } = await import('@tanstack/react-query');
   const { shelfApplication } = await import('./helpers/shelf-application');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');

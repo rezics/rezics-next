@@ -10,10 +10,10 @@ import {
   type SubjectLibraryMutationResponse,
 } from './subject-slot';
 import { collectionCursor } from './subject-collection-journey';
-import { admitMineCollectionsAddress } from './mine-collections-address';
-import { libraryEntryStateWrite } from './entries-read';
+import { admitMineCollectionsAddress } from './collections/directory/mine-collections-address';
+import { libraryEntryStateWrite } from './shelf/entries-read';
 import { applySubjectLibraryMutation } from './subject-slot-mutation';
-import { restorePersonalLibraryEntry, validateLibraryRestoreInput } from './entries-read';
+import { restorePersonalLibraryEntry, validateLibraryRestoreInput } from './shelf/entries-read';
 import { applySubjectLabelMutation, searchSubjectLabels, type SubjectLabelMutationInput } from './subject-labels.ts';
 import { subjectLabelInputLimit } from './subject-label-input.ts';
 

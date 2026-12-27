@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { removeCollectionMemberRecord } from '../src/library/collection-records.ts';
+import { removeCollectionMemberRecord } from '../src/library/collections/collection-records.ts';
 
 const collectionId = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
 const memberId = '0192f3a0-6c1e-7b2a-9d4e-000000000021';

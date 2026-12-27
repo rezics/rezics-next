@@ -10,6 +10,7 @@ import {
 import { NativeDisclosureSummary } from '../patterns/native-disclosure.tsx';
 import { RadioGroup, RadioGroupItem } from '../shadcn/radio-group.tsx';
 import { Menu } from './menu.tsx';
+import { menuRadioClass } from './menu-entry-label.tsx';
 import { ToolbarButton } from './toolbar.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { cn } from '../utils.ts';
@@ -160,7 +161,7 @@ export function ViewMenu<T extends string>({
                   <RadioGroupItem
                     id={`${id}-${option.value}`}
                     value={option.value}
-                    className="size-2 border-transparent data-checked:border-current data-checked:bg-current data-checked:text-foreground dark:bg-transparent dark:data-checked:bg-current [&>span]:hidden"
+                    className={menuRadioClass}
                   />
                   <span aria-hidden="true" className="inline-flex size-5 shrink-0 items-center justify-center">
                     {option.icon}

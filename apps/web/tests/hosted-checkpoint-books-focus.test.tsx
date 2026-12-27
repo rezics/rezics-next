@@ -9,8 +9,8 @@ import * as start from '../.storybook/react-start';
 import { LibraryApplicationContext } from '../src/library/application';
 import { browserObservation } from '../src/reader/lifetime/index';
 import { hostedBookHref } from '../src/books/reader/address';
-import { rememberSavedChapter, savedChapterExit, savedChapterOrigin } from '../src/library/hosted-checkpoint-return';
-import type { HostedCheckpointRead, HostedCheckpointResult } from '../src/library/hosted-checkpoint-source';
+import { rememberSavedChapter, savedChapterExit, savedChapterOrigin } from '../src/library/continue/hosted-checkpoint-return';
+import type { HostedCheckpointRead, HostedCheckpointResult } from '../src/library/continue/hosted-checkpoint-source';
 import { m } from '../src/paraglide/messages.js';
 import type { Locale } from '../src/paraglide/runtime.js';
 
@@ -26,7 +26,7 @@ const restoreDomGlobals = installDomGlobals({
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 afterAll(async () => {
-  mock.module('../src/library/hosted-checkpoint-read', () => actualRead);
+  mock.module('../src/library/continue/hosted-checkpoint-read', () => actualRead);
   mock.module('@tanstack/react-start/server', () => actualServer);
   mock.module('@tanstack/react-start', () => actualStart);
   mock.restore();
@@ -43,8 +43,8 @@ const actualStart = { ...(await import('@tanstack/react-start')) };
 const actualServer = { ...(await import('@tanstack/react-start/server')) };
 mock.module('@tanstack/react-start', () => ({ ...actualStart, ...start }));
 mock.module('@tanstack/react-start/server', () => ({ ...actualServer, ...start }));
-const actualRead = { ...(await import('../src/library/hosted-checkpoint-read')) };
-mock.module('../src/library/hosted-checkpoint-read', () => ({
+const actualRead = { ...(await import('../src/library/continue/hosted-checkpoint-read')) };
+mock.module('../src/library/continue/hosted-checkpoint-read', () => ({
   ...actualRead,
   checkLibraryHostedChapter: () => {
     throw new Error('Paging must never check a particular chapter');
@@ -58,7 +58,7 @@ mock.module('../src/library/hosted-checkpoint-read', () => ({
   }) => new Promise<HostedCheckpointResult>((complete) => reads.push({ data, signal, complete })),
 }));
 const { createRoot } = await import('react-dom/client');
-const { HostedCheckpointBooks } = await import('../src/library/hosted-checkpoint-books');
+const { HostedCheckpointBooks } = await import('../src/library/continue/hosted-checkpoint-books');
 const { libraryApplication } = await import('../src/session/library-application');
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const page = (nextCursor: string | null): HostedCheckpointResult => ({ state: 'loaded', items: [], nextCursor });

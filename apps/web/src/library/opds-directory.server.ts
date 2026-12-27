@@ -14,9 +14,9 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
 import { validatePublicOrigin } from '../shell/origin';
 import { subjectHref } from '../subject/subject-href';
-import { PERSONAL_SHELF_PAGE_LIMIT } from './entries-read';
+import { PERSONAL_SHELF_PAGE_LIMIT } from './shelf/entries-read';
 import { libraryListQuery } from './reads';
-import { shelfCursor } from './shelf-params';
+import { shelfCursor } from './shelf/shelf-params';
 
 const mediaType = 'application/opds+json';
 const editionType = 'bf:Instance';

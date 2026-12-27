@@ -3,10 +3,10 @@ import { createKernelClient } from '@rezics/client';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { LibraryNavigation } from '../src/library/library-nav';
+import { LibraryNavigation } from '../src/library/workspace/library-nav';
 import { renderedDocument } from './support/rendered-document';
-import { CollectionPreview, type CollectionBrowseRecord } from '../src/library/collection-browser';
-import { loadMineCollectionsForOwner } from '../src/library/mine-collections';
+import { CollectionPreview, type CollectionBrowseRecord } from '../src/library/collections/directory/collection-browser';
+import { loadMineCollectionsForOwner } from '../src/library/collections/directory/mine-collections';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

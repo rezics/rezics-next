@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
-import { readConsumptionSummary, readDiaryPage, readReportedYearSummary } from '../src/library/private-diary/native';
+import { readConsumptionSummary, readDiaryPage, readReportedYearSummary } from '../src/library/activity/private-diary/native';
 
 const counts = (count = '0') => ({
   completedOccurrences: count,
@@ -67,7 +67,7 @@ mock.module('../src/library/subject-slot', () => ({
     return { state: 'signed-in', subject: 'owner', csrfToken: 'csrf', authorization: 'Bearer current' };
   },
 }));
-const { readPrivateDiary, cancelPrivateDiary } = await import('../src/library/private-diary/server');
+const { readPrivateDiary, cancelPrivateDiary } = await import('../src/library/activity/private-diary/server');
 beforeEach(() => {
   request = new Request('https://site.test/library/history');
   calls.length = 0;

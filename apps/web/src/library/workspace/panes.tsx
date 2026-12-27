@@ -15,10 +15,17 @@ interface Outlets {
   attachPane: (element: HTMLDivElement | null) => void;
   active: Inspection;
   inspect: (kind: Inspection) => void;
+  release: (owner: NonNullable<Inspection>) => void;
 }
 const OutletsContext = createContext<Outlets | null>(null);
-export function useLibraryPanes() {
-  return useContext(OutletsContext);
+/** A replaced source may unmount while the workspace survives. Retire only its own detail. */
+export function useLibraryPanes(owner?: NonNullable<Inspection>) {
+  const outlets = useContext(OutletsContext);
+  const release = outlets?.release;
+  useLayoutEffect(() => {
+    if (owner && release) return () => release(owner);
+  }, [owner, release]);
+  return outlets;
 }
 
 /** Keep the authoritative page mounted. The summary target names only the visible subject. Readers retain their own visit and row identity. */
@@ -28,6 +35,9 @@ export function LibraryWorkspace({ children }: { children: ReactNode }) {
   const [pane, attachPane] = useState<HTMLDivElement | null>(null);
   const [active, setActive] = useState<Inspection>(null);
   const scroll = useRef<number | null>(null);
+  const release = useCallback((owner: NonNullable<Inspection>) => {
+    setActive((kind) => kind === owner ? null : kind);
+  }, []);
   const inspect = useCallback((kind: Inspection) => {
     if (kind && scroll.current === null) scroll.current = window.scrollY;
     setActive(kind);
@@ -40,7 +50,7 @@ export function LibraryWorkspace({ children }: { children: ReactNode }) {
       scroll.current = null;
     }
   }, [active, pane]);
-  const value = useMemo(() => ({rail, pane, summary, attachRail, attachPane, attachSummary, active, inspect}), [rail,pane,summary,active,inspect]);
+  const value = useMemo(() => ({rail, pane, summary, attachRail, attachPane, attachSummary, active, inspect, release}), [rail,pane,summary,active,inspect,release]);
   return <OutletsContext.Provider value={value}>{children}</OutletsContext.Provider>;
 }
 

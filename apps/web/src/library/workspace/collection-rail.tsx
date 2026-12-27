@@ -8,8 +8,8 @@ import { LibraryApplicationContext, useOperation, useSession } from '../applicat
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
-import type { ContinueEntry } from '../continue-source';
-import type { LibraryNavigationEntry } from '../library-nav';
+import type { ContinueEntry } from '../continue/continue-source';
+import type { LibraryNavigationEntry } from './library-nav';
 import { useLibraryPanes } from './panes';
 import { MemberInspection } from './member-inspection';
 import { RailMembers, useRailMembers, type RailMembersModel, type RailSelection } from './rail-members';
@@ -75,9 +75,13 @@ const idle:RailMembersModel = {state:'idle',selections:[],rows:[],current:()=>fa
 function RailView({locale, pages, pins, collections, count, resume, currentDirectory, privateLinks, host, group, members=idle, expand, canCreate, progress}: RailProps & {
   group?:LibraryNavigationEntry|undefined; members?:RailMembersModel; expand?:((id:string|null)=>void)|undefined; canCreate?:boolean;progress?:boolean;
 }) {
-  const workspace=useLibraryPanes();
-  const [selected, select]=useState<RailSelection|null>(null);
-  const opener=useRef<HTMLAnchorElement|null>(null);
+  const workspace=useLibraryPanes('member');
+  const [selected, select]=useState<{ selection: RailSelection; openerKey: string } | null>(null);
+  // Paging moves the source back under its group and remounts the list inside the same rail.
+  const moving = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    moving.current = null;
+  }, [group?.id, workspace?.rail]);
   const all=pages.find(entry=>entry.id==='collections');
   const directory = currentDirectory ?? all?.href ?? `/${locale}/library/collections`;
   function withinLibrary(path: string) {
@@ -87,7 +91,7 @@ function RailView({locale, pages, pins, collections, count, resume, currentDirec
     return url.pathname + url.search + url.hash;
   }
   const collectionLink = (entry:LibraryNavigationEntry) => entry.href && entry.collection ? withinLibrary(entry.href) : entry.href;
-  const active=workspace?.active==='member' && selected && members.selections.includes(selected) ? selected : null;
+  const active=workspace?.active==='member' && selected && members.selections.includes(selected.selection) ? selected : null;
 
   useLayoutEffect(()=>{
     if(selected&&!active){
@@ -99,32 +103,31 @@ function RailView({locale, pages, pins, collections, count, resume, currentDirec
   function close() {
     workspace?.inspect(null);
     select(null);
-    const source = opener.current;
+    const openerKey = active?.openerKey;
     const host = workspace?.pane;
     requestAnimationFrame(()=>{
-      if(document.activeElement!==document.body)return;
-      const target = source?.isConnected ? source : Array.from(workspace?.rail?.parentElement?.querySelectorAll<HTMLAnchorElement>('a[data-library-occurrence]') ?? [])
-        .find(item=>item.dataset.libraryOccurrence===source?.dataset.libraryOccurrence);
+      if(!members.current() || document.activeElement!==document.body)return;
+      const target = Array.from(workspace?.rail?.parentElement?.querySelectorAll<HTMLAnchorElement>('a[data-library-occurrence]') ?? [])
+        .find(item=>item.dataset.libraryOccurrence===openerKey);
       if(target)target.focus();
       else host?.parentElement?.querySelector<HTMLElement>('[data-library-navigation] button')?.focus();
     });
   }
   function link(selection:RailSelection, content:ReactNode) {
-    return <a href={withinLibrary(selection.href)} data-library-occurrence={selection.key} aria-current={selection.key===active?.key?'page':undefined} data-menu-navigation-selection=""
+    return <a href={withinLibrary(selection.href)} data-library-occurrence={selection.key} aria-current={selection.key===active?.selection.key?'page':undefined} data-menu-navigation-selection=""
       onClick={event=>{
         if(!workspace?.pane || event.button!==0 || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)return;
         event.preventDefault();
         if(!members.current())return;
-        opener.current=event.currentTarget;
         workspace.inspect('member');
-        select(selection);
+        select({ selection, openerKey: selection.key });
         dismissMenuForNavigation(event.currentTarget);
       }}
     >{content}</a>
   }
 
   const inspecting = !!active || workspace?.active === 'entry';
-  const memberList=group ? <RailMembers model={members} current={active?.key} renderLink={workspace ? link : undefined}/> : null;
+  const memberList=group ? <RailMembers model={members} moving={moving} current={active?.selection.key} renderLink={workspace ? link : undefined}/> : null;
   const rows=(entries:readonly LibraryNavigationEntry[])=>entries.map(entry=>{
     const open=entry.id===group?.id && !inspecting;
     const Icon=entry.pin ? PinIcon : entry.collection?.dynamic ? ListFilterIcon : FolderIcon;
@@ -161,7 +164,7 @@ function RailView({locale, pages, pins, collections, count, resume, currentDirec
     </>;
   }
   return <>
-    {host(<div className="space-y-0.5">
+    {host(<div data-library-rail className="space-y-0.5">
       {pages.filter(entry=>entry.id!=='collections').map(entry=>{
         const Icon=entry.id==='tracked'?LibraryBigIcon:entry.id==='continue'?BookOpenIcon:entry.collection?.liked?HeartIcon:LayersIcon;
         return <div key={entry.id} data-library-destination={entry.id}>
@@ -184,7 +187,7 @@ function RailView({locale, pages, pins, collections, count, resume, currentDirec
       {!group && !inspecting && progress && resume?.length ? <ContinueItems entries={resume} locale={locale}/>:null}
     </div>)}
     {active && group && workspace?.pane ? createPortal(
-       <MemberInspection model={members} selection={active} listHref={withinLibrary(active.href)} source={group.label} choose={select} close={close} />,workspace.pane
+       <MemberInspection model={members} visit={active} listHref={withinLibrary(active.selection.href)} source={group.label} choose={selection=>select({...active,selection})} close={close} />,workspace.pane
     ) : null}
   </>;
 }

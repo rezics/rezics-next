@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { readDiaryPage } from '../src/library/private-diary/native';
+import { readDiaryPage } from '../src/library/activity/private-diary/native';
 
 const authorization = 'Bearer current';
 

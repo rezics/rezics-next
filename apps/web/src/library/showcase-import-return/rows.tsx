@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
 import { SubjectCover, coverSubject, rowRatio } from '../subject-row';
-import type { ShelfLayout, ShelfSize } from '../shelf-params';
+import type { ShelfLayout, ShelfSize } from '../shelf/shelf-params';
 import { importLibraryWorkHref } from './navigation';
 import type { ImportLibraryRow } from './presentation';
 import { ImportLibraryVote } from './vote';

@@ -1,5 +1,5 @@
 import { useSession } from '../session/query';
-import type { SavedQueryConditionInputProps } from '../library/saved-query-editor/presentation';
+import type { SavedQueryConditionInputProps } from '../library/collections/editor/rules/saved-query-editor/presentation';
 import { ConditionEditor } from './condition-editor';
 import { searchSessionOwner } from './search-session-owner';
 

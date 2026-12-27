@@ -1,6 +1,6 @@
 import { recordedProgressPresentation } from './library-progress-labels';
 import { emptyProgressJournal } from './empty-progress-journal';
-import type { NativeProgressPresentation, NativeProgressSession } from '../../library/progress-reads';
+import type { NativeProgressPresentation, NativeProgressSession } from '../../library/activity/progress/progress-reads';
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
 

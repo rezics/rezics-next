@@ -1,4 +1,4 @@
-import { returnToShelf } from '../../library/shelf-return';
+import { returnToShelf } from '../../library/shelf/shelf-return';
 import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router';
 import { ArrowLeftIcon } from 'lucide-react';
 import { useRef } from 'react';
@@ -7,7 +7,7 @@ import { readLibraryEntryVisit } from '../../library/entry-server';
 import { libraryEntryTitle } from '../../library/entry-title';
 import { LibraryPageStatus, LibrarySignInLink } from '../../library/page-status';
 import { PersonalToolReturn, personalToolLink } from '../../library/personal-tool-return';
-import { validateShelfSearch, type ShelfSearch } from '../../library/shelf-params';
+import { validateShelfSearch, type ShelfSearch } from '../../library/shelf/shelf-params';
 import { rowRatio, SubjectCover } from '../../library/subject-row';
 import { subjectSlotReturnTo } from '../../library/subject-slot-return-context';
 import { SubjectLibrarySlot } from '../../library/subject-slot-view';

@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { loadDynamicMembers, loadEditableCollectionPage } from '../src/library/collection-load';
+import { loadDynamicMembers, loadEditableCollectionPage } from '../src/library/collections/reader/collection-load';
 import { loadCollectionPage, type CollectionMember } from '../src/library/reads';
 import type { SessionEnv } from '../src/session/client';
 import recording from '../src/kernel/recorded/library-collection-members.json';
@@ -10,7 +10,7 @@ import definitions from '../src/kernel/recorded/definitions-release.json';
 import { parseListPresentation } from '@rezics/ui/cover';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
-const { CollectionReadMembers } = await import('../src/library/collection-reading');
+const { CollectionReadMembers } = await import('../src/library/collections/reader/collection-reading');
 
 const collectionId = '00000000-0000-4000-8000-000000000001';
 const stamp = '2026-10-31T00:00:00.000Z';

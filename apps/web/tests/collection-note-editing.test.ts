@@ -3,7 +3,7 @@ import {
   applyCollectionMemberEditPlan,
   buildCollectionMemberEditPlan,
   type CollectionMemberEditOperation,
-} from '../src/library/collection-editor';
+} from '../src/library/collections/editor/collection-editor';
 import type { CollectionMember } from '../src/library/reads';
 
 const occurrence = (id: string, note: string | null) =>

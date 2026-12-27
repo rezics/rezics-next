@@ -7,8 +7,8 @@ import {
   type ExplorationRun,
 } from '@rezics/document/atlas';
 import { Button } from '@rezics/ui/shadcn/button';
-import { LibraryNavigation } from '../library/library-nav';
-import { useCurrentLibraryNavigation } from '../library/pins-current';
+import { LibraryNavigation } from '../library/workspace/library-nav';
+import { useCurrentLibraryNavigation } from '../library/workspace/pins-current';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';

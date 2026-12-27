@@ -324,12 +324,14 @@ async function verify(output: string, sandbox: string) {
     assert.equal(await page.locator('#library-search').inputValue(), 'Aurora');
     await page.waitForFunction(() => document.querySelectorAll('.game-tile').length === 1);
     await game('Aurora II').click({ button: 'right' });
+    await menu('Collections and cover');
     await dialog.getByLabel('Local cover image').setInputFiles(join(root, '.temp/app/launcher.png'));
     await byButton('Reset cover').waitFor();
     await click('Done');
     await page.reload();
     await games.locator('canvas.local-cover').waitFor();
     await game('Aurora II').click({ button: 'right' });
+    await menu('Collections and cover');
     await click('Reset cover');
     await byButton('Choose cover').waitFor();
     await click('Done');

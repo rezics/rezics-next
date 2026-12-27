@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { LibraryNavigation } from '../library-nav';
+import { LibraryNavigation } from './library-nav';
 import { LibrarySections } from './sections';
 
 export function CollectionSections({ id, directoryHref, ...sources }: {

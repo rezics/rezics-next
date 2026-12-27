@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { savedRuleReadyId, savedRuleUnavailableId } from '../src/kernel/fake/collection-rules';
-import { CollectionRuleEditor } from '../src/library/collection-rule-editor';
+import { CollectionRuleEditor } from '../src/library/collections/editor/rules/collection-rule-editor';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
 

@@ -3,8 +3,8 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { compile } from 'tailwindcss';
-import { CollectionMemberList, CollectionSubjectList } from '../src/library/collection-editor';
-import type { CollectionListPresentations } from '../src/library/collection-presentation';
+import { CollectionMemberList, CollectionSubjectList } from '../src/library/collections/editor/collection-editor';
+import type { CollectionListPresentations } from '../src/library/collections/collection-presentation';
 import { subjectOf, type CollectionMember } from '../src/library/reads';
 import recorded from '../src/kernel/recorded/library-collection-members.json';
 import { m } from '../src/paraglide/messages.js';
@@ -15,7 +15,7 @@ const app = join(import.meta.dir, '..');
 const root = join(app, '../..');
 
 async function editorActionStyles() {
-  const files = ['apps/web/src/library/collection-editor.tsx', 'packages/ui/src/shadcn/button.tsx'];
+  const files = ['apps/web/src/library/collections/editor/collection-editor.tsx', 'packages/ui/src/shadcn/button.tsx'];
   const [sources, theme, preflight] = await Promise.all([
     Promise.all(files.map((path) => Bun.file(join(root, path)).text())),
     Bun.file(Bun.resolveSync('tailwindcss/theme.css', app)).text(),
@@ -256,8 +256,8 @@ test('owner preview retains loaded occurrences and authentic cover choices, inde
   const { Window } = await import('happy-dom');
   const { collectionStoryMembers } = await import('../src/kernel/fake/collection-stories');
   const { loadedCoverOptions, loadedCoverAvailability, draftCoverPreview } =
-    await import('../src/library/collection-presentation-review/model');
-  const { CollectionPresentationFields } = await import('../src/library/collection-editor');
+    await import('../src/library/collections/editor/collection-presentation-review/model');
+  const { CollectionPresentationFields } = await import('../src/library/collections/editor/collection-editor');
   const { useState } = await import('react');
   const window = new Window({ url: 'https://rezics.example/en/collections/example', width: 390 });
   const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });

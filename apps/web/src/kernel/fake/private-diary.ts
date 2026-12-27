@@ -1,8 +1,8 @@
 import { recordedProgressPresentation } from './library-progress-labels';
 import type { DiaryOccurrence, DiaryPage } from '@rezics/client';
 import type { ProgressSessionJournal, ProgressSessionJournalPatch } from '@rezics/progress';
-import type { NativeProgressSession } from '../../library/progress-reads';
-import type { ConsumptionSummary, ReportedYearSummary } from '../../library/private-diary/native';
+import type { NativeProgressSession } from '../../library/activity/progress/progress-reads';
+import type { ConsumptionSummary, ReportedYearSummary } from '../../library/activity/private-diary/native';
 import type { KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules';
 

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { CollectionAccessState } from '../../../library/collection-access';
+import { CollectionAccessState } from '../../../library/collections/collection-access';
 import { m } from '../../../paraglide/messages.js';
 import { PatternStory, pagePaths } from '../../page';
 

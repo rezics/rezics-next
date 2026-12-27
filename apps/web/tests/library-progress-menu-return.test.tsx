@@ -65,17 +65,17 @@ const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/ker
 const { LibrarySections } = await import('../src/library/workspace/sections');
 const { LibraryApplicationContext } = await import('../src/library/application');
 const { libraryApplication } = await import('../src/session/library-application');
-const { loadProgressIndex, loadProgressSession } = await import('../src/library/progress-reads');
-const { CurrentViewerProgressIndexPage } = await import('../src/library/progress-page');
-const { ProgressSessionPage } = await import('../src/library/progress-session');
-const server = await import('../src/library/progress-server');
+const { loadProgressIndex, loadProgressSession } = await import('../src/library/activity/progress/progress-reads');
+const { CurrentViewerProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
+const { ProgressSessionPage } = await import('../src/library/activity/progress/progress-session');
+const server = await import('../src/library/activity/progress/progress-server');
 const unexpectedIndexRead = () => {
   throw new Error('Unexpected second source of owner progress data');
 };
 const indexRead = spyOn(server, 'readCurrentViewerProgressIndex').mockImplementation(unexpectedIndexRead);
 const plainIndexRead = spyOn(server, 'readProgressIndex').mockImplementation(unexpectedIndexRead);
 const { progressIndexReturnSelectionFromLocationState, progressReturnContextFromLocationState } =
-  await import('../src/library/progress-start-draft-navigation');
+  await import('../src/library/activity/progress/progress-start-draft-navigation');
 const { getLocale, setLocale, localizeUrl, deLocalizeUrl } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 const oldLocale = getLocale();

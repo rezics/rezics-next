@@ -37,7 +37,7 @@ a read-only group, delayed refresh, owner revocation cancellation and draft-prot
 
 ## Recognizable and exact identity
 
-Each admitted Collection window shares one optional [Library choice read](../../library/collection-choice.ts)
+Each admitted Collection window shares one optional [Library choice read](../../library/collections/collection-choice.ts)
 for its acting account, exact resource and locale. The [mounted view](collection-title.tsx) bounds it to ten
 seconds independently of grant admission. Discard the label on replacement or loss of that window or session.
 Account identities and return addresses cannot name a Collection. A missing or mismatched title leaves the

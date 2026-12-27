@@ -5,7 +5,7 @@ import { prepareNativeBulkUndo } from '../src/library/bulk-operation-undo-native
 import type { OperationAddress } from '../src/library/bulk-operation-recovery-native';
 import { receiveUndoEvidence } from '../src/library/bulk-operation-undo-evidence';
 import type { BulkUndoRead } from '../src/library/bulk-operation-undo-evidence';
-import type { LibraryRestoreInput } from '../src/library/entries-read';
+import type { LibraryRestoreInput } from '../src/library/shelf/entries-read';
 
 import { id, operation, outcome } from './bulk-operation-undo-fixtures';
 const ready = {

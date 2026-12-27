@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { withPlatformClosedRecognition } from '../src/kernel/platform-closed.ts';
-import { loadProgressSession, recordProgress } from '../src/library/progress-reads.ts';
+import { loadProgressSession, recordProgress } from '../src/library/activity/progress/progress-reads.ts';
 import type { SessionEnv } from '../src/session/client.ts';
 import { newCsrfToken } from '../src/session/csrf.ts';
 import type { SessionStore } from '../src/session/store.ts';

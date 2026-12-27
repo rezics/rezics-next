@@ -19,9 +19,9 @@ import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pin
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, PatternStory, libraryHeadingReady, pagePaths, pageReady, type PageStoryContext } from '../../page';
-import { MineCollectionsPageView } from '../../../library/mine-collections-page';
-import { readMineCollectionsPage } from '../../../library/mine-collections-route';
-import { readLibraryPinsPage } from '../../../library/pins-read';
+import { MineCollectionsPageView } from '../../../library/collections/directory/mine-collections-page';
+import { readMineCollectionsPage } from '../../../library/collections/directory/mine-collections-route';
+import { readLibraryPinsPage } from '../../../library/workspace/pins-read';
 import collectionRecording from '../../../kernel/recorded/library-collection.json';
 import collectionsRecording from '../../../kernel/recorded/library-collections.json';
 

@@ -1,9 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { CollectionGuideStart } from '../../library/collection-public-reading/guide-start';
+import { CollectionGuideStart } from '../../library/collections/reader/collection-public-reading/guide-start';
 import {
   readSharedCollectionContext,
   readSharedCollectionMember,
-} from '../../library/collection-public-reading/guide-start-query';
+} from '../../library/collections/reader/collection-public-reading/guide-start-query';
 import { m } from '../../paraglide/messages.js';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
