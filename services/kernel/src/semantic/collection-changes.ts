@@ -60,12 +60,15 @@ async function observe<T>(
   const rated = plan?.suffix;
   // System identity, topology, restore and local domain, allocator configuration
   // and issuance, or one routed loss probe and one bounded change seek.
+  // All observations pin the turn sequence. Opening also pays for leader
+  // election, both lane probes and rotation even on a busy attempt.
+  const controls = plan ? 13 : 16;
   charge({
     candidateKeys: 0,
-    nativeRows: 16 + limit + identity + (rated ? rated.rows + limit : 0),
+    nativeRows: controls + 4 + limit + identity + (rated ? rated.rows + limit : 0),
     identityMetadataRows: identity,
     emptySeeks: (limit ? 3 : 1) + identity + (rated?.points ?? 0),
-    nativePoints: 12 + identity + (rated?.points ?? 0),
+    nativePoints: controls + identity + (rated?.points ?? 0),
     witnessKeys: 0,
     statements: 1,
     bytes: statementBytes(plan?.sql ?? barrier) + 512 + 80 * limit + (rated?.bytes ?? 0) + (identity ? 8192 : 0),
