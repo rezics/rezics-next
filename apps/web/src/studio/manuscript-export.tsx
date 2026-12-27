@@ -114,7 +114,12 @@ function ExportVisit({ owner, title, binding, current }: Props) {
     setDelivery(undefined);
   }
 
-  async function run(attempt: ManuscriptExportJob, ready?: ManuscriptPreview, output?: (() => void) | EpubProof) {
+  async function run(
+    attempt: ManuscriptExportJob,
+    ready?: ManuscriptPreview,
+    output?: (() => void) | EpubProof,
+    selection?: Blob | (() => void),
+  ) {
     if (!current() || request.current) return;
     const operation = new AbortController();
     const { signal } = operation;
@@ -148,7 +153,18 @@ function ExportVisit({ owner, title, binding, current }: Props) {
         }
       } else {
         const result = await attempt.prepare(signal, setProgress);
-        if (!signal.aborted && current() && result) setReview(result);
+        if (!signal.aborted && current() && result) {
+          setReview(result);
+          if (typeof selection === 'function') selection();
+          else if (selection) {
+            try {
+              downloadLocalBlob(selection, 'Studio-selection-' + result.outline.slice(-8) + '.json');
+              setDelivery('requested');
+            } catch {
+              setDelivery('failed');
+            }
+          }
+        }
       }
     } catch (error) {
       if (signal.aborted || !current()) return;
@@ -317,6 +333,7 @@ function ExportVisit({ owner, title, binding, current }: Props) {
             setIssue(undefined);
             setDelivery(undefined);
           }}
+          onSelection={(action) => void run(job, undefined, undefined, action)}
           onDeliver={(file, output) => void run(job, file, output)}
         >
           {delivery === 'epubFailed' ? (
