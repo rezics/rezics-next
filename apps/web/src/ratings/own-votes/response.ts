@@ -37,7 +37,7 @@ const cover = Type.Union([
   ),
   Type.Null(),
 ]);
-const subject = Type.Object(
+export const voteSubjectSchema = Type.Object(
   {
     id: uuid,
     type: Type.String(),
@@ -115,7 +115,7 @@ const entry = Type.Object(
   {
     targetId: uuid,
     questionId: uuid,
-    subject,
+    subject: voteSubjectSchema,
     subjectHref: Type.String(),
     question,
     realmTitle: Type.Optional(Type.String({ minLength: 1, maxLength: 1024 })),

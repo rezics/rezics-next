@@ -124,7 +124,10 @@ draft preservation and retirement.
 
 ## Rating presentation
 
-The shared Subject, Book and discovery controls offer public or private visibility for each score.
+The shared Subject, Book and discovery controls offer public or private visibility for each shared score.
+The Book dialog also opens [My questions](../../ratings/personal-questions/README.md) for private
+criteria. The [same owner commands](../../ratings/personal-questions/actions.ts) handle the book and
+the exact original clear in My ratings. Personal answers have no visibility selector.
 New ratings use the account preference, initially private. A current score uses its saved audience.
 The score editor saves the visibility and value together. Choosing a point or changing the audience on
 a Book stages the change until the reader saves. A script-free form offers explicit public and private choices, preserving

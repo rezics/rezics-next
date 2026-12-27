@@ -94,6 +94,8 @@ export const operationGroups = {
   'follow.put': 'personal_library',
   'geo.query': 'geo_read',
   'geo.place_candidate': 'geo_manage',
+  'rating.personal_directory': 'personal_library',
+  'rating.personal_answers': 'personal_library',
   'rating.personal_questions': 'personal_library',
   'rating.personal_question_create': 'personal_library',
   'rating.personal_question_lifecycle': 'personal_library',

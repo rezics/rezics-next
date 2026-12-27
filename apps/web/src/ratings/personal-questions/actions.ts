@@ -1,13 +1,12 @@
-import type { KernelClient } from '@rezics/client';
+import type { KernelClient, PersonalQuestionPage } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
-import { validVoteRevision } from '../../ratings/question-contract';
-import { createOwnVoteClient } from '../../ratings/own-votes/transport';
+import { validVoteRevision } from '../question-contract';
+import { createOwnVoteClient } from '../own-votes/transport';
 import type { SessionEnv } from '../../session/client';
 import { prepareExpectedReader, validExpectedReader, type ExpectedReader } from '../../session/expected-reader';
 
-type Questions = KernelClient['me']['rating-questions'];
-export type PersonalQuestionPage = NonNullable<Awaited<ReturnType<Questions['get']>>['data']>;
+export type { PersonalQuestionPage };
 export type PersonalQuestion = PersonalQuestionPage['questions'][number];
 export type PersonalState = PersonalQuestion['lifecycle']['state'];
 export type QuestionAction =

@@ -137,6 +137,29 @@ test('a personal criterion keeps its meaning and independent, uncounted answers 
     expect(last.next).toBeNull();
     expect(new Set([...page.questions, ...last.questions].map((q) => q.id)).size).toBe(21);
 
+    // A fresh visit can recover a question by name without carrying any book identity.
+    const directory = path + ':directory';
+    const find = { state: 'active', prefix: 'ｃhar' };
+    const search = await call('POST', directory, member, find);
+    expect(search.headers.get('cache-control')).toContain('no-store');
+    const names = await json(search);
+    expect(names.questions).toHaveLength(20);
+    expect(names.questions[0]).not.toHaveProperty('answer');
+    expect(names.next).toBeString();
+    const resume = { ...find, cursor: names.next };
+    const tail = await json(await call('POST', directory, member, resume));
+    expect(new Set([...names.questions, ...tail.questions].map((q) => q.id)).size).toBe(21);
+    expect(tail.next).toBeNull();
+    expect((await call('POST', directory, outsider, resume)).status).toBe(400);
+    for (const change of [{ prefix: 'char' }, { state: 'retired' }, { ownerId: outsider.id }])
+      expect((await call('POST', directory, member, { ...resume, ...change })).status).toBe(400);
+    expect((await json(await call('POST', directory, member, { ...find, prefix: 'Ch%' }))).questions).toEqual([]);
+    expect((await json(await call('POST', directory, outsider, find))).questions).toEqual([]);
+    const compare = path + ':answers';
+    expect((await call('POST', compare, outsider, { questionId: id })).status).toBe(404);
+    expect((await call('POST', compare, member, { questionId: STANDARD_QUESTION_ID })).status).toBe(404);
+    expect((await call('POST', compare, member, { questionId: id, cursor: names.next })).status).toBe(400);
+
     // A type correction between visits leaves only the exact saved slot available to its owner.
     const slot = `${path}/${id}/answers/${second}`;
     const exact = `${prefix}&questionId=${id}`;
@@ -152,6 +175,16 @@ test('a personal criterion keeps its meaning and independent, uncounted answers 
     expect((await json(await call('GET', exact, member))).questions).toMatchObject([
       { id, targetChanged: true, answer: { units: 0, revision: 1 } },
     ]);
+    const across = await json(await call('POST', compare, member, { questionId: id }));
+    expect(across).toMatchObject({
+      question: { id, ...definition },
+      canClear: true,
+      answers: [
+        { targetId: subject.id, units: 5, targetState: 'current' },
+        { targetId: second, units: 0, targetState: 'retyped', revision: 1 },
+      ],
+      next: null,
+    });
     const current = { expectedLifecycleRevision: 1, expectedRevision: 1 };
     expect((await call('PUT', slot, member, { ...current, units: 6 })).status).toBe(400);
     expect((await call('PUT', slot, outsider, { ...current, units: null })).status).toBe(404);
