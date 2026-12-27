@@ -37,6 +37,26 @@ and can continue or open the existing sign-in form to switch accounts. A `prompt
 interactive sign-in. The projection is advice only; `/authorize` and `/signin` still evaluate the current native
 session and request when used.
 
+## Sign-in providers
+
+Ordinary login reads enabled providers from the `X-Rezics-Social-Providers` header on the existing
+`/signin/page` response. The provider choice is separate from account-operation and step-up authentication.
+Selecting a provider retires idle autofill and starts one `POST /signin/social/start`. The browser generates a
+fresh 32-byte base64url flow, stores the flow, purpose, provider and bounded login query in the initiating tab,
+and navigates to the selected provider's HTTPS origin. A link also names the reviewed account. Local continuation
+records expire after 15 minutes. No password, provider token or returned email goes into browser storage.
+
+Only the exact return marker for that tab and purpose may consume the flow for one `POST /signin/social/finish`.
+A login requires a native `login` proof with empty scope and the `federated` method, including the usual
+authenticator challenge when required. Lost acknowledgements use the session check. The original query goes
+through `signInTarget` and the callback marker never becomes an authorization parameter.
+
+An unlinked provider may suggest its verified email on the mounted login form. The visitor must still authenticate
+an existing account or choose Standard signup. Only that explicit choice starts the password form. Ordinary signup
+continues to default to Enhanced. After native sign-in the visitor reviews the provider on Security, where linking
+requires a new authorization. They can resume the original request whether they link or skip it.
+
+
 ## Select a saved account or add one
 
 Continue belongs to the active identity. Show the chooser's optional display name with the admitted

@@ -24,6 +24,13 @@ See [Better Auth][better-auth], [credential effects][credential-effects] and [se
 The credential catalogue includes passwords, passkeys, TOTP with backup codes, and account-owned signing
 keys used through `private_key_jwt`. Either kind of actor can use a signing key. [Passkeys][auth-passkeys]
 currently require a human’s own account. [Native checks](../../services/auth/src/passkeys.ts)
+
+People with Standard protection can [link a sign-in provider](../../services/auth/sign-in.md#linked-sign-in-providers)
+in Security after a fresh password or passkey sign-in. A provider subject belongs to one account.
+Matching email addresses never create a link. A linked provider can start an ordinary browser login
+with the account's existing second factor. It cannot authorize credential changes or replace the
+last password or passkey. Disconnecting a provider ends the account's social sessions and pending
+social second-factor challenges. Password recovery and an upgrade to Enhanced remove all links.
 require user presence and user verification for `rp.id = rezics.com`.
 
 Auth reads signup requirements and the current viewer through its same-origin POST after the page mounts.
@@ -53,7 +60,7 @@ change. The only bootstrap credential must be usable outside the account’s [Va
 
 | Protection | Returning sign-in | New installation | Security changes |
 | --- | --- | --- | --- |
-| Standard | Password or verified passkey, plus any configured phone factor | Same, with optional approval | Fresh verification under the current policy |
+| Standard | Password, verified passkey or linked provider, plus any configured phone factor | Same, with optional approval | Fresh password or passkey with any configured phone factor |
 | Enhanced (default for new passwordless accounts) | Verified passkey and the enrolled installation's signature | Verified passkey and explicit confirmation from an existing approver | Fresh, action-specific approver confirmation |
 | Advanced | Verified primary passkey and a separate external security key | Both proofs and existing device approval | Fresh hardware and approver confirmation |
 
@@ -127,7 +134,7 @@ Enable, replacement and removal advance the native Access authentication floor b
 and retire all existing sessions. If the floor advances but Auth cannot commit, the previous factor state survives and
 the owner signs in against that state to make a new attempt.
 
-Better Auth verifies the primary password or passkey before Auth returns a five-minute opaque challenge. Auth keeps
+Auth verifies the primary password, passkey or linked provider before returning a five-minute opaque challenge. It keeps
 the original actor, client, scopes, factor generation, Access floor and presented session binding. A challenge cannot
 establish any session, refresh freshness or carry token authority by itself. The same completion boundary serves
 sign-in and step-up. Backup verification removes one keyed code digest in the same Auth transaction that consumes the
@@ -148,8 +155,8 @@ human credential must leave a password or passkey. A signing key cannot replace 
 Sensitive operations require fresh authentication from verified session evidence. The caller cannot supply
 the time. The step-up contract pairs `x-step-up` with `x-action` and specifies maximum authentication age
 and acceptable methods. Failure requires HTTP 401, a Bearer `insufficient_user_authentication` challenge and
-`max_age`. Claims `auth_time` and `amr` convey freshness and methods (`pwd`, `hwk` for passkeys, `otp`, and
-`mfa` for two factors).
+`max_age`. Claims `auth_time` and `amr` convey freshness and methods (`pwd`, `hwk` for passkeys,
+`federated` for linked providers, and `otp` and `mfa` after a second factor).
 
 [Credential effects][credential-effects] enforce 600 seconds for an own-human action. [Website authorization][website]
 honors OIDC `max_age`. The [generic request contract][request-access] still lacks the universal step-up metadata

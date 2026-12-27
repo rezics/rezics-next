@@ -812,6 +812,8 @@ export const securityActivityKinds = [
   'sign_in',
   'passkey_added',
   'passkey_removed',
+  'social_linked',
+  'social_unlinked',
   'password_changed',
   'email_changed',
   'authenticator_enabled',

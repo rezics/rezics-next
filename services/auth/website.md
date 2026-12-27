@@ -272,7 +272,7 @@ is disabled. Expired physical rows wait for retention.
 ## Prune expired protocol state
 
 `internal.pruneExpiredProtocolState(batch)` removes at most one batch (1 through
-1000, default 1000) of expired access tokens, refresh tokens, refresh families,
+1000, default 1000) of expired DPoP replay records, social flows, device authorizations, access tokens, refresh tokens, refresh families,
 client assertions and recent logout evidence per invocation. Removing a family
 never revives a token, because the provider refuses tokens of a missing family.
 The Cost table derives expiry-index admission and distinguishes the primitive

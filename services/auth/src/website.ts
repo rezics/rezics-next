@@ -1,4 +1,4 @@
-import { isInteractiveAuthenticationMethods, LAUNCHER_DEVICE_SCOPES, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
+import { isSignInAuthenticationMethods, LAUNCHER_DEVICE_SCOPES, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
 import { nativeProtocolClient } from './erasure-attribution.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
@@ -248,7 +248,7 @@ export function websiteRoutes(input: {
       session.expiresAt <= new Date() ||
       !Number.isSafeInteger(session.authTime) ||
       session.authTime > Math.floor(Date.now() / 1000) ||
-      !isInteractiveAuthenticationMethods(session.authMethods.split(' '))
+      !isSignInAuthenticationMethods(session.authMethods.split(' '))
     )
       deny('invalid_grant');
     const protectedSession = await database.query<{ temporary: boolean | null }>(

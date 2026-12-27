@@ -45,6 +45,7 @@ import {
 import { SecurityTargetReturnView } from './security-target-return-view';
 import { SecurityEmailChangeView, type EmailChangeLease } from './security-email-change-view';
 import type { EmailChangeTarget, EmailChangeTransport } from './security-email-change';
+import { SecuritySocial, type SocialTransport } from './security-social';
 import { SecurityAuthenticatorView, type AuthenticatorLease } from './security-authenticator-view';
 import type { AuthenticatorTarget, AuthenticatorTransport } from './security-authenticator';
 import {
@@ -109,6 +110,7 @@ type SecurityOperation =
   | { kind: 'passkey-rename' }
   | { kind: 'email-change' }
   | { kind: 'authenticator' }
+  | { kind: 'social' }
   | { kind: 'device-reduction' }
   | OtherSessionsOperation
   | {
@@ -147,6 +149,7 @@ type SecurityPageSource = Omit<SecuritySource, 'load'> & {
   readOtherSessions?: typeof loadSecurityPage;
   emailChange?: EmailChangeTransport;
   authenticator?: AuthenticatorTransport;
+  social?: SocialTransport;
 };
 type SecurityPageProps = {
   initial?: SecurityLoadResult;
@@ -212,6 +215,7 @@ function SecurityPageView({
   const [loadState, setLoadState] = useState<LoadState>('loading');
   useSecurityEntry(loadState === 'ready');
   const [accountId, setAccountId] = useState('');
+  const [showSocial, setShowSocial] = useState(false);
   const [protectedOwner, setProtectedOwner] = useState('');
   const protectedAccount = !!accountId && protectedOwner === accountId;
   const [page, setPage] = useState<SecurityPageEnvelope | null>(null);
@@ -613,7 +617,7 @@ function SecurityPageView({
 
   function beginPrivateSecurityAction(
     target: EmailChangeTarget | AuthenticatorTarget,
-    kind: 'email-change' | 'authenticator' | 'device-reduction',
+    kind: 'email-change' | 'authenticator' | 'device-reduction' | 'social',
   ): EmailChangeLease | AuthenticatorLease | null {
     if (
       activeOperation.current ||
@@ -944,17 +948,37 @@ function SecurityPageView({
     );
   }
 
+  function readSessions(caller: AbortSignal) {
+    return (
+      securitySource?.readOtherSessions
+        ? privateAuthRead(securitySource.readOtherSessions, caller)
+        : loadSecurityPage(caller)
+    ).catch(() => ({ kind: 'unavailable' as const }));
+  }
+
+  // Unlink revokes provider sessions. Do not keep their old count or actions beside the new link state.
+  async function refreshProviderSessions(held: AuthenticatorLease) {
+    const result = await readSessions(held.signal);
+    if (!held.isCurrent() || !page) return;
+    const current = result.kind === 'ready' ? parseSecurityPage(result.page) : null;
+    if (
+      result.kind === 'signed-out' ||
+      result.kind === 'denied' ||
+      (current && (current.viewer.account_id !== accountId || current.viewer.session_id !== page.viewer.session_id))
+    ) {
+      clearPrivateData(result.kind === 'signed-out' ? 'signed-out' : 'failure', m.auth_security_action_unverified());
+      return;
+    }
+    adviceGeneration.current++;
+    replaceInventory(current ?? { ...page, sessions: { kind: 'unavailable' } });
+  }
+
   async function checkOtherSessions() {
     const held = activeOperation.current;
     if (held?.kind !== 'other-sessions' || held.phase !== 'readback' || held.reading) return;
     const attempt: OtherSessionsOperation = { ...held, reading: true, unavailable: false };
     updateOperation(attempt);
-    const caller = lifetime.current.signal;
-    const result = await (
-      securitySource?.readOtherSessions
-        ? privateAuthRead(securitySource.readOtherSessions, caller)
-        : loadSecurityPage(caller)
-    ).catch(() => ({ kind: 'unavailable' as const }));
+    const result = await readSessions(lifetime.current.signal);
     if (!sameOtherSessionsAuthority(attempt)) return;
     const current = result.kind === 'ready' ? parseSecurityPage(result.page) : null;
     if (
@@ -1611,6 +1635,7 @@ function SecurityPageView({
                     email={showEmail}
                     password={showPasswordForm}
                     authenticator={showAuthenticator}
+                    social={showSocial}
                     passkeys={passkeysLoad.kind !== 'hidden'}
                   />
                 ) : null}
@@ -1665,6 +1690,31 @@ function SecurityPageView({
                     />
                   ) : null}
 
+                  {page && ((!initial && !securitySource) || securitySource?.social) ? (
+                    <SecuritySocial
+                      key={`social:${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
+                      accountId={accountId}
+                      email={
+                        identity.state.kind === 'ready' && identity.state.accountId === accountId
+                          ? identity.state.email
+                          : null
+                      }
+                      protectedAccount={protectedAccount}
+                      visibility={setShowSocial}
+                      refreshSessions={refreshProviderSessions}
+                      disabled={operationBlocked}
+                      begin={() =>
+                        beginPrivateSecurityAction({ accountId, sessionId: page.viewer.session_id }, 'social')
+                      }
+                      source={securitySource?.social}
+                      navigate={(url) => {
+                        if (departure)
+                          departure.current.allow =
+                            !passwordDraftPresent && !passkeyName.trim() && !passkeyRenameDrafts.size;
+                        window.location.assign(url ?? STEP_UP_URL);
+                      }}
+                    />
+                  ) : null}
                   {page && showAuthenticator ? (
                     <SecurityAuthenticatorView
                       key={`authenticator:${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}

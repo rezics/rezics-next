@@ -5,6 +5,7 @@ import { m } from '../../../paraglide/messages.js';
 import { initial, otherSessionsInitial } from './fixtures';
 import type { AccountIdentitySource } from '../../../account-identity';
 import type { SecuritySource } from '../../../security-reconciliation';
+import type { SocialTransport } from '../../../security-social';
 import type { AuthenticatorTransport } from '../../../security-authenticator';
 import {
   AuthStory,
@@ -41,6 +42,11 @@ export const Owner = {
           revokeAll: async () => Response.json({}),
           revokeOthers: async () => ({ kind: 'accepted', revokedCount: 1 }),
           readOtherSessions: async () => ({ kind: 'ready', page: initial.page! }),
+          social: {
+            read: async () => ({ providers: ['google', 'github', 'microsoft', 'discord', 'x'], linked: ['github'] }),
+            change: async () => 'step-up',
+            start: async () => 'step-up',
+          },
           authenticator: authenticatorSetup,
           emailChange: async ({ action }) => (action === 'status' ? { kind: 'idle' } : { kind: 'unknown' }),
           read: async () => ({ kind: 'unavailable' }),
@@ -50,6 +56,35 @@ export const Owner = {
     </AuthStory>
   ),
 };
+function ProviderRemovalExample() {
+  const linked = useRef(true);
+  const social: SocialTransport = {
+    read: async () => ({ providers: ['google', 'github'], linked: linked.current ? ['github'] : [] }),
+    start: async () => 'denied',
+    change: async () => {
+      linked.current = false;
+      return 'unlinked';
+    },
+  };
+  return (
+    <AuthStory>
+      <SecurityPage
+        initial={otherSessionsInitial}
+        identitySource={identitySource}
+        inventorySource={emptyInventory}
+        securitySource={{
+          social,
+          readOtherSessions: async () => ({ kind: 'ready', page: initial.page! }),
+          read: async () => ({ kind: 'unavailable' }),
+          act: async () => ({ kind: 'unknown' }),
+        }}
+      />
+    </AuthStory>
+  );
+}
+
+export const ProviderRemoval = { render: () => <ProviderRemovalExample /> };
+
 export const SignOutEverywhereInterrupted = {
   render: () => (
     <AuthStory>

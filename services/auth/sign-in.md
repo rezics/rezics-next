@@ -49,6 +49,43 @@ the exact DER batch attestation certificate of external, non-exportable, user-ve
 An empty trust list disables enrollment. Every subsequent hardware proof checks current trust. Either key can
 sign in and approve a sensitive action alongside the approver proof. Recovery requires the registered spare.
 
+## Linked sign-in providers
+
+Only a Standard human account can link Google, GitHub, Microsoft, Discord or X. The issuer stores the
+provider and its stable subject in the native `account` table under the same owner and erasure fence
+as the password row. Each subject can belong to one owner, with one link per provider per owner.
+Auth stores no provider tokens or email on these rows. A verified email can help the person enter
+their usual login. Equality with an existing address gives no authority to sign in or link.
+
+Ordinary sign-in advertises [configured providers](configuration.md#sign-in-providers) in
+`X-Rezics-Social-Providers` on the sign-in page response. Device approval and private account
+operations require native authentication. Private `GET /signin/social/links` returns
+`{ account_id, providers, linked }` for the current first-party human browser session. The linked
+list includes providers the owner can still remove after the host disables them.
+
+Use same-origin `POST /signin/social/start` with `{ provider, action, flow }` and include
+`reviewed_account_id` for `action: "link"`. The browser generates a 32-byte base64url flow value and
+retains it for this tab. After the provider returns to `GET /api/auth/callback/<provider>`, the same
+tab calls `POST /signin/social/finish` with `{ flow }`. The initiating session must still match.
+Auth encrypts the attempt in an HttpOnly issuer cookie for ten minutes. The callback checks state,
+consumes its digest before exchanging the code with PKCE and replaces the cookie with a two-minute
+completion. The matching tab consumes that digest once. Losing the unlogged rows requires a fresh start.
+Linking requires a password or passkey verified within 600 seconds at both ends, with any enrolled
+second factor. The issuer locks and rechecks the session and account before returning `{ linked }`.
+
+For `action: "signin"` an unknown subject receives 404 `{ error: "not_linked", provider, email? }`.
+A matching subject enters the native login policy with `client_id: "login"`, empty scope and primary
+`federated`. The same suspension, account epoch and phone factor checks apply. A 202 challenge
+continues through `POST /signin/authenticator`. Only success replaces the previous session and allows
+the Website code exchange. Neither `federated` nor `federated otp mfa` confers native step-up authority.
+
+Use `POST /signin/social/unlink` with `{ provider, reviewed_account_id }` from a fresh native sign-in.
+The transaction removes the link and retires every pending social second-factor challenge and social
+session for that owner. The authentication method records no individual provider. The current native
+session stays active. As with signing out other sessions, issued access tokens can last up to five
+minutes and the retired sessions cannot refresh. The response is `{ unlinked }`. Password recovery
+and an upgrade to Enhanced remove every linked provider. Account deletion erases the native rows.
+
 ## Passkeys and credential freshness
 
 Admit discoverable authentication options at the plugin HTTP boundary using the pinned producer's
@@ -66,8 +103,8 @@ authn_epoch, auth_time and amr. Opaque IDs retain the Security 1024-code-unit bo
 escaping; numbers are nonnegative safe integers (17-byte allowance). Scope strings retain Security's 128-unit
 bound. The proof formula is `securityResponseByteBudgets(N).session`, where N is the submitted fixed profile's
 deduplicated scope count, not a catalogue or current-session count. Native normalization sorts/deduplicates the
-submitted scopes; acknowledgement requires that exact ordered scope, fixed client and one pwd or pop method
-matching the submitted path. Each call has one five-second lifetime through bounded body completion, preserving
+submitted scopes. Acknowledgement requires that exact ordered scope, fixed client and the method matching
+the submitted path. Only the empty-scope `login` profile accepts `federated`. Each call has one five-second lifetime through bounded body completion, preserving
 same-origin cookies, no-store, redirect rejection and the installed one-POST password / options-plus-assertion cost.
 The four-minute browser options cache retains only admitted options and is shared by conditional mediation and an
 explicit prompt. This receiving contract adds no native authorization or currentness policy and does not restrict

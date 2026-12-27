@@ -10,7 +10,7 @@ import { activityMessages } from '../activity-messages';
 import { accountDataMessages } from '../account-data-messages';
 import { sharingMessages } from '../sharing-messages';
 import { AuthPage } from '../frame';
-import { AuthActions, AuthHelp, AuthTask, AuthTaskSection } from '../auth-task-view';
+import { AuthActions, AuthHelp, AuthNotice, AuthTask, AuthTaskSection } from '../auth-task-view';
 import { RECOVERY_COMPLETE_NOTICE_KEY } from '../api';
 import {
   passkeyAutofillSupported,
@@ -19,8 +19,26 @@ import {
   signInWithPasskey,
   type PasskeySignInResult,
 } from '../passkeys';
-import { completeSignInFactor, signIn, signInTarget, type SignInResult } from '../sign-in';
-import type { SignInChallenge } from '../sign-in-transport';
+import {
+  completeSignInFactor,
+  signIn,
+  signInTarget,
+  signInResult,
+  SIGN_IN_CLIENT_ID,
+  SIGN_IN_SCOPE,
+  type SignInResult,
+} from '../sign-in';
+import { submitSocialSignIn, type SignInChallenge } from '../sign-in-transport';
+import { SocialSignIn } from '../social-sign-in';
+import {
+  consumeAttempt,
+  linkDestination,
+  rememberLink,
+  socialProviders,
+  startSocial,
+  type SocialAttempt,
+  type SocialProvider,
+} from '../social';
 import { AuthenticatorChallengeView } from '../authenticator-challenge-view';
 import type { AuthenticatorMethod } from '../authenticator-code-field';
 import { ErrorAlert } from '../alert';
@@ -34,7 +52,7 @@ import {
 } from '../step-up';
 import { LoginAttempt, useLoginJourney } from '../login-attempt';
 import { LoginReturnView } from '../login-return-view';
-import { type LoginPhase, type LoginReturnHistory } from '../login-return';
+import { loginResultPhase, type LoginPhase, type LoginReturnHistory } from '../login-return';
 import { changeAccount, savedAccounts, type AccountAction } from '../browser-accounts';
 import { loadSignInPage, loadSignInPageForJourney } from '../signin-page';
 import {
@@ -123,6 +141,9 @@ export function SignInPage({ initialHistory }: { initialHistory?: LoginReturnHis
     <LoginForm
       key={journey.key}
       query={journey.query}
+      social={journey.social}
+      cancelled={journey.cancelled}
+      link={journey.link}
       attempt={journey.attempt}
       restored={journey.restored}
       renderPage={renderPage}
@@ -203,11 +224,17 @@ function LoginDeparture({
 
 function LoginForm({
   query,
+  social,
+  cancelled,
+  link,
   attempt,
   restored,
   renderPage,
 }: {
   query: string;
+  social: SocialAttempt | null;
+  cancelled: boolean;
+  link: SocialProvider | null;
   attempt: LoginAttempt;
   restored: boolean;
   renderPage: (content: ReactNode, choosing: boolean, destination?: string) => ReactNode;
@@ -217,6 +244,7 @@ function LoginForm({
   const unfinished = useRef(false);
   const exiting = useRef(false);
   const [email, setEmail] = useState('');
+  const suggestedEmail = useRef('');
   const [password, setPassword] = useState('');
   const [choice, setChoiceState] = useState<LoginAccountChoice>(initialLoginChoice);
   const currentChoice = useRef(choice);
@@ -224,6 +252,9 @@ function LoginForm({
   const [accountPending, setAccountPending] = useState(false);
   const [pageRetry, setPageRetry] = useState(0);
   const [pending, setPending] = useState(false);
+  const [socialPending, setSocialPending] = useState<SocialProvider | null>(null);
+  const [socialFailed, setSocialFailed] = useState(cancelled);
+  const [unlinked, setUnlinked] = useState<SocialProvider | null>(link);
   const [challenge, setChallenge] = useState<SignInChallenge | null>(null);
   const challengeRef = useRef<SignInChallenge | null>(null);
   const offeredChallenge = useRef(false);
@@ -243,7 +274,9 @@ function LoginForm({
     selectOrganizationDeleteStepUp(query).kind !== 'ordinary';
   const pageData = choice.kind === 'ready' ? choice.page : null;
   const showCredentials = loginShowsCredentials(choice) || (choice.kind === 'ready' && stepUp);
-  unfinished.current = !released.current && Boolean(email.trim() || password || pending || challenge);
+  unfinished.current =
+    !released.current &&
+    Boolean((email.trim() && email !== suggestedEmail.current) || password || pending || challenge);
 
   function setChoice(next: LoginAccountChoice) {
     // Retire the private rows in the same render as their viewer, even when
@@ -255,6 +288,7 @@ function LoginForm({
   }
 
   function clearFeedback() {
+    setSocialFailed(false);
     setMessage('');
     setEmailError('');
     setPasswordError('');
@@ -274,6 +308,7 @@ function LoginForm({
     released.current = true;
     unfinished.current = false;
     attempt.retire();
+    suggestedEmail.current = '';
     challengeRef.current = null;
     setChallenge(null);
     setEmail('');
@@ -285,7 +320,7 @@ function LoginForm({
 
   function complete(target: string) {
     leave();
-    window.location.assign(target);
+    window.location.assign(unlinked ? linkDestination({ provider: unlinked, query }, target) : target);
   }
 
   useLayoutEffect(() => {
@@ -304,14 +339,52 @@ function LoginForm({
   useEffect(() => {
     const controller = new AbortController();
     const review = loginReview(currentChoice.current);
-    void loadSignInPageForJourney(query, window.location.origin, attempt, controller.signal).then((result) => {
+    async function enter() {
+      if (social && !pageRetry) {
+        // Wait for the mounted journey to own the return before consuming a one-use flow.
+        await Promise.resolve();
+        if (controller.signal.aborted) return;
+        const consumed = consumeAttempt(social);
+        if (consumed) attempt.restoreLocation(query);
+        if (!consumed || cancelled || stepUp || social.action !== 'signin') {
+          setSocialFailed(true);
+        } else {
+          const completion = attempt.begin('social');
+          if (!completion) return;
+          completion.observe('dispatched');
+          setPending(true);
+          const response = await submitSocialSignIn(social.flow, social.provider, {
+            client_id: SIGN_IN_CLIENT_ID,
+            scope: SIGN_IN_SCOPE,
+          });
+          const missing = !response.ok && response.status === 404 && response.code === 'not_linked';
+          const refused = !response.ok && response.status === 403 && response.code === 'authentication_denied';
+          const result = signInResult(response);
+          completion.observe(missing || refused ? 'refused' : loginResultPhase(result));
+          if (!completion.finish()) return;
+          setPending(false);
+          if (missing) {
+            setUnlinked(social.provider);
+            if ('email' in response && response.email) suggestedEmail.current = response.email;
+            if (rememberLink(social)) attempt.restoreLocation(query, social.provider);
+          } else if (refused || (!result.ok && result.reason === 'credentials')) setSocialFailed(true);
+          else if (result.ok) return complete(signInTarget(query, window.location.origin));
+          else if (result.reason === 'second-factor') return offerChallenge(result.challenge);
+          else if (result.reason === 'unavailable') return uncertain();
+          else setMessage(stepUpFailure(result));
+        }
+      }
+      const result = await loadSignInPageForJourney(query, window.location.origin, attempt, controller.signal);
       if (!result) return;
+      if (!pageRetry && suggestedEmail.current && result.kind === 'ready' && result.page.viewer.kind === 'signed-out')
+        setEmail(suggestedEmail.current);
       setChoice(observedLoginChoice(result, review, restored || pageRetry > 0, restored && pageRetry === 0));
-    });
+    }
+    void enter();
     return () => {
       controller.abort();
     };
-  }, [attempt, pageRetry, query, restored]);
+  }, [attempt, pageRetry, query, restored, social, cancelled, stepUp]);
 
   useLayoutEffect(() => {
     if (choice.kind !== 'ready') return;
@@ -494,6 +567,27 @@ function LoginForm({
     setMessage(passkeySignInFailure(result));
   }
 
+  async function submitProvider(provider: SocialProvider) {
+    const selected = credentialChoice();
+    if (!selected || stepUp || !selected.page.providers?.includes(provider)) return;
+    const completion = attempt.begin('social');
+    if (!completion) return;
+    clearFeedback();
+    setPending(true);
+    setSocialPending(provider);
+    const result = await startSocial({ action: 'signin', provider, query }, completion.isCurrent);
+    completion.observe(typeof result === 'string' ? 'refused' : 'prompt');
+    if (!completion.finish()) return;
+    if (typeof result !== 'string') {
+      leave();
+      window.location.assign(result.url);
+      return;
+    }
+    setPending(false);
+    setSocialPending(null);
+    setMessage(m.auth_social_failure());
+  }
+
   async function submitPasskey() {
     const selected = credentialChoice();
     if (!selected || !selected.page.methods.passkey || !['prompt', 'autofill'].includes(passkeySupport)) return;
@@ -560,6 +654,7 @@ function LoginForm({
   }
 
   function cancelChallenge() {
+    if (choice.kind === 'loading') setPageRetry((value) => value + 1);
     focusCredentials.current = true;
     challengeRef.current = null;
     setChallenge(null);
@@ -656,6 +751,19 @@ function LoginForm({
             {m.auth_login_recovery_success()}
           </div>
         ) : null}
+        {socialFailed && !challenge ? <ErrorAlert>{m.auth_social_failure()}</ErrorAlert> : null}
+        {unlinked && !challenge ? (
+          <AuthNotice role="status" className="gap-2">
+            <p>{m.auth_social_missing({ provider: socialProviders[unlinked].name })}</p>
+            <a
+              className="inline-flex min-h-11 w-fit items-center font-medium underline underline-offset-4"
+              href={`/signup${query}#link-${unlinked}`}
+              onClick={navigate}
+            >
+              {m.auth_social_create()}
+            </a>
+          </AuthNotice>
+        ) : null}
         {challenge ? (
           <AuthenticatorChallengeView
             pending={pending}
@@ -668,6 +776,7 @@ function LoginForm({
             choice={choice}
             pending={pending}
             passkeyPending={passkeyPending}
+            socialPending={socialPending ? socialProviders[socialPending].name : undefined}
             accountPending={accountPending}
             allowContinue={!stepUp}
             onContinue={continueCurrentAccount}
@@ -743,7 +852,7 @@ function LoginForm({
                         variant={showPasskey ? 'outline' : 'default'}
                         size="lg"
                         disabled={pending}
-                        aria-busy={pending && !passkeyPending}
+                        aria-busy={pending && !passkeyPending && !socialPending}
                       >
                         {m.auth_login_heading()}
                       </Button>
@@ -759,6 +868,9 @@ function LoginForm({
                     {m.auth_login_passkey_browser_unsupported()}
                   </p>
                 ) : null}
+                {!stepUp && pageData.providers?.length ? (
+                  <SocialSignIn providers={pageData.providers} pending={pending} onChoose={submitProvider} />
+                ) : null}
               </form>
             ) : null}
           </LoginAccountChoiceView>
@@ -769,9 +881,11 @@ function LoginForm({
             className="text-muted-foreground justify-center [&_a]:no-underline [&_a:hover]:text-foreground"
           >
             {challenge || !showCredentials || !pageData ? recoveryLink : null}
-            <a href={`/signup${query}`} onClick={navigate}>
-              {m.auth_login_signup()}
-            </a>
+            {!unlinked || challenge ? (
+              <a href={`/signup${query}`} onClick={navigate}>
+                {m.auth_login_signup()}
+              </a>
+            ) : null}
             {!stepUp ? (
               <a href="/privacy-contact" onClick={navigate}>
                 {m.auth_privacy_contact_heading()}

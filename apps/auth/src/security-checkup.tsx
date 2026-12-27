@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Fingerprint,
   History,
+  LogIn,
   KeyRound,
   Laptop,
   Link2,
@@ -13,6 +14,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
+import { linkSection } from './social';
 import { AccountTaskLink } from './account-task-link';
 import { m } from './paraglide/messages.js';
 import type { SecurityPageEnvelope } from './security-inventory';
@@ -73,6 +75,7 @@ export function SecurityCheckup({
   email,
   password,
   protection,
+  social,
   authenticator,
   passkeys,
 }: {
@@ -81,6 +84,7 @@ export function SecurityCheckup({
   email: boolean;
   password: boolean;
   protection: boolean;
+  social: boolean;
   authenticator: boolean;
   passkeys: boolean;
 }) {
@@ -118,6 +122,7 @@ export function SecurityCheckup({
           title={m.auth_security_connections()}
           description={m.auth_security_checkup_connections()}
         />
+        {social ? <AccountTaskLink href={'#' + linkSection} icon={LogIn} title={m.auth_social_heading()} /> : null}
         {authenticator ? (
           <AccountTaskLink
             href="#authenticator"

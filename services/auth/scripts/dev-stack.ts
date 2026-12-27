@@ -28,7 +28,7 @@ import { DEVELOPMENT_SHOWCASE_SCOPES } from '../../../scripts/datasets/showcase-
 import { developmentCollectionScopes } from '../../../scripts/datasets/development-showcase.ts';
 import { developmentPersonalListScopes } from '../../importer/src/dev-fixtures/showcase/showcase-personal-list.ts';
 import type { StackSlot } from '../../../scripts/stack-lease.ts';
-import { walkAcceptanceId, walkStackAdmitted } from '../../../scripts/stack-run.ts';
+import { mainCheckout, walkAcceptanceId, walkStackAdmitted } from '../../../scripts/stack-run.ts';
 import {
   logWebStartupMemory,
   webStartupMemoryAdmitted,
@@ -84,6 +84,37 @@ import { StackFixtureLifetime } from './dev-stack-lifetime.ts';
 import { localStackEmailChangeDelivery } from './dev-email-change-delivery.ts';
 
 export const root = resolve(import.meta.dir, '../../..');
+
+// Read private developer files in the Auth host only. Neither Vite nor a child process inherits these pairs.
+async function developmentSocialProviders() {
+  if (
+    origins.issuer !== 'http://127.0.0.1:4200' ||
+    process.env.REZICS_WALK_STACK_SLOT ||
+    process.env.NODE_ENV === 'test'
+  )
+    return undefined;
+  const { socialProvidersFromEnv, socialProviderNames } = await import('../src/social-providers.ts');
+  const checkout = mainCheckout(root);
+  if (!checkout) return undefined;
+  const credentials: Record<string, string> = {};
+  for (const provider of socialProviderNames) {
+    const file = resolve(checkout, '.temp/.vault/oauth/dev', provider + '.env');
+    const info = await lstat(file).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (!info) continue;
+    if (!info.isFile() || info.mode & 0o077) throw new Error('OAuth credentials require a private file');
+    const values = parseEnv(await readFile(file, 'utf8'));
+    for (const suffix of ['ID', 'SECRET']) {
+      const name = 'AUTH_' + provider.toUpperCase() + '_CLIENT_' + suffix;
+      if (!values[name]) throw new Error('Incomplete local OAuth configuration for ' + provider);
+      credentials[name] = values[name];
+    }
+  }
+  return socialProvidersFromEnv(credentials, origins.issuer);
+}
+
 const state = resolve(root, '.temp/local-stack');
 const LOCAL_MEDIA_SOURCE_HOST = 'lain.bgm.tv';
 const CONTENT_R2_VARIABLES = [
@@ -858,10 +889,12 @@ export async function assemble(options?: {
         emailChange: auth.createEmailChangeProofVerifier(database, keys.secret),
       },
     });
+    const social = await developmentSocialProviders();
     const host = await phase(
       'auth-host',
       auth.createAuthHost({
         database,
+        ...(social && { social }),
         issuer: origins.issuer,
         audience: origins.audience,
         secret: keys.secret,

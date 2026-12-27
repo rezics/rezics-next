@@ -2,11 +2,18 @@ import { securityResponseLimits as limits, securityResponseByteBudgets } from '.
 
 export type SignInProfile = Readonly<{ client_id: string; scope: readonly string[] }>;
 export type InteractiveAuthenticationMethod = 'pwd' | 'pop' | 'otp' | 'mfa';
+type SignInMethod = InteractiveAuthenticationMethod | 'federated';
 
+/** Password/passkey evidence remains mandatory for native management and device approvals. */
 export function isInteractiveAuthenticationMethods(value: unknown): value is InteractiveAuthenticationMethod[] {
+  return isSignInAuthenticationMethods(value) && value[0] !== 'federated';
+}
+
+/** The browser login session and its Website exchange may also use a linked provider. */
+export function isSignInAuthenticationMethods(value: unknown): value is SignInMethod[] {
   return (
     Array.isArray(value) &&
-    (value[0] === 'pwd' || value[0] === 'pop') &&
+    (value[0] === 'pwd' || value[0] === 'pop' || value[0] === 'federated') &&
     (value.length === 1 || (value.length === 3 && value[1] === 'otp' && value[2] === 'mfa'))
   );
 }
@@ -17,7 +24,7 @@ export type SignInProof = {
   scope: string[];
   authn_epoch: number;
   auth_time: number;
-  amr: InteractiveAuthenticationMethod[];
+  amr: SignInMethod[];
 };
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const exact = (v: Record<string, unknown>, keys: string[]) =>
@@ -29,10 +36,11 @@ const number = (v: unknown): v is number => Number.isSafeInteger(v) && (v as num
 export function parseSignInProof(
   v: unknown,
   profile: SignInProfile,
-  method: 'pwd' | 'pop' | readonly string[],
+  method: 'pwd' | 'pop' | 'federated' | readonly string[],
 ): SignInProof | null {
   const methods = typeof method === 'string' ? [method] : [...method];
-  if (!isInteractiveAuthenticationMethods(methods)) return null;
+  if (!isSignInAuthenticationMethods(methods)) return null;
+  if (methods[0] === 'federated' && (profile.client_id !== 'login' || profile.scope.length !== 0)) return null;
   const scope = [...new Set(profile.scope)].sort();
   if (
     !record(v) ||
@@ -88,7 +96,12 @@ export function parseSignInOptions(v: unknown): SignInOptions | null {
     return null;
   return { rpId: 'rezics.com', challenge: v.challenge, timeout: 60000, userVerification: 'required' };
 }
-export type SignInPath = '/signin' | '/signin/passkey' | '/signin/passkey/options' | '/signin/authenticator';
+export type SignInPath =
+  | '/signin'
+  | '/signin/passkey'
+  | '/signin/passkey/options'
+  | '/signin/authenticator'
+  | '/signin/social/finish';
 
 /** The public attempt handler projects both plugin and account throttles as authentication_denied. */
 export function parseSignInError(v: unknown, status: number, path: SignInPath): string | null {
