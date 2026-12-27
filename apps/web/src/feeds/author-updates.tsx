@@ -290,7 +290,6 @@ export function AuthorUpdates() {
             key={JSON.stringify([owner, ids, directory.data.map((author) => author.id)])}
             owner={owner}
             ids={ids}
-            authors={directory.data}
             resume={resume && 'queue' in resume && returns.get(router) === resume ? resume : undefined}
             remember={(visit) => returns.set(router, visit)}
             initial={queueStart}

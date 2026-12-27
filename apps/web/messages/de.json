@@ -5728,7 +5728,7 @@
   "feeds_queue_device": "Älteste zuerst. Markierungen bleiben in diesem Browser und ändern deine Lesezeichen nicht.",
   "feeds_queue_mark_read": "Als gelesen markieren",
   "feeds_queue_mark_unread": "Als ungelesen markieren",
-  "feeds_queue_continue": "Noch keine Treffer. Gehe zur nächsten Seite.",
+  "feeds_queue_continue": "Keine Treffer auf dieser Seite. Gehe zur nächsten Seite.",
   "feeds_queue_end": "Ende der verfügbaren Beiträge.",
   "feeds_queue_no_read": "Noch keine Beiträge als gelesen markiert.",
   "feeds_queue_no_unread": "Keine ungelesenen Beiträge.",

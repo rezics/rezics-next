@@ -5728,7 +5728,7 @@
   "feeds_queue_device": "Les plus anciens en premier. Les marques restent dans ce navigateur et ne déplacent pas vos signets.",
   "feeds_queue_mark_read": "Marquer comme lu",
   "feeds_queue_mark_unread": "Marquer comme non lu",
-  "feeds_queue_continue": "Aucun résultat pour le moment. Passez à la page suivante.",
+  "feeds_queue_continue": "Aucun résultat sur cette page. Passez à la suivante.",
   "feeds_queue_end": "Fin des publications disponibles.",
   "feeds_queue_no_read": "Aucune publication marquée comme lue.",
   "feeds_queue_no_unread": "Aucune publication non lue.",

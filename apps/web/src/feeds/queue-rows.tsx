@@ -159,7 +159,9 @@ export function QueueRows({ rows, handles, open, review, searching }: Props) {
                   {item.excerpt ? (
                     <>
                       {item.excerpt.before}
-                      <mark>{item.excerpt.match}</mark>
+                      <mark className="rounded-xs bg-primary/15 font-semibold text-foreground">
+                        {item.excerpt.match}
+                      </mark>
                       {item.excerpt.after}
                     </>
                   ) : (

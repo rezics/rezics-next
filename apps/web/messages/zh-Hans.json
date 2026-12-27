@@ -5728,7 +5728,7 @@
   "feeds_queue_device": "从最早的帖子开始。已读状态仅保存在此浏览器中，不会改变已保存的阅读位置。",
   "feeds_queue_mark_read": "标为已读",
   "feeds_queue_mark_unread": "标为未读",
-  "feeds_queue_continue": "暂时没有匹配的帖子。请继续查看下一页。",
+  "feeds_queue_continue": "本页没有匹配的帖子。请继续查看下一页。",
   "feeds_queue_end": "已到可见帖子的末尾。",
   "feeds_queue_no_read": "还没有标为已读的帖子。",
   "feeds_queue_no_unread": "没有未读帖子。",

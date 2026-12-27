@@ -5728,7 +5728,7 @@
   "feeds_queue_device": "Los más antiguos primero. Las marcas se guardan en este navegador y no cambian tus puntos de lectura.",
   "feeds_queue_mark_read": "Marcar como leído",
   "feeds_queue_mark_unread": "Marcar como no leído",
-  "feeds_queue_continue": "Aún no hay coincidencias. Pasa a la página siguiente.",
+  "feeds_queue_continue": "No hay coincidencias en esta página. Pasa a la siguiente.",
   "feeds_queue_end": "Fin de las publicaciones disponibles.",
   "feeds_queue_no_read": "Aún no has marcado publicaciones como leídas.",
   "feeds_queue_no_unread": "No hay publicaciones sin leer.",
