@@ -8,8 +8,19 @@ import {
   staticZoneHomeFake as staticHome,
   staticZoneOwnerFake as staticOwnerHome,
 } from '../../../zones/static-fakes';
-import { BOOK_CANDIDATE_ZONE_IDS } from '../../../zones/candidates/book';
+import {
+  BOOK_CANDIDATE_SUBJECT_IDS,
+  BOOK_CANDIDATE_ZONE_IDS,
+  readBookCandidatePage,
+} from '../../../zones/candidates/book';
+import { videoGameSubjectResponse, videoGameWorks } from '../../../zones/candidates/game';
+import { selectBookPage, type CompositionDocument } from '@rezics/composition';
+import type { ZonePageRequest } from '../../../zones/appearance';
+import { parseZoneVisit } from '../../../zones/visit';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import staticSubject from '../../../kernel/recorded/subject.json';
+import nextSubject from '../../../kernel/recorded/zone-subject-page.json';
 import { PageStory, pageReady } from '../../page';
 import { followZoneHome, followZoneMenu } from '../zone-navigation';
 
@@ -66,15 +77,22 @@ function mountedBooks(canvasElement: HTMLElement) {
   const region = view.getByRole('region', { name });
   const books = within(region);
   const list = books.getByRole('list', { name });
-  const member = within(list).getByRole('link', {
-    name: staticSubject.subject.labels[getLocale()],
-  });
-  const more = books.getByRole('link', { name: m.library_next_page() });
-  return { region, member, more };
+  const member = within(list).getByRole('link');
+  return {
+    region,
+    member,
+    get more() {
+      return books.getByRole('link', { name: m.library_next_page() });
+    },
+  };
 }
 
 function booksWindowHref() {
   return `/${getLocale()}/zones/${zone}?${new URLSearchParams({ cursor: staticHome.reads.r0.body.next })}`;
+}
+
+function nextWindowMemberHref() {
+  return `/${getLocale()}/zones/${zone}/subjects/${nextSubject.subject}?${new URLSearchParams({ via: booksWindowHref() })}`;
 }
 
 async function staticHomeReady({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -99,6 +117,7 @@ async function staticHomeReady({ canvasElement }: { canvasElement: HTMLElement }
   // A routed Zone already displays the native list. Only its cursor advances the window.
   const { region, member, more } = await waitFor(() => mountedBooks(canvasElement));
   expect(region).toHaveAttribute('data-slot', 'type-list');
+  expect(member).toHaveAccessibleName(staticSubject.subject.labels[getLocale()]);
   expect(within(region).queryByRole('link', { name: m.home_see_all() })).toBeNull();
   expect(member).toHaveAttribute('href', `/${getLocale()}/zones/${zone}/subjects/${subject}`);
   expect(member).not.toHaveAttribute('target');
@@ -296,8 +315,7 @@ async function typeListFullReady({ canvasElement }: { canvasElement: HTMLElement
 
   const home = `/${getLocale()}/zones/${zone}`;
   const memberHref = `${home}/subjects/${subject}`;
-  const via = new URLSearchParams({ via: booksWindowHref() });
-  await waitFor(() => expect(mountedBooks(canvasElement).member).toHaveAttribute('href', `${memberHref}?${via}`));
+  await waitFor(() => expect(mountedBooks(canvasElement).member).toHaveAttribute('href', nextWindowMemberHref()));
   expect(within(canvasElement).queryByRole('link', { name: m.home_see_all() })).toBeNull();
   await followZoneHome(canvasElement, async (link) => {
     expect(link).toHaveAttribute('href', home);
@@ -314,6 +332,132 @@ export const TypeListFull: Story = {
   render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
 };
 
+const tutorial = BOOK_CANDIDATE_ZONE_IDS.admitted;
+const tutorialZone = { ...staticHome.zone, id: tutorial, navigation: [{ route: '' }] };
+const tutorialDocument: CompositionDocument = {
+  root: { props: {} },
+  content: [
+    { type: 'Heading', props: { id: 'intro', level: 2, text: 'Finding your way' } },
+    {
+      type: 'Text',
+      props: {
+        id: 'exercise',
+        text: 'Choose a story and a game. Sketch one route through each from memory, then compare the landmarks you drew.',
+      },
+    },
+    {
+      type: 'TypeList',
+      props: { id: 'novels', title: 'Stories', types: ['schema:Book'], sort: 'name', paged: true, limit: 3 },
+    },
+    {
+      type: 'TypeList',
+      props: { id: 'games', title: 'Games', types: ['schema:VideoGame'], sort: 'name', paged: true, limit: 3 },
+    },
+    {
+      type: 'Section',
+      props: {
+        id: 'notes',
+        title: 'Compare your maps',
+        children: [
+          {
+            type: 'Text',
+            props: {
+              id: 'question',
+              text: 'Where did you turn back? Mark the first place you needed a sign or a clue.',
+            },
+          },
+        ],
+      },
+    },
+  ],
+};
+
+function prepareTutorial() {
+  const release = prepareStoryServerRequests();
+  const previous = globalThis.fetch;
+  const fixture = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    if (url.origin !== storyKernelOrigin || url.pathname !== '/v1/zones/' + tutorial + ':readPage')
+      return previous(input, init);
+    const { target, selection } = (await new Request(input, init).json()) as ZonePageRequest;
+    if ('subject' in target) {
+      const game = videoGameSubjectResponse(target.subject);
+      const book = readBookCandidatePage(tutorial, target);
+      const result = game ?? (book.kind === 'page' ? book.response : undefined);
+      return result ? Response.json({ ...result, zone: tutorialZone }) : Response.json({}, { status: 404 });
+    }
+    const books = [
+      { id: BOOK_CANDIDATE_SUBJECT_IDS.orchard, labels: { en: 'Salt Beneath the Orchard' } },
+      { id: BOOK_CANDIDATE_SUBJECT_IDS.winter, labels: { en: 'The Mapmaker’s Winter' } },
+      { id: BOOK_CANDIDATE_SUBJECT_IDS.archive, labels: { en: 'The Archive of Quiet Stars' } },
+    ];
+    return Response.json({
+      ...staticHome,
+      zone: tutorialZone,
+      document: selectBookPage(tutorialDocument, selection),
+      classifications: [
+        {
+          node: 'novels',
+          property: 'schema:keywords',
+          label: 'Maps',
+          scheme: '0193c100-0004-7000-8000-000000000011',
+          concept: '0193c100-0004-7000-8000-000000000012',
+        },
+      ],
+      reads: {
+        r0: {
+          status: 200,
+          body: {
+            subjects: books
+              .slice(0, selection?.filters?.length ? 2 : 3)
+              .map((row) => ({ ...row, type: 'schema:Book', summary: null })),
+            next: null,
+          },
+        },
+        r1: {
+          status: 200,
+          body: {
+            subjects: videoGameWorks.map(({ id, label }) => ({
+              id,
+              type: 'schema:VideoGame',
+              labels: { en: label },
+              summary: null,
+            })),
+            next: null,
+          },
+        },
+      },
+    });
+  }) as typeof fetch;
+  globalThis.fetch = fixture;
+  return () => {
+    if (globalThis.fetch === fixture) globalThis.fetch = previous;
+    release();
+  };
+}
+
+export const MixedTutorial: Story = {
+  parameters: sourcePreviewDocs,
+  render: () => <PageStory visitor="Signed Out" path={'/zones/' + tutorial} prepareFixture={prepareTutorial} />,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    await userEvent.click(await main.findByRole('link', { name: 'Maps' }));
+    await waitFor(() => {
+      const game = main.getByRole('link', { name: 'Paper Comet' });
+      const via = new URL((game as HTMLAnchorElement).href).searchParams.get('via');
+      expect(parseZoneVisit(via ?? '')?.selection?.filters?.[0]?.node).toBe('novels');
+      expect(parseZoneVisit(via ?? '')?.focus).toBe('games.' + videoGameWorks[0]!.id);
+    });
+    const index = main.getByRole('navigation', { name: m.rwzonespot_on_this_page() });
+    await userEvent.click(within(index).getByText(m.rwzonespot_on_this_page()));
+    expect(
+      within(index)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Finding your way', 'Stories', 'Games', 'Compare your maps']);
+  },
+};
+
 export const SourceWindowReturn: Story = {
   parameters: sourcePreviewDocs,
   name: 'Preview/deferred: return through a guide and a list window to the original heading',
@@ -324,7 +468,7 @@ export const SourceWindowReturn: Story = {
     const history = canvasElement.ownerDocument.defaultView!.history;
     const { more } = mountedBooks(canvasElement);
     const memberHref = `/${getLocale()}/zones/${zone}/subjects/${subject}`;
-    const nextMember = `${memberHref}?${new URLSearchParams({ via: booksWindowHref() })}`;
+    const nextMember = nextWindowMemberHref();
     more.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(mountedBooks(canvasElement).member).toHaveAttribute('href', nextMember));

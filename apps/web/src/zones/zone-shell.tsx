@@ -688,8 +688,9 @@ export function ZoneComposedPage({
   link?: PageLink;
 }) {
   const slots = projectZoneSlots(page, visit);
-  const withdrawn = useZoneWithdrawal(slots.statistic && page);
   const books = bookPageContext(page, visit, siteHome ? slots : undefined);
+  // BookPage retires its own content and portals. Ordinary lists also require a fresh read on persisted Back.
+  const withdrawn = useZoneWithdrawal(slots.statistic || (!books && slots.readableLists.size) ? page : undefined);
   const Frame = embedded ? ZonePageLinks : ZoneShell;
   const returnTo = zoneReturnTo(visit);
   // Keep the shared link's accessible name and keyboard controls in the current Zone tab.
@@ -710,7 +711,7 @@ export function ZoneComposedPage({
     page.template.key === route;
   const clusterScope = routed ? { zone: page.zone.id, revision: page.zone.revision, target: { route } } : undefined;
   const document = page.document as CompositionDocument;
-  const reading = routed && !books ? document : undefined;
+  const reading = routed ? document : undefined;
   const prose = reading && isZoneProse(reading);
   const lead = !!reading && !embedded && !route && isZoneLead(reading, page.zone, visit.locale);
   const hasHome = page.zone.navigation.some((entry) => entry.route === '');
@@ -724,7 +725,11 @@ export function ZoneComposedPage({
       ? returnHome && !!prose && page.zone.navigation.some((entry) => entry.route === route)
       : isBriefIntroduction(reading, visit.locale));
   const sections = useMemo(() => (reading ? readingSections(reading, visit.locale) : []), [reading, visit.locale]);
-  const components = books ? bookPageComponents : sections.length ? readingComponents : undefined;
+  const components = books
+    ? { ...readingComponents, ...bookPageComponents }
+    : sections.length || slots.multipleLists
+      ? readingComponents
+      : undefined;
   if (withdrawn)
     return (
       <RouteState
@@ -769,7 +774,6 @@ export function ZoneComposedPage({
             ) : (
               routeContent
             );
-          if (books) return <BookPage context={books}>{content}</BookPage>;
           const back = returnHome && (
             <a
               href={zoneRouteHref(visit.locale, page.zone.id, '')}
@@ -780,11 +784,13 @@ export function ZoneComposedPage({
             </a>
           );
           const home = back && navigationAfterContent ? <nav aria-label={m.zone_navigation()}>{back}</nav> : back;
-          if (reading && (sections.length || slots.readableLists.size))
-            return (
+          if (reading && (books || sections.length || slots.readableLists.size)) {
+            const reader = (
               <ZoneReadingSections
-                address={slots.currentHref}
-                focus={visit.focus}
+                visit={visit}
+                page={page}
+                nodes={books?.nodes}
+                multipleLists={slots.multipleLists}
                 sections={sections}
                 readableLists={slots.readableLists}
               >
@@ -792,6 +798,8 @@ export function ZoneComposedPage({
                 {home}
               </ZoneReadingSections>
             );
+            return books ? <BookPage context={books}>{reader}</BookPage> : reader;
+          }
           return (
             <>
               {content}
