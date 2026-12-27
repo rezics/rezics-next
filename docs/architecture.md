@@ -45,6 +45,38 @@ through interruption and replay. If a lifetime, byte limit or retry limit stops 
 the missing path in [area acceptance](areas/README.md) until the owner supplies it or changes the
 product promise. Never infer that promise from an implementation threshold.
 
+### Can the algorithm keep up?
+
+Before choosing the data layout, try to disprove it with the cheapest valid input that can
+exhaust a limit. Hold the output fixed. Grow the hottest key, the rejected prefix and unrelated
+writes separately. Trace the actual caller and every repeated producer. Compare at least these
+two cases in the existing [operation cost](areas/performance/operations.md).
+
+- **One result after a long history.** A page containing one chapter can still read every
+  revision of that chapter. An unread list can discard every acknowledged notice before its limit.
+  Name the index prefix and the first key the engine can skip to. Count inputs to joins, sorts
+  and deduplication. After the last eligible row, prove absence for the next page as well.
+- **One change during many reads.** Price the synchronous commit and every downstream copy.
+  A change stream read independently for each of `L` lists can cost `L × w` inspections per
+  second at `w` writes/s, even when nothing matches. Identify which work an unrelated change
+  can invalidate, which part can be shared and what each reader must still authorize.
+
+Use the [release workload](areas/performance.md#acceptance) for the relevant callers.
+If `c` execution slots must deliver `r` useful results/s, they have at most
+`1,000 × c / r` occupied slot-ms per result, including failed attempts. Compare this
+necessary bound with [Book creation during publication](development/performance/product-serving.md#when-to-reopen-capacity-work).
+Budget CPU, I/O and lock time separately when stages overlap.
+
+For each persisted queue, express arrivals and service in the same units. At steady input
+`a` and service `s`, a backlog of `b` takes at least `b / (s − a)` seconds to clear
+when rates stay constant and `s > a`. Otherwise it cannot drain under that load.
+Include cleanup, retry traffic and contention for the same writer or worker. Check the age
+of the oldest pending item against freshness, retention and the consumer's deadline.
+A queue that can make progress only after all writers stop needs a different design.
+
+Keep measured rates tied to their revision and workload. Label an estimate and its assumptions.
+If a lower bound already fails, fix the algorithm before spending a run on it.
+
 ### Work per step
 
 Every synchronous operation or resumable step addresses a bounded neighbourhood. State its anchors,

@@ -1,6 +1,6 @@
 # Direct ownership workflow
 
-The maintainer decides outcome-changing product choices and can work with owners directly or through a integrating manager.
+The maintainer decides outcome-changing product choices and can work with owners directly or through an integrating manager.
 The integrating manager coordinates priorities, capacity and cross-owner dependencies. Within their assignment,
 managers and product owners at every level can [open native threads](delivery.md#before-assigning-work)
 directly. Whoever opens one manages it and owns its contribution to the parent outcome. Escalate
@@ -21,9 +21,12 @@ existing safety, tool, release or authority rule.
 2. The owner inspects relevant references and records useful patterns, rejected options and access limits. Before
    implementing a user-facing redesign, share desktop and mobile proposals covering section purpose, data sources
    and empty states. Use real output for native proof. [Reference browser hygiene](#reference-browser-hygiene)
-3. Use a separate session for complex mathematical modeling. Specify workloads, correctness, assumptions,
-   resource bounds and a falsifiable performance budget. If the bound misses the target, revise the model, scope or
-   target. If implementation misses a feasible bound, find the engineering cause and preserve correctness.
+3. When changing how data is found, updated or published, follow the
+   [complete caller](../architecture.md#bounded-operations) before choosing the algorithm.
+   In the owner's existing cost entry, identify the first failing input, the work before and
+   after the change, and [whether it keeps up](../architecture.md#can-the-algorithm-keep-up).
+   Reuse unchanged decisions and evidence. Use a separate session for complex mathematical modeling.
+   Fix infeasible bounds at their source. Changing a release promise needs a maintainer decision.
 4. Choose [effort by task](efficiency.md#operating-discipline). The owner may delegate bounded slices to native
    subagents with disjoint write paths in the unit worktree and remains responsible for integration.
 5. Follow [maximum efficiency mode](delivery.md#maximum-efficiency-mode) for the handoff. Record the integration

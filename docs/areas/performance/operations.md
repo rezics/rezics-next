@@ -23,6 +23,8 @@ visitor's next authorized step and trace it to delivery. A cheap refusal would p
    admitted input or changes. Include per-step and total costs. If every candidate needs inspection
    and a step examines at most `b`, even an ideal visit takes at least `ceil(n / b)` steps. Check
    that against round trips, expiry and storage. Include competing visits and pending cleanup.
+   Apply the [service and recovery bounds](../../architecture.md#can-the-algorithm-keep-up) to
+   the same input. A bounded worker can fall behind even while every request succeeds.
 3. Link each operation to its native check and expected behavior. Exercise
    denial, genuine absence, hidden data, deep continuation, replay and
    interrupted recovery. Keep unmeasured paths explicit. Verify the same
