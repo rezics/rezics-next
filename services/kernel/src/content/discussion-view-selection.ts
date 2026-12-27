@@ -1,9 +1,10 @@
 import { selectedSubjects, subjectTargets, type ClassificationField } from './discussion-classification.ts';
 import type { DiscussionViewSelection } from './discussion-view-schemas.ts';
 
-/** Direct publications have no answers, approval evidence, stable negative proofs or future reply state. */
+/** Approval and reader-specific reply or answer state cannot be proved at publication. */
 export function publicationSelection(fields: ClassificationField[], query: DiscussionViewSelection) {
-  if (query.query || query.descendants || query.emptyFieldId || query.answerStatus || 'replyStatus' in query)
+  if (query.answerStatus || 'replyStatus' in query) return false;
+  if (query.emptyFieldId && !fields.some((field) => field.id === query.emptyFieldId && field.source === 'assignment'))
     return false;
   const choices = query.filters?.split(',') ?? [];
   const assignments = new Set(

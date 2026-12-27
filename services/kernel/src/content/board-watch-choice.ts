@@ -73,6 +73,29 @@ export async function prepareWatchSelection(
   };
 }
 
+/** A public label is necessary but cannot stand in for this reader's current Subject access. */
+export async function recipientEligibleSubjects(
+  deps: ContentCommandDependencies,
+  recipientId: string,
+  visible: ReadonlySet<string>,
+  deadline: number,
+) {
+  const eligible = new Set<string>();
+  for (const id of visible) {
+    const route = routeOf(id);
+    if (route === null) continue;
+    const resource = { id, route };
+    const decisions = await accountStandingCheck(deps.access, {
+      accountId: recipientId,
+      action: 'subject:read',
+      target: { ...resource, eligibility: subjectReadEligibility(resource) },
+      context: { pool: deps.pool, deadline },
+    });
+    if (decisions[id]) eligible.add(id);
+  }
+  return eligible;
+}
+
 /** Verify all selected paths together. A hidden branch cannot disqualify an independent match. */
 export async function watchScope(
   deps: ContentCommandDependencies,
@@ -106,21 +129,10 @@ export async function watchScope(
     const { options, subjects } = assignments(fields, target.choiceIds);
     if (!options.length) return null;
     const labels = await classificationLabels(deps, context, subjects);
-    const eligible = new Set(labels.eligible);
-    if ('recipientId' in viewer) {
-      for (const id of labels.eligible) {
-        const route = routeOf(id);
-        if (route === null) return null;
-        const resource = { id, route };
-        const decisions = await accountStandingCheck(deps.access, {
-          accountId: viewer.recipientId,
-          action: 'subject:read',
-          target: { ...resource, eligibility: subjectReadEligibility(resource) },
-          context: { pool: deps.pool, deadline },
-        });
-        if (!decisions[id]) eligible.delete(id);
-      }
-    }
+    const eligible =
+      'recipientId' in viewer
+        ? await recipientEligibleSubjects(deps, viewer.recipientId, labels.eligible, deadline)
+        : labels.eligible;
     const names = new Map(labels.subjects.map((subject) => [subject.id, subject.name]));
     const choices = options.flatMap(({ field, option, path }) => {
       if (!path.every((id) => eligible.has(id))) return [];

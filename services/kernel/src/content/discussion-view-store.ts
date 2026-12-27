@@ -17,7 +17,7 @@ export function storedSelection(value: unknown) {
 
 /** Only account-authored inputs. Never join Realm presentation, current labels or posts here. */
 export async function storedViews(client: AccessClient, owner: { route: number; id: string }) {
-  const rows = await inventory.run(client, { route: owner.route, owner: owner.id });
+  const rows = await nativeSourceQuery(client, inventory, { route: owner.route, owner: owner.id });
   return rows.map((row): DiscussionView & { boardId: string } => ({
     viewId: row.view_id,
     name: row.name,

@@ -5393,6 +5393,9 @@ CREATE TABLE content.thread (
     classification_revision integer DEFAULT 0 NOT NULL,
     classification_opening uuid,
     publication_choices uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    -- Edges from original choices to parents and fields, at most 64 pairs of UUIDs.
+    publication_lineage jsonb DEFAULT '{}'::jsonb NOT NULL CHECK (jsonb_typeof(publication_lineage) = 'object' AND octet_length(publication_lineage::text) <= 5120),
+    publication_title_unchanged boolean DEFAULT true NOT NULL,
     CONSTRAINT thread_publication_choices_check CHECK (cardinality(publication_choices) <= 32 AND array_position(publication_choices, NULL) IS NULL AND publication_choices <@ classification_choices),
     CONSTRAINT thread_classification_check CHECK (classification_revision >= 0 AND cardinality(classification_choices) <= 32 AND array_position(classification_choices, NULL) IS NULL AND ((kind = 'discussion' AND classification_revision > 0) OR (classification_revision = 0 AND classification_choices = '{}'::uuid[] AND classification_opening IS NULL))),
     CONSTRAINT thread_accepted_answer_check CHECK ((((accepted_answer_post_id IS NULL) AND (accepted_answer_revision_id IS NULL)) OR ((answer_selection_id IS NOT NULL) AND (kind = 'discussion'::text) AND (accepted_answer_post_id IS NOT NULL) AND (accepted_answer_revision_id IS NOT NULL) AND (first_post_id IS NOT NULL) AND (accepted_answer_post_id <> first_post_id)))),

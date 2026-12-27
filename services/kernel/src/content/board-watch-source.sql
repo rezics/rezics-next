@@ -1,6 +1,21 @@
 -- One exact original publication and its current opening, independent of asynchronous directory rows.
 SELECT t.board_id, o.recorded_at::text AS published_at, t.publication_place_id AS realm_id,
-       t.question, t.publication_choices,
+       t.question, t.publication_choices, p.head_revision_id,
+       CASE WHEN :for_views::boolean THEN t.publication_lineage ELSE '{}'::jsonb END AS lineage,
+       CASE WHEN :for_views::boolean THEN t.classification_choices ELSE '{}'::uuid[] END AS assigned,
+       CASE WHEN :for_views::boolean THEN left(t.title, 512) END AS title,
+       -- Match the same bounded headline and spoiler-free text as classification-source.sql.
+       -- Only return ordinals. Fold each revision once for this recipient's entire selection set.
+       CASE WHEN cardinality(:terms::text[]) = 0 THEN '{}'::integer[] ELSE ARRAY(
+         WITH prose AS MATERIALIZED (
+           SELECT lower(:headline::text) AS title, lower(r.search_text) AS original, lower(head.search_text) AS current_text
+         )
+         SELECT n::integer
+         FROM prose CROSS JOIN unnest(:terms::text[]) WITH ORDINALITY AS queries(term, n)
+         WHERE (strpos(prose.original, lower(term)) > 0
+                OR (t.publication_title_unchanged AND strpos(prose.title, lower(term)) > 0))
+           AND (strpos(prose.current_text, lower(term)) > 0 OR strpos(prose.title, lower(term)) > 0)
+       ) END AS matches,
        (t.kind = 'discussion' AND t.visibility = 'published' AND NOT p.author_erased AND p.deleted_at IS NULL
         AND NOT EXISTS (
           SELECT 1 FROM content.post_revision_restriction rr WHERE rr.route = t.route

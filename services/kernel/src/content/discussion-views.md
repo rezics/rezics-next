@@ -45,18 +45,33 @@ rows, dependent keys and enrolled History artifacts.
 
 ## New publication alerts
 
-A reader can separately enable Inbox alerts for all or any direct assignment choices,
-an explicit opening Subject and the question flag. The Subject and question flag always
-intersect with the choice test. Sorting does not affect the event. Text, descendants,
-approval, missing-field and status predicates can be saved for reading. They have no
-first-publication subscription here. Keep the whole predicate intact when an alert is
-unavailable.
+A reader can separately enable Inbox alerts for the whole saved selection. For example,
+select **Bugs**, include child sections, require **Translation** and an opening reference
+to a model, and ask for questions that mention “freeze” in the title or opening. Choose
+all or any assignment choices. The Subject, question, empty assignment field and text
+conditions always intersect with that choice test. Order only affects the visit.
+
+A reply, accepted answer or approval depends on later decisions and the visitor.
+A selection with any of those conditions remains available for reading with a reason
+beside it. Reject attempts to subscribe to it. Never drop a condition to send an alert.
 
 The [publication effect](board-watch-notices.ts) validates the exact outbox identity and
 first published revision. The same rule applies to a draft's first publication. A reply,
-later edit, refiling or restore cannot start delivery. Check [surviving direct choices](classification-update.sql)
-and references present on both the original and current opening. A title or a reply mentioning
-a model cannot substitute for an explicit reference.
+later edit, refiling or restore cannot start delivery.
+
+- Keep [surviving direct choices](classification-update.sql) and require the same path
+  through [original parent IDs](classification-publication.ts) and today's readable
+  choices for a child match. Moving a child into Bugs cannot deliver an old publication.
+  An empty field must be absent both then and now. A removed choice cannot prove
+  original absence.
+- An explicit Subject must appear in both the original and current opening references.
+  A title or a reply mentioning the model cannot replace that reference.
+- Match the [directory's text](classification-source.sql) against both the publication
+  and current disclosure. Use the bounded headline and the spoiler-free opening text.
+  A changed title no longer proves an original title hit. Preserve only an unchanged
+  bit for that purpose. A search term added on edit cannot trigger an alert. The
+  [source read](board-watch-source.sql) receives eligible terms as bound parameters
+  and returns matching positions. No reply body participates.
 
 [Delivery](discussion-view-notices.ts) groups overlapping views by account before the first
 decision. Confirm the private directory grant, policy, current path and Subject eligibility,
@@ -72,18 +87,21 @@ A ninth enrollment can fall outside one delivery page. A nonmatching earlier vie
 same reader cannot suppress that ninth match. Scanning all saved views at publication
 would also touch every unrelated reader. Instead a subscription indexes one necessary
 original Subject, one required choice, each direct alternative when needed, or the Board
-for unfiltered and question-only views. A save writes no subscription.
+for a selection without a positive choice or Subject. A save writes no subscription.
 
 - At most 20 account slots, 4 KiB of selection JSON per slot and 32 alert keys per view.
   Changing a view reads one bounded owner range and at most eight fields with 64 options,
   plus one explicit Subject. Status selections also use one bounded current listing read.
   Erasure deletes at most 20 views and cascades to at most 640 dependent keys.
 - [Each page](discussion-view-recipients.sql) seeks up to eight entries from each of at most
-  161 indexed ranges (Board, 32 publication choices and 128 original Subject IDs). Group and
-  sort at most 1,288 raw keys. Advance by the last examined database timestamp and view ID,
+  193 indexed ranges (Board, 64 original choices and ancestors, 128 original Subject IDs).
+  Group and sort at most 1,544 raw keys. Advance by the last examined database timestamp and view ID,
   including a page of refusals. Each of at most eight accounts contributes a maximum of 20
   enrolled selections, 84 distinct Subject checks and one recipient decision. Release the
-  range checkout before Access. No revision body is needed.
+  range checkout before Access. Only text subscriptions require searching up to 20
+  distinct terms against the two bounded revision texts per eligible reader. No document
+  bytes leave the database for this match. The publication transaction adds at most
+  64 original edges using its already verified fields, without another policy lookup.
 - Progress shares the original publication's retention and stores a separate cursor from
   Board watches. A failed page can resume under the same event. Committed sends and refusals
   survive retries. In steady state the work grows with candidate enrollments on these

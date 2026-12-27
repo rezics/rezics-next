@@ -12,6 +12,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { Actor, Resource } from '../request/access.ts';
 import { ContentNotFoundError } from './command-errors.ts';
 import {
+  ancestors,
   checkClassificationChange,
   InitialClassification,
   selectedSubjects,
@@ -49,7 +50,7 @@ export async function prepareOpeningClassification(
   );
   // Parent authorization runs on a separate connection. Recheck the public
   // Realm and every selected value inside the Thread transaction before replay.
-  return async (tx: CommandTransaction, boardId: string) => {
+  const verify = async (tx: CommandTransaction, boardId: string) => {
     const client = await partitionReadClient(tx, partitionOf(realm.route));
     const { canManage } = await verifyRealm(client);
     if (!observed) {
@@ -70,6 +71,15 @@ export async function prepareOpeningClassification(
     checkClassificationChange(current.fields, [], selection.choices, canManage, [], true);
     return true;
   };
+  // Pin the original paths using the policy already fenced by verify. No labels or Subject names.
+  const lineage: Record<string, string> = {};
+  for (const field of observed?.fields ?? []) {
+    for (const option of field.options) {
+      if (!selection.choices.includes(option.id)) continue;
+      for (const item of ancestors(field, option)) lineage[item.id] = item.parentId ?? field.id;
+    }
+  }
+  return { verify, lineage };
 }
 
 /** A new requirement cannot invalidate a receipt for an opening with no choices.

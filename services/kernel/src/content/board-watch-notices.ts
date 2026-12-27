@@ -11,7 +11,8 @@ import { deadlineFor } from '../request/deadline.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS, type ContentEventData } from './events.ts';
 import { finalizeOptionalNotice, NOTICE_RETENTION_MS, withWritableNoticeRoute } from './notices.ts';
-import { dispatchDiscussionViewPage, type ViewOpening } from './discussion-view-notices.ts';
+import { dispatchDiscussionViewPage, publicationLineage, type ViewOpening } from './discussion-view-notices.ts';
+import { discoveryText } from './document.ts';
 import { postReadableByAccount } from './reads.ts';
 import { storedWatchChoices, watchScope } from './board-watch-choice.ts';
 import recipients from './board-watch-recipients.sql';
@@ -87,7 +88,14 @@ function sourceInput(event: CloudEvent): Input {
 }
 
 /** Exact original log position plus current originals, never board index/event presentation. */
-async function readOpening(pool: Pool, input: Input, deadline: number, forViews = false): Promise<Opening | null> {
+async function readOpening(
+  pool: Pool,
+  input: Input,
+  deadline: number,
+  forViews = false,
+  terms: string[] = [],
+  headline = '',
+): Promise<Opening | null> {
   return withBoundedReadConnection(
     pool,
     deadline,
@@ -96,6 +104,8 @@ async function readOpening(pool: Pool, input: Input, deadline: number, forViews 
       if (!partition || partition.writeState === 'moved') throw new Error('Content partition is unavailable');
       const row = await openingSource.run(client, {
         for_views: forViews,
+        terms,
+        headline,
         route: input.route,
         thread_id: input.source.threadId,
         post_id: input.source.itemId,
@@ -111,6 +121,11 @@ async function readOpening(pool: Pool, input: Input, deadline: number, forViews 
       if (forViews && (!row.active || !row.classified || !row.current_opening)) return null;
       return {
         question: row.question,
+        revisionId: row.head_revision_id,
+        headline: discoveryText((row.title ?? '').slice(0, 512)),
+        matchedTerms: new Set((row.matches ?? []).flatMap((n) => (n && terms[n - 1] ? [terms[n - 1]!] : []))),
+        lineage: publicationLineage(row.lineage),
+        assigned: (row.assigned ?? []).filter((id): id is string => id !== null),
         subjectIds: (row.subjects ?? []).filter((id): id is string => id !== null),
         board_id: row.board_id,
         realm_id: row.realm_id,
@@ -289,7 +304,7 @@ export function createBoardWatchNoticeEffect(pool: Pool, access: Access, routeKe
       const deps = { pool, access, routeKey, clock: accessClock(access) };
       while (input.time.getTime() >= deps.clock().getTime() - NOTICE_RETENTION_MS) {
         const deadline = deadlineFor(BOARD_WATCH_STEP_DEADLINE_MS);
-        const read = () => readOpening(pool, input, deadline, true);
+        const read = (terms?: string[], headline?: string) => readOpening(pool, input, deadline, true, terms, headline);
         if ((await dispatchDiscussionViewPage(deps, input, read, deadline)).done) return;
       }
     },
