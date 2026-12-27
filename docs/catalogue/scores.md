@@ -48,6 +48,17 @@ answers stay with their original wording. Choose **Undo** immediately or return 
 and open **Retired questions**. You can still clear an answer there. Choose **Restore question** to
 use that criterion again. See [personal questions](../../services/kernel/src/rating/docs/personal-questions.md).
 
+To compare scores across books, open **My ratings → My questions**. The same link is available
+under **Ratings** in your Library records. Pick active or retired questions and search by the start
+of the name. Read the meaning before choosing between two questions called *Characterization*.
+You see your highest scores first. The count covers the answers shown on this page. Keep going if
+a page is empty and offers **Next page**.
+
+If a book becomes a series or merges into another book, the original answer stays separate. For
+example, a merged book can still have your 0 while the destination has your 8. Check the date,
+score and original reference before you confirm **Clear answer**. The destination keeps its 8.
+You can see and clear only answers you still have permission to read.
+
 On a work, choose **Answer this question** beside a community's question to see your own answer.
 Following the community or answering a question does not establish that your vote counts among
 its members. An admitted question can have zero ratings.

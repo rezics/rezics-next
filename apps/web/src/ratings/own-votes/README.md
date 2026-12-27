@@ -5,7 +5,9 @@
 summary is opened through the localized Subject route; the native `subjectHref` is never used as a browser URL.
 Public figures, source statistics and Library membership do not come from this inventory.
 
-All, Public and Private use native audience selection with separate cursors. The owner’s Ratings tab in
+All, Public and Private use native audience selection on shared questions with separate cursors.
+Both owner surfaces link to [My questions](../personal-questions/README.md) independently of this
+inventory’s contents. Public profiles expose neither the link nor any personal question or score. The owner’s Ratings tab in
 Library records uses the same reader, editor and exact-key readback. An editable vote shows its saved
 visibility. Save sends the new audience, units and expected revision together. A change that moves a row out
 of the current selection removes it without refilling the window. A filtered page never seeds a different

@@ -15,7 +15,7 @@ import {
   type PersonalState,
   type QuestionAction,
   type QuestionResult,
-} from './personal-question-actions';
+} from '../../ratings/personal-questions/actions';
 
 export type PersonalRetry = {
   credential: string;

@@ -24,7 +24,9 @@ their mutation links because the existing command resolves to the terminal and c
 A reclassified, still-current Subject can leave an answer whose grain no longer fits. Its owner receives
 `clear_only` with reason `target_changed`, including after the count is withdrawn. It is absent from
 the profile. An exact revision can clear that answer without displacing another original. Read
-[personal questions](personal-questions.md) in their per-book list, including unanswered definitions.
+[personal questions](personal-questions.md#find-an-original-answer) through the independent owner directory
+and comparison. All, Public and Private here select only shared questions. A private audience on a shared
+vote can still contribute to a population. Personal scores never do.
 
 The fixed raw window consumes twenty non-cleared `(question_id, target_id)` keys and at most one lookahead on
 the authenticated account's route. `vote_own_current_page_idx` physically excludes cleared rows. It does not
