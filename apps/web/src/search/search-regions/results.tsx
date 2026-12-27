@@ -362,7 +362,7 @@ export function SearchResultsRegion({
           </a>
         </p>
       )}
-      {data?.queryState && windowNavigation && (
+      {data?.queryState && windowNavigation && recovery?.status !== 'collection-order-unsupported' && (
         <SearchWindowControls
           window={windowNavigation}
           compact={standalone}

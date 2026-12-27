@@ -136,8 +136,8 @@ each have their own recovery.
 | apps/web/src/routes/search.tsx | Restart without an expired cursor and keep the query | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#RestartRequired |
 | apps/web/src/routes/search.tsx | Review a Collection ordered by Global rating | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionMembershipWithGlobalRating |
 | apps/web/src/routes/search.tsx | Correct an invalid Realm filter | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#MalformedResourceRemainsCorrectable |
-| apps/web/src/routes/search.tsx | Preserve the Collection and selected Realm on the retry link | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#RealmRatingUnavailable |
-| apps/web/src/routes/search.tsx | Receive complete results ordered by a selected Realm rating | member | planned: Content complete-order adapter for Realm ratings |
+| apps/web/src/routes/search.tsx | Recognize unsupported Realm order, open the original Collection without search filters and return to the same search | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#RealmRatingUnavailable |
+| apps/web/src/routes/search.tsx | Receive complete results ordered by a selected Realm rating | member | planned: Web has no ranked result path. Native standard-question order does not cover filtered Collection membership or custom questions. |
 | apps/web/src/routes/search.tsx | Retry a temporary scoped result failure as the same member, open a hit and return | member | missing |
 
 ### Books and returning to results

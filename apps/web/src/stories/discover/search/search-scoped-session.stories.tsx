@@ -5,21 +5,19 @@ import { AppShell } from '../../../shell/shell';
 import { discoveryExample } from '../../../kernel/fake/search-discovery';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { collectionReviewIds, prepareCollectionVisit } from '../../../kernel/fake/a-collection-review';
+import { reviewId } from '../../../kernel/fixtures/collection-showcase';
 import { SearchPage } from '../../../search/search';
 import { searchUnavailablePage } from '../../../search/search-recovery';
 import { discoverySearchHref, searchLoaderDeps } from '../../../search/search-params';
 import type { RealmRatingReadiness } from '../../../search/rating-population';
-import { PageStory, pageReady, PatternStory } from '../../page';
+import { PageStory, pageReady, PatternStory, type PageStoryContext } from '../../page';
 
 const realmId = '5a522c45-d94f-4d36-8b2a-3af80d988cff';
 const collectionId = '438cb7b1-e7a2-4a40-831e-a90b1b143264';
 const ratingPopulationId = '00000000-0000-4000-8000-000000000123';
 const collectionFilter = JSON.stringify({ collection: { id: collectionId } });
 const realmFilter = JSON.stringify({ realm: { id: realmId } });
-const protectedPath = (filter: string, population = ratingPopulationId) => {
-  const params = new URLSearchParams({ q: 'Mira', sort: 'rating', ratingPopulation: population, filter });
-  return `/search?${params}`;
-};
 
 const meta = {
   title: 'Discover/Search/Scoped Session',
@@ -35,7 +33,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Page wiring stories use the existing recorded public Search response. The scoped rows and typed Realm rating outcomes are constructed examples, not native authorization or complete-order evidence. The selected Realm order remains unavailable in the running route until its Content adapter is installed.',
+          'Scoped results and native rating outcomes use constructed data. Web cannot order Collection members by Realm rating. Open the original Collection to browse its entries without search filters.',
       },
     },
   },
@@ -59,19 +57,51 @@ export const CollectionMembershipWithGlobalRating: Story = {
   },
 };
 
+const realmOrder = {
+  q: 'Nao Mizuno',
+  type: 'schema:Book',
+  filter: JSON.stringify({ collection: { id: collectionReviewIds.books } }),
+  sort: 'rating',
+  ratingPopulation: reviewId(751),
+  cursor: 'next-window',
+};
+let orderVisit: PageStoryContext | undefined;
+
 export const RealmRatingUnavailable: Story = {
-  name: 'Selected Realm rating stays unavailable',
-  render: () => <PageStory visitor="Signed In" path={protectedPath(collectionFilter)} />,
-  play: async ({ canvasElement }) => {
-    await pageReady({ canvasElement });
-    const main = within(canvasElement).getByRole('main');
-    await expect(await within(main).findByText(/Realm rating order is unavailable/)).toBeVisible();
-    await expect(within(main).queryByText(m.search_reader_results_unavailable())).toBeNull();
-    const retry = within(main).getByRole('link', { name: /Retry this Realm search/ });
-    const url = new URL(retry.getAttribute('href')!, 'https://example.test');
-    await expect(url.searchParams.get('ratingPopulation')).toBe(ratingPopulationId);
-    await expect(url.searchParams.get('filter')).toBe(collectionFilter);
-    await expect(url.searchParams.has('cursor')).toBe(false);
+  name: 'Open the original Collection when Realm ordering is unsupported',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={`/search?${new URLSearchParams(realmOrder)}`}
+      prepareFixture={() => prepareCollectionVisit('books', getLocale())}
+      onReady={(context) => {
+        orderVisit = context;
+        return () => {
+          if (orderVisit === context) orderVisit = undefined;
+        };
+      }}
+    />
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const open = () => canvas.findByRole('link', { name: m.search_population_collection_open() });
+    const link = await open();
+    const { router } = orderVisit!;
+    const origin = router.state.location.publicHref;
+    await expect(link).toHaveAttribute('href', `/${getLocale()}/collections/${collectionReviewIds.books}`);
+    await expect(canvas.queryByRole('link', { name: m.search_population_retry() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.search_facet_retry() })).toBeNull();
+    await expect(canvas.queryByRole('navigation', { name: m.search_window_navigation() })).toBeNull();
+    await expect(canvasElement.querySelector('[data-search-results] a[data-slot="list-row-link"]')).toBeNull();
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    // A different author follows the first book in the original Collection.
+    await expect(await canvas.findByRole('link', { name: 'A Garden for the Rain' })).toBeVisible();
+    router.history.back();
+    await expect(await open()).toBeVisible();
+    await expect(router.state.location.publicHref).toBe(origin);
+    const params = new URL(origin, location.origin).searchParams;
+    for (const [key, value] of Object.entries(realmOrder)) await expect(params.get(key)).toBe(value);
   },
 };
 
