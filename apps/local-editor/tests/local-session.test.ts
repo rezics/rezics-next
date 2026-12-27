@@ -33,7 +33,13 @@ test('conflict and canceled Save As retain dirty bytes and original visit until 
   await session.save();
   expect(session.conflict?.externalSource).toBe(externalSource);
   expect(session.conflict?.recoveryName).toBe('rezics-recovery-test/previous.markdown');
+  const initial = session.comparison()!;
+  session.edit(mine + 'After Save');
+  expect(session.isCurrent(initial)).toBe(false);
+  expect(session.comparison()?.edits).toBe(mine + 'After Save');
+  session.edit(mine);
   await session.saveAs();
+  expect(session.isCurrent(initial)).toBe(true);
   expect(session.source).toBe(mine);
   expect(session.dirty).toBe(true);
   expect(session.visit).toBe(visit);
@@ -42,6 +48,7 @@ test('conflict and canceled Save As retain dirty bytes and original visit until 
 
   session.keepBuffer();
   expect(session.conflict).toBeNull();
+  expect(session.isCurrent(initial)).toBe(false);
   expect(session.source).toBe(mine);
   cancel = false;
   await session.saveAs();
