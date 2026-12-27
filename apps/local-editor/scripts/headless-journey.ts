@@ -70,6 +70,64 @@ try {
   assert.deepEqual(await readFile(original), Buffer.from(external));
   assert.deepEqual(await readFile(copy), Buffer.from(source.replace('Log', 'Harbour log')));
   console.log('Original and copy match their expected bytes, including BOM and mixed line endings.');
+
+  const manuscript = join(directory, 'ferry.md');
+  const proof = join(directory, 'proof.md');
+  const lastOfVolumeOne = '## Ferry\r\n' + '潮水退了。\n\nThe tide has gone out.\r\n'.repeat(2200);
+  const firstOfVolumeTwo = 'Ferry\n----\n岸邊\r\n### Arrival\n> ## Quoted heading\n~~~md\n## Example\n~~~\n';
+  const text =
+    '\uFEFF# I\n' +
+    '## Ferry\nPrivate\n'.repeat(19) +
+    lastOfVolumeOne +
+    '# II\nPrivate\n\n' +
+    firstOfVolumeTwo +
+    '## Ferry\nPrivate';
+  await writeFile(manuscript, text);
+  const visit = await openMarkdownSession({ original: manuscript, copy: proof });
+  assert(visit.ok);
+  const editAt = text.indexOf('潮') - 1; // One CRLF before the first paragraph.
+  const edited = await visit.run({ id: 'edit', version: visit.state.version, from: editAt, to: editAt, insert: '🛶' });
+  assert(edited.ok);
+  const page = await visit.run({ id: 'chapters', version: edited.state.version, offset: 20 });
+  assert(page.ok && page.data && 'chapters' in page.data);
+  const [a, volume, b] = page.data.chapters;
+  assert(a && volume && b && a.title === b.title && a.context !== b.context);
+  const later = await visit.run({ id: 'chooseChapter', version: page.state.version, line: b.line, include: true });
+  assert(later.ok);
+  const overlap = await visit.run({
+    id: 'chooseChapter',
+    version: later.state.version,
+    line: volume.line,
+    include: true,
+  });
+  assert(!overlap.ok && overlap.error === 'overlap');
+  const both = await visit.run({ id: 'chooseChapter', version: later.state.version, line: a.line, include: true });
+  assert(both.ok);
+  const reviewed: string[] = [];
+  const readPart = (chapter: number, offset: number) =>
+    visit.run({ id: 'readProof', version: both.state.version, chapter, offset });
+  let chapter: number | null = 0;
+  while (chapter !== null) {
+    let offset: number | null = 0;
+    let next: number | null = null;
+    while (offset !== null) {
+      const part: Awaited<ReturnType<typeof readPart>> = await readPart(chapter, offset);
+      assert(part.ok && part.data && 'nextChapter' in part.data);
+      reviewed.push(part.data.text);
+      offset = part.data.nextOffset;
+      next = part.data.nextChapter;
+    }
+    chapter = next;
+  }
+  assert.equal(reviewed.join(''), lastOfVolumeOne.replace('潮', '🛶潮') + firstOfVolumeTwo);
+  const result = await visit.run({ id: 'saveProof', version: both.state.version });
+  assert(result.ok && result.state.dirty && !result.state.closed);
+  assert.deepEqual(result.state.selection, edited.state.selection);
+  assert.deepEqual(result.data, { saved: true, verification: { original: 'match', copy: 'match' } });
+  assert.deepEqual(await readFile(manuscript), Buffer.from(text));
+  assert.deepEqual(await readFile(proof), Buffer.from(reviewed.join('')));
+  assert(visit.dispose());
+  console.log('Chapters 20 and 21 in source order, complete with unsaved text and nested headings.');
 } finally {
   await rm(directory, { recursive: true, force: true });
 }

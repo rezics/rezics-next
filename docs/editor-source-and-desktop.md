@@ -74,9 +74,11 @@ Editor reader. It never writes the rendered projection back into Markdown. Openi
 retains the original bytes, including mixed newlines, and undo restores the spelling of removed line breaks.
 
 Open and Save As use native file dialogs. Save checks the opened file for external changes before replacement. A
-conflict keeps the buffer open and gives the writer a read-only comparison when the on-disk text is readable. If
-the file changes at replacement time, the editor keeps the displaced revision in a recovery folder beside the
-manuscript and shows its location. In-place Save requires filesystem support for keeping the displaced revision.
+conflict keeps the buffer open. [Passage review](products/applications/local-editor.md#when-another-program-changed-the-file)
+checks the same handle again without supplying save text. Apply requires the same draft and disk readings and
+changes only the buffer in one undoable edit. If the file changes at replacement time, the editor keeps the displaced
+revision in a recovery folder beside the manuscript and shows its location. In-place Save requires filesystem
+support for keeping the displaced revision.
 Save As creates a separate copy and refuses an existing destination. The local preview and file commands are
 available independently from Hosted Studio.
 

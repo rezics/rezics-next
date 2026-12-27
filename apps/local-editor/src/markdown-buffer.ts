@@ -1,4 +1,5 @@
-import { history, invertedEffects } from '@codemirror/commands';
+import type { ReviewedDraft } from './reviewed-draft.ts';
+import { history, invertedEffects, isolateHistory } from '@codemirror/commands';
 import {
   EditorState,
   Facet,
@@ -61,18 +62,23 @@ const restoreDeletedEndings = invertedEffects.of((transaction) => {
   return deleted.length ? [restoreEndings.of(deleted)] : [];
 });
 
-export function markdownBuffer(source: string) {
+function collectEndings(source: string, preferred: string, differing: Range<LineEnding>[], start: number) {
   const separators = /\r\n|\r|\n/g;
-  const preferred = source.match(/\r\n|\r|\n/)?.[0] ?? '\n';
-  const differing: Range<LineEnding>[] = [];
   let removed = 0;
   for (const match of source.matchAll(separators)) {
     const separator = match[0];
-    const at = match.index - removed;
+    const at = start + match.index - removed;
     if (separator !== preferred) differing.push(new LineEnding(separator).range(at));
     removed += separator.length - 1;
   }
 
+  return source.length - removed;
+}
+
+export function markdownBuffer(source: string) {
+  const preferred = source.match(/\r\n|\r|\n/)?.[0] ?? '\n';
+  const differing: Range<LineEnding>[] = [];
+  collectEndings(source, preferred, differing, 0);
   return [
     preferredBreak.of(preferred),
     originalEndings.init(() => RangeSet.of(differing)),
@@ -108,4 +114,25 @@ export function markdownSource(state: EditorState): string {
     position++;
   }
   return output.join('');
+}
+
+// Map whole raw lines, including a possible BOM, to CodeMirror's single-unit
+// breaks. Inserted ending effects use the coordinates after all replacements.
+export function reviewTransaction(state: EditorState, draft: ReviewedDraft) {
+  const at = (line: number) => (line > state.doc.lines ? state.doc.length : state.doc.line(line).from);
+  const preferred = state.facet(preferredBreak);
+  const differing: Range<LineEnding>[] = [];
+  let delta = 0;
+  const changes = draft.revisions.map(({ line, count, insert }) => {
+    const from = at(line);
+    const to = at(line + count);
+    delta += collectEndings(insert, preferred, differing, from + delta) - (to - from);
+    return { from, to, insert };
+  });
+  const transaction = state.update({
+    changes,
+    effects: restoreEndings.of(differing),
+    annotations: isolateHistory.of('full'),
+  });
+  return markdownSource(transaction.state) === draft.text ? transaction : null;
 }
