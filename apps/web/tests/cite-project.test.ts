@@ -101,6 +101,28 @@ test('a second ISBN hit changing edition cannot silently promote the first file 
   expect(result).toBe('unavailable');
 });
 
+test('RIS keeps book roles and conflicting numbers separate across complete records', async () => {
+  const file = (text: string) => new File([text.replaceAll('\n', '\r\n')], 'books.ris');
+  const book = 'T1  - One\n      title\nSN  - 9784991000027\nAU  - Li, Jin\n';
+  const text = [
+    'TY  - CHAP\n' + book + 'ER  -',
+    'TY  - EDBOOK\n' + book + 'ER  -',
+    'TY  - BOOK\n' + book + 'SN  - 9784991000034\nER  -',
+    'TY  - EBOOK\n' + book + 'SN  - ISBN: 978-4-9910000-2-7\nAU  - Archive Group\nA3  - Other\nPY  - 2019\nET  - 2\nER  -',
+  ].join('\n');
+  const { items } = await openBibliography(file(text));
+  expect(items.map((item) => item.isbn)).toEqual([undefined, '9784991000027', undefined, '9784991000027']);
+  expect(items[1]?.authors).toBeUndefined();
+  expect(items[1]?.ris?.editors).toBe('Li, Jin');
+  expect(items[3]).toMatchObject({
+    title: 'One title',
+    authors: [{ family: 'Li', given: 'Jin' }, { literal: 'Archive Group' }],
+    publication: '2019',
+    edition: '2',
+  });
+  await expect(openBibliography(file(text.replace('ER  -', '')))).rejects.toThrow();
+});
+
 test('CSL keeps one item per checked ID and separates literal roles, dates and private locations', async () => {
   const { subject, related } = bookSubjectRead(id);
   const options = {

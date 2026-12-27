@@ -268,10 +268,20 @@ of browser storage, query strings and session handoffs. A new reader starts a se
 
 The [Zotero and JabRef comparison](../research/product-visits/citeintake.md) explains
 why a file supplies candidates. The [Web import](../../apps/web/src/features/catalogue/cite/intake.ts)
-accepts a UTF-8 CSL item array of 1–500 rows and at most 1 MiB before decoding.
+accepts a UTF-8 CSL item array or RIS export. Limit both to 1–500 records
+and at most 1 MiB before decoding.
 Keep the original positions. Filter across the local projection and show eight rows
 per page. Reject larger files before any lookup. Export a smaller selection instead.
 Reading the file costs one pass over its bytes. Filtering visits at most 500 items.
+
+The [RIS comparison](../research/product-visits/risintake.md) explains the
+[reader’s field choices](../../apps/web/src/features/catalogue/cite/ris.ts).
+Require complete TY–ER boundaries. Keep unsupported records visible. Only
+BOOK, EBOOK and EDBOOK can qualify. Require all SN fields to normalize to
+the same ISBN. Display ET independently of PY and Y1. Keep ED, A2–A4 and
+EDBOOK primary names for comparison only. Offer AU or A1 on other books
+when the ordered lists agree or only one exists. Withhold an unrepresentable
+byline in full. Never infer authorship from a parent title or ISBN.
 
 Only an explicit check of a titled book with one valid ISBN sends its normalized
 number to the existing finder. Require a complete response. Reuse the public reader
