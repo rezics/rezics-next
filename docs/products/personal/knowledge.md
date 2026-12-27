@@ -343,6 +343,12 @@ source. An unavailable paper alone cannot tell you why it disappeared. The compa
 link includes only the selected public references. Readers check availability again
 when they open it.
 
+To keep just the disputed passages, select them in **Public citation list** and choose
+**Preview report**. Check the dates, versions and passages. Tick any observations you
+want to include, then download the .txt file. Keep it private. In Notes, choose
+**Import & export** → **Import files**, review the text and save it as a private memo.
+Copy the comparison address from the memo into your browser to check the sources again.
+
 To keep your interpretation, sign in, state your claim and mark each source
 **Supports**, **Challenges** or **Inconclusive**. Write your conclusion and review the
 evidence. **Continue in a private note** opens a draft under the first source’s
