@@ -29,11 +29,20 @@ Choose **Studio** from Create or the signed-in account menu to open `/studio`. G
 chosen destination after sign-in. **New book** in Create leads straight to the private opening form
 at `/studio?books=new` after [author admission](works.md#hosted-author-inventory).
 
+**Resume draft** on Overview opens the last manuscript used by this author on this device.
+The [return address](manuscript-return.ts) stores only IDs for one Book, document and optional
+outline occurrence and revision under the admitted account and authentication epoch. On each visit,
+[Overview](manuscript-resume.tsx) checks the current owner inventory. It can make one exact owner
+read for a remembered Book outside this page, then read one page of chapter headers. It never reads
+prose, walks the library or persists a title. A missing header with a continuation leaves the exact
+document link unlabelled by title. The editor verifies that document on entry. Without a hint, the
+first original Book on this page can offer its recently saved chapter. This order is local to that Book.
+
 Overview shows up to three Books in native inventory order. Select a title for Book Studio or **Manage books**
 for Works. Beside each original Book, **Chapter drafts** opens its private chapter list and **New chapter**
 starts a blank chapter. Discussion drafts offers the most recently saved eligible opening on the loaded
 account page and **New discussion draft** when the visit can create one.
-The two reads settle and retry independently. Overview reads neither manuscript bodies nor device storage.
+The Book inventory, return suggestion and discussion drafts settle independently.
 A preparing draft list, sparse Book page or incomplete coverage cannot establish that the account has no work.
 
 Shell hosts one workspace rail. On phones, the current section and the header open the same menu.
@@ -41,7 +50,7 @@ Escape returns focus to the opener. A selection closes the menu and opens the na
 **My atlases** opens the current reader’s atlas list. Its plus button opens a new atlas when writing is available.
 Works uses `/studio?books=1` with the existing
 [owner inventory](works.md#hosted-author-inventory), exact Book destinations and bounded editing tools. Overview and Works show catalogue visibility.
-History pairs it with the original creation date and the presence of a release record. A release record can describe
+Works identifies recorded releases. History pairs visibility with the original creation date and release record. A release record can describe
 a withdrawal. Publication history at `/studio?section=history` opens the [exact history](book-history.md#exact-book-history) of
 a selected inventory row on demand. Closing it or changing pages retires its read. Insights opens
 `/insights/studio`, optionally with the selected catalogue ID. The destination rechecks access.

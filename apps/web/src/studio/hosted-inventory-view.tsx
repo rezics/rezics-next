@@ -1,7 +1,15 @@
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { useRouter } from '@tanstack/react-router';
 import { ResourceIdentifier } from '../resource-identifier';
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -32,6 +40,9 @@ import {
   type HostedOwnerViewer,
 } from './hosted-contract';
 import { HostedHistoryDisclosure } from './hosted-history-view';
+import { ManuscriptFilter, matchingTitles } from './manuscript-filter';
+import { ManuscriptResume } from './manuscript-resume';
+import { writingDeskCopy } from './writing-desk-copy';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { titleCopy } from './manuscript-title-copy';
 import { orderCopy } from './manuscript-order-copy';
@@ -244,8 +255,8 @@ function BookRow({
         : m.studio_books_published({}, options);
   const chapterLink = (chapter: 'drafts' | 'new') => (
     <ShellPathLink
-      path={section === 'overview' ? '/studio' : undefined}
-      search={{ ...ownerSearch, chapter }}
+      path="/studio"
+      search={{ ...ownerSearch, ...(cursor ? { cursor } : {}), chapter }}
       className={buttonVariants({ variant: chapter === 'drafts' ? 'secondary' : 'ghost', className: 'ui-control' })}
       href={editorHref + '&chapter=' + chapter}
       onClick={preserveReturn}
@@ -280,6 +291,11 @@ function BookRow({
                 />
               )}
               {book.threadId === null && book.openingChanged ? <span>{copy.pendingOpening}</span> : null}
+              {section === 'works' && book.threadId === null && (book.publicationId || opening === 'published') && (
+                <span>
+                  {book.publicationId ? m.rw_studio_release_record({}, options) : m.rw_studio_no_release({}, options)}
+                </span>
+              )}
               {section === 'history' ? (
                 <>
                   <span>{m.rw_studio_catalogue({ visibility }, options)}</span>
@@ -369,11 +385,19 @@ export function HostedBookInventory(props: InventoryProps) {
   const router = useRouter({ warn: false });
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const page = state.kind === 'ready' ? state.page : state.kind === 'loading' ? state.previous : null;
+  const cursor = state.kind === 'ended' ? null : state.cursor;
   const initial = state.kind === 'loading' && !page && !state.retry;
   useLoadingFeedback(state.kind === 'loading', initial ? 'cover' : 'activity');
   const options = { locale };
   const overview = section === 'overview';
-  const items = (overview ? page?.items.slice(0, 3) : page?.items) ?? [];
+  const [filter, setFilter] = useState('');
+  const items = overview ? (page?.items.slice(0, 3) ?? []) : matchingTitles(page?.items ?? [], filter, locale);
+  const paging = useRef(false);
+  const move = (request: () => Promise<void>) => {
+    if (state.kind !== 'ready' || !visit.isCurrent()) return;
+    paging.current = true;
+    void request();
+  };
   const titles = identityPeers(
     items,
     (item) => item.catalogueId,
@@ -384,10 +408,9 @@ export function HostedBookInventory(props: InventoryProps) {
     (item) => item.catalogueId,
     (item) => [item.title ?? '', new Date(item.createdAt).toLocaleString(locale)],
   );
-  const heading = useRef<HTMLHeadingElement>(null);
+  const inventory = useRef<HTMLElement>(null);
   const returning = useRef(true);
   useLayoutEffect(() => {
-    if (section !== 'works') return;
     returning.current = true;
     const restore = (event: PageTransitionEvent) => {
       if (!event.persisted || visit.snapshot().kind !== 'ready' || !visit.isCurrent()) return;
@@ -407,7 +430,14 @@ export function HostedBookInventory(props: InventoryProps) {
     };
   }, [section, visit]);
   useLayoutEffect(() => {
-    if (section !== 'works' || !returning.current || state.kind === 'loading' || !visit.isCurrent()) return;
+    if (state.kind === 'loading' || !visit.isCurrent()) return;
+    if (paging.current) {
+      paging.current = false;
+      inventory.current?.focus({ preventScroll: true });
+      inventory.current?.scrollIntoView?.({ block: 'start' });
+      return;
+    }
+    if (section !== 'works' || !returning.current) return;
     returning.current = false;
     const hash = window.location.hash.slice(1) || router?.state.location.hash;
     if (hash === 'studio-new-book') {
@@ -416,7 +446,7 @@ export function HostedBookInventory(props: InventoryProps) {
     }
     if (!hash?.startsWith('studio-book-')) return;
     const book = state.kind === 'ready' && state.page.items.find((item) => hostedBookAnchor(item.catalogueId) === hash);
-    const target = book ? document.getElementById(hostedBookAnchor(book.catalogueId)) : heading.current;
+    const target = book ? document.getElementById(hostedBookAnchor(book.catalogueId)) : inventory.current;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView?.({ block: 'start' });
   }, [router, section, state, visit]);
@@ -433,7 +463,9 @@ export function HostedBookInventory(props: InventoryProps) {
   const creation = viewer ? props.createBook?.(viewer) : null;
   return (
     <section
-      className="studio-stack"
+      ref={inventory}
+      tabIndex={-1}
+      className="studio-stack studio-create-area scroll-mt-24"
       aria-labelledby={direct ? undefined : 'studio-books-heading'}
       aria-busy={state.kind === 'loading'}
     >
@@ -452,10 +484,13 @@ export function HostedBookInventory(props: InventoryProps) {
           primary={creation}
         />
       ) : null}
+      {overview && state.kind === 'ready' && !empty && viewer && creation && (
+        <ManuscriptResume visit={visit} page={state.page} locale={locale} />
+      )}
       {!direct ? (
-        <div className={section === 'works' ? 'sr-only focus-within:not-sr-only' : 'studio-section-heading'}>
-          <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold" id="studio-books-heading">
-            {m.studio_books_heading({}, options)}
+        <div className={section === 'works' ? 'sr-only' : 'studio-section-heading'}>
+          <h2 className="scroll-mt-24 text-lg font-semibold" id="studio-books-heading">
+            {empty && overview && creation ? writingDeskCopy[locale].begin : m.studio_books_heading({}, options)}
           </h2>
           {overview ? (
             <ShellPathLink
@@ -512,6 +547,15 @@ export function HostedBookInventory(props: InventoryProps) {
                 : m.studio_books_same_home({}, options)}
             </p>
           ) : null}
+          {!overview && (page.items.length > 6 || page.nextCursor || cursor || filter) ? (
+            <ManuscriptFilter
+              locale={locale}
+              value={filter}
+              change={setFilter}
+              shown={items.length}
+              total={page.items.length}
+            />
+          ) : null}
           {page.items.length ? (
             <>
               {section === 'history' ? <p className="studio-help">{m.rw_studio_record_help({}, options)}</p> : null}
@@ -531,26 +575,55 @@ export function HostedBookInventory(props: InventoryProps) {
                 ))}
               </ol>
             </>
+          ) : empty && creation ? (
+            <div className="studio-return">
+              <div className="grid gap-2">
+                <p className="font-work-title text-xl leading-snug">{writingDeskCopy[locale].intro}</p>
+                <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p>
+              </div>
+            </div>
           ) : (
             <p className="studio-help">
-              {empty
-                ? creation
-                  ? m.studio_workspace_private_help({}, options)
-                  : m.studio_books_empty({}, options)
-                : m.studio_books_empty_page({}, options)}
+              {empty ? m.studio_books_empty({}, options) : m.studio_books_empty_page({}, options)}
             </p>
           )}
-          {page.nextCursor !== null && (!overview || !page.items.length) ? (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              aria-disabled={state.kind === 'loading'}
-              onClick={() => void visit.next()}
-            >
-              {state.kind === 'loading' ? m.studio_books_loading({}, options) : m.studio_books_more({}, options)}
-            </Button>
-          ) : null}
+          <div className="studio-action-row empty:hidden">
+            {!overview && cursor !== null && (
+              <>
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="ghost"
+                  disabled={state.kind === 'loading'}
+                  onClick={() => move(() => visit.load(null))}
+                >
+                  {m.av_first_page({}, options)}
+                </Button>
+                {visit.hasPrevious() && (
+                  <Button
+                    className="ui-control"
+                    type="button"
+                    variant="outline"
+                    disabled={state.kind === 'loading'}
+                    onClick={() => move(visit.previous)}
+                  >
+                    {m.av_previous_page({}, options)}
+                  </Button>
+                )}
+              </>
+            )}
+            {page.nextCursor !== null && (!overview || !page.items.length) ? (
+              <Button
+                className="ui-control"
+                type="button"
+                variant="outline"
+                aria-disabled={state.kind === 'loading'}
+                onClick={() => move(visit.next)}
+              >
+                {state.kind === 'loading' ? m.studio_books_loading({}, options) : m.studio_books_more({}, options)}
+              </Button>
+            ) : null}
+          </div>
         </>
       ) : null}
       {!overview &&

@@ -33,12 +33,12 @@ const books: HostedOwnerInventory = {
 };
 
 function prepareStudio(
-  scenario: 'correction' | 'complete' | 'empty' | 'partial' | 'unavailable' | 'drafts-unavailable',
+  scenario: 'correction' | 'complete' | 'library' | 'empty' | 'partial' | 'unavailable' | 'drafts-unavailable',
 ) {
   return () => {
     const releaseManuscript = prepareManuscript(
       scenario === 'empty' || scenario === 'correction' ? scenario : 'returning-author',
-      { allowNewBook: scenario !== 'empty' },
+      { allowNewBook: scenario !== 'empty', library: scenario === 'library' },
     )();
     const previous = globalThis.fetch;
     let failed = false;
@@ -177,6 +177,7 @@ function prepareStudio(
               failed = true;
               return Promise.resolve(Response.json({ code: 'unavailable' }, { status: 503 }));
             }
+            if (scenario === 'library') return previous(input, init);
             // Reuse the live fixture revision after creating a book or changing its outline.
             return previous(input, init).then(async (response) => {
               if (!response.ok || scenario === 'empty') return response;
@@ -205,6 +206,7 @@ const complete = prepareStudio('complete');
 const correction = prepareStudio('correction');
 const empty = prepareStudio('empty');
 const partial = prepareStudio('partial');
+const library = prepareStudio('library');
 const unavailable = prepareStudio('unavailable');
 const draftsUnavailable = prepareStudio('drafts-unavailable');
 
@@ -355,6 +357,10 @@ export const FirstBook: Story = {
 };
 export const Drafts: Story = { name: 'Discussion drafts', render: () => <StudioPage path="/studio?section=drafts" /> };
 export const Works: Story = { name: 'My books', render: () => <StudioPage path="/studio?books=1" /> };
+export const LargeLibrary: Story = {
+  name: 'Find a book beyond an empty page',
+  render: () => <StudioPage path="/studio?books=1" fixture={library} />,
+};
 export const PartialWorks: Story = {
   name: 'Partial book list',
   render: () => <StudioPage path="/studio?books=1" fixture={partial} />,

@@ -1,11 +1,13 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ManuscriptComparison } from './manuscript-editor-comparison';
+import { ManuscriptReadOnly } from './manuscript-editor-history';
+import { writingDeskCopy } from './writing-desk-copy';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { documentText } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import type { Locale } from '../paraglide/runtime.js';
 import {
   exportRawWriting,
   exportWriting,
@@ -15,7 +17,7 @@ import {
 import { portableErrorText } from '../threads/portable-writing-controls';
 import { WritingRepairNotice, writingActionClass } from '../threads/portable-writing-preview';
 import { currentClipboard, writeCodeToClipboard } from '../threads/wide-document-copy';
-import type { ManuscriptEditorVisit } from './manuscript-editor-visit';
+import type { ManuscriptBinding, ManuscriptEditorVisit } from './manuscript-editor-visit';
 
 type Result =
   | { kind: 'pending' }
@@ -27,13 +29,30 @@ type Result =
 export function ManuscriptRecovery({
   visit,
   state,
-  locale,
+  binding,
+  onKeep,
 }: {
   visit: ManuscriptEditorVisit;
   state: ReturnType<ManuscriptEditorVisit['snapshot']>;
-  locale: Locale;
+  binding: ManuscriptBinding;
+  onKeep: () => void;
 }) {
+  const { locale } = binding;
   const options = { locale };
+  const copyDesk = writingDeskCopy[locale];
+  const conflict = state.error?.kind === 'stale';
+  const [comparison, setComparison] = useState<Awaited<ReturnType<typeof visit.compareLatest>> | 'loading'>();
+  const request = useRef<AbortController | null>(null);
+  const latest = useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState(false);
+  useLayoutEffect(() => {
+    setComparison(undefined);
+    setPreview(false);
+    return () => request.current?.abort();
+  }, [state]);
+  useLayoutEffect(() => {
+    if (comparison && comparison !== 'loading') latest.current?.focus();
+  }, [comparison]);
   const [result, setResult] = useState<Result>();
   const field = useRef<HTMLTextAreaElement>(null);
   const { working, snapshot, recovery } = state;
@@ -84,7 +103,81 @@ export function ManuscriptRecovery({
   const disabled = result?.kind === 'pending' || snapshot === 'pending';
   return (
     <div className="studio-stack" aria-busy={result?.kind === 'pending'}>
-      <p role="alert">{manuscriptCopy[locale].conflict}</p>
+      {conflict ? (
+        <p role="alert">{manuscriptCopy[locale].conflict}</p>
+      ) : (
+        <p className="studio-help">{copyDesk.backup}</p>
+      )}
+      {conflict &&
+        state.saved &&
+        !state.uploading &&
+        snapshot === 'ready' &&
+        (comparison && comparison !== 'loading' ? (
+          <div
+            tabIndex={-1}
+            ref={latest}
+            className="studio-stack scroll-mt-24 rounded-lg border p-4"
+            data-private-writing
+          >
+            <h3>{m.studio_revision_current({}, options)}</h3>
+            <ManuscriptComparison source={working} head={comparison.latest} locale={locale} current={current} />
+            <NativeDisclosure
+              label={m.studio_workspace_preview({}, options)}
+              onToggle={(event) => setPreview(event.currentTarget.open)}
+            >
+              {preview && (
+                <div className="max-h-[50dvh] overflow-auto">
+                  <ManuscriptReadOnly binding={binding} view={comparison.latest} current={current} />
+                </div>
+              )}
+            </NativeDisclosure>
+            <p>{copyDesk.replace}</p>
+            <div className="studio-action-row">
+              <Button
+                type="button"
+                className="ui-control whitespace-normal"
+                onClick={() => {
+                  if (!current()) return;
+                  comparison.keepWorking();
+                  onKeep();
+                }}
+              >
+                {copyDesk.keep}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="ui-control"
+                onClick={() => {
+                  setComparison(undefined);
+                  setPreview(false);
+                }}
+              >
+                {m.action_cancel({}, options)}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="studio-action-row">
+            <Button
+              type="button"
+              className="ui-control"
+              disabled={comparison === 'loading'}
+              onClick={() => {
+                if (!current()) return;
+                const controller = new AbortController();
+                request.current = controller;
+                setComparison('loading');
+                void visit.compareLatest(state, controller.signal).then((result) => {
+                  if (current() && !controller.signal.aborted) setComparison(result);
+                });
+              }}
+            >
+              {comparison === 'loading' ? m.studio_workspace_reading_version({}, options) : copyDesk.compare}
+            </Button>
+            {comparison === null && <p role="alert">{m.studio_document_unavailable({}, options)}</p>}
+          </div>
+        ))}
       {snapshot === 'invalid' ? (
         <>
           <p className="studio-help">{m.thread_portable_raw_warning({}, options)}</p>

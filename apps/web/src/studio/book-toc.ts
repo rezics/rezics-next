@@ -17,6 +17,17 @@ export function manuscriptPlacementLink(bookHref: string, chapter: string, outli
   };
 }
 
+export function manuscriptDraftLink(
+  bookHref: string,
+  manuscript: string,
+  placement?: { occurrenceId: string; revisionId: string } | null,
+) {
+  const href = bookHref + '&' + new URLSearchParams({ manuscript });
+  return placement
+    ? manuscriptPlacementLink(href, placement.occurrenceId, placement.revisionId)
+    : manuscriptBookLink(href);
+}
+
 export type BookTocRow = Readonly<{
   placement: BookPlacement;
   depth: number;

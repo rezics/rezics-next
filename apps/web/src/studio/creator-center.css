@@ -47,3 +47,23 @@
     justify-self: start;
   }
 }
+
+.studio-return {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  margin-block-end: 0.5rem;
+  border-radius: var(--radius-xl);
+  background: var(--muted);
+}
+.studio-return > div {
+  flex: 1 1 18rem;
+}
+/* A manuscript needs the whole writing column when opened from either inventory. */
+.studio-creator:has(.studio-create-area [data-slot='manuscript-editor']) > :not(.studio-create-area),
+.studio-create-area:has([data-slot='manuscript-editor']) > :not(:has([data-slot='manuscript-editor'])) {
+  display: none;
+}

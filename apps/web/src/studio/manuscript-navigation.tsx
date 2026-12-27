@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Files, ListTree, Plus, SquarePen } from 'lucide-react';
+import { ArrowLeft, BookOpen, Files, LayoutDashboard, ListTree, Plus, SquarePen } from 'lucide-react';
 import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { Input } from '@rezics/ui/shadcn/input';
 import { SidebarMenu, SidebarMenuItem } from '@rezics/ui/shadcn/sidebar';
@@ -26,6 +26,15 @@ export function ManuscriptBookHome({ bookHref, catalogueId, title, locale }: Boo
       <ShellPathLink
         className={shellNavigationLinkClass}
         path="/studio"
+        search={{}}
+        href={localizeHref('/studio', { locale })}
+      >
+        <LayoutDashboard aria-hidden className="size-4 shrink-0" />
+        {m.rw_studio_overview({}, { locale })}
+      </ShellPathLink>
+      <ShellPathLink
+        className={shellNavigationLinkClass}
+        path="/studio"
         search={search}
         hash={hash}
         href={localizeHref('/studio?' + new URLSearchParams(search) + '#' + hash, { locale })}
@@ -44,8 +53,13 @@ export function ManuscriptBookHome({ bookHref, catalogueId, title, locale }: Boo
 export function ManuscriptNavigation({
   structure,
   occurrenceId,
+  directDocument,
   ...book
-}: BookAddress & { structure?: BookStructure | null | undefined; occurrenceId?: string | undefined }) {
+}: BookAddress & {
+  structure?: BookStructure | null | undefined;
+  occurrenceId?: string | undefined;
+  directDocument?: boolean;
+}) {
   const { bookHref, locale } = book;
   const copy = manuscriptCopy[locale];
   return (
@@ -56,7 +70,7 @@ export function ManuscriptNavigation({
           <ListTree aria-hidden className="size-4 shrink-0" />
           {m.studio_book_outline_heading({}, { locale })}
         </ShellPathLink>
-        {occurrenceId && (
+        {(occurrenceId || directDocument) && (
           <>
             <ShellPathLink className={shellNavigationLinkClass} {...manuscriptBookLink(bookHref + '&chapter=drafts')}>
               <Files aria-hidden className="size-4 shrink-0" />

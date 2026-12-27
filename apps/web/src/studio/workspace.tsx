@@ -27,7 +27,7 @@ import type { BookOrganizerPort, StudioInput, StudioPort, StudioPresentation } f
 import { StudioController, type WorkingDocument } from './controller';
 import { NativeDraftComposer, type DraftPresentation, type DraftChoices } from './native-draft-composer';
 import { useDraftEditPosition } from './draft-edit-position';
-import { DraftWordTargetSettings, maxDraftWordTarget, useDraftWordTarget } from './draft-word-target';
+import { editorWordTarget, useDraftWordTarget } from './draft-word-target';
 import { workspaceEditorLabels, workspaceFailureMessage } from './workspace-language';
 import { BookOrganizer } from './book-organizer';
 import type { HostedOwnedBook } from './hosted-contract';
@@ -1422,29 +1422,7 @@ function StudioWorkbenchVisit({
                     ? {
                         onEditPosition: editPosition.record,
                         editPositionRef: editPosition.restoreRef,
-                        outlineWordTarget: {
-                          words: wordTarget.target,
-                          progressLabel: m.studio_word_target_progress(
-                            { count: '{count}', target: '{target}' },
-                            options,
-                          ),
-                          settings: (
-                            <DraftWordTargetSettings
-                              preference={wordTarget}
-                              labels={{
-                                label: m.studio_word_target_label({}, options),
-                                save: m.studio_word_target_save({}, options),
-                                remove: m.studio_word_target_remove({}, options),
-                                invalid: m.studio_word_target_invalid(
-                                  { max: maxDraftWordTarget.toLocaleString(locale) },
-                                  options,
-                                ),
-                                unavailable: m.studio_word_target_unavailable({}, options),
-                                updateFailed: m.studio_word_target_update_failed({}, options),
-                              }}
-                            />
-                          ),
-                        },
+                        outlineWordTarget: editorWordTarget(wordTarget, locale),
                       }
                     : {})}
                   onChange={(body) => {

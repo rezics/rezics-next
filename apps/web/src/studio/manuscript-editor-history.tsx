@@ -19,6 +19,7 @@ import type { ManuscriptBinding } from './manuscript-editor-visit';
 import { useManuscriptImages } from './manuscript-editor-media';
 import { ManuscriptSubjects } from './manuscript-editor-subjects';
 import { ManuscriptComparison } from './manuscript-editor-comparison';
+import { ManuscriptFilter, matchingTitles } from './manuscript-filter';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import {
   admitVersionAddress,
@@ -33,7 +34,7 @@ type Context = {
   current: () => boolean;
   denied: () => void;
 };
-export type ChapterReturn = { navigation: VersionNavigation; documentId: string; revisionId: string };
+export type ChapterReturn = { navigation: VersionNavigation; documentId: string; revisionId: string; filter?: string };
 type Listing = Context & { catalogueId: string } & (
     | {
         kind: 'chapters';
@@ -153,6 +154,8 @@ export function ManuscriptList(props: Listing) {
   const stale = props.kind === 'history' && props.stale;
   const observeHistoryHead = props.kind === 'history' ? props.observeHistoryHead : undefined;
   const [page, setPage] = useState<ManuscriptPage & { navigation: VersionNavigation }>();
+  const [filter, setFilter] = useState(props.kind === 'chapters' ? (props.returnTo?.filter ?? '') : '');
+  const visible = matchingTitles(page?.items ?? [], filter, locale);
   const [exact, setExact] = useState<ManuscriptView>();
   const [request, setRequest] = useState<{
     navigation: VersionNavigation;
@@ -216,6 +219,10 @@ export function ManuscriptList(props: Listing) {
         )
       )
         return denied();
+      if (request.focusChapter) {
+        const focused = result.value.items.find((item) => item.documentId === request.focusChapter);
+        if (focused) setFilter((value) => (matchingTitles([focused], value, locale).length ? value : ''));
+      }
       setPage({
         ...result.value,
         navigation: navigation.staged
@@ -416,9 +423,18 @@ export function ManuscriptList(props: Listing) {
       ) : page && !page.items.length ? (
         <p>{documentId ? m.studio_book_history_page_empty({}, options) : m.studio_workspace_empty_page({}, options)}</p>
       ) : null}
+      {props.kind === 'chapters' && page && (page.items.length > 6 || page.nextCursor || cursor || filter) ? (
+        <ManuscriptFilter
+          locale={locale}
+          value={filter}
+          change={setFilter}
+          shown={visible.length}
+          total={page.items.length}
+        />
+      ) : null}
       {page ? (
         <ol className="min-w-0 divide-y">
-          {page.items.map((item) => {
+          {visible.map((item) => {
             const date = new Date(item.updatedAt).toLocaleString(locale);
             const updated = (
               <time className="studio-help" dateTime={item.updatedAt}>
@@ -449,6 +465,7 @@ export function ManuscriptList(props: Listing) {
               const edit = () =>
                 props.open({
                   navigation: page.navigation,
+                  filter,
                   documentId: item.documentId,
                   revisionId: item.revisionId,
                 });

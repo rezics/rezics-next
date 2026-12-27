@@ -30,6 +30,10 @@ reads discussion data. Reader access goes through Book release membership and so
   `publishedRevisionId` and `openingChanged`. Load that exact public selection for update and discard
   reviews and check that the working head and public selection still match. Discard saves the selected
   fields privately. Only a visibility decision changes what readers see.
+- The [conflict review](manuscript-editor-recovery.tsx) reads one current head for the same author,
+  Book and document. Its decision expires on any further edit, cancellation or visit replacement.
+  Keeping local edits changes only the expected revision for a future save. A later save still needs
+  a fresh command key and a matching head. An erased opening title requires a separate review.
 - Before hiding a Book, use the saved opening itself if it is the published revision. Otherwise read
   that exact revision. The owner read identifies the release at review time. A conflicting opening
   selection invalidates the review and a denied visit ends it. Optional detail requests have a five-second

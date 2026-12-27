@@ -121,6 +121,7 @@ export default function StudioVisit({
     return (
       <BookStudioEntry
         booksCursor={search.cursor ?? null}
+        documentId={search.manuscript}
         chapter={search.chapter}
         outlineRevision={search.outlineRevision}
         append={search.append === '1'}
@@ -589,6 +590,7 @@ function BookPublicationTools({
 function BookStudioVisit({
   booksCursor = null,
   chapter,
+  documentId,
   outlineRevision,
   owner: admission,
   source,
@@ -598,6 +600,7 @@ function BookStudioVisit({
 }: {
   booksCursor?: string | null;
   chapter?: string | undefined;
+  documentId?: string | undefined;
   outlineRevision?: string | undefined;
   owner: HostedOwnedBook;
   source: HistoricalReaderSource | null;
@@ -606,6 +609,7 @@ function BookStudioVisit({
   locale: Locale;
 }) {
   const chapterTask = chapter === 'new' || chapter === 'drafts' ? chapter : undefined;
+  const writingTask = Boolean(chapterTask || (documentId && !chapter));
   const [origin] = useState(() => source?.read());
   const [attempt, setAttempt] = useState(0);
   const [opened, setOpened] = useState<HostedOwnedBook | null>(null);
@@ -667,8 +671,8 @@ function BookStudioVisit({
         }
         owner = fresh.value;
       }
-      // The private chapter list and blank chapter need the admitted owner, not the publishing workspace.
-      if (chapterTask) {
+      // Direct writing also works when the full outline is too large to load.
+      if (writingTask) {
         setOpened(owner);
         return;
       }
@@ -747,7 +751,7 @@ function BookStudioVisit({
       controller.abort();
       picker?.dispose();
     };
-  }, [admission, attempt, origin, source, accountId, csrfToken, locale, chapterTask]);
+  }, [admission, attempt, origin, source, accountId, csrfToken, locale, writingTask]);
 
   const error = result && !result.ok ? result.error : null;
   const retryable = error?.kind === 'stale' || error?.kind === 'unavailable';
@@ -781,7 +785,7 @@ function BookStudioVisit({
   const bookHref = localizeHref(hostedOwnerBookHref(opened.item, opened.viewer) + continuation, { locale });
   const returnBook = { catalogueId: opened.item.catalogueId, cursor: booksCursor };
   const manuscript = original && source && csrfToken ? { owner: opened, source, csrfToken, locale } : null;
-  if (chapter && !manuscript) {
+  if ((chapter || documentId) && !manuscript) {
     return (
       <StudioMessage message={m.studio_document_operation_unavailable({}, { locale })}>
         <a className="studio-skip" href={bookHref}>
@@ -790,11 +794,31 @@ function BookStudioVisit({
       </StudioMessage>
     );
   }
-  if (manuscript && chapterTask) {
+  if (manuscript && writingTask) {
     return (
       <StudioCanvas manuscript="chapter">
-        <ManuscriptBookTools {...manuscript} bookHref={bookHref} initial={chapterTask} />
+        <ManuscriptBookTools {...manuscript} bookHref={bookHref} initial={chapterTask} documentId={documentId} />
       </StudioCanvas>
+    );
+  }
+  if (manuscript && documentId && chapter && error) {
+    return (
+      <StudioMessage message={error.message}>
+        <Link
+          className="studio-skip min-h-11"
+          to="/studio"
+          search={{
+            catalogueId: opened.item.catalogueId,
+            ownerAccount: opened.viewer.accountId,
+            ownerEpoch: String(opened.viewer.authnEpoch),
+            manuscript: documentId,
+            ...(booksCursor ? { cursor: booksCursor } : {}),
+          }}
+        >
+          {m.studio_release_edit_draft({}, { locale })}
+        </Link>
+        {recovery}
+      </StudioMessage>
     );
   }
   if (manuscript && chapter && outlineRevision && result?.ok) {
@@ -806,6 +830,7 @@ function BookStudioVisit({
           bookHref={bookHref}
           structure={input.profile.kind === 'book' ? input.profile.structure : null}
           occurrenceId={chapter}
+          expectedDocument={documentId}
           revision={outlineRevision}
           current={port.isCurrent}
         />
