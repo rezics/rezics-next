@@ -362,8 +362,13 @@ async function readClassificationWindow(
     );
     const choices = current.filter((key) => filter.available.has(key));
     if (!filter.matches(choices, opening)) continue;
-    if (query.answerStatus && (await readManagedAnswerStatus(deps, boardId, observed, context)) !== query.answerStatus)
-      continue;
+    // An unfiltered row needs proof only for a positive mark. The native selection
+    // bit cannot vouch for the selected revision or tell this reader who can see it.
+    const answer =
+      supportsAnswerStatus && (query.answerStatus || assignment.has_selection)
+        ? await readManagedAnswerStatus(deps, boardId, observed, context)
+        : undefined;
+    if (query.answerStatus && answer !== query.answerStatus) continue;
     const item = { id, boardId, title: opening.title, choices };
     if (query.threadId && !directory && actor.kind === 'account') {
       const canClassify =
@@ -393,6 +398,7 @@ async function readClassificationWindow(
         ...(opening.publishedByDelegate ? { publishedByDelegate: true } : {}),
         publishedAt: observed.publishedAt,
         question: assignment.question,
+        ...(answer === 'accepted' ? { hasAcceptedAnswer: true as const } : {}),
       });
     }
   }
@@ -528,15 +534,18 @@ export async function readPublicDiscussionClassifications(
         : [];
     }),
     subjects: subjects.filter((subject) => retained.has(subject.id)),
-    discussions: discussions.map(({ id, title, choices, authorId, publishedByDelegate, publishedAt, question }) => ({
-      id,
-      title,
-      choices,
-      authorId,
-      ...(publishedByDelegate ? { publishedByDelegate } : {}),
-      publishedAt,
-      question,
-    })),
+    discussions: discussions.map(
+      ({ id, title, choices, authorId, publishedByDelegate, publishedAt, question, hasAcceptedAnswer }) => ({
+        id,
+        title,
+        choices,
+        authorId,
+        ...(publishedByDelegate ? { publishedByDelegate } : {}),
+        publishedAt,
+        question,
+        ...(hasAcceptedAnswer ? { hasAcceptedAnswer } : {}),
+      }),
+    ),
     nextCursor,
   };
 }

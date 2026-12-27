@@ -106,9 +106,15 @@ test('managed filters combine the Thread question flag with public acceptance of
       200,
       { headers: { 'if-match': JSON.stringify(post.revisionId) } },
     );
-    expect((await list(realmId, both + '&' + accepted)).discussions).toEqual([
-      expect.objectContaining({ id: ordinary.id, question: false }),
-    ]);
+    const answered = expect.objectContaining({ id: ordinary.id, question: false, hasAcceptedAnswer: true });
+    expect((await list(realmId, both + '&' + accepted)).discussions).toEqual([answered]);
+    expect((await list(realmId, both)).discussions).toContainEqual(answered);
+    await w.checked('POST', '/v1/platform/exposure/realm_discussion_directory:open', undefined, 200);
+    const shared = (bearer: string) =>
+      w.checked('GET', base(realmId) + '/publicDiscussionClassifications?filters=' + general, undefined, 200, {
+        bearer,
+      });
+    expect((await shared(w.owner.bearer)).discussions).toEqual([answered]);
     expect(await ids(both + '&questionsOnly=yes&' + accepted)).toEqual([]);
     expect(await ids('filters=' + bugs + '&' + accepted)).toEqual([]);
     expect(await ids(both + '&' + open)).toEqual([question.id]);
@@ -123,6 +129,12 @@ test('managed filters combine the Thread question flag with public acceptance of
       [routeOf(post.id), post.id, reader.accountId, newId(routeOf(post.id)!)],
     );
     expect(await ids(accepted, reader.bearer)).toEqual([]);
+    const denied = await shared(reader.bearer);
+    expect(denied.discussions).toEqual([expect.objectContaining({ id: ordinary.id })]);
+    expect(denied.discussions[0]).not.toHaveProperty('hasAcceptedAnswer');
+    expect((await list(realmId, 'filters=' + general, 200, reader.bearer)).discussions[0]).not.toHaveProperty(
+      'hasAcceptedAnswer',
+    );
     expect(await ids('filters=' + general + '&' + open, reader.bearer)).toEqual([ordinary.id]);
     expect(await ids(accepted)).toEqual([ordinary.id]);
 
@@ -144,6 +156,7 @@ test('managed filters combine the Thread question flag with public acceptance of
     );
     await w.checked('GET', '/v1/posts/' + post.id + '/revisions/' + post.revisionId, undefined, 200);
     expect(await ids(accepted)).toEqual([]);
+    expect((await shared(w.owner.bearer)).discussions[0]).not.toHaveProperty('hasAcceptedAnswer');
     expect(await ids('filters=' + general + '&' + open)).toEqual([ordinary.id]);
 
     // Together with the ordinary Thread, these publish a full rejected window on

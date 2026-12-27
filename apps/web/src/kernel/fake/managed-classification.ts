@@ -169,8 +169,8 @@ function discussionPage(params: URLSearchParams) {
     }
     const question = item.question === true;
     if (params.has('questionsOnly') && !question) continue;
-    if (params.has('answerStatus') && (params.get('answerStatus') === 'accepted') !== (index === 0 || index === 2))
-      continue;
+    const accepted = index === 0 || index === 2;
+    if (params.has('answerStatus') && (params.get('answerStatus') === 'accepted') !== accepted) continue;
     if (subjectId && (!linked || ![linkedModel.id, translationConcept.id].includes(subjectId))) continue;
     if (field?.options.some((value) => choices.includes(value.id))) continue;
     const matches = (filter: string) =>
@@ -190,6 +190,7 @@ function discussionPage(params: URLSearchParams) {
       ...row,
       authorId: missing ? missingStarter : item.firstPost.authorId,
       publishedAt: item.publishedAt,
+      ...(accepted ? { hasAcceptedAnswer: true as const } : {}),
       ...('publishedByDelegate' in item && item.publishedByDelegate ? { publishedByDelegate: true } : {}),
       question,
     });

@@ -26,6 +26,16 @@ export function singleClassificationRead(value: { fieldsOnly?: 'yes'; threadId?:
   return Object.keys(value).filter((key) => key in classificationSelection || key === 'threadId').length === 1;
 }
 
+export function matchesAcceptance(
+  page: { supportsAnswerStatus: boolean; discussions: readonly { hasAcceptedAnswer?: true }[] },
+  status: 'accepted' | 'no-accepted-answer' | undefined,
+) {
+  if (!page.supportsAnswerStatus && status) return false;
+  return page.discussions.every((row) =>
+    row.hasAcceptedAnswer ? page.supportsAnswerStatus && status !== 'no-accepted-answer' : status !== 'accepted',
+  );
+}
+
 export function fieldsAlone(page: {
   coverage: string;
   supportsAnswerStatus: boolean;

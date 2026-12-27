@@ -81,7 +81,10 @@ union. `descendants=yes` includes children recursively. `subjectId` always requi
 original Subject on the current opening. `emptyFieldId` requires a fully disclosed field and
 no current choice there. Apply those predicates independently of the union. `questionsOnly=yes`
 requires an explicit question. `answerStatus=accepted` or `no-accepted-answer` also requires
-`supportsAnswerStatus` on this place. An unselected or concealed answer gives no evidence
+`supportsAnswerStatus` on this place. Both lists mark `hasAcceptedAnswer: true` only
+after [checking the selected revision](board-question-status.ts) for public access and
+this visitor. Without a filter, the opening query skips that check when there is no selection.
+At most one selected answer per candidate needs verification. A missing mark gives no evidence
 of silence or of a product fix. `sort` accepts `newest` or `oldest` by first publication.
 The [literal opening search](managed-search.md) adds one `query` against a visible title or
 current opening. This predicate also applies across a union of choices.
@@ -196,6 +199,9 @@ Responses carry `private, no-store`.
   the option and its descendants. A field with no remaining options disappears, and a partial
   field cannot answer `emptyFieldId`. Only complete fields have `canFilterEmpty`. The optional
   `questionsOnly` filter and the place's supported `answerStatus` filter apply independently.
+  `fieldsOnly=yes` returns the same visible paths and their Subjects, without reading the
+  Thread index, fetching starters or supporting list filters. This says nothing about how
+  many discussions use a choice.
 - `publicDiscussionLabels/{threadId}?openingRevisionId=…` returns the direct labels for that exact
   current opening. An approval also requires the same opening revision and its direct reference.
   A changed revision requires a new Thread read.

@@ -16,7 +16,13 @@ import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { discussionOpening, fields, id, revision, subjects, target } from './discussion-policy-schema';
 import { discussionStarters, type DiscussionStarters } from './discussion-starters';
-import { cursor, classificationSelection, fieldsAlone, singleClassificationRead } from './classification-request';
+import {
+  cursor,
+  classificationSelection,
+  fieldsAlone,
+  matchesAcceptance,
+  singleClassificationRead,
+} from './classification-request';
 
 const choices = v.pipe(
   v.array(id),
@@ -75,7 +81,7 @@ function matches(page: DiscussionClassificationsPage, realmId: string, query: Di
   if (!v.is(response, page) || page.realmId !== realmId || page.thread?.id !== query.threadId) return false;
   if (query.fieldsOnly && !fieldsAlone(page)) return false;
   if (query.threadId && (page.discussions.length || page.nextCursor)) return false;
-  if (query.answerStatus && !page.supportsAnswerStatus) return false;
+  if (!matchesAcceptance(page, query.answerStatus)) return false;
   if (query.questionsOnly && page.discussions.some((row) => !row.question)) return false;
   if (page.nextCursor === query.cursor) return false;
   const visible = new Set(page.subjects.map((item) => item.id));

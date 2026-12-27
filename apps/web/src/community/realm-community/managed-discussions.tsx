@@ -3,7 +3,7 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useLocation } from '@tanstack/react-router';
-import { ArrowLeft, X } from 'lucide-react';
+import { ArrowLeft, CircleCheck, X } from 'lucide-react';
 import { useContext, useId } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
 import { DiscussionToolbar } from '../../threads/discussion-sort';
@@ -379,6 +379,12 @@ function Results({
                       className="gap-1.5 text-[13px]"
                     />
                     {row.question ? <ConversationKind kind="discussion" question /> : null}
+                    {row.hasAcceptedAnswer ? (
+                      <span title={m.rcm_accepted()} className="inline-flex items-center gap-1 text-xs font-medium">
+                        <CircleCheck aria-hidden="true" className="size-3.5 shrink-0" />
+                        {m.board_question_answered()}
+                      </span>
+                    ) : null}
                     {values.map((value) => {
                       const next = selected.includes(value.id) ? undefined : chooseInField(query, value, labels);
                       const content = (

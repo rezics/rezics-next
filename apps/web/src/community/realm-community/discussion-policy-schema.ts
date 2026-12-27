@@ -10,6 +10,7 @@ export const discussionOpening = {
     v.check((value) => Number.isFinite(Date.parse(value))),
   ),
   question: v.boolean(),
+  hasAcceptedAnswer: v.exactOptional(v.literal(true)),
 };
 // The Kernel counts Unicode code points after normalization. A supplementary character
 // uses two UTF-16 units in a browser, but still occupies one place in the policy.

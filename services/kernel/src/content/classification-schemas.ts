@@ -42,6 +42,7 @@ const listing = {
   publishedByDelegate: t.Optional(t.Literal(true)),
   publishedAt: t.String({ format: 'date-time' }),
   question: t.Boolean(),
+  hasAcceptedAnswer: t.Optional(t.Literal(true)),
 };
 const coverage = t.Union([t.Literal('current'), t.Literal('incomplete')]);
 const name = t.String({ minLength: 1, maxLength: 512 });

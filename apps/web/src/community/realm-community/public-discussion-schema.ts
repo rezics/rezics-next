@@ -14,7 +14,13 @@ import {
   subjects,
 } from './discussion-policy-schema';
 import { isSubjectType, matchesSubjectSelection } from './linked-subject-address';
-import { cursor, classificationSelection, fieldsAlone, singleClassificationRead } from './classification-request';
+import {
+  cursor,
+  classificationSelection,
+  fieldsAlone,
+  matchesAcceptance,
+  singleClassificationRead,
+} from './classification-request';
 
 const visit = {
   realmId: id,
@@ -101,7 +107,7 @@ export function matchesPublicDirectory(
     value.realmId !== realmId ||
     value.nextCursor === query.cursor ||
     (query.fieldsOnly && !fieldsAlone(value)) ||
-    (query.answerStatus && !value.supportsAnswerStatus) ||
+    !matchesAcceptance(value, query.answerStatus) ||
     (query.questionsOnly && value.discussions.some((row) => !row.question))
   )
     return false;
