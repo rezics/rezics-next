@@ -230,6 +230,16 @@ same text, subject to the reader's current access.
 In your notebook, open a branch and use **Filter loaded titles**. **More** checks
 the next group under that parent. Clear the filter to explore unopened branches.
 
+If you remember the beginning of the title, choose **Find page**. For words
+inside a saved page, open a notebook you own and choose **Find text**. Type
+a phrase from a single paragraph without quotation marks. Compare the words
+around the first match on each page. While the search is unfinished, continue
+to the next group even if this one has no matches.
+
+Open a result to edit the passage. If the saved page changed, check the new
+version first. **Return to results** checks that group again. Search from the
+start to include edits on earlier pages. Your search lasts only for this visit.
+
 In the editor, choose **References** and **Link a note**. Select a title to check
 its opening lines. **Notebook outline** takes you back to the same choices. Use a
 live link to follow later changes or choose a saved revision to keep the citation

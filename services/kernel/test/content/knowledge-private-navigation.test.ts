@@ -86,6 +86,7 @@ test('owners reload paged notebooks and current outlines, then review publicatio
 
   const child = await fixture.command(`/v1/knowledge/notebooks/${notebook.notebookId}/documents`, {
     ...documentInput('Outline 20'),
+    body: fromPlainText('Outline 20\n' + 'Earlier lines. '.repeat(300) + 'Keep the brass key here.'),
     expectedStructureRevisionId: structureRevisionId,
     parentPlacementId: documents[0]!.placementId,
   });
@@ -158,6 +159,21 @@ test('owners reload paged notebooks and current outlines, then review publicatio
   expect(pair).toContainEqual(expect.objectContaining({ documentId: child.documentId, ancestors: ['Outline 01'] }));
   expect(pair).toContainEqual(expect.objectContaining({ documentId: documents[19]!.documentId, ancestors: [] }));
   expect((await fixture.call('GET', nextHit.replace('%2020', '%2021'))).status).toBe(400);
+
+  // Neither the first outline page nor a title prefix can find this nested sentence.
+  const search = outlinePath.replace('/outline?limit=50', '/documents:search');
+  const deep = await fixture.call('POST', search, { q: 'BRASS KEY' });
+  expect(deep.value.items).toEqual([
+    expect.objectContaining({ documentId: child.documentId, revisionId: child.revisionId, text: 'brass key', after: ' here.' }),
+  ]);
+  const phrase = { q: 'outline' };
+  const scan = await fixture.call('POST', search, phrase);
+  expect(scan.value.items).toHaveLength(12);
+  const cursor = scan.value.next;
+  expect((await fixture.call('POST', search, { q: 'brass key', cursor })).status).toBe(400);
+  const more = await fixture.call('POST', search, { ...phrase, cursor });
+  const hits = [...scan.value.items, ...more.value.items];
+  expect(new Set(hits.map((row) => row.documentId)).size).toBe(24);
 
   const selected = documents[0]!;
   if (!selected.documentId) throw new Error('The selected document must have an ID');

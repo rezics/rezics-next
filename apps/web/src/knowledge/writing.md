@@ -333,6 +333,11 @@ It can take the loaded filter text as a starting prefix. Compare the ancestor pa
 even if only one match is visible. A partial page can be empty. Use the offered next page to
 continue. Retry repeats the interrupted page. A stale search restarts at the beginning.
 
+[Find text](body-search.tsx) searches [saved page bodies](../../../../docs/knowledge/outline.md#find-text-in-saved-pages)
+in an owned notebook. It can also start with the filter text. On a same-tab visit, the editor
+[resolves the phrase](body-arrival.tsx) against the fresh, unmodified head. The result row
+never supplies editable content. Retain the existing Save and departure decisions.
+
 The private return holds the query, revisions, current cursor and up to eight visited cursor
 positions for at most 15 minutes. Return to results reads that page again under the current viewer
 and notebook access. Keep rows and query out of browser addresses and storage. A change of access

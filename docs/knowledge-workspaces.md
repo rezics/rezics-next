@@ -118,7 +118,8 @@ a separately adopted Semantic statement, with the range of the specific released
 At launch the subject visit composes its ordinary public facts, a bounded page of published contributions and a
 bounded page of the current owner's attached documents. Direct document URLs, notebook outline, recent documents
 and normalized-title prefix lookup give complete, indexed ways to navigate owned work. Prefix lookup's scope and
-matching are stated in the UI; it is not advertised as full-text or semantic search.
+matching are stated in the UI. [Find text](knowledge/outline.md#find-text-in-saved-pages) scans saved page
+bodies in one owned notebook. It shows an excerpt per matching document with explicit continuation.
 
 Public association rows contain only explicitly selected public data. They are derived from Content publication
 events and route to the authoritative source. Public reads order by publication association time plus stable ID,
