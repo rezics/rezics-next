@@ -61,7 +61,9 @@ native navigation. The `DisabledCurrentLink` story covers both presentations wit
 Custom menu content with client-side links can set `closeOnNavigation` to dismiss the menu when a destination is
 selected. Selecting the exact current address dismisses the menu and returns focus to its opener. The full URL
 comparison includes query and fragment. Pass the router's public address as `navigationAddress` when the menu
-belongs to a routed visit, including memory-router previews.
+belongs to a routed visit, including memory-router previews. A different destination in a custom sheet must
+handle the click before the sheet unmounts. Verify this in a browser by editing a memo, opening Products
+and choosing All products. Stay in the localized prompt, then confirm the draft remains.
 
 Accepted contextual document choices call `dismissMenuForNavigation(physicalHost)`; `closeOnNavigation`
 admits that event and primary same-window anchors through the physical DOM, including route-owned portals. Call
