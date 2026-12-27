@@ -3,6 +3,7 @@ import { documentText, fromMarkdown } from '@rezics/document';
 import type { MemoIntent } from '../src/knowledge/memo';
 import { importBody, previewMemoImport } from '../src/knowledge/memo-import-preview';
 import { MemoImportVisit } from '../src/knowledge/memo-import-visit';
+import { visitorDocument } from '../src/knowledge/memo-text-file';
 import { memoPortableVersion } from '../src/knowledge/memo-portable-format';
 
 const files = [new File(['First line'], 'first.md'), new File(['Later'], 'second.txt')];
@@ -214,4 +215,40 @@ test('a failed read beyond twenty identical openings retries the same candidate 
   expect(match()).toMatchObject({ position: 20, total: 21, interrupted: true, current: { check: 'different' } });
   await visit.check(row, true);
   expect(match()).toMatchObject({ position: 21, total: 21, current: { check: 'same' } });
+});
+
+test('visitor link approval cannot transfer to another file or change a pending private create', async () => {
+  const href = 'https://example.org/pier?day=7';
+  const draft = fromMarkdown('**Chart** for [North Pier](' + href + ')', 'text');
+  expect(visitorDocument(draft, false)?.file.text).not.toContain(href);
+  const file = visitorDocument(draft, true)!.file;
+  if (file.state !== 'ready') throw new Error('Missing visitor file');
+  const writes: MemoIntent[] = [];
+  const visit = new MemoImportVisit({
+    current: allowed,
+    can: allowed,
+    read,
+    prepare: async () => ({ state: 'ready', binding }),
+    write: async (intent) => {
+      writes.push(intent);
+      return writes.length === 1 ? { state: 'uncertain' } : { state: 'acknowledged', receipt };
+    },
+  });
+  const original = new File([file.bytes], file.filename);
+  await visit.choose([original]);
+  const [row] = visit.visible();
+  expect(JSON.stringify(row!.preview)).not.toContain(href);
+  visit.option('links', true);
+  visit.select([row!], true);
+  await visit.save(ignore);
+  visit.option('links', false);
+  await visit.save(ignore);
+  expect(writes[1]).toEqual(writes[0]!);
+  expect(JSON.stringify(writes[1]!.change)).toContain(href);
+  visit.clear();
+  await visit.choose([original]);
+  expect(visit.snapshot().options.links).toBe(false);
+  visit.clear();
+  await visit.choose([new File([file.text.replace('day=7', 'session=example')], file.filename)]);
+  expect(visit.visible()[0]?.issue).toBe('invalid');
 });

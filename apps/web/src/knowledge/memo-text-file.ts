@@ -15,7 +15,7 @@ export type MemoDestination = { label: string; href: string };
 export type MemoLinks = { destinations: MemoDestination[]; body: DocumentSnapshot; concealed: boolean };
 
 /** Only labelled web and email addresses can travel. Never inherit a target, CSS class or tooltip. */
-function project(source: DocumentSnapshot, includeLinks: boolean) {
+function project(source: DocumentSnapshot, mode: 'links' | 'labels' | 'revealed') {
   if (source.profile !== 'text') throw new HostedImportError('invalid');
   const destinations: MemoDestination[] = [];
   let omitted = 0;
@@ -24,6 +24,7 @@ function project(source: DocumentSnapshot, includeLinks: boolean) {
   function visit(node: DocumentNode, depth: number): DocumentNode {
     if (++nodes > limits.documentNodes || depth > limits.documentDepth) throw new HostedImportError('limit');
     const marks = node.marks?.flatMap((mark) => {
+      if (mode === 'revealed' && mark.type === 'spoiler') return [];
       if (mark.type !== 'link') return [mark];
       const href = mark.attrs?.href;
       if (
@@ -38,7 +39,7 @@ function project(source: DocumentSnapshot, includeLinks: boolean) {
         return [];
       }
       destinations.push({ label: node.text, href });
-      return includeLinks ? [{ type: 'link', attrs: { href } }] : [];
+      return mode === 'links' ? [{ type: 'link', attrs: { href } }] : [];
     });
     if (node.type === 'mention') {
       mentions++;
@@ -58,12 +59,12 @@ function project(source: DocumentSnapshot, includeLinks: boolean) {
 /** One standalone Text snapshot. Files with account identities or inadmissible links fail closed. */
 export function readMemoDocument(value: unknown, bytes: number) {
   if (bytes > limits.sourceBytes) throw new HostedImportError('limit');
-  const linked = project(parseDocument(value), true);
+  const linked = project(parseDocument(value), 'links');
   if (linked.omitted || linked.mentions) throw new HostedImportError('invalid');
   const { body, destinations } = linked;
   if (new TextEncoder().encode(JSON.stringify(body)).length > limits.documentBytes)
     throw new HostedImportError('limit');
-  const preview = destinations.length ? project(body, false).body : body;
+  const preview = destinations.length ? project(body, 'labels').body : body;
   admitMemoBody(preview, 0);
   const links: MemoLinks | undefined = destinations.length
     ? { body, destinations, concealed: hasMemoSpoiler(body.doc) }
@@ -79,7 +80,7 @@ function structure(body: DocumentSnapshot) {
 /** Run the same strict byte decoder and private admission before offering this file. */
 export function visitorDocument(draft: DocumentSnapshot, includeLinks: boolean) {
   try {
-    const copy = project(draft, includeLinks);
+    const copy = project(draft, includeLinks ? 'links' : 'labels');
     const bytes = new Uint8Array(catalogueBytes(copy.body));
     const read = readMemoDocument(parseCatalogueJson(bytes, limits.sourceBytes), bytes.length);
     const recovered = read.links?.body ?? read.preview;
@@ -92,7 +93,9 @@ export function visitorDocument(draft: DocumentSnapshot, includeLinks: boolean) 
       filename: `note-${stamp}Z.rezics.json`,
       mediaType: 'application/json',
     };
-    return { ...copy, preview: read.preview, file };
+    // The visitor has already approved revealing this revision. Keep spoiler marks in the file.
+    const preview = hasMemoSpoiler(read.preview.doc) ? project(read.preview, 'revealed').body : read.preview;
+    return { destinations: copy.destinations, omitted: copy.omitted, mentions: copy.mentions, preview, file };
   } catch {
     return null;
   }

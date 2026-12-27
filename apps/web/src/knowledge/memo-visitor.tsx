@@ -190,6 +190,7 @@ function CopyReview({ draft, current, confirm }: ReviewActions & { draft: Docume
         {m.notes_export_spoilers()}
       </Button>
     );
+  if (result.state === 'invalid') return <p role="alert">{m.notes_visitor_json_limit()}</p>;
   if (result.state !== 'ready' && result.state !== 'copy-only') return null;
   return <FileChoice draft={draft} plain={result} current={current} confirm={confirm} />;
 }
@@ -226,7 +227,7 @@ function FileChoice({ draft, plain, ...actions }: ReviewActions & { draft: Docum
               <DocumentBody document={structured.preview} />
             </div>
             {structured.mentions > 0 && <p>{m.thread_portable_mentions({ count: structured.mentions })}</p>}
-            {structured.omitted > 0 && <p>{m.thread_portable_links({ count: structured.omitted })}</p>}
+            {structured.omitted > 0 && <p>{m.notes_visitor_omitted()}</p>}
             {structured.destinations.length > 0 && (
               <MemoFileLinks destinations={structured.destinations} checked={links} change={setLinks} />
             )}

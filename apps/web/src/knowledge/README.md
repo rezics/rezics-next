@@ -24,9 +24,10 @@ draft in memory. It receives no account operations. A page exit, session change
 or language change retires that visit. Keep the sign-in return address free of
 draft content, identifiers and transfer state.
 
-**Keep a copy** checks the actual UTF-8 file through the local [import
-preview](memo-import-preview.ts) before enabling download. A blocked delivery
-leaves the complete text selectable. Only the writer can confirm they kept a
+[Keep a copy](memo-portability.md#keep-a-visitors-note) checks the actual UTF-8
+Text JSON or TXT through the local import reader before enabling download.
+Link destinations need a separate choice on export and import. A blocked delivery
+leaves the complete file contents selectable. Only the writer can confirm they kept a
 copy. The next edit renews the departure warning. In the [Visitor
 story](../stories/content/knowledge/knowledge-memos.stories.tsx), keep a file
 and open it in the signed-in Recent story to review the round trip.
