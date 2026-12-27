@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import { FormFields } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
@@ -7,6 +7,18 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import type { ProfileLink } from './profile-model';
 import type { profileFieldErrors } from './profile-write';
+
+function linkName(link: ProfileLink, index: number) {
+  return link.label.trim()
+    ? m.settings_profile_link_named_row({ number: index + 1, label: link.label })
+    : m.settings_profile_link_row({ number: index + 1 });
+}
+
+function moveLink<T>(items: T[], from: number, to: number) {
+  const result = [...items];
+  result.splice(to, 0, ...result.splice(from, 1));
+  return result;
+}
 
 export function ProfileLinks({
   links,
@@ -31,13 +43,14 @@ export function ProfileLinks({
   }
   const labels = useRef(new Map<number, HTMLInputElement>());
   const add = useRef<HTMLButtonElement>(null);
-  const focus = useRef<number | 'add' | null>(null);
-  const [removed, setRemoved] = useState<{ key: number; message: string } | null>(null);
+  const focus = useRef<number | 'add' | HTMLButtonElement | null>(null);
+  const [notice, setNotice] = useState<{ key: number; message: string } | null>(null);
   useLayoutEffect(() => {
     const target = focus.current;
     if (target === null) return;
     focus.current = null;
     if (target === 'add') add.current?.focus();
+    else if (typeof target !== 'number') target.focus();
     else labels.current.get(target)?.focus();
   }, [identity, links]);
 
@@ -46,9 +59,34 @@ export function ProfileLinks({
       {links.map((link, index) => {
         const key = identity.keys[index]!;
         const heading = `${ids}-link-row-${key}`;
-        const name = link.label.trim()
-          ? m.settings_profile_link_named_row({ number: index + 1, label: link.label })
-          : m.settings_profile_link_row({ number: index + 1 });
+        const name = linkName(link, index);
+        const move = (offset: -1 | 1) => {
+          const to = index + offset;
+          const up = offset === -1;
+          const action = up ? m.editor_preferences_move_up() : m.editor_preferences_move_down();
+          const Icon = up ? ArrowUp : ArrowDown;
+          return (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="ui-control shrink-0"
+              title={action}
+              aria-label={`${action} · ${name}`}
+              focusableWhenDisabled={!disabled}
+              disabled={disabled || to < 0 || to >= links.length}
+              onClick={(event) => {
+                if (disabled || to < 0 || to >= links.length) return;
+                focus.current = event.currentTarget;
+                setIdentity({ ...identity, keys: moveLink(identity.keys, index, to) });
+                setNotice({ key, message: linkName(link, to) });
+                onChange(moveLink(links, index, to));
+              }}
+            >
+              <Icon aria-hidden="true" />
+            </Button>
+          );
+        };
         return (
           <FieldSet key={key} aria-labelledby={heading} className="min-w-0 gap-2 border-b border-border pb-3">
             <FieldLegend id={heading} variant="label" className="mb-0 max-w-full [overflow-wrap:anywhere]">
@@ -93,22 +131,30 @@ export function ProfileLinks({
                 />
                 {fieldError(`url-${index}`)}
               </Field>
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control justify-self-start"
-                disabled={disabled}
-                aria-labelledby={`${heading}-remove ${heading}`}
-                onClick={() => {
-                  if (disabled) return;
-                  focus.current = identity.keys[index + 1] ?? identity.keys[index - 1] ?? 'add';
-                  setIdentity({ ...identity, keys: identity.keys.filter((_, at) => at !== index) });
-                  setRemoved({ key, message: m.settings_profile_link_removed({ link: name }) });
-                  onChange(links.filter((_, at) => at !== index));
-                }}
-              >
-                <span id={`${heading}-remove`}>{m.settings_profile_remove_link()}</span>
-              </Button>
+              <div className="flex items-center gap-1">
+                {links.length > 1 && (
+                  <>
+                    {move(-1)}
+                    {move(1)}
+                  </>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control justify-self-start"
+                  disabled={disabled}
+                  aria-labelledby={`${heading}-remove ${heading}`}
+                  onClick={() => {
+                    if (disabled) return;
+                    focus.current = identity.keys[index + 1] ?? identity.keys[index - 1] ?? 'add';
+                    setIdentity({ ...identity, keys: identity.keys.filter((_, at) => at !== index) });
+                    setNotice({ key, message: m.settings_profile_link_removed({ link: name }) });
+                    onChange(links.filter((_, at) => at !== index));
+                  }}
+                >
+                  <span id={`${heading}-remove`}>{m.settings_profile_remove_link()}</span>
+                </Button>
+              </div>
             </FormFields>
           </FieldSet>
         );
@@ -130,7 +176,7 @@ export function ProfileLinks({
         {m.settings_profile_add_link()}
       </Button>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {removed ? <span key={removed.key}>{removed.message}</span> : null}
+        {notice ? <span key={notice.key}>{notice.message}</span> : null}
       </div>
     </div>
   );

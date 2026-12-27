@@ -12,6 +12,7 @@ import { ContributionActionsPageScope } from './contribution-actions/host';
 import { ProfileReadingResponse, ProfileReadingStatus } from './reader-presentation/view';
 import type { ProfileReading } from './reader-presentation/adapter';
 import { profileNavigation } from './navigation';
+import { AuthorSearch } from './activity-search/field';
 import { PublicAccountLinks } from './view';
 import { ContributionWindowRouteScope, type ContributionWindowRoute } from './contribution-windows/route';
 import { AccountStaffLinks } from '../staff-navigation/links';
@@ -22,6 +23,7 @@ import { m } from '../../paraglide/messages.js';
 /** Keep the native composition, Content activity and Library readers on the production account path. */
 export function PublicProfilePage({
   publicRealms,
+  overviewSearch = false,
   overviewViews,
   reading,
   cursor = null,
@@ -31,6 +33,7 @@ export function PublicProfilePage({
   ...props
 }: ComponentProps<typeof SubjectPage> & {
   publicRealms: boolean;
+  overviewSearch?: boolean;
   overviewViews?: readonly string[] | undefined;
   cursor?: string | null;
   sourceQueryKey?: QueryKey | undefined;
@@ -56,6 +59,9 @@ export function PublicProfilePage({
         collections,
       })
     : { peers: [], links: [] };
+  const searchable = overviewSearch && active === 'overview' && search && publicProfile?.publicViews.posts;
+  const posts = searchable && navigation.peers.some(({ view }) => view === 'posts');
+  const discussion = searchable && navigation.peers.some(({ view }) => view === 'discussion');
   const profileReport =
     handle && publicProfile ? (
       <ResourceMoreActions
@@ -95,7 +101,18 @@ export function PublicProfilePage({
             <SubjectPage
               {...props}
               accountReading={
-                reading && <ProfileReadingStatus key={reading.visit} reading={reading} locale={props.locale} />
+                <>
+                  {reading && <ProfileReadingStatus key={reading.visit} reading={reading} locale={props.locale} />}
+                  {handle && publicProfile && (posts || discussion) && (
+                    <AuthorSearch
+                      key={JSON.stringify([publicProfile.id, handle, posts, discussion])}
+                      handle={handle}
+                      locale={props.locale}
+                      posts={!!posts}
+                      discussion={!!discussion}
+                    />
+                  )}
+                </>
               }
               accountActions={
                 <>

@@ -124,6 +124,13 @@ test('search opens only defined, published contribution views even when the enti
   });
   expect(previous.peers).toEqual([]);
   expect(previous.links).toEqual([{ view: 'details' }]);
+  const incomplete = profileNavigation({
+    ...input,
+    profile: profile({ publicViews: { posts: 'true', reviews: null } }),
+    offered: [...input.offered, { view: 'posts' }, { view: 'collections' }],
+  });
+  expect(incomplete.peers).toEqual([]);
+  expect(incomplete.links).toEqual([{ view: 'details' }]);
   const reviewsOnly = profileNavigation({
     ...input,
     profile: profile({ publicViews: { posts: false, reviews: true, collections: false } }),
