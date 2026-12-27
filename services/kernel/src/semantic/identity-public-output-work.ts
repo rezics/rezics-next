@@ -86,6 +86,24 @@ import ownersSQL from './identity-epoch-read-owners.sql';
 import sourcesSQL from './identity-epoch-read-sources.sql';
 import pendingSQL from './identity-epoch-read-pending.sql';
 import currentSQL from './identity-terminal-closure-current.sql';
+
+export const sealedVisitorLimit = 150; // Includes the EOF probe.
+const maxDefinitionBytes = 2097152;
+const acceptedOverhead = 16384 + 1024; // Binding and scalar columns.
+const acceptedKey = (partition: number, captureId: string) => `public-output-accepted:${partition}:${captureId}`;
+
+/** The selected locator reads only the stored length of this immutable acceptance. */
+export function admitAcceptedDefinitionSize(
+  work: NativeCollectionWork,
+  partition: number,
+  captureId: string,
+  bytes: number | null,
+) {
+  if (bytes === null || !Number.isSafeInteger(bytes) || bytes <= 0 || bytes > maxDefinitionBytes) return false;
+  work.admitResultBytes(acceptedKey(partition, captureId), bytes);
+  return true;
+}
+
 type Plan = readonly [
   metadata: number,
   rows: number,
@@ -104,7 +122,7 @@ function plans() {
         [supersededSQL.sql, [2, 16, 2, 128, 0, 0, 2]],
         [resumeSQL.sql, [1, 8, 1, 128, 0, 0, 1]],
         [releaseSizeSQL.sql, [1, 8, 1, 64, 0, 0, 1]],
-        [selectedCaptureSQL.sql, [8, 64, 8, 512, 0, 0, 4]],
+        [selectedCaptureSQL.sql, [9, 72, 9, 576, 0, 0, 5]],
         [readableOriginalsSQL.sql, [101, 808, 1, 12288, 101, 0, 1]],
         [stageSQL.sql, [17, 168, 21, 32768, 0, 0, 3, 3]],
         [gateSQL.sql, [6, 48, 6, 1024, 0, 0, 1]],
@@ -124,7 +142,7 @@ function plans() {
         [prearmCancelledSQL.sql, [4, 32, 4, 64, 0, 0, 1]],
         [ticketSQL.sql, [12, 96, 12, 6144, 0, 0, 1]],
 
-        [s0.sql, [5, 40, 5, 2114560, 0, 0, 1]],
+        [s0.sql, [5, 40, 5, maxDefinitionBytes + acceptedOverhead, 0, 0, 1]],
         [s1.sql, [5, 64, 8, 32768, 0, 0, 3, 3]],
         [s2.sql, [1, 8, 1, 66304, 0, 0, 1]],
         [s3.sql, [0, 24, 3, 64, 0, 0, 1]],
@@ -202,6 +220,7 @@ export function outputCaptureFootprint(
   work: NativeCollectionWork,
   sql: string,
   values: readonly unknown[],
+  originalLimit = 101,
 ): WorkDimensions | undefined {
   // Reylo appends this source comment before the final semicolon of dispatched statements.
   // Recognize the original literal and continue charging the full dispatched text below.
@@ -212,6 +231,10 @@ export function outputCaptureFootprint(
   if (!plan) plan = [0, 0, 0, 0, 0, 0, 0];
   let [identityMetadataRows, nativeRows, nativePoints, bytes, candidateKeys, witnessKeys, emptySeeks, statements = 1] =
     plan;
+  if (statement === s0.sql && typeof values[0] === 'number' && typeof values[1] === 'string') {
+    const size = work.resultByteBound(acceptedKey(values[0], values[1]));
+    if (size !== undefined) bytes = size + acceptedOverhead;
+  }
   if (bytes === -1) {
     const bound = work.resultByteBound('public-output-definition');
     if (bound === undefined) return undefined;
@@ -270,7 +293,8 @@ export function outputCaptureFootprint(
   }
   if (statement === readableOriginalsSQL.sql) {
     const n = Number(values[4]);
-    if (!Number.isInteger(n) || n < 1 || n > 101) return undefined;
+    if (!Number.isInteger(originalLimit) || originalLimit > sealedVisitorLimit) return undefined;
+    if (!Number.isInteger(n) || n < 1 || n > originalLimit) return undefined;
     identityMetadataRows = n;
     nativeRows = n * 8;
     candidateKeys = n;

@@ -66,6 +66,7 @@ export async function readPublicDisclosureRows(
   const ids = page.rows.map(({ original }) => original);
   const reservation = work.reserve(ordinaryPageWorkDimensions(disclosureOriginalsBound(ids.length)));
   reservation.dispatch();
+  let complete = false;
   try {
     const { rows } = await withCollectionReadConnection(pool, deadline, (client) =>
       client.query<{ subjectId: string; originalSubjectId: string | null }>(disclosureOriginalsSQL, [
@@ -76,13 +77,18 @@ export async function readPublicDisclosureRows(
       ]),
     );
     const originals = new Map(rows.map((row) => [row.subjectId, row.originalSubjectId]));
-    return page.rows.map(({ original, terminal }) => {
+    if (rows.length !== ids.length || originals.size !== ids.length) throw new ProblemError('dependency_unavailable');
+    const restored = page.rows.map(({ original, terminal }) => {
       const sourceOriginal = originals.get(original);
       if (!sourceOriginal) throw new ProblemError('dependency_unavailable');
+      originals.delete(original);
       return { original: sourceOriginal, terminal };
     });
+    complete = true;
+    return restored;
   } finally {
-    reservation.settle();
+    // Only a one-to-one return proves both the complete header and every lateral member probe hit.
+    reservation.settle(complete ? { emptySeeks: 0 } : {});
   }
 }
 

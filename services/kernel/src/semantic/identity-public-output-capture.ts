@@ -41,7 +41,11 @@ import { withReadTransaction } from './read.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import type { IdentityScopeKey } from './identity-scope-types.ts';
 import type * as T from './identity-public-output-types.ts';
-import { outputCaptureFootprint } from './identity-public-output-work.ts';
+import {
+  admitAcceptedDefinitionSize,
+  outputCaptureFootprint,
+  sealedVisitorLimit,
+} from './identity-public-output-work.ts';
 import { removePlatformNativeInverse } from './deletion/platform-native-inverse.ts';
 import acceptedSQL from './identity-public-output-accepted.sql';
 import existingSQL from './identity-public-output-existing.sql';
@@ -1564,14 +1568,29 @@ export async function readSelectedPublicIdentityOutput(
     sourceGeneration: string;
     after: PublicOutputOriginalKey | null;
     limit: number;
+    /** Admitted complete visitor read, including one lookahead. */
+    visitorLimit?: number;
     accountFree: boolean;
   },
   options: T.PublicIdentityOutputWork,
   nativeOutput: NativePublicOutputPort,
 ) {
-  const { collectionId, sourceGeneration, after, limit, accountFree } = selection;
+  const { collectionId, sourceGeneration, after, limit, visitorLimit, accountFree } = selection;
   const route = routeOf(collectionId);
-  if (route === null || !/^[1-9][0-9]*$/.test(sourceGeneration) || !Number.isInteger(limit) || limit < 0 || limit > 100)
+  const invalidWindow =
+    visitorLimit === undefined
+      ? limit > 100
+      : after !== null ||
+        !Number.isInteger(visitorLimit) ||
+        visitorLimit > sealedVisitorLimit ||
+        limit + 1 > visitorLimit;
+  if (
+    route === null ||
+    !/^[1-9][0-9]*$/.test(sourceGeneration) ||
+    !Number.isInteger(limit) ||
+    limit < 0 ||
+    invalidWindow
+  )
     throw new TypeError('Invalid selected public Collection output');
   if (after) {
     id(after.terminal);
@@ -1581,14 +1600,15 @@ export async function readSelectedPublicIdentityOutput(
   const work = new NativeCollectionWork(options.allowance, options.deadline);
   const readPage = async (tx: CommandTransaction) => {
     const locators = (
-      await tx.query<{ captureId: string; bindingDigest: string }>(selectedCaptureSQL.sql, [
-        route,
-        collectionId,
-        sourceGeneration,
-      ])
+      await tx.query<{ captureId: string; bindingDigest: string; definitionBytes: number | null }>(
+        selectedCaptureSQL.sql,
+        [route, collectionId, sourceGeneration],
+      )
     ).rows;
     if (locators.length !== 1) return refuse('binding');
-    const a = await load(tx, { kind: 'public-output', partition: home, ...locators[0]! });
+    const { captureId, bindingDigest, definitionBytes } = locators[0]!;
+    if (!admitAcceptedDefinitionSize(work, home, captureId, definitionBytes)) return refuse('provenance');
+    const a = await load(tx, { kind: 'public-output', partition: home, captureId, bindingDigest });
     const identity = a.binding.tuple.identity;
     if (identity.collectionId !== collectionId || identity.generation !== sourceGeneration)
       return refuse('binding', 'changed');
@@ -1605,6 +1625,7 @@ export async function readSelectedPublicIdentityOutput(
     }
     const seal = await one<Seal>(tx, sealSQL, [home, a.capture_id]);
     if (!seal || seal.raw_count !== a.binding.tuple.publication.members) return refuse('closure');
+    if (visitorLimit !== undefined && seal.raw_count !== String(limit)) return refuse('closure');
 
     const zero = '00000000-0000-0000-0000-000000000000';
     const rows =
@@ -1619,6 +1640,7 @@ export async function readSelectedPublicIdentityOutput(
               limit + 1,
             ])
           ).rows;
+    if (visitorLimit !== undefined && rows.length !== limit) return refuse('closure');
     return {
       status: 'ready' as const,
       generation: identity.outputGeneration,
@@ -1632,7 +1654,7 @@ export async function readSelectedPublicIdentityOutput(
     const result = await instrumentNativeCollectionWork(
       pool,
       work,
-      (sql, values) => outputCaptureFootprint(work, sql, values),
+      (sql, values) => outputCaptureFootprint(work, sql, values, visitorLimit),
       // The account-free successor is already committed. A repeatable-read page
       // proves it and its rows together while erasure can still advance the home position.
       async () =>
