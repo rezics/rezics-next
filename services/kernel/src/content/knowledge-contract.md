@@ -69,7 +69,7 @@ and all detail reads carry the current organization. The history list describes 
 
 `knowledge_memo.search` is a read-only POST under ordinary account read authority. It uses the
 shared search admission queue and the original job deadline. It carries no write budget or command key. The [agent](../../../../packages/client/src/agent/knowledge-memos.ts)
-uses the same private operation. Select any combination of the following fields.
+uses the same private operation. For a page select any combination of the following fields.
 
 | Field | Meaning |
 | --- | --- |
@@ -79,6 +79,15 @@ uses the same private operation. Select any combination of the following fields.
 | `tag` | One exact normalized label. |
 | `q` | A literal substring of 1–128 code points in the current plain text. Both sides use Unicode lowercase and collapsed whitespace. Punctuation is literal. |
 | `limit`, `cursor` | Same page limits as the ordinary list. Resume with the same filters, order, account, client and page size. |
+
+For a calendar send only `dayBounds`, 2–32 strictly increasing UTC instants with milliseconds,
+at most 48 hours apart and spanning at most 32 days. Supply each local midnight independently and
+omit duplicate boundaries for skipped dates. [Day counts](memos/day-counts.sql) returns one count per
+consecutive half-open interval in order as `dayCounts`. Values 0–20 are exact and 21 means at least 21.
+No summary page is traversed (`items: []`, `examined: 0`, `next: null`). A day with 21 or more captures can
+hide every earlier day from the first page. One authorized snapshot instead seeks the active account
+capture index up to 31 times, taking at most 651 keys without reading text or revisions. No new write
+cost. Later day pages may reflect changes since this read.
 
 The [reader](memos/search.ts) takes one repeatable-read snapshot after preparing account authority. The first
 statement seeks the account's active capture, pin or tag index within the requested date range. All three

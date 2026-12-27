@@ -85,6 +85,18 @@ export const Daily: Story = {
   },
   render: screen('daily'),
 };
+export const Calendar: Story = {
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: {
+        story:
+          'Open Journal and Month. Retry the interrupted calendar. Skip back to November 2026 and October 2025. Open October 16 after another device adds a memo. Refresh, inspect the original date, then open and close Review week.',
+      },
+    },
+  },
+  render: screen('calendar'),
+};
 export const WeeklyReview: Story = {
   parameters: {
     ...Recent.parameters,

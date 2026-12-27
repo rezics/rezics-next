@@ -77,7 +77,7 @@ function row(memo: Entry) {
 function receipt(item: Entry) {
   return { memoId: item.memoId, revisionId: item.revisions[0]!.revisionId, versionId: item.versionId };
 }
-type Scenario = 'daily' | 'week' | 'removed' | 'archive' | 'recent' | 'lost' | 'conflict' | 'list-failed';
+type Scenario = 'calendar' | 'daily' | 'week' | 'removed' | 'archive' | 'recent' | 'lost' | 'conflict' | 'list-failed';
 function setup(mode: Scenario) {
   const items =
     mode === 'lost'
@@ -106,7 +106,7 @@ function setup(mode: Scenario) {
                 ? ['Library']
                 : [];
   });
-  if (mode === 'daily') {
+  if (mode === 'daily' || mode === 'calendar') {
     // One local day through 23:58, including the extra hour in New York, and an older import.
     items.forEach((memo, index) => {
       const stamp = new Date(2026, 10, 1, 23, 58 - index * 69).toISOString();
@@ -119,6 +119,20 @@ function setup(mode: Scenario) {
     original.originalCapturedAt = '2025-10-16T12:00:00.000Z';
     original.tags = ['Reading group'];
     items.push(original);
+    if (mode === 'calendar') {
+      const follow = entry(
+        version(
+          fromPlainText('Compare the map with the second printing.'),
+          [],
+          new Date(2025, 9, 18, 11).toISOString(),
+        ),
+      );
+      const earlier = entry(
+        version(fromPlainText('Ask about the missing island.'), [], new Date(2025, 9, 16, 0).toISOString()),
+      );
+      items.push(follow, earlier);
+      items.sort((a, b) => memoCapturedAt(b).localeCompare(memoCapturedAt(a)));
+    }
   }
   if (mode === 'week') {
     const start = new Date(2026, 9, 26).toISOString();
@@ -153,6 +167,8 @@ function setup(mode: Scenario) {
     conflict: mode === 'conflict',
     removed: mode === 'removed',
     failedPage: mode === 'list-failed',
+    failedMonth: mode === 'calendar',
+    changedDay: mode === 'calendar',
     commands: new Map<string, { content: string; value: ReturnType<typeof receipt> }>(),
   };
 }
@@ -232,6 +248,33 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
   const input: unknown = await request.json();
   if (!isRecord(input) || active !== visit) return invalid;
   if (request.url.endsWith(':search')) {
+    const bounds = input.dayBounds;
+    if (Array.isArray(bounds) && bounds.length >= 2 && bounds.length <= 32 && bounds.every(memoInstant)) {
+      if (visit.failedMonth) {
+        visit.failedMonth = false;
+        return unavailable;
+      }
+      const dayCounts = bounds
+        .slice(1)
+        .map((until, i) =>
+          Math.min(
+            21,
+            visit.items.filter(
+              (memo) => !memo.deletedAt && memoCapturedAt(memo) >= bounds[i]! && memoCapturedAt(memo) < until,
+            ).length,
+          ),
+        );
+      return { status: 200, items: [], next: null, examined: 0, dayCounts, headers };
+    }
+    if (visit.changedDay && input.from === new Date(2025, 9, 16).toISOString() && input.limit === 20) {
+      visit.changedDay = false;
+      visit.items.unshift(
+        entry(
+          version(fromPlainText('A second map arrived from the archive.'), [], new Date(2025, 9, 16, 17).toISOString()),
+        ),
+      );
+      visit.items.sort((a, b) => memoCapturedAt(b).localeCompare(memoCapturedAt(a)));
+    }
     const offset = Number(input.cursor ?? 0);
     if ((input.limit !== 20 && input.limit !== 1) || !Number.isSafeInteger(offset) || offset < 0) return invalid;
     const fold = (value: string) => value.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ');

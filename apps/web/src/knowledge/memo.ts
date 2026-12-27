@@ -37,6 +37,7 @@ export type MemoList =
   | { kind: 'search'; filters: MemoFilters; limit?: 1 }
   | { kind: 'history'; memoId: string };
 export type MemoQuery =
+  | { kind: 'days'; dayBounds: string[] }
   | (MemoList & { cursor?: string })
   | { kind: 'read'; memoId: string; revisionId?: string; resolveLinks?: false };
 export type MemoPage = {
@@ -45,7 +46,11 @@ export type MemoPage = {
   examined?: number;
 };
 export type MemoFailure = { state: 'unavailable' | 'retired' | 'missing' | 'stale' };
-export type MemoResult = MemoFailure | { state: 'page'; page: MemoPage } | { state: 'detail'; detail: MemoDetail };
+export type MemoResult =
+  | MemoFailure
+  | { state: 'days'; counts: number[] }
+  | { state: 'page'; page: MemoPage }
+  | { state: 'detail'; detail: MemoDetail };
 export type MemoChange =
   | ({ kind: 'create'; body: DocumentSnapshot; originalCapturedAt?: string } & Partial<MemoOrganization>)
   | ({ kind: 'revise'; memoId: string; expectedVersionId: string; body?: DocumentSnapshot } & Partial<MemoOrganization>)
@@ -137,6 +142,17 @@ function memoFilters(value: unknown): MemoFilters {
 export function memoQuery(value: unknown): MemoQuery {
   if (record(value)) {
     const { kind, memoId, revisionId, cursor } = value;
+    if (kind === 'days') {
+      const bounds = value.dayBounds;
+      if (
+        Array.isArray(bounds) &&
+        bounds.length >= 2 &&
+        bounds.length <= 32 &&
+        bounds.every((at, i) => memoInstant(at) && (!i || at > bounds[i - 1]))
+      )
+        return { kind, dayBounds: bounds };
+      throw new Error('Invalid journal interval');
+    }
     if (kind === 'read' && isKnowledgeId(memoId) && (revisionId === undefined || isKnowledgeId(revisionId)))
       return {
         kind,
@@ -212,7 +228,7 @@ function receipt(value: Record<string, unknown>): MemoReceipt | null {
     : null;
 }
 
-function readPage(query: Exclude<MemoQuery, { kind: 'read' }>, value: unknown): MemoResult {
+function readPage(query: Exclude<MemoQuery, { kind: 'read' | 'days' }>, value: unknown): MemoResult {
   const failed = { state: 'unavailable' } as const;
   if (
     !record(value) ||
@@ -281,6 +297,7 @@ async function memoLinks(client: KernelClient, ids: (string | null)[]): Promise<
 export async function readMemo(client: KernelClient, accountId: string, request: MemoQuery): Promise<MemoResult> {
   const memos = client.accounts({ accountId }).knowledge.memos;
   function retrieve() {
+    if (request.kind === 'days') return memos.$search.post({ dayBounds: request.dayBounds }, { fetch });
     if (request.kind === 'read')
       return memos({ memoId: request.memoId }).get({
         query: request.revisionId ? { revisionId: request.revisionId } : {},
@@ -300,6 +317,21 @@ export async function readMemo(client: KernelClient, accountId: string, request:
   if (result.status === 409 || result.status === 400) return { state: 'stale' };
   const value: unknown = result.data;
   if (result.status !== 200 || !record(value)) return { state: 'unavailable' };
+  if (request.kind === 'days') {
+    const counts = value.dayCounts;
+    if (
+      !Array.isArray(counts) ||
+      counts.length !== request.dayBounds.length - 1 ||
+      !counts.every((count) => Number.isInteger(count) && count >= 0 && count <= 21) ||
+      !Array.isArray(value.items) ||
+      value.items.length ||
+      value.examined !== 0 ||
+      value.next !== null
+    )
+      return { state: 'unavailable' };
+    return { state: 'days', counts };
+  }
+  if (value.dayCounts !== undefined) return { state: 'unavailable' };
   if (request.kind !== 'read') return readPage(request, value);
   const ids = receipt(value);
   const capture = readCapture(value);
