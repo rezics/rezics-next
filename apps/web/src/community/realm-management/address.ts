@@ -12,6 +12,7 @@ export const sections = [
   'bans',
   'moderation',
   'publishing',
+  'classification',
   'schedule',
   'settings',
   'appearance',
@@ -75,6 +76,7 @@ export function permittedSections(
   permissions: RealmPermissions,
   hasSchedule: boolean,
   hasCatalogue: boolean,
+  hasClassification = false,
 ): Section[] {
   const { manage, bans, reports, discussions } = permissions;
   if (!manage && !bans && !reports && !discussions) return [];
@@ -86,6 +88,8 @@ export function permittedSections(
         return bans;
       case 'moderation':
         return reports || discussions;
+      case 'classification':
+        return manage && hasClassification;
       case 'publishing':
         return manage && hasCatalogue;
       case 'schedule':

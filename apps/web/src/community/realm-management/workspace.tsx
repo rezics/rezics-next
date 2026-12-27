@@ -11,6 +11,7 @@ import {
   ChevronRightIcon,
   ClipboardListIcon,
   LayoutDashboardIcon,
+  ListTreeIcon,
   MessagesSquareIcon,
   PaletteIcon,
   Settings2Icon,
@@ -20,6 +21,7 @@ import {
   UserRoundCheckIcon,
   UsersIcon,
 } from 'lucide-react';
+import { useOperationAdmission } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { ShellContextNavigation, useShellContextNavigationSelection } from '../../shell/contextual-navigation';
 import { WorkspaceSectionButton } from '../../shell/workspace-section';
@@ -34,6 +36,7 @@ import { RealmBansPanel } from '../realm-bans-panel';
 import { RealmDiscussionSlowMode } from '../realm-community/publication-controls';
 import { RetainedPanel } from './retained-panel';
 import { RealmAppsEditor } from './apps-editor';
+import { DiscussionFieldsEditor } from './discussion-fields/editor';
 import { realmViewHref } from '../realm-community/views';
 import { useRealmPageLifetime } from '../realm-page-lifetime';
 import type { RealmPageData } from '../realm-page-model';
@@ -47,6 +50,7 @@ const labels = {
   bans: () => m.realm_bans_heading(),
   moderation: () => m.rw_realm_moderation(),
   publishing: () => m.rw_realm_publishing(),
+  classification: () => m.rfm_title(),
   schedule: () => m.realm_reading_schedule_heading(),
   settings: () => m.realm_view_settings(),
   appearance: () => m.realm_appearance_heading(),
@@ -58,6 +62,7 @@ const icons = {
   bans: ShieldBanIcon,
   moderation: ShieldAlertIcon,
   publishing: ClipboardListIcon,
+  classification: ListTreeIcon,
   schedule: CalendarDaysIcon,
   settings: Settings2Icon,
   appearance: PaletteIcon,
@@ -114,13 +119,17 @@ export function RealmManagement({
   const discussions = active && advice.discussionRealmId === realm.id;
   const head = realm.nativeSource?.realm.headRevisionId;
   const schedule = realm.readingSchedule;
+  const classification = useOperationAdmission('realm.discussion_fields.set', undefined, true);
   const allowed = permittedSections(
     { manage, bans, reports, discussions },
     Boolean(head && schedule),
     hasRealmCatalogue(realm),
+    realm.visibility === 'public' && classification === 'available' && Boolean(session.csrfToken),
   );
   const requested = search.section ?? 'overview';
   const selected = allowed.find((section) => section === requested);
+  const needsClassification = manage && requested === 'classification' && realm.visibility === 'public';
+  const checkingClassification = needsClassification && classification === 'unknown';
   const needsCatalogue = manage && requested === 'publishing' && realm.continuity?.contextId === null;
   const from = managementOrigin(search.from, realm, locale);
   const home = realmReturnPath(realm, locale);
@@ -209,7 +218,7 @@ export function RealmManagement({
   const hasSchedule = allowed.includes('schedule');
   const groups: Section[][] = [
     ['overview', 'community', 'bans', 'moderation'],
-    ['publishing', 'schedule'],
+    ['publishing', 'classification', 'schedule'],
     ['settings', 'appearance', 'lifecycle'],
   ];
   const insights = (placement: 'sidebar' | 'overview') => {
@@ -407,11 +416,13 @@ export function RealmManagement({
               ? m.container_lifecycle_removed_state()
               : restriction === 'orphaned' || orphaned
                 ? m.realm_claim_orphaned()
-                : !connected || advice.checking
+                : !connected || advice.checking || checkingClassification
                   ? m.rw_realm_checking()
-                  : m.access_denied()}
+                  : needsClassification && classification === 'unavailable'
+                    ? m.rfm_unavailable()
+                    : m.access_denied()}
           </p>
-          {connected && !advice.checking && !restriction && (
+          {connected && !advice.checking && !checkingClassification && !restriction && (
             <Button className="ui-control" variant="outline" onClick={() => void router.invalidate()}>
               {m.status_retry()}
             </Button>
@@ -440,6 +451,7 @@ export function RealmManagement({
                     )}
                   </ListRow>
                 )}
+                {allowed.includes('classification') && <ListRow>{sectionLink('classification')}</ListRow>}
                 {manage && <ListRow>{sectionLink('settings', visibility)}</ListRow>}
                 {manage && (
                   <ListRow>
@@ -530,6 +542,19 @@ export function RealmManagement({
         </div>
       )}
       <Departure>
+        {allowed.includes('classification') && session.subject && session.csrfToken && (
+          <RetainedPanel active={selected === 'classification'}>
+            <DiscussionFieldsEditor
+              key={JSON.stringify([lifetime?.scopeKey, realm.id, session.subject])}
+              active={selected === 'classification'}
+              isCurrent={authority.isCurrent}
+              subject={session.subject}
+              csrfToken={session.csrfToken}
+              realmId={realm.id}
+              coverSrc={application.coverSrc}
+            />
+          </RetainedPanel>
+        )}
         {manage && session.subject && session.csrfToken && head && (
           <RetainedPanel active={selected === 'settings'}>
             <RealmAppsEditor

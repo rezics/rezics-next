@@ -1,0 +1,84 @@
+import { createKernelClient } from '@rezics/client';
+import { expect, test } from 'bun:test';
+import * as v from 'valibot';
+import { command, loadPolicy, savePolicy } from '../src/community/realm-management/discussion-fields/transport';
+import {
+  fieldIssue,
+  parentOptions,
+  removedOptions,
+  type Field,
+} from '../src/community/realm-management/discussion-fields/policy';
+
+const realmId = crypto.randomUUID();
+const target = { realmId, key: crypto.randomUUID(), subject: crypto.randomUUID(), policyRevision: 4 };
+const section: Field = {
+  id: crypto.randomUUID(),
+  name: 'Section',
+  source: 'assignment',
+  required: true,
+  maximum: 1,
+  options: [{ id: crypto.randomUUID(), label: 'Announcements', managerOnly: true }],
+};
+const root = section.options[0]!;
+const child = { id: crypto.randomUUID(), label: 'Meetings', managerOnly: false, parentId: root.id };
+const other = { id: crypto.randomUUID(), label: 'Workshop', managerOnly: false, parentId: child.id };
+
+test('a required field cannot rely on a restricted ancestor and removing a target leaves a rule to repair', () => {
+  const field = { ...section, options: [root, child, other] };
+  const topic: Field = {
+    ...section,
+    id: crypto.randomUUID(),
+    name: 'Topic',
+    required: false,
+    options: [{ id: crypto.randomUUID(), label: 'News', managerOnly: false, restrictedWith: [other.id] }],
+  };
+  expect(parentOptions(field, root)).toEqual([]);
+  expect(fieldIssue(field, [field, topic])).toBe('required');
+  expect(fieldIssue(topic, [field, topic])).toBeNull();
+  const replacement = { ...field, options: [root, child, { ...other, id: crypto.randomUUID() }] };
+  expect(removedOptions([field, topic], [replacement, topic])).toEqual([{ field, value: other }]);
+  expect(fieldIssue(topic, [replacement, topic])).toBe('dependency');
+});
+
+test('an unavailable Subject is removable, but cannot become an empty field write or be inferred from a missing name', async () => {
+  const blank = { id: crypto.randomUUID(), managerOnly: true };
+  const hidden: Field = { ...section, source: 'approval', required: false, options: [blank] };
+  const page = { realmId, canManage: true, coverage: 'current', policyRevision: 4, fields: [hidden], subjects: [] };
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (url, init) => {
+      const request = new Request(url, init);
+      const path = new URL(request.url);
+      if (path.pathname !== '/v1/realms/' + realmId + '/discussionClassifications' || path.search !== '?fieldsOnly=yes')
+        return new Response(null, { status: 400 });
+      return Response.json(page);
+    },
+  });
+  const read = () => loadPolicy(client, realmId, new AbortController().signal);
+  expect(await read()).toMatchObject({ kind: 'ready', policy: { fields: [hidden] } });
+  expect(v.is(command, { ...target, fields: [hidden] })).toBe(false);
+  expect(v.is(command, { ...target, fields: [] })).toBe(true);
+  page.coverage = 'incomplete';
+  expect(await read()).toEqual({ kind: 'unavailable' });
+  page.coverage = 'current';
+  hidden.options = [{ ...blank, subjectId: crypto.randomUUID() }];
+  expect(await read()).toEqual({ kind: 'unavailable' });
+  page.canManage = false;
+  expect(await read()).toEqual({ kind: 'denied' });
+});
+
+test('a field write carries only its revision and policy, and a stale revision requires a fresh read', async () => {
+  const calls: Request[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      calls.push(new Request(input, init));
+      return Response.json({ code: 'conflict' }, { status: 409 });
+    },
+  });
+  expect(await savePolicy(client, { ...target, fields: [] })).toEqual({ kind: 'conflict' });
+  expect(calls).toHaveLength(1);
+  const request = calls[0]!;
+  expect(request.method).toBe('PUT');
+  expect(new URL(request.url).pathname).toBe('/v1/realms/' + realmId + '/discussionFields');
+  expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(target.key));
+  expect(await request.json()).toEqual({ policyRevision: 4, fields: [] });
+});

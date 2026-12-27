@@ -1,0 +1,138 @@
+import type { DiscussionFieldsInput } from '@rezics/client';
+import { fakeAdmitted } from '../fake-admissions';
+import type { FakeRoute } from '../fake-modules';
+import { storyAccountId } from './identities';
+import search from '../recorded/search.json';
+import { interfaceRealmId } from './realm-home-interface';
+import { realmSettingsOwnerId } from './realm-home-interface-settings';
+
+const id = (number: number) => '01a1a800-0000-7000-8000-' + String(2000 + number).padStart(12, '0');
+const editions = [1, 2].map((n) => ({ id: id(n), type: 'bf:Instance', name: 'The Little Prince · bilingual edition' }));
+const subjects = [...editions, ...search.subjects.map(({ id, type, labels }) => ({ id, type, name: labels.en }))];
+const base: DiscussionFieldsInput['fields'] = [
+  {
+    id: id(3),
+    name: 'Section',
+    source: 'assignment',
+    required: true,
+    maximum: 1,
+    options: [
+      { id: id(4), label: 'Reading notes', managerOnly: false },
+      { id: id(5), label: 'Translation notes', managerOnly: false, parentId: id(4) },
+      { id: id(6), label: 'Announcements', managerOnly: true },
+    ],
+  },
+  {
+    id: id(7),
+    name: 'Reading group',
+    source: 'assignment',
+    required: false,
+    maximum: 2,
+    options: [
+      { id: id(8), label: 'First read', managerOnly: false },
+      { id: id(9), label: 'Bilingual workshop', managerOnly: false, restrictedWith: [id(5)] },
+    ],
+  },
+  {
+    id: id(10),
+    name: 'Verified edition',
+    source: 'approval',
+    required: false,
+    maximum: 1,
+    options: editions.map((item, index) => ({ id: id(11 + index), managerOnly: true, subjectId: item.id })),
+  },
+];
+
+type Scenario = 'current' | 'missing' | 'conflict' | 'lost' | 'full' | 'empty';
+type Visit = DiscussionFieldsInput & { scenario: Scenario; receipt?: string };
+let visit: Visit | undefined;
+
+export function prepareDiscussionFields(scenario: Scenario) {
+  const fields = scenario === 'empty' ? [] : structuredClone(base);
+  if (scenario === 'missing') fields[2]!.options.push({ id: id(13), managerOnly: true });
+  if (scenario === 'full')
+    fields.push({
+      id: id(14),
+      name: 'Chapter',
+      source: 'assignment',
+      required: false,
+      maximum: 3,
+      options: Array.from({ length: 57 }, (_, n) => ({
+        id: id(15 + n),
+        label: 'Chapter ' + (n + 1),
+        managerOnly: false,
+      })),
+    });
+  const active: Visit = { fields, scenario, policyRevision: 3 };
+  visit = active;
+  return () => {
+    if (visit === active) visit = undefined;
+  };
+}
+
+function owner(request: Request) {
+  return (
+    request.headers.has('authorization') &&
+    storyAccountId() === realmSettingsOwnerId &&
+    fakeAdmitted.includes('realm_thread_tags')
+  );
+}
+
+export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/realms/${interfaceRealmId}/discussionClassifications`,
+    story: ({ request }) => {
+      if (!visit || new URL(request.url).searchParams.get('fieldsOnly') !== 'yes') return;
+      if (!owner(request)) return { status: 403 };
+      return {
+        status: 200,
+        realmId: interfaceRealmId,
+        canManage: true,
+        coverage: 'current',
+        policyRevision: visit.policyRevision,
+        fields: visit.fields,
+        subjects: subjects.filter((subject) =>
+          visit!.fields.some((field) => field.options.some((value) => value.subjectId === subject.id)),
+        ),
+        thread: null,
+        discussions: [],
+        nextCursor: null,
+      };
+    },
+  },
+  {
+    method: 'PUT',
+    path: `/v1/realms/${interfaceRealmId}/discussionFields`,
+    story: async ({ request }) => {
+      const active = visit;
+      if (!active) return;
+      if (!owner(request)) return { status: 403 };
+      const key = request.headers.get('idempotency-key');
+      if (!key) return { status: 400 };
+      const body = (await request.json()) as DiscussionFieldsInput;
+      const receipt = JSON.stringify([key, body]);
+      if (receipt === active.receipt) return { status: 200, revision: active.policyRevision };
+      if (active.scenario === 'conflict') {
+        active.scenario = 'current';
+        active.fields[0]!.name = 'Reading section';
+        active.policyRevision++;
+      }
+      if (body.policyRevision !== active.policyRevision) return { status: 409 };
+      if (
+        body.fields.some((field) =>
+          field.options.some((value) => value.subjectId && !subjects.some((item) => item.id === value.subjectId)),
+        )
+      )
+        return { status: 422 };
+      active.fields = body.fields;
+      active.policyRevision++;
+      active.receipt = receipt;
+      if (active.scenario === 'lost') {
+        active.scenario = 'current';
+        return { status: 503 };
+      }
+      return { status: 200, revision: active.policyRevision };
+    },
+  },
+];
