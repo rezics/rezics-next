@@ -160,6 +160,8 @@ export const UnsupportedMembershipStream: Story = {
   args: { read: { ok: false, reason: 'unsupported' } },
 };
 
+const epilogue = 'The unnumbered epilogue — ' + 'Observatory'.repeat(18);
+
 export const ReturnedSpecial: Story = {
   globals: { locale: 'en' },
   args: {
@@ -169,31 +171,33 @@ export const ReturnedSpecial: Story = {
     },
     read: {
       ...orderedSeriesPage,
-      entries: [
-        orderedEntries[1]!,
-        { ...orderedEntries[2]!, label: 'The unnumbered epilogue — ' + 'Observatory'.repeat(18) },
-      ],
+      entries: [orderedEntries[1]!, { ...orderedEntries[2]!, label: epilogue }],
     },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('link', { name: 'The Observatory Special' }).closest('li')).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
-    await expect(canvas.queryByText(m.screen_episode_reader_evidence())).toBeNull();
+    const special = canvas.getByRole('link', { name: 'The Observatory Special' }).closest('li')!;
+    const last = canvas.getByRole('link', { name: epilogue }).closest('li')!;
+    const reason = m.screen_episode_reader_evidence();
+    await expect(special).toHaveAttribute('aria-current', 'true');
+    await expect(canvas.queryByRole('heading', { level: 4 })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.subject_sources() }));
-    const selected = canvas.getAllByRole('button', { name: m.screen_episode_reader_inspect() })[0]!;
+    const selected = within(special).getByRole('button', { name: m.screen_episode_reader_inspect() });
     await userEvent.click(selected);
     await expect(selected).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      within(special).getByRole('heading', { name: `${reason} · SP 1 · The Observatory Special` }),
+    ).toBeVisible();
     selected.focus();
     await userEvent.keyboard('{Enter}');
     await expect(selected).toHaveFocus();
     await expect(selected).toHaveAttribute('aria-expanded', 'false');
-    const other = canvas.getAllByRole('button', { name: m.screen_episode_reader_inspect() })[1]!;
+    const other = within(last).getByRole('button', { name: m.screen_episode_reader_inspect() });
     await userEvent.click(other);
     await expect(other).toHaveAttribute('aria-expanded', 'true');
-    await expect(canvas.getByText('SP 1')).toBeVisible();
+    await expect(within(last).getByRole('heading', { name: `${reason} · ${epilogue}` })).toBeVisible();
+    await expect(special).toHaveAttribute('aria-current', 'true');
+    await expect(last).not.toHaveAttribute('aria-current');
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
   },
 };

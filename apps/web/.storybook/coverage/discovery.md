@@ -134,11 +134,21 @@ each have their own recovery.
 | apps/web/src/routes/search.tsx | Retry after index preparation in the Search region | anonymous | apps/web/src/stories/discover/search/search-recovery.stories.tsx#IndexNotReady |
 | apps/web/src/routes/search.tsx | Find retry after a result read fails | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#MixedUnavailable |
 | apps/web/src/routes/search.tsx | Restart without an expired cursor and keep the query | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#RestartRequired |
-| apps/web/src/routes/search.tsx | Review a Collection ordered by Global rating | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionMembershipWithGlobalRating |
+| apps/web/src/routes/search.tsx | Compare constructed Collection results with Global figures | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionMembershipWithGlobalRating |
 | apps/web/src/routes/search.tsx | Correct an invalid Realm filter | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#MalformedResourceRemainsCorrectable |
 | apps/web/src/routes/search.tsx | Recognize unsupported Realm order, open the original Collection without search filters and return to the same search | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#RealmRatingUnavailable |
 | apps/web/src/routes/search.tsx | Receive complete results ordered by a selected Realm rating | member | planned: Web has no ranked result path. Native standard-question order does not cover filtered Collection membership or custom questions. |
 | apps/web/src/routes/search.tsx | Retry a temporary scoped result failure as the same member, open a hit and return | member | missing |
+
+**Collection retry is a presentation example only.** The Web route keeps the Collection and Top rated
+selection. Production Discovery still needs [Collection membership](../../../../docs/library/owner-search.md)
+and [rating order for this query](../../../../services/kernel/src/search/discovery-request.ts).
+The examples below use constructed responses for one member searching for Nao Mizuno in
+*Stories for a slower afternoon*. They provide no recovery path for Realm ordering.
+
+- Start at apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionSearchInterrupted.
+- Follow the second book and return to its row in apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionRetryAndReturn.
+- Inspect a refusal with no result rows in apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionAccessDenied.
 
 ### Books and returning to results
 
@@ -167,13 +177,17 @@ Glass Almanac of the Siege. Eric Lin’s namesake has no chapter count. His pock
 | apps/web/src/routes/search.tsx | Review a large Book search with a genre already selected | member | apps/web/src/stories/discover/search/book-results.stories.tsx#MemberCriteria |
 | apps/web/src/routes/search.tsx | Inspect results already sorted by rating | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#TopRated |
 | apps/web/src/routes/search.tsx | Stage rating order in a form that drops the old cursor | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#SortNavigation |
-| apps/web/src/routes/search.tsx | Open a Series result, follow an ordered Work and return through both selected rows | anonymous | missing |
+| apps/web/src/routes/search.tsx | Open a Series result, follow an ordered Work and return through both selected rows | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#SeriesSearchReturn |
 
 The Lantern Ferry fixture answers combined filters with an empty page. The member genre example starts
-with an applied selection and stops before saving. For a series, the guest can already return to volume two
-in apps/web/src/stories/subjects/literary-works/literary-reader.stories.tsx#VolumeReturn.
+with an applied selection and stops before saving.
+
+SeriesSearchReturn starts in Search. The guest opens The Tide Archive, follows its second volume
+and returns through both the Series page and the filtered results.
+For the return to the volume alone, see
+apps/web/src/stories/subjects/literary-works/literary-reader.stories.tsx#VolumeReturn.
 The member archive in apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx#ArchiveCatalogueQueryJourney
-opens its own Series view. The gap above concerns the regular Subject view reached from Search.
+opens its own Series view.
 
 ### Creative assets
 

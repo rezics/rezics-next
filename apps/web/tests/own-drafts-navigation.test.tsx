@@ -98,7 +98,7 @@ test('continues through a terminal page, returns with fresh metadata, and delibe
     expect(f.host.textContent).not.toContain('First window');
     await f.click('Previous page');
     expect(f.host.textContent).toContain('Second window');
-    await f.click(m.own_drafts_restart());
+    await f.click(m.own_drafts_first_page());
     expect(f.host.textContent).toContain('First window');
     expect(requests).toEqual([undefined, 'cursor-one', 'cursor-two', 'cursor-one', undefined]);
     expect([...f.host.querySelectorAll('button')].some((candidate) => candidate.textContent === 'Previous page')).toBe(
@@ -128,12 +128,12 @@ test('an empty terminal window can return, and preparation never claims the inve
   try {
     await f.render({ identity, active: true, reader });
     await f.click('Continue to older drafts');
-    expect(f.host.textContent).toContain('No server-saved drafts are available.');
+    expect(f.host.textContent).toContain(m.own_drafts_empty_page());
     expect(f.host.querySelectorAll('li')).toHaveLength(0);
-    expect(f.host.querySelector('button')?.textContent).not.toBe('Continue to older drafts');
+    expect(f.host.textContent).not.toContain(m.own_drafts_continue());
     await f.click('Previous page');
     expect(f.host.textContent).toContain('One draft');
-    await f.click(m.own_drafts_restart());
+    await f.click(m.own_drafts_refresh());
     expect(f.host.textContent).toContain(m.own_drafts_preparing());
     expect(f.host.textContent).not.toContain('No server-saved drafts are available.');
     expect(requests).toEqual([undefined, 'empty-terminal', undefined, undefined]);
@@ -181,7 +181,7 @@ test('Previous and cursor-free First retain exact failed targets for Retry', asy
     expect(f.host.querySelectorAll('li')).toHaveLength(0);
     await f.click('Retry this page');
     expect(f.host.textContent).toContain('Middle window');
-    await f.click(m.own_drafts_restart());
+    await f.click(m.own_drafts_first_page());
     expect(f.host.textContent).toContain(m.own_drafts_unavailable());
     await f.click('Retry this page');
     expect(f.host.textContent).toContain('First window');
@@ -216,7 +216,7 @@ test('keeps eight predecessors and follows a refetched page when branching after
     for (let index = 0; index < 10; index++) await f.click('Continue to older drafts');
     expect(f.host.textContent).toContain('Window 10');
     expect(
-      [...f.host.querySelectorAll('button')].some((candidate) => candidate.textContent === m.own_drafts_restart()),
+      [...f.host.querySelectorAll('button')].some((candidate) => candidate.textContent === m.own_drafts_first_page()),
     ).toBe(true);
     for (let index = 0; index < 8; index++) await f.click('Previous page');
     expect(f.host.textContent).toContain('Window 2 refreshed');
@@ -288,6 +288,48 @@ test('rapid activation admits one request; replacement retires a late cursor and
     await act(async () => finishBody(selected(row(), 'Late selected bytes')));
     expect(f.host.querySelector('article')).toBeNull();
     expect(f.host.textContent).not.toContain('Late selected bytes');
+  } finally {
+    await f.close();
+  }
+});
+
+test('refresh retries the same cursor and filters new metadata only for the same private visit', async () => {
+  const f = await mountOwnDrafts();
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const user = userEvent.setup({ document: f.window.document });
+  const requests: Parameters<OwnDraftReader['list']>[0][] = [];
+  const reader: OwnDraftReader = {
+    async list(request) {
+      requests.push(request);
+      if (request.accountId !== accountId)
+        return { ...page(null, null), viewer: { accountId: request.accountId, authnEpoch: identity.authnEpoch } };
+      if (!request.cursor) return page('New post', 'older');
+      if (requests.length === 3) return 'unavailable';
+      return page(requests.length === 2 ? 'Early notes' : 'Different draft', null);
+    },
+    async resume() {
+      throw new Error('Filtering does not request a body');
+    },
+  };
+  const input = () => f.host.querySelector<HTMLInputElement>('input[type=search]')!;
+  try {
+    await f.render({ identity, active: true, reader });
+    await f.click(m.own_drafts_continue());
+    await act(async () => user.type(input(), 'Early'));
+    await f.click(m.own_drafts_refresh());
+    expect(f.host.querySelector('input[type=search]')).toBeNull();
+    await f.click(m.own_drafts_retry());
+    expect(requests.slice(1)).toEqual(Array(3).fill({ accountId, authnEpoch: identity.authnEpoch, cursor: 'older' }));
+    expect(input().value).toBe('Early');
+    expect(f.host.textContent).toContain(m.rwdraftfind_no_match({ total: 1 }));
+    expect(f.host.querySelector('li')).toBeNull();
+    const other = { ...identity, accountId: '0192f3a0-6c1e-7b2a-9d4e-000000000099' };
+    await f.render({ identity: other, active: true, reader });
+    expect(f.host.textContent).toContain(m.own_drafts_empty());
+    expect(f.host.querySelector('input[type=search]')).toBeNull();
+    await f.render({ identity, active: true, reader });
+    expect(input().value).toBe('');
+    expect(f.host.textContent).toContain('New post');
   } finally {
     await f.close();
   }
@@ -409,7 +451,7 @@ test('a replacement reader restores only the heading and late failures respect f
 });
 
 test('keyboard movement focuses the inventory heading only while its handoff remains active', async () => {
-  let finishRestart!: (value: Awaited<ReturnType<OwnDraftReader['list']>>) => void;
+  let finishRefresh!: (value: Awaited<ReturnType<OwnDraftReader['list']>>) => void;
   let firstReads = 0;
   const reader: OwnDraftReader = {
     list(request) {
@@ -417,7 +459,7 @@ test('keyboard movement focuses the inventory heading only while its handoff rem
       firstReads++;
       if (firstReads === 1) return Promise.resolve(page('First window', 'older'));
       return new Promise((resolve) => {
-        finishRestart = resolve;
+        finishRefresh = resolve;
       });
     },
     async resume() {
@@ -427,18 +469,18 @@ test('keyboard movement focuses the inventory heading only while its handoff rem
   const f = await mountOwnDrafts();
   try {
     await f.render({ identity, active: true, reader });
-    const restart = button(f.host, m.own_drafts_restart());
-    restart.focus();
+    const refresh = button(f.host, m.own_drafts_refresh());
+    refresh.focus();
     await act(async () => {
-      restart.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      restart.click();
+      refresh.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      refresh.click();
     });
-    expect(f.window.document.activeElement).toBe(restart);
+    expect(f.window.document.activeElement).toBe(refresh);
     expect(f.host.textContent).toContain('First window');
     const outside = f.window.document.createElement('button');
     f.window.document.body.append(outside);
     outside.focus();
-    await act(async () => finishRestart(page('First window again', 'older')));
+    await act(async () => finishRefresh(page('First window again', 'older')));
     expect(f.window.document.activeElement).toBe(outside);
     expect(f.host.textContent).toContain('First window again');
 
@@ -474,7 +516,7 @@ test('rejects malformed next coordinates and requires explicit First', async () 
     expect(
       [...f.host.querySelectorAll('button')].some((candidate) => candidate.textContent === 'Continue to older drafts'),
     ).toBe(false);
-    await f.click(m.own_drafts_restart());
+    await f.click(m.own_drafts_first_page());
     expect(f.host.textContent).toContain('First window');
     expect(requests).toEqual([undefined, undefined]);
   } finally {
