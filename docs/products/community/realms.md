@@ -115,6 +115,16 @@ page. Open a result to read that version in context. **Back** returns to the lis
 **Copy link** shares the selection and submitted opening search. A reply search phrase
 stays private. Recipients start at the first page they can read.
 
+If the page has no discussions but offers **Next page**, keep looking. When no visible
+discussions match, you may see **Ask about** followed by the selected Subject. Check
+the edition and Realm in the editor. With a section alone, **Draft a discussion** lets
+you review the available choices. The search phrase stays in the filters.
+
+Choose **Stay** to cancel leaving the editor. To keep the title and body on this
+device, open **Browser-only writing recovery**, choose **Save in this browser** and
+wait for confirmation. **Discussion filters** returns to your search. Reopen the
+same question in that browser and choose **Restore** to continue.
+
 Use **Saved views** to name a selection such as “Translation bugs for this release”.
 It is private to your account. Reopening the view runs the filters again. Choose a
 subscription separately to hear about matching discussions published after you subscribe.
