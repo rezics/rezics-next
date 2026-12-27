@@ -1,7 +1,8 @@
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Link } from '@tanstack/react-router';
 import { ArrowLeft, ChevronRight, LockKeyhole, Plus } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { useOperationAdmission } from '../../kernel/exposure';
+import { useOperation, useOperationAdmission } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { DefinitionTextField } from '../../ratings/question-management/definition';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -45,6 +46,22 @@ export function PersonalQuestions(props: Props) {
   return <Visit {...props} key={props.binding.key} credential={session.csrfToken} />;
 }
 
+function MyQuestionsLink() {
+  const directory = useOperation('rating.personal_directory');
+  const answers = useOperation('rating.personal_answers');
+  if (!directory || !answers) return null;
+  return (
+    <Link
+      to="/library/ratings/questions"
+      className={buttonVariants({ variant: 'outline', className: 'ui-control min-h-11 w-full' })}
+    >
+      <LockKeyhole aria-hidden />
+      {m.rating_personal_title()}
+      <ChevronRight aria-hidden className="ms-auto rtl:rotate-180" />
+    </Link>
+  );
+}
+
 function Visit({ binding, returnTo, retry, disabled, children, credential }: Props & { credential: string }) {
   const create = useOperationAdmission('rating.personal_question_create');
   const manage = useOperationAdmission('rating.personal_question_lifecycle');
@@ -67,8 +84,11 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
   const [confirm, setConfirm] = useState<'clear' | 'retire' | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const [notice, setNotice] = useState('');
-  const [reload, setReload] = useState<Extract<QuestionAction, { kind: 'read' }>>();
-  const [denied, setDenied] = useState(false);
+  const [reload, setReload] = useState<{
+    read: Extract<QuestionAction, { kind: 'read' }>;
+    acknowledged: boolean;
+  }>();
+  const [denied, setDenied] = useState<'denied' | 'saved-denied' | null>(null);
   const active = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -82,7 +102,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     }
     if (step === 'overall') trigger.current?.focus();
     else heading.current?.focus();
-  }, [step, cursor, question, section]);
+  }, [step, cursor, question, section, denied]);
   useLayoutEffect(() => {
     if (confirm) cancel.current?.focus();
     else if (previousFocus.current) {
@@ -91,7 +111,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     }
   }, [confirm]);
 
-  async function send(action: QuestionAction) {
+  async function send(action: QuestionAction, acknowledged = false) {
     if (!binding.isCurrent() || active.current || disabled) return;
     const controller = new AbortController();
     active.current = controller;
@@ -117,10 +137,15 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     setPending(false);
     if (result.kind === 'uncertain') return;
     retry.current = null;
-    if (result.kind === 'denied') {
-      setDenied(true);
+    if (result.kind === 'denied' || result.kind === 'saved-denied') {
+      setDenied(acknowledged ? 'saved-denied' : result.kind);
       setQuestion(null);
       setPage(undefined);
+      setCursor(undefined);
+      setSection('active');
+      setStep('list');
+      setLabel('');
+      setMeaning('');
       return;
     }
     if (result.kind === 'saved') {
@@ -128,7 +153,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
       setStep('answer');
       if (!result.current) {
         setNotice(m.rating_personal_saved({}, options));
-        setReload({ kind: 'read', questionId: result.questionId });
+        setReload({ read: { kind: 'read', questionId: result.questionId }, acknowledged: true });
       } else if (action.kind === 'lifecycle') {
         const lifecycle = result.current.lifecycle;
         const matches = lifecycle.revision === action.expectedLifecycleRevision + 1 && lifecycle.state === action.state;
@@ -163,11 +188,11 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
       return;
     }
     if (action.kind === 'read') {
-      setNotice(m.subject_rating_control_unavailable({}, options));
-      setReload(action);
+      setNotice(acknowledged ? m.rating_personal_saved({}, options) : m.subject_rating_control_unavailable({}, options));
+      setReload({ read: action, acknowledged });
     } else if ((action.kind === 'answer' || action.kind === 'lifecycle') && result.kind === 'conflict') {
       setNotice(m.rating_conflict_notice({}, options));
-      setReload({ kind: 'read', questionId: action.questionId });
+      setReload({ read: { kind: 'read', questionId: action.questionId }, acknowledged: false });
     } else setNotice(m.rating_personal_failed({}, options));
   }
 
@@ -239,7 +264,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
             onClick={() => {
               if (backToOverall) {
                 setStep('overall');
-                setDenied(false);
+                setDenied(null);
                 setNotice('');
                 setReload(undefined);
                 setPage(undefined);
@@ -256,16 +281,20 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                 : m.rating_personal_title({}, options)}
           </Button>
           <h3 ref={heading} tabIndex={-1} className="font-semibold outline-none">
-            {step === 'create'
-              ? m.rating_personal_add({}, options)
-              : (question?.label ??
-                (retiredList ? m.rating_personal_retired({}, options) : m.rating_personal_title({}, options)))}
+            {denied === 'saved-denied'
+              ? m.rating_personal_saved_no_access({}, options)
+              : step === 'create'
+                ? m.rating_personal_add({}, options)
+                : (question?.label ??
+                  (retiredList ? m.rating_personal_retired({}, options) : m.rating_personal_title({}, options)))}
           </h3>
-          <p className="text-sm text-muted-foreground">{m.rating_personal_privacy({}, options)}</p>
-          {denied ? (
+          {denied === 'saved-denied' ? (
+            <MyQuestionsLink />
+          ) : denied ? (
             <p role="alert">{m.subject_rating_control_unavailable({}, options)}</p>
           ) : (
             <>
+              <p className="text-sm text-muted-foreground">{m.rating_personal_privacy({}, options)}</p>
               {question && (
                 <div className="space-y-1">
                   <p className="whitespace-pre-wrap text-sm" dir="auto">
@@ -318,12 +347,16 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                 </div>
               ) : reload ? (
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" className="ui-control" onClick={() => void send(reload)}>
-                    {reload.questionId
+                  <Button
+                    type="button"
+                    className="ui-control"
+                    onClick={() => void send(reload.read, reload.acknowledged)}
+                  >
+                    {reload.read.questionId
                       ? m.library_my_ratings_review_original({}, options)
                       : m.library_my_ratings_retry_page({}, options)}
                   </Button>
-                  {reload.cursor && (
+                  {reload.read.cursor && (
                     <Button type="button" variant="outline" className="ui-control" onClick={() => list()}>
                       {m.rating_population_restart({}, options)}
                     </Button>

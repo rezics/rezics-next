@@ -31,6 +31,20 @@ selection. To refresh a live ranking after edits, reopen the question from the b
 the current destination, its own score, change time and original reference. Rating has no historical
 title to offer. A series can retain a previously valid answer after a type correction.
 
+## A saved change after a book merges
+
+A reader can open a book, start adding a criterion and finish after the book has merged.
+The account may accept the new question even though the original book can no longer show
+an unanswered question. Keep the acknowledgement separate from access to the result. If
+the exact read returns 401, 403 or 404, drop the private text, answers and retry controls.
+Show only that the change was saved. The book dialog offers **My questions** when the
+directory and comparison are admitted. That link opens a fresh visit with no private parameters.
+The [book story](../../stories/book/works/ratings-and-reviews.stories.tsx) shows this handoff.
+
+An unavailable read after a receipt can be retried as a read. If that read later loses access,
+keep the acknowledgement. A denied command without a receipt supplies no such confirmation.
+Replacing the reader or credential ends the visit in all cases.
+
 ## Clear
 
 The [comparison](answers.tsx) offers confirmed Clear only. The [book dialog](../../features/pages/personal-questions.tsx)

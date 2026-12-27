@@ -12725,6 +12725,7 @@
   "rating_personal_state_changed": "Enregistré. La question a de nouveau changé. Son état actuel est affiché.",
   "rating_personal_reuse": "Réutilisez cette question pour plusieurs livres. Pour modifier son sens, créez une autre question.",
   "rating_personal_saved": "Enregistré. Vérifiez la réponse actuelle pour continuer.",
+  "rating_personal_saved_no_access": "Votre modification a été enregistrée. Vous ne pouvez pas voir le résultat ici.",
   "rating_personal_title": "Mes questions",
   "rating_population_absent": "Cette source de notes ne contient aucun résultat.",
   "rating_population_as_of": "Au {date}",
