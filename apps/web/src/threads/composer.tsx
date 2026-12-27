@@ -2054,9 +2054,10 @@ type InlinePostEditorProps = {
   reviewScope?: SubjectPublicationScope | undefined;
   initialBody: DocumentSnapshot;
   initialTitle?: string | undefined;
-  reviewSelectionKey?: string | undefined;
+  selectionKey?: string | undefined;
+  openingLinks?: 'changed' | 'retired' | undefined;
   reviewOpening?: boolean;
-  onReviewSelectionLock?: (locked: boolean) => void;
+  onSelectionLock?: (locked: boolean) => void;
   initialMediaIds?: readonly string[];
   allowPublish?: boolean;
   ownDraftContext?: Readonly<{
@@ -2114,8 +2115,9 @@ function InlinePostEditorContent({
   initialMediaIds = [],
   reviewScope,
   reviewOpening,
-  reviewSelectionKey,
-  onReviewSelectionLock,
+  openingLinks,
+  selectionKey,
+  onSelectionLock,
   allowPublish = false,
   ownDraftContext,
   inspectionAdmission,
@@ -2174,10 +2176,10 @@ function InlinePostEditorContent({
   const editIntent = useRef(new ReplyIntent(idempotencyKey));
   const sessionClient = useContext(QueryClientContext);
   const session = sessionClient?.getQueryData<BrowserSession>(sessionQueryKey);
-  const citationLocked = submitting || editIntent.current.unresolved || Boolean(acknowledged);
+  const selectionLocked = submitting || editIntent.current.unresolved || Boolean(acknowledged);
   useLayoutEffect(() => {
-    onReviewSelectionLock?.(citationLocked);
-  }, [onReviewSelectionLock, citationLocked]);
+    onSelectionLock?.(selectionLocked);
+  }, [onSelectionLock, selectionLocked]);
   const commandContext = (action: 'save' | 'publish') =>
     JSON.stringify([
       containerId,
@@ -2185,7 +2187,7 @@ function InlinePostEditorContent({
       session?.subject,
       session?.csrfToken,
       action,
-      ...(reviewSelectionKey !== undefined ? [reviewSelectionKey] : []),
+      ...(selectionKey !== undefined ? [selectionKey] : []),
       ...(action === 'publish' && ownDraftContext?.publication?.classification
         ? [ownDraftContext.publication.classification]
         : []),
@@ -2197,7 +2199,8 @@ function InlinePostEditorContent({
   );
   const ready =
     snapshotPhase === 'ready' &&
-    hasDocumentContent(body) &&
+    openingLinks !== 'retired' &&
+    (hasDocumentContent(body) || (openingLinks === 'changed' && !hasDocumentContent(initialBodyRef.current))) &&
     (title === undefined ||
       title === initialTitleRef.current ||
       (title.trim().length > 0 && title.length <= threadTitleCodeUnitLimit)) &&
@@ -2238,7 +2241,7 @@ function InlinePostEditorContent({
     if (host && hostText(host) !== initialHostText()) liveHostDirtyRef.current = true;
     if (
       ownDraftContext?.publication?.changed ||
-      reviewSelectionKey !== undefined ||
+      selectionKey !== undefined ||
       titleRef.current !== initialTitleRef.current ||
       liveHostDirtyRef.current ||
       JSON.stringify(bodyRef.current) !== JSON.stringify(initialBodyRef.current) ||
@@ -2252,7 +2255,7 @@ function InlinePostEditorContent({
   const departureSignature = JSON.stringify([
     title,
     bodyRef.current,
-    reviewSelectionKey,
+    selectionKey,
     ownDraftContext?.publication?.classification,
     revisionId,
     pendingRef.current,
@@ -2476,7 +2479,8 @@ function InlinePostEditorContent({
 
   async function submit(event?: FormEvent<HTMLFormElement>, retryOriginal = false) {
     event?.preventDefault();
-    if (!lifetime.current() || submittingRef.current || request.current?.acknowledged) return;
+    if (!lifetime.current() || submittingRef.current || request.current?.acknowledged || openingLinks === 'retired')
+      return;
     let delivery = request.current;
     if (retryOriginal) {
       if (!editIntent.current.unresolved || !delivery || !editIntent.current.original()) return;
@@ -2734,7 +2738,7 @@ function InlinePostEditorContent({
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium">{bodyLabel}</p>
-          {reviewScope && !citationLocked && (
+          {reviewScope && !selectionLocked && (
             <ReviewSources
               scope={reviewScope}
               disabled={snapshotPhase !== 'ready' || pendingUploads > 0}
@@ -2756,7 +2760,7 @@ function InlinePostEditorContent({
         </div>
         {snapshotPhase !== 'failed' && renderBodyPreview?.(body)}
         {allowPublish && ownDraftContext?.publication?.control ? (
-          <fieldset className="min-w-0" disabled={citationLocked} inert={citationLocked}>
+          <fieldset className="min-w-0" disabled={selectionLocked} inert={selectionLocked}>
             {ownDraftContext.publication.control}
           </fieldset>
         ) : null}
@@ -2867,6 +2871,7 @@ function InlinePostEditorContent({
             changed={changedAfterRequest}
             submitting={submitting}
             acknowledged={Boolean(acknowledged)}
+            retryAllowed={openingLinks !== 'retired'}
             onRetry={() => void submit(undefined, true)}
             onComplete={() => {
               if (!lifetime.current() || !acknowledged) return;

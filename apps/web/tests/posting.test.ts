@@ -168,3 +168,27 @@ test('a stale edit can offer the current title only when it belongs to the exact
     }
   }
 });
+
+test('an opening link edit can clear the final optional subject without rewriting an empty poll or Text body', async () => {
+  for (const snapshot of [fromPlainText('', 'blocks'), fromPlainText('Keep my words', 'text')]) {
+    const pinned = { ...opening, body: snapshot, subjectIds: [key], mediaIds: [] };
+    const revision = { ...pinned, revisionId: crypto.randomUUID(), subjectIds: [] };
+    const data = {
+      postId: pinned.id,
+      revisionId: pinned.revisionId,
+      idempotencyKey: crypto.randomUUID(),
+      readCurrentOpeningTitle: 'discussion' as const,
+      body: snapshot,
+      subjectIds: [],
+    };
+    responses.push(Response.json({ post: pinned }), Response.json({ post: revision }, { status: 201 }));
+    expect(await revisePost({ data })).toEqual({ ok: true, post: revision });
+    expect(calls.splice(0, 1)[0]!.url).toEndWith('/posts/' + pinned.id + '/revisions/' + pinned.revisionId);
+    const write = calls.shift()!;
+    expect(write.headers.get('if-match')).toBe(JSON.stringify(pinned.revisionId));
+    expect(await write.json()).toEqual({ body: snapshot, mediaIds: [], subjectIds: [] });
+    responses.push(Response.json({ post: { ...pinned, body } }));
+    expect(await revisePost({ data })).toEqual({ ok: false, reason: 'invalid' });
+    expect(calls.splice(0).map((request) => request.method)).toEqual(['GET']);
+  }
+});

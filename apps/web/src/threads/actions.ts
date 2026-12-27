@@ -391,9 +391,17 @@ function validateEdit(input: unknown): RevisePostInput {
     (input.readCurrentOpeningTitle === 'review' || input.readCurrentOpeningTitle === 'discussion')
       ? input.readCurrentOpeningTitle
       : undefined;
-  // The revision writer verifies the original Text bytes for a draft Subject update.
+  // For text-only sources and empty poll openings the writer verifies the pinned original bytes.
+  const openingLinks =
+    visibility === undefined &&
+    !translation &&
+    subjectIds !== undefined &&
+    readCurrentOpeningTitle === 'discussion' &&
+    boardId === undefined;
   const draft = validateDraft(input, {
+    allowEmptyBody: openingLinks,
     allowText:
+      openingLinks ||
       !!translation ||
       visibility === 'published' ||
       (visibility === 'draft' && subjectIds !== undefined && title === undefined),

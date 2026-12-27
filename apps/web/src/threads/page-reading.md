@@ -69,6 +69,14 @@ exact admitted image and mention sources; the page starts no separate media or i
 passed through the thread header and is retired with the admitted page. The shared Media adapter remains for its
 other consumers.
 
+The optional `openingReferences` observation belongs only to the actual non-delegated author of a published
+discussion. Historical delegate attribution stays independent of the current author's identity.
+[Admit the source](opening-references.ts) only when both ordered lists, author, opening, board and
+revision agree. An explicit null primary makes every link optional. Otherwise require the primary in slot zero.
+An absent or inconsistent observation leaves prose edits independent of link editing. Drop this observation
+with the private page on reader replacement. The [opening editor](authoring.md#linked-subjects-on-a-published-opening)
+requests its first window of labels only when expanded.
+
 Keep cancellation and removal attached to their original request until settlement.
 Retire the previous route before capturing its successor. Use the composed authors
 for bylines. For a visit without slug, media or Subject, account for the page and
