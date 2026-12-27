@@ -4,6 +4,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../../paraglide/messages.js';
+import { releaseDateText } from '../../../search/release-search-date';
 import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { ReadingDate } from '../../pages/reading-date';
 import { OverviewSection } from '../../pages/overview-section';
@@ -324,6 +325,8 @@ export function SoftwareReleaseHistory({
     (row) => [
       row.release.label,
       row.description?.text,
+      row.version,
+      row.date?.dateTime,
       !!currentLabel?.text && selected?.release.id === row.release.id,
     ],
   );
@@ -341,8 +344,11 @@ export function SoftwareReleaseHistory({
       )}
       {history.rows.length ? (
         <ul className="min-w-0 divide-y divide-border">
-          {history.rows.map(({ statement, release, description }) => {
+          {history.rows.map(({ statement, release, description, version, date }) => {
             const marked = selected?.release.id === release.id ? selected : undefined;
+            // A later designation read can withdraw either fact. Never refill it from the list.
+            const shownVersion = marked ? marked.version : version;
+            const shownDate = marked ? marked.date : date;
             const siblings = peers.get(release.id);
             return (
               <li className="min-w-0" key={statement}>
@@ -374,14 +380,23 @@ export function SoftwareReleaseHistory({
                         </span>
                       )}
                     </span>
-                    {marked && (marked.version || marked.date) && (
+                    {(shownVersion || shownDate) && (
                       <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
-                        {marked.version && (
-                          <bdi>
-                            <StringValue fact={marked.version} locale={locale} />
+                        {shownVersion && (
+                          <bdi className="font-medium">
+                            {typeof shownVersion === 'string' ? (
+                              shownVersion
+                            ) : (
+                              <StringValue fact={shownVersion} locale={locale} />
+                            )}
                           </bdi>
                         )}
-                        {marked.date && <ReadingDate value={marked.date.value} locale={locale} />}
+                        {shownDate &&
+                          ('dateTime' in shownDate ? (
+                            <time dateTime={shownDate.dateTime}>{releaseDateText(shownDate.calendar, locale)}</time>
+                          ) : (
+                            <ReadingDate value={shownDate.value} locale={locale} />
+                          ))}
                       </span>
                     )}
                     {description && (

@@ -133,7 +133,7 @@ test('native Discovery shape preserves mixed page eligibility and capture refusa
 
 async function exerciseMixedCoverage(
   isolation: 'REPEATABLE READ' | 'READ COMMITTED',
-  population: 'book' | 'home' = 'book',
+  population: 'book' | 'home' | 'shelves' = 'book',
 ) {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL must name the migrated test database');
@@ -169,13 +169,14 @@ async function exerciseMixedCoverage(
   const release = 'sha256:' + uid().replaceAll('-', '').repeat(2),
     root = 'b'.repeat(64),
     registration = uid();
+  const shelves = population === 'shelves';
   const define = (label: string, grouped: boolean, pageSize = 2, tags = [tagged]) => {
     const clauses = [
       { type: { in: ['schema:Book'] } },
       { statement: { property: 'schema:keywords', in: tags } },
       { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100 } } },
     ];
-    return encode({
+    const capture = {
       representation: 'discovery-v1',
       comparator: 'mixed-public-v1',
       sort: 'relevance',
@@ -186,7 +187,10 @@ async function exerciseMixedCoverage(
       filter: { bool: { filter: [{ terms: { kind: ['schema:Book'] } }, { match_all: {} }] } },
       filterDocument: { and: grouped ? [{ and: clauses }] : clauses },
       overflowProperties: ['schema:keywords', 'schema:wordCount'],
-    });
+    };
+    return shelves
+      ? JSON.stringify(tree({ ...capture, populationCoverage: 'intrinsic-v2' }, 'value'))
+      : encode(capture);
   };
   const consumer = (definition: string) => ({
     physicalTarget,
@@ -198,11 +202,36 @@ async function exerciseMixedCoverage(
     meaningDigest: release,
   });
   const clauses = (definition: string) => encode(consumer(definition));
-  const keys = [...publicFilterCoverageKeys([]), '["domain","accounts"]'].sort();
+  const shelfInputs = [
+    { kind: 'order', order: 'name' },
+    { kind: 'property', property: 'schema:keywords' },
+    { kind: 'property', property: 'schema:genre' },
+  ] as const;
+  const coverage = (inputs: Parameters<typeof publicFilterCoverageKeys>[0]) =>
+    [...publicFilterCoverageKeys(inputs), '["domain","accounts"]'].sort();
+  const keys = coverage(shelves ? shelfInputs : []);
+  const shelf = (property: string, tag: string) =>
+    JSON.stringify(
+      tree(
+        {
+          representation: 'discovery-v1',
+          comparator: 'mixed-public-v1',
+          sort: 'name',
+          size: 21,
+          pageSize: 10,
+          text: undefined,
+          filter: { bool: { filter: [{ terms: { kind: ['schema:Book'] } }, { match_all: {} }] } },
+          filterDocument: { and: [{ type: { in: ['schema:Book'] } }, { statement: { property, in: [tag] } }] },
+          overflowProperties: [property],
+        },
+        'value',
+      ),
+    );
   const releaseBody = {
     types: { 'schema:Book': { bases: ['schema:CreativeWork'] } },
     properties: {
       'schema:keywords': { datatype: 'wikibase-item', targets: ['skos:Concept'], qualifiers: ['fixture:scalar'] },
+      ...(shelves && { 'schema:genre': { datatype: 'wikibase-item', relation: { group: 'classification' } } }),
       'schema:wordCount': { datatype: 'quantity' },
       'fixture:scalar': { datatype: 'quantity' },
     },
@@ -461,7 +490,11 @@ async function exerciseMixedCoverage(
     );
     const enrolledOrder = { kind: 'order', order: { key: 'title', direction: 'asc' } };
     const enrolledType = { kind: 'type' };
-    const enrolledDependencies = isolation === 'READ COMMITTED' ? [enrolledOrder, enrolledType] : [];
+    const enrolledDependencies = shelves
+      ? shelfInputs
+      : isolation === 'READ COMMITTED'
+        ? [enrolledOrder, enrolledType]
+        : [];
     const primaryCapture =
       population === 'home'
         ? encode({
@@ -478,12 +511,14 @@ async function exerciseMixedCoverage(
         : define('book', false);
     for (const [id, capture, n] of [
       [namedId, primaryCapture, 'a'],
-      [childId, define('sea log', true), 'b'],
-      [wideId, define('ocean log', false, 50, wideTags), 'c'],
+      [childId, shelves ? shelf('schema:keywords', tagged) : define('sea log', true), 'b'],
+      [wideId, shelves ? shelf('schema:genre', unrelatedTag) : define('ocean log', false, 50, wideTags), 'c'],
     ]) {
+      const requested =
+        shelves && id !== namedId ? [shelfInputs[0], id === childId ? shelfInputs[1] : shelfInputs[2]] : undefined;
       assert.equal(
         (await q('SELECT semantic.discovery_book_view_capture($1) AS ok', capture)).rows[0].ok,
-        population === 'book' || id !== namedId,
+        shelves ? id === namedId : population === 'book' || id !== namedId,
       );
       await q(
         'INSERT INTO semantic.public_filter_read_definition(partition_no,read_definition,source_id,configuration,release_digest,capture_digest,capture,dependency_keys,coverage_keys) VALUES(0,$1,$2,$3,$4,$5,$6,$7,$8)',
@@ -493,8 +528,8 @@ async function exerciseMixedCoverage(
         release,
         String(n).repeat(64),
         capture,
-        JSON.stringify(id === namedId ? enrolledDependencies : []),
-        keys,
+        JSON.stringify(id === namedId ? enrolledDependencies : (requested ?? [])),
+        requested ? coverage(requested) : keys,
       );
     }
     await q(
@@ -638,7 +673,7 @@ async function exerciseMixedCoverage(
       parent,
       observation,
     );
-    if (population === 'book') {
+    if (population !== 'home') {
       await q(
         'INSERT INTO search.discovery_book_view(prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt) VALUES($1,2,$2,$3,$4,$5,$6,$7,$8,$9)',
         target.prefix,
@@ -658,8 +693,7 @@ async function exerciseMixedCoverage(
        SET behind=false,relevant_position=acknowledged_position WHERE (partition_no,registration,source_home)=(0,$1,0)`,
       registration,
     );
-    const requestedId = population === 'home' ? namedId : childId;
-    const readMixedParent = async (bootstrap: string | null) =>
+    const readMixedParent = async (bootstrap: string | null, requestedId = population === 'home' ? namedId : childId) =>
       (
         await q(
           'SELECT * FROM semantic.public_filter_mixed_coverage($1,$2,$3,$4,$5)',
@@ -676,6 +710,23 @@ async function exerciseMixedCoverage(
     assert.equal(originalParent[0]?.registration, registration);
     assert.deepEqual(await readMixedParent(null), originalParent);
     assert.deepEqual(await readMixedParent(uid()), []);
+    if (shelves) {
+      assert.deepEqual(await readMixedParent(null, wideId), originalParent);
+      assert.deepEqual(await readMixedParent(parent, wideId), originalParent);
+      // A stale pointer must not start a search through unrelated active registrations.
+      await q('SAVEPOINT current_shelf_pointer');
+      await q('UPDATE search.discovery_book_view SET bootstrap=$2 WHERE prefix=$1', target.prefix, uid());
+      assert.deepEqual(await readMixedParent(null), []);
+      assert.deepEqual(await readMixedParent(null, wideId), []);
+      await q('ROLLBACK TO current_shelf_pointer');
+      await q(
+        'UPDATE search.public_filter_coverage_home SET behind=true,relevant_position=1 WHERE (partition_no,registration,source_home)=(0,$1,0)',
+        registration,
+      );
+      assert.deepEqual(await readMixedParent(null, wideId), []);
+      assert.deepEqual(await readMixedParent(parent, wideId), []);
+      return;
+    }
     const alreadyEnrolled = async () =>
       (await q(mixedReconciliation, physicalTarget, target.uuid, namedId, clauses(namedId))).rowCount === 1;
     assert.equal(await alreadyEnrolled(), true);
@@ -2853,6 +2904,9 @@ async function exerciseMixedCoverage(
     await pool.end();
   }
 }
+
+test('plain keyword and genre shelves share only a published current mixed Book population', () =>
+  exerciseMixedCoverage('READ COMMITTED', 'shelves'));
 
 test(
   'background Home replaces a settled baseline after a native enqueue outside home zero',

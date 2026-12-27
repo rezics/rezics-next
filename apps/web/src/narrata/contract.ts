@@ -1,7 +1,16 @@
 import { checkDocument, type DocumentSnapshot } from '@rezics/document';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
-import { choiceLimits, isChoice, type Choice, isSaveChange, type SaveChange, type SavePage } from '@rezics/narrata';
+import {
+  choiceLimits,
+  isChoice,
+  type Choice,
+  isSaveChange,
+  type SaveChange,
+  type SavePage,
+  type GuestRoute,
+} from '@rezics/narrata';
 import * as v from 'valibot';
+import type { HostedBookSearch } from '../books/reader/address';
 import type { BookLanguagePreference } from '../books/reader/languages';
 import { hostedId } from '../books/reader/native-api';
 import type { Locale } from '../paraglide/runtime';
@@ -11,6 +20,7 @@ export type Edition = { catalogueId: string; release: string };
 export type ReaderScope = Edition & {
   gamebookEntryId: string;
   locale: Locale;
+  readerOrigin?: HostedBookSearch | undefined;
   preference?: BookLanguagePreference | undefined;
 };
 const language = v.pipe(
@@ -44,15 +54,23 @@ export type ChapterProgram = v.InferOutput<typeof chapterProgram>;
 export type ChapterData = v.InferOutput<typeof chapterData>;
 export type LanguagePage = v.InferOutput<typeof languagePage>;
 export type SaveRequest = v.InferOutput<typeof saveRequest>;
+export type TrialOffer = { id: string; route: GuestRoute; pending?: SaveRequest; dismiss(): void };
 export type GamebookSource = {
+  anchorKey?: string;
+  trial?: 'tab' | 'page';
+  readonly offer?: TrialOffer | undefined;
   chapter(id: string, preference?: BookLanguagePreference): Promise<ChapterData>;
   program(id: string, preference?: BookLanguagePreference): Promise<ChapterProgram>;
   languages(id: string, cursor?: string): Promise<LanguagePage>;
   read(step?: number): Promise<SavePage>;
+  hints?(keys: string[], generation: number, revision: number, signal: AbortSignal): Promise<readonly string[]>;
   save(request: SaveRequest): Promise<SavePage>;
 };
 export class ReaderFailure extends Error {
-  constructor(readonly kind: 'conflict' | 'limit' | 'denied' | 'unavailable' | 'uncertain') {
+  constructor(
+    readonly kind: 'conflict' | 'limit' | 'denied' | 'unavailable' | 'uncertain',
+    readonly applied = false,
+  ) {
     super('Gamebook read or save failed: ' + kind);
   }
 }

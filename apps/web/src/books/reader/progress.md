@@ -34,13 +34,27 @@ first opening its release. Share the exact pair and bookmark ID resolver with To
 before and after chapter admission. Only a matching live chapter can consume the incoming block focus.
 A failed or offline visit cancels it. The chapter URL alone opens no private position.
 
-The device list stores an explicitly supplied name and exact zero-offset
-block address in one bounded browser bucket per account and catalogue. It retains up to 32 bookmarks across
-available releases. A saved quotation also carries its selected text offset, length and digest. The device stores
-no quoted text. Reopening requires the exact readable body, visible paragraph, and matching text at the saved
-offset. Repeated text requires choosing an occurrence before it is saved. Choosing a saved
-passage reopens the original release and chapter through normal Content admission. The exact block is focused only after a current reading
-matches that address, and the one-time focus intent retires on unrelated navigation or session replacement.
+The device list stores an explicitly supplied name and exact zero-offset block address in one
+bounded browser bucket per account and catalogue. It retains up to 32 bookmarks across available
+releases. A saved quotation adds the selected text offset, length and digest. The device stores no
+quoted text. Choosing a saved passage reopens the original release and chapter through normal
+Content admission. Focus moves to a block only when the current reading matches that address.
+Unrelated navigation or session replacement retires the one-time focus request.
+
+A [conditional passage](contents.md#story-route-in-contents) has a single authored block. Its
+default paragraph and each alternative have distinct quotation offsets, even when they repeat
+the same words. A passage bookmark returns to the block. To keep a specific quotation, first
+expand **Read alternate passages** if the text is folded. Open **Device bookmarks**, enter the
+bookmark name and quotation, and choose **Find matches**. Check the surrounding text with
+**Preview match** and choose **Save this occurrence**. Folded text stays out of search.
+
+Reopening a quotation requires the exact readable body, visible paragraph and matching text at
+the stored offset. When the saved occurrence is folded, focus moves to
+**Open alternate text at my quotation** in the [original block](quotation-disclosure.ts).
+The alternatives stay folded until the reader opens them. Opening the control rechecks the
+text and selects the exact quotation. Moving focus away cancels that request. If verification
+fails, show that the position is unavailable. Never substitute the same words from another
+alternative or the default paragraph.
 
 Opening a bookmark dismisses Tools after the destination is checked. For a cross-chapter trip,
 keep one originating block in memory if a passage was visible. Show the newly admitted chapter

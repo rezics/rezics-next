@@ -96,15 +96,19 @@ The opt-in finalization trace also observes the candidate before the shared alia
 observed alias move.
 
 Only the [background Book population](../discovery-candidate-coverage.ts) requests
-`populationCoverage: 'intrinsic-v1'` in its immutable definition. The compiler includes the
-name order, physical `name_sort` and Home `rezics:aboutPost` dependencies alongside type, text,
-ID, keyword and word count. A visitor's relevance query still requests its own narrow set. On the active mixed
-allocation a compatible request can use an original only after the ordinary
-[domain and coverage proof](../../../db/semantic/schema.sql) confirms its release, registered
-kinds, complete dependency set, settled receiver and current privacy. Search never substitutes
-the enrollment's hits or grants. Each page owns its predicate, position, disclosure and final
-verification. Ready and retiring allocations retain the named Book rules. Loss of coverage
-keeps the normal preparation path. [Cost and refusal conditions](../../../../../docs/development/performance/search-service.md#prepare-public-lists)
+`populationCoverage: 'intrinsic-v2'` in its immutable definition. Alongside type, text, ID,
+keyword and word count, the compiler enrolls name order, physical `name_sort`, Home
+`rezics:aboutPost` and the released `schema:genre` item relation. The fixed enrollment
+predicate stays the same. Each visitor's query requests only its own dependencies.
+
+A plain name-ordered Book shelf with a positive keyword or genre selection and no text
+looks up the published Book pointer on the active allocation. The
+[domain and coverage proof](../../../db/semantic/schema.sql) requires the current release,
+registered kinds, every dependency and coverage key, settled receiver and current privacy.
+An absent or stale pointer falls back to that query's own scope without enumerating other
+shelf registrations. Each shelf executes its exact filter with its own PIT, position,
+disclosure and final verification. Ready and retiring allocations retain the named Book
+rules. [Cost and refusal conditions](../../../../../docs/development/performance/search-service.md#prepare-public-lists)
 
 [Maintenance](../runner.ts) schedules three fixed populations for each eligible Discovery allocation.
 On initial installation it schedules Book filters first, followed by the default Home Subject

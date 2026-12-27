@@ -11,7 +11,8 @@ import {
 } from './book-catalogue-journey-fixture.ts';
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
-import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeKernelRequest, type NativeWebStack } from './stack.ts';
+import { startNativeBookStack } from './book-stack.ts';
+import { bundledWebFixtureTimeoutMs, type NativeKernelRequest, type NativeWebStack } from './stack.ts';
 import { observeWebDocumentModules } from './web-document-modules.ts';
 import { browserComplete, currentOwner, ReturnRequests, withinReturn } from './j4-return-requests.ts';
 
@@ -24,7 +25,7 @@ let auth: NativeAuthStack;
 nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
   await prepareBookCatalogueSearch();
   // Drive the shipped browser bundle, not Vite's cold graph of individual source modules.
-  stack = await startNativeWebStack({ localShowcaseBoardCreation: true, bundledClient: true, observePersonalAccess: true });
+  stack = await startNativeBookStack({ localShowcaseBoardCreation: true, bundledClient: true, observePersonalAccess: true });
   // The isolated native stack starts with product exposure closed. Use its real platform
   // commands, leaving the member's own-account and checkpoint authorization unchanged.
   for (const group of ['personal_library', 'reading_progress']) {

@@ -55,8 +55,12 @@ const formats = new Map([
   ['image/png', 'PNG'],
 ]);
 
+export function assetFormatName(value: string) {
+  return formats.get(value);
+}
+
 export function assetFormatLabel(value: string): string {
-  const name = formats.get(value);
+  const name = assetFormatName(value);
   return name ? name + ' · ' + value : value;
 }
 

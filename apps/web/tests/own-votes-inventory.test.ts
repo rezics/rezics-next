@@ -195,6 +195,16 @@ test('native denied/admitted responses keep strict page admission and the origin
   expect(await calls[0]!.json()).toEqual({ units: 2, audience: 'public', expectedRevision: vote.own.revision });
   expect(calls[1]!.headers.get('rezics-session-token')).toBe('readback-session');
   expect(calls.every((call) => call.headers.get('authorization') === 'Bearer admitted')).toBe(true);
+  const clear = createOwnVoteIntent(accountId, vote, 'DELETE');
+  calls.length = 0;
+  status = 409;
+  expect(await actions.executeOwnVoteIntent({ data: clear })).toEqual({ kind: 'conflict' });
+  expect(calls).toHaveLength(1);
+  expect(calls[0]!.method).toBe('DELETE');
+  expect(new URL(calls[0]!.url).pathname).toBe(clear.path);
+  expect(new URL(calls[0]!.url).search).toBe(`?expectedRevision=${vote.own.revision}`);
+  expect(calls[0]!.headers.get('idempotency-key')).toBe(JSON.stringify(clear.key));
+  expect(calls[0]!.body).toBeNull();
 });
 
 test('the Workers-safe vote reader accepts additive envelopes and keeps consumed rows closed', () => {

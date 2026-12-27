@@ -105,6 +105,7 @@ export const hostedPublish = v.strictObject({
     v.check((ids) => new Set(ids).size === ids.length),
   ),
 });
+export const hostedGamebookReview = v.strictObject({ ...hostedPublish.entries, gamebookEntryId: hostedId });
 export const hostedCommand = v.strictObject({ catalogueId: hostedId, revisionId: hostedId });
 export const hostedRootAppend = v.strictObject({
   expectedRevisionId: hostedId,
@@ -356,8 +357,19 @@ export const hostedDraftLanguageRequest = v.strictObject({
   revisionId: hostedId,
   occurrenceId: hostedId,
   expectedViewer: hostedOwnerViewer,
-  query: v.union([v.strictObject({ cursor: languageCursor }), v.strictObject({ language })]),
+  /** Review and editing follow the head. An author trial may pin an older accessible outline. */
+  frozen: v.exactOptional(v.literal(true)),
+  query: v.union([v.strictObject({ cursor: languageCursor }), v.strictObject({ language: v.nullable(language) })]),
 });
+export const hostedDraftBodyRequest = v.strictObject({
+  catalogueId: hostedId,
+  revisionId: hostedId,
+  occurrenceId: hostedId,
+  expectedViewer: hostedOwnerViewer,
+  language: v.nullable(language),
+  target: hostedTarget,
+});
+export type HostedDraftBodyRequest = v.InferOutput<typeof hostedDraftBodyRequest>;
 const draftRevision = { ...revision, kind: v.literal('structure'), sourceRevisionId: v.null() };
 export const hostedDraftLanguagePage = v.strictObject({
   ...draftRevision,
@@ -372,6 +384,7 @@ export const hostedDraftLanguageMetadata = v.strictObject({
   ...draftRevision,
   occurrence: v.strictObject({
     ...address,
+    position: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
     kind: v.literal('chapter'),
     availability: v.literal('available'),
     title,
@@ -494,6 +507,12 @@ export function sameHostedViewer(left: HostedOwnerViewer, right: HostedOwnerView
 
 /** Reads admit the complete bounded tree or fail; redacted slots never become editable empty chapters. */
 export interface HostedBookNative {
+  reviewGamebook?(
+    catalogueId: string,
+    selection: v.InferOutput<typeof hostedGamebookReview>,
+    signal: AbortSignal,
+    expectedViewer: HostedOwnerViewer,
+  ): Promise<StudioResult<true>>;
   bindLanguage?(
     catalogueId: string,
     occurrenceId: string,

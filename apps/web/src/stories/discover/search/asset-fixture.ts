@@ -4,7 +4,15 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { fixtureAsOf, fixtureWindow } from '../../../kernel/fake/collection-search-window';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
 import { chosenLabels, isRecord } from '../../../kernel/fake/languages';
-import { gameDefinitions, gameId, gameSubjectMap, gameSummary } from '../../../kernel/fixtures/game-showcase';
+import {
+  gameDefinitions,
+  gameId,
+  gameSubjectMap,
+  gameSummary,
+  gameSubjectRead,
+  gameStatement,
+  inspectionAssets,
+} from '../../../kernel/fixtures/game-showcase';
 import type { DiscoveryHit, DiscoveryPage, DiscoveryRequest } from '../../../search/discovery';
 import type { FacetPage, FacetRequest } from '../../../search/refinement/request';
 import type { Fact } from '../../../search/results';
@@ -82,12 +90,20 @@ function facets(rows: Asset[], body: FacetRequest): FacetPage {
 let submitted: DiscoveryRequest | undefined;
 export const assetSearchRequest = () => submitted;
 
-export function prepareAssetSearch({ includeBeacon = false, indexNotReady = false } = {}) {
+export const inspectionReads: string[] = [];
+export function prepareAssetSearch({
+  includeBeacon = false,
+  indexNotReady = false,
+  firstFacetStatus = 200,
+  inspect = false,
+  interrupted = false,
+  partialSheet = false,
+} = {}) {
   const ids = [400, 401, 414, 411, 424, 425];
   if (includeBeacon) ids.push(435, 437);
-  const assets = ids
-    .map((id) => gameSubjectMap.get(gameId(id))!)
-    .sort((a, b) => a.labels.en!.localeCompare(b.labels.en!));
+  const assets = inspect
+    ? inspectionAssets
+    : ids.map((id) => gameSubjectMap.get(gameId(id))!).sort((a, b) => a.labels.en!.localeCompare(b.labels.en!));
   const types = [...new Set(assets.map(({ type }) => type))].sort();
   const releaseServer = prepareStoryServerRequests();
   const releaseGame = prepareGameShowcase('rich');
@@ -95,6 +111,48 @@ export function prepareAssetSearch({ includeBeacon = false, indexNotReady = fals
   const previous = globalThis.fetch;
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const { origin, pathname } = new URL(input instanceof Request ? input.url : String(input), location.href);
+    if (origin === storyKernelOrigin && inspect && pathname.startsWith('/v1/subjects/')) {
+      const id = pathname.slice('/v1/subjects/'.length);
+      if (assets.some((asset) => asset.id === id)) {
+        const request = new Request(input instanceof Request ? input.clone() : input, init);
+        inspectionReads.push(
+          request.method === 'GET' &&
+            !request.headers.has('authorization') &&
+            request.credentials === 'omit' &&
+            request.redirect === 'manual' &&
+            !new URL(request.url).searchParams.has('context')
+            ? id
+            : 'unexpected request',
+        );
+        if (partialSheet) {
+          const read = gameSubjectRead(id);
+          read.subject.statements = {
+            ...read.subject.statements,
+            'rezics:pixelWidth': [
+              gameStatement('rezics:pixelWidth', {
+                amount: '+128',
+                lowerBound: '+127',
+                upperBound: '+129',
+                unit: 'https://rezics.com/vocab/pixel',
+              }),
+            ],
+            'rezics:spriteRows': [
+              gameStatement('rezics:spriteRows', { amount: '+2', unit: 'https://rezics.com/vocab/pixel' }),
+            ],
+          };
+          return Response.json(read);
+        }
+        if (interrupted) {
+          if (inspectionReads.length === 1) return Response.json({}, { status: 503 });
+          const read = gameSubjectRead(id);
+          read.subject.statements = {
+            ...read.subject.statements,
+            'rezics:versionLabel': [gameStatement('rezics:versionLabel', '1.3')],
+          };
+          return Response.json(read);
+        }
+      }
+    }
     if (origin !== storyKernelOrigin || !['/v1/subjects:search', '/v1/subjects:facets'].includes(pathname))
       return previous(input, init);
     const request = new Request(input instanceof Request ? input.clone() : input, init);
@@ -117,7 +175,13 @@ export function prepareAssetSearch({ includeBeacon = false, indexNotReady = fals
         matches(item, filter) &&
         [item.labels.en, item.descriptions.en].some((value) => value?.toLowerCase().includes(term)),
     );
-    if ('facets' in body) return Response.json(facets(rows, body));
+    if ('facets' in body) {
+      const status = firstFacetStatus;
+      firstFacetStatus = 200;
+      if (status !== 200)
+        return Response.json({ code: status === 202 ? 'preparing' : 'service_unavailable' }, { status });
+      return Response.json(facets(rows, body));
+    }
     // Header previews request one or three results. Keep the actual submitted search for the story.
     if (body.limit === 10) {
       submitted = body;
@@ -147,6 +211,7 @@ export function prepareAssetSearch({ includeBeacon = false, indexNotReady = fals
   globalThis.fetch = fetcher;
   return () => {
     if (globalThis.fetch === fetcher) globalThis.fetch = previous;
+    inspectionReads.length = 0;
     submitted = undefined;
     releaseDirectories();
     releaseGame();

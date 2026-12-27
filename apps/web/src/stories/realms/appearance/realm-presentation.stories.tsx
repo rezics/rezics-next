@@ -291,9 +291,25 @@ export const SameTitleRevision: Story = {
       rulesLink.replace(revisionId, revision),
     );
     await userEvent.click(view.getByRole('button', { name: m.realm_appearance_preview() }));
-    await userEvent.click(await view.findByRole('button', { name: m.realm_appearance_use_selection() }));
+    const candidate = within(await view.findByRole('region', { name: m.realm_rules_linked() }));
+    await expect(candidate.getByRole('link', { name: m.realm_rules_read_linked() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(revision),
+    );
+    await expect(candidate.getByText(m.realm_rules_report_choices({ count: 3 }))).toBeVisible();
+    const attached = within(view.getByRole('region', { name: m.realm_rules_authoring_attached() }));
+    await expect(attached.getByText(m.realm_rules_report_general())).toBeVisible();
+    await expect(attached.getByRole('link', { name: m.realm_rules_authoring_read() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(revisionId),
+    );
+    await expect(view.queryByRole('button', { name: m.realm_appearance_save() })).toBeNull();
+    await userEvent.click(view.getByRole('button', { name: m.realm_appearance_use_selection() }));
     const previous = await view.findByRole('region', { name: m.realm_rules_authoring_attached() });
     await expect(previous).toHaveTextContent(shortenIdentifier(revisionId, [revision]));
+    const draft = view.getByRole('region', { name: m.realm_appearance_draft() });
+    await expect(draft).toHaveTextContent(shortenIdentifier(revision, [revisionId]));
+    await expect(view.getByRole('button', { name: m.realm_appearance_save() })).toBeEnabled();
     await expect(view.getByRole('link', { name: m.realm_appearance_open_revision() })).toHaveAttribute(
       'href',
       expect.stringContaining(revision),

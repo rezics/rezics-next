@@ -9,7 +9,7 @@ import {
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { ArrowRight, ArrowUpRight, EyeOff, Link2 } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, EyeOff, Link2, MapPin } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PreviewImages } from '../editor/preview-images';
 import { m } from '../paraglide/messages.js';
@@ -29,6 +29,7 @@ import {
   eventVisit,
   firstVisit,
   follow,
+  passageClues,
   sheetMap,
   viewReference,
   visitSheet,
@@ -66,7 +67,7 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   const [trail, setTrail] = useState(() => [firstVisit(definition, view)]);
   const visit = trail.at(-1)!;
   const [revealed, setRevealed] = useState<ReadonlySet<AtlasWindow>>(() => new Set());
-  const { chapter, choices } = useAtlasDisclosure(definition);
+  const { chapter, choices, inPassage } = useAtlasDisclosure(definition);
   const context = useMemo(() => ({ chapter, choices, revealed }), [chapter, choices, revealed]);
   const progress = useExploration(preview ? null : atlas.id);
   const { at, branch } = visit;
@@ -124,6 +125,32 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   const title = embedded ? atlas.title : active ? sheetName(active) : m.subject_map_title();
 
   const drawing = active && source.data ? sheetMap(active, source.data.map, visit, context) : null;
+  const sourceError =
+    source.status === 'error' || source.status === 'unavailable' ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <span role="status">
+          {source.status === 'unavailable' ? m.atlas_reader_unavailable() : m.atlas_reader_failed()}
+        </span>
+        <Button type="button" size="sm" variant="outline" className={action} onClick={source.retry}>
+          {m.document_image_retry()}
+        </Button>
+      </div>
+    ) : null;
+  function passageSummary() {
+    if (!drawing) return sourceError;
+    const clues = passageClues(drawing, choices);
+    if (!clues.length) return null;
+    return (
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {clues.map((marker) => (
+          <span key={marker.key} className="flex min-w-0 items-start gap-1.5">
+            <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <bdi className="min-w-0 wrap-anywhere">{marker.label}</bdi>
+          </span>
+        ))}
+      </div>
+    );
+  }
   const ref = drawing
     ? viewReference(atlas.id, atlas.revision, visit, drawing.map)
     : {
@@ -142,7 +169,11 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
     <>
       {header?.(ref)}
       <PreviewScope identity={source.data}>
-        <MapFrame title={title} toolbar={!embedded && (index.sheets.size > 1 || trail.length > 1) ? sheets : null}>
+        <MapFrame
+          title={title}
+          toolbar={!embedded && (index.sheets.size > 1 || trail.length > 1) ? sheets : null}
+          summary={inPassage ? passageSummary : undefined}
+        >
           {(expanded) => (
             <div className="min-w-0 space-y-2 text-sm leading-snug wrap-anywhere">
               <div
@@ -206,14 +237,7 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
                     <Skeleton className="h-[clamp(14rem,42dvh,28rem)] w-full rounded-xl" />
                   </div>
                 ) : (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span role="status">
-                      {source.status === 'unavailable' ? m.atlas_reader_unavailable() : m.atlas_reader_failed()}
-                    </span>
-                    <Button type="button" size="sm" variant="outline" className={action} onClick={source.retry}>
-                      {m.document_image_retry()}
-                    </Button>
-                  </div>
+                  sourceError
                 )}
               </div>
               {!preview ? progress.controls : null}

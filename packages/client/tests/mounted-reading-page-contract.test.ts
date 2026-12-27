@@ -10,6 +10,9 @@ expectTypeOf<ReadingPageResponse>().toHaveProperty('reviewContext');
 expectTypeOf<ReadingPageResponse>().toHaveProperty('conversationActivity');
 expectTypeOf<Routes['subjects'][':id']['threads']['get']['query']>().not.toHaveProperty('board');
 expectTypeOf<Routes['subjects'][':id']['threads']['get']['response'][200]>().toHaveProperty('entry');
+expectTypeOf<Routes['subjects'][':id']['ratings'][':questionId']['vote']['delete']['query']>().toHaveProperty(
+  'expectedRevision',
+);
 expectTypeOf<Routes['libraryYearlyCompletionGoal']['put']['response'][200]['revision']>().toEqualTypeOf<string>();
 expectTypeOf<Routes['collections'][':collectionId']['members']['get']['response'][200]>().toHaveProperty('viewerFacts');
 
@@ -41,6 +44,13 @@ test('installed public root exposes the mounted reading, review, rating and shel
   await client.me['rating-votes'].get({ query: { cursor: 'selected-page' }, headers });
   await client.collections({ collectionId: id }).members.get({ query: { view: 'FULL' }, headers });
   await client.libraryExports.post(undefined, { headers });
+  await client
+    .subjects({ id })
+    .ratings({ questionId: id })
+    .vote.delete(undefined, {
+      headers,
+      query: { expectedRevision: 9 },
+    });
 
   expect(sent.map((request) => [request.method, new URL(request.url).pathname])).toEqual([
     ['GET', `/v1/publication-places/${id}/threads`],
@@ -55,6 +65,7 @@ test('installed public root exposes the mounted reading, review, rating and shel
     ['GET', '/v1/me/rating-votes'],
     ['GET', `/v1/collections/${id}/members`],
     ['POST', '/v1/libraryExports'],
+    ['DELETE', `/v1/subjects/${id}/ratings/${id}/vote`],
   ]);
   expect(new URL(sent[2]!.url).searchParams.get('place')).toBe(id);
   expect(await sent[5]!.json()).toMatchObject({ target: null, expectedRevision: '9007199254740993' });
@@ -63,5 +74,9 @@ test('installed public root exposes the mounted reading, review, rating and shel
   expect(sent[8]!.headers.get('accept-language')).toBe('ar-EG');
   expect(sent[11]!.body).toBeNull();
   expect(sent[11]!.headers.get('authorization')).toBe(headers.authorization);
+  expect(new URL(sent[12]!.url).search).toBe('?expectedRevision=9');
+  expect(sent[12]!.body).toBeNull();
+  expect(sent[12]!.headers.get('idempotency-key')).toBe(headers['idempotency-key']);
+  expect(sent[12]!.headers.has('x-rating-observation')).toBe(false);
   expect(sent[11]!.headers.get('idempotency-key')).toBe(headers['idempotency-key']);
 });

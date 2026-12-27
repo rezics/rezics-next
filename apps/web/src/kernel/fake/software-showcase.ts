@@ -55,7 +55,16 @@ const france = { ...canada, id: id(305), label: 'France' };
 const releaseTargets = [fieldnotesNotes, ...winterFiles, fieldnotesPlatform, canada, france];
 const byte = 'http://www.wikidata.org/entity/Q8799';
 export const fieldnotesCursor = 'fieldnotes+/winter=2';
-const preview = { id: id(80), label: fieldnotesCurrent.label, version: '2.5.0-preview.1', date: '2026-11-20' };
+export const fieldnotesPreview = {
+  id: id(80),
+  label: fieldnotesCurrent.label,
+  version: '2.5.0-preview.1',
+  date: '2026-11-20',
+};
+const winterNotes = new Map([
+  [fieldnotesCurrent, 'Desktop release for offline field journals.'],
+  [fieldnotesPreview, 'Preview of the map editor for notebook authors.'],
+]);
 const builds = Array.from({ length: 12 }, (_, index) => ({
   id: id(81 + index),
   label: 'Fieldnotes · ' + ['Horizon', 'Solstice', 'Snowfall', 'Footpath'][Math.floor(index / 3)],
@@ -162,7 +171,8 @@ function subjectRead(target: Item, locale: string): SubjectRead {
   const label = pickText(labels, locale);
   const base = 'https://fieldnotes.example';
   const releaseSource = release ? `${base}/releases/${release.version}` : undefined;
-  const build = release ? [preview, ...builds].indexOf(release) : -1;
+  const build = release ? [fieldnotesPreview, ...builds].indexOf(release) : -1;
+  const winterDescription = winterHistory && release ? winterNotes.get(release) : undefined;
   const serial = build >= 0 ? 100 + build * 4 : release === fieldnotesCurrent ? 40 : 50;
   const statements = rich
     ? [
@@ -186,7 +196,9 @@ function subjectRead(target: Item, locale: string): SubjectRead {
             snak('schema:position', '4'),
           ],
         }),
-        assertion(36, currentSoftwareRelease, fieldnotesCurrent.id, { source: `${base}/stable` }),
+        ...(winterHistory
+          ? []
+          : [assertion(36, currentSoftwareRelease, fieldnotesCurrent.id, { source: `${base}/stable` })]),
         assertion(37, softwareLicense, 'MPL-2.0', { source: `${base}/license` }),
         assertion(70, 'wdt:P178', fieldnotesDeveloper.id),
         assertion(71, 'schema:maintainer', maintainers[0].id, {
@@ -316,21 +328,23 @@ function subjectRead(target: Item, locale: string): SubjectRead {
             'zh-Hant': '把野外觀察整理成桌面筆記，依日期、地點與相片回顧每一趟旅程。',
             ja: '野外での観察記録をまとめるデスクトップ用ノートです。日付、場所、写真を記録できます。',
           }
-        : release === fieldnotesCurrent
-          ? {
-              en: 'Fieldnotes 2.4 brings a new notebook archive, a winter map palette and Traditional Chinese menus. Star an observation to find it again on your next walk.',
-              'zh-Hant':
-                'Fieldnotes 2.4 新增筆記封存庫、冬季地圖配色與繁體中文選單。為觀察紀錄加上星號，下次散步時就能輕鬆找到。',
-            }
-          : target === fieldnotesNotes
+        : winterDescription
+          ? { en: winterDescription }
+          : release === fieldnotesCurrent
             ? {
-                en: 'The new archive groups observations by season. Export keeps captions with photos. Fixed a problem that could hide notes made offline.',
+                en: 'Fieldnotes 2.4 brings a new notebook archive, a winter map palette and Traditional Chinese menus. Star an observation to find it again on your next walk.',
+                'zh-Hant':
+                  'Fieldnotes 2.4 新增筆記封存庫、冬季地圖配色與繁體中文選單。為觀察紀錄加上星號，下次散步時就能輕鬆找到。',
               }
-            : build >= 0 && release
-              ? { en: release.version + ' · Preview of the offline notebook editor.' }
-              : fileChoices || target === paperClock
-                ? (saved?.descriptions ?? fileDescriptions[target.id] ?? {})
-                : {},
+            : target === fieldnotesNotes
+              ? {
+                  en: 'The new archive groups observations by season. Export keeps captions with photos. Fixed a problem that could hide notes made offline.',
+                }
+              : build >= 0 && release
+                ? { en: release.version + ' · Preview of the offline notebook editor.' }
+                : fileChoices || target === paperClock
+                  ? (saved?.descriptions ?? fileDescriptions[target.id] ?? {})
+                  : {},
       statements: grouped,
       relationCounts: Object.fromEntries(
         Object.entries(grouped)
@@ -346,7 +360,7 @@ function subjectRead(target: Item, locale: string): SubjectRead {
       ...Object.fromEntries(
         statements.map(({ property }) => [property.id, { labels: definitions.properties[property.id]!.labels }]),
       ),
-      ...(rich && currentMode !== 'withheld'
+      ...(rich && !winterHistory && currentMode !== 'withheld'
         ? { [fieldnotesCurrent.id]: { type: softwareReleaseType, labels: { en: fieldnotesCurrent.label } } }
         : {}),
       ...(release ? { [fieldnotes.id]: { type: softwareApplicationType, labels: { en: fieldnotes.label } } } : {}),
@@ -375,7 +389,7 @@ function subjectRead(target: Item, locale: string): SubjectRead {
 }
 
 const products = [fieldnotes, paperClock, fieldnotesCurrent, olderRelease];
-const items: Item[] = [...products, ...creditTargets, ...releaseTargets, preview, ...builds];
+const items: Item[] = [...products, ...creditTargets, ...releaseTargets, fieldnotesPreview, ...builds];
 const historyRows = (targets: (typeof fieldnotesCurrent)[]) =>
   targets.map((target): SubjectLinksResponse['links'][number] => {
     const release = subjectRead(target, 'en');
@@ -387,12 +401,15 @@ const historyRows = (targets: (typeof fieldnotesCurrent)[]) =>
       assertion: association,
       type: release.subject.type,
       label: target.label,
+      ...(winterHistory
+        ? { softwareRelease: { definitions: digest, version: target.version, date: target.date } }
+        : {}),
       summary: {
         ...release.summary!,
         description: {
           language: 'en',
           value:
-            target === fieldnotesCurrent
+            target === fieldnotesCurrent && !winterHistory
               ? 'Stable release with the new notebook archive.'
               : target === olderRelease
                 ? '2.3.1 · Map and location fixes.'
@@ -405,11 +422,13 @@ const empty = { count: { value: 0, exact: true }, next: null };
 const history = (target: Item, cursor?: string) => {
   const first = pagedHistory && !cursor;
   const releases =
-    target.id === fieldnotes.id
-      ? [...(pagedHistory ? [...builds, preview] : []), fieldnotesCurrent, olderRelease].filter(
-          (entry) => currentMode !== 'withheld' || entry !== fieldnotesCurrent,
-        )
-      : [];
+    target.id !== fieldnotes.id
+      ? []
+      : winterHistory
+        ? [...winterNotes.keys()]
+        : [...(pagedHistory ? [...builds, fieldnotesPreview] : []), fieldnotesCurrent, olderRelease].filter(
+            (entry) => currentMode !== 'withheld' || entry !== fieldnotesCurrent,
+          );
   const links = historyRows(
     first ? releases.slice(0, builds.length) : pagedHistory ? releases.slice(builds.length) : releases,
   );
@@ -461,13 +480,14 @@ export function softwareShowcasePage(
   const data = subjectRead(target, locale);
   const { type } = data.subject;
   const { resolved, views } = resolveCatalogueSubjectView(profile, definitions, type, view)!;
+  const pageContext = winterHistory ? {} : { context };
   const { document, plan, directions, streams, selected } = showcasePlan(
     data.subject,
     view,
     resolved.document,
     {
       subject: target.id,
-      context,
+      ...pageContext,
       ...(continuation ? { continuation } : {}),
     },
     stream,
@@ -522,7 +542,7 @@ export function softwareShowcasePage(
     for (const qualifier of definitions.properties[id]!.qualifiers ?? []) propertyIds.add(qualifier);
   return {
     subject: target.id,
-    context,
+    ...pageContext,
     profile: profileDigest(profile),
     template: { scope: resolved.scope, key: resolved.key },
     document,
@@ -544,6 +564,7 @@ export function softwareShowcasePage(
 }
 
 let pagedHistory = false;
+let winterHistory = false;
 let fileChoices = false;
 let pagedFiles = false;
 let paperClockTerms: 'allowed' | 'denied' | undefined;
@@ -563,6 +584,7 @@ export function prepareSoftwareShowcase(
     artworkRetry?: boolean;
     longAbout?: boolean;
     pagedHistory?: boolean;
+    winterHistory?: boolean;
     fileChoices?: boolean;
     pagedFiles?: boolean;
     paperClockTerms?: 'allowed' | 'denied' | undefined;
@@ -571,6 +593,7 @@ export function prepareSoftwareShowcase(
   } = {},
 ) {
   pagedHistory = !!settings.pagedHistory;
+  winterHistory = !!settings.winterHistory;
   fileChoices = !!settings.fileChoices;
   pagedFiles = !!settings.pagedFiles;
   paperClockTerms = settings.paperClockTerms;
@@ -586,6 +609,7 @@ export function prepareSoftwareShowcase(
   return () => {
     failArtwork = false;
     pagedHistory = false;
+    winterHistory = false;
     fileChoices = false;
     pagedFiles = false;
     paperClockTerms = undefined;

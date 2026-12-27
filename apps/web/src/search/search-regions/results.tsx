@@ -1,3 +1,4 @@
+import { searchRequiresCurrentReader } from '../scoped-search-lifetime';
 import { SearchCoverage } from '../search-context/coverage';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -441,6 +442,15 @@ export function SearchResultsRegion({
                   headingLevel={standalone ? 2 : 3}
                   analysis={analysis && !analyzeInOptions}
                   state={data.discovery}
+                  assetRelease={
+                    analysis &&
+                    !fixedSearch &&
+                    data.recovery?.status === 'ready' &&
+                    data.queryState &&
+                    !searchRequiresCurrentReader(data.queryState)
+                      ? data.conditionMetadata?.digest
+                      : undefined
+                  }
                   renderPersonal={personal?.renderPersonal}
                   locale={locale}
                   yearProperties={data.yearProperties}

@@ -166,8 +166,8 @@ test('the public Album entry waits for a deliberate Global choice before reading
     expect(profileLoads).toBe(1);
     expect(evidenceReads).toBe(1);
     expect(canvas.getByText('https://duplicate.example/evidence')).toBeTruthy();
-    expect(canvas.getAllByText(m.facts_selected_value({ number: 1 }, { locale: 'en' })).length).toBeGreaterThan(0);
-    expect(canvas.getAllByText(m.facts_selected_value({ number: 2 }, { locale: 'en' })).length).toBeGreaterThan(0);
+    const current = canvas.getByText('https://duplicate.example/evidence').closest('section')!;
+    expect(current.querySelectorAll(':scope > ol > li')).toHaveLength(2);
     expect(fixture.calls.some((call) => call.method === 'POST')).toBe(false);
     const returnLink = canvas.getByRole('link', { name: m.album_current_return_original({}, { locale: 'en' }) });
     expect((returnLink as HTMLAnchorElement).href).toContain('#album-current-return=');

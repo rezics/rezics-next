@@ -1,5 +1,6 @@
 import { AppShell } from '../../../shell/shell';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { author, prepareManuscript } from '../../content/studio/studio-manuscript-fixture';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { AtlasDetail, AtlasReference } from '@rezics/document/atlas';
 import { StudioFrame, StudioEditor } from '../../../atlas/studio';
@@ -10,9 +11,13 @@ import { AuthoringDepartureBoundary } from '../../../threads/authoring-departure
 import { PreviewScope } from '../../../threads/subject-boards/preview-scope';
 import { m } from '../../../paraglide/messages.js';
 import { PatternStory } from '../../page';
-import { atlas, drawings } from './lantern-atlas';
+import { atlas as originalAtlas, drawings } from './lantern-atlas';
+
+const atlas = { ...originalAtlas, ownerId: author.accountId };
+const prepareBooks = prepareManuscript('trial');
 
 function Editor({ mode }: { mode: 'copy' | 'edit' | 'new' | 'conflict' }) {
+  useEffect(prepareBooks, []);
   const [error, report] = useState<string | null>(null);
   const [saved, save] = useState<AtlasDetail | null>(null);
   const [destination, arrive] = useState<AtlasReference>();
@@ -28,6 +33,7 @@ function Editor({ mode }: { mode: 'copy' | 'edit' | 'new' | 'conflict' }) {
   return (
     <PatternStory
       visitor="Signed In"
+      accountId={author.accountId}
       path={view ? atlasHref(view, copy ? 'copy' : 'edit').replace(/^\/[^/]+/, '') : '/atlases/new'}
     >
       <AppShell>

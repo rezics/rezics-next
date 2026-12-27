@@ -1,4 +1,4 @@
-import { CollectionPageTrail, useCollectionPages } from './collection-page-trail';
+import { CollectionPageTrail, memberPageLabel, useCollectionPages } from './collection-page-trail';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { CollectionApplicationFilter, SubjectApplicationsEditor } from './collection-applications';
 import { cn } from '@rezics/ui/utils';
@@ -2260,14 +2260,13 @@ function CollectionPageLifetime({
                 type="button"
                 variant="ghost"
                 className="ui-control sr-only focus:not-sr-only focus:px-3"
-                title={m.rwshelfspot_page_links()}
                 aria-controls={pageLinksId}
                 onClick={() => {
                   pageLinks.current?.focus({ preventScroll: true });
                   pageLinks.current?.scrollIntoView?.({ block: 'center' });
                 }}
               >
-                {m.rwshelfspot_page_links()}
+                {memberPageLabel(m.rwshelfspot_page_links())}
                 <ArrowDownIcon aria-hidden="true" />
               </Button>
             ) : null}
@@ -2980,7 +2979,7 @@ function CollectionPageLifetime({
             ref={pageLinks}
             id={pageLinksId}
             tabIndex={showPageJump ? -1 : undefined}
-            aria-label={m.rwshelfspot_page_links()}
+            aria-label={memberPageLabel(m.rwshelfspot_page_links())}
             aria-description={
               readMembers.length > 1
                 ? `${page.title} · ${collectionPositionScopeMessage(readPositionScope)}`
@@ -2989,24 +2988,41 @@ function CollectionPageLifetime({
             className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {laterMembersPage ? (
-              <a onClick={openPage} href={readingAddress(layout, undefined)} className={buttonClass}>
+              <a
+                onClick={openPage}
+                href={readingAddress(layout, undefined)}
+                className={buttonClass}
+                aria-label={memberPageLabel(m.library_dynamic_page_reader_first_page())}
+              >
                 <ChevronsLeftIcon aria-hidden="true" />
                 <span className="max-sm:sr-only">{m.library_dynamic_page_reader_first_page()}</span>
               </a>
             ) : null}
             {trail.previous != null ? (
-              <a onClick={openPage} href={readingAddress(layout, trail.previous)} className={buttonClass}>
+              <a
+                onClick={openPage}
+                href={readingAddress(layout, trail.previous)}
+                className={buttonClass}
+                aria-label={memberPageLabel(m.library_collections_previous())}
+              >
                 <ArrowLeftIcon aria-hidden="true" />
                 {m.library_collections_previous()}
               </a>
             ) : null}
-            {trail.start !== null && (laterMembersPage || trail.next) ? (
+            {laterMembersPage || trail.next ? (
               <span className="text-sm text-muted-foreground">
-                {m.subject_connections_page_status({ page: trail.start + trail.index })}
+                {trail.start === null
+                  ? m.collection_member_pages()
+                  : memberPageLabel(m.subject_connections_page_status({ page: trail.start + trail.index }))}
               </span>
             ) : null}
             {trail.next ? (
-              <a onClick={openPage} href={readingAddress(layout, trail.next)} className={buttonClass}>
+              <a
+                onClick={openPage}
+                href={readingAddress(layout, trail.next)}
+                className={buttonClass}
+                aria-label={memberPageLabel(m.library_next_page())}
+              >
                 {m.library_next_page()}
                 <ArrowRightIcon aria-hidden="true" />
               </a>

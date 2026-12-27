@@ -8,7 +8,11 @@ import {
 } from '../books/reader/native-api';
 import { bookSelectionFromNative, decodeHostedBookDocument } from '../books/reader/native-mapper';
 import type { Locale } from '../paraglide/runtime';
-import type { ChapterData, Edition, LanguagePage } from './contract';
+import { ReaderFailure, type ChapterData, type Edition, type LanguagePage } from './contract';
+
+function checkRead(state?: string) {
+  if (!state || state === 'unavailable' || state === 'changed') throw new ReaderFailure('unavailable');
+}
 
 export function nativeNarrataContent(
   api: HostedCatalogueApi,
@@ -38,6 +42,7 @@ export function nativeNarrataContent(
   return {
     async languages(occurrenceId: string, cursor?: string): Promise<LanguagePage | null> {
       const page = await api.languages?.(catalogueId, occurrenceId, { ...edition, ...(cursor && { cursor }) });
+      checkRead(page?.state);
       if (
         page?.state !== 'ready' ||
         !matches(page.value) ||
@@ -52,11 +57,14 @@ export function nativeNarrataContent(
         ...edition,
         ...nativeBookPreference(preference),
       });
+      checkRead(metadata.state);
       const row = metadata.state === 'ready' && admitted(metadata.value, occurrenceId);
-      if (!row || !api.body) return null;
+      if (!row) return null;
+      if (!api.body) throw new ReaderFailure('unavailable');
       const address = bookSelectionFromNative(row, catalogueId);
       if (!address) return null;
       const body = await api.body(catalogueId, occurrenceId, { ...edition, ...nativeBookSelection(address) });
+      checkRead(body.state);
       if (body.state !== 'ready') return null;
       const resolved = admitted(body.value, occurrenceId);
       if (
@@ -66,7 +74,7 @@ export function nativeNarrataContent(
       )
         return null;
       const document = await decodeHostedBookDocument(body.value, address);
-      if (!document) return null;
+      if (!document) throw new ReaderFailure('unavailable');
       return {
         occurrenceId,
         title: row.title,
