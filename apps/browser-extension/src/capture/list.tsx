@@ -10,10 +10,15 @@ import type { ClipCursor, ClipFilters, Entry, SavedClip } from './saved';
 import { setLimit } from './selection';
 import { SetList, SetReview, unchanged, type Selection } from './sets';
 import { Backups } from './backups';
+import { progress } from './position';
 import { PassageInput } from './reader';
 import { useCapture } from './services';
 
 const labels = { selection: 'Passage', article: 'Article', citation: 'Citation', template: 'Template' };
+const states = [
+  { value: '', label: 'All reading states' },
+  ...['Unread', 'In progress', 'Read'].map((value) => ({ value, label: value })),
+];
 const kinds = [
   { value: '', label: 'All types' },
   ...Object.entries(labels).map(([value, label]) => ({ value, label })),
@@ -31,13 +36,16 @@ export function ClipSummary({ item }: { item: Entry }) {
       {item.originalTitle && <small dir="auto">Originally “{item.originalTitle}”</small>}
       <small>
         {item.site} · {labels[item.mode]} · {new Date(item.captured).toLocaleDateString()}
-        {item.reading && (!item.address || item.reading.part > 0) && (
+        {item.reading && (
           <span className="clip-later">
             {' · '}
-            {item.reading.part ? 'Resume part ' + (item.reading.part + 1) : 'Read later'}
+            {!item.address && 'Read later · '}
+            {progress(item.reading)}
+            {item.resume && ' · ' + item.resume}
           </span>
         )}
       </small>
+      {item.hasDraft && <small>Highlight draft</small>}
       {item.passage && (
         <span className="clip-excerpt" dir="auto">
           “{item.passage}”
@@ -103,7 +111,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   const selected = new Set(ids);
   const highlights = !!filters.highlights;
   const later = !!filters.later;
-  const filtered = !!(filters.mode || filters.annotated || filters.tag?.trim());
+  const filtered = !!(filters.progress || filters.mode || filters.annotated || filters.tag?.trim());
   const entries = result?.entries ?? [];
   const visible = highlights ? 0 : entries.filter(({ id }) => selected.has(id)).length;
   const hidden = ids.length - visible;
@@ -170,7 +178,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
     focus.current = undefined;
     if (next.highlights !== filters.highlights) setResult(undefined);
     setQuery(text);
-    setFilters(next);
+    setFilters(next.later ? next : { ...next, progress: undefined });
     page([]);
     wait(true);
   }
@@ -393,6 +401,16 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
                 items={kinds}
                 onValueChange={(value) => filter({ ...filters, mode: (value || undefined) as ClipFilters['mode'] })}
               />
+              {later && (
+                <ChoiceField
+                  aria-label="Reading state"
+                  items={states}
+                  value={filters.progress ?? ''}
+                  onValueChange={(value) =>
+                    filter({ ...filters, progress: (value || undefined) as ClipFilters['progress'] })
+                  }
+                />
+              )}
               <Input
                 aria-label="Exact tag"
                 placeholder="Exact tag"
@@ -418,7 +436,12 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
           {!expanded && filtered && (
             <div className="row justify-between">
               <small>
-                {[filters.mode && labels[filters.mode], filters.tag?.trim(), filters.annotated && 'Has annotation']
+                {[
+                  filters.progress,
+                  filters.mode && labels[filters.mode],
+                  filters.tag?.trim(),
+                  filters.annotated && 'Has annotation',
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </small>

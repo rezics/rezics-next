@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { excerpt, highlightError, location, noteLimit, type Highlight } from './highlights';
@@ -21,11 +21,17 @@ export function selectedWords(body: HTMLElement, offset: number): Highlight | un
 export function LinePicker({
   part,
   offset,
+  savingPlace,
+  busy,
+  error,
   choose,
   cancel,
 }: {
   part: string;
   offset: number;
+  savingPlace: boolean;
+  busy: boolean;
+  error: string;
   choose: (value: Highlight) => void;
   cancel: () => void;
 }) {
@@ -33,16 +39,21 @@ export function LinePicker({
     <section
       className="stack"
       onKeyDown={(event) => {
-        if (event.key === 'Escape') cancel();
+        if (event.key === 'Escape' && !busy) cancel();
       }}
     >
       <div className="row justify-between">
-        <h1>Choose a line</h1>
-        <Button autoFocus className="ui-control-sm" size="sm" variant="outline" onClick={cancel}>
+        <h1>{savingPlace ? 'Save reading place' : 'Choose a line'}</h1>
+        <Button disabled={busy} autoFocus className="ui-control-sm" size="sm" variant="outline" onClick={cancel}>
           Cancel
         </Button>
       </div>
-      <p>For a shorter highlight, go back, select words in the saved copy and choose Highlight.</p>
+      {savingPlace ? (
+        <p>Choose where to resume in Read later. Or go back and select exact words first.</p>
+      ) : (
+        <p>For a shorter highlight, go back, select words in the saved copy and choose Highlight.</p>
+      )}
+      {error && <p role="alert">{error}</p>}
       <div>
         {Array.from(part.matchAll(/[^\r\n]+/g), (match) => {
           const start = offset + match.index;
@@ -50,12 +61,16 @@ export function LinePicker({
             match[0].trim() && (
               <div key={start} className="listing">
                 <Button
+                  disabled={busy}
                   className="entry"
                   variant="ghost"
                   dir="auto"
                   onClick={() => choose({ start, end: start + match[0].length, note: '' })}
                 >
-                  {match[0]}
+                  <span>
+                    <small>Character {Array.from(part.slice(0, match.index)).length + 1}</small>
+                    {match[0]}
+                  </span>
                 </Button>
               </div>
             )
@@ -68,6 +83,8 @@ export function LinePicker({
 
 export function HighlightEditor({
   initial,
+  pending,
+  saveDraft,
   text,
   parts,
   marks,
@@ -77,6 +94,8 @@ export function HighlightEditor({
   error,
 }: {
   initial: Highlight;
+  pending?: Highlight;
+  saveDraft: (draft?: Highlight) => Promise<void>;
   text: string;
   parts: string[];
   marks: Highlight[];
@@ -85,25 +104,55 @@ export function HighlightEditor({
   busy: boolean;
   error: string;
 }) {
-  const [note, set] = useState(initial.note);
+  const [note, set] = useState(pending?.note ?? initial.note);
+  const [write, wait] = useState<'saving' | 'leaving'>();
+  const writing = !!write;
+  const [failure, fail] = useState('');
+  const original = marks.find((mark) => mark.start === initial.start && mark.end === initial.end);
+  const changed = note !== (pending?.note ?? original?.note ?? '');
   const [confirm, ask] = useState(false);
   const remove = useRef<HTMLButtonElement>(null);
   function keep() {
     ask(false);
     requestAnimationFrame(() => remove.current?.focus());
   }
-  const editing = marks.includes(initial);
-  const others = marks.filter((mark) => mark !== initial);
+  const editing = !!original;
+  const others = marks.filter((mark) => mark !== original);
   const next = [...others, { ...initial, note: note.trim() }].sort((a, b) => a.start - b.start);
   const warning = highlightError(text, next);
+
+  async function store(value?: Highlight, leave = false) {
+    wait(leave ? 'leaving' : 'saving');
+    fail('');
+    try {
+      await saveDraft(value);
+      if (leave) cancel();
+    } catch (problem) {
+      fail(problem instanceof Error ? problem.message : 'Could not keep the draft. Copy your note before leaving.');
+    } finally {
+      wait(undefined);
+    }
+  }
+
+  // Cancel the pending checkpoint synchronously before a save, discard or navigation can supersede it.
+  useLayoutEffect(() => {
+    if (!changed || warning || busy || writing || failure || error || confirm) return;
+    const timer = window.setTimeout(() => void store({ ...initial, note }), 650);
+    return () => window.clearTimeout(timer);
+  });
+
+  function leave() {
+    if (changed && !warning && !failure && !error) void store({ ...initial, note }, true);
+    else cancel();
+  }
   return (
     <fieldset
-      disabled={busy}
+      disabled={busy || write === 'leaving'}
       className="stack clip-highlight-editor"
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || busy) return;
+        if (event.key !== 'Escape' || busy || writing) return;
         if (confirm) keep();
-        else cancel();
+        else if (!failure && !error) leave();
       }}
     >
       <div>
@@ -127,6 +176,7 @@ export function HighlightEditor({
               value={note}
               onChange={(event) => {
                 ask(false);
+                fail('');
                 set(event.currentTarget.value);
               }}
             />
@@ -134,11 +184,20 @@ export function HighlightEditor({
           <small>
             Visible to anyone using this browser profile. {note.length} / {noteLimit}
           </small>
-          {error && <p role="alert">{error}</p>}
+          <small role="status">
+            {writing
+              ? 'Keeping draft…'
+              : changed || failure
+                ? 'Draft not saved yet.'
+                : pending
+                  ? 'Draft saved on this device.'
+                  : 'Draft notes save on this device after a pause.'}
+          </small>
+          {(failure || error) && <p role="alert">{failure || error}</p>}
         </>
       )}
       {confirm && <p role="alert">Remove this highlight and its note? The saved text stays intact.</p>}
-      <div className="row">
+      <fieldset disabled={writing} className="row">
         {confirm ? (
           <>
             <Button key="keep" autoFocus size="sm" variant="outline" className="ui-control-sm" onClick={keep}>
@@ -155,9 +214,14 @@ export function HighlightEditor({
                 {editing ? 'Save changes' : 'Save highlight'}
               </Button>
             )}
-            <Button autoFocus={!!warning} size="sm" variant="outline" className="ui-control-sm" onClick={cancel}>
-              Cancel
+            <Button autoFocus={!!warning} size="sm" variant="outline" className="ui-control-sm" onClick={leave}>
+              {failure || error ? 'Leave without changes' : pending || changed ? 'Keep draft' : 'Cancel'}
             </Button>
+            {pending && (
+              <Button size="sm" variant="ghost" className="ui-control-sm" onClick={() => void store(undefined, true)}>
+                Discard draft
+              </Button>
+            )}
             {editing && (
               <Button ref={remove} size="sm" variant="ghost" className="ui-control-sm" onClick={() => ask(true)}>
                 Remove highlight
@@ -165,7 +229,7 @@ export function HighlightEditor({
             )}
           </>
         )}
-      </div>
+      </fieldset>
     </fieldset>
   );
 }

@@ -17,12 +17,32 @@ can read saved material.
    choose **Save another copy** to keep both.
 2. From **Saved**, open the clip and follow the source link. On that page,
    open Connect in the side panel and choose **Find passage**. If the words
-   changed or several places match, the saved text is still available offline.
+   changed or several places match, choose **Open offline copy**. Capture a
+   changed version separately to keep both.
 3. To connect the clip to a work, choose **Link a Subject**. **Search this device**
    checks local material. **Look up** sends the reviewed query to REZICS. Compare
    titles and editions in the [Catalogue](../knowledge/catalogue.md) before linking.
 
 Opening [Library](../personal/library.md) or a discussion leaves the clip on your device.
+
+## Resume an article offline
+
+Check **Add to Read later** when saving an article. Open **Saved → Read
+later** in the panel or library tab. The queue is newest first. Use
+**Filters → Reading state** to find unread, in-progress or read copies.
+
+Select the words where you stopped and choose **Save place**. With a
+keyboard, choose **Save place** first and pick a line by character number.
+Reopen the copy to resume at the underlined word. **Text size** applies
+to other copies in this profile too. Turning a page moves your place to
+the new part. Visiting a highlight keeps it. Choose **Saved place** to
+return. **Mark read** keeps your place and **Mark unread & restart**
+clears it.
+
+If interrupted while writing a highlight note, choose **Keep draft** or
+wait for the save message before closing. Open the reader and choose
+**Resume highlight draft** to finish or discard it. Each copy holds one
+draft. Save the highlight before moving your library to another browser.
 
 ## Build a research set
 
@@ -58,8 +78,9 @@ Confirm inclusion of private notes and choose **Download backup**.
 
 **Keep this file private.** Anyone with the JSON can read full addresses,
 surrounding words, saved text, annotations, highlights, tags and linked
-Subjects. Conversations and site templates stay in the original profile.
-To pass along just a selection and its reading position, use **Read on
+Subjects. A private backup includes exact reading places. Highlight drafts,
+conversations and site templates stay in the original profile.
+To pass along just a selection and its part number, use **Read on
 another device** in its reader instead. Open that file in **Read later**.
 
 In the new browser, choose **Backups → Choose backup**. Use only your own

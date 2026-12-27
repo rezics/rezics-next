@@ -1,6 +1,7 @@
 import { captureSource, clip, sourceAddress } from '@rezics/web-clipper';
 import { highlightError, highlightLimit, location, savedText } from './highlights';
 import { readingParts, researchSet, type ResearchSet, type SavedClip } from './saved';
+import { validPlace } from './position';
 import { passageFormat } from './reading';
 import { setLimit } from './selection';
 
@@ -11,7 +12,7 @@ export const maxSets = 1000;
 export const capacity =
   'The backup and resulting library must each fit within 5,000 clips, 1,000 sets and 16 MiB. Nothing changed.';
 export type Library = { clips: SavedClip[]; sets: ResearchSet[] };
-type Copy = Omit<SavedClip, 'id' | 'revision'>;
+type Copy = Omit<SavedClip, 'id' | 'revision' | 'highlightDraft'>;
 export type Backup = {
   format: typeof backupFormat;
   clips: Copy[];
@@ -65,7 +66,7 @@ function copyOf(item: Copy): Copy {
   const body = savedText(item);
   const parts = readingParts(body);
   if (reading !== undefined) {
-    requireValid(Number.isInteger(reading.part) && reading.part >= 0 && reading.part < parts.length);
+    requireValid(validPlace(reading, body, parts));
     date(reading.added);
   }
   if (highlights !== undefined) {
@@ -93,7 +94,7 @@ function copyOf(item: Copy): Copy {
     subjectId,
     subjectHint: item.subjectHint === undefined ? undefined : text(item.subjectHint, 4096),
     subjectTie,
-    reading: reading && { added: reading.added, part: reading.part },
+    reading: reading && { added: reading.added, part: reading.part, start: reading.start, finished: reading.finished },
     highlights: highlights?.map(({ start, end, note }) => ({ start, end, note })),
   };
 }

@@ -47,6 +47,7 @@ export function Editor({
   const [busy, setBusy] = useState(false);
   const [status, report] = useState('');
   const [error, fail] = useState('');
+  const [missing, showRecovery] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
 
   function cancel() {
@@ -90,7 +91,7 @@ export function Editor({
     return '';
   }
 
-  async function updateReading(change: Pick<SavedClip, 'reading' | 'highlights'>) {
+  async function updateReading(change: Pick<SavedClip, 'reading' | 'highlights' | 'highlightDraft'>) {
     const next = await updateClip({ ...saved, ...change });
     if ('duplicate' in next) throw Error('Reopen the saved clip.');
     set(next);
@@ -107,6 +108,14 @@ export function Editor({
       }
       return saved.reading ? '' : 'Added to Read later on this device.';
     });
+  }
+
+  function openReader() {
+    fail('');
+    showRecovery(false);
+    report('');
+    setStart(undefined);
+    read(true);
   }
 
   function back() {
@@ -139,9 +148,10 @@ export function Editor({
         }}
         webOrigin={webOrigin}
         initialStart={start}
+        saveDraft={(highlightDraft) => updateReading({ highlightDraft })}
         saveMarks={(highlights) =>
           run(async () => {
-            await updateReading({ highlights });
+            await updateReading({ highlights, highlightDraft: undefined });
             return '';
           })
         }
@@ -233,7 +243,7 @@ export function Editor({
             )}
             <p>
               {confirm === 'delete'
-                ? 'Delete the clip, highlights, notes and reading place from this profile? Sets will lose this clip. Other copies and files stay intact.'
+                ? 'Delete the clip, highlights, drafts, notes and reading place from this profile? Sets will lose this clip. Other copies and files stay intact.'
                 : 'Leave and discard unsaved changes?'}
             </p>
             <div className="row">
@@ -272,20 +282,15 @@ export function Editor({
                 Add to Read later
               </Check>
             ) : (
-              <Button
-                className="ui-control-sm"
-                size="sm"
-                variant="outline"
-                disabled={dirty}
-                onClick={() => {
-                  fail('');
-                  report('');
-                  setStart(undefined);
-                  read(true);
-                }}
-              >
+              <Button className="ui-control-sm" size="sm" variant="outline" disabled={dirty} onClick={openReader}>
                 <BookOpen aria-hidden />
-                {value.reading?.part ? 'Resume part ' + (value.reading.part + 1) : 'Read saved copy'}
+                {missing
+                  ? 'Open offline copy'
+                  : value.reading?.start !== undefined
+                    ? 'Resume saved place'
+                    : value.reading?.part
+                      ? 'Resume part ' + (value.reading.part + 1)
+                      : 'Read saved copy'}
               </Button>
             )}
             {!!value.revision && !value.reading && (
@@ -300,6 +305,7 @@ export function Editor({
               </Button>
             )}
             {value.revision > 0 && value.reading && <small>In Read later</small>}
+            {value.highlightDraft && <small>Open the saved copy to finish your highlight draft.</small>}
             {!value.revision && fromQueue && (
               <small>
                 From a file. Check the source and passage before saving in this profile.
@@ -324,7 +330,13 @@ export function Editor({
                   size="sm"
                   onClick={() =>
                     void run(async () => {
-                      await locate(value.url, value.quote!);
+                      showRecovery(false);
+                      try {
+                        await locate(value.url, value.quote!);
+                      } catch (problem) {
+                        showRecovery(true);
+                        throw problem;
+                      }
                       return 'Passage selected in the current page.';
                     })
                   }
@@ -332,6 +344,12 @@ export function Editor({
                   <LocateFixed aria-hidden />
                   Find passage
                 </Button>
+              )}
+              {missing && value.revision > 0 && (
+                <div className="stack">
+                  <p>Keep reading the saved copy offline. To keep a changed version too, use New clip on that page.</p>
+                  {dirty && <small>Save your edits first.</small>}
+                </div>
               )}
               {(value.quote.prefix || value.quote.suffix) && (
                 <NativeDisclosure label="Surrounding text">

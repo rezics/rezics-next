@@ -28,6 +28,7 @@ export function createCapture(record: (message: string) => void, options: Option
   const sets = new Map((options.sets ?? []).map((set) => [set.key, set]));
   let failRead = options.failReadOnce;
   const templates: Record<string, ClipTemplate> = { 'clip-template:coast': template };
+  let size: string | null = null;
   let denied = options.denyOnce;
   function access() {
     if (!denied) return true;
@@ -36,6 +37,10 @@ export function createCapture(record: (message: string) => void, options: Option
   }
   return {
     readPage,
+    readerSize: () => size,
+    saveReaderSize(value) {
+      size = value;
+    },
     locate,
     pickField,
     async listSets(after) {

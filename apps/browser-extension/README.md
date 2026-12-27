@@ -28,6 +28,8 @@ also lists this catalogue under **REZICS Browser**. Standalone links use local s
   open Harbor clocks and compare its two sources. In
   [Read later](http://127.0.0.1:6011/?path=/story/connect-web-clipper--read-later),
   switch to Read later, resume the sound walk and open a passage file from another device.
+  In [Interrupted reading](http://127.0.0.1:6011/?path=/story/connect-web-clipper--interrupted-reading),
+  finish the draft at character 375, return to 446 and try Find passage on the changed Wikipedia example.
   In [Highlights](http://127.0.0.1:6011/?path=/story/connect-web-clipper--highlights),
   find the evening recording, mark the other take in part two and choose which words to copy. In
   [Interrupted review](http://127.0.0.1:6011/?path=/story/connect-web-clipper--interrupted-review),
@@ -162,6 +164,16 @@ no words to mark.
    can occur within the words themselves. Going back clears all choices.
    The ordinary clip, set and passage file exports omit highlight notes.
 
+After 650 ms without typing, the editor saves a private note draft on the
+clip. Wait for **Draft saved on this device** or choose **Keep draft**.
+Closing before the write completes can lose recent input. Reopen the
+reader and choose **Resume highlight draft**. Only one unfinished note
+per clip is kept. Finish or discard it before starting another. Saving or
+removing the highlight clears the draft in the same revision. Discarding
+a draft keeps any earlier committed note. Unfinished notes stay out of
+search results, copied highlights, passage files and private backups.
+The library indicates their presence. Deleting a clip deletes its draft.
+
 Highlights share the clip's lifetime and revision. Anyone using this profile
 can read them. They stay available after leaving the queue. Deleting the
 clip removes them from the profile. Other copies and downloads remain.
@@ -204,7 +216,7 @@ recording under Highlights. The story uses a sample file and in-memory stores.
 The [private JSON format](src/capture/backup.ts) carries saved copies and
 ordered sets. Set members are zero-based positions in the file. They never
 address device records. Check source admission, rebuild passage Markdown,
-validate the part and each mark against the same saved string and reject
+validate the part, exact place and marks against the saved string and reject
 incomplete sets. Article Markdown remains text. Nothing in the file
 requests a site visit, grants permission or changes a template.
 
@@ -242,10 +254,19 @@ reading copy.
   tab. Search and filters still apply. Check the address and captured words.
   The newest additions come first. Opening a row reads the saved text without
   contacting the site. Article and template text retains its Markdown, including links as text.
-- **Next** and **Previous** remember the displayed part in this profile.
-  **Clip details** opens the same clip for annotation, export and, in the
+- Select words and choose **Save place**, or choose it first and pick a
+  line by character number. On an unqueued saved copy the command is
+  **Read later** and adds it to the queue. Reopening focuses the first
+  selected word. Change **Text size** for this profile. **Saved place**
+  returns from a highlight without moving the place. **Next** and **Previous**
+  remember the new part instead. Scrolling alone changes nothing.
+- Use **Filters → Reading state** to see unread, in-progress or read copies.
+  Opening a copy leaves it unread. Saving a place starts or resumes it.
+  **Mark read** keeps the place. **Mark unread & restart** resets it.
+- **Clip details** opens the same clip for annotation, export and, in the
   panel, **Find passage**. The source link opens the live page, which can
-  change or disappear. A missing or ambiguous match leaves the copy intact.
+  change or disappear. After a failed match, choose **Open offline copy**.
+  Use **New clip** on a changed page to keep a separate version.
 - **Remove from Read later** forgets the reading position and keeps the clip,
   annotation and set references. Add it again to start over. **Delete local
   clip** requires confirmation and removes the clip and its position. Sets
@@ -256,7 +277,8 @@ reading copy.
 For a selected passage, choose **Read on another device** in the reader.
 Review the file, approve including the full address and save it. The file
 is plain JSON. Anyone holding it can read the citation, including title
-edits and any query or fragment, the exact passage and its position.
+edits and any query or fragment, the exact passage and the part number.
+Only a private backup carries the exact place and read state.
 No annotation, surrounding text, tags, Subject link or set membership is
 included. Move the file privately. On the receiving device choose **Read
 later → Open passage file** (the file icon in a narrow panel). Check the source
@@ -277,7 +299,14 @@ check. A stale view must reopen before writing.
 
 Split one bounded capture into parts of at most 1,200 UTF-16 units, preferring
 paragraphs, sentence endings and words. The same part survives a change of
-width. A turn rewrites one clip. The file reader limits input to 300,000 bytes
+width. A place adds an optional absolute UTF-16 offset in this same text.
+Validate its part and character boundary before restore. The queue can
+filter by state before splitting matching text for a position label.
+A turn, draft checkpoint or place change rewrites one clip. Text size
+is a separate profile preference and never enters a transfer.
+[Reader comparison and limits](../../docs/research/product-visits/readlater.md)
+
+The file reader limits input to 300,000 bytes
 before parsing, checks the 32,768-unit selection bound and part range, then
 rebuilds a new draft through the ordinary source checks and Markdown writer.
 It trusts no supplied record ID or markup.
