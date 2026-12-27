@@ -1,3 +1,5 @@
+import { NotebookPen } from 'lucide-react';
+import { noteKind } from './note-review';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { knowledgeActionLink } from '../workspace';
 import { m } from '../../paraglide/messages.js';
@@ -30,6 +32,12 @@ export function StudyViews({
           <span className="text-xs font-normal text-muted-foreground">#{row.id}</span>
           <bdi className="min-w-0">{row.title}</bdi>
         </button>
+        {row.reference && (
+          <p className="flex items-center gap-1 text-xs font-medium">
+            <NotebookPen aria-hidden className="size-3.5" />
+            {noteKind(row.reference)}
+          </p>
+        )}
         {row.source && (
           <p dir="auto" className="text-sm font-normal text-muted-foreground">
             {row.source}

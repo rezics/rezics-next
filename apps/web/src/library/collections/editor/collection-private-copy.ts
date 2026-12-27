@@ -73,7 +73,13 @@ export function captureCollectionCopyCommand(
   csrfToken: string,
   credential: string,
   idempotencyKey: string = crypto.randomUUID(),
+  drafts?: ReadonlyMap<string, { target: CollectionTarget; note: string }>,
 ) {
+  const notes = selection.members.flatMap(({ id, target }) => {
+    const draft = drafts?.get(id);
+    if (drafts && (!draft || !sameResource(target, draft.target))) throw new Error('Selection changed');
+    return draft?.note ? [Object.freeze({ memberId: id, note: draft.note })] : [];
+  });
   return Object.freeze({
     data: Object.freeze({
       viewer,
@@ -82,6 +88,7 @@ export function captureCollectionCopyCommand(
       title,
       sourceCollectionId: selection.sourceCollectionId,
       sourceRevision: selection.sourceRevision,
+      ...(notes.length ? { notes: Object.freeze(notes) } : {}),
       memberIds: Object.freeze(selection.members.map(({ id }) => id)),
       previewSha256,
     }),

@@ -4,6 +4,7 @@ import { undo, redo } from '@tiptap/pm/history';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { CellSelection, TableMap } from '@tiptap/pm/tables';
 import { canRunBlockAction, runBlockAction } from '../src/components/editor-block-actions.tsx';
+import { draftSections } from '../src/components/editor-section-range.ts';
 import { indentList, outdentList, splitCurrentListItem, toggleTask } from '../src/components/editor-list-behavior.ts';
 import { runTableCommand, tableCommands, tablesWithinDocumentBound } from '../src/components/editor-table-commands.ts';
 import { isLinkRangeValid, revalidateTextSelection } from '../src/components/editor-link.tsx';
@@ -279,4 +280,36 @@ test('controlled echoes preserve cell and block selections without inventing inv
   const backwards = editor.state.selection;
   expect(revalidateTextSelection(editor)).toBe(true);
   expect(editor.state.selection).toBe(backwards);
+});
+
+test('moving a later section across a backwards selection keeps both endpoints on the stationary passage', () => {
+  const heading = (id: string, level: number) => ({
+    type: 'heading',
+    attrs: { id, level },
+    content: [{ type: 'text', text: 'Crossing' }],
+  });
+  const fixture = editorStateFixture({
+    type: 'doc',
+    content: [
+      heading('bridge', 2),
+      { type: 'paragraph', attrs: { id: 'warning' }, content: [{ type: 'text', text: 'Closed' }] },
+      heading('boat', 2),
+      heading('schedule', 3),
+      { type: 'paragraph', attrs: { id: 'day' }, content: [{ type: 'text', text: 'Sunday' }] },
+      heading('exit', 2),
+    ],
+  });
+  const { editor } = fixture;
+  const section = draftSections(editor.state.doc)[1]!;
+  const start = nodePositions(editor, 'paragraph')[0]!.pos + 1;
+  fixture.select(TextSelection.create(editor.state.doc, start + 5, start + 1));
+  expect(runBlockAction(editor, { before: 0, section }, () => true)).toBe(true);
+  expect(documentIds(editor)).toEqual(['boat', 'schedule', 'day', 'bridge', 'warning', 'exit']);
+  const { $anchor, $head } = editor.state.selection;
+  expect([$anchor.parent.attrs.id, $anchor.parentOffset, $head.parent.attrs.id, $head.parentOffset]).toEqual([
+    'warning',
+    5,
+    'warning',
+    1,
+  ]);
 });

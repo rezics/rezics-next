@@ -85,8 +85,10 @@ never expose an intermediate private revision by guessing its ID or incrementing
 Keep an indexed record of exactly which revisions were publicly selected in the document's current publication
 generation. Updating publication preserves older selections in that generation for citations. Withdrawal advances
 the generation and closes all old selections. Republishing authorizes only the explicitly selected revision in the
-new generation; old citations remain unavailable until their revisions are explicitly reselected. Trash/restore
-clears selections by the same generation mechanism. This state is separate from private working revision numbers.
+new generation. A revision reference can resolve again after reselection if its digest and any cited block
+still match. A citation that names the earlier publication stays closed, including inside a
+[public notebook](knowledge/public-notebooks.md#check-a-correction). Trash and restore
+clear selections by the same generation mechanism. This state is separate from private working revision numbers.
 
 Decision: exact availability maps each document, lifecycle generation and revision to its immutable publication record; migration seeds only live pointers, publication updates append within a generation, and withdrawal advances the generation atomically.
 

@@ -80,12 +80,17 @@ for a separate translation. Keep the platform, title and publication filters. A 
 only the release’s own listed languages. It says nothing about a translator, voice track, translation
 quality or optional download.
 
-Open the exact release and expand **Patches, language packs and other packages**. Compare the published
-game version with the requirement on each package. Follow the package title for its kind, package
-version and remaining prerequisites. A requirement means the package needs that release. The game
-can list a language independently of any package. Missing or conflicting versions, similar titles,
-release dates and a shared platform cannot establish compatibility. Check the sources before using a
-patch. Return to the same release to inspect a different package.
+Open the exact release and expand **Patches, language packs and other packages**. Use **Compare**
+on two packages that require this release. The second can come from another page. Read the required
+game versions against the published game version above them. Each package has its own type, language,
+version and direct prerequisites where disclosed. **Sources** keeps the citations with their claims.
+Open a package title to check further requirements. Return to the source release to recheck the pair,
+or remove a choice to compare another package.
+
+A dependency identifies the required release. A language on the package says nothing about the
+unmodified game or which parts are translated. A missing requirement, similar title, shared platform
+or matching number cannot establish compatibility. See [which edition a translation needs](../research/product-visits/editioncheck.md)
+for the June and August Windows releases and a Switch cartridge.
 
 ### Evidence behind the choice
 

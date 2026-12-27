@@ -751,7 +751,10 @@ function CollectionPageLifetime({
   }
 
   async function retryMembers() {
-    if (!retryPublicMembers) return reloadFromControl();
+    if (!retryPublicMembers) {
+      await reloadFromControl();
+      return;
+    }
     // A visitor can re-run the public loader at the exact URL. Editor reads stay session-only.
     if (!mounted.current || membersReadActive.current) return;
     membersReadActive.current = true;
@@ -768,7 +771,7 @@ function CollectionPageLifetime({
   }
 
   async function reloadFromControl() {
-    if (!isCurrent() || pending || draftFrozen || editing || membersReadActive.current) return;
+    if (!isCurrent() || pending || draftFrozen || editing || membersReadActive.current) return false;
     const context = currentBoundaryContext.current;
     membersReadActive.current = true;
     setReadingMembers(true);
@@ -776,12 +779,14 @@ function CollectionPageLifetime({
     try {
       const refreshed = await refreshPage();
       // A newer status or writer result owns the page; this old read cannot replace it.
-      if (!isCurrent() || currentBoundaryContext.current !== context) return;
+      if (!isCurrent() || currentBoundaryContext.current !== context) return false;
       if (refreshed.id !== page.id) throw new Error('Collection response changed address');
       queryClient.setQueryData(queryKey, refreshed);
       await router.invalidate();
+      return true;
     } catch {
       if (isCurrent() && currentBoundaryContext.current === context) setFailure(m.error_message());
+      return false;
     } finally {
       membersReadActive.current = false;
       // Settle physical progress even when admission is temporarily unavailable.
@@ -1673,13 +1678,18 @@ function CollectionPageLifetime({
   const activeDesired = activeSave?.members ?? saveDesiredMembers;
   // A lost grant can leave an unknown step without publishing the retired response.
   const activeOutcomes = activeSave?.outcomes ?? [];
+  const [copyState, setCopyState] = useState<'idle' | 'draft' | 'pending'>('idle');
+  const copyDirty = copyState !== 'idle';
   const draftNavigation = useCollectionDraftNavigation({
     confirmDeparture,
-    dirty: draftChanged,
+    dirty: draftChanged || copyDirty,
+    ...(copyDirty && !editing
+      ? { creation: { commandMayHaveApplied: copyState === 'pending', discard: () => setCopyState('idle') } }
+      : {}),
     locked:
       editing &&
       (writing || draftFrozen || (boundary !== null && ['pending', 'unknown', 'confirmed'].includes(boundary.phase))),
-    isCurrent: () => owner && isCurrent(),
+    isCurrent: () => (copyDirty || owner) && isCurrent(),
   });
   const readPageReady = (page.memberState ?? 'ready') === 'ready';
   const readMembers = readPageReady ? (page.filteredMembers ?? page.members) : [];
@@ -1962,9 +1972,13 @@ function CollectionPageLifetime({
                 viewerId && page.provenance?.viewerId === viewerId && page.copiedFrom && current() ? (
                   <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
                     {collectionPrivateCopyLabels(getLocale()).copiedFrom}{' '}
-                    <a href={collectionHref(page.copiedFrom.id)} className="text-primary underline">
+                    <a
+                      href={collectionHref(page.copiedFrom.id)}
+                      className="ui-touch-target inline-flex items-center text-primary underline"
+                    >
                       {page.copiedFrom.title}
-                    </a>
+                    </a>{' '}
+                    <span className="block sm:inline">{collectionPrivateCopyLabels(getLocale()).independent}</span>
                   </p>
                 ) : null
               }
@@ -3132,7 +3146,8 @@ function CollectionPageLifetime({
             members={page.members}
             sourceReady={!editing && shareMembers !== undefined}
             isSourceCurrent={() => admission.retained() && (sourceCurrent?.() ?? true)}
-            onRefresh={() => void reloadFromControl()}
+            onRefresh={reloadFromControl}
+            onDraftChange={setCopyState}
           />
         ) : null}
         {viewerId && !editing ? (

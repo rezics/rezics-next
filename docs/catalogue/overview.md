@@ -318,6 +318,24 @@ selection with the checked preview. Reordering can change the numbers, so writer
 replace pasted text. Cite has no document connection or style processor. For publisher
 styles, take the items to a citation manager.
 
+#### Review saved projects
+
+[Compare two copies](../research/product-visits/citehistory.md) without loading either
+into the editor. Run the project parser separately on each chosen file. Rebuild in-text
+numbers with the export formatter. Check the mapping from number to ID independently
+of the mapping from passage to number. A different ID under the same number deserves
+attention even when the marker text is identical. Plain list numbering is a separate
+preference.
+
+Reserve exact ID and location pairs first. Within an ID, one unmatched location
+on each side suggests a possible change. Keep all other unmatched passages separate.
+Compare saved revisions, ordered reader credits, review flags and list positions.
+Keep pending rows visible even when the files agree. A private text review includes
+both sides and the full IDs. Neither the review nor its download authorizes export.
+Two 32 KiB files bound the work to 24 passages, at most 144 comparisons for exact
+matches and small per-ID scans. No catalogue reads, manuscript access or saved
+comparison state.
+
 #### Citation manager exchange
 
 [CSL-JSON](../../apps/web/src/features/catalogue/cite/format.ts) follows the

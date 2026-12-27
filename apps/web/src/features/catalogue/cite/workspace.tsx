@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { FolderOpen } from 'lucide-react';
+import { FolderOpen, GitCompareArrows } from 'lucide-react';
 import { normalizeBookIsbn } from '../../../books/catalogue/isbn-intake';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
@@ -14,6 +14,7 @@ import { Bibliography, Output } from './bibliography';
 import { Editor, FinderField, type Draft } from './editor';
 import type { Finder } from './find';
 import { checkRows, maxCitations, openProject, projectFile, refreshRow, type ReadSource, type Row } from './project';
+import { ProjectReview } from './project-review';
 import type { Source } from './source';
 
 type Removed = { row: Row; index: number };
@@ -44,6 +45,8 @@ export function CiteWorkspace({
   const request = useRef<AbortController | null>(null);
   const main = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const compare = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [origin] = useState(() => {
     try {
@@ -220,9 +223,18 @@ export function CiteWorkspace({
   const canFind = rows.length < maxCitations || choosing;
   return (
     <article
-      className={`mx-auto w-full min-w-0 space-y-6 px-1 pb-16 [overflow-wrap:anywhere] ${populated ? 'max-w-6xl' : 'max-w-2xl'}`}
+      className={`mx-auto w-full min-w-0 space-y-6 px-1 pb-16 [overflow-wrap:anywhere] ${populated || reviewing ? 'max-w-6xl' : 'max-w-2xl'}`}
     >
       <ProductHeading product="cite" locale={locale} />
+      {reviewing && (
+        <ProjectReview
+          locale={locale}
+          close={() => {
+            setReviewing(false);
+            requestAnimationFrame(() => compare.current?.focus());
+          }}
+        />
+      )}
       {!rows.length && !active && (
         <input
           type="file"
@@ -236,12 +248,13 @@ export function CiteWorkspace({
           }}
         />
       )}
-      {populated && (
+      {populated && !reviewing && (
         <Button type="button" variant="link" className="ui-control lg:hidden" onClick={() => setFocus('list')}>
           {m.cite_bibliography({}, o)} ({rows.length})
         </Button>
       )}
       <div
+        hidden={reviewing}
         className={`grid min-w-0 items-start gap-8 ${populated ? 'lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-10' : ''}`}
       >
         <div ref={main} tabIndex={-1} className="min-w-0 scroll-mt-36 space-y-4 outline-none lg:scroll-mt-24">
@@ -344,6 +357,18 @@ export function CiteWorkspace({
             </>
           ) : (
             <p role="status">{m.cite_full({ limit: maxCitations }, o)}</p>
+          )}
+          {!active && (
+            <Button
+              ref={compare}
+              type="button"
+              className="ui-control"
+              variant="outline"
+              onClick={() => setReviewing(true)}
+            >
+              <GitCompareArrows aria-hidden />
+              {m.cite_history_compare({}, o)}
+            </Button>
           )}
         </div>
         {populated && (

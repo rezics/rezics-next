@@ -1,9 +1,10 @@
 import { ActionBar } from '@rezics/ui/toolbar';
+import { PasteConnectClips } from './connect-insert';
 import { ImportNotebookPage } from './notebook-page-import';
 import { NotebookHandover } from './notebook-handover';
 import { InsertSavedMemo } from './memo-insert';
 import { useNotebookMemoReader, type NotebookMemoReader } from './memo-source';
-import { knowledgeEditorLabels } from './editor-labels';
+import { knowledgeEditorLabels, knowledgeSectionLabels } from './editor-labels';
 import { privateDocumentHref } from './private-knowledge';
 import { placementLabels } from './placement-labels';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -2029,7 +2030,7 @@ function PrivateKnowledgeEditor({
       !documentReceipt &&
       canCreateDocument &&
       preparationState === 'ready';
-    function insertWriting(body: DocumentSnapshot, source: 'memo' | 'page', title = documentDraft.title) {
+    function insertWriting(body: DocumentSnapshot, source: 'memo' | 'page' | 'connect', title = documentDraft.title) {
       if (
         !canStartFromSource ||
         !saveLocation ||
@@ -2045,8 +2046,8 @@ function PrivateKnowledgeEditor({
       )
         return;
       inserted.current = true;
-      // The memo picker confirms its destination. A local file needs a separate review in the editor.
-      setReviewedLocation(source === 'memo' ? saveLocation : null);
+      // Memo and clip reviews confirm the destination. A local file needs a separate review in the editor.
+      setReviewedLocation(source === 'page' ? null : saveLocation);
       setRequireUnshared(true);
       setDocumentDraft({ ...documentDraft, body, title });
       setEditorGeneration((value) => value + 1);
@@ -2218,6 +2219,7 @@ function PrivateKnowledgeEditor({
           </>
         )}
         <DocumentDraftFields
+          personal={!access.collaborationRole}
           key={editorGeneration}
           ids={ids}
           locale={locale}
@@ -2546,6 +2548,15 @@ function PrivateKnowledgeEditor({
                   insert={(body) => insertWriting(body, 'memo')}
                 />
               )}
+              <PasteConnectClips
+                locale={locale}
+                destination={saveLocation}
+                detail={selectedNotebook?.detail}
+                subjectIds={subjectIds}
+                title={documentDraft.title}
+                defaultTitle={copy.documentTitle}
+                insert={(body, title) => insertWriting(body, 'connect', title)}
+              />
               <ImportNotebookPage
                 locale={locale}
                 existingTitle={documentDraft.title === copy.documentTitle ? undefined : documentDraft.title}
@@ -3135,6 +3146,7 @@ function PrivateKnowledgeEditor({
           {!readOnly && (
             <div hidden={preview}>
               <DocumentDraftFields
+                personal={!access.collaborationRole}
                 preview={preview}
                 previewArticle={previewArticle}
                 key={editorGeneration}
@@ -3325,6 +3337,7 @@ function PrivateKnowledgeEditor({
 }
 
 function DocumentDraftFields({
+  personal,
   referenceReturn,
   previewArticle,
   preview,
@@ -3343,6 +3356,7 @@ function DocumentDraftFields({
   uploadBinding = null,
   mediaSelection = null,
 }: {
+  personal: boolean;
   referenceReturn?: React.ReactNode;
   previewArticle?: React.RefObject<HTMLElement | null>;
   citation?: string | undefined;
@@ -3444,6 +3458,7 @@ function DocumentDraftFields({
       <div className="min-w-0 space-y-2">
         <RichTextEditor
           preset="knowledge"
+          {...(personal ? { outlineSections: knowledgeSectionLabels() } : {})}
           key={editorVersion}
           value={draft.body}
           {...(preview === undefined

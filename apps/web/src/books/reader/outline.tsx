@@ -178,6 +178,7 @@ const OutlineBranch = memo(function BookOutlineBranchView({
   const more = branch.page?.continuation;
   const { visibleStart } = branch;
   const visibleEnd = visibleStart + BOOK_OUTLINE_WINDOW_SIZE;
+  const visible = branch.rows.slice(visibleStart, visibleEnd);
   const cachedNext = visibleEnd < branch.rows.length;
   const retry =
     !cachedNext && (failed || more?.state === 'unavailable' || (branch.state === 'idle' && !!branch.attempt));
@@ -192,7 +193,12 @@ const OutlineBranch = memo(function BookOutlineBranchView({
       data-branch={parent ?? ''}
     >
       <ChapterContentsList start={visibleStart + 1}>
-        {branch.rows.slice(visibleStart, visibleEnd).map((row) => {
+        {visible.map((row) => {
+          const entry =
+            'position' in row &&
+            typeof row.position === 'number' &&
+            visible.some((other) => other !== row && other.title === row.title) &&
+            m.literary_edition_chapters_entry({ number: row.position + 1 }, options);
           const selected = 'chapter' in row && sameSelection(row.chapter.selection, selection);
           return (
             <ChapterContentsRow
@@ -207,6 +213,7 @@ const OutlineBranch = memo(function BookOutlineBranchView({
                         <span className="min-w-0 wrap-anywhere">
                           <span className="sr-only">{m.book_reader_open_chapter({}, options)} · </span>
                           <bdi>{row.title}</bdi>
+                          {entry && <span className="text-muted-foreground"> · {entry}</span>}
                         </span>
                       </span>,
                       { selected, row: row.occurrenceId, appearance: 'row' },
@@ -217,8 +224,8 @@ const OutlineBranch = memo(function BookOutlineBranchView({
                 'contents' in row
                   ? {
                       title: row.title,
-                      label: m.book_reader_contents({}, options),
-                      showLabel: 'chapter' in row,
+                      label: entry || m.book_reader_contents({}, options),
+                      showLabel: !!entry || 'chapter' in row,
                       expanded: outline.branch(row.occurrenceId)?.expanded ?? false,
                       triggerRef: 'chapter' in row ? undefined : (element) => registerRow(row.occurrenceId, element),
                       toggle: () => reader.toggleBranch(address(row.contents)),

@@ -270,3 +270,42 @@ export const FindRank: Story = {
     await expect(dialog.getByText('Audiobook')).toBeVisible();
   },
 };
+
+const crew = ['Cove', 'Rowan', 'Tarn', 'Lark', 'Kestrel'];
+function crewFile(kind: 'tier' | 'ranking', placements: number[], names = crew) {
+  const board = {
+    ...createBoard(kind),
+    title: 'Harbour crew',
+    items: names.map((label, i) => ({ key: 'crew-' + i, label, cell: placements[i]! })),
+  };
+  return new File([JSON.stringify(boardInput(board))], 'crew.rezics-board.json', { type: 'application/json' });
+}
+
+async function challenge({ canvas, canvasElement, userEvent }: Play, file: File) {
+  await canvas.findByRole('textbox', { name: m.board_layout_title() }, { timeout: 15000 });
+  await userEvent.upload(canvasElement.querySelector<HTMLInputElement>('input[type=file][accept*="json"]')!, file);
+  await userEvent.click(await canvas.findByRole('button', { name: m.rank_challenge_action() }));
+  return within(
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.rank_challenge_action() }),
+  );
+}
+
+export const Challenge: Story = {
+  play: async (ctx) => {
+    const visit = await challenge(ctx, crewFile('ranking', [-1, -1, -1, -1, -1]));
+    await ctx.userEvent.click(await visit.findByRole('button', { name: m.rank_challenge_guide() }));
+    await ctx.userEvent.click(await visit.findByRole('button', { name: m.rank_challenge_start() }));
+  },
+};
+
+export const ChallengeDisagreements: Story = {
+  play: async (ctx) => {
+    const visit = await challenge(ctx, crewFile('ranking', [0, 0, 0, 0, -1]));
+    const compare = await visit.findByRole('button', { name: m.rank_challenge_compare() });
+    await ctx.userEvent.upload(
+      compare.parentElement!.querySelector<HTMLInputElement>('input[type=file]')!,
+      crewFile('tier', [1, 0, 0, 2, -1], ['Cove', 'Rowan', 'Tarn', 'Kestrel', 'Gale']),
+    );
+    await ctx.userEvent.click(await visit.findByRole('button', { name: new RegExp('Cove') }));
+  },
+};

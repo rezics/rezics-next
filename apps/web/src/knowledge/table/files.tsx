@@ -6,10 +6,13 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { downloadLocalBlob } from '../../shell/local-download';
 import { m } from '../../paraglide/messages.js';
 import { knowledgeControl } from '../workspace';
-import { fileLimit, readTable, type ResearchTable } from './records';
+import { fileLimit, readTable, writeTable, type ResearchTable } from './records';
 import type { TableCopy } from './copy';
 
-type Review = { kind: 'open'; name: string; table: ResearchTable } | { kind: 'download'; json: string };
+type Review =
+  | { kind: 'open'; name: string; table: ResearchTable }
+  | { kind: 'choose' }
+  | { kind: 'download'; json: string; partial: boolean };
 
 export function TableFiles({
   copy,
@@ -45,13 +48,12 @@ export function TableFiles({
     }
   }
 
-  function prepare() {
+  const linked = table.rows.filter((row) => row.reference).length;
+  function prepare(include: boolean) {
     setFailed(false);
     try {
-      const json = JSON.stringify(table, null, 2);
-      // Verify the entire copy, including records outside the active filter and page.
-      readTable(new TextEncoder().encode(json));
-      setReview({ kind: 'download', json });
+      const json = writeTable(table, include);
+      setReview({ kind: 'download', json, partial: !!linked && !include });
     } catch {
       setFailed(true);
     }
@@ -90,7 +92,8 @@ export function TableFiles({
           disabled={reading}
           onClick={(event) => {
             trigger.current = event.currentTarget;
-            prepare();
+            if (linked) setReview({ kind: 'choose' });
+            else prepare(false);
           }}
         >
           <Download aria-hidden />
@@ -108,6 +111,7 @@ export function TableFiles({
           if (!next) setReview(undefined);
         }}
         title={review?.kind === 'open' ? copy.open : m.notes_visitor_keep()}
+        description={null}
         closeLabel={m.editor_workbench_close()}
         finalFocus={() => trigger.current ?? false}
       >
@@ -116,6 +120,11 @@ export function TableFiles({
             <p>
               <bdi>{review.name}</bdi> · {copy.records} {review.table.rows.length}
             </p>
+            {review.table.rows.some((row) => row.reference) && (
+              <p className="text-sm">
+                {copy.linkCount} · {review.table.rows.filter((row) => row.reference).length}. {copy.linkWarning}
+              </p>
+            )}
             {!!review.table.properties?.length && (
               <p className="text-sm">
                 {copy.properties} · {review.table.properties.map((p) => p.name).join(' · ')}
@@ -155,9 +164,25 @@ export function TableFiles({
               </Button>
             </div>
           </div>
+        ) : review?.kind === 'choose' ? (
+          <div className="space-y-3 text-sm">
+            <p className="font-medium">
+              {copy.linkCount} · {linked}
+            </p>
+            <p>{copy.linkWarning}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" className={knowledgeControl} onClick={() => prepare(false)}>
+                {copy.omitLinks}
+              </Button>
+              <Button className={knowledgeControl} onClick={() => prepare(true)}>
+                {copy.includeLinks}
+              </Button>
+            </div>
+          </div>
         ) : (
           review && (
             <DownloadReview
+              partial={review.partial}
               json={review.json}
               copy={copy}
               first={table.views?.[0]?.name}
@@ -174,11 +199,13 @@ export function TableFiles({
 }
 
 function DownloadReview({
+  partial,
   json,
   copy,
   first,
   confirm,
 }: {
+  partial: boolean;
   first: string | undefined;
   json: string;
   copy: TableCopy;
@@ -203,7 +230,7 @@ function DownloadReview({
   }
   return (
     <div className="space-y-3 text-sm">
-      <p>{copy.check}</p>
+      <p>{partial ? copy.partialCopy : copy.check}</p>
       {first && (
         <p className="[overflow-wrap:anywhere]">
           {copy.reopen} · <bdi>{first}</bdi>
@@ -238,7 +265,7 @@ function DownloadReview({
         <Button className={knowledgeControl} variant="ghost" onClick={select}>
           {m.notes_visitor_select()}
         </Button>
-        {(delivery === 'requested' || delivery === 'copied') && (
+        {!partial && (delivery === 'requested' || delivery === 'copied') && (
           <Button className={knowledgeControl} variant="outline" onClick={confirm}>
             {m.notes_visitor_confirm()}
           </Button>

@@ -39,6 +39,7 @@ import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
 import { ChapterQuote } from './chapter-quote';
 import { ChapterActions } from './reading-actions';
+import { OtherPublications } from './other-publications';
 import { CurrentChapterAction } from './current-chapter';
 import { HostedBookDiscussion } from './discussion';
 import {
@@ -995,6 +996,18 @@ export function HostedBookVisitView({
         }
         address={visit.address}
         publicationActions={publicationActions}
+        otherPublications={
+          subjectId && (
+            <OtherPublications
+              key={JSON.stringify([readingScope, subjectId])}
+              subjectId={subjectId}
+              catalogueId={bookId}
+              title={visit.admission.publicationTitle}
+              locale={locale}
+              workReturn={workReturn}
+            />
+          )
+        }
         contentsNote={visit.estimates && contentsEstimate(visit.estimates, locale)}
         interactiveReading={
           visit.narrataPlayHref ? { href: visit.narrataPlayHref, label: narrataPlayLabel(locale) } : undefined

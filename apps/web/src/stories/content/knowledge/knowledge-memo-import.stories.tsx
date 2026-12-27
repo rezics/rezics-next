@@ -148,14 +148,14 @@ const opening = 'Watching the tide from the north pier. '.repeat(5);
 function crossing(second: boolean) {
   const entries = [
     'Rain at the crossing. #walk',
-    opening + (second ? 'Kingfisher.' : 'Heron.'),
-    'Rain at the crossing. #walk',
+    opening + (second ? 'Sandpiper.' : 'Heron.'),
+    opening + 'Kingfisher.',
     '',
-    ...(second ? ['Return by the footbridge. #walk'] : []),
+    ...(second ? ['Rain at the crossing. #walk', opening + 'Heron.', 'Return by the footbridge. #walk'] : []),
   ];
   return entries.flatMap((text, index) => {
     const uid = 'Pier' + (index + 1);
-    const time = `2024-04-11T09:1${index}:00Z`;
+    const time = `2024-04-11T09:1${[2, 5].includes(index) ? 1 : index}:00Z`;
     const metadata = {
       uid,
       creator: 'walker',
@@ -177,7 +177,7 @@ export const RepeatMemosImport: Story = {
     docs: {
       description: {
         story:
-          'Two synthetic Memos exports from the same day. After a lost response and exact retry, compare the second set. Check item 2 twice. The first detail read fails and the next reveals a different ending. Review the empty file and select the new capture.',
+          'Two synthetic Memos exports from the same day. After a lost response and exact retry, compare the second set. Retry the interrupted read on item 2 and check both endings. Items 3 and 6 each match one of the two saved versions at the same instant. Skip one, review the empty file and select the new sighting.',
       },
     },
   },
@@ -189,7 +189,7 @@ export const RepeatMemosImport: Story = {
         await screen.findByLabelText(m.notes_import_choose(), { selector: 'input' }),
         crossing(second),
       );
-      await screen.findByText(m.notes_import_totals({ total: second ? 5 : 4, saved: 0 }));
+      await screen.findByText(m.notes_import_totals({ total: second ? 7 : 4, saved: 0 }));
     };
     await userEvent.click(await canvas.findByRole('button', { name: m.notes_transfer_title() }));
     await userEvent.click(await screen.findByText(m.notes_transfer_import()));
@@ -197,10 +197,10 @@ export const RepeatMemosImport: Story = {
     await userEvent.click(await screen.findByText(m.notes_import_dates()));
     await userEvent.click(await screen.findByText(m.notes_import_organization()));
     await press(m.notes_import_select());
-    await press(m.notes_import_save({ count: 2 }));
+    await press(m.notes_import_save({ count: 3 }));
     await press(m.knowledge_private_retry_exact());
-    await press(m.notes_import_save({ count: 1 }));
-    await screen.findByText(m.notes_import_totals({ total: 4, saved: 2 }));
+    await press(m.notes_import_save({ count: 2 }));
+    await screen.findByText(m.notes_import_totals({ total: 4, saved: 3 }));
     await press(m.notes_import_clear());
     await upload(true);
     await press(m.notes_import_compare());

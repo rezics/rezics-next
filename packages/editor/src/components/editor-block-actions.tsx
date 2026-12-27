@@ -37,8 +37,11 @@ function currentBlocks(editor: Editor): BlockRange | null {
   const first = $from.index(0);
   const last = Math.max(first, $to.index(0) - ($to.depth === 0 ? 1 : 0));
   if (last >= doc.childCount || ($from.depth === 0 && selection.empty)) return null;
+  return blockRange(doc, first, last, $from.depth === 0 ? $from.pos : $from.before(1));
+}
+
+function blockRange(doc: Node, first: number, last: number, from: number): BlockRange {
   const nodes: Node[] = [];
-  const from = $from.depth === 0 ? $from.pos : $from.before(1);
   let to = from;
   for (let index = first; index <= last; index += 1) {
     const node = doc.child(index);
@@ -98,11 +101,14 @@ function duplicateNode(node: Node, copiedLabels: ReadonlyMap<string, string>): N
 /** A moved unit is inserted intact; duplication assigns every identified descendant a new ID. */
 export function runBlockAction(
   editor: Editor,
-  name: BlockActionName | { before: number },
+  name: BlockActionName | { before: number; section?: { first: number; last: number; from: number } },
   isCurrent: () => boolean,
 ): boolean {
   if (!isCurrent() || editor.isDestroyed || !editor.isEditable || editor.view.composing) return false;
-  const block = currentBlocks(editor);
+  const section = typeof name === 'object' && name.section;
+  const block = section
+    ? blockRange(editor.state.doc, section.first, section.last, section.from)
+    : currentBlocks(editor);
   if (!block || (typeof name === 'string' && !canApplyBlockRange(editor, block, name))) return false;
   const { doc, selection } = editor.state;
   const transaction = closeHistory(editor.state.tr);
@@ -152,7 +158,9 @@ export function runBlockAction(
       TextSelection.near(transaction.doc.resolve(Math.min(block.from, transaction.doc.content.size))),
     );
   }
-  if (name !== 'deleteBlock') {
+  // A section can be moved from the outline while the selection stays elsewhere.
+  // The normal transaction mapping already carries that selection across both steps.
+  if (name !== 'deleteBlock' && (!section || (selection.from >= block.from && selection.to <= block.to))) {
     const delta = newPos - block.from;
     const json = selection.toJSON();
     try {
@@ -353,21 +361,24 @@ export function BlockActions({
           onMove={(before) => {
             if (!current() || move.doc !== editor.state.doc || !move.selection.eq(editor.state.selection)) return;
             if (!runBlockAction(editor, { before }, isCurrent)) return;
-            const { selection } = editor.state;
-            returnFocus(editor, isCurrent)();
-            // The modal locks scrolling during dispatch. Reveal the landing in context once it releases.
-            requestAnimationFrame(() => {
-              if (!isCurrent() || editor.isDestroyed || !editor.view.hasFocus() || editor.state.selection !== selection)
-                return;
-              const { $head } = selection;
-              const block = editor.view.nodeDOM($head.depth ? $head.before() : selection.from);
-              if (block instanceof HTMLElement && block.clientHeight < window.innerHeight / 2)
-                block.scrollIntoView({ block: 'center', inline: 'nearest' });
-              else editor.view.dispatch(editor.state.tr.scrollIntoView());
-            });
+            revealAfterMove(editor, isCurrent);
           }}
         />
       ) : null}
     </div>
   );
+}
+
+export function revealAfterMove(editor: Editor, isCurrent: () => boolean) {
+  const { selection } = editor.state;
+  returnFocus(editor, isCurrent)();
+  // The modal locks scrolling during dispatch. Reveal the landing in context once it releases.
+  requestAnimationFrame(() => {
+    if (!isCurrent() || editor.isDestroyed || !editor.view.hasFocus() || editor.state.selection !== selection) return;
+    const { $head } = selection;
+    const block = editor.view.nodeDOM($head.depth ? $head.before() : selection.from);
+    if (block instanceof HTMLElement && block.clientHeight < window.innerHeight / 2)
+      block.scrollIntoView({ block: 'center', inline: 'nearest' });
+    else editor.view.dispatch(editor.state.tr.scrollIntoView());
+  });
 }

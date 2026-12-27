@@ -109,7 +109,7 @@ export type CheckpointView =
       revision: string;
       address: CheckpointAddress;
       resume:
-        | ({ availability: 'available'; title: string; canonicalLanguage?: string } & ReturnType<
+        | ({ availability: 'available'; title: string; position?: number; canonicalLanguage?: string } & ReturnType<
             typeof nativeBodySource
           >)
         | { availability: 'unavailable'; publicContentsHref?: string };
@@ -192,6 +192,7 @@ export async function readHostedCheckpoint(
           ? {
               availability: 'available',
               title: metadata.title,
+              position: metadata.position,
               ...nativeBodySource(metadata.target),
               // Content resolves an omitted selector to the release's canonical body. Keep the saved address intact.
               ...(address.bodyLanguage === undefined && metadata.bodyLanguage !== undefined

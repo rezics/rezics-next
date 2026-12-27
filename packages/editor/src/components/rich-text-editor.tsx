@@ -51,6 +51,7 @@ import { setEditorCommandPreferences } from './editor-command-preferences.ts';
 import { recordTextReplayBatch, skipProvenTextReplay } from './editor-compact-transaction.ts';
 import { editorContentRejected } from './editor-compact-commands.ts';
 import type { EditorWorkbenchLabels } from './editor-workbench-labels.ts';
+import type { SectionLabels } from './editor-sections.tsx';
 import type { EditorOutlineWordTarget } from './editor-outline.tsx';
 import {
   editedBlockPosition,
@@ -162,6 +163,8 @@ export interface RichTextEditorProps {
   inspection?: ReactNode;
   /** Optional host settings and target shown with the existing outline word count. */
   outlineWordTarget?: EditorOutlineWordTarget | undefined;
+  /** Enable section navigation and reordering in a personal draft. */
+  outlineSections?: SectionLabels;
   maxLength?: number;
   upload?: ImageUploader;
   renderImage?: DocumentImageRenderer;
@@ -357,6 +360,7 @@ export function RichTextEditor({
   tableLabels,
   inspection,
   outlineWordTarget,
+  outlineSections,
   maxLength,
   upload,
   renderImage,
@@ -1510,6 +1514,7 @@ export function RichTextEditor({
           isCurrent={ownsWorkbench}
           inspection={inspection}
           outlineWordTarget={outlineWordTarget}
+          outlineSections={outlineSections}
           preset={selectedPreset}
           readOnly={readOnly}
           onInvalidContent={rejectContent}

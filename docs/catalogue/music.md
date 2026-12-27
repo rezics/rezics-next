@@ -98,6 +98,30 @@ retry never creates. A contributor list previews the credits view.
 
 Admitted public containment is independently readable through the [album contents owner](../../apps/web/src/features/catalogue/album-track-reader/README.md).
 
+## Compare a recording across pressings
+
+On an album, use **Check edition** on the pressings in hand. **Compare recordings**
+opens one edition’s track page. Choose a recording to see its visible positions on
+each checked edition. **Change recording** starts another choice. Closing the source
+edition or leaving the album page clears the comparison. Each match opens the
+[exact listing](#read-a-music-edition) with its citations and a return to the album.
+The number is the supplied position in the release. A slot label may quote a printed
+disc and track. Verify that claim against the source before identifying the pressing.
+[Two examples where identifiers alone fail](../research/product-visits/pressings.md)
+
+With access to **Your copies of this edition**, follow the selected edition to its
+[private inventory](../library/copies.md#open-and-compare-the-right-copies).
+Review a holding or add one there. Album, recording and sibling copies stay separate.
+
+### Comparison cost
+
+Choosing a recording checks at most three open editions. Each uses one
+[music edition window](#music-edition-cost), retaining at most eight prior addresses
+and one current page per edition. Entry 21 requires Next page on that edition.
+Match visible recording IDs across at most 60 rows, retaining separate links for
+every occurrence. Retry rereads the requested address. A changed revision, definition
+or album relationship retires that check. No private inventory is prefetched.
+
 ## Read a music edition
 
 The ordinary Subject overview offers the [music release reader](../../apps/web/src/features/catalogue/music-release-reader/README.md)

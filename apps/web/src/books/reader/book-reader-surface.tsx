@@ -99,6 +99,8 @@ export type HostedBookReaderProps = {
   publicationActions?: ReactNode | ((leave: (href: string) => void) => ReactNode);
   /** A localized summary for the admitted publication's root contents. */
   contentsNote?: string | undefined;
+  /** Only online Contents with a linked Subject can offer another catalogue. */
+  otherPublications?: ReactNode;
   /** An alternate reading mode for this exact release, independent of the chapter checkpoint. */
   interactiveReading?: { href: string; label: string } | undefined;
   /** Interactive publications can present the native outline and checkpoint as one tab. */
@@ -296,6 +298,7 @@ type ViewProps = Pick<
   | 'exit'
   | 'publicationActions'
   | 'contentsNote'
+  | 'otherPublications'
   | 'interactiveReading'
   | 'renderContents'
   | 'currentPublicationLink'
@@ -332,6 +335,7 @@ function BookReaderView({
   exit: exitAction,
   publicationActions,
   contentsNote,
+  otherPublications,
   interactiveReading,
   renderContents,
   currentPublicationLink,
@@ -854,7 +858,12 @@ function BookReaderView({
   const chapters = page?.kind === 'contents' && (
     <>
       {renderContents && checkpoint}
-      <Contents page={page} locale={locale} destination={destination} />
+      <Contents
+        otherPublications={state.state === 'ready' && !offline && otherPublications}
+        page={page}
+        locale={locale}
+        destination={destination}
+      />
       {outline}
     </>
   );
@@ -1335,10 +1344,12 @@ function ChapterTrail({
 }
 
 function Contents({
+  otherPublications,
   page,
   locale,
   destination,
 }: {
+  otherPublications: ReactNode;
   page: BookContentsPage;
   locale: string;
   destination: BookDestination;
@@ -1352,6 +1363,7 @@ function Contents({
   return page.selected && page.selected.state !== 'unavailable' ? (
     <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-3 border-y py-3">
       {destination(page.selected.chapter, m.book_reader_return_chapter({}, options))}
+      {otherPublications}
       {page.selected.state === 'moved' && !samePosition ? (
         <>
           <p className="text-sm leading-relaxed text-muted-foreground">{m.book_reader_moved({}, options)}</p>
@@ -1362,9 +1374,14 @@ function Contents({
       ) : null}
     </div>
   ) : page.selected?.state === 'unavailable' ? (
-    <p role="status" className="text-sm text-muted-foreground">
-      {m.book_reader_selection_unavailable({}, options)}
-    </p>
+    <>
+      <p role="status" className="text-sm text-muted-foreground">
+        {m.book_reader_selection_unavailable({}, options)}
+      </p>
+      {otherPublications}
+    </>
+  ) : otherPublications ? (
+    <div>{otherPublications}</div>
   ) : null;
 }
 

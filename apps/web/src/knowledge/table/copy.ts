@@ -1,6 +1,18 @@
 import type { Locale } from '../../paraglide/runtime.js';
 
 export type TableCopy = Record<
+  | 'note'
+  | 'pasteNote'
+  | 'checkNote'
+  | 'readHint'
+  | 'older'
+  | 'unknownHead'
+  | 'sameNote'
+  | 'linkCount'
+  | 'includeLinks'
+  | 'omitLinks'
+  | 'linkWarning'
+  | 'partialCopy'
   | 'properties'
   | 'addProperty'
   | 'count'
@@ -53,6 +65,18 @@ export type TableCopy = Record<
 
 export const tableCopy: Record<Locale, TableCopy> = {
   en: {
+    note: 'Notebook reference',
+    pasteNote: 'Paste a private note link from this site',
+    checkNote: 'Check note',
+    readHint: 'Only the selected note IDs go to Notes. The table stays here.',
+    older: 'Earlier revision. The current note is',
+    unknownHead: 'Couldn’t compare with the current version.',
+    sameNote: 'Other records for this note in this table',
+    linkCount: 'Notebook references in this file',
+    includeLinks: 'Include private IDs',
+    omitLinks: 'Copy without references',
+    linkWarning: 'Anyone with the file can see these IDs. Reading a note still requires access.',
+    partialCopy: 'This copy omits all notebook references. Keep a full copy before leaving.',
     properties: 'Properties',
     addProperty: 'Add property',
     count: 'Count (0–999999999)',
@@ -102,6 +126,18 @@ export const tableCopy: Record<Locale, TableCopy> = {
     discard: 'Discard edits',
   },
   'zh-Hant': {
+    note: '筆記本參照',
+    pasteNote: '貼上本站的私人筆記連結',
+    checkNote: '查看筆記',
+    readHint: '只會將所選筆記的識別碼送至筆記服務。資料表留在此頁。',
+    older: '較早的版本。目前的筆記為',
+    unknownHead: '無法與目前版本比較。',
+    sameNote: '此表中參照同一筆記的其他記錄',
+    linkCount: '檔案中的筆記本參照',
+    includeLinks: '包含私人識別碼',
+    omitLinks: '複製時略過參照',
+    linkWarning: '任何取得檔案的人都能看到這些識別碼。閱讀筆記仍需權限。',
+    partialCopy: '此副本略過所有筆記本參照。離開前請保留完整副本。',
     properties: '屬性',
     addProperty: '新增屬性',
     count: '數量（0–999999999）',
@@ -151,6 +187,18 @@ export const tableCopy: Record<Locale, TableCopy> = {
     discard: '放棄編輯',
   },
   'zh-Hans': {
+    note: '笔记本引用',
+    pasteNote: '粘贴本站的私人笔记链接',
+    checkNote: '查看笔记',
+    readHint: '只会将所选笔记的标识符发送至笔记服务。数据表留在本页。',
+    older: '较早的版本。当前笔记为',
+    unknownHead: '无法与当前版本比较。',
+    sameNote: '此表中引用同一笔记的其他记录',
+    linkCount: '文件中的笔记本引用',
+    includeLinks: '包含私人标识符',
+    omitLinks: '复制时略过引用',
+    linkWarning: '任何拿到文件的人都能看到这些标识符。阅读笔记仍需权限。',
+    partialCopy: '此副本略过所有笔记本引用。离开前请保留完整副本。',
     properties: '属性',
     addProperty: '添加属性',
     count: '数量（0–999999999）',
@@ -200,6 +248,18 @@ export const tableCopy: Record<Locale, TableCopy> = {
     discard: '放弃编辑',
   },
   ja: {
+    note: 'ノートブックの参照',
+    pasteNote: 'このサイトの非公開ノートのリンクを貼り付ける',
+    checkNote: 'ノートを確認',
+    readHint: '選んだノートの識別子だけを送信します。表はこのページに残ります。',
+    older: '以前の版です。現在のノート名',
+    unknownHead: '現在の版と比較できませんでした。',
+    sameNote: 'この表で同じノートを参照する他の記録',
+    linkCount: 'ファイル内のノート参照',
+    includeLinks: '非公開の ID を含める',
+    omitLinks: '参照なしでコピー',
+    linkWarning: 'ファイルを受け取った人には ID が見えます。ノートの閲覧には権限が必要です。',
+    partialCopy: 'このコピーにはノートへの参照が含まれません。離れる前に完全なコピーを保存してください。',
     properties: 'プロパティ',
     addProperty: 'プロパティを追加',
     count: '個数（0–999999999）',
@@ -249,6 +309,18 @@ export const tableCopy: Record<Locale, TableCopy> = {
     discard: '編集を破棄',
   },
   ko: {
+    note: '노트북 참조',
+    pasteNote: '이 사이트의 비공개 노트 링크 붙여넣기',
+    checkNote: '노트 확인',
+    readHint: '선택한 노트의 ID만 전송합니다. 표는 이 페이지에 남습니다.',
+    older: '이전 버전입니다. 현재 노트 이름',
+    unknownHead: '현재 버전과 비교할 수 없습니다.',
+    sameNote: '이 표에서 같은 노트를 참조하는 다른 기록',
+    linkCount: '파일의 노트북 참조',
+    includeLinks: '비공개 ID 포함',
+    omitLinks: '참조 없이 복사',
+    linkWarning: '파일을 가진 사람은 ID를 볼 수 있습니다. 노트 열람에는 권한이 필요합니다.',
+    partialCopy: '이 사본에는 노트북 참조가 없습니다. 나가기 전에 전체 사본을 저장하세요.',
     properties: '속성',
     addProperty: '속성 추가',
     count: '수량 (0–999999999)',
@@ -298,6 +370,18 @@ export const tableCopy: Record<Locale, TableCopy> = {
     discard: '수정 취소',
   },
   de: {
+    note: 'Notizverweis',
+    pasteNote: 'Privaten Notizlink dieser Website einfügen',
+    checkNote: 'Notiz prüfen',
+    readHint: 'Nur die Kennungen der gewählten Notiz werden gesendet. Die Tabelle bleibt hier.',
+    older: 'Ältere Version. Aktuelle Notiz',
+    unknownHead: 'Vergleich mit der aktuellen Version fehlgeschlagen.',
+    sameNote: 'Weitere Einträge dieser Tabelle zur selben Notiz',
+    linkCount: 'Notizverweise in dieser Datei',
+    includeLinks: 'Private IDs einschließen',
+    omitLinks: 'Kopie ohne Verweise',
+    linkWarning: 'Wer die Datei hat, sieht diese IDs. Zum Lesen der Notiz ist weiterhin eine Berechtigung nötig.',
+    partialCopy: 'Diese Kopie enthält keine Notizverweise. Vor dem Verlassen eine vollständige Kopie sichern.',
     properties: 'Eigenschaften',
     addProperty: 'Eigenschaft hinzufügen',
     count: 'Anzahl (0–999999999)',
@@ -347,6 +431,19 @@ export const tableCopy: Record<Locale, TableCopy> = {
     discard: 'Änderungen verwerfen',
   },
   fr: {
+    note: 'Référence au carnet',
+    pasteNote: 'Coller le lien d’une note privée de ce site',
+    checkNote: 'Vérifier la note',
+    readHint: 'Seuls les identifiants de la note choisie sont envoyés. Le tableau reste ici.',
+    older: 'Version antérieure. Note actuelle',
+    unknownHead: 'Comparaison avec la version actuelle impossible.',
+    sameNote: 'Autres fiches de ce tableau liées à cette note',
+    linkCount: 'Références aux carnets dans ce fichier',
+    includeLinks: 'Inclure les identifiants privés',
+    omitLinks: 'Copie sans références',
+    linkWarning:
+      'Toute personne disposant du fichier peut voir ces identifiants. L’accès à la note reste nécessaire pour la lire.',
+    partialCopy: 'Cette copie exclut les références aux carnets. Gardez une copie complète avant de quitter.',
     properties: 'Propriétés',
     addProperty: 'Ajouter une propriété',
     count: 'Quantité (0–999999999)',
@@ -398,6 +495,18 @@ export const tableCopy: Record<Locale, TableCopy> = {
     discard: 'Abandonner les modifications',
   },
   es: {
+    note: 'Referencia al cuaderno',
+    pasteNote: 'Pega el enlace de una nota privada de este sitio',
+    checkNote: 'Comprobar nota',
+    readHint: 'Solo se envían los identificadores de la nota elegida. La tabla se queda aquí.',
+    older: 'Versión anterior. Nota actual',
+    unknownHead: 'No se pudo comparar con la versión actual.',
+    sameNote: 'Otros registros de esta tabla que enlazan a esta nota',
+    linkCount: 'Referencias a cuadernos en este archivo',
+    includeLinks: 'Incluir identificadores privados',
+    omitLinks: 'Copia sin referencias',
+    linkWarning: 'Cualquiera con el archivo podrá ver los identificadores. Leer la nota sigue requiriendo permiso.',
+    partialCopy: 'Esta copia omite las referencias a cuadernos. Guarda una copia completa antes de salir.',
     properties: 'Propiedades',
     addProperty: 'Añadir propiedad',
     count: 'Cantidad (0–999999999)',

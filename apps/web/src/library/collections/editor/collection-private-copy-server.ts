@@ -43,6 +43,21 @@ const createInput = v.strictObject({
     v.string(),
     v.check((title) => !!title.trim() && collectionTextIssue('title', title) === null),
   ),
+  notes: v.optional(
+    v.pipe(
+      v.array(
+        v.strictObject({
+          memberId: id,
+          note: v.pipe(
+            v.string(),
+            v.check((value) => collectionTextIssue('note', value) === null),
+          ),
+        }),
+      ),
+      v.minLength(1),
+      v.maxLength(COLLECTION_PRIVATE_COPY_LIMIT),
+    ),
+  ),
   previewSha256: v.pipe(v.string(), v.regex(collectionCopyDigest)),
   credential: v.pipe(v.string(), v.check<string>(isLibraryEntryRestoreCredential)),
   idempotencyKey: id,
@@ -129,6 +144,7 @@ export const createCollectionPrivateCopy = createServerFn({ method: 'POST' })
         sourceRevision: data.sourceRevision,
         memberIds: data.memberIds,
         previewSha256: data.previewSha256,
+        ...(data.notes ? { notes: data.notes } : {}),
       },
     };
     try {

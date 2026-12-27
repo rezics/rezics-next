@@ -2,11 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
-import { catalogueDestinationUrl } from '@rezics/definitions/contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../../paraglide/messages.js';
 import { subjectHref } from '../../../../subject/subject-href';
+import type { GameSlot } from '../../game-content-visit';
+import { PackageChoice, Sources } from './package-choice';
 import { loadGameContent } from '../actions';
 import { packageRequirement, packageRequirementsAdmitted, type GameDefinitions } from '../contents';
 import { gameOrigin, gameReturnAt, gameVisit, useGameReturnFocus } from './navigation';
@@ -22,53 +23,57 @@ type Props = {
   versionSources: URL[];
 };
 
-function Sources({ urls, locale, title }: { urls: string[]; locale: string; title: string }) {
-  return urls.map((href) => {
-    const source = catalogueDestinationUrl(href);
-    if (!source) return null;
-    return (
-      <a
-        key={href}
-        href={source.href}
-        aria-label={[m.subject_source({}, { locale: locale as never }), title, source.host].join(' · ')}
-        target="_blank"
-        rel="noopener noreferrer nofollow"
-        className="ui-touch-target inline-flex min-h-9 min-w-0 flex-wrap items-center gap-x-1 text-sm text-destination underline-offset-4 hover:underline"
-      >
-        {m.subject_source({}, { locale: locale as never })} <bdi dir="ltr">{source.host}</bdi>
-      </a>
-    );
-  });
-}
-
 export function ReleasePackages(props: Props) {
   const { definitions, subject, locale, visitHref } = props;
   const returning = gameReturnAt(visitHref);
   const [open, setOpen] = useState(returning?.group === 'package');
+  const [restore, setRestore] = useState(true);
   if (!packageRequirementsAdmitted(definitions, subject.type)) return null;
   return (
     <details
       data-slot="game-release-packages"
       className="min-w-0 border-y border-border text-sm wrap-anywhere"
       open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      onToggle={(event) => {
+        setOpen(event.currentTarget.open);
+        if (!event.currentTarget.open) setRestore(false);
+      }}
     >
       <NativeDisclosureSummary className="min-h-11 py-3 font-semibold">
         {m.game_reader_packages({}, { locale: locale as never })}
       </NativeDisclosureSummary>
-      {open && <PackageWindow {...props} />}
+      {open && <PackageWindow {...props} restore={restore} />}
     </details>
   );
 }
 
-function PackageWindow({ subject, definitions, locale, realm, visitHref, current, version, versionSources }: Props) {
+function PackageWindow({
+  subject,
+  definitions,
+  locale,
+  realm,
+  visitHref,
+  current,
+  version,
+  versionSources,
+  restore,
+}: Props & { restore: boolean }) {
   const o = { locale: locale as never };
   const { id, context } = subject;
   const returning = gameReturnAt(visitHref);
-  const slot = returning?.group === 'package' ? returning : undefined;
+  const slot = restore && returning?.group === 'package' ? returning : undefined;
   const origin = gameOrigin({ id, context, label: pickText(subject.labels, locale).text }, locale, realm, visitHref);
   const instance = useId();
   const section = useRef<HTMLDivElement>(null);
+  const [choices, setChoices] = useState<GameSlot[]>(() => (slot?.compare ? [slot, slot.compare] : []));
+  const [restoring, setRestoring] = useState(!!slot);
+  function choose(next: GameSlot[]) {
+    if (!current()) return;
+    setRestoring(false);
+    setChoices(next);
+    section.current?.focus({ preventScroll: true });
+    section.current?.scrollIntoView({ block: 'start' });
+  }
   const [history, setHistory] = useState<(string | undefined)[]>([slot?.cursor]);
   const cursor = history.at(-1);
   const query = useQuery({
@@ -91,17 +96,26 @@ function PackageWindow({ subject, definitions, locale, realm, visitHref, current
     slot && slot.cursor === cursor
       ? rows.find((row) => row.holder === slot.holder && row.statement === slot.statement)
       : undefined;
-  const ref = useGameReturnFocus(!!match);
+  const ref = useGameReturnFocus(restoring && !!match && !choices.length);
+  const available = rows.filter(
+    (row) => !choices.some((item) => item.holder === row.holder && item.statement === row.statement),
+  );
   const next = page?.next;
   const restart = next && (history.includes(next) || history.length >= 64);
   function turn(pages: (string | undefined)[]) {
     if (!current()) return;
+    setRestoring(false);
     setHistory(pages);
     section.current?.focus({ preventScroll: true });
     section.current?.scrollIntoView({ block: 'nearest' });
   }
   return (
-    <div ref={section} tabIndex={-1} className="min-w-0 space-y-2 pb-3" aria-busy={query.isFetching}>
+    <div
+      ref={section}
+      tabIndex={-1}
+      className="@container min-w-0 scroll-mt-24 space-y-2 pb-3 md:scroll-mt-64"
+      aria-busy={query.isFetching}
+    >
       <div className="flex min-w-0 flex-wrap items-center gap-x-4">
         <p className="font-medium">
           {m.game_reader_external_version({}, o)} <bdi>{version || m.asset_versions_missing({}, o)}</bdi>
@@ -128,11 +142,42 @@ function PackageWindow({ subject, definitions, locale, realm, visitHref, current
             {m.album_tracks_retry({}, o)}
           </Button>
         </div>
-      ) : rows.length ? (
+      ) : rows.length || choices.length ? (
         <>
           <p className="text-muted-foreground">{m.game_reader_packages_scope({}, o)}</p>
-          <ul className="divide-y divide-border border-t border-border">
-            {rows.map((row) => {
+          {choices.length > 0 && (
+            <div className="grid min-w-0 gap-x-6 divide-y divide-border border-t border-border @xl:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] @xl:divide-y-0">
+              {choices.map((item) => (
+                <PackageChoice
+                  key={item.holder + item.statement}
+                  address={{
+                    id,
+                    context,
+                    holder: item.holder,
+                    statement: item.statement,
+                    ...(item.cursor ? { cursor: item.cursor } : {}),
+                  }}
+                  compare={choices.find((other) => other.holder !== item.holder)}
+                  locale={locale}
+                  realm={realm}
+                  origin={origin}
+                  definitions={definitions}
+                  digest={subject.release}
+                  current={current}
+                  returning={restoring && item.holder === match?.holder && item.statement === match.statement}
+                  remove={() => choose(choices.filter((other) => other !== item))}
+                />
+              ))}
+            </div>
+          )}
+          {choices.length === 1 && (available.length > 0 || next || cursor) && (
+            <p role="status" className="text-muted-foreground">
+              {m.game_reader_package_next({}, o)}
+            </p>
+          )}
+          {rows.length === 0 && page.caughtUp && <p role="status">{m.game_reader_packages_empty({}, o)}</p>}
+          <ul className="divide-y divide-border border-t border-border empty:hidden">
+            {available.map((row) => {
               const { holder, label, requirement } = row;
               const href = gameVisit(
                 subjectHref({ id: holder, label: label.value }, locale).href,
@@ -149,29 +194,44 @@ function PackageWindow({ subject, definitions, locale, realm, visitHref, current
               return (
                 <li
                   key={holder + row.statement}
-                  className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-5 py-2"
+                  className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2"
                 >
                   <a
                     href={href}
                     lang={label.language}
                     ref={row === match ? ref : undefined}
-                    className="ui-touch-target inline-flex min-h-10 min-w-0 items-center font-semibold text-destination underline underline-offset-4"
+                    className="ui-touch-target inline-flex min-h-10 min-w-0 items-center justify-self-start text-balance font-semibold text-destination underline underline-offset-4"
                   >
                     {label.value}
                   </a>
-                  <p className="min-w-0">
-                    {requirement.versions.length ? (
-                      <>
-                        {m.game_reader_required_version({}, o)}{' '}
-                        <bdi className="font-medium">{requirement.versions.join(' · ')}</bdi>
-                      </>
-                    ) : (
-                      m.game_reader_version_unspecified({}, o)
+                  {requirement.digest === subject.release &&
+                    choices.length < 2 &&
+                    !choices.some((item) => item.holder === holder) && (
+                      <Button
+                        variant="outline"
+                        aria-label={m.game_reader_package_compare({}, o) + ' · ' + label.value}
+                        onClick={() =>
+                          choose([...choices, { holder, statement: row.statement, ...(cursor ? { cursor } : {}) }])
+                        }
+                      >
+                        {m.game_reader_package_compare({}, o)}
+                      </Button>
                     )}
-                  </p>
-                  <Sources title={label.value} urls={requirement.sources} locale={locale} />
+                  <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-5">
+                    <p className="min-w-0">
+                      {requirement.versions.length ? (
+                        <>
+                          {m.game_reader_required_version({}, o)}{' '}
+                          <bdi className="font-medium">{requirement.versions.join(' · ')}</bdi>
+                        </>
+                      ) : (
+                        m.game_reader_version_unspecified({}, o)
+                      )}
+                    </p>
+                    <Sources title={label.value} urls={requirement.sources} locale={locale} />
+                  </div>
                   {requirement.digest !== subject.release && (
-                    <p className="w-full text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
+                    <p className="col-span-2 text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
                   )}
                 </li>
               );

@@ -113,3 +113,30 @@ and requests each current public record by ID. The file retains your order,
 numbering choice, locations, authors you added and observed revisions. Entries awaiting review stay
 marked. The file contains no catalogue text. Add or save your current edit before
 leaving or changing accounts.
+
+## Check pasted citations after revising a list
+
+Keep a project file and its matching bibliography with each draft. Give the
+files distinct names. You can compare two saved projects even with a different
+list open in Cite.
+
+1. Choose **Compare projects**. Under **Before**, choose the earlier project.
+   Under **After**, choose the revised one. Use **Swap** to reverse them.
+   If a file fails, choose it again after correcting it. Each file must be a
+   Cite project of at most 32 KiB.
+2. Check **Same number, different source** first. Match the entry IDs to the
+   links in your bibliographies. A marker like `[1, p. 10]` can look the same
+   after a different printing becomes reference 1.
+3. Follow each passage from **Before** to **After**. Brackets show the in-text
+   marker. The number after `#` is the position in the project. Check changes
+   in the revision, location and authors against your copy. A possible location
+   change could also be a deletion and an addition. When several locations
+   could match, inspect the removed and added passages separately.
+4. Choose **Download review (.txt)** to keep the comparison, including unchanged
+   passages. Keep it private. **Back to editing** clears the comparison and
+   returns to your open project.
+
+The files stay on this device. Cite reconstructs markers from the saved lists.
+It cannot tell what you pasted or where. Check the revised list with **Check &
+export** before replacing citations and their matching bibliography in the
+document. Check every use of a repeated marker.

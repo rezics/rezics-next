@@ -24,6 +24,7 @@ import {
   type ManuscriptPreview,
   type ManuscriptReview,
 } from './manuscript-export-job';
+import { proofCopy } from './manuscript-proof-copy';
 import { ManuscriptSelection } from './manuscript-export-selection';
 import { ExportStopped, type ExportIssue } from './manuscript-export-text';
 
@@ -77,7 +78,7 @@ function ExportVisit({ owner, title, binding, current }: Props) {
   const [review, setReview] = useState<ManuscriptReview>();
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState<ExportIssue>();
-  const [delivery, setDelivery] = useState<'requested' | 'failed'>();
+  const [delivery, setDelivery] = useState<'requested' | 'failed' | 'printFailed'>();
   const request = useRef<AbortController | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
   const languageHelp = useId();
@@ -110,7 +111,7 @@ function ExportVisit({ owner, title, binding, current }: Props) {
     setDelivery(undefined);
   }
 
-  async function run(attempt: ManuscriptExportJob, ready?: ManuscriptPreview) {
+  async function run(attempt: ManuscriptExportJob, ready?: ManuscriptPreview, print?: () => void) {
     if (!current() || request.current) return;
     const operation = new AbortController();
     const { signal } = operation;
@@ -124,11 +125,12 @@ function ExportVisit({ owner, title, binding, current }: Props) {
         const file = await attempt.deliver(ready, signal);
         if (signal.aborted || !current()) return;
         try {
+          if (print) return print();
           if (!('download' in HTMLAnchorElement.prototype)) throw new Error();
           downloadLocalBlob(file.blob, file.filename);
           setDelivery('requested');
         } catch {
-          setDelivery('failed');
+          setDelivery(print ? 'printFailed' : 'failed');
         }
       } else {
         const result = await attempt.prepare(signal, setProgress);
@@ -300,9 +302,9 @@ function ExportVisit({ owner, title, binding, current }: Props) {
             setIssue(undefined);
             setDelivery(undefined);
           }}
-          onDownload={(file) => void run(job, file)}
+          onDeliver={(file, print) => void run(job, file, print)}
         >
-          {delivery && <p role="status">{copy[delivery]}</p>}
+          {delivery && <p role="status">{delivery === 'printFailed' ? proofCopy[locale].failed : copy[delivery]}</p>}
           {notice}
         </ManuscriptSelection>
       ) : issue === 'denied' ? (

@@ -1113,8 +1113,26 @@ const releasePackages = [
   subject(541, 'rezics:PackageRelease', 'Letters · Traditional Chinese language pack 3.1', [
     gameStatement('rezics:releaseOfPackage', gameId(540)),
     gameStatement('rezics:versionLabel', '3.1'),
+    gameStatement('schema:inLanguage', 'zh-Hant'),
     gameStatement('rezics:packageKind', 'language-pack'),
     gameStatement('rezics:requires', letterReleases[0]!.id, [gameSnak('rezics:versionConstraint', '1.0')]),
+  ]),
+  subject(580, 'rezics:Package', 'Letters · Bilingual reader', [
+    gameStatement('rezics:packageKind', 'language-pack'),
+  ]),
+  subject(546, 'rezics:PackageRelease', 'Letters · Bilingual reader 2.0', [
+    gameStatement('rezics:releaseOfPackage', gameId(580)),
+    gameStatement('rezics:versionLabel', '2.0'),
+    gameStatement('rezics:packageKind', 'language-pack'),
+    gameStatement('schema:inLanguage', 'zh-Hant'),
+    gameStatement('schema:inLanguage', 'en'),
+    gameStatement('rezics:requires', letterReleases[0]!.id, [gameSnak('rezics:versionConstraint', '>=1.1')]),
+    gameStatement('rezics:requires', gameId(547), [gameSnak('rezics:versionConstraint', '4.0')]),
+  ]),
+  subject(547, 'rezics:Package', 'Parallel text runtime', [gameStatement('rezics:packageKind', 'runtime')]),
+  subject(548, 'rezics:Package', 'Letters · Community translation', [
+    gameStatement('rezics:packageKind', 'language-pack'),
+    gameStatement('rezics:requires', letterReleases[0]!.id),
   ]),
   subject(542, 'rezics:Package', 'Letters · Font spacing patch', [
     gameStatement('rezics:packageKind', 'patch'),

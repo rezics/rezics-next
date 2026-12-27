@@ -16,9 +16,11 @@ import { KnowledgeDetails, knowledgeControl } from '../workspace';
 export function SourceLookup({
   onAdd,
   busy,
+  action = m.research_add(),
 }: {
   onAdd: (link: string, reject?: (message: string) => void) => boolean;
   busy: boolean;
+  action?: string;
 }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -65,7 +67,7 @@ export function SourceLookup({
           />
         </label>
         <Button className={knowledgeControl} type="submit" disabled={busy || !text.trim()}>
-          {m.research_add()}
+          {action}
         </Button>
       </form>
       {error && (
@@ -101,7 +103,7 @@ export function SourceLookup({
                 className={knowledgeControl}
                 onClick={() => onAdd(knowledgeDiscoveryExactHref(locale, row))}
               >
-                {m.research_add()}
+                {action}
               </Button>
             )}
           />

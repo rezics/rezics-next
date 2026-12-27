@@ -1,0 +1,100 @@
+import type { KernelClient, SubjectRead, SubjectReadQuery } from '@rezics/client';
+import { pickText } from '@rezics/composition';
+import type { GameSlot } from '../game-content-visit';
+import { gameUuid } from '../game-profile';
+import { encodedBytes } from '../release-fidelity/encoding';
+import { selectedStatements } from '../release-fidelity/model';
+import { gameSources } from './external';
+import { packageRequirement, readGameContent, versionRequirements } from './contents';
+
+export type PackageAddress = GameSlot & { id: string; context: string };
+const packageFields = ['rezics:versionLabel', 'rezics:packageKind', 'schema:inLanguage'] as const;
+
+function packageFacts({ subject, related }: SubjectRead, base: string, locale: string) {
+  const fields = packageFields.map((property) => {
+    const selected = selectedStatements(subject.statements[property]);
+    const values =
+      subject.resolution?.[property] !== undefined
+        ? []
+        : selected.flatMap((row) => {
+            if (
+              row.property.id !== property ||
+              row.property.data_type !== 'string' ||
+              row.rezics.release !== subject.release ||
+              row.qualifiers.length ||
+              row.value.type !== 'value' ||
+              typeof row.value.content !== 'string' ||
+              !row.value.content.trim()
+            )
+              return [];
+            return [{ value: row.value.content, sources: gameSources(row).map((url) => url.href) }];
+          });
+    return { property, values };
+  });
+  // Only the visible direct preview. Other prerequisites may exist beyond this Subject response.
+  const others = (subject.statements[packageRequirement] ?? []).flatMap((row) => {
+    const target = row.value.type === 'value' ? row.value.content : undefined;
+    if (
+      typeof target !== 'string' ||
+      !gameUuid.test(target) ||
+      target === base ||
+      row.property.id !== packageRequirement ||
+      row.property.data_type !== 'wikibase-item' ||
+      row.rezics.release !== subject.release ||
+      (row.rank !== 'normal' && row.rank !== 'preferred')
+    )
+      return [];
+    const versions = versionRequirements(row.qualifiers);
+    const type = related[target]?.type;
+    const label = pickText(related[target]?.labels ?? {}, locale);
+    if (!versions || !label.text || !type) return [];
+    return [{ type, label, versions, sources: gameSources(row).map((url) => url.href) }];
+  });
+  return { fields, others };
+}
+
+/** A return address or earlier page supplies only intent. Recheck the exact inverse occurrence before reading its holder. */
+export async function readPackageChoice(client: KernelClient, address: PackageAddress, locale: string) {
+  const { id, context, cursor, holder, statement } = address;
+  const page = await readGameContent(client, { id, context, group: 'packages', ...(cursor ? { cursor } : {}) }, locale);
+  if (!page.ok) return null;
+  const row = page.rows.find((item) => item.summary?.id === holder && item.statement === statement);
+  if (!row?.summary?.label || !row.requirement) return null;
+  const response = await client.subjects({ id: holder }).get({
+    query: { context, language: locale } as SubjectReadQuery,
+    fetch: { cache: 'no-store', redirect: 'manual' },
+  });
+  if (response.status !== 200 || !response.data || encodedBytes(response.data) > 2 * 1024 * 1024) return null;
+  const read = response.data as SubjectRead;
+  const subject = read.subject;
+  if (
+    subject.id !== holder ||
+    subject.context !== context ||
+    subject.type !== row.summary.type ||
+    subject.release !== row.requirement.digest ||
+    subject.resolution?.[packageRequirement] !== undefined
+  )
+    return null;
+  const preview = subject.statements[packageRequirement] ?? [];
+  const fact = preview.find((entry) => entry.id === statement);
+  if (fact) {
+    if (
+      fact.property.id !== packageRequirement ||
+      fact.property.data_type !== 'wikibase-item' ||
+      fact.rezics.release !== subject.release ||
+      (fact.rank !== 'normal' && fact.rank !== 'preferred') ||
+      fact.value.type !== 'value' ||
+      fact.value.content !== id ||
+      JSON.stringify(versionRequirements(fact.qualifiers)) !== JSON.stringify(row.requirement.versions)
+    )
+      return null;
+  } else if ((subject.relationCounts?.[packageRequirement] ?? 0) <= preview.length) return null;
+  const result = {
+    label: row.summary.label,
+    type: subject.type,
+    requirement: row.requirement,
+    caughtUp: page.caughtUp,
+    ...packageFacts(read, id, locale),
+  };
+  return encodedBytes(result) <= 131072 ? result : null;
+}

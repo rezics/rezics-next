@@ -2,7 +2,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ArrowDownNarrowWide, Download, FileText } from 'lucide-react';
+import { ArrowDownNarrowWide, Download, FileText, Printer } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -10,6 +10,8 @@ import { ResourceIdentifier } from '../resource-identifier';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { languageName } from '../subject/language';
 import { manuscriptCopy } from './manuscript-editor-copy';
+import { ManuscriptProof, fitsProof } from './manuscript-proof';
+import { proofCopy } from './manuscript-proof-copy';
 import { exportCopy } from './manuscript-export-copy';
 import type { ManuscriptExportJob, ManuscriptPreview, ManuscriptReview } from './manuscript-export-job';
 import {
@@ -29,7 +31,7 @@ type Props = {
   busy: boolean;
   onSettings: () => void;
   onReturn: () => void;
-  onDownload: (file: ManuscriptPreview) => void;
+  onDeliver: (file: ManuscriptPreview, print?: () => void) => void;
   children: ReactNode;
 };
 
@@ -79,7 +81,7 @@ function lengthRank(row: ReviewRow) {
   return 'words' in row ? row.words : -1;
 }
 
-export function ManuscriptSelection({ review, job, locale, busy, onSettings, onReturn, onDownload, children }: Props) {
+export function ManuscriptSelection({ review, job, locale, busy, onSettings, onReturn, onDeliver, children }: Props) {
   const { rows, title, outline, chapters } = review;
   const { format, options } = job;
   const copy = exportCopy[locale];
@@ -88,6 +90,7 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
   const [query, setQuery] = useState('');
   const [shortest, setShortest] = useState(false);
   const [file, setFile] = useState<ManuscriptPreview>();
+  const [proof, setProof] = useState(false);
   const [previewPage, setPreviewPage] = useState(1);
   const [problem, setProblem] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -118,13 +121,25 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
     heading.current?.scrollIntoView({ block: 'start' });
   }, [file]);
 
-  function preview() {
+  function preview(paper: boolean) {
     try {
-      setFile(job.preview(excluded));
+      const ready = job.preview(excluded);
+      if (paper && !fitsProof(ready, selected)) {
+        setProblem(proofCopy[locale].limit);
+        return;
+      }
+      setProblem(undefined);
+      setProof(paper);
+      setFile(ready);
       setPreviewPage(1);
     } catch (error) {
       setProblem(error instanceof ExportStopped && error.issue === 'limit' ? copy.limit : copy.unsupported);
     }
+  }
+
+  function edit() {
+    onReturn();
+    setFile(undefined);
   }
 
   function toggle(number: number) {
@@ -172,61 +187,81 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
               </p>
             )}
           </div>
-          <div className="grid gap-2">
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                className="ui-control"
-                aria-disabled={busy}
-                onClick={() => !busy && onDownload(file)}
-              >
-                <Download aria-hidden />
-                {busy ? manuscriptCopy[locale].confirming : copy.download}
-              </Button>
-              <Button
-                type="button"
-                className="ui-control"
-                variant="outline"
-                disabled={busy}
-                onClick={() => {
-                  onReturn();
-                  setFile(undefined);
-                }}
-              >
-                {copy.edit}
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {m.thread_portable_format({ format: file.filename, bytes: file.blob.size }, { locale })}
-            </p>
-            {children}
-          </div>
-          <section aria-label={copy.preview} className="min-w-0 space-y-2">
-            <CataloguePageNavigation
-              page={previewPage}
-              pages={file.pages.length}
-              onPageChange={setPreviewPage}
-              labels={{ ...pager, navigation: copy.preview }}
-            />
-            <pre
-              key={previewPage}
-              tabIndex={0}
-              dir="auto"
-              className="max-h-[42dvh] overflow-auto border-t py-3 font-serif text-base leading-relaxed whitespace-pre-wrap"
+          {proof ? (
+            <ManuscriptProof
+              locale={locale}
+              format={format}
+              byline={options.byline}
+              scope={selection.subset ? format.selected + ' · ' + ranges.join(', ') : copyScope(options, format)}
+              title={title}
+              outline={outline}
+              rows={selected}
+              busy={busy}
+              onEdit={edit}
+              onPrint={(print) => onDeliver(file, print)}
             >
-              {file.pages[previewPage - 1]}
-            </pre>
-          </section>
+              {children}
+            </ManuscriptProof>
+          ) : (
+            <>
+              <div className="grid gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    className="ui-control"
+                    aria-disabled={busy}
+                    onClick={() => !busy && onDeliver(file)}
+                  >
+                    <Download aria-hidden />
+                    {busy ? manuscriptCopy[locale].confirming : copy.download}
+                  </Button>
+                  <Button type="button" className="ui-control" variant="outline" disabled={busy} onClick={edit}>
+                    {copy.edit}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {m.thread_portable_format({ format: file.filename, bytes: file.blob.size }, { locale })}
+                </p>
+                {children}
+              </div>
+              <section aria-label={copy.preview} className="min-w-0 space-y-2">
+                <CataloguePageNavigation
+                  page={previewPage}
+                  pages={file.pages.length}
+                  onPageChange={setPreviewPage}
+                  labels={{ ...pager, navigation: copy.preview }}
+                />
+                <pre
+                  key={previewPage}
+                  tabIndex={0}
+                  dir="auto"
+                  className="max-h-[42dvh] overflow-auto border-t py-3 font-serif text-base leading-relaxed whitespace-pre-wrap"
+                >
+                  {file.pages[previewPage - 1]}
+                </pre>
+              </section>
+            </>
+          )}
         </>
       ) : (
         <>
           <div className="grid gap-2">
             <div className="flex flex-wrap gap-2">
-              <Button type="button" className="ui-control" disabled={!!blocked || empty} onClick={preview}>
+              <Button type="button" className="ui-control" disabled={!!blocked || empty} onClick={() => preview(false)}>
                 <FileText aria-hidden />
                 {copy.preview}
               </Button>
-              <Button type="button" className="ui-control" variant="outline" onClick={onSettings}>
+              <Button
+                type="button"
+                className="ui-control"
+                variant="outline"
+                disabled={!!blocked || empty}
+                onClick={() => preview(true)}
+              >
+                <Printer aria-hidden />
+                {proofCopy[locale].proof}
+              </Button>
+              <Button type="button" className="ui-control" variant="ghost" onClick={onSettings}>
                 {copy.settings}
               </Button>
             </div>

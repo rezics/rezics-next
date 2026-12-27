@@ -85,7 +85,7 @@ test('owners reload paged notebooks and current outlines, then review publicatio
   expect(initialOutline.value.next).toEqual(expect.any(String));
 
   const child = await fixture.command(`/v1/knowledge/notebooks/${notebook.notebookId}/documents`, {
-    ...documentInput('Nested outline item'),
+    ...documentInput('Outline 20'),
     expectedStructureRevisionId: structureRevisionId,
     parentPlacementId: documents[0]!.placementId,
   });
@@ -146,6 +146,19 @@ test('owners reload paged notebooks and current outlines, then review publicatio
     { placementId: child.placementId, documentId: child.documentId, parentPlacementId: documents[0]!.placementId },
   ]);
 
+  // The second identical title belongs to a different branch. Neither title nor rank identifies the target.
+  const titles = outlinePath.replace('limit=50', 'limit=1&titlePrefix=oUtLiNe%2020');
+  const firstHit = await fixture.call('GET', titles);
+  expect(firstHit.value.next).toEqual(expect.any(String));
+  const nextHit = withCursor(titles, firstHit.value.next);
+  const tail = await fixture.call('GET', nextHit);
+  expect(tail.value.next).toBeNull();
+  const pair = [...firstHit.value.placements, ...tail.value.placements];
+  expect(pair).toHaveLength(2);
+  expect(pair).toContainEqual(expect.objectContaining({ documentId: child.documentId, ancestors: ['Outline 01'] }));
+  expect(pair).toContainEqual(expect.objectContaining({ documentId: documents[19]!.documentId, ancestors: [] }));
+  expect((await fixture.call('GET', nextHit.replace('%2020', '%2021'))).status).toBe(400);
+
   const selected = documents[0]!;
   if (!selected.documentId) throw new Error('The selected document must have an ID');
   const privatePath = `/v1/accounts/${accountId}/knowledge/notebooks/${notebook.notebookId}/documents/${selected.documentId}`;
@@ -169,6 +182,12 @@ test('owners reload paged notebooks and current outlines, then review publicatio
     `/v1/knowledge/documents/${selected.documentId}/revisions:revise`,
     { ...documentInput('Replacement publication'), expectedHeadRevisionId: selectedRead.value.document.revisionId },
     200,
+  );
+  // An ancestor rename invalidates title paths even when the outline order is unchanged.
+  expect((await fixture.call('GET', nextHit)).status).toBe(409);
+  const updated = await fixture.call('GET', titles.replace('limit=1', 'limit=2'));
+  expect(updated.value.placements).toContainEqual(
+    expect.objectContaining({ documentId: child.documentId, ancestors: ['Replacement publication'] }),
   );
   const draftRead = await fixture.call('GET', privatePath);
   expect(draftRead.value.document.revisionId).toBe(revised.revisionId);

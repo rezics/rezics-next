@@ -80,6 +80,12 @@ including when earlier rows cannot be selected. Cancel returns to the first chec
 show the new Collection’s title and item count from the same request through retry and confirmation.
 Keep this summary within the submitting reader’s visit. Source withdrawal must not expose old titles or notes.
 
+In [Adapt a guide](../../stories/lists/collections/guide-adaptation.stories.tsx), choose both readings,
+write a different note for each and create. After a rejected revision, reload, review the changed prompt
+and confirm the second draft now comes first. Only destination creation receives the new notes. The
+source preview gets occurrence IDs and a revision. Cancelling the preview keeps the draft in this visit.
+Try leaving through a work link, then stay. An interrupted save retries the captured command unchanged.
+
 A visitor can choose Follow and sign in for the named collection. Keep the reading address through that
 prompt. Members use the live Follow control. When opening a Subject from a collection, keep the validated
 Back to collection link above the work, including on companion views. On return visibly mark the exact

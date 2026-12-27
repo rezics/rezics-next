@@ -9,6 +9,7 @@ import { m } from '../../../paraglide/messages.js';
 import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
 import { fieldLabel } from '../../pages/shared';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
+import { EditionCopies } from './copies';
 import { EditionValue } from './edition-value';
 import { useWorkPublicationStatements } from '../../pages/work-publication';
 import { MusicFact, MusicQualifierLabel, MusicEvidenceValue } from '../music-overview';
@@ -364,11 +365,20 @@ export function MusicReleaseOccurrenceFacts({
   );
   return (
     <div className="min-w-0 space-y-5" data-occurrence={`${row.holder}:${row.statementId}`}>
-      {targetHref ? (
-        <Link href={targetHref}>{m.album_tracks_open({}, o)}</Link>
-      ) : (
-        <p role="status">{m.music_release_target_withheld({}, o)}</p>
-      )}
+      <div className="flex flex-wrap items-center gap-x-2">
+        {targetHref ? (
+          <Link href={targetHref}>{m.album_tracks_open({}, o)}</Link>
+        ) : (
+          <p role="status">{m.music_release_target_withheld({}, o)}</p>
+        )}
+        {stream.key === 'forward:schema:track' && (
+          <EditionCopies
+            edition={page.identity.id}
+            title={page.identity.label.text}
+            numbers={page.facts.find((fact) => fact.property === 'schema:catalogNumber')?.statements}
+          />
+        )}
+      </div>
       {stream.direction === 'inverse' && origin}
       {statement ? (
         <>

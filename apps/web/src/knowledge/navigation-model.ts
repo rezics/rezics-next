@@ -1,3 +1,4 @@
+import type { TitlePosition } from './title-read';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import type {
   KnowledgeNavigationAddress,
@@ -12,6 +13,7 @@ export type KnowledgeNavigationFrontier = Readonly<{
   request: KnowledgeNavigationRequest;
   breadcrumbs: readonly KnowledgeBreadcrumb[];
   structureRevisionId?: string;
+  titles?: TitlePosition;
 }>;
 export type KnowledgeNavigationSnapshot = Readonly<{
   state: 'preparing' | 'ready' | 'denied' | 'unavailable' | 'changed' | 'signed-out' | 'retired';

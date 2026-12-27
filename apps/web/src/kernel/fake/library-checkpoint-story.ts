@@ -17,7 +17,13 @@ import {
   mangaCatalogueStress,
   novelCatalogueStress,
 } from '../fixtures/book-catalogue-stress';
-import { atlasEditions, bookSummary } from '../fixtures/book-showcase';
+import {
+  editionChapter,
+  originalWithdrawn,
+  prepareReaderEditions,
+  type ReaderEditionCase,
+} from './book-alternate-editions';
+import { atlasEditions, bookShort, bookSummary } from '../fixtures/book-showcase';
 import { classicBook, classicSummary } from '../fixtures/classic-books';
 import accounts from '../recorded/accounts.json';
 
@@ -82,7 +88,10 @@ const withheld = volume(3).id;
 const missing = volume(4).id;
 
 async function numberedCheckpoint(subjectId: string, index: number, chapter = 2, block?: number): Promise<Saved> {
-  const publicationChapter = await savedStoryChapter(subjectId, chapter, new Request('https://story.test'));
+  const publicationChapter =
+    subjectId === bookShort.id
+      ? await editionChapter()
+      : await savedStoryChapter(subjectId, chapter, new Request('https://story.test'));
   if (!publicationChapter) throw new Error('Missing hosted chapter fixture');
   const { publication, metadata } = publicationChapter;
   return {
@@ -115,6 +124,19 @@ export function prepareEditionChapters() {
       [bunko.id, numberedCheckpoint(bunko.id, 0, 1, 3)],
       [serial.id, numberedCheckpoint(serial.id, 1)],
     ]),
+  });
+  return () => {
+    dispose();
+    release();
+  };
+}
+
+export function prepareEditionTrial(mode: ReaderEditionCase) {
+  const release = prepareReaderEditions(mode);
+  const dispose = begin({
+    unavailable: false,
+    revision: 1,
+    chapters: new Map([[bookShort.id, numberedCheckpoint(bookShort.id, 0)]]),
   });
   return () => {
     dispose();
@@ -180,6 +202,7 @@ function current(request: Request) {
 }
 
 async function resolveChapter(subjectId: string, address: CheckpointAddress, request: Request) {
+  if (subjectId === bookShort.id) return editionChapter(address.occurrenceId);
   if (subjectId !== harborBook.id)
     return savedStoryChapter(subjectId, address.occurrenceId, request, address.publicationRevisionId);
   const earlier = await frenchChapter('earlier');
@@ -260,6 +283,15 @@ export const routes: FakeRoute[] = [
       const checkpoint = await visit.chapters.get(subjectId);
       if (!checkpoint) return { status: 200, state: 'none', subjectId };
       const { activityAt: _, ...item } = checkpoint;
+      if (subjectId === bookShort.id && originalWithdrawn() && !(await editionChapter(item.address.occurrenceId)))
+        return {
+          status: 200,
+          __responseBody: {
+            state: 'saved',
+            ...item,
+            metadata: { availability: 'unavailable', kind: 'unknown', occurrenceId: item.address.occurrenceId },
+          },
+        };
       return { status: 200, __responseBody: { state: 'saved', ...item } };
     },
   },

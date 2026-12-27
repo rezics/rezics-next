@@ -12,6 +12,7 @@ import { useSession } from '../session/query';
 import { isKnowledgeId } from './private-knowledge';
 import {
   readKnowledgeNavigationVisit,
+  readNotebookTitles,
   readKnowledgeOrganizationVisit,
   prepareKnowledgeOrganizationVisit,
   moveKnowledgeOrganizationPlacement,
@@ -113,6 +114,15 @@ export function KnowledgeNavigationRoute({
   const operations = useMemo<KnowledgeNavigationOperations>(
     () => ({
       canCreateChild,
+      ...(notebookId && readDocument === 'available'
+        ? {
+            findTitles: (request) =>
+              readNotebookTitles({
+                data: { ...request, notebookId, expected: { viewer, csrfToken }, collaboration: false },
+                headers: { 'X-CSRF-Token': csrfToken ?? '' },
+              }),
+          }
+        : {}),
       read: (request) =>
         readKnowledgeNavigationVisit({
           data: { request, expected: { viewer, csrfToken } },
@@ -156,7 +166,7 @@ export function KnowledgeNavigationRoute({
         };
       },
     }),
-    [binding, notebookId, move, history, canCreateChild],
+    [binding, notebookId, move, history, canCreateChild, readDocument],
   );
   const trashOperations = useMemo<KnowledgeNotebookTrashOperations | undefined>(() => {
     const { current, subscribeRetirement } = operations;

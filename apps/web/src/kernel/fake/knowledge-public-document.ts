@@ -39,7 +39,7 @@ type ReportVisit = {
   reads: string[];
   withheld: boolean;
   restored: boolean;
-  research?: 'steady' | 'withdrawn' | 'interrupt' | 'paper' | 'offline';
+  research?: 'steady' | 'withdrawn' | 'interrupt' | 'paper' | 'offline' | 'withdrawCorrection';
 };
 export const researchReports = reports.map((row, i) => ({
   ...row,
@@ -160,6 +160,12 @@ export const routes: FakeRoute[] = [
         (requested && ![paper.revisionId, correctedPaper.revisionId].includes(requested))
       )
         return { status: 404, code: 'not_found', headers };
+      if (visit.research === 'withdrawCorrection') {
+        // Withdraw only the paper. The neighboring translation reports keep their original addresses.
+        if (!requested) visit.reads.push('check-paper');
+        if (visit.reads.filter((read) => read === 'check-paper').length > 1)
+          return { status: 404, code: 'not_found', headers };
+      }
       visit.reads.push(requested ?? 'current');
       if (!requested && visit.research === 'offline') return { status: 503, code: 'unavailable', headers };
       const corrected = requested !== paper.revisionId;

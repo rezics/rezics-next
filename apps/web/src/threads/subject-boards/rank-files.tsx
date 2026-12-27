@@ -11,9 +11,19 @@ import { deviceBoards, savedBoardLimit, type SavedBoard } from './rank-storage';
 
 const panel = 'max-h-[88dvh] overflow-auto overscroll-contain sm:max-w-lg';
 
-export function BoardFile({ onOpen, compact = false }: { onOpen: (board: SubjectBoard) => void; compact?: boolean }) {
+export function BoardFile({
+  onOpen,
+  compact = false,
+  label = m.rank_open_file(),
+  validate,
+}: {
+  onOpen: (board: SubjectBoard, filename: string) => void;
+  compact?: boolean;
+  label?: string;
+  validate?: (board: SubjectBoard) => string | undefined;
+}) {
   const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   return (
     <>
@@ -28,12 +38,15 @@ export function BoardFile({ onOpen, compact = false }: { onOpen: (board: Subject
           node.value = '';
           if (!file) return;
           setBusy(true);
-          setError(false);
+          setError(undefined);
           try {
             const board = await importBoardFile(file);
-            if (node.isConnected) onOpen(board);
+            if (!node.isConnected) return;
+            const issue = validate?.(board);
+            if (issue) setError(issue);
+            else onOpen(board, file.name);
           } catch {
-            if (node.isConnected) setError(true);
+            if (node.isConnected) setError(m.rank_file_error());
           } finally {
             if (node.isConnected) setBusy(false);
           }
@@ -43,16 +56,16 @@ export function BoardFile({ onOpen, compact = false }: { onOpen: (board: Subject
         type="button"
         variant="outline"
         className={compact ? 'ui-control max-sm:size-11 max-sm:p-0' : 'ui-control'}
-        title={m.rank_open_file()}
+        title={label}
         disabled={busy}
         onClick={() => input.current?.click()}
       >
         <Upload aria-hidden />
-        <span className={compact ? 'max-sm:sr-only' : undefined}>{m.rank_open_file()}</span>
+        <span className={compact ? 'max-sm:sr-only' : undefined}>{label}</span>
       </Button>
       {error ? (
-        <p className="basis-full text-sm" role="alert">
-          {m.rank_file_error()}
+        <p className="basis-full text-sm" role="alert" ref={(node) => node?.scrollIntoView({ block: 'nearest' })}>
+          {error}
         </p>
       ) : null}
     </>

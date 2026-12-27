@@ -74,6 +74,22 @@ export function validContentAddress(input: ContentAddress) {
   );
 }
 
+export function versionRequirements(parts: import('./model').GameStatement['qualifiers']) {
+  const versions: string[] = [];
+  for (const part of parts) {
+    if (
+      part.property.id !== versionConstraint ||
+      part.property.data_type !== 'string' ||
+      part.value.type !== 'value' ||
+      typeof part.value.content !== 'string' ||
+      !part.value.content.trim()
+    )
+      return;
+    versions.push(part.value.content);
+  }
+  return versions;
+}
+
 const limit = 20;
 /** The mounted work supplies the admitted groups. Each window reads only its own directed native relation. */
 export async function readGameContent(
@@ -168,19 +184,8 @@ export async function readGameContent(
           !Array.isArray(fact.references)
         )
           return { ok: false, reason: 'unavailable' };
-        const versions: string[] = [];
-        for (const part of fact.qualifiers) {
-          if (
-            part.property.id !== versionConstraint ||
-            part.property.data_type !== 'string' ||
-            part.value.type !== 'value' ||
-            typeof part.value.content !== 'string' ||
-            !part.value.content.trim()
-          )
-            break;
-          versions.push(part.value.content);
-        }
-        if (versions.length !== fact.qualifiers.length) continue;
+        const versions = versionRequirements(fact.qualifiers);
+        if (!versions) continue;
         rows.push({
           statement,
           spoiler: 0,

@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { documentTextOutsideSpoilers } from '@rezics/document';
 import { useHydrated, useLocation, useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowDown, ArrowUp, ChevronRight, ExternalLink } from 'lucide-react';
@@ -8,38 +7,18 @@ import { flushSync } from 'react-dom';
 import { CopyLink } from '../../media/copy-link';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { passageLabel } from '../../passage-label';
 import { readerSessionSource } from '../../reader/lifetime';
 import { PageHeading } from '../../shell/page-heading';
-import type { KnowledgeReadRequest } from '../public-address';
+import { sameKnowledgeRequest } from '../public-read';
 import { sharedSourceLimit } from '../public-reference';
 import { publicPasteOrigin } from '../reference-paste';
-import { checkSource, exactSource, publicSource, sourceHref } from '../research/evidence';
+import { publicSource, sourceHref } from '../research/evidence';
 import { SourceLookup } from '../research/lookup';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { seriesEntries, seriesHref, type SeriesSearch } from './address';
 import { PublicationLine, SeriesReading } from './reading';
-
-type Entry = { request: KnowledgeReadRequest; expected?: string };
-type Note = Entry & {
-  summary?: { title: string; publishedAt: string; excerpt: string };
-  failure?: 'missing' | 'interrupted';
-};
-
-async function readNote(entry: Entry): Promise<Note> {
-  const { document, failure } = await checkSource({ request: entry.request, comment: '' });
-  if (!document) return { ...entry, failure: failure ?? 'interrupted' };
-  if (entry.expected && document.publicationId !== entry.expected) return { ...entry, failure: 'missing' };
-  // Check a pasted passage before including its whole note. Retain no body, manifest or ancestry.
-  return {
-    request: exactSource(document, entry.request.locale),
-    summary: {
-      title: document.title,
-      publishedAt: document.publishedAt,
-      excerpt: passageLabel(documentTextOutsideSpoilers(document.body)[0]?.trim() ?? ''),
-    },
-  };
-}
+import { address, readNote, selection, type Entry, type Note } from './publications';
+import { Replacement } from './replacement';
 
 export function SeriesWorkspace({ search }: { search: SeriesSearch }) {
   const source = readerSessionSource(useQueryClient());
@@ -76,6 +55,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
   const editing = mode === 'edit';
   const router = useRouter();
   const hash = useLocation({ select: (location) => location.hash });
+  const [checking, setChecking] = useState<number | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
   const mounted = useHydrated();
   const selected = mode === 'read' ? notes.findIndex((_, index) => hash === 'note-' + (index + 1)) : preview;
@@ -101,6 +81,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
           notes.map((note) => note.request),
         )
       : null;
+  const publications = notes.flatMap((row) => (row.summary ? [row.request.citation!.publicationId!] : []));
   const peers = notes.flatMap((row) => (row.summary ? [row.request.revisionId!] : []));
 
   useLayoutEffect(() => {
@@ -112,13 +93,15 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
       moved.current && target?.querySelector<HTMLButtonElement>('[data-move="' + moved.current + '"]:enabled');
     const control = moved.current ? arrow || target?.querySelector<HTMLButtonElement>('[data-move]:enabled') : null;
     moved.current = null;
-    (control ?? target?.querySelector<HTMLButtonElement>('h2 button') ?? target)?.focus({ preventScroll: true });
+    (control ?? target?.querySelector<HTMLButtonElement>('h2 button, [data-check-publication]') ?? target)?.focus({
+      preventScroll: true,
+    });
     target?.scrollIntoView({ block: 'center' });
   });
 
   // A writer may have withdrawn a note in the editor tab while this page was in the background.
   const onVisibility = useEffectEvent(() => {
-    if (document.visibilityState === 'visible' && notes.length) void refresh(notes, mode);
+    if (document.visibilityState === 'visible' && checking === null && notes.length) void refresh(notes, mode);
   });
 
   useLayoutEffect(() => {
@@ -127,7 +110,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
       returning.current = reading;
       // Returning must never show an earlier excerpt or an unchecked sharing link.
       setBusy(true);
-      setNotes((rows) => rows.map(({ request }) => ({ request })));
+      setNotes((rows) => rows.map(address));
       return;
     }
     const position = returning.current;
@@ -146,7 +129,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
 
   async function refresh(rows: Note[], next: Mode, position?: number | 'heading') {
     const id = ++sequence.current;
-    const pending: Entry[] = rows.map(({ request, expected }) => (expected ? { request, expected } : { request }));
+    const pending: Entry[] = rows.map(address);
     setBusy(true);
     setNotice('');
     setNotes(pending);
@@ -161,7 +144,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
     setNotes(fresh);
     setBusy(false);
     setMode(next === 'review' && failed !== -1 ? 'edit' : next);
-    if (position !== undefined) focus.current = failed === -1 || next === 'read' ? position : failed;
+    if (position !== undefined) focus.current = failed !== -1 && next === 'review' ? failed : position;
   }
 
   function add(link: string, reject: (message: string) => void = setNotice) {
@@ -181,8 +164,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
     const [item] = rows.splice(index, 1);
     if (!item || busy) return;
     if (offset === 0) {
-      const { request, expected } = item;
-      setRemoved({ index, entry: expected ? { request, expected } : { request } });
+      setRemoved({ index, entry: address(item) });
     } else {
       rows.splice(index + offset, 0, item);
       moved.current = offset;
@@ -199,6 +181,33 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
     rows.splice(removed.index, 0, removed.entry);
     setRemoved(null);
     void refresh(rows, 'edit', removed.index);
+  }
+
+  function restore(index: number) {
+    const rows = [...notes];
+    rows[index] = rows[index]!.original!;
+    setRemoved(null);
+    void refresh(rows, 'edit', index);
+  }
+
+  if (checking !== null) {
+    return (
+      <Replacement
+        entries={notes}
+        index={checking}
+        finish={(request) => {
+          const rows = [...notes];
+          if (request) {
+            const current = rows[checking]!;
+            const original = current.original ?? selection(current);
+            rows[checking] = sameKnowledgeRequest(original.request, request) ? { request } : { request, original };
+            setRemoved(null);
+          }
+          setChecking(null);
+          void refresh(rows, 'edit', checking);
+        }}
+      />
+    );
   }
 
   if (reading !== null) {
@@ -226,7 +235,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
       {notice && <p role="alert">{notice}</p>}
       {busy && <p role="status">{m.knowledge_publication_preview_loading()}</p>}
       <ol className="divide-y divide-border border-y border-border empty:hidden" aria-busy={busy}>
-        {notes.map(({ request, summary, failure }, index) => (
+        {notes.map(({ request, summary, failure, original }, index) => (
           <li
             key={request.documentId}
             tabIndex={-1}
@@ -240,48 +249,70 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
               {index + 1}.
             </span>
             <div className="flex min-w-0 grow flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-              {summary ? (
-                <div className="min-w-0 space-y-1">
-                  <h2 className="text-lg font-semibold leading-snug">
-                    {editing ? (
-                      <a
-                        className={knowledgeActionLink + ' gap-1'}
-                        href={sourceHref(request)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <bdi>{summary.title}</bdi>
-                        <ExternalLink className="size-4 shrink-0" aria-hidden />
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        className="cursor-pointer text-start after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
-                        onClick={() => navigate(index)}
-                      >
-                        <span className="sr-only">{index + 1}. </span>
-                        <bdi>{summary.title}</bdi>
-                      </button>
+              <div className="min-w-0">
+                {original && <p className="text-sm font-medium">{m.knowledge_series_changed()}</p>}
+                {summary ? (
+                  <div className="min-w-0 space-y-1">
+                    <h2 className="text-lg font-semibold leading-snug">
+                      {editing ? (
+                        <a
+                          className={knowledgeActionLink + ' gap-1'}
+                          href={sourceHref(request)}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <bdi>{summary.title}</bdi>
+                          <ExternalLink className="size-4 shrink-0" aria-hidden />
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          className="cursor-pointer text-start after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
+                          onClick={() => navigate(index)}
+                        >
+                          <span className="sr-only">{index + 1}. </span>
+                          <bdi>{summary.title}</bdi>
+                        </button>
+                      )}
+                    </h2>
+                    <PublicationLine
+                      publishedAt={summary.publishedAt}
+                      request={request}
+                      peers={peers}
+                      {...(original ? { publications } : {})}
+                    />
+                    {summary.excerpt && (
+                      <p className="text-sm leading-relaxed">
+                        <bdi>{summary.excerpt}</bdi>
+                      </p>
                     )}
-                  </h2>
-                  <PublicationLine publishedAt={summary.publishedAt} request={request} peers={peers} />
-                  {summary.excerpt && (
-                    <p className="text-sm leading-relaxed">
-                      <bdi>{summary.excerpt}</bdi>
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <p className="text-sm leading-relaxed">
-                  {failure === 'missing'
-                    ? m.research_missing()
-                    : failure
-                      ? m.knowledge_unavailable()
-                      : m.knowledge_reference_loading()}
-                </p>
-              )}
+                  </div>
+                ) : (
+                  <p className="text-sm leading-relaxed">
+                    {failure === 'missing'
+                      ? m.knowledge_series_missing()
+                      : failure
+                        ? m.knowledge_unavailable()
+                        : m.knowledge_reference_loading()}
+                  </p>
+                )}
+              </div>
               {editing && (
-                <div className="flex shrink-0 flex-wrap items-center gap-1">
+                <div className="flex shrink-0 flex-wrap items-center gap-1 sm:max-w-[45%] sm:justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={knowledgeControl}
+                    disabled={busy}
+                    data-check-publication
+                    onClick={() => {
+                      setNotes(notes.map(address));
+                      setChecking(index);
+                    }}
+                  >
+                    {m.knowledge_series_check()}
+                    <span className="sr-only"> {index + 1}</span>
+                  </Button>
                   {notes.length > 1 &&
                     ([-1, 1] as const).map((offset) => (
                       <Button
@@ -312,6 +343,21 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
                     {m.condition_remove()}
                     <span className="sr-only"> {index + 1}</span>
                   </Button>
+                  {original &&
+                    !notes.some(
+                      (other, i) => i !== index && other.request.documentId === original.request.documentId,
+                    ) && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className={knowledgeControl}
+                        disabled={busy}
+                        onClick={() => restore(index)}
+                      >
+                        {m.knowledge_series_undo()}
+                        <span className="sr-only"> {index + 1}</span>
+                      </Button>
+                    )}
                 </div>
               )}
             </div>
@@ -322,7 +368,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
         ))}
       </ol>
       {editing && removed && (
-        <Button type="button" className={knowledgeControl} variant="outline" onClick={undo}>
+        <Button type="button" className={knowledgeControl} variant="outline" disabled={busy} onClick={undo}>
           {m.research_undo()}
         </Button>
       )}
@@ -348,7 +394,11 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
         </Button>
       ) : (
         <div className="space-y-3">
-          {share && <p className="max-w-prose text-sm leading-relaxed">{m.knowledge_series_share()}</p>}
+          {share && (
+            <p className="max-w-prose text-sm leading-relaxed">
+              {notes.some((note) => note.original) ? m.knowledge_series_replaced_share() : m.knowledge_series_share()}
+            </p>
+          )}
           <div className="flex flex-wrap items-start gap-3">
             {share && <CopyLink key={share} href={share} />}
             {share && (

@@ -25,6 +25,28 @@ Use the other unit when only that count is available. Keep zero visible and show
 lengths are missing. Leave the note out on earlier releases, a selected language, nested lists, offline
 copies and chapters. A missing estimate requires no fallback requests.
 
+## Try another edition
+
+From online Contents with a Subject, [Try another edition](other-publications.tsx) asks for
+other publications of that Subject. Dismiss the chooser to keep the current outline. Always
+choose the publication and then a chapter. The [two Returns](../../../../../docs/research/product-visits/switchtext.md)
+show why the same title, language or number cannot establish a counterpart.
+
+Use [Subject Contents](subject-contents.tsx) with the prepared viewer. Keep the current catalogue
+out of the choices, including on later pages. An earlier release in that catalogue has its own
+[comparison](current-chapter.tsx). Each request reads at most 20 entries. Reveal eight at a time
+with their own cursor. Open one publication at a time and request nested parts only on expansion.
+Keep sibling positions one-based within that parent, including withheld slots. The ordered rows
+supply neighbour context without requesting candidate bodies. A sparse page can still have more
+choices. Returning to the list retains its revealed rows. Count repeated publication
+labels in one pass over those rows, avoiding a pairwise scan as the list grows.
+
+Open a fresh [pinned chapter](links.md) with its own body language and Contents return. Leave
+the [saved place](progress.md) alone. When it belongs to another catalogue, its details include
+the saved entry number when available. Only an explicit replacement can move it to the other
+catalogue. Try [The Night Crossing](../../stories/book/reader/edition-trial.stories.tsx) with
+the original available, withdrawn, or as the only choice.
+
 ## Estimate an edition before opening it
 
 Only [Reading options](../../features/catalogue/literary-reader/edition-reading.tsx) on the expanded Edition
