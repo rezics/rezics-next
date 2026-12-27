@@ -14791,6 +14791,7 @@
   "search_collection_check_start": "自動で確認",
   "search_collection_check_stop": "自動確認を停止",
   "search_collection_exact_tags": "チェックしたタグのいずれかを含む本を探すか、タグを1つ除外できます。完全一致のみが対象です。",
+  "search_collection_page_tags": "このページの結果にあるタグのみ表示しています。1つ選んで必須または除外にすると、コレクション全体を完全一致で検索します。",
   "search_collection_preparing": "コレクションの検索結果を準備中です",
   "search_constraint_expression": "絞り込み条件式全体",
   "search_constraint_identity_details": "フィルターの技術的な詳細",

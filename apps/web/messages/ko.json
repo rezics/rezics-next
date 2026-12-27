@@ -14791,6 +14791,7 @@
   "search_collection_check_start": "계속 확인",
   "search_collection_check_stop": "확인 중지",
   "search_collection_exact_tags": "체크한 태그 중 하나 이상을 포함하거나 태그 하나를 제외할 수 있습니다. 정확히 일치하는 태그만 적용됩니다.",
+  "search_collection_page_tags": "이 페이지의 결과에 있는 태그만 표시합니다. 태그 하나를 체크하거나 제외하면 컬렉션 전체에 정확히 일치하는 조건을 적용합니다.",
   "search_collection_preparing": "컬렉션 검색 결과를 준비하고 있어요",
   "search_constraint_expression": "필터 표현식 전체",
   "search_constraint_identity_details": "필터의 기술 세부 정보",

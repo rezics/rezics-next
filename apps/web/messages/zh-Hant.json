@@ -14791,6 +14791,7 @@
   "search_collection_check_start": "持續檢查",
   "search_collection_check_stop": "停止檢查",
   "search_collection_exact_tags": "勾選後須包含其中任一標籤，也可單獨排除一個標籤。僅限精確比對。",
+  "search_collection_page_tags": "候選標籤僅來自本頁結果。可勾選一個必含標籤或排除一個標籤，在整個收藏集中精確比對。",
   "search_collection_preparing": "正在準備收藏集搜尋結果",
   "search_constraint_expression": "整個篩選運算式",
   "search_constraint_identity_details": "篩選條件技術詳情",

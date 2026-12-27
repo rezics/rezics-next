@@ -172,6 +172,7 @@ import {
   bookCriteriaType,
   bookFields,
   bookKeywords,
+  collectionResultTags,
   excludedCollectionTag,
   isBookCount,
   isBookCountRange,
@@ -691,10 +692,25 @@ export function SearchPage({
   const draftFacets = draft.facets ?? {};
   const collection = (standalone || !!localEditor) && currentScope?.kind === 'collection';
   const collectionBook = collection && bookCriteriaType(committedState) === 'schema:Book';
+  const readyCollectionBook =
+    collectionBook &&
+    standalone &&
+    !filtersOnly &&
+    !!session &&
+    data?.recovery?.status === 'ready' &&
+    !!result &&
+    isCurrent();
+  const release = data?.conditionMetadata;
+  const pageTags = useMemo(
+    () => (readyCollectionBook && result && release ? collectionResultTags(result, release) : undefined),
+    [readyCollectionBook, result, release],
+  );
   const draftBookType = bookCriteriaType({ type: draft.type, facets: draftFacets, kinds: draft.kinds });
   const excludedTag = collection ? excludedCollectionTag(draft.condition) : undefined;
   const exactTags =
     collection &&
+    !editingResource &&
+    !conditionEditorHasRawEdits(conditionDraftState.current) &&
     draftBookType === 'schema:Book' &&
     bookFields(draftBookType, data?.conditionMetadata)?.tags &&
     (!draft.condition || (excludedTag && !draftFacets[bookKeywords]?.length));
@@ -931,20 +947,17 @@ export function SearchPage({
   const collectionTagName = (id: string) => {
     const page = data?.refinement?.initial;
     const values =
-      page?.status === 'ready' ? page.page.facets.find((facet) => facet.property === bookKeywords)?.values : undefined;
+      page?.status === 'ready'
+        ? (page.page.facets.find((facet) => facet.property === bookKeywords)?.values ?? pageTags)
+        : page?.status === 'preparing' || (page?.status === 'unavailable' && page.code !== 'invalid_facet_response')
+          ? pageTags
+          : undefined;
     const name = label(
       values?.find((entry) => entry.value === id)?.labels,
       data?.selectedFacetLabels[bookKeywords]?.[id]?.text.trim() ?? '',
     );
-    return [
-      name,
-      shortenIdentifier(
-        id,
-        values?.map((entry) => entry.value),
-      ),
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    const peers = values?.map((entry) => entry.value);
+    return [name, shortenIdentifier(id, peers)].filter(Boolean).join(' · ');
   };
   const addFacet = (key: string, property: string, value: string, remaining: SearchLoaderDeps) => {
     if (collectionBook && property === bookKeywords && selectedFacets[property]?.length === 1) {
@@ -1888,7 +1901,10 @@ export function SearchPage({
   const refinementPriority = (property: string) =>
     pageValues?.has(property) || (collection && (!type || collectionBook) && property === bookKeywords)
       ? -1
-      : standalone && (baseline.facets[property]?.length || committedState.ranges?.[property])
+      : standalone &&
+          (baseline.facets[property]?.length ||
+            committedState.ranges?.[property] ||
+            (collectionBook && isBookCount(property)))
         ? 0
         : property === RESOURCE_LANGUAGE_PROPERTY
           ? 1
@@ -1956,10 +1972,11 @@ export function SearchPage({
           Object.entries(draftFacets).filter(([key]) => featured === (key === assetFormat || key === assetLicence)),
         )
       : draftFacets;
+    const windowKey = collectionBook ? JSON.stringify([refinement.key, committedState.cursor]) : refinement.key;
     return (
       <section aria-label={m.refinement_property({}, options)} className="min-w-0 border-t border-border/60 pt-5">
         <Refinement
-          key={`${surface}-${featured}-${!!assets?.choices}-${!featured && !!grid}-${refinement.key}`}
+          key={`${surface}-${featured}-${!!assets?.choices}-${!featured && !!grid}-${windowKey}`}
           fixedProperties={featured}
           rangeDraftKey={stateKey}
           rangeDraftState={rangeDraftState}
@@ -1979,10 +1996,12 @@ export function SearchPage({
           )}
           showSummary={false}
           deferNavigation
+          collectionBook={readyCollectionBook && draftBookType === 'schema:Book'}
           collectionTag={
             exactTags
               ? {
                   excluded: excludedTag,
+                  pageTags: (draftFacets[bookKeywords]?.length ?? 0) <= 1 ? pageTags : undefined,
                   onExclude: (id) =>
                     setDraft((previous) => {
                       if (previous !== draft) return previous;

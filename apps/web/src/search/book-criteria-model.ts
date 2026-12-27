@@ -1,6 +1,7 @@
-import type { FilterDocument, FilterRange } from '@rezics/filter';
+import { createFilterConstruction, type FilterDocument, type FilterRange } from '@rezics/filter';
 import { catalogueIsbn } from '../books/catalogue/isbn-intake';
 import type { ConditionMetadata } from './contracts/condition-metadata';
+import type { CatalogueSearchPage } from './discovery';
 import { conditionConceptProperty } from './condition-concept-model';
 import { usesQueryTextOperators } from './query-text-operators';
 import { isBookCatalogueSearch } from './search-request';
@@ -10,6 +11,24 @@ export const bookCharacters = 'rezics:characterCount';
 const bookWords = 'schema:wordCount';
 export const bookChapters = 'rezics:chapterCount';
 export const bookKeywords = 'schema:keywords';
+
+/** Keep only item facts disclosed on this Book page, in first appearance order. */
+export function collectionResultTags(page: CatalogueSearchPage, metadata: ConditionMetadata) {
+  if (!metadata.digest || !bookFields('schema:Book', metadata)?.tags) return;
+  const construction = createFilterConstruction(metadata);
+  const seen = new Set<string>();
+  const choices = [];
+  for (const hit of page.subjects) {
+    if (hit.type !== 'schema:Book') continue;
+    for (const fact of hit.facts?.[bookKeywords] ?? []) {
+      if (fact.kind !== 'item' || seen.has(fact.id)) continue;
+      seen.add(fact.id);
+      if (construction.validateFilter({ statement: { property: bookKeywords, in: [fact.id] } }).length) continue;
+      choices.push({ value: fact.id, labels: fact.labels });
+    }
+  }
+  return choices.length ? choices : undefined;
+}
 
 /** Only the complete bare NOT written by the Collection facet belongs to this control. */
 export function excludedCollectionTag(condition: FilterDocument | undefined) {

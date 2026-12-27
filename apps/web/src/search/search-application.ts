@@ -4,6 +4,7 @@ import { orderAssetFilters } from '../features/catalogue/asset-specifications';
 import { pickText } from '@rezics/composition';
 import type { Release } from '../subject/definitions';
 import { assetScope } from './asset-scope';
+import { bookCriteriaType, bookFields, bookKeywords } from './book-criteria-model';
 import {
   bookCatalogueSearchRequest,
   isFilteredBookSearch,
@@ -356,9 +357,22 @@ async function assemblePage(
     release && selectedTypes?.length
       ? selectedTypes.filter((kind) => allowedType(release, kind))
       : selectedSemanticKinds;
-  const { years, properties } = release
+  const { years, properties }: ReturnType<typeof searchCardProperties> = release
     ? searchCardProperties(release, knownType ? [knownType] : refinedTypes)
     : { years: [], properties: [] };
+  const metadata = release && conditionMetadata(release);
+  // Keep the same display properties on Next. Never trade a released card fact for a tag.
+  if (
+    data.standalone &&
+    !data.panel &&
+    queryState.resourceScope?.kind === 'collection' &&
+    bookCriteriaType(queryState) === 'schema:Book' &&
+    metadata?.digest &&
+    bookFields('schema:Book', metadata)?.tags &&
+    properties.length < 4 &&
+    !properties.includes(bookKeywords)
+  )
+    properties.push(bookKeywords);
   const refinementTypes = knownType ?? refinedTypes;
   const roster =
     release && !data.geo
@@ -522,7 +536,7 @@ async function assemblePage(
   const page: SearchPageData = {
     queryState,
     ...(recovery ? { recovery } : {}),
-    ...(release ? { conditionMetadata: conditionMetadata(release) } : {}),
+    ...(metadata ? { conditionMetadata: metadata } : {}),
     ...(problem ? { problem } : {}),
     ...(result ? { result } : {}),
     ...(discovery ? { discovery } : {}),

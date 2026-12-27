@@ -14791,6 +14791,7 @@
   "search_collection_check_start": "Vérifier en continu",
   "search_collection_check_stop": "Arrêter",
   "search_collection_exact_tags": "Cochez des tags pour en exiger au moins un ou excluez un seul tag. Seuls les tags exacts comptent.",
+  "search_collection_page_tags": "Tags de cette page. Cochez un tag pour l’exiger ou excluez-en un. La correspondance exacte s’applique à toute la collection.",
   "search_collection_preparing": "Préparation des résultats de la collection",
   "search_constraint_expression": "Expression de filtre entière",
   "search_constraint_identity_details": "Détails techniques des filtres",
