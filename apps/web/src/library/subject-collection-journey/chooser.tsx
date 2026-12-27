@@ -116,6 +116,65 @@ type ChooserProps = {
   onConfirm: (collectionId: string) => void;
 };
 
+export function CollectionReceipt({
+  addedId,
+  receipt,
+  locale,
+  subjectId,
+  readerHref,
+  receiptStatus,
+}: {
+  addedId: string;
+  receipt: CapturedChooserTarget | null | undefined;
+  locale: string;
+  subjectId: string;
+  readerHref?: string;
+  receiptStatus: RefObject<HTMLParagraphElement | null>;
+}) {
+  return (
+    <nav
+      className="mt-2 flex flex-col gap-1 border-t pt-3 sm:flex-row sm:flex-wrap"
+      aria-label={m.library_subject_heading()}
+    >
+      <p
+        ref={receiptStatus}
+        tabIndex={-1}
+        role="status"
+        className="flex w-full flex-wrap justify-between gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <span className="inline-flex items-center gap-1 font-medium">
+          <Check aria-hidden className="size-4" />
+          {m.library_subject_collection_added()}
+        </span>
+        {receipt?.id === addedId && receipt.visibility && (
+          <span className="text-muted-foreground">{audience(receipt.visibility)}</span>
+        )}
+      </p>
+      <a
+        className={buttonVariants({
+          variant: 'link',
+          className: 'ui-control h-auto whitespace-normal wrap-anywhere',
+        })}
+        href={collectionFindHref(
+          locale,
+          addedId,
+          subjectId,
+          receipt?.id === addedId ? receipt.addedMemberId : undefined,
+        )}
+      >
+        {m.library_subject_collection_open({
+          title: receipt?.id === addedId ? (receipt.distinction ?? receipt.title) : addedId,
+        })}
+      </a>
+      {readerHref && (
+        <a className={buttonVariants({ variant: 'link' })} href={readerHref}>
+          {m.library_subject_return_reader()}
+        </a>
+      )}
+    </nav>
+  );
+}
+
 // A refreshed collection list gets a new visit. Keep an accepted receipt and its focus across that refresh.
 export function CollectionChooserPanel({
   visit,
@@ -127,44 +186,14 @@ export function CollectionChooserPanel({
   return (
     <>
       {addedId ? (
-        <nav
-          className="mt-2 flex flex-col gap-1 border-t pt-3 sm:flex-row sm:flex-wrap"
-          aria-label={m.library_subject_heading()}
-        >
-          <p
-            ref={receiptStatus}
-            tabIndex={-1}
-            role="status"
-            className="flex w-full flex-wrap justify-between gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <span className="inline-flex items-center gap-1 font-medium">
-              <Check aria-hidden className="size-4" />
-              {m.library_subject_collection_added()}
-            </span>
-            {receipt?.id === addedId && receipt.visibility && (
-              <span className="text-muted-foreground">{audience(receipt.visibility)}</span>
-            )}
-          </p>
-          <a
-            className={buttonVariants({
-              variant: 'link',
-              className: 'ui-control h-auto whitespace-normal wrap-anywhere',
-            })}
-            href={collectionFindHref(
-              locale,
-              addedId,
-              props.subject.id,
-              receipt?.id === addedId ? receipt.addedMemberId : undefined,
-            )}
-          >
-            {m.library_subject_collection_open({
-              title: receipt?.id === addedId ? (receipt.distinction ?? receipt.title) : addedId,
-            })}
-          </a>
-          <a className={buttonVariants({ variant: 'link' })} href={readerHref}>
-            {m.library_subject_return_reader()}
-          </a>
-        </nav>
+        <CollectionReceipt
+          addedId={addedId}
+          receipt={receipt}
+          locale={locale}
+          subjectId={props.subject.id}
+          readerHref={readerHref}
+          receiptStatus={receiptStatus}
+        />
       ) : null}
       <ChooserVisit key={visit} {...props} receiptStatus={receiptStatus} />
     </>
@@ -579,7 +608,11 @@ function ChooserVisit({
               changed={destinationChanged}
               visibility={destinationChanged ? refreshed?.visibility : selected.visibility}
             />
-            {!destinationChanged && <span className="text-muted-foreground">{m.library_subject_add_occurrence()}</span>}
+            {!destinationChanged && (
+              <span className="text-muted-foreground">
+                {retry ? m.library_subject_add_unconfirmed() : m.library_subject_add_occurrence()}
+              </span>
+            )}
           </p>
           {notice && (
             <p role="alert" className="w-full text-sm">
@@ -620,7 +653,7 @@ function ChooserVisit({
             {pending
               ? m.library_collection_save_pending()
               : retry
-                ? m.library_selection_retry()
+                ? m.library_subject_retry_add()
                 : destinationChanged || !selected.visibility
                   ? m.library_subject_add_confirm()
                   : selected.included

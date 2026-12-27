@@ -10439,6 +10439,24 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         };
         error: never;
       };
+      "directory": {
+        "get": { // passage_bookmarks.directory
+          body: unknown;
+          headers: unknown;
+          params: {};
+          query: { cursor?: string; };
+          response: {
+            200: { items: { catalogueId: string; publicationRevisionId: string; rows: { id: string; name: string; }[]; }[]; nextCursor: string | null; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+            409: ProblemDocument<'stale_cursor'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'dependency_unavailable'>;
+          };
+          error: never;
+        };
+      };
       "$remove": {
         "post": { // passage_bookmarks.remove
           body: { catalogueId: string; publicationRevisionId: string; id: string; };

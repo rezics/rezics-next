@@ -5,7 +5,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { isPublicationScopeId } from '../../../threads/publication-scope';
 import { exactRevisionHref, isExactRevisionCitation } from '../../../threads/exact-revision-href';
-import { mountedReplyEditor } from './reply-editor-interaction';
+import { mountedReplyEditor, replyParentLink } from './reply-editor-interaction';
 import {
   concludeDiscussion,
   prepareReplyAccess,
@@ -353,7 +353,7 @@ export const ReplyAfterSignIn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const composer = await canvas.findByRole('region', { name: m.thread_reply_label() });
-    const parent = await within(composer).findByRole('link', { name: m.thread_reply_parent() });
+    const parent = await within(composer).findByRole('link', { name: replyParentLink });
     await expect(parent).toHaveAttribute('href', `#post-${publicParent.id}`);
     const editor = await mountedReplyEditor(canvas);
     await waitFor(() => expect(editor).toHaveFocus());
@@ -649,9 +649,13 @@ export const ResumeDraftInteraction: Story = {
     await waitFor(() => expect(editor).toHaveFocus());
     await userEvent.keyboard('I missed that pause until our second reading.');
     await userEvent.tab();
-    if (editor.closest('[data-reply-dock]')) {
+    const docked = editor.closest('[data-reply-dock]');
+    if (docked) {
       await userEvent.click(
-        within(editor.closest('#reply') as HTMLElement).getByRole('button', { name: m.action_cancel(), exact: true }),
+        within(editor.closest('#reply') as HTMLElement).getByRole('button', {
+          name: m.thread_reply_minimize(),
+          exact: true,
+        }),
       );
     }
     const tools = within(canvasElement.querySelector<HTMLElement>('[data-slot="conversation-comments"]')!);
@@ -686,11 +690,13 @@ export const ResumeDraftInteraction: Story = {
     );
     await userEvent.click(tools.getByRole('link', { name: m.rw_discussion_last_reply() }));
     await expect(canvasElement.querySelector(`#post-${conversationDiscussionReplies.at(-1)!.id}`)).toHaveFocus();
-    await userEvent.click(canvas.getByRole('button', { name: m.conversation_resume_reply() }));
+    await userEvent.click(
+      canvas.getByRole('button', { name: docked ? m.conversation_resume_reply() : m.conversation_jump_reply() }),
+    );
     await waitFor(() => expect(editor).toHaveFocus());
     await expect(editor).toHaveTextContent('I missed that pause');
     const composer = canvas.getByRole('region', { name: m.thread_reply_label() });
-    await expect(within(composer).getByRole('link', { name: m.thread_reply_parent() })).toHaveAttribute(
+    await expect(within(composer).getByRole('link', { name: replyParentLink })).toHaveAttribute(
       'href',
       `#post-${parent.id}`,
     );
