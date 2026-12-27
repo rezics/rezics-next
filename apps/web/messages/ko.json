@@ -17525,6 +17525,7 @@
   "thread_post_deleted_toast": "게시물을 삭제했습니다",
   "thread_post_edited": "수정됨",
   "thread_post_erased": "작성자가 삭제한 게시물입니다.",
+  "thread_post_notice_unavailable": "알림에 연결된 게시물을 볼 수 없습니다. 토론은 계속 읽을 수 있습니다.",
   "thread_post_refresh": "현재 게시물 새로고침",
   "thread_post_restore": "복원",
   "thread_post_restore_conflict": "충돌 때문에 이 게시물을 복원하지 못했습니다. 확인하려면 새로고침하세요.",

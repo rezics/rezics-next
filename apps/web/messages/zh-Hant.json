@@ -17525,6 +17525,7 @@
   "thread_post_deleted_toast": "已刪除文章",
   "thread_post_edited": "已編輯",
   "thread_post_erased": "已由作者移除",
+  "thread_post_notice_unavailable": "通知連結的貼文已無法查看。你仍可閱讀這篇討論。",
   "thread_post_refresh": "重新整理目前的貼文",
   "thread_post_restore": "還原",
   "thread_post_restore_conflict": "這則貼文因衝突而無法還原。請重新整理以查看。",

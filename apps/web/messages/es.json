@@ -17525,6 +17525,7 @@
   "thread_post_deleted_toast": "Publicación eliminada",
   "thread_post_edited": "Editado",
   "thread_post_erased": "Eliminada por su autor",
+  "thread_post_notice_unavailable": "La publicación de la notificación no está disponible. Puedes seguir leyendo esta conversación.",
   "thread_post_refresh": "Actualizar publicación actual",
   "thread_post_restore": "Restaurar",
   "thread_post_restore_conflict": "No se pudo restaurar esta publicación por un conflicto. Actualiza para comprobarla.",

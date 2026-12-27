@@ -17525,6 +17525,7 @@
   "thread_post_deleted_toast": "Post deleted",
   "thread_post_edited": "Edited",
   "thread_post_erased": "Removed by its author",
+  "thread_post_notice_unavailable": "The post linked from your notification is unavailable. You can still read this discussion.",
   "thread_post_refresh": "Refresh current post",
   "thread_post_restore": "Restore",
   "thread_post_restore_conflict": "This post could not be restored because of a conflict. Refresh to check it.",

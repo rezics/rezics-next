@@ -17525,6 +17525,7 @@
   "thread_post_deleted_toast": "帖子已删除",
   "thread_post_edited": "已编辑",
   "thread_post_erased": "由作者移除",
+  "thread_post_notice_unavailable": "通知指向的帖子已无法查看。你仍可阅读这篇讨论。",
   "thread_post_refresh": "刷新当前帖子",
   "thread_post_restore": "恢复",
   "thread_post_restore_conflict": "由于发生冲突，无法恢复此帖。请刷新以查看。",

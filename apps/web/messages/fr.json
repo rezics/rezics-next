@@ -17525,6 +17525,7 @@
   "thread_post_deleted_toast": "Publication supprimée",
   "thread_post_edited": "Modifié",
   "thread_post_erased": "Retiré par son auteur",
+  "thread_post_notice_unavailable": "La publication liée à votre notification est indisponible. Vous pouvez toujours lire cette discussion.",
   "thread_post_refresh": "Actualiser le message actuel",
   "thread_post_restore": "Restaurer",
   "thread_post_restore_conflict": "Cette publication n’a pas pu être restaurée en raison d’un conflit. Actualisez pour la vérifier.",
