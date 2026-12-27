@@ -1,7 +1,10 @@
-import { serializeDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import { UUID } from '../checkout/price';
 import { parseEditionMetadata, parseEditionRevision, type EditionApi, type EditionMetadata } from './edition-api';
+import { editionDocumentDigest } from './edition-digest';
 import type { DocumentImagePresentation, DocumentMediaRead } from '../threads/document-media';
+
+export { editionDocumentDigest };
 
 export type EditionSubject = { id: string; label: string };
 export type EditionCreator = { id: string; name: string };
@@ -57,13 +60,6 @@ async function readMedia(
   } catch {
     return { kind: 'unavailable' };
   }
-}
-
-/** Native post digests cover the canonical document bytes, not JSON.stringify's object order. */
-export async function editionDocumentDigest(body: DocumentSnapshot): Promise<string> {
-  const bytes = new TextEncoder().encode(serializeDocument(body));
-  const hash = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /** Two exact source reads; optional identity points cannot authorize or substitute for either of them. */

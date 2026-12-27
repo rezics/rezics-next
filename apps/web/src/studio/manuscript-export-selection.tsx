@@ -11,14 +11,13 @@ import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { languageName } from '../subject/language';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { exportCopy } from './manuscript-export-copy';
-import type { ManuscriptReview } from './manuscript-export-job';
+import type { ManuscriptExportJob, ManuscriptPreview, ManuscriptReview } from './manuscript-export-job';
 import {
   copyScope,
   ExportStopped,
-  manuscriptFile,
   sectionName,
   selectManuscript,
-  type ExportOptions,
+  type ManuscriptFormat,
   type ExportSection,
   type ReviewRow,
 } from './manuscript-export-text';
@@ -26,11 +25,11 @@ import {
 type Props = {
   review: ManuscriptReview;
   locale: Locale;
-  options: ExportOptions;
+  job: ManuscriptExportJob;
   busy: boolean;
   onSettings: () => void;
   onReturn: () => void;
-  onDownload: (file: ReturnType<typeof manuscriptFile>) => void;
+  onDownload: (file: ManuscriptPreview) => void;
   children: ReactNode;
 };
 
@@ -40,14 +39,14 @@ function words(count: number, locale: Locale) {
   return label({ count: new Intl.NumberFormat(locale).format(count) }, { locale });
 }
 
-function SectionText({ row, locale }: { row: ExportSection; locale: Locale }) {
+function SectionText({ row, locale, format }: { row: ExportSection; locale: Locale; format: ManuscriptFormat }) {
   const label = m.studio_revision_id({}, { locale });
   return (
     <NativeDisclosure
       className="flex-1"
       label={
         <span className="min-w-0 flex-1">
-          <bdi>{sectionName(row, locale)}</bdi>
+          <bdi>{sectionName(row, format)}</bdi>
           <span className="block text-xs font-normal text-muted-foreground">
             {words(row.words, locale)}
             {row.language && ' · ' + (languageName(row.language, locale) ?? row.language)}
@@ -80,23 +79,15 @@ function lengthRank(row: ReviewRow) {
   return 'words' in row ? row.words : -1;
 }
 
-export function ManuscriptSelection({
-  review,
-  options,
-  locale,
-  busy,
-  onSettings,
-  onReturn,
-  onDownload,
-  children,
-}: Props) {
+export function ManuscriptSelection({ review, job, locale, busy, onSettings, onReturn, onDownload, children }: Props) {
   const { rows, title, outline, chapters } = review;
+  const { format, options } = job;
   const copy = exportCopy[locale];
   const [excluded, setExcluded] = useState(new Set<number>());
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState('');
   const [shortest, setShortest] = useState(false);
-  const [file, setFile] = useState<ReturnType<typeof manuscriptFile>>();
+  const [file, setFile] = useState<ManuscriptPreview>();
   const [previewPage, setPreviewPage] = useState(1);
   const [problem, setProblem] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -108,11 +99,11 @@ export function ManuscriptSelection({
     const matches = rows.filter(
       (row) =>
         (!shortest || ('number' in row && row.number)) &&
-        (!needle || sectionName(row, locale).normalize().toLocaleLowerCase(locale).includes(needle)),
+        (!needle || sectionName(row, format).normalize().toLocaleLowerCase(locale).includes(needle)),
     );
     if (shortest) matches.sort((a, b) => lengthRank(a) - lengthRank(b));
     return matches;
-  }, [locale, rows, query, shortest]);
+  }, [format, locale, rows, query, shortest]);
   const start = (page - 1) * size;
   const empty = chapters > 0 && excluded.size === chapters;
   const count = chapters - excluded.size;
@@ -129,7 +120,7 @@ export function ManuscriptSelection({
 
   function preview() {
     try {
-      setFile(manuscriptFile(selection, title, outline, options, locale));
+      setFile(job.preview(excluded));
       setPreviewPage(1);
     } catch (error) {
       setProblem(error instanceof ExportStopped && error.issue === 'limit' ? copy.limit : copy.unsupported);
@@ -157,7 +148,7 @@ export function ManuscriptSelection({
           <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             {selection.subset && !blocked
               ? ranges.slice(0, 5).join(', ') + (ranges.length > 5 ? '…' : '')
-              : copyScope(options, locale)}
+              : copyScope(options, format)}
             {options.language && ' · ' + (languageName(options.language, locale) ?? options.language)}
             <ResourceIdentifier
               label={m.studio_book_structure_version({}, { locale })}
@@ -251,7 +242,7 @@ export function ManuscriptSelection({
                   onClick={() => {
                     setQuery('');
                     setShortest(false);
-                    setPage(Math.floor(rows.indexOf(blocked) / size) + 1);
+                    setPage(Math.floor(rows.findIndex((row) => row === blocked) / size) + 1);
                     requestAnimationFrame(() => {
                       conflict.current?.querySelector<HTMLElement>('[role="checkbox"]')?.focus();
                       conflict.current?.scrollIntoView({ block: 'nearest' });
@@ -327,7 +318,7 @@ export function ManuscriptSelection({
                     className="py-2 font-medium text-muted-foreground"
                     style={{ paddingInlineStart: row.depth * 6 }}
                   >
-                    {sectionName(row, locale)}
+                    {sectionName(row, format)}
                   </li>
                 ) : (
                   <li
@@ -338,7 +329,7 @@ export function ManuscriptSelection({
                     {row.number > 0 && (
                       <label className="ui-touch-target flex min-h-13 w-11 shrink-0 items-center justify-center">
                         <Checkbox
-                          aria-label={copy.include + ' · ' + sectionName(row, locale)}
+                          aria-label={copy.include + ' · ' + sectionName(row, format)}
                           checked={!excluded.has(row.number)}
                           onCheckedChange={() => toggle(row.number)}
                         />
@@ -346,11 +337,11 @@ export function ManuscriptSelection({
                     )}
                     {'issue' in row ? (
                       <div className="min-w-0 py-2">
-                        <bdi>{sectionName(row, locale)}</bdi>
+                        <bdi>{sectionName(row, format)}</bdi>
                         <p className="text-xs text-muted-foreground">{copy[row.issue]}</p>
                       </div>
                     ) : (
-                      <SectionText row={row} locale={locale} />
+                      <SectionText row={row} locale={locale} format={format} />
                     )}
                   </li>
                 ),

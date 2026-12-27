@@ -136,6 +136,7 @@ actual text and the source notes at the end. If you left out chapter 13, check t
 on this device. Closing clears the selection. Neither the outline nor a release changes.
 
 [Export options and limits](manuscript-contract.md#export-a-private-manuscript) ·
+[Export from a trusted host](manuscript-export.md) ·
 [Choosing a compilation tool](../../../../docs/research/product-visits/draftdesk.md)
 
 ## Recover a save
