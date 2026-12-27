@@ -407,7 +407,12 @@ async function assemblePage(
             ...(properties.length ? { properties } : {}),
             ...(collectionOrRealmRating(queryState) ? {} : preview),
           };
-          return readSearchOutcome(request, sendSearch, signal);
+          return readSearchOutcome(
+            request,
+            sendSearch,
+            signal,
+            !data.panel && queryState.resourceScope?.kind === 'collection' && !!reader?.authorization,
+          );
         }
         // Discovery supplies each hit's current card facts. Sending the page's year hints as an
         // explicit property list would opt out of holder counts, even for an ordinary title.

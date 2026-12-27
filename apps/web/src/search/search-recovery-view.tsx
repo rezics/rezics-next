@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { m } from '../paraglide/messages.js';
@@ -19,6 +19,8 @@ export function searchRecoveryMessage(state: SearchRecoveryState, locale?: strin
   switch (state.status) {
     case 'loading':
       return m.discovery_loading({}, options);
+    case 'collection-preparing':
+      return m.search_collection_preparing({}, options);
     case 'collection-order-unsupported':
       return m.search_population_collection_unsupported({}, options);
     case 'invalid':
@@ -47,7 +49,71 @@ export function searchRecoveryMessage(state: SearchRecoveryState, locale?: strin
   }
 }
 
-/** The timer enables a manual action. It never fetches, polls or advances a preparation. */
+/** One opt-in per mounted reader and exact window. Recheck only a fresh, committed checkpoint. */
+function CollectionChecks({
+  retryAt,
+  waiting,
+  onRetry,
+  options,
+}: {
+  retryAt: number;
+  waiting: boolean;
+  onRetry: () => void;
+  options?: MessageOptions | undefined;
+}) {
+  const [watching, setWatching] = useState(false);
+  const [sent, setSent] = useState<number>();
+  const claimed = useRef<number | undefined>(undefined);
+  const check = () => {
+    if (waiting || Date.now() < retryAt || claimed.current === retryAt) return;
+    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+    claimed.current = retryAt;
+    setSent(retryAt);
+    onRetry();
+  };
+  useEffect(() => {
+    if (!watching || waiting || sent === retryAt) return;
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('online', check);
+    window.addEventListener('pageshow', check);
+    check();
+    return () => {
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('online', check);
+      window.removeEventListener('pageshow', check);
+    };
+  }, [watching, waiting, retryAt, sent, onRetry]);
+  return (
+    <div className="grid min-w-0 justify-items-center gap-3">
+      <p className="max-w-prose text-sm text-muted-foreground">
+        {watching ? m.search_collection_check_active({}, options) : m.search_collection_check_help({}, options)}
+      </p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button
+          type="button"
+          variant={watching ? 'outline' : 'default'}
+          className="ui-control"
+          onClick={() => setWatching(!watching)}
+        >
+          {watching ? m.search_collection_check_stop({}, options) : m.search_collection_check_start({}, options)}
+        </Button>
+        {!watching && (
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            disabled={waiting || sent === retryAt}
+            onClick={check}
+          >
+            {m.search_collection_check_once({}, options)}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Ordinary failures only enable a manual action when their native delay expires. */
 export function SearchRecovery({
   headingLevel = 3,
   state,
@@ -84,7 +150,9 @@ export function SearchRecovery({
         ? m.search_recovery_edit({}, options)
         : undefined;
   let action = state.status === 'closed' ? closedAction : undefined;
-  if (state.status === 'collection-order-unsupported') {
+  if (state.status === 'collection-preparing' && onRetry) {
+    action = <CollectionChecks retryAt={state.retryAt} waiting={waiting} onRetry={onRetry} options={options} />;
+  } else if (state.status === 'collection-order-unsupported') {
     description = m.search_population_collection_details({}, options);
     action = (
       <a
@@ -153,7 +221,7 @@ export function SearchRecovery({
         actions={action}
         headingLevel={headingLevel}
         density="compact"
-        role={state.status === 'loading' || retry ? 'status' : 'alert'}
+        role={state.status === 'loading' || state.status === 'collection-preparing' || retry ? 'status' : 'alert'}
         busy={state.status === 'loading'}
       />
     </div>

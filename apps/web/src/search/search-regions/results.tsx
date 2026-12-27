@@ -429,6 +429,7 @@ export function SearchResultsRegion({
               recovery &&
               data?.queryState && (
                 <SearchRecovery
+                  key={recovery.status === 'collection-preparing' ? recoveryOwnerKey : undefined}
                   headingLevel={standalone ? 2 : 3}
                   state={recovery}
                   closedAction={bookRecoveryAction}

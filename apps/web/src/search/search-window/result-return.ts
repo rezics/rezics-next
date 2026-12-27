@@ -113,8 +113,16 @@ export function captureSearchResultReturn(
 
   retireSearchResultReturn(router);
   const retire = () => retireSearchResultReturn(router);
+  // A check completes the return read itself. Moving to another control still cancels focus restoration.
+  const checking = (event: Event) =>
+    event.target instanceof Element &&
+    event.target.closest('[data-search-recovery="collection-preparing"] button') &&
+    (!(event instanceof KeyboardEvent) || event.key === 'Enter' || event.key === ' ');
+  const interacted = (event: Event) => {
+    if (!checking(event)) retire();
+  };
   const focusMoved = (event: FocusEvent) => {
-    if (!restingFocus(document, event.target)) retire();
+    if (!restingFocus(document, event.target)) interacted(event);
   };
   const stopNavigation = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
     const { opened, volume } = pending;
@@ -122,10 +130,10 @@ export function captureSearchResultReturn(
       if (opened && !pending.returning) {
         pending.returning = true;
         document.addEventListener('focusin', focusMoved, true);
-        document.addEventListener('pointerdown', retire, true);
-        document.addEventListener('keydown', retire, true);
+        document.addEventListener('pointerdown', interacted, true);
+        document.addEventListener('keydown', interacted, true);
         document.addEventListener('wheel', retire, { capture: true, passive: true });
-        document.addEventListener('touchstart', retire, { capture: true, passive: true });
+        document.addEventListener('touchstart', interacted, { capture: true, passive: true });
       }
       return;
     }
@@ -165,10 +173,10 @@ export function captureSearchResultReturn(
     stop() {
       stopNavigation();
       document.removeEventListener('focusin', focusMoved, true);
-      document.removeEventListener('pointerdown', retire, true);
-      document.removeEventListener('keydown', retire, true);
+      document.removeEventListener('pointerdown', interacted, true);
+      document.removeEventListener('keydown', interacted, true);
       document.removeEventListener('wheel', retire, true);
-      document.removeEventListener('touchstart', retire, true);
+      document.removeEventListener('touchstart', interacted, true);
     },
   };
   returns.set(router, pending);
