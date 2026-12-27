@@ -2255,6 +2255,7 @@
         "apps/web/src/shell/resource-href.ts",
         "apps/web/src/document-body.tsx",
         "apps/web/src/identity/read.ts",
+        "apps/web/src/favorites/saved-item.tsx",
         "apps/web/src/features/feed/feed-results.tsx",
         "apps/web/src/books/catalogue/shelf-link.tsx",
         "apps/web/src/books/catalogue/route.tsx",
