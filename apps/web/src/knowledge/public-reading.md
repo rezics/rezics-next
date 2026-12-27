@@ -112,7 +112,9 @@ the evidence one step. Two sources with the same title can have different revisi
 Choose a passage to compare its text in context, or follow the title to open the exact reader in a new tab.
 Whole-document previews show the first three visible text blocks. The reader handles images and other
 material outside the text preview. Searching a long document narrows the passage choices locally.
-Only changing the selected passage changes what will be cited.
+Only changing the selected passage changes what will be cited. **Add another passage** keeps the
+original assessment and adds a separately checked selection from the same revision. The second picker
+preserves document numbering and omits passages already on the workbench.
 
 **Check versions and review** checks the current public selection for each admitted document.
 A matching document, revision, publication, source digest and optional block verify the pin.
@@ -125,14 +127,26 @@ selection and reasoning stay in place. Use the numbered links to move between ve
 document. Neither matching titles nor similar text establish that relationship.
 
 A failed current lookup leaves version status unknown. A successful exact read still allows comparison
-and sharing. Edit the comparison and check again to retry. A failed exact read hides that source and keeps the other
-readings. Retry the pinned address, or remove it to change the set explicitly. If a target disappears
-when added from another document, Research also refreshes the affected citing selections. The selected
-revision, source digest and publication must still match. A new disclosure of the same revision needs
+and sharing. **Review again** repeats the checks for the full comparison without editing it.
+A failed exact read hides that source and keeps the other readings.
+Retry the pinned address, or remove it to change the set explicitly.
+If any exact read fails, the public list starts empty. Choose available citations explicitly.
+An unavailable row stays in the comparison and blocks private continuation until corrected or removed.
+If a target disappears when added from another document, Research also refreshes the affected citing
+selections. The selected revision, source digest and publication must still match.
+A new disclosure of the same revision needs
 another review. The public link contains a count and one to four complete public addresses. A truncated
 set fails before any read. Opening the link runs fresh anonymous checks even for signed-in readers.
 Use the link to revisit the selection or send just the sources to someone else. The link cannot recover
 private assessments or the text of a withdrawn publication.
+
+In **Public citation list**, choose what to take away without changing the comparison. An explicit
+selection follows the exact addresses through edits. A different passage requires its own selection.
+**Copy source link** uses Main. **Download Markdown** gives a readable list with each public title,
+publication date, licence, revision and exact link, plus a link to reopen the set when it fits.
+Open the Markdown text for manual copying. No previews, assessments, claim, conclusion or notebook
+location enter the file. A downloaded file retains this public metadata after withdrawal. Each link
+still needs an independent public read. See [the source notebook comparison](../../../../docs/research/product-visits/claimbook.md).
 
 With private writing access, state a claim, judge each source and write a conclusion. A change to
 the passage clears that source’s assessment and keeps the explanation for revision. After review,
@@ -157,7 +171,9 @@ from other versions. No scan of historical revisions, unrelated papers or incomi
 A single add or retry costs one read plus at most three citing reads on refusal. A Subject lookup retains
 one discovery page. Text choices use a single scan per admitted document and display 40 options at a
 time plus the selected passage. Each input is limited to 4,096 characters and the encoded sharing query
-to 6,400. Oversized sets must be split explicitly.
+to 6,400. Oversized sets must be split explicitly for a combined link. Building the list uses
+only the reviewed set of at most four citations. Before selection, sending two of three meant removing
+and later adding the third again. Changing the output now needs no further reads or assessment edits.
 
 ### Papers and editorial changes
 

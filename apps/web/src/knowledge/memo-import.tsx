@@ -1,5 +1,6 @@
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronUp, FileUp, LockKeyhole, Pin } from 'lucide-react';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -7,15 +8,17 @@ import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
+import { memoCapturedAt } from './memo';
 import { memoDate } from './memo-list';
 import { MemoLabels, MemoOrganizationEditor, organize, pendingTag } from './memo-organization';
 import { memoPortableLimit } from './memo-portable-format';
 import type { MemoOperations } from './memo-workspace';
 import { looseFileLimit, sourceLine, type ImportIssue, type ImportRow } from './memo-import-preview';
-import { MemoImportVisit, type ImportOptions } from './memo-import-visit';
+import { MemoImportVisit, type ImportOptions, type ImportScope } from './memo-import-visit';
 import { knowledgeControl } from './workspace';
 
 type Props = {
+  back: ReactNode;
   operations: MemoOperations;
   locale: string;
   onImported: () => void;
@@ -67,6 +70,7 @@ function ReviewedRow({
   visit,
   locale,
   locked,
+  canRead,
   open,
   toggle,
 }: {
@@ -74,11 +78,13 @@ function ReviewedRow({
   visit: MemoImportVisit;
   locale: string;
   locked: boolean;
+  canRead: boolean;
   open: boolean;
   toggle: () => void;
 }) {
   const id = useId();
   const item = useRef<HTMLLIElement>(null);
+  const comparison = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (open) item.current?.scrollIntoView({ block: 'nearest' });
   }, [open]);
@@ -94,10 +100,24 @@ function ReviewedRow({
       : (copy.organization ?? row.organization);
   const date = saved ? copy.originalCapturedAt : row.created;
   const match = row.duplicate ?? row.repeatedBy;
+  const candidate = state.comparison?.matches.get(row.number);
+  const check = candidate?.check;
+  const verdict =
+    check &&
+    {
+      same: m.notes_import_same(),
+      appended: m.notes_import_appended(),
+      different: m.notes_import_different(),
+      changed: m.notes_import_changed(),
+      unavailable: m.notes_import_compare_failed(),
+    }[check];
+  useLayoutEffect(() => {
+    if (check) comparison.current?.scrollIntoView({ block: 'nearest' });
+  }, [check]);
   const warnings = [
     row.issue && issueText(row.issue),
     match && m.notes_import_duplicate({ number: match }),
-    state.recent && state.recent !== 'failed' && state.recent.matches.has(row.number) && m.notes_import_possible(),
+    candidate && !open && (verdict || m.notes_import_possible()),
     row.archived && m.notes_import_archived(),
     row.reply && m.notes_import_comment(),
     row.attachment && m.notes_import_attachment(),
@@ -154,7 +174,7 @@ function ReviewedRow({
     </span>
   );
   return (
-    <li ref={item} className="min-w-0 scroll-mb-28 py-1">
+    <li ref={item} className="min-w-0 scroll-mb-40 py-1">
       <div className="flex min-w-0 items-center gap-1">
         {row.preview && !saved ? (
           <Field orientation="horizontal" className="min-w-0 flex-1 items-center gap-3 pl-1">
@@ -188,7 +208,7 @@ function ReviewedRow({
           </Button>
         )}
       </div>
-      {state.current === row.number ? (
+      {state.current === row.number && state.working !== 'checking' ? (
         <p className="pb-2 font-medium">{m.knowledge_private_saving()}</p>
       ) : (
         result && (
@@ -217,6 +237,51 @@ function ReviewedRow({
               });
           }}
         >
+          {candidate && !saved && (
+            <div
+              ref={comparison}
+              className="flex scroll-mb-40 flex-wrap items-center justify-between gap-x-2 border-b border-border pb-2"
+            >
+              <div className="min-w-0 text-sm">
+                <p>{m.notes_import_example({ date: memoDate(memoCapturedAt(candidate.memo), locale) })}</p>
+                <MemoLabels value={candidate.memo} />
+              </div>
+              {canRead && (
+                <Button
+                  type="button"
+                  className={knowledgeControl}
+                  variant="outline"
+                  disabled={locked}
+                  onClick={() => void visit.check(row)}
+                >
+                  {state.current === row.number && state.working === 'checking'
+                    ? m.knowledge_navigation_preparing()
+                    : m.notes_import_check_text()}
+                </Button>
+              )}
+              <p role="status" className="w-full text-sm font-medium empty:hidden">
+                {verdict}
+              </p>
+              {candidate.difference && (
+                <dl className="mt-2 grid w-full min-w-0 gap-2 text-sm sm:grid-cols-2">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{m.notes_import_in_notes()}</dt>
+                    <dd dir="auto" className="whitespace-pre-wrap">
+                      {candidate.difference.saved}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">
+                      <bdi>{row.name}</bdi>
+                    </dt>
+                    <dd dir="auto" className="whitespace-pre-wrap">
+                      {candidate.difference.file}
+                    </dd>
+                  </div>
+                </dl>
+              )}
+            </div>
+          )}
           {!saved && (row.recorded || (row.updated && row.updated !== row.created)) && (
             <p className="text-xs leading-relaxed text-muted-foreground">
               {[
@@ -266,11 +331,11 @@ function ReviewedRow({
   );
 }
 
-export function MemoImport({ operations, locale, onImported, onBusyChange }: Props) {
+export function MemoImport({ back, operations, locale, onImported, onBusyChange }: Props) {
   const [visit] = useState(() => new MemoImportVisit(operations));
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const [opened, setOpened] = useState<number>();
-  const { review, working, recent } = state;
+  const { review, working, comparison } = state;
   const input = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -279,9 +344,13 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
   const uncertain = pendingRow !== undefined;
   const saving = working === 'saving' || working === 'stopping';
   const locked = !!working || uncertain;
-  const unsaved = review?.rows.filter((row) => row.preview && !state.saved.has(row.number)) ?? [];
+  const unsaved = visit.rows('remaining');
   const remaining = unsaved.length > 0;
-  const metadata = unsaved.some((row) => row.organization);
+  const showOptions =
+    remaining &&
+    state.scope !== 'saved' &&
+    (state.scope !== 'issues' || visit.rows('issues').some((row) => row.preview));
+  const metadata = showOptions && unsaved.some((row) => row.organization);
   const changed = state.selected.size > 0 || state.edits.size > 0;
   const protectedNow = locked || changed || (!saved && !!remaining);
   const clear = () => {
@@ -318,12 +387,13 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
       heading.current?.scrollIntoView({ block: 'nearest' });
     } else if (wasReview.current) pick.current?.focus();
     wasReview.current = !!review;
-  }, [review, state.page]);
+  }, [review, state.page, state.scope]);
 
   if (!operations.current() || !operations.can('create')) return null;
   if (!review) {
     return (
       <div className="min-w-0 space-y-3">
+        {back}
         <p>{m.notes_import_local()}</p>
         <input
           type="file"
@@ -373,13 +443,26 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
     review.rows.filter((row) => state.results.get(row.number) === 'saved').map((row) => row.duplicate ?? row.number),
   );
   const fresh = rows.filter(
-    (row) =>
-      row.preview &&
-      !savedGroups.has(row.number) &&
-      !row.duplicate &&
-      !(recent && recent !== 'failed' && recent.matches.has(row.number)),
+    (row) => row.preview && !savedGroups.has(row.number) && !row.duplicate && !comparison?.matches.has(row.number),
   );
-  const pages = Math.ceil(review.rows.length / memoPortableLimit);
+  const pages = Math.ceil(visit.rows().length / memoPortableLimit);
+  const issues = visit.rows('issues').length;
+  const overlap = visit.rows('overlap').length;
+  const selectedGroups = new Set(selected.filter((row) => row.duplicate).map((row) => row.duplicate));
+  const matched = selected.filter(
+    (row) =>
+      comparison?.matches.has(row.number) ||
+      row.duplicate ||
+      selectedGroups.has(row.number) ||
+      savedGroups.has(row.number),
+  );
+  const scopes = [
+    { value: 'all', label: m.notes_import_all({ count: review.rows.length }) },
+    { value: 'overlap', label: m.notes_import_repeats({ count: overlap }), disabled: !overlap },
+    { value: 'issues', label: m.notes_import_issues({ count: issues }), disabled: !issues },
+    { value: 'remaining', label: m.notes_import_remaining({ count: unsaved.length }), disabled: !remaining },
+    { value: 'saved', label: m.notes_import_saved() + ' (' + saved + ')', disabled: !saved },
+  ] as const;
   return (
     <section className="min-w-0 space-y-1" aria-label={m.notes_import_choose()}>
       <div className="flex flex-wrap items-center justify-between gap-1">
@@ -396,10 +479,16 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
           {m.notes_import_clear()}
         </Button>
       </div>
+      {review.archive && (
+        <p className="text-xs text-muted-foreground">
+          Memos · <bdi>{review.archive.username}</bdi> ·{' '}
+          {m.notes_import_exported({ date: memoDate(review.archive.exported, locale) })}
+        </p>
+      )}
       {review.incomplete && <p role="alert">{m.notes_import_incomplete()}</p>}
-      {remaining && <p className="text-sm">{m.notes_import_private()}</p>}
+      {showOptions && <p className="text-sm">{m.notes_import_private()}</p>}
       {metadata && <p className="text-xs leading-relaxed text-muted-foreground">{m.notes_import_metadata()}</p>}
-      {remaining && (
+      {showOptions && (
         <div className="flex flex-wrap items-center gap-x-4">
           {metadata && (
             <ImportOption visit={visit} name="organization" label={m.notes_import_organization()} locked={locked} />
@@ -408,28 +497,60 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
             <ImportOption visit={visit} name="dates" label={m.notes_import_dates()} locked={locked} />
           )}
           <ImportOption visit={visit} name="source" label={m.notes_import_source()} locked={locked} />
-          {operations.can('list') &&
-            (recent && recent !== 'failed' ? (
-              <p role="status" className="min-w-0 flex-1 basis-64 text-xs text-muted-foreground">
-                {m.notes_import_compared({ count: recent.checked, matches: recent.matches.size })}
-              </p>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2 pb-2 sm:pb-0">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={knowledgeControl}
-                  disabled={locked}
-                  onClick={() => void visit.compare()}
-                >
-                  {working === 'comparing' ? m.knowledge_navigation_preparing() : m.notes_import_compare()}
-                </Button>
-                {recent === 'failed' && <span role="alert">{m.knowledge_private_unavailable()}</span>}
-              </div>
-            ))}
         </div>
       )}
-      <ol className="min-w-0 divide-y divide-border border-t border-border [&_button]:scroll-mb-28 [&_input]:scroll-mb-28 [&_[tabindex]]:scroll-mb-28">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1">
+        <ChoiceField<ImportScope>
+          aria-label={m.search_filters()}
+          wrap
+          className="w-auto max-w-full"
+          items={scopes}
+          disabled={locked}
+          value={state.scope}
+          onValueChange={(scope) => {
+            setOpened(undefined);
+            visit.scope(scope);
+          }}
+        />
+        {showOptions && operations.can('list') && (
+          <>
+            {(!comparison || comparison.next) && (
+              <Button
+                type="button"
+                variant="outline"
+                className={knowledgeControl}
+                disabled={locked}
+                onClick={() => void visit.compare()}
+              >
+                {working === 'comparing'
+                  ? m.knowledge_navigation_preparing()
+                  : comparison
+                    ? m.notes_import_more()
+                    : m.notes_import_compare()}
+              </Button>
+            )}
+            {comparison && (
+              <Button
+                type="button"
+                variant="ghost"
+                className={knowledgeControl}
+                disabled={locked}
+                onClick={() => void visit.compare(true)}
+              >
+                {m.notes_import_restart()}
+              </Button>
+            )}
+            {state.compareFailed && <p role="alert">{m.notes_import_compare_failed()}</p>}
+            {comparison && (
+              <p role="status" className="min-w-0 basis-full text-xs leading-relaxed text-muted-foreground">
+                {m.notes_import_compared({ count: comparison.checked, matches: comparison.matches.size })}{' '}
+                {comparison.next ? m.notes_import_older() : m.notes_import_end()}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+      <ol className="min-w-0 divide-y divide-border border-t border-border [&_button]:scroll-mb-40 [&_input]:scroll-mb-40 [&_[tabindex]]:scroll-mb-40">
         {rows.map((row) => (
           <ReviewedRow
             key={row.number}
@@ -437,6 +558,7 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
             visit={visit}
             locale={locale}
             locked={locked}
+            canRead={operations.can('read')}
             open={opened === row.number}
             toggle={() => setOpened(opened === row.number ? undefined : row.number)}
           />
@@ -458,7 +580,7 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
         }}
       />
       {rows.some((row) => row.preview && state.results.get(row.number) !== 'saved') && (
-        <footer className="sticky bottom-0 z-10 border-t border-border bg-background py-2 shadow-[0_24px_0_var(--background)]">
+        <footer className="sticky bottom-0 z-10 border-t border-border bg-popover py-2 shadow-[0_24px_0_var(--popover)]">
           <div className="flex flex-wrap items-center justify-between gap-1">
             {!locked && (
               <Button
@@ -493,7 +615,27 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
               </Button>
             )}
           </div>
+          {!locked && matched.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <span role="status" className="text-xs">
+                {m.notes_import_selected_matches({ count: matched.length })}
+              </span>
+              <Button
+                type="button"
+                variant="link"
+                className={knowledgeControl}
+                onClick={() => visit.select(matched, false)}
+              >
+                {m.notes_import_exclude()}
+              </Button>
+            </div>
+          )}
           {invalid && <p role="alert">{m.notes_import_check_tags({ number: invalid.number })}</p>}
+          {(saved > 0 || uncertain || state.stopped || state.selected.size > selected.length) && (
+            <p role="status" className="text-xs leading-relaxed tabular-nums">
+              {m.notes_import_report({ saved, selected: state.selected.size, issues })}
+            </p>
+          )}
           {uncertain && <p role="alert">{m.notes_import_uncertain({ number: pendingRow })}</p>}
           {(state.stopped || working === 'stopping') && <p role="status">{m.notes_import_stopped()}</p>}
         </footer>

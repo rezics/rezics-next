@@ -43,7 +43,11 @@ export type ImportRow = Source & {
   preview?: { body: DocumentSnapshot; excerpt: string };
   issue?: ImportIssue;
 };
-export type ImportReview = { rows: ImportRow[]; incomplete: boolean };
+export type ImportReview = {
+  rows: ImportRow[];
+  incomplete: boolean;
+  archive?: { username: string; exported: string };
+};
 type Read = (name: string) => Promise<Uint8Array<ArrayBuffer>>;
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
@@ -168,6 +172,7 @@ class Review {
   private readonly first = new Map<string, number>();
   private bytes = 0;
   incomplete = false;
+  archive?: { username: string; exported: string };
 
   add(source: Source, body: DocumentSnapshot | null, issue?: ImportIssue) {
     const row: ImportRow = { ...source, number: this.rows.length + 1 };
@@ -274,6 +279,9 @@ async function archiveReview(file: File, review: Review, signal: AbortSignal) {
     !timestamp(manifest.exportTime)
   )
     invalid();
+  const username = manifest.scope.user.username;
+  if (username.length <= 96 && !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(username))
+    review.archive = { username, exported: manifest.exportTime };
   const ids = new Set<string>();
   for (const name of archive.names()) {
     if (name.includes(':')) invalid();
@@ -340,5 +348,5 @@ export async function previewMemoImport(files: ArrayLike<File>, signal: AbortSig
   else await looseReview(Array.from(files), review, signal);
   signal.throwIfAborted();
   if (!review.rows.length) invalid();
-  return { rows: review.rows, incomplete: review.incomplete };
+  return { rows: review.rows, incomplete: review.incomplete, ...(review.archive && { archive: review.archive }) };
 }

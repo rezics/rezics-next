@@ -1,0 +1,153 @@
+import { KNOWLEDGE_BACKLINKS_LIMIT } from '../../../knowledge/backlinks-read';
+import type { KnowledgePrivateHead } from '../../../knowledge/private-knowledge';
+import type { KnowledgePrivateOperations } from '../../../knowledge/private-page';
+import { writeReference } from '../../../knowledge/reference-model';
+import { knowledgeBody } from './knowledge-document-fixtures';
+
+/** A later page fails once. The first source save succeeds but loses its response. */
+export function backlinkExample(
+  operations: KnowledgePrivateOperations,
+  heads: Map<string, KnowledgePrivateHead>,
+  previous: KnowledgePrivateHead,
+  current: KnowledgePrivateHead,
+  scenes: { documentId: string }[],
+): KnowledgePrivateOperations {
+  const saved = new Map([
+    [previous.revisionId, previous],
+    [current.revisionId, current],
+  ]);
+  const old = previous.body.doc.content![0]!.attrs!.id as string;
+  const kept = previous.body.doc.content![1]!.attrs!.id as string;
+  const cited = {
+    kind: 'revision',
+    documentId: previous.documentId,
+    revisionId: previous.revisionId,
+    sha256: 'a'.repeat(64),
+  } as const;
+  for (const [index, { documentId }] of scenes.entries()) {
+    const source = heads.get(documentId)!;
+    const body =
+      index === 20
+        ? knowledgeBody(
+            'The two flashes recall her promise to keep watch.\nMara has time to turn back. The real cost is leaving her sister on the quay.',
+          )
+        : source.body;
+    const first = writeReference(
+      { body, references: [] },
+      {
+        id: 'signal',
+        role: 'explains',
+        sourceBlockId: body.doc.content![0]!.attrs!.id as string,
+        target: { ...cited, blockId: kept },
+      },
+      'A promise at the lighthouse',
+    );
+    const draft =
+      index === 20
+        ? writeReference(
+            first,
+            {
+              id: 'departure',
+              role: 'cites',
+              sourceBlockId: body.doc.content![1]!.attrs!.id as string,
+              target: { ...cited, blockId: old },
+            },
+            'Why Mara leaves',
+          )
+        : first;
+    heads.set(documentId, { ...source, ...draft, sha256: 'c'.repeat(64) });
+  }
+  let moved = false;
+  let interrupted = false;
+  let receipt: { key: string; documentId: string; revisionId: string } | undefined;
+  const later = 'more-scenes';
+  return {
+    ...operations,
+    read: async (address, expected) => {
+      // The last scene advances between browsing the list and opening its source.
+      if (!moved && address.documentId === scenes.at(-1)?.documentId) {
+        moved = true;
+        const head = heads.get(address.documentId)!;
+        heads.set(address.documentId, {
+          ...head,
+          revisionId: crypto.randomUUID(),
+          title: 'Winter lights after the storm',
+        });
+      }
+      return operations.read(address, expected);
+    },
+    backlinks: {
+      readNotebooks: async () => ({ state: 'ready', page: { kind: 'owned', notebooks: [], next: null } }),
+      read: async (address, request) => {
+        if (request.cursor === later && !interrupted) {
+          interrupted = true;
+          return { state: 'unavailable' };
+        }
+        const sources = scenes.flatMap(({ documentId }) => {
+          const head = heads.get(documentId)!;
+          const references = (head.references ?? []).flatMap(({ id, sourceBlockId, role, target }) =>
+            target?.kind === 'revision' &&
+            target.documentId === address.documentId &&
+            target.revisionId === request.revisionId &&
+            target.sha256 === request.sha256
+              ? [{ referenceId: id, role, ...(sourceBlockId ? { sourceBlockId } : {}) }]
+              : [],
+          );
+          return references.length
+            ? [
+                {
+                  documentId,
+                  revisionId: head.revisionId,
+                  title: head.title,
+                  sha256: head.sha256!,
+                  references,
+                  copiedFromTarget: false,
+                },
+              ]
+            : [];
+        });
+        const start = request.cursor ? KNOWLEDGE_BACKLINKS_LIMIT : 0;
+        const end = start + KNOWLEDGE_BACKLINKS_LIMIT;
+        return {
+          state: 'ready',
+          page: { items: sources.slice(start, end), next: end < sources.length ? later : null },
+        };
+      },
+    },
+    inspectReference: async (input, expected) => {
+      const { target } = input;
+      if (
+        !('documentId' in target) ||
+        target.documentId !== current.documentId ||
+        input.notebookId !== current.notebookId
+      )
+        return operations.inspectReference!(input, expected);
+      const head = target.kind === 'revision' ? saved.get(target.revisionId) : heads.get(target.documentId);
+      if (!head) return { state: 'not-found' };
+      const { documentId, revisionId, title, body } = head;
+      const sha256 = revisionId === previous.revisionId ? 'a'.repeat(64) : 'b'.repeat(64);
+      if (target.kind === 'revision' && target.sha256 !== sha256) return { state: 'not-found' };
+      return {
+        state: 'ready',
+        documentId,
+        revisionId,
+        title,
+        body,
+        sha256,
+        mediaSelection: { representation: 'authoring', documentId, revisionId, sourceSha256: sha256 },
+      };
+    },
+    revise: async (intent) => {
+      if (receipt?.key === intent.idempotencyKey) return { state: 'acknowledged', receipt };
+      const result = await operations.revise(intent);
+      if (result.state !== 'acknowledged') return result;
+      const head = heads.get(intent.documentId)!;
+      if (head.documentId === current.documentId) saved.set(head.revisionId, head);
+      else if (!receipt) {
+        receipt = { key: intent.idempotencyKey, ...result.receipt };
+        return { state: 'uncertain' };
+      }
+      return result;
+    },
+  };
+}

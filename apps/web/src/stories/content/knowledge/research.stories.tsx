@@ -27,11 +27,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function selection() {
+function selection(includeImprint = false) {
   const locale = getLocale();
   return researchHref(
     locale,
-    researchReports.map(({ documentId, revisionId, ...citation }) => ({ locale, documentId, revisionId, citation })),
+    [...researchReports, ...(includeImprint ? [{ ...researchReports[1]!, blockId: 'imprint' }] : [])].map(
+      ({ documentId, revisionId, ...citation }) => ({ locale, documentId, revisionId, citation }),
+    ),
   )!;
 }
 
@@ -70,6 +72,21 @@ export const CompareEvidence: Story = {
     />
   ),
 };
+// The second source has two passages. Keep both in the note while sending only the dispute.
+export const SelectCitations: Story = {
+  parameters: { admitted: knowledgeCreateAdmission },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      prepareSessionOnEntry
+      credentialMode="session"
+      path={selection(true)}
+      prepareFixture={prepareReview}
+    />
+  ),
+};
+
 function paperSelection(blockId: string, versions = [paper]) {
   const locale = getLocale();
   return researchHref(
