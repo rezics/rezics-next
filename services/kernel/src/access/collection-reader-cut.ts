@@ -170,17 +170,18 @@ export async function readCollectionReaderCut(
   const observed = await withBoundedReadOnlyTransaction(
     pool,
     until,
-    (client) =>
-      withNativeReadTime(
+    (client) => {
+      const input: Omit<(typeof viewerRead)['~reylo']['input'], 'at'> = {
+        partition_no: partitionOf(route),
+        route,
+        account_id: actor.accountId,
+        floor: BigInt(reader.floor),
+        account_version: reader.accountVersion,
+      };
+      return withNativeReadTime(
         client,
         viewerRead,
-        {
-          partition_no: partitionOf(route),
-          route,
-          account_id: actor.accountId,
-          floor: BigInt(reader.floor),
-          account_version: reader.accountVersion,
-        },
+        input,
         { clock, name: 'access_collection_reader_cut_v2' },
         async ({ viewer, hasGroups }, at) => {
           const time = Date.parse(authoritativeTimeValue(at));
@@ -215,7 +216,8 @@ export async function readCollectionReaderCut(
           });
           return denial && { viewer, denial, time, roles };
         },
-      ),
+      );
+    },
     { deadlineError: () => new AccessUnavailableError('deadline') },
   );
   if (!observed) return null;

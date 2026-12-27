@@ -63,6 +63,7 @@ type RelationOrigin = {
 type RelationOriginInput = RelationOrigin & {
   changes: (Pick<RelationRepairChange, 'property' | 'statement' | 'target' | 'present'> & {
     project_outbound: boolean;
+    character_target?: string;
     filter_value: string;
     outbound_order: NonNullable<RelationRepairChange['outbound_order']> | null;
   })[];
@@ -217,12 +218,13 @@ export async function recordRelationPublication(
     ...(source.localCredit && { localCredit: source.localCredit }),
     ...(source.globalVisibility && { globalVisibility: source.globalVisibility }),
     changes: changes.map(
-      ({ property, statement, target, present, project_outbound, filter_value, outbound_order }) => ({
+      ({ property, statement, target, present, project_outbound, character_target, filter_value, outbound_order }) => ({
         property,
         statement,
         target,
         present,
         project_outbound: project_outbound ?? false,
+        ...(character_target !== undefined && { character_target }),
         filter_value: filter_value ?? NIL_UUID,
         outbound_order: outbound_order ?? null,
       }),
@@ -354,6 +356,7 @@ export function relationPublicationSource(
           change.property !== retained.changes[i]!.property ||
           change.target !== retained.changes[i]!.target ||
           change.project_outbound !== retained.changes[i]!.project_outbound ||
+          change.character_target !== retained.changes[i]!.character_target ||
           change.outbound_order !== retained.changes[i]!.outbound_order ||
           (change.filter_value ?? NIL_UUID) !== retained.changes[i]!.filter_value,
       ))

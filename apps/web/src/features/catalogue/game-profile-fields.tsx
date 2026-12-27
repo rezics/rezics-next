@@ -13,7 +13,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import type { CandidateSlot } from '../../subject/candidates';
-import { classificationCandidateSlot } from './character-classification-review';
+import { candidateSlotForStatement } from '../../subject/relation-candidates';
 import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
 import { controlId, type StatementFeedback } from './statement-validation-presentation';
 import { gameFields, gameGroups, gameTarget, type GameRead } from './game-profile';
@@ -1108,7 +1108,7 @@ function GameClassificationsLive({
                               setAddress({
                                 property,
                                 candidate: draft.result.candidate,
-                                slot: classificationCandidateSlot(draft.statement, read.release),
+                                slot: candidateSlotForStatement(draft.statement, read.release),
                               });
                               setComparison(boundReview(property, draft.result.session));
                             }

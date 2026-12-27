@@ -30890,7 +30890,7 @@
         "properties": {
           "attrs": {
             "patternProperties": {
-              "^.*$": {}
+              "^[\\s\\S]*$": {}
             },
             "type": "object"
           },
@@ -30909,7 +30909,7 @@
         "properties": {
           "attrs": {
             "patternProperties": {
-              "^.*$": {}
+              "^[\\s\\S]*$": {}
             },
             "type": "object"
           },
@@ -299091,6 +299091,244 @@
         }
       }
     },
+    "/v1/realms/{realmId}/discussionSubjects": {
+      "get": {
+        "operationId": "realm.discussion_subjects",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectType",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "pattern": "^[a-z][a-z0-9_]*:[A-Za-z][A-Za-z0-9_]*$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "directoryCursor",
+            "required": false,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "threadCursor",
+            "required": false,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "coverage": {
+                      "enum": [
+                        "current",
+                        "incomplete"
+                      ],
+                      "type": "string"
+                    },
+                    "discussions": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "boardId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "title": {
+                            "maxLength": 512,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "boardId",
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 12,
+                      "type": "array"
+                    },
+                    "nextDirectoryCursor": {
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "nextThreadCursor": {
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "realmId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "selection": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "maxLength": 512,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "type": {
+                          "maxLength": 256,
+                          "pattern": "^[a-z][a-z0-9_]*:[A-Za-z][A-Za-z0-9_]*$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type",
+                        "name"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "subjects": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "minimumTopicCount": {
+                            "maximum": 7,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "name": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "type": {
+                            "maxLength": 256,
+                            "pattern": "^[a-z][a-z0-9_]*:[A-Za-z][A-Za-z0-9_]*$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "name",
+                          "minimumTopicCount"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 6,
+                      "type": "array"
+                    },
+                    "types": {
+                      "items": {
+                        "maxLength": 256,
+                        "pattern": "^[a-z][a-z0-9_]*:[A-Za-z][A-Za-z0-9_]*$",
+                        "type": "string"
+                      },
+                      "maxItems": 6,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "realmId",
+                    "coverage",
+                    "types",
+                    "subjects",
+                    "nextDirectoryCursor",
+                    "selection",
+                    "discussions",
+                    "nextThreadCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "x-action": "realm:read",
+        "x-exposure": "gate:realm_thread_tags",
+        "x-private-response": true,
+        "x-resource-types": [
+          "community.realm"
+        ]
+      }
+    },
     "/v1/realms/{realmId}/home": {
       "get": {
         "operationId": "realm.home",
@@ -314978,204 +315216,6 @@
         ],
         "x-action": "realm:manage",
         "x-exposure": "public",
-        "x-resource-types": [
-          "community.realm"
-        ]
-      }
-    },
-    "/v1/realms/{realmId}/threadTags": {
-      "get": {
-        "operationId": "realm.thread_tags",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "realmId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "tag",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "tagCursor",
-            "required": false,
-            "schema": {
-              "maxLength": 4096,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "threadCursor",
-            "required": false,
-            "schema": {
-              "maxLength": 4096,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "nextTagCursor": {
-                      "maxLength": 4096,
-                      "minLength": 1,
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "realmId": {
-                      "format": "uuid",
-                      "type": "string"
-                    },
-                    "selection": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "discussions": {
-                          "items": {
-                            "additionalProperties": false,
-                            "properties": {
-                              "boardId": {
-                                "format": "uuid",
-                                "type": "string"
-                              },
-                              "id": {
-                                "format": "uuid",
-                                "type": "string"
-                              },
-                              "title": {
-                                "maxLength": 512,
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "boardId",
-                              "title"
-                            ],
-                            "type": "object"
-                          },
-                          "maxItems": 12,
-                          "type": "array"
-                        },
-                        "id": {
-                          "format": "uuid",
-                          "type": "string"
-                        },
-                        "name": {
-                          "maxLength": 512,
-                          "minLength": 1,
-                          "type": "string"
-                        },
-                        "nextThreadCursor": {
-                          "maxLength": 4096,
-                          "minLength": 1,
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "name",
-                        "discussions",
-                        "nextThreadCursor"
-                      ],
-                      "type": [
-                        "object",
-                        "null"
-                      ]
-                    },
-                    "tags": {
-                      "items": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "format": "uuid",
-                            "type": "string"
-                          },
-                          "minimumTopicCount": {
-                            "maximum": 7,
-                            "minimum": 1,
-                            "type": "integer"
-                          },
-                          "name": {
-                            "maxLength": 512,
-                            "minLength": 1,
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "minimumTopicCount"
-                        ],
-                        "type": "object"
-                      },
-                      "maxItems": 6,
-                      "type": "array"
-                    }
-                  },
-                  "required": [
-                    "realmId",
-                    "tags",
-                    "nextTagCursor",
-                    "selection"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 200"
-          },
-          "400": {
-            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
-          },
-          "401": {
-            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
-          },
-          "403": {
-            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
-          },
-          "404": {
-            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
-          },
-          "500": {
-            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
-          },
-          "503": {
-            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {}
-        ],
-        "x-action": "realm:read",
-        "x-exposure": "gate:realm_thread_tags",
-        "x-private-response": true,
         "x-resource-types": [
           "community.realm"
         ]
@@ -357285,7 +357325,7 @@
                               "properties": {
                                 "aliases": {
                                   "patternProperties": {
-                                    "^.*$": {
+                                    "^[\\s\\S]*$": {
                                       "items": {
                                         "minLength": 1,
                                         "type": "string"
@@ -357297,7 +357337,7 @@
                                 },
                                 "descriptions": {
                                   "patternProperties": {
-                                    "^.*$": {
+                                    "^[\\s\\S]*$": {
                                       "minLength": 1,
                                       "type": "string"
                                     }
@@ -357306,7 +357346,7 @@
                                 },
                                 "labels": {
                                   "patternProperties": {
-                                    "^.*$": {
+                                    "^[\\s\\S]*$": {
                                       "minLength": 1,
                                       "type": "string"
                                     }

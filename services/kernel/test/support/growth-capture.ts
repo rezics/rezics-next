@@ -154,6 +154,7 @@ type ActiveCapture = {
   readonly physicalDatabase: (name: string) => GrowthDatabase;
   readonly run: RunCapture | undefined;
   statementRecords: StatementRecord[];
+  checkoutAttempts: number;
   foregroundStatementCount: number;
   backgroundStatementCount: number;
   plans: unknown[];
@@ -1292,6 +1293,9 @@ function instrumentPool(pool: Pool, state: CaptureState): void {
   (pool as Pool & { connect: Pool['connect'] }).connect = ((callback?: Parameters<Pool['connect']>[0]) => {
     const attribution =
       currentAttribution(state) ?? (state.active ? { capture: state.active, background: true } : undefined);
+    // pg-pool also sends pool.query through this method. Count once, before the
+    // callback and Promise paths split, including failed or unused checkouts.
+    if (attribution && !attribution.background) attribution.capture.checkoutAttempts++;
     const bind = <T extends (...args: never[]) => unknown>(fn: T): T => {
       const resource = new AsyncResource('growth-pool-checkout');
       return resource.bind((...args: Parameters<T>) =>
@@ -1395,6 +1399,7 @@ function foldedInputFor(active: ActiveCapture, elapsedMs: number) {
     backgroundControls: active.backgroundControls,
     retainedForegroundPlans: active.retainedForegroundPlans,
     includeBackends: active.includeBackends,
+    ...(active.includeBackends ? { checkoutAttempts: active.checkoutAttempts } : {}),
   };
 }
 
@@ -1758,6 +1763,7 @@ async function captureInternal<T>(
     }),
     run,
     statementRecords: [],
+    checkoutAttempts: 0,
     foregroundStatementCount: 0,
     backgroundStatementCount: 0,
     backgroundControls: { statements: 0, requestBytes: 0, responseBytes: 0 },
@@ -1906,7 +1912,11 @@ async function captureInternal<T>(
       statementErrorMessages: foreground.map(({ errorMessage }) => errorMessage),
       planDatabases: active.planDatabases,
       ...(active.includeBackends
-        ? { statementBackends: foreground.map(({ backend }) => backend), planBackends: active.planBackends }
+        ? {
+            checkoutAttempts: active.checkoutAttempts,
+            statementBackends: foreground.map(({ backend }) => backend),
+            planBackends: active.planBackends,
+          }
         : {}),
       backgroundStatements: background.map(({ text }) => text),
       backgroundRequestBytes: background.map(({ requestBytes }) => requestBytes),

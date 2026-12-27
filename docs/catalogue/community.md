@@ -136,142 +136,99 @@ An interface language change never hides an otherwise readable original.
 
 ## Subject Discussion and Questions
 
-Offer Questions alongside the open Discussion preview on the general Subject overview and as a link at the
-mixed feed. It filters that feed at `/questions`. Keep it out of the overview bar and the view directory.
-The mixed feed links to Questions and Quotations. On Questions, link directly to Discussion beside the work
-identity and place the admitted Ask action by the heading. Each page names the task once, without an active
-filter linking back to itself. Offer newest first (default) and oldest first beside the heading. Order the
-entire feed by first publication. Switching order restarts only the feed and keeps the Realm directory and
-publication place. Keep the ordered window in continuation, publication and question returns.
-The [reply search](../../apps/web/src/threads/navigation.md#search-replies-across-discussions) following the
-current list uses that same window. A question result carries the original question anchor. Quotations
-stay out of the search.
-A rating question defines a score, and Realm question management configures rating questions. Neither belongs
-in reader Q&A. The overview link adds no feed read and carries no question count.
+A book club publishes a meeting notice without attaching the book. The notice belongs in the
+club's discussions. It can also appear on the book's general Discussion page if an editor chose
+the club as a dedicated source. It won't appear in the book's discussion list scoped to that club.
 
-On wide screens show related Realms beside Discussion. On phones put the feed first and link to the directory
-below it. Each list keeps its own continuation. The Questions page shows only the filtered list. Choosing Ask
-in a related Realm selects the publication place without restricting the list or granting permission to post.
-Switching back to Global keeps the question cursor. Use current publication advice for the composer.
+| Where the reader starts | What the reader can find |
+| --- | --- |
+| [Realm discussions](../../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories) | Discussions published in this Realm, including those without a Subject. Choosing a catalogue category leaves this list unchanged. |
+| A book on the Realm's [Works shelf](../../apps/web/src/community/realm-community/category-row.tsx) | [Scoped Discussion](../../services/kernel/src/content/discussions-contract.md#subject-threads) requires both that publication place and a reference to the book in the current opening Post. |
+| [General Subject Discussion](../../services/kernel/src/content/discussions-contract.md#subject-community-feed) | Readable openings referencing the Subject across places, discussions and reviews from dedicated Realms, and direct quotations. Each thread appears once and keeps its publication place. |
+| **Questions** | Each question must be marked as such and reference the Subject in the opening, including questions in a dedicated Realm. |
 
-From a Global or Realm discussion list, a reader can ask about a Subject directly or browse its existing
-questions first. Both routes preserve the original list filters and page for the return after composing.
-A visitor who cannot post can still return from Questions. Only a discussion list in the same locale and
-publication place qualifies. Changing the place drops that return. The list address stays in navigation
-and never changes the Subject feed query or grants posting access.
+A reply can link to a second book without adding the thread to that book's lists. A book reference
+in the opening can qualify it for Subject Discussion and for
+[Linked subjects](../../services/kernel/src/content/realm-discussions-contract.md#linked-discussion-subjects)
+in the Realm. Neither placement implies the Realm's endorsement of the book.
+The [Realm reading](context.md#realm-context) determines which facts the page presents.
 
-An adopted Realm can appear in the directory. Subject editors can mark one associated Realm as official and
-opt in dedicated Realms as additional feed sources. Within the feed, opening discussions, reviews, questions and
-direct quotations link to their existing details. A Realm with multiple subjects contributes directly
-referenced content through the ordinary Subject index. Questions lists classified openings for the same
-Subject. A reader can ask from that Subject with the selected publication place and return to Questions
-after posting. Opening a question preserves its Subject, publication choice and cursor. The Thread return
-focuses that question’s primary link in the current window, or the Questions region if the row is gone.
-A discussion preview links its heading to the full list. A sparse page with a continuation still offers
-a way forward. Keep the opening licence with the author and date. For discussion, question and review
-cards, the reply count opens the readable conversation at Replies, including for guests. The mixed feed
-retains both cursors, order and place in this return. The thread must reference that Subject and match the
-requested row. Restore focus to the same reply link if still present, otherwise to the feed. Browser Back
-uses the original history entry and reader. A later choice of focus wins.
+### Choose related Realms and sources
 
-The [Thread reader](../../apps/web/src/threads/actions.md#accepted-answers) owns the gated answer preview and
-announces selection after confirming the exact reply revision.
+**Related Realms** lists readable communities that publish this Subject in their catalogue.
+A discussion about the book alone cannot put the club in the directory. On wide screens show
+the directory beside Discussion. On phones, link to the directory below the feed. The
+[Web reader](../../apps/web/src/features/pages/subject-discussion-read.ts) pages them independently.
 
-Quotations uses current direct work and speaker relations on the general Subject page. A selected Context
-can still expose quotations through its declared relations. Source references, speaker and credited creator
-remain independently disclosed on the quotation reader.
+With Global `context:adopt`, open [Realm settings](../../apps/web/src/community/subject-community-realm-settings.tsx)
+in this directory. Choose up to four Realms dedicated to the Subject as sources. Reserve this choice
+for groups whose discussions and reviews belong here even without a direct reference. A club covering
+many books can contribute through direct references alone. You can also mark one community as
+the **Official Realm**. That designation adds no posts or publication rights.
 
-[Content feed contract](../../services/kernel/src/content/discussions-contract.md#subject-community-feed) ·
-[Quotation candidate contract](../../services/kernel/src/semantic/docs/subject-reading.md#subject-community-quotation-candidates)
+[Source selection](../../services/kernel/src/community/docs/subject-discussions.md#related-realms-and-subject-discussion-sources)
+rechecks the adoption and the reader's access. [Remove a source while keeping it official](../../services/kernel/test/content/subject-community-feed.test.ts).
+In the book club example, the meeting notice drops out of the book's mixed feed. Directly referenced
+openings stay eligible and the club still hosts the notice.
+
+### Ask and return
+
+Offer **Questions** alongside a ready general Discussion preview on the Subject overview, including
+an empty first page. The link adds no feed read or count. Keep it out of the overview bar and view
+directory. The [mixed feed](../../apps/web/src/features/pages/subject-discussion-view.tsx) links to
+Questions and Quotations. On `/questions`, show the filtered feed, a link back to Discussion and
+the available **Ask a question** action. Realm rating questions define scores separately from reader Q&A.
+
+Choosing **Ask a question** beside a related Realm selects where to publish. The list still covers
+directly related questions across places. Switching back to Global keeps the question cursor. Check
+[creation advice](../../apps/web/src/features/pages/subject-community-entry/README.md#creation-entry)
+for this Subject and place before offering the composer. From a Global or Realm discussion list,
+asking directly or browsing Questions first preserves the list's filters and page for return, even
+if posting is unavailable. Changing the place drops that return. Only a same-locale list qualifies.
+
+Order the mixed feed and Questions by first publication, newest first by default. Switching order
+restarts the feed and keeps the Realm directory and publication choice. Keep the order and window
+through paging and publication. A sparse page can still offer a continuation.
+[Reply search](../../apps/web/src/threads/navigation.md#search-replies-across-discussions) uses the
+current window, excludes quotations and keeps each question's anchor.
+
+A reply count opens the conversation at Replies, including for guests. The
+[Thread return](../../apps/web/src/features/pages/subject-community-navigation.ts) requires a direct
+Subject reference and a matching row, even when a dedicated Realm supplied the card. For a notice
+without that reference, use the browser's **Back** button. An admitted return retains both cursors,
+order and publication choice. Restore focus to the question or reply link, falling back to its region when
+the row disappears. A later focus choice wins.
+
+The [Thread reader](../../apps/web/src/threads/actions.md#accepted-answers) owns the gated answer
+preview and announces selection after confirming the exact reply revision. The general page finds
+[quotations](../../services/kernel/src/semantic/docs/subject-reading.md#subject-community-quotation-candidates)
+through current direct work and speaker relations. A selected Context can expose quotations through
+its declared relations. Check source references, speaker and creator separately on the quotation reader.
 
 ## Community cards
 
-Content's `listSubjectThreads` and `SubjectThreadsResponseSchema` add current context and reaction freshness; the
-retained producer's `reviewContext` supplies a current question, not a historical scale snapshot. The generated
-client still declares ordinary ThreadView rows. The default reader consumes Content's installed current card
-through the existing generated method: disclosed
-thread authors, document language/spoiler presentation, opening-post-owned media and public activity coverage.
-Its exact/lower-bound reply count remains independent of nullable last activity; missing coverage is unavailable.
-The optional versioned `card` seam separately binds historical citation, media and activity to the exact first-post
-revision without changing generated declarations. It remains a historical interface, not evidence that the installed
-producer supplies historical scale, lifecycle or original-target facts. `recorded` must exactly equal the
-first post's citation. `question` supplies its own historical id, revision,
-label and min/max/step; current lifecycle is separate. `originalTarget` retains its id/label even when `mergedInto`
-names the current Subject. Withheld citation has no partial provenance. Media must belong to the same thread and
-be declared and referenced by that exact document; it uses the existing media renderer without hydration. Native
-activity, reaction counts/freshness and citation disclosure use their existing owners. Runtime selected-card action
-advice is parsed separately from historical presentation and retained only as four control states; generated
-declarations and `reviewContext` grant no actions. Accounts retains Realm membership, Semantic retains
-identity/context authority, and Content remains the action authority.
+A card links to the original thread. Keep the opening licence with the author and date. An unavailable
+reply count differs from zero and from a lower bound. Read the opening's media and spoiler rules with
+that revision. When the opening changes, retire the old card and its actions together.
 
-Bind controls only to Content's current selected-card advice on the exact thread and opening-post revision;
-`post.create` opens that thread's existing reply owner, and new-thread creation stays unavailable until
-Content supplies a concrete Board target. Current `reviewContext` grants neither historical provenance nor
-action authority.
+[Web's card reader](../../apps/web/src/features/pages/community.md#current-thread-projection) checks the
+Subject, place and kind for a scoped region. The recorded review citation identifies the author's vote.
+The current question in `reviewContext` cannot establish the historical scale. Follow the
+[historical card contract](../../apps/web/src/features/pages/community.md#consumer-card-seam) for the
+exact citation, original target and revision-specific media.
 
-Render Content's current card disclosures independently of historical citation; retain exact/lower-bound
-public activity and at most two opening-post-owned images, and never fill withheld native authors from the public author batch.
-
-The native card's media container is the opening post and each image must be declared and referenced by that exact
-document. Spoiler content stays behind the existing disclosure. Admitted overflow uses the existing report menu,
-original canonical thread target and route verification configuration; absent configuration links to the thread owner.
-Selected opening-revision replacement retires the complete card even when control states happen to be equal.
-The historical extension alone retains its thread-container contract; current native cards never fabricate it.
+Use current action advice for the exact thread and opening revision. Reply opens that thread's
+composer. A new discussion uses the [list entry](../../services/kernel/src/content/subject-entry.ts)
+for the requested Subject, place and kind. Even an empty list can offer creation. A readable row
+supplies no such permission.
 
 ### Community reading cost
 
-- **Session:** Session/CSRF and exposure replacement uses the existing cache observers and adds zero reads.
-- **Page:** One native page per region (five overview/twenty full-view rows) and at most one shared author batch for ordinary rows; zero
-  added question, vote, media or per-card reads. The page supplies each card's current reaction/viewer baseline and
-  watch baseline. Sparse continuation never refills. Retry repeats the opaque cursor. A full region mounts at most
-  twenty reaction controls and twenty watch controls.
-- **Commands:** Each deliberate reaction change sends one exact-thread write with one idempotency key; an
-  unresolved intent retries that same key. Each watch toggle sends the one desired-state PUT/DELETE currently
-  admitted by the page, and exact retries repeat the same desired state. A confirmed watch transition spends that
-  page's advice, so the inverse control waits for a fresh native page. There is at most one pending reaction command and one pending watch command per
-  card: twenty of each in a full region. Reply opens the existing thread `post.create` owner. Overflow opens the
-  existing thread report owner. New-thread creation has no concrete target and is not mounted here.
-- **Readbacks:** Neither reaction nor watch reads on mount. A successful reaction write performs at most one exact
-  thread readback; a deliberate reaction recovery check also performs one read. At most twenty current reaction
-  snapshots are retained, each with at most seven counters, one viewer slot and one freshness pair (140 counters
-  total). Watch performs no automatic readback; each deliberate Check again performs one GET, and at most twenty
-  one-boolean watch states are retained. There is no read history or action polling. At most twenty reaction and
-  twenty watch readbacks can be in flight for a full region.
-- **Bound:** Source row ≤2 MiB + 64 KiB JSON bytes; page ≤`limit * rowBytes + 64 KiB`, or 43,319,296 at twenty;
-  card extension ≤32 KiB; normalized thread ≤48 KiB. Text fields ≤4096 UTF-16 units, review summaries 280, discussion openings 2048, licences 128,
-  language tags 64, timestamps 40, decimal source/freshness positions 20. Realm title ≤2048 units/4096 UTF-8 bytes.
-  Native media admission inspects ≤32 supplied images within 32 KiB and respects the document order.
-  Each retained card has ≤32 images with ≤12 derivatives each, hence ≤640 images/7,680 derivative entries per full region,
-  media credit text ≤1024 units, credit licence ≤80 ASCII characters, ≤4 unique obligations, dimensions ≤65536,
-  placeholders ≤128/64 units. Seven reaction counters per thread are never summed. Counts are safe integers,
-  scale units 0–4096, revisions positive int32. Action advice is capped at 512 KiB JSON per card, two references,
-  256 operations per reference and 64 UTF-16 units per action/operation-id string. A twenty-row page inspects at
-  most 10 MiB of action advice. Web retains four fixed control states at ≤128 JSON bytes per row, ≤2560 per region;
-  operation lists and command history are discarded. Cursor ≤4096 units,
-  ≤12,288 UTF-8/24,576 JSON-escaped bytes; local observation UUID 36 ASCII characters. Byte admission caps are
-  stricter when several text maxima coincide; oversized extensions withhold only dependent presentation.
-- **Memory and Growth:** One raw accepted window, one normalized window (≤20 × 48 KiB), one context/cursor,
-  ≤20 author keys, ≤2560 JSON bytes of action state, ≤20 pending reaction intents, ≤20 pending watch commands,
-  and ≤20 reaction snapshots (≤140 counters) per region, and no retained prior card tree or source registry. Watch
-  status retains at most twenty booleans. Admission temporarily creates
-  page JSON/UTF-8 copies and one row/card/normalized-row copy at a time. Parsed-document and JS object overhead
-  remains additional; these are logical admission bounds, not exact heap measurements or a transport-input cap.
-  Native author display name/handle each retain ≤4096 units, presentation language ≤256 units, and activity one public count/source pair. Projection/rendering/source comparison is O(N + admitted bytes), N≤20. Consumer checks at 1/5/20 rows do not
-  establish Content's raw80 or independent 256/1024/4096 growth evidence. Control concurrency remains bounded at
-  one owner of each action type per row; repeated network attempts require deliberate user actions and add no
-  retained command history. The [page reader contract](../../apps/web/src/features/pages/README.md) defines the closed seam.
+Use [Web's page and command limits](../../apps/web/src/features/pages/community.md#cost) for card
+projection, retained data, action retries and readbacks. Compare the [scoped read](../../services/kernel/src/content/discussions-contract.md#cost-listsubjectthreads-context)
+with the [mixed feed](../../services/kernel/src/content/subject-community-feed.ts). A failed page
+retries its original cursor. An expired cursor requires a fresh first page.
 
-Community pages decode only against their planned native request and its row limit; missing request metadata
-or malformed rows make that region unavailable. The DTO omits place, so native board placement remains authoritative.
-
-Every completed community read starts a fresh local visit even at the same URL; retired cleanup cannot
-retire its replacement. Local visit identity grants no native authority. Continuation and retry retain the opaque
-cursor within Content's nonempty 4096-character bound; continuation and recovery links have 44px minimum targets.
-
-A retired native observation stays unavailable through an away/back browser epoch; only a fresh native
-observation may admit cards again. Mounted regions observe the existing session/CSRF and exposure caches, retire
-their cards, media inspection/retry, citations and activity on replacement, and return a removed card's
-keyboard focus to the surviving heading.
-
-Review the current reading as a visitor, member and author. Include unavailable actions, recovery,
-zero scores, a changed scale, a retired question, a merged target and hidden context.
+[Check the page](../../apps/web/src/features/pages/community.md#check-a-page) as a visitor, member
+and author after revoking access or changing the opening revision. Confirm that a retired card cannot
+reappear on Back under another account.

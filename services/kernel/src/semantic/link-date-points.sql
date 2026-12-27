@@ -1,17 +1,18 @@
 -- One receiver page. Return only proven empty slots or single native assertions.
 -- A missing output address always goes through the full reader.
-SELECT wanted.idx, s.type, latest.revision, COALESCE(p.link_date_version, 0)::text AS version,
+SELECT wanted.idx, s.type, s.revision, COALESCE(p.link_date_version, 0)::text AS version,
        f.statement_id::text AS candidate_id, f.body #>> '{value,content,time}' AS published_time
 FROM jsonb_to_recordset(:points::jsonb) AS wanted(idx integer, route integer, subject_id uuid, slot_id uuid)
 JOIN LATERAL (
-  SELECT type FROM semantic.subject
+  SELECT type,
+         COALESCE(CASE WHEN pg_current_xact_id_if_assigned() IS NULL THEN current_revision END, (
+           SELECT revision FROM semantic.revision
+           WHERE route=wanted.route AND subject_id=wanted.subject_id ORDER BY revision DESC LIMIT 1
+         )) AS revision
+  FROM semantic.subject
   WHERE route=wanted.route AND subject_id=wanted.subject_id AND visibility='visible'
   LIMIT 1
-) s ON true
-JOIN LATERAL (
-  SELECT revision FROM semantic.revision
-  WHERE route=wanted.route AND subject_id=wanted.subject_id ORDER BY revision DESC LIMIT 1
-) latest ON true
+) s ON s.revision IS NOT NULL
 LEFT JOIN LATERAL (
   SELECT target FROM semantic.redirect
   WHERE route=wanted.route AND subject_id=wanted.subject_id ORDER BY sequence DESC LIMIT 1

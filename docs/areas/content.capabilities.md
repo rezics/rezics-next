@@ -177,7 +177,7 @@ grants, protected non-member and guest.
    Verify those grants still exist and can be used again after the ban is lifted. Public
    reading stays public. A moderator’s authority in this Realm cannot act in the other.
 4. Verify discussion and moderation without a catalogue. Before choosing a Context there
-   are no category identities. Reject an unreadable choice. Select a readable Context both at
+   are no catalogue category identities. Reject an unreadable choice. Select a readable Context both at
    creation and later. Characters, Works and Concepts each receive a distinct stable identity
    on first configuration, even when empty. Replay and change the Context. The same three
    rows and IDs survive.
@@ -199,6 +199,10 @@ grants, protected non-member and guest.
 [Subject discussion](../../services/kernel/test/content/realm-subject-discussion.test.ts) ·
 [Served Realms](../../apps/web/tests/native/native-realms-spaces.host.test.ts) ·
 [First protected reader](../../apps/web/tests/native/protected-realm-members.host.test.ts)
+
+For a [discussion classification](content/classification.md), distinguish opening references
+and independently governed assignments from those publication shelves. Keep the same Thread
+identity when it appears through multiple filters.
 
 ## Home and discovery
 

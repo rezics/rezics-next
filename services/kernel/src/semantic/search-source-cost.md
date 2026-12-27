@@ -33,6 +33,13 @@ is not this bound.
 
 ## Ready read
 
+[Header reads](search-source-subjects.sql) still probe each routed Subject, selection readiness and
+latest redirect. The [editorial head](docs/subject-reading.md#current-editorial-revision) saves one
+latest-revision descent per verified input on a read without an assigned transaction ID. Reserve the
+original point on fallback. For two observations of 101 holders and two shared targets the card reader
+can avoid 206 descents. Separate [visitor points](public-filter-identity-points.sql) for 101 self pairs
+at each end can avoid another 202. These savings change neither statement counts nor Access charges.
+
 A ready snapshot, with current facts and the response window fixed, does this native
 work per call:
 
@@ -90,13 +97,31 @@ window, and at most `B` disjoint leaf results enter disclosure after the owner i
 Other ordinary Search requests keep their single bounded probe. An overflow indication
 cannot establish absence of an unexamined relation.
 
-## Cold fold
+## Selection writes and cold fold
 
-New Subjects insert `search_selection_state` ready. Old Subjects resume through
-`search_rebuild_one(route, subject_id)`, which folds one fact or adoption and keeps
-its cursor. The insert trigger already serializes that Subject's selection-state row.
-A read-only snapshot must not loop rebuilds. Charge each fold step on its own visit;
-do not attribute the historical rebuild to a later ready read.
+New Subjects insert `search_selection_state` ready. Live statement and Global adoption
+triggers and `search_rebuild_one(route, subject_id)` lock this row before reading slots.
+Only a miss attempts to insert pending state and repeat the locking lookup. A cold
+step folds one Fact or adoption and saves its cursor, or advances one phase. Charge
+each step to its own visit outside the read-only snapshot. Pending state stays
+unavailable until both phases finish.
+
+An ordinary compact assertion pays the state lock, one slot lookup, one candidate
+retraction lookup, the exact recorded-transaction revision lookup and a selected
+upsert. The Fact remains authoritative. The projected row keeps its revision and
+source. Each compact-only slot avoids one heap insert, one primary key entry and one
+Subject foreign key check. Subsequent assertions in that slot save insert attempts
+only. A retraction retains its greatest sequence even if the assertion has yet to
+arrive. An inactive selected row can also remain.
+
+`search_selection_slot` contains only expanded slots. Expansion inserts head zero
+unless a marker exists, then removes compact selections only. A newer Global
+adoption stores its positive head even for an empty result, clears the old selections
+and installs up to 32 replacements from their candidate revisions. Older or equal
+heads leave the slot alone. Keep these markers and retractions with the selected
+rows and cursor on restore. Absence of a marker says nothing about readiness or
+whether a Book has statements. [Pristine Book reads](list-pristine-books.sql)
+also exclude statement Facts and candidates independently.
 
 ## Currentness
 

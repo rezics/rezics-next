@@ -8,8 +8,8 @@ the same novel, maintain different reading lists and make independent moderation
 
 ## Find and join a group
 
-Open the **Realms** directory, choose a community and check **About**. Visit **Discussions**
-to see what you can read. Use **Join** where the Realm allows people to join directly.
+Open the **Realms** directory, choose a community and check **About**. Read the latest
+discussions and choose **Join** where the Realm allows people to join directly.
 If your request was received and membership is still pending, choose **Check membership**.
 This checks your status without sending another request. If you can participate after joining,
 **Getting started** suggests a discussion or offers to start one. Open a thread to see whether you can reply.
@@ -33,6 +33,36 @@ link. A public group with the same name may be a different Realm.
 3. Use your browser's **Back** button and choose **Try again**, or reopen the original
    link. If the change is still pending, the same missing page can appear.
 
+## Find discussions in a Realm
+
+On the Realm home page, select **Recent discussions** to open **All discussions**.
+Use **Search opening posts** or choose **Questions only** in the filters. To search replies,
+choose up to four discussions on the page. The general **Discussions** page outside the
+Realm lists threads published in Global.
+
+### Find a book in Categories
+
+If the Realm has an encyclopedia, **Categories** groups its entries into **Characters**,
+**Works** and **Concepts**. Choose **Works** and select a book to read discussions about
+it in this Realm. **Open entry** takes you to the encyclopedia page instead.
+**Latest in this Realm** still covers the whole group.
+
+You can't create a forum section here or move a thread into **Works**. To discuss
+a book the group hasn't added, [start a thread](posts.md#start-a-thread)
+in the Realm and select the book as a Subject.
+
+### Find a discussion by subject
+
+In a public Realm, open **Classification** and choose the type of thing you have in mind.
+For example, choose **AI model** and pick a model to see discussions that link it in
+their opening Post. Open the model itself to check its identity. **Copy link** shares
+the selection. **Back** returns you to the list. You need a signed-in account and
+separate platform permission. The Realm can use this directory without an encyclopedia.
+
+Counts are minimums. Search and title order apply to the current page. Use **Find subjects
+across REZICS** to look beyond it. A suggestion still needs a matching discussion here.
+Continue past empty pages when offered. If coverage is incomplete, retry later.
+
 ## Start a Realm
 
 Choose **Create Realm**. You can leave the encyclopedia closed. As owner you can manage
@@ -47,10 +77,11 @@ Choose **Check member status** to see whether the membership is current. If the 
 fails, retry the status check. A member can reopen the original link or use **Your Realms**.
 Removing the member ends access through that membership. Other access can remain.
 
-A writing workshop can start with discussions alone. If the group wants a shared
-encyclopedia, enable it in **Settings** and select Subjects for Characters, Works or Concepts.
-A discussion can still reference a Concept outside that selection. Removing a character
-from the Realm's encyclopedia leaves its [Catalogue entry](../knowledge/catalogue.md) intact.
+To add an encyclopedia, open **Encyclopedia catalogue (optional)** in **Settings** and
+choose a Context for the group's reading of the facts. You can switch Contexts later,
+but you can't turn the encyclopedia off. Adding Subjects to the shelves requires separate
+publishing permission. Withdrawing a book leaves its [Catalogue entry](../knowledge/catalogue.md)
+and the Realm's discussions about it in place.
 
 ## Write rules readers can report
 

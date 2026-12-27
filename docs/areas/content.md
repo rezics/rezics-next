@@ -25,7 +25,8 @@ author withdraws access, following the citation cannot reopen the withdrawn chap
   history, attachment, reaction count or notification.
 - **A community can start small.** A Realm can open for discussion without an encyclopedia.
   Membership, following, moderation and publication have independent effects. Choosing a
-  catalogue later keeps the Realm’s identity and creates stable local categories.
+  catalogue later keeps the Realm’s identity and creates stable shelves for published Subjects.
+  [Classifying discussions](../realm-classification.md) has its own evidence and governance.
 - **A score is interpretable.** A reader can distinguish their answer, a published quotation,
   the current group average and a ranking score. The question, population, scale and disclosed
   evidence support the comparison. A private Realm cannot supply a public score.
@@ -66,6 +67,9 @@ exact revision selection, controlled interruption, restoration boundaries and me
 [Web acceptance](web.md#acceptance) independently covers discovery, Library, Studio and
 the reader on the same candidate. Check that a chapter link still opens the intended
 chapter after a move and that readers receive one complete released revision.
+
+Use [discussion classification cases](content/classification.md) for the proposed forum extensions.
+Keep the current publication place and grant boundaries until the applicable journeys are admitted.
 
 For a community change, use the [connected journeys](content.capabilities.md#connected-journeys)
 with a second reader and actual access changes. Compare [ratings and reviews](content.capabilities.md#ratings-and-reviews)

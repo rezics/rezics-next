@@ -31,9 +31,9 @@ installs may remain; the next ordinary invocation repeats and validates the whol
 an installed-version registry or internal retries. This proves adapter installation only; population, Source and
 permission readiness retain their separate gates.
 
-The native representation follows OpenSearch 3.9.0's
-[`StoredScriptSource`](https://github.com/opensearch-project/OpenSearch/blob/4ee42a94e87f66fbf1e62a9871b1b87f91e02472/server/src/main/java/org/opensearch/script/StoredScriptSource.java)
-and [`GetStoredScriptResponse`](https://github.com/opensearch-project/OpenSearch/blob/4ee42a94e87f66fbf1e62a9871b1b87f91e02472/server/src/main/java/org/opensearch/action/admin/cluster/storedscripts/GetStoredScriptResponse.java).
+The native representation follows OpenSearch 3.10.1's
+[`StoredScriptSource`](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/script/StoredScriptSource.java)
+and [`GetStoredScriptResponse`](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/action/admin/cluster/storedscripts/GetStoredScriptResponse.java).
 Native controls also substitute compiler options while preserving the released source and retain an already
 installed `subjects-search-v1` across failed installation and repeated recovery. Older versions remain untouched;
 they do not expand the fixed required installation set.
@@ -280,6 +280,17 @@ On Discovery, up to eight ready distinct homes can share a dispatch.
 The [dispatch window](../discovery-book-dispatch.ts) starts immediately from idle.
 While busy it seals at capacity or 50 ms after the last group sealed.
 The 100 ms refresh clock is independent. Every item retains its own winner check.
+
+For `n` [eligible Discovery Book births](book-publication.md#pending-book-publications-and-fresh-ranks)
+with an indexed keyword and word count that settle on the first attempt,
+intent and settlement advance the repair revision `2n` times under the same
+lane locks. Settlement alone records the `n` rank transitions.
+This saves one history entry and one update
+of the 135-integer term frontier per copy. Four such copies fit the detailed history
+of one lane when no other transitions intervene. Copy writes, SQL submissions,
+physical receipts and checkpoint work are unchanged. A
+[lost readback](../../../test/search/discovery-book-birth-publication.test.ts)
+requires the ordinary retry work.
 
 Dispatch compares the writer token, transaction and admission cut, then retains the
 original external version and document digest. Settlement revalidates the compact

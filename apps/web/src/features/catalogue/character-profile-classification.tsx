@@ -14,6 +14,7 @@ import { pageText } from '../pages/data';
 import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
 import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
+import { candidateSlotForStatement } from '../../subject/relation-candidates';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import {
   advanceChangedSetReview,
@@ -63,7 +64,6 @@ import {
 } from './reference-reuse';
 import {
   bindClassificationReview,
-  classificationCandidateSlot,
   selectedClassificationTarget,
   classificationAdmitted,
   classificationChanges,
@@ -1329,7 +1329,7 @@ function CharacterClassificationLive({
                         setReviewTrigger(undefined);
                         reviewTrigger.focus();
                       }}
-                      slot={classificationCandidateSlot(draft.statement, read.release)}
+                      slot={candidateSlotForStatement(draft.statement, read.release)}
                       transport={reviewTransport}
                     />
                   </div>

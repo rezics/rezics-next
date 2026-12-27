@@ -18,7 +18,6 @@ import {
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { assetCoveragePlan } from './asset-population.ts';
 import { prepareSubjectLiteral, subjectLiteralOperand } from './subject-literal-build.ts';
-import { nativeQueryValues } from '../database/native-source-query.ts';
 import lockLiteral from './subject-literal-lock.sql';
 import fallbackLiteral from './subject-literal-fallback.sql';
 import { isBookViewRequest } from './discovery-request.ts';
@@ -491,6 +490,7 @@ function isNameOrderedTypeCapture(
 
 type NativePitPayload = {
   pit_id: string;
+  _shards: { total: number; skipped: number };
   hits: {
     total: { value: number; relation: 'eq' | 'gte' };
     hits: {
@@ -616,10 +616,7 @@ export async function queryPublicFilterConsumerPit(
   if (record(body) && typeof body.pit_id === 'string' && retainPit) await retainPit(body.pit_id);
   if (status !== 200) throw new SearchUnavailableError('Native consumer PIT query did not complete');
   admitPitPayload(body, plan, queried.consumer.physicalTarget);
-  if (
-    singlePrimary &&
-    (!record(body) || !record(body._shards) || body._shards.total !== 1 || body._shards.skipped !== 0)
-  )
+  if (singlePrimary && (body._shards.total !== 1 || body._shards.skipped !== 0))
     throw new SearchUnavailableError('Literal evidence left the scored reader');
   const evidence = evidencePlan ? readSubjectMatchEvidencePage(body.hits.hits, evidencePlan) : undefined;
   const result: SearchResult = {
@@ -1574,6 +1571,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       unavailable,
       take,
       takePreparation,
+      matchLiteralInputs(definition: PublicFilterCost, registration: PublicFilterCost) {
+        // First matched the paid definition and registration instead of reading
+        // both again during recovery. Count only those lookup inputs once.
+        // A cold resolution or a registration retry grants no additional room.
+        preparationInputKeys += Math.min(12, definition.inputKeys) + Math.min(8, registration.inputKeys);
+      },
       native,
       pool,
       inputLimit,
@@ -1689,6 +1692,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     capturedCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation' | 'bookRequest'> & {
       queried: PublicFilterQueriedObservation;
       adoptedWork?: string;
+    };
+    /** One opening only. Work is a comparison operand, never a substitute for enrollment. */
+    literalDelivery?: {
+      queried: PublicFilterQueriedObservation;
+      expectedWork: string;
+      cut: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation' | 'bookRequest'>;
     };
     completedBookWindow?: Readonly<{ execution: string; window: string; work: string }>;
     deferredBookWindow?: DeferredBookWindow;
@@ -4574,6 +4583,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     m: Meter,
     context: PublicFilterConsumerContext,
     facetObservation?: FacetObservation,
+    opening?: {
+      page: Page;
+      resolved: { definition: PublicFilterSourceDefinition; cost: PublicFilterCost };
+      registered: { consumer: PublicFilterConsumer; cost: PublicFilterCost };
+    },
   ): Promise<PublicFilterConsumerCapture | undefined> {
     if (!bootstrapBinding(binding)) return;
     const {
@@ -4674,13 +4688,41 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (!work.facetPopulation) return m.unavailable('source_pending');
       return retire();
     }
-    const recovered = m.takePreparation(await binding.recover({ bootstrap: saved.bootstrap }, context));
+    // Only an already transferred literal can take this read-only path. Missing
+    // native composition uses ordinary recovery. A refused sighting cannot retry
+    // through recovery, which could itself perform an adoption.
+    const delivery =
+      opening &&
+      work.scoredLiteral === true &&
+      registration.partition === 0 &&
+      publicFilterSourceOrigin(config.source)?.pool === config.pool &&
+      isDeepStrictEqual(work, {
+        ...initialCaptureWork(registration, work.bootstrap),
+        queried: q,
+        adopted: true,
+        scoredLiteral: true,
+      })
+        ? await advanceNativePublicFilterPreparation(
+            binding,
+            { source: config.source, literalDelivery: q, registration: registration.id },
+            context,
+          )
+        : null;
+    const recovered = m.takePreparation(delivery ?? (await binding.recover({ bootstrap: saved.bootstrap }, context)));
     if (
       recovered.status !== 'adopted' ||
       !isDeepStrictEqual(recovered.queried, q) ||
       !isDeepStrictEqual(retainedBootstrap(recovered.bootstrap), work.bootstrap)
     )
       return m.unavailable('source_pending');
+    if (delivery && opening) {
+      if (
+        !isDeepStrictEqual(q.consumer, opening.registered.consumer) ||
+        !isDeepStrictEqual(recovered.bootstrap.definition, opening.resolved.definition)
+      )
+        return m.unavailable('observation_lost');
+      m.matchLiteralInputs(opening.resolved.cost, opening.registered.cost);
+    }
     try {
       await physical(q, m, context);
       // Native recovery has already joined the exact observation to its live publication.
@@ -4725,6 +4767,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     if (work.facetPopulation === undefined) {
       if ((await release()).rowCount !== 1) return m.unavailable('source_pending');
       own(q, context, m);
+      if (delivery && opening) {
+        const { definition, covered } = recovered.bootstrap;
+        opening.page.literalDelivery = {
+          queried: recovered.queried,
+          expectedWork: saved.work,
+          cut: { definition, covered },
+        };
+      }
     }
     return { status: 'captured', queried: q, repair: repaired, cost: m.cost };
   }
@@ -5202,7 +5252,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         }
       }
       if (!publication && !config.discoveryTarget && registered.consumerBootstrap !== null) {
-        const resumed = await resumeUnpublishedPreparation(registration, snapshot, m, context, facet);
+        const opening =
+          page && !previous && !facet && snapshot === 'prepared' && subjectLiteralOperand(canonical)
+            ? { page, resolved, registered }
+            : undefined;
+        const resumed = await resumeUnpublishedPreparation(registration, snapshot, m, context, facet, opening);
         if (resumed) return resumed;
       }
       if (!bootstrapBinding(binding)) return m.unavailable('source_pending');
@@ -5611,6 +5665,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const preparing = () => ({ status: 'preparing' as const, queried: q, cost: m.cost });
     let use: CustodyUse | undefined;
     const planWindow = async (restored?: Awaited<ReturnType<typeof join>>, client?: PoolClient) => {
+      const delivery = page?.literalDelivery;
+      if (page && delivery) {
+        delete page.literalDelivery;
+        if (mixed || prefix || page.id !== null || page.use || !isDeepStrictEqual(delivery.queried, q))
+          return m.unavailable('observation_lost');
+      }
       if (page?.use) {
         if (page.use.observation !== q.snapshot.observation) return m.unavailable('observation_lost');
         use = page.use;
@@ -5635,6 +5695,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         use = acquired.use;
         m.take(acquired);
         enrolledWork = acquired.consumerWork;
+        if (delivery && enrolledWork !== delivery.expectedWork) return m.unavailable('observation_lost');
         enrolledWindow = acquired.previousWindow;
         if (page && acquired.bookRankCut) page.bookRankCut = acquired.bookRankCut;
       }
@@ -5658,7 +5719,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         completed && retainedCut && page?.tail === completed.execution && prefix?.execution === completed.execution
           ? completed
           : undefined;
-      const cut = bookCut ?? retainedCut ?? restored ?? (await join(q, undefined, m, context, restorePage));
+      const cut =
+        delivery?.cut ?? bookCut ?? retainedCut ?? restored ?? (await join(q, undefined, m, context, restorePage));
       const plan = cut.bookRequest?.capture ?? cut.definition.capture;
       if (
         page &&
@@ -5863,6 +5925,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         rankedBook && page && restoringMixed && page.bookRankContinuation && canCommitPopulationRole(page);
       return {
         cut,
+        sealedDelivery: delivery !== undefined,
         use,
         plan,
         previous,
@@ -5978,6 +6041,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if ('status' in planned) return planned;
       const {
         cut,
+        sealedDelivery,
         use: activeUse,
         plan,
         previous,
@@ -6011,9 +6075,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       const observed = page ? undefined : await observe(q, null, undefined, m, context);
       if (observed && !observationIsDisclosableFromUnknown(observed)) return preparing();
-      // A literal continuation already proved a complete seal at admission.
+      // Native delivery and literal continuation both prove a complete seal at admission.
       // Each seek checks it again with the reference, including same-page refills.
-      if (!(work.scoredLiteral && prefix) && (await finishPreparationBuild(work, q, m, context)) !== 'complete')
+      if (
+        !(work.scoredLiteral && (sealedDelivery || prefix)) &&
+        (await finishPreparationBuild(work, q, m, context)) !== 'complete'
+      )
         return preparing();
       if (!rankedBook) await physical(q, m, context, 'current', !!page);
       // Reserve this attempt before external dispatch. An uncertain engine result cannot regain allowance.
@@ -6287,6 +6354,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             }
             throw error;
           }
+        } else if (work.scoredLiteral) {
+          // Persist the paid child and CAS the work before comparison and disclosure.
+          completedWork = await completeBookContinuation(page, completion, work, encoded);
         } else if (page.bookRankContinuation && cut.bookRequest && publishedBookWindow) {
           // A retained child has no uncertain external dispatch if this process stops before FINAL.
           const defer = resumed !== undefined && !engine && page.rounds === 1;

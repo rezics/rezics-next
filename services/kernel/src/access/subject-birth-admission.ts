@@ -5,14 +5,14 @@ import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
 import type { Access, AccountActor } from './check.ts';
 import { permissionReadTransport } from './permission-read-connection.ts';
-import { type Account, readAccount } from './account-data.ts';
-import timeEmptyInverse from './permission-time-empty-inverse.sql';
+import type { PermissionAccount } from './account-authority.ts';
+import subjectBirthAccount from './subject-birth-account.sql';
 
 type Observation = {
   actor: AccountActor;
   pool: Pool;
   deadline: number;
-  current: Account | null;
+  current: PermissionAccount | null;
   retained?: true;
   recorded: { databaseAt: string; at: string; observedAt: number; emptyInverse: boolean };
 };
@@ -61,25 +61,43 @@ export function bindSubjectAccount(
   if (route === null) return;
   bindSubjectAdmission(authorization, pool, async (client, clock) => {
     const observedAt = Date.now();
-    const [time, current, inverse] = await Promise.allSettled([
+    const [time, account] = await Promise.allSettled([
       clock,
-      readAccount(client, route, actor.accountId),
-      nativeSourceQuery(permissionReadTransport(client), timeEmptyInverse, {
-        at: '',
-        route,
-        account_id: actor.accountId,
-      }),
+      nativeSourceQuery(
+        permissionReadTransport(client),
+        subjectBirthAccount,
+        { route, account_id: actor.accountId },
+        'compiled',
+        'access_subject_birth_account_v1',
+      ),
     ]);
     if (time.status === 'rejected') throw time.reason;
-    if (current.status === 'rejected') throw current.reason;
-    if (inverse.status === 'rejected') throw inverse.reason;
-    const row = inverse.value;
+    if (account.status === 'rejected') throw account.reason;
+    const row = account.value;
     if (!row?.databaseAt || !row.at) throw new Error('Missing Subject actor clock');
+    const { route: accountRoute, accountId, kind, state, fenced, minimumAuthnEpoch, operatorAccountId } = row;
+    const current =
+      accountRoute !== null &&
+      accountId !== null &&
+      kind !== null &&
+      state !== null &&
+      fenced !== null &&
+      minimumAuthnEpoch !== null
+        ? {
+            route: accountRoute,
+            accountId,
+            kind,
+            state,
+            fenced,
+            minimumAuthnEpoch: BigInt(minimumAuthnEpoch),
+            operatorAccountId,
+          }
+        : null;
     observations.set(time.value, {
       actor,
       pool,
       deadline,
-      current: current.value,
+      current,
       recorded: { databaseAt: row.databaseAt, at: row.at, observedAt, emptyInverse: row.emptyInverse === true },
     });
     return time.value;

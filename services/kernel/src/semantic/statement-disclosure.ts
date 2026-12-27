@@ -2,6 +2,7 @@ import { subjectPageSlot, recordSubjectPageDiff } from './subject-page-publicati
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
+import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import {
   principalCommandIdentity,
   currentCommand,
@@ -32,6 +33,7 @@ import readDisclosure from './statement-disclosure-read.sql';
 import updateDisclosure from './statement-disclosure-update.sql';
 import readPrivateLinks from './private-links.sql';
 import bumpSecurity from './moderation-bump-security.sql';
+import retractSecurity from './statement-disclosure-retract-security.sql';
 import readVisibility from './read-visibility.sql';
 import { recordPrivacyReduction } from './public-filter-source.ts';
 
@@ -162,7 +164,8 @@ export async function keepStatementPrivate(
     ...(adoption?.mode === 'replace' ? adoption.selection : []).filter((entry) => entry.candidate !== input.candidate),
     { candidate: input.candidate, rank: 'normal' as const },
   ];
-  if (selection.length > 32) throw new SubjectInputError([{ pointer: '/selection', code: 'out_of_range' }]);
+  if (selection.length > MAX_SLOT_SELECTION)
+    throw new SubjectInputError([{ pointer: '/selection', code: 'out_of_range' }]);
   await insertAdoption(
     tx,
     input.subject,
@@ -458,7 +461,8 @@ export async function changeStatementDisclosure(
           ],
         });
         const visibility = await readVisibility.run(tx, { route, subject_id: row.subject_id });
-        const security = await bumpSecurity.run(tx, {
+        const security = await retractSecurity.run(tx, {
+          release: row.release,
           route,
           subject_id: row.subject_id,
           expected_security_revision: visibility!.securityRevision,

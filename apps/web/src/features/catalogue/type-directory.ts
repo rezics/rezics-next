@@ -1,6 +1,6 @@
 import type { Release } from '@rezics/definitions';
 import type { PropertyDefinition, TypeDefinition } from '@rezics/definitions';
-import { relationHasTargetSlot } from '../../subject/relation-candidates';
+import { relationHasTargetSlot } from '@rezics/definitions/contract';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { kernelClient, requestLocale } from '../../kernel/client';

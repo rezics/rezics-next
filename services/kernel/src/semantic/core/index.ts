@@ -25,10 +25,8 @@ export {
 } from './identity-coordination.ts';
 export {
   ITEM_FACT_LIMIT,
-  ITEM_RELATION_GROUPS,
   ITEM_SLOT_NAMESPACE,
   ITEM_STATEMENT_NAMESPACE,
-  RELATION_GROUPS,
   SubjectInputError,
   factDataTypes,
   isRelationProperty,

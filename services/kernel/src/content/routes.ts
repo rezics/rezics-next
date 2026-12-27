@@ -39,8 +39,8 @@ import { InvalidPublicationCursorError, listBoardThreads, type ContentBoardDepen
 import { BoardPinLimitError } from './board-pin.ts';
 import { publicationPlaceControlRoutes } from './publication-place-controls.ts';
 import { readPublicationPolicy } from './publication-policy.ts';
-import { readRealmThreadTags } from './realm-thread-tags.ts';
-import { RealmThreadTagsQuerySchema, RealmThreadTagsResponseSchema } from './realm-thread-tag-schemas.ts';
+import { readRealmDiscussionSubjects } from './realm-discussion-subjects.ts';
+import { RealmDiscussionSubjectsQuerySchema, RealmDiscussionSubjectsResponseSchema } from './realm-discussion-subject-schemas.ts';
 import { listSubjectThreads, type SubjectThreadDependencies } from './subject-threads.ts';
 import { listSubjectCommunity } from './subject-community-feed.ts';
 import { InvalidSitemapCursorError, listSitemapThreads } from './sitemap.ts';
@@ -651,18 +651,18 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
       },
     )
     .get(
-      '/v1/realms/:realmId/threadTags',
+      '/v1/realms/:realmId/discussionSubjects',
       {
         params: t.Object({ realmId: t.String() }, { additionalProperties: false }),
-        query: RealmThreadTagsQuerySchema,
+        query: RealmDiscussionSubjectsQuerySchema,
         response: {
           ...readFailures(),
-          200: RealmThreadTagsResponseSchema,
+          200: RealmDiscussionSubjectsResponseSchema,
           400: problemSchema('invalid_request', 'invalid_cursor'),
           403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
         },
         detail: {
-          operationId: 'realm.thread_tags',
+          operationId: 'realm.discussion_subjects',
           'x-exposure': 'gate:realm_thread_tags',
           'x-action': 'realm:read',
           'x-private-response': true,
@@ -674,7 +674,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         set.headers['cache-control'] = 'private, no-store';
         return contentOperation(() =>
           admission.run('normal', job, () =>
-            readRealmThreadTags(dependencies, realmId, { actor, deadline: job.deadline }, query),
+            readRealmDiscussionSubjects(dependencies, realmId, { actor, deadline: job.deadline }, query),
           ),
         );
       },

@@ -285,7 +285,7 @@ export function createFacetNativeOperations(
       const capture = bootstrap.definition.capture;
       const plan = book
         ? bookFacetPlan(book, meaning)
-        : 'facetPopulation' in capture
+        : 'facetPopulation' in capture && !('representation' in capture)
           ? assetFacetPlan(property, capture.filterDocument, meaning)
           : undefined;
       if (!plan) return { status: 'retired' };

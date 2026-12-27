@@ -22,6 +22,8 @@ Context inheritance filters the current Global selection by Context rejections; 
 replacement retain their existing semantics. Each relation `(release, property)` uses the existing keyed
 outbound-link projection. Global reads use the 33rd row as an overflow witness. A Context field
 reads at most 97 keys per layer and retains at most 97 ordered winners, including suppressions.
+For Mᵣ mutable relation slots, the [Context merge](docs/relation-visits.md#context-relation-page)
+adds at most 97 × Mᵣ primary-key probes within those statements, with Mᵣ ≤ Q ≤ 20 × 13.
 A 97th raw key or more than 32 selected candidates makes only that field unavailable. Even zero
 admitted rows in an incomplete field cannot establish missing or withheld. Membership keeps its
 own continuation independently of the card fields. For every supplied relation candidate, `currentRelationFacts` is called in batches of at

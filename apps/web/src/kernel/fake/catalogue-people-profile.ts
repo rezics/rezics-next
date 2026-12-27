@@ -12,10 +12,17 @@ import { readCreatedSubject } from '../../features/catalogue/create-subject-requ
 import { allowedCreateAuthority } from '../../features/catalogue/identity-intake';
 import { proposeFact } from '../../features/catalogue/subject-facts';
 import { readCorrectionActions, type StatementInput, type SnakInput } from '../../features/catalogue/statement-editor';
-import { candidateContext, readCandidates, selectCandidate, type Candidate } from '../../subject/candidates';
+import {
+  candidateContext,
+  readCandidates,
+  selectCandidate,
+  type Candidate,
+  type CandidateSlot,
+} from '../../subject/candidates';
+import { candidateSlotForStatement } from '../../subject/relation-candidates';
 import type { CandidateTransport } from '../../subject/candidate-review';
 import type { FakeRoute } from '../fake-modules';
-import { relationActions } from './catalogue-actions';
+import { fixtureSlot, relationActions } from './catalogue-actions';
 import definitions from '../recorded/definitions-release.json';
 
 export const peoplePersonId = '00000000-0000-4000-8000-00000000d101';
@@ -43,9 +50,18 @@ export function peopleProfileFixture(scenario: PeopleScenario = 'ready', locale 
     delete release.types['schema:Person'];
     delete release.types['schema:Organization'];
   }
-  const calls: { method: string; path: string; key: string | null; body: unknown; authorization: string | null }[] = [];
+  const calls: {
+    method: string;
+    path: string;
+    query: URLSearchParams;
+    key: string | null;
+    body: unknown;
+    authorization: string | null;
+  }[] = [];
   const receipts = new Map<string, unknown>();
   const candidates: Candidate[] = [];
+  const slotOf = (statement: Candidate['statement']) =>
+    fixtureSlot(statement.property.id, candidateSlotForStatement(statement, release));
   let lost = false;
   let created: PeopleItem | undefined;
   let adoption = 1;
@@ -117,10 +133,10 @@ export function peopleProfileFixture(scenario: PeopleScenario = 'ready', locale 
     });
   const fetcher = (async (input, init) => {
     const request = input instanceof Request ? input : new Request(String(input), init);
-    const path = new URL(request.url).pathname;
+    const { pathname: path, searchParams: query } = new URL(request.url);
     const key = request.headers.get('idempotency-key');
     const body = request.method === 'POST' ? await request.clone().json() : null;
-    calls.push({ method: request.method, path, key, body, authorization: request.headers.get('authorization') });
+    calls.push({ method: request.method, path, query, key, body, authorization: request.headers.get('authorization') });
     if (path === '/v1/viewerActions') return relationActions(request, body, [id], scenario !== 'denied');
     if (path === '/v1/definitions/active') {
       if (scenario === 'loading') return new Promise<Response>(() => {});
@@ -144,8 +160,14 @@ export function peopleProfileFixture(scenario: PeopleScenario = 'ready', locale 
       );
       return json(read);
     }
-    if (request.method === 'GET' && path === `/v1/subjects/${id}/candidates`)
-      return json({ candidates, adoption: { mode: 'replace', head: adoption }, next: null });
+    if (request.method === 'GET' && path === `/v1/subjects/${id}/candidates`) {
+      const slot = fixtureSlot(query.get('property')!, query);
+      return json({
+        candidates: candidates.filter((candidate) => slotOf(candidate.statement) === slot),
+        adoption: { mode: 'replace', head: adoption },
+        next: null,
+      });
+    }
     const read = [person, organization, work].find((entry) => path === `/v1/subjects/${entry.subject.id}`);
     if (request.method === 'GET' && read) return json(read);
     if (!request.headers.has('authorization')) return json({ code: 'authentication_required' }, 401);
@@ -200,7 +222,13 @@ export function peopleProfileFixture(scenario: PeopleScenario = 'ready', locale 
         (body as { expected_head: number }).expected_head !== adoption
       )
         return json({ code: 'stale_editorial_head' }, 409);
-      current.subject.statements[candidate.statement.property.id] = [structuredClone(candidate.statement)];
+      const property = candidate.statement.property.id;
+      const slot = fixtureSlot(property, body as CandidateSlot);
+      if (slotOf(candidate.statement) !== slot) return json({ code: 'invalid_request' }, 400);
+      current.subject.statements[property] = [
+        ...(current.subject.statements[property] ?? []).filter((statement) => slotOf(statement) !== slot),
+        structuredClone(candidate.statement),
+      ];
       candidate.rank = 'normal';
       result = {
         adoption: {
@@ -244,8 +272,8 @@ export function peopleProfileFixture(scenario: PeopleScenario = 'ready', locale 
   const review = (property: string, initialSession?: string): CandidateTransport => {
     return {
       reader: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10',
-      read: async (_property, cursor, session = initialSession) => {
-        const result = await readCandidates(client, 'Bearer fixture', id, property, cursor, undefined, session);
+      read: async (_property, cursor, session = initialSession, _work, slot) => {
+        const result = await readCandidates(client, 'Bearer fixture', id, property, cursor, slot, session);
         if (!result.ok) return result;
         return {
           ...result,

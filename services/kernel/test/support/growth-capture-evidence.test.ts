@@ -88,7 +88,10 @@ test('mergeGrowthCaptures pads optional evidence, rebases owners and keeps plan 
     planStatements: [0],
     planDatabases: ['auth'],
   };
-  const merged = mergeGrowthCaptures([kernel, auth]);
+  const primary = { ...kernel, checkoutAttempts: 2 };
+  expect(mergeGrowthCaptures([primary, auth]).checkoutAttempts).toBeUndefined();
+  const merged = mergeGrowthCaptures([primary, { ...auth, checkoutAttempts: 1 }]);
+  expect(merged.checkoutAttempts).toBe(3);
   expect(merged.statements).toEqual([query, 'SELECT 1']);
   expect(merged.planStatements).toEqual([0, 1]);
   expect(merged.planDatabases).toEqual(['kernel', 'auth']);
@@ -114,6 +117,7 @@ test('rejects merged planDatabases that are not parallel to plans', () => {
 
 const nestedPlan = { Plan: { 'Node Type': 'Result', 'Actual Rows': 7, 'Shared Hit Blocks': 11 } };
 const nestedSource: Capture = {
+  checkoutAttempts: 2,
   statements: ['SELECT 1'],
   plans: [],
   requestBytes: [900],
@@ -134,6 +138,7 @@ for (const [title, merged] of [
       backgroundStatements: ['SELECT nested_work()'],
     },
   ],
+  ['same statements with a dropped checkout', { ...nestedSource, checkoutAttempts: 1 }],
   ['same-count statement replacement', { ...nestedSource, statements: ['SELECT 2'] }],
   ['same-count byte replacement', { ...nestedSource, requestBytes: [1], responseBytes: [1] }],
   [

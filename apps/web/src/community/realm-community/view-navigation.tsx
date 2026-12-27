@@ -10,7 +10,7 @@ import {
   ChevronDownIcon,
   LayoutGridIcon,
   LibraryIcon,
-  TagsIcon,
+  ListTreeIcon,
 } from 'lucide-react';
 import { useContext, useId, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -85,7 +85,7 @@ export function RealmPageLink({
 
 const discussionPages = [
   ['categories', LayoutGridIcon, () => m.realm_view_categories()],
-  ['tags', TagsIcon, () => m.realm_view_tags()],
+  ['classification', ListTreeIcon, () => m.realm_view_classification()],
   ['polls', ChartColumnIcon, () => m.realm_view_polls()],
 ] as const;
 const readingPages = [

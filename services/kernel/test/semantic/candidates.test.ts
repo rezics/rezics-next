@@ -5,6 +5,7 @@ import { committedOpenApi } from '../support/committed-openapi.ts';
 import { createRealAccess } from './real-access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { isRelationProperty } from '../../src/semantic/item.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { openSemanticTestDatabase } from './support/database.ts';
@@ -52,7 +53,6 @@ async function catchUpLinks(id: string): Promise<void> {
 const call = semanticRequests(kernel, accounts, realAccess);
 const relationTargets = new Map<string, Set<string>>();
 const relationKey = (subject: string, property: string) => `${subject}\0${property}`;
-const relationGroups = new Set(['order', 'derivation', 'world', 'membership', 'association', 'credit', 'appearance']);
 function rememberTarget(subject: string, property: string, target: unknown): void {
   if (typeof target !== 'string') return;
   const targets = relationTargets.get(relationKey(subject, property)) ?? new Set<string>();
@@ -98,9 +98,7 @@ const propose = async (id: string, input: unknown, options: { token?: string | n
 async function listed(id: string, property: string, query = '') {
   const knownTargets = relationTargets.get(relationKey(id, property));
   const target =
-    relationGroups.has(bundledRelease.properties[property]?.relation?.group ?? '') &&
-    !/[?&](?:target|sameAs)=/.test(query) &&
-    knownTargets?.size === 1
+    isRelationProperty(bundledRelease, property) && !/[?&](?:target|sameAs)=/.test(query) && knownTargets?.size === 1
       ? `&target=${[...knownTargets][0]}`
       : '';
   const answer = await call(

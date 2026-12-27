@@ -7,7 +7,8 @@ import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { EVENT_TYPES } from '../../src/events/log.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { newId } from '../../src/route/route.ts';
-import { createSubjectIndexer } from '../../src/search/indexer.ts';
+import type { DiscoveryProjection } from '../../src/search/account-discovery.ts';
+import { createDiscoveryIndexer, createSubjectIndexer } from '../../src/search/indexer.ts';
 import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import type { IndexedSubject, SubjectSource } from '../../src/search/source.ts';
@@ -143,6 +144,52 @@ test('a neutral Subject batch advances on the reading lease and still honors an 
   const retry = createSubjectIndexer({ ...options, consumer: guarded });
   expect(await retry.run(partition)).toMatchObject(result);
   expect(await checkpoint(guarded, partition)).toBe(String(position));
+});
+
+test('Discovery refreshes counts and figures locally but still walks credits in a mixed batch', async () => {
+  const partition = 154;
+  const consumer = `discovery_counts_${crypto.randomUUID().replaceAll('-', '')}`;
+  consumers.push({ consumer, partition });
+  const rated = newId(partition * 16);
+  const listed = newId(partition * 16);
+  const listing = { type: 'com.rezics.library.subject.listed.v1', subject: listed, data: { subjectId: listed } };
+  const reverse: string[][] = [];
+  const projected: bigint[] = [];
+  const prefix = 'discovery-counts-';
+  const projection = {
+    target: { prefix, generation: 1 },
+    async creditDependents({ creators }: { creators: string[] }) {
+      reverse.push(creators);
+      return [];
+    },
+    async project(_home: number, _keys: unknown, through: bigint) {
+      projected.push(through);
+    },
+  } as unknown as DiscoveryProjection;
+  const relay = createDiscoveryIndexer(pool, projection, consumer);
+  const local: unknown[] = [];
+  const counts = await append(partition, [listing, { type: changed, subject: rated, data: figure(rated) }]);
+  await withQueryAccounting(
+    {
+      query(_sql, operands, dispatch) {
+        if (operands.includes(prefix)) local.push(operands.find(Array.isArray));
+        return dispatch();
+      },
+      connection: (dispatch) => dispatch(),
+    },
+    () => relay.run(partition),
+  );
+  expect(local).toEqual([[listed, rated]]);
+  expect(reverse).toEqual([]);
+  expect(projected).toEqual([counts]);
+  expect(await checkpoint(consumer, partition)).toBe(String(counts));
+  const mixed = await append(partition, [
+    { type: 'com.rezics.subject.created.v1', subject: rated, data: { id: rated } },
+    listing,
+  ]);
+  await relay.run(partition);
+  expect(reverse).toEqual([[rated, listed]]);
+  expect(projected).toEqual([counts, mixed]);
 });
 
 test('registered rating events invalidate only the anchor once per batch, retry durably and replay harmlessly', async () => {

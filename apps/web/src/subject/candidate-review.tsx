@@ -2,6 +2,7 @@ import { CandidateSourceIdentity, candidateProviderName } from './candidate-sour
 import { ArtworkProposal, ArtworkStatementPreview, artworkStatementLabel, cropCaptionIncludes } from './artwork-editor';
 import { useCatalogueOutcomeFocus } from '../features/catalogue/catalogue-return-focus';
 import { isPostPlacement } from '@rezics/definitions/about-post';
+import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import { introductionChoices } from './introduction-choices';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from '../features/catalogue/statement-reference-groups';
@@ -313,7 +314,7 @@ function CandidateReviewLive({
       ? result.public
       : current?.public;
   const draft = drafts[property];
-  const maximum = current?.fields.find((field) => field.id === property)?.multivalued ? 32 : 1;
+  const maximum = current?.fields.find((field) => field.id === property)?.multivalued ? MAX_SLOT_SELECTION : 1;
   const locked = busy || confirmation !== null || !!request.current || !!result;
   const safeReturnHref =
     returnHref && returnHref.startsWith('/') && !returnHref.startsWith('//') && !returnHref.includes('\\')

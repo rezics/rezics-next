@@ -1,0 +1,91 @@
+# Accept a discussion classification
+
+Start with [the owner contract](../../realm-classification.md) and the
+[forum comparison](../../research/communities/forum-classification.md).
+These are delivery cases. Passing one does not establish the others or expand
+[public scope](../../scope.md#public-systems).
+
+## Work that can proceed independently
+
+| Outcome | Owner and boundary | First decisive observation |
+| --- | --- | --- |
+| Correct one relationship | Definitions, Semantic and editors own the [unit of selection](../semantic.capabilities.md#change-one-classification). | A second genre can survive removal of the first. A whole-field choice cannot exceed its selection limit by varying targets. |
+| Follow what the writer linked | Content owns current opening references and the Realm index. Web owns the directory and return. | A Book, Person and AI model are discoverable by exact identity without also creating Concepts. A namesake, reply or stale candidate cannot supply the match. |
+| Assign a classification as a manager | Community owns rules, Access authorizes the actor and Content records the decision on the Thread. | An author can link the same target and later remove the link. Only the manager can change the independent assignment. |
+| Rate the same book twice for different reasons | Rating owns the [question, answer and population](../../catalogue/scores.md#which-book-rating-changes). Web owns authoring and return. | Changing a characterization score leaves the overall score intact. A personal definition and answer cannot appear in a club directory, review or aggregate without a separate sharing decision. |
+
+For rating, compare a book with its specific translation. Submit a release question to both
+through the actual write path. The book must not accept an edition-only answer. Repeat on a
+guarded write. Clearing an earlier answer and reconciling a retry must stay possible under
+current authority. Confirm that changing club membership alone affects eligible contributions
+to the group figure without rewriting the question or the reader's score.
+
+## Separate decisions
+
+Start with two public Realms, one editor, one local manager and one ordinary author. Let the
+Realms use the same [reading](../../catalogue/context.md#realm-context). Repeat in a Realm
+without a catalogue. Create an opening whose primary Subject is the book. Add references to
+the translator and model. A reply links another model.
+
+1. Discover the discussion by the first model. Remove the optional reference and inspect the
+   current opening, the exact previous revision and both discovery directions. The reply
+   cannot supply an opening reference. Replaying the previous event cannot restore the link.
+2. Confirm the model independently in one Realm. Retry a lost response. Edit only the body,
+   remove the optional reference and switch the catalogue. The confirmation survives. An
+   ordinary author, a moderator without management and the other Realm's manager cannot clear
+   or replace it. Revoke management before retrying a previously successful request.
+3. Where approval of an exact occurrence is offered, remove it and re-add the same target.
+   That approval cannot reappear. Separately withdraw an independent assignment and retain
+   the author's reference. Show only reasons still supported for this viewer.
+4. Change one member of a restricted combination while leaving the protected label untouched.
+   Exercise both directions, simultaneous edits, required values, invalid targets, a retired
+   option and an unchanged protected value. Confirm no partial publication or duplicate event.
+
+For a book label, [association ballots](../../../services/kernel/src/rating/docs/assessments.md#what-a-ballot-establishes)
+and [editorial choices](../../relationships.md#who-speaks-for-a-group) supply different evidence.
+Any new Realm endorsement needs an explicit actor authorized by that Realm. A change of
+electorate can change a live figure. A historical decision must keep its own basis. Confirm
+withdrawal and disclosure before presenting any group claim.
+
+## One list, many views
+
+After both membership sources exist, Content and Web own the combined visit. Use two sibling
+sections and a tag in one Realm. Put discussion 1 in A, 2 in A with X, and 3 in B with X.
+
+| Selection | Expected discussion IDs |
+| --- | --- |
+| A | 1, 2 |
+| X | 2, 3 |
+| A and X | 2 |
+| Parent including both children | 1, 2, 3 |
+| No tags, with complete evidence | 1 |
+
+Add enough unrelated discussions to place the intersection beyond both first pages. Filter
+before paging. Change order, open a reply and return to the same selection and row on desktop
+and phone. Copy the address to a second reader. Recheck their admission and omit the original
+reader's private navigation state.
+
+From the combined page, start a discussion. Show the actual destination and permitted
+defaults before writing. Sign in and return. Submit once, confirm via each eligible path,
+then move the discussion while preserving the Thread, replies and watch history. Only
+authorized changes can alter the classification. A filtered watch must distinguish a new
+publication from an edit or move. It must respect subsequent loss of eligibility.
+
+## Finish a sparse read
+
+Use the [sparse cases](../../research/communities/forum-classification.md#where-the-rezics-reader-stopped)
+on the mounted reader. Advance through both the candidate values and the opening witnesses
+within one value. Reach a later eligible match even after an entire rejected prefix. Repeat
+with the last eligible row removed. Require verified exhaustion or an explicit incomplete
+outcome. Keep hidden IDs, names, totals and rejection counts out of responses.
+
+Change actor, scope, type, selection, order, source epoch and access across continuations.
+Compare direct reads, reverse lists, a stale index and rebuilt results. Measure statements,
+rows, bytes, latency and maintenance backlog across three scales, increasing unrelated data,
+one hot value and hidden prefixes separately. Follow [complete operations](../../architecture.md#bounded-operations)
+and the [existing Content evidence rules](../content.capabilities.md#evidence-and-receiving).
+
+A section that changes readership also needs Content, Accounts and Search to prove the same
+decision on direct visits, edits, replies, revisions, media, search, feeds, counts, watches
+and pending notices. Losing access while a page is open must withhold the protected material
+on refresh and return. Membership in another section supplies no substitute authority.

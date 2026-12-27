@@ -49,12 +49,12 @@ terms AS MATERIALIZED (
     WHERE (l.route, l.subject_id, l.candidate_id) = (selected.route, selected.subject_id, selected.candidate_id)
       AND l.state IN ('deleted', 'purging', 'purged')
     UNION ALL
+    SELECT 1 FROM semantic.retraction r
+    WHERE (r.route, r.subject_id, r.candidate_id) = (selected.route, selected.subject_id, selected.candidate_id)
+    UNION ALL
     SELECT 1 FROM semantic.statement_disclosure d
     WHERE (d.route, d.subject_id, d.candidate_id) = (selected.route, selected.subject_id, selected.candidate_id)
-      AND (NOT d.disclosed OR EXISTS (
-        SELECT 1 FROM semantic.retraction r
-        WHERE (r.route, r.subject_id, r.candidate_id) = (d.route, d.subject_id, d.candidate_id)
-      ))
+      AND NOT d.disclosed
   )
   OR selected.candidate_count >= (SELECT candidate_limit FROM limits)
 ), provenance_needed AS (

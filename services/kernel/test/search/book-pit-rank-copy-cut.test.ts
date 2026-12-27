@@ -847,23 +847,35 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     const inserted = newId(0);
     const bounds = (terms?: number[], termSlots?: number[]) =>
       JSON.stringify({ keywords: [requestedTag], wordCount: [100, 500], terms, termSlots });
-    await q(
-      `INSERT INTO search.discovery_copy
-        (route,source_id,prefix,generation,kind,position,book_rank_previous_filter,book_rank_filter)
-       VALUES (0,$1,$2,1,'schema:Book',1,'{"keywords":[],"wordCount":[]}', $3::jsonb)`,
-      inserted,
-      prefix,
-      bounds([0, 8]),
-    );
+    // A matching attempt blocks retention even when its lane tip has not moved.
+    const pendingBirth = await tryOpen('ready', {
+      scoped: true,
+      history: true,
+      async duringOpen() {
+        await q(
+          `INSERT INTO search.discovery_copy
+            (route,source_id,prefix,generation,kind,position,book_write_attempt,book_rank_previous_filter,book_rank_filter)
+           VALUES (0,$1,$2,1,'schema:Book',1,gen_random_uuid(),'{"keywords":[],"wordCount":[]}', $3::jsonb)`,
+          inserted,
+          prefix,
+          bounds([0, 8]),
+        );
+      },
+    });
+    assert.ok('reason' in pendingBirth.result && pendingBirth.result.reason === 'binding_mismatch');
+    assert.deepEqual(pendingBirth.methods, ['GET', 'POST', 'GET', 'DELETE']);
+    assert.equal(await state(pendingBirth.claim), undefined);
     assert.equal(await liveCut(), null);
     const during = await screened();
     assert.deepEqual(during.demand, demand);
+    assert.deepEqual(during.lanes, beforeTerms.lanes);
     assert.equal(await proof(beforeTerms, during), true);
     assert.equal(await proof({ ...beforeTerms, demand: [2, 0, requestDigest] }, during), false);
     const finish = () =>
       q('UPDATE search.discovery_copy SET settled=true WHERE prefix=$1 AND source_id=$2', prefix, inserted);
     await finish();
     const after = await screened();
+    assert.notDeepEqual(after.lanes, beforeTerms.lanes);
     assert.equal(await proof(beforeTerms, after), true);
     const update = (planned: number[] | undefined, slots?: number[]) =>
       q(

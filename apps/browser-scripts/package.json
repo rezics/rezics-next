@@ -10,7 +10,7 @@
     "check": "oxfmt --check . && bun check --no-script -p tsconfig.json && bun test"
   },
   "dependencies": {
-    "@fontsource-variable/geist-mono": "6.0.0",
+    "@fontsource-variable/geist-mono": "6.0.1",
     "@fontsource-variable/manrope": "6.0.0",
     "@rezics/browser-sdk": "workspace:*",
     "@rezics/distribution": "workspace:*",

@@ -125,8 +125,9 @@ conflict or keep both measurements without computing a difference.
   activity. Revenue is a separately admitted Commerce panel; a public profile is not the entry point
   for a creator's private portfolio or financial figures. Support team contributions and eligible
   work-specific grants rather than inferring rights from a display name.
-- Other subjects (e.g. Work, Collection, Tag) can register their own capabilities without requiring
-  every metric to make sense for every target. A link does not grant access.
+- Other targets can register the capabilities that fit them. For a [classified list](relationships.md#explain-a-result),
+  distinguish the value, each assignment and each distinct match before counting. Keep the
+  original access rules on every contributing record.
 
 ## Other questions and available sources
 

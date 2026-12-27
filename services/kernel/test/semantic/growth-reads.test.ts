@@ -774,6 +774,7 @@ test('semantic covering reads use unforced indexed access as their populations g
     });
     const inbound = await listInboundPage.run(db.pool, {
       ...parameters,
+      mutable_order: false,
       subject_id: target,
       after_source: start ? holder : nil,
     });

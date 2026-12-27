@@ -1,7 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { PropertyDefinition, Release, TypeDefinition } from '@rezics/definitions';
 import { checkStatementInput } from '@rezics/definitions/validate';
-import { effectiveRelationTargets, isTargetSlottedClassification } from '@rezics/definitions/contract';
+import { effectiveRelationTargets, relationHasTargetSlot, statementRelationSlot } from '@rezics/definitions/contract';
 import { pickText } from '@rezics/composition';
 import {
   candidateContext,
@@ -94,18 +94,25 @@ export function validRelationSlot(slot: RelationSlot): boolean {
     typeof slot.property === 'string' &&
     slot.property.length > 0 &&
     slot.property.length <= 256 &&
-    ((slot.target !== undefined && uuid.test(slot.target) && slot.sameAs === undefined) ||
-      (slot.sameAs !== undefined &&
+    ((typeof slot.target === 'string' && uuid.test(slot.target) && slot.sameAs === undefined) ||
+      (typeof slot.sameAs === 'string' &&
         slot.target === undefined &&
         /^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+$/.test(slot.sameAs))) &&
-    (slot.key === undefined || (slot.target !== undefined && uuid.test(slot.key))) &&
-    (slot.context === undefined || uuid.test(slot.context))
+    (slot.key === undefined || (typeof slot.key === 'string' && slot.target !== undefined && uuid.test(slot.key))) &&
+    (slot.context === undefined || (typeof slot.context === 'string' && uuid.test(slot.context)))
   );
 }
 
-export function relationHasTargetSlot(property: string, relation?: { group?: string }): boolean {
-  if (!relation?.group) return false;
-  return relation.group !== 'classification' || isTargetSlottedClassification(property, { group: 'classification' });
+/** Review the submitted statement in its own slot, including any qualifier key or unresolved identity. */
+export function candidateSlotForStatement(
+  statement: { property: { id: string }; value: unknown; qualifiers?: unknown },
+  release: Pick<Release, 'properties'>,
+) {
+  const property = statement.property.id;
+  const slot = statementRelationSlot(property, release.properties[property]?.relation, statement, (id) =>
+    uuid.test(id),
+  );
+  if (slot && validRelationSlot({ property, ...slot })) return slot;
 }
 
 /** The exact released Type descriptor admits fields that are addressed by target. */
@@ -187,21 +194,8 @@ export function relationSlotMatches(
   field: RelationField,
 ): boolean {
   if (statement.property.id !== slot.property || !validRelationSlot(slot)) return false;
-  if (slot.target !== undefined) {
-    const key = field.slotKey ? statement.qualifiers.find((snak) => snak.property.id === field.slotKey) : undefined;
-    return (
-      statement.value.type === 'value' &&
-      statement.value.content === slot.target &&
-      (!field.slotKey || (key?.value.type === 'value' ? key.value.content : undefined) === slot.key)
-    );
-  }
-  return (
-    statement.value.type === 'somevalue' &&
-    statement.qualifiers.some(
-      (snak) =>
-        snak.property.id === 'schema:sameAs' && snak.value.type === 'value' && snak.value.content === slot.sameAs,
-    )
-  );
+  const address = statementRelationSlot(slot.property, field, statement, (id) => uuid.test(id));
+  return !!address && address.target === slot.target && address.key === slot.key && address.sameAs === slot.sameAs;
 }
 
 export function relationDraft(statement: Candidate['statement']): RelationDraft {

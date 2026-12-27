@@ -9,11 +9,13 @@ import type { Content, Entry, HistoryPage, HistoryQuery, Moment, View } from './
 type Point = Omit<Moment, 'entries'> & { ids: string[] };
 type Pointer = { n: number; summary: string };
 const counters = () => ({ 'v/': 0, 't/': 0, 's/': 0, 'x/': 0, 'invalid/': 0 });
-type Checkpoint = { length: number; latest?: string; heads: number; counts: ReturnType<typeof counters> };
+// Older projections can carry invalid markers and deletion summaries derived from a particular suffix list.
+const format = 2;
+type Checkpoint = { format: number; length: number; latest?: string; heads: number; counts: ReturnType<typeof counters> };
 type Projection = { checkpoint: Checkpoint; heads: Map<string, Entry> };
 const index = (l: Log) => root(l) + 'i/';
 const context = (profile: Profile, key: string) => JSON.stringify(['rezics-vault-local-index-v1', profile.id, key]);
-const empty = (): Projection => ({ checkpoint: { length: 0, heads: 0, counts: counters() }, heads: new Map() });
+const empty = (): Projection => ({ checkpoint: { format, length: 0, heads: 0, counts: counters() }, heads: new Map() });
 
 async function seal(host: Platform, profile: Profile, key: string, value: unknown) {
   const [encoded] = await host.localIndex([[context(profile, key), JSON.stringify(value)]], false);
@@ -122,7 +124,7 @@ export class Timeline {
       return empty();
     }
     const checkpoint = await open<Checkpoint>(this.host, this.profile, prefix + 'done', data);
-    if (checkpoint.length > l.length) throw incomplete();
+    if (checkpoint.format !== format || checkpoint.length > l.length) throw incomplete();
     const expected = { ...checkpoint.counts, 'm/': checkpoint.length };
     await Promise.all(
       Object.entries(expected).map(async ([suffix, total]) => {
@@ -168,7 +170,7 @@ export class Timeline {
     let n = prior.checkpoint.length;
     let latest = prior.checkpoint.latest;
     const counts = { ...prior.checkpoint.counts };
-    const checkpoint = (): Checkpoint => ({ length: n, latest, heads: heads.size, counts });
+    const checkpoint = (): Checkpoint => ({ format, length: n, latest, heads: heads.size, counts });
     const changes = new Map<string, string | null>();
     const spent = new Map<string, Set<string>>();
     const recent = new Map<string, Entry>();

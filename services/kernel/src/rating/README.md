@@ -3,6 +3,9 @@
 Rating owns opinion questions, votes and their aggregates over populations. “Rating” and “score”
 refer to that opinion measure. Name an age rating, suitability decision or other classification in full.
 A provider statistic, a native vote and a classification ballot have separate evidence and authority.
+Trace [two answers about one book](../../../../docs/catalogue/scores.md#which-book-rating-changes)
+through the [vote and population keys](docs/votes.md#questions-votes-and-populations).
+Verify [what readers can see after a change](../../../../docs/areas/content.capabilities.md#ratings-and-reviews).
 
 ## Choose a read or write
 

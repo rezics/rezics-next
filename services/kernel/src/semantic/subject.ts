@@ -1,6 +1,7 @@
 import { requireChapterKindClaims } from './chapter-kind-claims.ts';
 import {
   birthFields,
+  initialSubjectLabel,
   simpleBookFacts,
   openedSubject,
   planBookBirth,
@@ -265,7 +266,6 @@ async function writeSubjectNative(
   const dataTypes =
     (plan?.dataTypes as Record<string, DataType> | undefined) ?? factDataTypes(options.release.release, facts);
   const statementSubjects = [subjectId, ...checked.targets.map((item) => item.id)];
-  const label = facts[0];
   const ordinaryBookBirth =
     ordinaryCreate !== undefined && authored && type === 'schema:Book' && creationDeclares(tx, options.target);
   // The insert checks the original's agent at its exact key. A reference to
@@ -312,18 +312,8 @@ async function writeSubjectNative(
   const finishFollowsReservation = await reserveSelectedFollowsCreation(tx, options.release, facts, !authored);
   const initializesAuthorship = authored && creationDeclares(tx, revisionResource(subjectId, 1));
   const nativeLabel =
-    ordinaryCreate &&
-    initializesAuthorship &&
-    !options.routeKey &&
-    !finishFollowsReservation &&
-    facts.length === 1 &&
-    label?.kind === 'label' &&
-    label.operation === 'assert' &&
-    label.property === null &&
-    label.statement_id === null &&
-    label.language &&
-    typeof label.body === 'string'
-      ? { language: label.language, slot: label.slot_id, sequence: label.log_seq, body: label.body }
+    ordinaryCreate && initializesAuthorship && !options.routeKey && !finishFollowsReservation
+      ? initialSubjectLabel(facts)
       : undefined;
   const subjectInput = {
     route,
@@ -369,12 +359,13 @@ async function writeSubjectNative(
         (!domain ||
           (domain.ports.facts.initializeIdentity === nativeFactStore().initializeIdentity &&
             domain.ports.facts.writeFacts === nativeFactStore().writeFacts)) &&
-        simpleBookFacts(facts, options.release),
+        (nativeLabel ? opening !== undefined : simpleBookFacts(facts, options.release)),
     });
   const install = subjectBirthInstall(tx);
   if (install) {
     install.operations.identity = () => initializeIdentitySubject(tx, subjectId);
-    prepareBirthCanonicalCoverage(tx, install, options.target, facts.filter((fact) => fact.kind === 'label').length);
+    if (!nativeLabel)
+      prepareBirthCanonicalCoverage(tx, install, options.target, facts.filter((fact) => fact.kind === 'label').length);
   } else if (domain) await domain.subjects.initializeIdentity(tx, subjectId);
   else await initializeIdentitySubject(tx, subjectId);
   const events: { type: string; subject: string; data: unknown }[] = [
@@ -394,13 +385,14 @@ async function writeSubjectNative(
 
   if (nativeLabel) {
     const after = publicState(nativeLabel.body);
-    const { outcome, time } = await writeInitialSubjectLabelBody(tx, sourceSet, {
+    const publication = await writeInitialSubjectLabelBody(tx, sourceSet, {
       subject: subjectId,
       route,
       ...nativeLabel,
       digest: after.digest,
     });
-    if (outcome?.stage !== 'done') {
+    if (publication && publication.outcome?.stage !== 'done') {
+      const { outcome, time } = publication;
       await finishInitialSubjectPageLabel(
         tx,
         { subject: { route, id: subjectId }, changeId: transactionId, outbox: events },

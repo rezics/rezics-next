@@ -1,10 +1,9 @@
 import { expect, test } from 'bun:test';
 import { relationFixture, relationProperty, relationActor, relationRole } from '../src/kernel/fake/catalogue-relations';
-import { classificationCandidateSlot } from '../src/features/catalogue/character-classification-review';
 import { candidateContext } from '../src/subject/candidates';
 import {
+  candidateSlotForStatement,
   relationFields,
-  relationHasTargetSlot,
   relationDraftWithinBounds,
   validRelationSlot,
   type RelationConfirmation,
@@ -36,11 +35,12 @@ test('classification contribution and review use the released Concept target slo
   };
 
   expect(relationFields(fixture.descriptor, 'en').some((field) => field.id === 'schema:genre')).toBe(true);
-  expect(relationHasTargetSlot('schema:keywords', { group: 'classification' })).toBe(true);
-  expect(relationHasTargetSlot('schema:gamePlatform', { group: 'classification' })).toBe(false);
-  expect(classificationCandidateSlot(target, fixture.release)).toEqual({ target: relationActor });
+  expect(candidateSlotForStatement({ ...target, property: { id: 'schema:keywords' } }, fixture.release)).toEqual({
+    target: relationActor,
+  });
+  expect(candidateSlotForStatement(target, fixture.release)).toEqual({ target: relationActor });
   expect(
-    classificationCandidateSlot({ ...target, property: { id: 'schema:gamePlatform' } }, fixture.release),
+    candidateSlotForStatement({ ...target, property: { id: 'schema:gamePlatform' } }, fixture.release),
   ).toBeUndefined();
 });
 

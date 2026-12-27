@@ -1,23 +1,19 @@
 # Serving readers during publication
 
-**Keep separate limits on shared CPUs. Single-host A has yet to meet the mixed floor.**
-Readers need correct results before the deadline. Authors need durable receipts.
-Both indexes have to keep up as new work arrives. Hold the deployment budget fixed
-throughout the comparison.
+**Single-host A still misses the mixed floor.** At fixed capacity, require timely correct
+reads, durable receipts and both indexes keeping up.
 
 ## Admission and placement
 
-Run the HTTP service and ordinary worker as independent processes with one writing authority
-per home. Share the available processors with PostgreSQL and OpenSearch. Bound ingress,
-executor queues and worker sessions independently. Keep the existing
-[listener defaults](../../../services/kernel/docs/listeners.md#default-admission) unless measuring
-a named configuration. Reserving an idle lane can strand waiting work in another lane.
+Run HTTP and the worker separately with one writer authority per home.
+Share CPUs with PostgreSQL and OpenSearch. Limit ingress, executor queues
+and worker sessions separately. Retain [defaults](../../../services/kernel/docs/listeners.md#default-admission)
+unless comparing named configurations. Reserved CPUs can idle beside a backlog.
 
-For the live Book workload, the working B configuration shares 15 logical CPUs under an
-8 GiB run limit. It uses [Subject placement](../../../services/kernel/docs/listeners.md#place-subject-operations-on-private-executors)
-with two HTTP entries and a Search and Create executor. On build `e83b4ea6e9b83`, two shared
-deployments cleared two of three offers and three of three respectively. B is useful for
-development. That variation leaves repeatability open and B cannot qualify A.
+B shares 15 logical CPUs under 8 GiB. [Subject placement](../../../services/kernel/docs/listeners.md#place-subject-operations-on-private-executors)
+uses two HTTP entries and a Search and Create executor. Two B deployments of
+`e83b4ea6e9b83` cleared 2/3 and 3/3 live Book offers. Use B for development.
+Repeatability remains open and A needs its own evidence.
 
 | Component | Comparison settings |
 | --- | --- |

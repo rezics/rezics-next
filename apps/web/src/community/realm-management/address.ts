@@ -4,7 +4,7 @@ import type { RealmHome } from '../realm-page-model';
 import { parseRealmView, realmVisit } from '../realm-community/views';
 import { realmReadingReturn } from '../realm-reading-return';
 import { pollDirectoryCursor, pollDirectoryStatus } from '../realm-community/polls-address';
-import { realmTagAddress } from '../realm-community/tag-address';
+import { linkedSubjectAddress } from '../realm-community/linked-subject-address';
 
 export const sections = [
   'overview',
@@ -56,9 +56,9 @@ export function managementOrigin(value: unknown, realm: Identity, locale: string
     }
     return url.hash ? undefined : value;
   }
-  if (visit.view === 'tags') {
-    if (realmTagAddress(params).expired) return;
-    for (const key of params.keys()) if (!['tag', 'threadCursor', 'tagCursor'].includes(key)) return;
+  if (visit.view === 'classification') {
+    if (linkedSubjectAddress(params).expired) return;
+    for (const key of params.keys()) if (!['subject', 'type', 'threadCursor', 'directoryCursor'].includes(key)) return;
     return url.hash ? undefined : value;
   }
   if (visit.view === 'catalogue') {

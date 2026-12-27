@@ -29,6 +29,11 @@ with the actions people take. Some products work independently and connect only 
    can call each operation. Web and Desktop can both offer Books. A runner can process jobs
    independently of the reports directory.
 
+A [relationship](relationships.md) can connect records across owners. Ask what happens when
+a writer removes one link. The book can lose a direct discussion reference yet still appear
+in the same reading club's catalogue. Separating these actions also explains why a club can
+count a reader's vote without speaking for that reader.
+
 A Post, a reading position and a store order each have an owner. They can refer to the same book.
 A link uses the [resource identity](architecture.md#resource-identity) of its target. Keep the original
 record and its permission checks there. When a report, Conversation or other published work becomes
@@ -69,7 +74,8 @@ run, message or private record into a public Subject.
   [Conversations](conversations.md) separate from selective publication.
 - **[Communities](products/guides/communities.md).** How does this group’s selection or rating
   population differ? Compare shared entries under different editorial Contexts. Realm membership,
-  moderation and Posts can exist before a community adopts a catalogue.
+  moderation and Posts can exist before a community adopts a catalogue. A Realm can govern
+  [how discussions are classified](realm-classification.md) independently of that reading.
 - **[Geography](geo.md).** Which records lie in a region under a given spatial rule?
   Connect places, names and administrative relations to observations. Subscriptions stay private.
   [Atlas](atlas.md) owns authored maps and story timelines.

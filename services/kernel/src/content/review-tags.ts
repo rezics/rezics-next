@@ -5,7 +5,7 @@ import { readCurrentSubjectSummaries } from '../semantic/current-subject-summari
 import type { SummaryReaderDependencies } from '../semantic/summaries.ts';
 import { InvalidDocumentError } from './document.ts';
 
-/** Same identity rule as Realm discussion tags. Redirects must be explicitly reselected. */
+/** Review tags require direct Concepts. Redirects must be explicitly reselected. */
 export async function readReviewConcepts(deps: SummaryReaderDependencies, ids: string[]) {
   const current = await readCurrentSubjectSummaries(deps, ids);
   return {

@@ -786,6 +786,13 @@ function representable(fact: FactRow, release: Release): CopyWorkIndexedStatemen
   return facet ? { ...statement, facet } : statement;
 }
 
+async function summaryListRelease(opening: NonNullable<ReturnType<typeof currentBookSummaryListOpening>>) {
+  const { active, catalogueHead, client } = opening;
+  if (catalogueHead !== undefined) return { ...active, head: catalogueHead };
+  const pointer = await readListReleasePointer(client);
+  return pointer.digest === active.digest && pointer.head !== null ? { ...active, head: pointer.head } : null;
+}
+
 async function readListOpening(
   deps: Dependencies,
   valid: string[],
@@ -793,17 +800,10 @@ async function readListOpening(
   evidence: CopyWorkSearchEvidencePort,
   summaryOpening?: NonNullable<ReturnType<typeof currentBookSummaryListOpening>>,
 ) {
-  const pointer = summaryOpening && (await readListReleasePointer(summaryOpening.client));
   const sharedHeaders = Boolean(deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access);
   const nativeSnapshot = Boolean(deps.coLocatedHomes && sharedHeaders);
   const { active, floors } = summaryOpening
-    ? {
-        active:
-          pointer && pointer.digest === summaryOpening.active.digest && pointer.head !== null
-            ? { ...summaryOpening.active, head: pointer.head }
-            : null,
-        floors: undefined,
-      }
+    ? { active: await summaryListRelease(summaryOpening), floors: undefined }
     : nativeSnapshot && deps.actor.kind === 'anonymous' && !currentReadSnapshot(deps.pool)
       ? await observeListOpening(deps, valid)
       : { active: await observeListRelease(deps), floors: undefined };
@@ -1893,15 +1893,16 @@ export async function openBookListPresentationOnSummary(
       return;
     let accountOpening: AccountOpening | undefined;
     const mappings = opened.observedMapping?.mappings;
-    if (
+    const selfMapped =
       mappings?.length === ids.length &&
       mappings.every(
         (mapping, index) =>
           mapping.state === 'mapped' &&
           mapping.terminal === ids[index] &&
           opened.admittedTerminals.has(mapping.terminal),
-      )
-    ) {
+      );
+    if (summary.catalogueHead !== undefined && (!opened.guard || !selfMapped)) return;
+    if (selfMapped) {
       const { accountIds, sourceTuples } = selectionOwnerKeys(deps, opened.sources, opened.sources);
       // Only the colocated account statement can use the Summary lease.
       if (

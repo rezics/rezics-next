@@ -8,6 +8,7 @@ import type { PublicFigureView } from '../../src/rating/public-figure-http.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { ProblemError, problemResponse } from '../../src/http/problem.ts';
+import { CURRENT_TEXT_LIMITS } from '../../src/search/current-text-adapter.ts';
 import { bulkLines, documentActions } from '../../src/search/document.ts';
 import { createSubjectIndex, subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
@@ -175,6 +176,70 @@ test('results come from the current subject state with as_of and no total', asyn
   expect(Date.parse(response.as_of)).toBeLessThanOrEqual(Date.now() + 1000);
   expect((await service.search(account, { text: 'kokoro' })).subjects).toEqual(response.subjects);
 });
+
+test('anonymous Book literals batch the eligible live window and refuse an undecidable edit', async () => {
+  const fixture = await epochFixture(databaseUrl, { pool });
+  try {
+    const east = await createMappedExecutedRequestSubject(fixture, 1, 'Atlas East');
+    const west = await createMappedExecutedRequestSubject(fixture, 2, 'Atlas West');
+    const stale = Array.from({ length: 39 }, (_, i) => subject(i + 3, `Atlas ${i}`));
+    const calls: string[][] = [];
+    const { fake, service } = await deployment([east, west, ...stale], {
+      client: {
+        request<T>(...args: Parameters<OpenSearch['request']>) {
+          if (args[1].endsWith('/_analyze')) calls.push((args[2] as { text: string[] }).text);
+          return client.request<T>(...args);
+        },
+        bulk: client.bulk.bind(client),
+      },
+    });
+    const request = {
+      text: 'atlas',
+      filter: { type: { in: ['schema:Book'] } },
+      languages: ['en'],
+      descriptions: true,
+      limit: 20,
+    };
+    // Keep all 41 nominations in the index. Only two current titles still match.
+    stale.forEach((book, i) => fake.put({ ...book, labels: [{ language: 'en', value: `Edited ${i}` }] }));
+    expect(ids(await service.search('anonymous', request))).toEqual([east.id, west.id].sort());
+    expect(calls.map((texts) => texts.length)).toEqual([17, 16, 9]);
+
+    calls.length = 0;
+    const excluded: Partial<IndexedSubject>[] = [
+      { visibility: 'hidden' },
+      { visibility: 'taken_down' },
+      { redirect: west.id },
+      { securityRevision: 2 },
+      { type: 'schema:Recipe' },
+    ];
+    excluded.forEach((patch, i) =>
+      fake.put({ ...stale[i]!, ...patch, labels: [{ language: 'en', value: `Excluded ${i}` }] }),
+    );
+    fake.put({
+      ...east,
+      labels: [{ language: 'en', value: 'Revised' }],
+      statements: [
+        { property: 'schema:name', value: 'Excluded untyped name' },
+        { property: 'schema:inLanguage', value: 'Excluded code' },
+      ],
+    });
+    fake.put({ ...west, labels: [], descriptions: [{ language: 'en', value: 'Atlas guide' }] });
+    expect(ids(await service.search('anonymous', request))).toEqual([west.id]);
+    expect(calls.flat().sort()).toEqual(['Atlas guide', 'Revised', 'atlas']);
+
+    calls.length = 0;
+    fake.put({
+      ...east,
+      labels: [{ language: 'en', value: 'x'.repeat(CURRENT_TEXT_LIMITS.scanBytes) }],
+      aliases: [{ language: 'en', value: 'Atlas beyond limit' }],
+    });
+    await problem(service.search('anonymous', request), 'index_not_ready');
+    expect(calls.flat()).toEqual(['atlas']);
+  } finally {
+    await fixture.close();
+  }
+}, 20_000);
 
 test('a keyword name page rechecks an advanced home and refuses a changed fact', async () => {
   const property = 'schema:keywords';

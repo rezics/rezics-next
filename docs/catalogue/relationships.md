@@ -1,28 +1,40 @@
 # Add a relationship, part or classification
 
-A work can appear twice in one list, a performer can have several roles, and a translation can share a title
-with its original. Choose the holder, property and exact target first. Preserve each occurrence and its qualifications.
+To correct a translator credit, start with the Edition that names the translator. For a novel’s genre,
+start with the Book. Each relationship has a holder, a property and a target. Keep its qualifiers
+and citations together when [reading it from either end](connections.md#relations-characters-and-credits-on-pages).
 
 [Catalogue guide](README.md) · [Read a connection](connections.md) · [Check release identity](releases.md) · [Credits](credits.md) · [Assess a classification](scores.md#classification-assessment-on-pages)
 
 ## Current relationship authority
 
-The existing qualified relationship editor reads current viewer actions in one deduplicated native batch for
-Global Context and the exact source, target and released slot-key participants. Semantic resolves disclosure;
-readable public data, a picker label and released admission never grant proposal, decision or selection authority.
-The private page identifies its authenticated viewer state and reports action unavailability separately from a
-confirmed denial. Unavailable actions offer read recovery while exact-slot comparison remains useful.
+Suppose two sources classify a novel as **hard science fiction**. Distinguish three identities
+before changing the evidence.
 
-Use the existing shared native action projection for relationship preparation and provider review; the
-proposal binds its actual Global Context parent, while source/target/slot-key references establish disclosure only.
+- The **Concept** identifies the genre. Use its ID even when two Concepts have the same name.
+- The **slot** groups candidates for one selection. For this genre it is the Book, `schema:genre`
+  and that Concept. Using the same Concept as a keyword addresses a different slot.
+- The **candidate** identifies one assertion in the slot. It has its own ID, release, revision,
+  qualifiers and grouped citations. Two sources can support one assertion. Two proposals can
+  also cite different evidence for the same genre.
 
-Fresh proposal preparation reads the current descriptor, exact slot and native actions before explicit review.
-A changed release requires another review. Proposal, acceptance/rejection and adoption retain separate native
-commands, expected heads and confirmations. Decision and selection readback follows acknowledgement; acceptance
-never adopts. Concealed participants keep an unreadable state. A known proposal followed by a failed read offers
-read recovery; uncertain delivery retains the exact original command and key. Existing creator handoffs still own
-missing related identities and their independently acknowledged native UUIDs. Archive position remains a role code;
-no fabricated ordering, music role or live-action binding is introduced.
+To correct a citation, propose a new candidate in that slot. To change the genre to another
+Concept, review both slots. Adding the new genre leaves the old one in place. To change only
+which assertion a shared catalogue uses, open [Context review](context.md#context-review).
+An [assessment](scores.md#classification-assessment-on-pages) cannot transfer to a replacement
+even when it carries the same label.
+
+The [relation editor](../../apps/web/src/subject/relation-candidates.ts) and provider review share the
+[action reader](../../apps/web/src/subject/candidates.ts). Proposal authority comes from the Global Context.
+Semantic checks disclosure for the holder, target and any item qualifier used as a slot key.
+Reading them grants no write permission. Show the authenticated viewer state and distinguish
+denial from an unavailable check.
+Keep comparison available while retrying the check. Concealed participants stay unreadable.
+
+Before proposing, refresh the Type definition, slot and actions. A changed release requires
+another review. [Confirm the proposal, verdict and selection separately](#compare-and-decide-an-exact-slot).
+After a confirmed proposal, retry a failed read. For uncertain delivery retain the original command
+and key. Missing identities require their own confirmed creation before use.
 
 ### Add an artist or correct a credit
 
@@ -50,6 +62,10 @@ Display Role next to Artist when the released contributor field uses `wdt:P3831`
 only for that artist and role. A performer credit leaves the same artist’s composer credit intact.
 Album creation also offers Role directly and keeps credited name, position and part under More details.
 Choosing no role adds no qualifier. Keep the stored qualifier order and evidence intact.
+
+For [Bangumi Archive staff](../../services/importer/src/dev-fixtures/showcase/bangumi/bangumi-creator-credits.ts),
+`position` identifies a role. It supplies no display order. Keep missing music roles and live-action
+bindings as [provider gaps](../import-review.md#cross-media-dump-seed).
 
 ### Prepare a qualified relationship correction
 
@@ -126,9 +142,9 @@ composition. Use the emitted canonical relation for each list, including scenes,
 usages, steps and gallery works. The selected forward stream enters the same position editor. A missing
 relation profile or qualified assertion stays unavailable for editing.
 
-The entry retains the current native Context and Realm address. Current relation contribution APIs admit Global
-only, so another Context or a Realm shows the existing unsupported-context explanation without reading or writing
-a substitute Global composition.
+The entry retains the current native Context and Realm address. The Work Parts editor accepts
+only a Global visit without a Realm. Explain an unsupported visit before opening any Global
+composition. [Context review](context.md#context-review) handles local selection separately.
 
 Inverse rows belong to the individual part, not the displayed parent. Corrections keep that exact holder,
 property, target or external address, and optional native slot key. The existing relation editor supplies target
@@ -246,9 +262,13 @@ Context override.
 
 ### Choose a target and stage qualifiers
 
-After session preparation, contributors choose an effective released relation property and a real target through
-the existing subject picker, or edit one of the public reader's existing relations. Classification properties stay
-in descriptive-field review. Qualifiers use released property meanings and item pickers for roles and declared
+After session preparation, choose a released relation and an existing Subject in the picker or edit
+a disclosed relation. For classifications, follow the
+[selection rules](../../packages/definitions/docs/relations.md#ordering-filters-and-repeated-roles).
+Genre, keywords and occupation use target slots. Other classifications use a shared descriptive
+field. When replacing a game release’s platform selection, include every platform to keep.
+
+Qualifiers use released property meanings and item pickers for roles and declared
 keys. Admitted relation fields come from the exact Type descriptor; qualifier definitions missing from that
 projection are filled from the same pinned release. Existing qualifiers, original names and reference parts survive
 replacement proposals. Citations are attached
@@ -280,9 +300,10 @@ The comparison shows the public selection for that slot, proposed qualifiers, ev
 source details, decision and selected rank. Unresolved references remain unresolved; unavailable summaries never
 become invented identities. Related labels come from supplied summaries or the existing bounded suggestion response.
 
-Accept and reject use the observed candidate decision head. Adoption uses the observed slot adoption head and
-replaces only that target/key slot with one normal or preferred selection. Retracted and deprecated suggestions
-cannot be selected. Each confirmation has its own idempotency key; uncertain retries keep the exact request and key.
+Accept and reject use the observed candidate decision head. This editor uses the observed adoption
+head to select one candidate with normal or preferred rank for this slot. Retracted and deprecated
+suggestions are ineligible. Each confirmation has its own idempotency key. Uncertain retries keep
+the exact request and key.
 A 409 retains both draft and comparison, requires a reread and another explicit confirmation, and never silently
 resubmits against a new head. Current denial removes review data from display; missing or hidden remains concealed.
 

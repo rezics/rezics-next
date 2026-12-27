@@ -43,6 +43,21 @@ A hidden fact cannot be inferred from a label, related count or continuation.
 [Statement disclosure](../../services/kernel/test/semantic/statement-visibility.test.ts) ·
 [Source update reports](imports.capabilities.md#on-demand-contribution-acceptance)
 
+### Change one classification
+
+Give one book two genres and two reading clubs the same [editorial Context](../catalogue/context.md#realm-context).
+Check the [address of each change](../catalogue/relationships.md#current-relationship-authority)
+from editor through proposal, decision, independent read and reverse lookup. Suppress just
+the first genre. The second survives. An inherited value can be rejected locally without
+replacing the whole set. Switching one club's Context preserves the other's reading, the
+book's identity and both discussion histories.
+
+Repeat with a classification selected as a whole property. Replace the set once, retaining
+the reviewed values explicitly. Repeat a qualified credit with the same endpoints and two
+different roles. Changing one must preserve the other. Keep the original candidate,
+qualifiers and released definition available for review. A private label, a ballot or a
+[discussion reference](../relationships.md#who-speaks-for-a-group) supplies no editorial authority.
+
 ## Check what the citations support
 
 Use a booklet cited twice for the same credit, the same booklet and another source for a

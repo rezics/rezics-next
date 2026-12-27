@@ -2,6 +2,7 @@ import { SUMMARY_VISIT_ADDRESS_BYTE_CAP } from '../pages/subject-summary-reading
 import { originalReaderInput } from './editor-reader-input';
 import { candidateAuthorization, expectedCandidateReader } from '../../subject/candidate-admission';
 import { createServerFn } from '@tanstack/react-start';
+import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import { kernelClient, requestLocale } from '../../kernel/client';
 import { selectCandidate, type CandidateCommand, type CandidateResult } from '../../subject/candidates';
 import type { ProposalResult } from './statement-editor';
@@ -117,7 +118,8 @@ export const confirmAuthoredField = createServerFn({ method: 'POST', strict: fal
       throw new Error('Invalid authored confirmation');
     let selection: CandidateCommand['selection'];
     if (input.selection !== undefined) {
-      if (!Array.isArray(input.selection) || input.selection.length > 32) throw new Error('Invalid selection');
+      if (!Array.isArray(input.selection) || input.selection.length > MAX_SLOT_SELECTION)
+        throw new Error('Invalid selection');
       selection = input.selection.map((entry: unknown) => {
         const item = record(entry);
         if (

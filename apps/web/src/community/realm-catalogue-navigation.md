@@ -7,7 +7,7 @@ The [Search owner](../search/README.md) retains authority over Search controls. 
 ## A community visit
 
 Home takes the catalogue choice from the current Realm head. A null Context leaves discussions,
-membership, Realm following, About, Tags and admitted Polls available under their own rules. Neither
+membership, Realm following, About, Classification and admitted Polls available under their own rules. Neither
 address mounts scoped Search, its header preset, the reading preview, Publications or Categories.
 A direct catalogue link explains the missing configuration. Managers can open Settings with the
 same public return address. An empty shelf alone says nothing about configuration.
@@ -77,8 +77,8 @@ determines which published entries belong here.
   The All categories link reopens the directory. Browser Back can restore the exact category link.
 - A row opens the Subject discussion in this Realm. Open entry goes to the corresponding encyclopedia page
   in the same Realm. Both returns preserve the category, the native cursor that supplied this Subject and
-  the row. Cover disclosure remains independent of navigation. Selecting a Concept here does not select
-  the discussion tag with the same name.
+  the row. Cover disclosure remains independent of navigation. Selecting a Concept here leaves discussion
+  classification unchanged.
 - Find an entry by its displayed title on the loaded shelf. A jump keeps the list, the next page and other
   same-name entries available. Copy link shares only the Realm path, category and heading. A visitor who
   opens the link reads the first page under their own access.
@@ -106,56 +106,39 @@ The destination must supply its own row. The [shelf return](realm-page-lifetime.
 retains the first shelf independently of the new community. A denied read offers a voluntary
 site visit without naming a community or asserting why access changed.
 
-## Realm discussion tags
+## Linked discussion Subjects
 
-The Tags URL (`?view=tags`) requires the current signed-in reader, the `realm.thread_tags` grant and
-a fresh [Realm tag read](../../../../services/kernel/src/content/realm-discussions-contract.md#realm-discussion-tags).
-The flat directory preserves native order across each row. It uses at most two columns, dropping to one on
-a phone or beside results. Each link pairs the name with its localized minimum topic count. A window of
-up to six Concepts cannot establish a ranking across the directory. A tag selects up to twelve matching
-openings here. Show the selected discussions first, with the directory beside them or below on a phone.
-Use the supplied order or sort the admitted page by title, with missing titles last and ties in native order.
-The private tag trail keeps that choice for the selected Concept. The title filter belongs to the discussion
-window and clears on discussion paging. Back restores both on the exact entry under current admission.
-A separate link opens the Concept itself. Signed-out visitors can sign in and return to the same view.
-A reader without the grant sees neither a tag label nor any matching discussions.
+**Classification** opens `?view=classification` on either localized Realm address, with or without
+a Realm catalogue. Signed-out visitors can sign in and return. The current reader needs
+`realm.discussion_subjects` and a fresh [Content read](../../../../services/kernel/src/content/realm-discussions-contract.md#linked-discussion-subjects).
+Reader replacement, locale changes, expired admission and denial retire the visible window.
 
-The shared header searches one admitted page at a time. In the directory submit a tag name.
-With an active tag submit a discussion title. The remaining tag links stay available beside the
-results. **Back to tags** returns the field to tag names. Removing **This page** starts an empty
-global search. Returning to the page scope restores its committed text. **Reading → Catalogue**
-opens the distinct Realm catalogue search when configured. A hidden catalogue never registers
-its own search over the Tags view.
+**Linked subjects** groups current opening references by their exact type. A link indicates
+what the author referenced. It provides no management confirmation. Pick a type to list its
+values. For example, `?view=classification&type=schema%3ABook` lists books. Adding
+`&subject=<uuid>` opens one book’s discussions. The Subject link opens the original record.
+Copy link shares the Realm, type and Subject without private cursors or page filters. Recipients
+start on the first page with their own access.
 
-The result count and any empty message apply to the loaded rows. Paging fetches the chosen
-window and clears that list's filter. The private history entry keeps the submitted directory
-phrase so that returning from a local tag can restore both the matching row and the phrase.
-A global suggestion can fall outside this directory, so its return link opens the unfiltered
-directory page. History never replays a suggestion request.
+The directory shows up to six types or values in native order. Counts describe at least the
+displayed number of current discussions. The selected list shows up to twelve discussions,
+beside the directory on wide screens and above it on phones. Order by title applies to this
+page only, with missing titles last and ties in native order. The shared header filters names
+or selected discussion titles on the current page. Only **Find subjects across REZICS** sends
+the phrase to global suggestions. Keep matching types and omit results already shown. Choosing
+a suggestion asks this Realm for evidence. An unconfirmed match supplies no label, Subject link,
+follow action or copy action in the discussion pane.
 
-A reader can choose **Find Concepts across REZICS** after searching the directory. Only that
-action sends the submitted phrase to the bounded suggestion service. Keep only Concepts and
-omit matching rows already on screen. Choosing a suggestion requests the exact Concept in this
-Realm. Only a current tag selection supplies a name, follow action, Concept destination and Copy
-link in the discussion pane. A suggested Concept can have no visible opening here. A copied
-address contains only the localized Realm path, Tags view and selected Concept. It confers no
-access and starts from the first page.
-
-With a disclosed selection, **Switch tags** names the current Concept even if it is off the directory
-page. Each alternative link describes the switch alongside its minimum count. Choosing another `tag`
-preserves `tagCursor` and opens its first discussion page with an empty title filter. Choosing the
-current tag just focuses its discussions. Directory paging keeps the selection and `threadCursor`.
-Discussion paging preserves the directory window. After Next, each list can offer its own Previous link
-from a known later position. First covers the same action on page two. A direct address supplies no
-predecessor. Each movement rereads the requested window under the current reader.
-**Back to tags** clears the selection and its results
-cursor while keeping the current directory page. Selection and paging focus the corresponding heading
-through a Realm refresh or remount. The exact history entry, locale and reader must still match. A new
-history entry cancels the request even at the same URL, as does a deliberate change of focus.
-
-The producer reports cursor expiry for the combined read. Explicit restart keeps the selected Concept
-and clears both cursors. An absent selection discloses no label or follow target. The Catalogue and
-its Search return are independent.
+- Switching Subjects keeps `directoryCursor` and clears the discussion position and title filter.
+  Choosing the active row focuses its heading. Back to subjects keeps this directory page.
+  All types clears the selection. Browser Back restores the exact history entry and opener
+  after reauthorization, including the local filter and title order. Suggestions are never replayed.
+- Directory paging preserves `subject` and `threadCursor`. Discussion paging preserves the directory.
+  Each offers First, a known Previous where distinct, and continuation even on an empty window.
+  A sparse selection can advance before a name is available. Incomplete coverage offers retry.
+  Restart clears both cursors and preserves valid selection coordinates.
+- The separate Realm catalogue retains its own search and return address. A hidden catalogue
+  cannot take over the Classification page's search field.
 
 ## Rating meaning and unavailable seams
 

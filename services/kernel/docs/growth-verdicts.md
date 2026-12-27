@@ -75,7 +75,13 @@ per-execution violation inconclusive where it cannot be separated.
 
 Use [`counted`](../test/support/growth-counters.ts) for units such as slots.
 `read(value, scale)` returns each repetition's nonnegative safe integer counts.
-The harness fills a declared `connections` from distinct known foreground backend PIDs.
+Measured captures supply `connections` from distinct known foreground backend
+PIDs. Use `checkoutAttempts` to count foreground pool requests, including denied attempts,
+unused leases and repeated acquisitions on the same PID. This counts `pool.query` once through
+its underlying `connect`. A combined count needs telemetry from every participant. Neither
+counter alone proves that the caller released a lease before external I/O. For the
+[Books page](../test/search/growth-book-composition.test.ts), charge both counters and add
+transaction controls to the data statement count.
 See [filtered lists](../../../docs/search/filtered-list-cost.md#cost) for plan counts.
 
 - `limits` applies to every repetition at every scale. A breach names unit, scale, 1-based
