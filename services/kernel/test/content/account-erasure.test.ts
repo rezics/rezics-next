@@ -302,6 +302,54 @@ test('deleting an account with no content acknowledges content none', async () =
   await f.waitParticipant(person, 'delivery', 'none');
 });
 
+test('Memo alone requires Content erasure, including recent trash and held revisions', async () => {
+  const person = await f.createPerson();
+  const { pool } = system.database;
+  const route = routeOf(person.accountId)!;
+  const base = `/v1/accounts/${person.accountId}/knowledge/memos`;
+  const create = (text: string) =>
+    f.call<{ memoId: string; versionId: string }>(person, 'POST', base, { body: fromPlainText(text) });
+  const held = await create('Held owner-only note');
+  const live = await create('Private earlier revision');
+  await f.call(person, 'PUT', `${base}/${live.memoId}`, {
+    expectedVersionId: live.versionId,
+    body: fromPlainText('Private replacement'),
+  });
+  const trash = await create('Within the restore window');
+  await f.call(person, 'POST', `${base}/${trash.memoId}:trash`, { expectedVersionId: trash.versionId });
+  const hold = (enabled: boolean) =>
+    pool.query('UPDATE content.knowledge_memo SET legal_hold=$3 WHERE route=$1 AND memo_id=$2', [
+      route,
+      held.memoId,
+      enabled,
+    ]);
+  const residue = async () =>
+    (
+      await pool.query(
+        `SELECT memo_id FROM content.knowledge_memo WHERE route=$1 AND owner_account_id=$2
+         UNION ALL SELECT memo_id FROM content.knowledge_memo_revision WHERE route=$1 AND memo_id=ANY($3::uuid[])`,
+        [route, person.accountId, [held.memoId, live.memoId, trash.memoId]],
+      )
+    ).rows;
+  await hold(true);
+  await erase(person);
+  await f.waitUntil(async () => {
+    const page = await pool.query(
+      `SELECT 1 FROM content.account_erasure_progress
+       WHERE route=$1 AND account_id=$2 AND phase='knowledge' AND cursor->>'phase'='memos'
+         AND phase_pending AND content_found`,
+      [route, person.accountId],
+    );
+    return page.rowCount === 1;
+  }, 'held Memo to keep Content pending after unheld siblings drained');
+  expect(await residue()).toEqual([{ memo_id: held.memoId }, { memo_id: held.memoId }]);
+  expect((await readErasureStatus(pool, person.accountId))?.participants.content?.outcome).toBe('pending');
+  await hold(false);
+  await resumeParticipant(person);
+  await f.waitParticipant(person, 'content', 'erased');
+  expect(await residue()).toEqual([]);
+});
+
 test('Content erasure purges the deleted account’s private favorite and leaves another owner’s favorite intact', async () => {
   const person = await f.createPerson();
   const survivor = f.staff();

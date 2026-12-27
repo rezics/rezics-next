@@ -1,3 +1,4 @@
+import { memoChange, memoQuery, readMemo, writeMemo, type MemoResult, type MemoOutcome } from './memo';
 import { admitReferenceManifest, parseReferenceTarget } from './reference-model';
 import { inspectKnowledgeReference, type ReferenceInspection } from './reference-read';
 import {
@@ -1415,5 +1416,37 @@ export const readKnowledgeCollaborativeComparison = createServerFn({ method: 'PO
       });
     } catch {
       return { state: 'unavailable', status: 503 };
+    }
+  });
+
+export const readKnowledgeMemoVisit = createServerFn({ method: 'POST', strict: false })
+  .validator((value: unknown) => {
+    if (!record(value)) throw new Error('Invalid memo read');
+    return { expected: expectedSession(value.expected), request: memoQuery(value.request) };
+  })
+  .handler(async ({ data }): Promise<MemoResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return { state: identity.state === 'unavailable' ? 'unavailable' : 'retired' };
+    try {
+      return await readMemo(kernelClient(undefined, identity.authorization), identity.viewer, data.request);
+    } catch {
+      return { state: 'unavailable' };
+    }
+  });
+
+export const writeKnowledgeMemoVisit = createServerFn({ method: 'POST', strict: false })
+  .validator((value: unknown) => {
+    if (!record(value) || !record(value.binding)) throw new Error('Invalid memo command');
+    return { binding: commandBinding(value.binding), change: memoChange(value.change) };
+  })
+  .handler(async ({ data }): Promise<MemoOutcome> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = await commandIdentity(data.binding);
+    if ('state' in identity) return { state: identity.state === 'unavailable' ? 'unavailable' : 'retired' };
+    try {
+      return await writeMemo(kernelClient(undefined, identity.authorization), data);
+    } catch {
+      return { state: 'uncertain' };
     }
   });

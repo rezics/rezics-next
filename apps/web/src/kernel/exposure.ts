@@ -25,6 +25,13 @@ export const operationGroups = {
   'knowledge_notebook.collaboration': 'knowledge_notebook.collaboration',
   'knowledge_document.collaboration_revise': 'knowledge_document.collaboration_revise',
   'knowledge_document.collaboration_compare': 'knowledge_document.collaboration_compare',
+  'knowledge_memo.list': 'knowledge_memo.list',
+  'knowledge_memo.read': 'knowledge_memo.read',
+  'knowledge_memo.create': 'knowledge_memo.create',
+  'knowledge_memo.revise': 'knowledge_memo.revise',
+  'knowledge_memo.history': 'knowledge_memo.history',
+  'knowledge_memo.trash': 'knowledge_memo.trash',
+  'knowledge_memo.restore': 'knowledge_memo.restore',
   'knowledge_notebook.owned_list': 'knowledge_notebook.owned_list',
   'knowledge_notebook.outline': 'knowledge_notebook.outline',
   'knowledge_notebook.metadata': 'knowledge_notebook.metadata',
@@ -136,7 +143,14 @@ export const operationGroups = {
 } as const;
 export type GatedOperation = keyof typeof operationGroups;
 
-/** Resolve one operation against its admitted response, failing closed when it is absent. */
+/** A destination may offer independent operations. Its controls still check each operation separately. */
+type OperationChoice = GatedOperation | { anyOf: readonly GatedOperation[] };
+function choiceIsAdmitted(operation: OperationChoice, admitted: readonly string[] | undefined) {
+  return typeof operation === 'string'
+    ? operationIsAdmitted(operation, admitted)
+    : operation.anyOf.some((id) => operationIsAdmitted(id, admitted));
+}
+
 export function operationIsAdmitted(operation: GatedOperation, admitted: readonly string[] | undefined): boolean {
   return admitted?.includes(operationGroups[operation]) ?? false;
 }
@@ -201,7 +215,7 @@ const subscribe = () => () => {};
 // Standalone server-rendered previews have no query provider and remain closed.
 const previewClient = new QueryClient();
 export function useOperationAdmission(
-  operation: GatedOperation,
+  operation: OperationChoice,
   documentAdmitted?: readonly string[],
   refreshWhenActive = false,
 ): OperationAdmission {
@@ -228,7 +242,7 @@ export function useOperationAdmission(
   // A private document may supply its operation proof for the HTML and the matching hydration render.
   if (!hydrated) {
     if (!documentAdmitted) return 'unknown';
-    return operationIsAdmitted(operation, documentAdmitted) ? 'available' : 'denied';
+    return choiceIsAdmitted(operation, documentAdmitted) ? 'available' : 'denied';
   }
   if (admission.state === 'unknown' || admission.state === 'inactive') return 'unknown';
   if (admission.state === 'signed-out') {
@@ -236,7 +250,7 @@ export function useOperationAdmission(
     const result = publicQuery.data;
     if (!result) return 'unknown';
     if (result.state === 'unavailable') return 'unavailable';
-    return operationIsAdmitted(operation, result.admitted) ? 'available' : 'denied';
+    return choiceIsAdmitted(operation, result.admitted) ? 'available' : 'denied';
   }
   if (!observation) return 'unknown';
   if (viewerQuery.isError) return 'unavailable';
@@ -244,10 +258,10 @@ export function useOperationAdmission(
   if (!result || result.subject !== observation.subject) return 'unknown';
   if (result.state === 'unavailable') return 'unavailable';
   if (result.state === 'denied') return 'denied';
-  return operationIsAdmitted(operation, result.admitted) ? 'available' : 'denied';
+  return choiceIsAdmitted(operation, result.admitted) ? 'available' : 'denied';
 }
 
-export function useOperation(operation: GatedOperation): boolean {
+export function useOperation(operation: OperationChoice): boolean {
   return useOperationAdmission(operation) === 'available';
 }
 

@@ -1,3 +1,4 @@
+import { knowledgeEditorLabels } from './editor-labels';
 import { privateDocumentHref } from './private-knowledge';
 import { placementLabels } from './placement-labels';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -35,7 +36,7 @@ import { KnowledgeLifecyclePanel } from './lifecycle-panel';
 import type { KnowledgeLifecycleOperations } from './lifecycle';
 import { fromPlainText, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
-import type { EditorEditPosition, EditorEditPositionRestorer, RichTextEditorLabels } from '@rezics/editor';
+import type { EditorEditPosition, EditorEditPositionRestorer } from '@rezics/editor';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -424,58 +425,6 @@ function pageCopy(locale: string) {
   };
 }
 
-function knowledgeEditorLabels(): RichTextEditorLabels {
-  return {
-    toolbar: m.editor_toolbar(),
-    blocks: m.editor_blocks(),
-    undo: m.editor_undo(),
-    redo: m.editor_redo(),
-    hideKeyboard: m.editor_hide_keyboard(),
-    formatting: m.editor_formatting(),
-    turnInto: m.editor_turn_into(),
-    paragraph: m.editor_paragraph(),
-    heading1: m.editor_heading_1(),
-    heading2: m.editor_heading_2(),
-    heading3: m.editor_heading_3(),
-    bulletList: m.editor_bullet_list(),
-    orderedList: m.editor_ordered_list(),
-    taskList: m.editor_task_list(),
-    quote: m.editor_quote(),
-    codeBlock: m.editor_code_block(),
-    horizontalRule: m.editor_horizontal_rule(),
-    table: m.editor_table(),
-    insertBlock: m.editor_insert_block(),
-    slashEmpty: m.editor_slash_empty(),
-    mentionAccounts: m.editor_mention_accounts(),
-    mentionLoading: m.editor_mention_loading(),
-    bold: m.editor_bold(),
-    italic: m.editor_italic(),
-    strike: m.editor_strike(),
-    inlineCode: m.editor_inline_code(),
-    link: m.editor_link(),
-    clearFormatting: m.editor_clear_formatting(),
-    url: m.editor_url(),
-    apply: m.editor_apply(),
-    cancel: m.editor_cancel(),
-    unlink: m.editor_unlink(),
-    editLink: m.editor_edit_link(),
-    openLink: m.editor_open_link(),
-    invalidUrl: m.editor_invalid_url(),
-    image: m.editor_image(),
-    uploadFile: m.editor_upload_file(),
-    imageAlt: m.editor_image_alt(),
-    editImageAlt: m.editor_edit_image_alt(),
-    insertImage: m.editor_insert_image(),
-    uploading: m.editor_uploading(),
-    uploadFailed: m.editor_upload_failed(),
-    retryUpload: m.editor_retry_upload(),
-    dismissUpload: m.editor_dismiss_upload(),
-    unsupportedImage: m.editor_unsupported_image(),
-    imageLimit: m.editor_image_limit(),
-    documentError: m.editor_document_error(),
-  };
-}
-
 function immutable<T>(value: T): T {
   if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value;
   for (const nested of Object.values(value)) immutable(nested);
@@ -592,10 +541,12 @@ function AccessNotice({
 }) {
   const options = localeOptions(locale);
   if (state === 'signed-out') {
-    // Only a fresh Subject handoff can carry search parameters through sign-in.
+    // Private placement coordinates stay here. A fresh Subject can return to its exact public source.
     const signInHref =
-      entry?.kind === 'create' && entry.subjectId !== undefined
-        ? websiteSignInHref(knowledgeNewNotePath(returnPath, entry))
+      entry?.kind === 'create'
+        ? entry.subjectId !== undefined
+          ? websiteSignInHref(knowledgeNewNotePath(returnPath, entry))
+          : websiteSignInHref(`/${locale}/knowledge?view=notebooks`)
         : sessionRecoverySignInHref(returnPath);
     return (
       <a className={buttonVariants({ className: controlClass })} href={signInHref}>
@@ -673,6 +624,7 @@ function PrivatePageFrame({
           {returnLink ?? (
             <Link
               to="/knowledge"
+              search={{ view: 'notebooks' }}
               activeOptions={{ exact: true }}
               preload={false}
               className={`${knowledgeActionLink} gap-2 text-sm`}

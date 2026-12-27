@@ -86,6 +86,7 @@ export function KnowledgeWorkspaceNavigation({
       >
         <Link
           to="/knowledge"
+          search={{ view: 'notebooks' }}
           activeOptions={{ exact: true }}
           preload={false}
           className={`${knowledgeLink} min-h-10 gap-2 px-2 text-sm`}

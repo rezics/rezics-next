@@ -30,6 +30,26 @@ indexed populations even when one API composes their results. Avoid traversing e
 subject visit. Canonical identity aggregation consumes Semantic's admitted mapping/source capability; an unavailable
 mapping cannot be approximated by scanning all originals.
 
+### First save in an unshared notebook
+
+When a new note must be for the owner alone at insertion, send `requireUnshared: true` on
+`POST /v1/knowledge/notebooks/{id}/documents`. Omit the field for an ordinary save that accepts the notebook's
+audience. A later grant can give a collaborator access to an earlier note.
+
+A grant can change without a structure revision. The [document command](../../services/kernel/src/content/knowledge-commands.ts)
+holds the same notebook lock as [grant changes](../../services/kernel/src/content/knowledge-collaboration-access.ts)
+through commit. Each new guarded insertion makes one [indexed Access probe](../../services/kernel/src/access/knowledge-notebook-unshared.sql)
+by notebook ID and route. A notebook has no standing or owner role rows and revocation removes its grant.
+The first installed role blocks insertion, including a Realm role with no current members. The check reads no
+recipient list, membership history or document content.
+
+On `412 precondition_failed` with `reason: "notebook_shared"`, keep the unsaved text and condition. The command
+has saved nothing. Review the destination before another save. If the reply was lost, retry the exact request
+and key. After current owner and destination checks, a committed create returns its original receipt even if
+sharing has since changed. Changing the condition on that key conflicts. The
+[native cases](../../services/kernel/test/content/knowledge-collaboration.test.ts) cover a concurrent grant,
+receipt recovery and a save after revocation.
+
 ### Private notebook collaboration pilot
 
 The notebook stays in its owner's account home. The owner can share the notebook with an existing account by exact

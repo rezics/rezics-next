@@ -5,6 +5,7 @@ import { authoritativeTimeValue, commandTime, type CommandTransaction } from '..
 import { routeOf } from '../route/route.ts';
 import { purgeKnowledgeCollaborationRoles } from './access-port.ts';
 import { KNOWLEDGE_ANCESTOR_LIMIT } from './knowledge-model.ts';
+import { eraseKnowledgeMemoPage } from './knowledge-memo-erasure.ts';
 import nextNotebook from './knowledge-account-erasure-notebook.sql';
 import markDocument from './knowledge-account-erasure-mark.sql';
 import prepareDocument from './knowledge-account-erasure-document.sql';
@@ -12,6 +13,7 @@ import prepareDocument from './knowledge-account-erasure-document.sql';
 const phases = [
   'reports',
   'conversations',
+  'memos',
   'mark',
   'documents',
   'selections',
@@ -62,6 +64,14 @@ export function isKnowledgeAccountErasureCursor(value: unknown): value is Knowle
         row.after.every((key) => key === null || (typeof key === 'string' && /^[0-9a-f-]{1,64}$/i.test(key)))));
   if (!basic) return false;
   const phase = row.phase as Phase;
+  if (phase === 'memos')
+    return (
+      row.afterNotebook === null &&
+      row.notebookId === null &&
+      row.afterDocument === null &&
+      row.documentId === null &&
+      row.after === null
+    );
   if (row.notebookId === null)
     return (
       (phase === 'reports' || phase === 'conversations' || phase === 'mark' || phase === 'documents') &&
@@ -249,6 +259,13 @@ export async function advanceKnowledgeAccountErasure(
     found = removed.rowCount ?? 0;
     if (found === size) return { next: cursor, found };
     used += found;
+    cursor = { ...initial(), phase: 'memos' };
+  }
+  if (cursor.phase === 'memos') {
+    const page = await eraseKnowledgeMemoPage(tx, route, accountId, recordedAt, limit - used);
+    found += page.found;
+    if (page.pending) return { next: cursor, found, pending: true };
+    if (page.found) return { next: cursor, found };
     cursor = { ...initial(), phase: 'mark' };
   }
   while (used < limit) {
