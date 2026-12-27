@@ -1,22 +1,27 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
-import { CalendarDays, ChevronRight } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../../../paraglide/messages.js';
-import { getLocale } from '../../../../paraglide/runtime.js';
-import { collectionSharedMemberAddress } from '../../../../subject/collection-return';
+import { ReadingChoices } from './reading-choices';
+import { ReadingReview } from './reading-review';
+import { savedPlan, storePlan, planLimit, type Deadline } from './reading-plan';
 import { calendarDayText } from '../../../calendar-day-field';
-import { readingDate } from '../../reading-schedule';
 import { readGuideCalendar } from './guide-start-query';
 
 type Visit = { readingFrom: string; cursor: string | null };
 type Result = Awaited<ReturnType<typeof readGuideCalendar>> | { kind: 'failed' };
 
-export function ReadingCalendar({ collectionId, pageHref }: { collectionId: string; pageHref: string }) {
+export function ReadingCalendar({ collectionId, pageHref, savedOnly = false }: { collectionId: string; pageHref: string; savedOnly?: boolean }) {
+  const [available, setAvailable] = useState(false);
+  useEffect(() => {
+    if (savedOnly) setAvailable(!!savedPlan(collectionId));
+  }, [collectionId, savedOnly]);
   const id = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  if (savedOnly && !available) return null;
   return (
     <>
       <Button
@@ -35,7 +40,10 @@ export function ReadingCalendar({ collectionId, pageHref }: { collectionId: stri
       <ResponsiveDialog
         id={id}
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={next => {
+          setOpen(next);
+          if (!next && savedOnly) setAvailable(!!savedPlan(collectionId));
+        }}
         title={m.collection_lists_agenda_title()}
         description={m.collection_lists_agenda_scope()}
         closeLabel={m.library_entry_reading_close()}
@@ -48,6 +56,10 @@ export function ReadingCalendar({ collectionId, pageHref }: { collectionId: stri
 }
 
 function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: string }) {
+  const [previous, setPrevious] = useState(() => savedPlan(collectionId));
+  const [choices, setChoices] = useState<Deadline[]>([]);
+  const [review, setReview] = useState(false);
+  const [storageError, setStorageError] = useState(false);
   const [visit, setVisit] = useState<Visit>(() => ({ readingFrom: calendarDayText(new Date()), cursor: null }));
   const [result, setResult] = useState<Result>();
   const [day, setDay] = useState(visit.readingFrom);
@@ -79,6 +91,14 @@ function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: str
   }, [visit]);
   const next = result?.kind === 'ready' ? result.next : null;
   const restart = () => load({ ...visit, cursor: null });
+  function back() {
+    setReview(false);
+    load({ ...visit });
+  }
+  if (review) return (
+    <ReadingReview collectionId={collectionId} pageHref={pageHref} choices={choices} onChange={setChoices} back={back}
+      previous={previous} onSaved={setPrevious} />
+  );
   return (
     <div className="min-w-0 space-y-3 text-sm" data-reading-calendar>
       <form
@@ -105,6 +125,30 @@ function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: str
           {m.search_apply()}
         </Button>
       </form>
+      <div className="flex flex-wrap items-center gap-2">
+        {choices.length ? (
+          <Button className="ui-control" type="button" onClick={() => setReview(true)}>
+            {m.collection_plan_review({ count: choices.length })}
+          </Button>
+        ) : previous ? (
+          <Button className="ui-control" type="button" onClick={() => {
+            setChoices(previous.entries);
+            setReview(true);
+          }}>
+            {m.collection_plan_compare({ count: previous.entries.length })}
+          </Button>
+        ) : result?.kind === 'ready' && result.rows.length > 0 ? (
+          <p className="text-muted-foreground">{m.collection_plan_select()}</p>
+        ) : null}
+        {!choices.length && previous && (
+          <Button className="ui-control" type="button" variant="ghost" onClick={() => {
+            if (storePlan(collectionId, null)) setPrevious(undefined);
+            else setStorageError(true);
+          }}>{m.collection_plan_forget()}</Button>
+        )}
+        {storageError && <p role="alert">{m.library_export_save_failed()}</p>}
+        {choices.length >= planLimit && <p>{m.collection_plan_limit()}</p>}
+      </div>
       <div
         hidden={day !== visit.readingFrom}
         ref={results}
@@ -125,28 +169,7 @@ function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: str
         {result?.kind === 'stale' && <p>{m.collection_lists_agenda_changed()}</p>}
         {result?.kind === 'ready' &&
           (result.rows.length ? (
-            <ol className="divide-y border-y">
-              {result.rows.map(({ id, day, chapter, title }) => (
-                <li key={id}>
-                  <a
-                    href={collectionSharedMemberAddress(pageHref, id)}
-                    className="grid min-w-0 grid-cols-[1fr_auto] items-center gap-x-3 py-3 wrap-anywhere hover:bg-accent focus-visible:bg-accent sm:grid-cols-[auto_1fr_auto]"
-                  >
-                    <time className="text-muted-foreground tabular-nums sm:w-28" dateTime={day}>
-                      {readingDate(day, getLocale())}
-                    </time>
-                    <span className="col-start-1 min-w-0 sm:col-start-2">
-                      <span className="block font-semibold">{chapter}</span>
-                      {title}
-                    </span>
-                    <ChevronRight
-                      className="col-start-2 row-span-2 row-start-1 size-4 rtl:rotate-180 sm:col-start-3 sm:row-span-1"
-                      aria-hidden
-                    />
-                  </a>
-                </li>
-              ))}
-            </ol>
+            <ReadingChoices pageHref={pageHref} rows={result.rows} choices={choices} onChange={setChoices} />
           ) : (
             <p>{next ? m.collection_lists_agenda_sparse() : m.collection_lists_agenda_empty()}</p>
           ))}

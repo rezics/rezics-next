@@ -48,7 +48,7 @@ type PointRead = {
 };
 
 type Disposition = 'public' | 'withdrawn' | 'private';
-type CalendarCase = 'programme' | 'changed' | 'withdrawn' | 'interrupted';
+type CalendarCase = 'programme' | 'changed' | 'withdrawn' | 'interrupted' | 'revised' | 'last-minute';
 type ShareState = {
   calendar: CalendarCase | undefined;
   calendarReads: number;
@@ -154,6 +154,11 @@ function programme(readings: readonly [string, string], changed: boolean) {
 
 function admittedMembers({ disposition, reordered, readings, calendar, changed }: ShareState) {
   if (disposition === 'private') return null;
+  if (calendar === 'revised' && readings) {
+    const sessions = programme(readings, true).filter(row => row.id !== original.id);
+    sessions.push({ ...original, id: exactCollectionShare.absentId, note: '[readalong 2027-01-14] Interlude\nWhose voice is this?' });
+    return sessions;
+  }
   if (calendar && readings)
     return programme(readings, changed).filter((row) => disposition !== 'withdrawn' || row.id !== duplicate.id);
   const rows = readings ? publicMembers.map((row, index) => ({ ...row, note: readings[index]! })) : publicMembers;
@@ -226,6 +231,7 @@ export const routes: FakeRoute[] = [
       if (!active) return;
       const cursor = new URL(request.url).searchParams.get('cursor');
       active.listCursors.push(cursor);
+      if (active.calendar === 'last-minute' && active.calendarReads >= 2) active.changed = true;
       const members = admittedMembers(active);
       if (!members) return missing;
       const query = new URL(request.url).searchParams;
