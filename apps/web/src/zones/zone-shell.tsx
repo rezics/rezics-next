@@ -1,7 +1,8 @@
 import { literaryReaderType, type CompositionDocument, type View } from '@rezics/composition';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, ArrowRight, Map as MapIcon } from 'lucide-react';
+import { cn } from '@rezics/ui/utils';
+import { ArrowLeft, Map as MapIcon } from 'lucide-react';
 import { atlasListHref } from '../atlas/address';
 import { useLocation, useRouter, notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -66,11 +67,12 @@ import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
-import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
+import { zoneHeadline, zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
 import { ZoneHeaderActions } from './zone-header-actions';
 import { readingComponents, readingSections, ZoneReadingSections } from './reading-sections';
 import { isBriefIntroduction, isZoneProse, isZoneLead, ZoneProse, ZoneLead } from './zone-prose';
+import { ZonePageNavigation } from './zone-page-navigation';
 import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
 import type { ZoneSubjectRouteData } from './zone-subject-route-data';
@@ -90,7 +92,7 @@ export function ZoneShell({
   trailLabel,
   branding,
   searchPreset,
-  navigationAfterContent,
+  sitePage,
   children,
 }: {
   zone: ZonePublic;
@@ -103,11 +105,18 @@ export function ZoneShell({
   trail?: readonly SecondaryCrumb[];
   trailLabel?: string;
   branding?: ZoneBranding;
-  navigationAfterContent?: boolean;
+  sitePage?:
+    | {
+        headline: ReturnType<typeof zoneHeadline>;
+        prose: boolean;
+        navigationAfterContent: boolean;
+      }
+    | undefined;
   searchPreset?: Pick<HeaderSearchPreset, 'params'> & { action?: string };
   children: ReactNode;
 }) {
   const label = zoneLabel(zone, locale);
+  const headline = sitePage?.headline;
   const identity = branding ?? {
     ...(zone.avatar ? { avatar: zoneImageSrc(zone.avatar) } : {}),
     ...(zone.headerArtwork ? { artwork: zoneImageSrc(zone.headerArtwork) } : {}),
@@ -142,10 +151,6 @@ export function ZoneShell({
       },
     [menu, root, routes, locale, currentRoute],
   );
-  // A short introduction can lead straight to its one disclosed destination.
-  // Keep the full menu in search and leave nested navigation with the masthead.
-  const [only] = currentMenu.destinations;
-  const onward = navigationAfterContent && !route && only && 'href' in only ? only : undefined;
   const avatar = identity.avatar;
   const searchAction = searchPreset?.action;
   const searchParams = searchPreset?.params;
@@ -174,11 +179,19 @@ export function ZoneShell({
       .sort((left, right) => left.route.length - right.route.length)
       .map(({ route: ancestor, href }) => ({ label: zoneRouteHeading(ancestor, locale), href })),
   ];
-  if (subjectTitle || route) trail.push({ label: subjectTitle ?? zoneRouteHeading(route, locale) });
+  if (subjectTitle || route)
+    trail.push(
+      headline
+        ? { label: headline.text, ...(headline.lang ? { lang: headline.lang } : {}) }
+        : { label: subjectTitle ?? zoneRouteHeading(route, locale) },
+    );
   return (
     <div
       data-zone-shell
-      className="min-w-0 [&_[data-slot=type-list]_h2]:scroll-mt-[calc(var(--shell-header-height)+1rem)]"
+      className={cn(
+        'min-w-0 [&_[data-slot=type-list]_h2]:scroll-mt-[calc(var(--shell-header-height)+1rem)]',
+        sitePage?.prose && 'mx-auto w-full max-w-prose md:pt-3',
+      )}
     >
       <SecondaryNavigation
         trail={authoredTrail ?? trail}
@@ -186,31 +199,33 @@ export function ZoneShell({
         branding={identity}
         {...(trailLabel ? { trailLabel } : {})}
         {...(zone.headerMode ? { headerMode: zone.headerMode } : {})}
-        menu={navigationAfterContent ? { ...currentMenu, destinations: [] } : currentMenu}
+        menu={sitePage?.navigationAfterContent ? { ...currentMenu, destinations: [] } : currentMenu}
         actions={
           !subjectTitle && home ? (
             <>
               <ZoneStatistic statistic={statistic} />
-              <a
-                href={atlasListHref({ scope: 'public' })}
-                aria-label={m.atlas_entry_public()}
-                title={m.atlas_entry_public()}
-                className={buttonVariants({
-                  variant: 'ghost',
-                  size: 'sm',
-                  className: 'ui-control-sm',
-                })}
-              >
-                <MapIcon aria-hidden className="size-4" />
-                <span className="hidden lg:inline">{m.atlas_entry_public()}</span>
-              </a>
+              {!sitePage && (
+                <a
+                  href={atlasListHref({ scope: 'public' })}
+                  aria-label={m.atlas_entry_public()}
+                  title={m.atlas_entry_public()}
+                  className={buttonVariants({
+                    variant: 'ghost',
+                    size: 'sm',
+                    className: 'ui-control-sm',
+                  })}
+                >
+                  <MapIcon aria-hidden className="size-4" />
+                  <span className="hidden lg:inline">{m.atlas_entry_public()}</span>
+                </a>
+              )}
               <ZoneHeaderActions
                 zoneId={zone.id}
                 followTargetId={zone.id}
                 name={name}
                 visibility={zone.visibility}
                 shareHref={routes.find((entry) => entry.route === route)?.href}
-                shareTitle={zonePageTitle(zone, route, locale)}
+                shareTitle={zonePageTitle(zone, route, locale, headline?.text)}
               />
             </>
           ) : null
@@ -230,17 +245,6 @@ export function ZoneShell({
         <ZonePageLinks route={route} zone={zone} locale={locale}>
           {children}
         </ZonePageLinks>
-        {onward && (
-          <nav aria-label={currentMenu.label} className="mt-2 max-w-2xl">
-            <a
-              href={onward.href}
-              className={buttonVariants({ className: 'ui-control max-w-full whitespace-normal wrap-anywhere' })}
-            >
-              {onward.label}
-              <ArrowRight aria-hidden className="rtl:rotate-180" />
-            </a>
-          </nav>
-        )}
       </SecondaryNavigation>
     </div>
   );
@@ -688,7 +692,6 @@ export function ZoneComposedPage({
   link?: PageLink;
 }) {
   const slots = projectZoneSlots(page, visit);
-  const withdrawn = useZoneWithdrawal(slots.statistic && page);
   const books = bookPageContext(page, visit, siteHome ? slots : undefined);
   const Frame = embedded ? ZonePageLinks : ZoneShell;
   const returnTo = zoneReturnTo(visit);
@@ -710,18 +713,20 @@ export function ZoneComposedPage({
     page.template.key === route;
   const clusterScope = routed ? { zone: page.zone.id, revision: page.zone.revision, target: { route } } : undefined;
   const document = page.document as CompositionDocument;
+  // A persisted departure must also clear the site's name, navigation and copy UI.
+  const withdrawn = useZoneWithdrawal(!embedded && routed ? page : undefined);
   const reading = routed && !books ? document : undefined;
+  const headline = routed && route ? zoneHeadline(document, visit.locale) : undefined;
   const prose = reading && isZoneProse(reading);
   const lead = !!reading && !embedded && !route && isZoneLead(reading, page.zone, visit.locale);
   const hasHome = page.zone.navigation.some((entry) => entry.route === '');
-  const returnHome = !!reading && !!route && !Object.keys(page.reads).length && hasHome;
   const navigationAfterContent =
     !!reading &&
     !embedded &&
     hasHome &&
     page.zone.navigation.length === 2 &&
     (route
-      ? returnHome && !!prose && page.zone.navigation.some((entry) => entry.route === route)
+      ? !!headline && !!prose && page.zone.navigation.some((entry) => entry.route === route)
       : isBriefIntroduction(reading, visit.locale));
   const sections = useMemo(() => (reading ? readingSections(reading, visit.locale) : []), [reading, visit.locale]);
   const components = books ? bookPageComponents : sections.length ? readingComponents : undefined;
@@ -739,7 +744,15 @@ export function ZoneComposedPage({
       locale={visit.locale}
       route={route}
       statistic={slots.statistic}
-      navigationAfterContent={navigationAfterContent}
+      sitePage={
+        routed && !embedded
+          ? {
+              headline,
+              prose: !!prose,
+              navigationAfterContent,
+            }
+          : undefined
+      }
     >
       <ZonePageSurface zone={page.zone} document={document}>
         {(merged) => {
@@ -769,17 +782,25 @@ export function ZoneComposedPage({
             ) : (
               routeContent
             );
-          if (books) return <BookPage context={books}>{content}</BookPage>;
-          const back = returnHome && (
-            <a
-              href={zoneRouteHref(visit.locale, page.zone.id, '')}
-              className="ui-touch-target mt-5 flex min-h-11 items-center gap-2 border-t py-3 text-sm font-medium wrap-anywhere underline-offset-4 hover:underline"
-            >
-              <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-              {m.zone_subject_return({ name: zoneLabel(page.zone, visit.locale)?.text ?? m.zone_home() })}
-            </a>
+          const body = (
+            <>
+              {content}
+              {merged.content.length === 0 && (
+                <p role="status" className="max-w-prose py-5 text-base leading-7 text-muted-foreground">
+                  {m.rw_zones_empty_page()}
+                </p>
+              )}
+              {routed && !embedded && (
+                <ZonePageNavigation
+                  zone={page.zone}
+                  locale={visit.locale}
+                  route={route}
+                  compact={navigationAfterContent}
+                />
+              )}
+            </>
           );
-          const home = back && navigationAfterContent ? <nav aria-label={m.zone_navigation()}>{back}</nav> : back;
+          if (books) return <BookPage context={books}>{body}</BookPage>;
           if (reading && (sections.length || slots.readableLists.size))
             return (
               <ZoneReadingSections
@@ -788,21 +809,10 @@ export function ZoneComposedPage({
                 sections={sections}
                 readableLists={slots.readableLists}
               >
-                {content}
-                {home}
+                {body}
               </ZoneReadingSections>
             );
-          return (
-            <>
-              {content}
-              {merged.content.length === 0 && (
-                <p role="status" className="max-w-prose py-5 text-base leading-7 text-muted-foreground">
-                  {m.rw_zones_empty_page()}
-                </p>
-              )}
-              {home}
-            </>
-          );
+          return body;
         }}
       </ZonePageSurface>
     </Frame>

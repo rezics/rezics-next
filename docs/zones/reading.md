@@ -26,11 +26,30 @@ under the shallowest visible configured parent without inventing missing ancesto
 same destinations in the script-free menu. An empty document has its own empty state.
 Discard the old document and navigation on a missing, denied or unavailable read.
 
-Keep authored headings and paragraphs in a single reading column. On a brief Home introduction, the
-masthead can carry the visible heading when its name and language match the authored heading exactly.
-Keep the heading in the document. When Home has just one other disclosed destination, place that link
-after the introduction. A static subpage ends with a return to the named Zone only when its navigation
-discloses Home.
+### Reading a site
+
+A club can share its directions page directly. A guest sees the same localized site name, artwork
+and scoped search there as on Home. A leading level-one heading names the current subpage in the
+browser and share menu. The name and heading come from this read. Navigation contains paths only.
+Use those paths to label other pages, keeping parent segments when a link stands on its own. Never
+fetch sibling documents to build a menu. The REZICS mark and platform navigation remain available.
+
+Keep a prose guide, its section index and its page links in one reading column. On a brief Home
+introduction the masthead can carry the visible heading when its name and language match the authored
+heading exactly. Keep the heading in the document. With just one other page, place the link after
+the introduction. On longer sites, the [page links](../../apps/web/src/zones/zone-page-navigation.tsx)
+follow the disclosed page order, even across menu groups. A named Home link requires a disclosed
+Home. List cursors, filters and reading positions stay with their own page.
+
+The public **Copy link** action uses the localized primary address, even when the reader opened a
+retained alias. It belongs to the disclosed page and remains available if Home is withheld. A blocked
+clipboard leaves a selectable link. Private and unlisted pages keep their audience in **More actions**
+when the site toolbar is available. For a shared path to survive a rename, keep the old path as an
+alias. For identity across path changes see [named paths](../paths.md).
+
+A restored browser document must reread before showing the site again. If the current read is
+missing, offer the full Zone directory and the usual access recovery without showing the old
+site name or trying a guessed Home.
 
 ## Shared page response and no-leak reads
 

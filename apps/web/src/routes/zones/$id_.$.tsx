@@ -3,7 +3,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ZoneRouteError, ZoneRouteNotFound } from '../../zones/selection-recovery';
 import { ZoneComposedPage, ZoneReadBoundary } from '../../zones/zone-shell';
-import { zonePageTitle } from '../../zones/zone-title';
+import { zoneHeadline, zonePageTitle } from '../../zones/zone-title';
 import { zoneReadSearch, zoneVisitSearch } from '../../zones/visit';
 import { readZonePageRequest, zoneConfiguredRoute, zoneLocationSearch, zonePageSearch } from '../../zones/zone-read';
 
@@ -46,7 +46,12 @@ export const Route = createFileRoute('/zones/$id_/$')({
       {
         title:
           loaderData?.kind === 'page'
-            ? zonePageTitle(loaderData.page.zone, loaderData.page.template.key ?? routeOf(params._splat), getLocale())
+            ? zonePageTitle(
+                loaderData.page.zone,
+                loaderData.page.template.key ?? routeOf(params._splat),
+                getLocale(),
+                zoneHeadline(loaderData.page.document, getLocale())?.text,
+              )
             : m.not_found_heading(),
       },
     ],
