@@ -6,7 +6,7 @@ import { Check } from '../controls';
 import { useConversations } from '../conversation-services';
 import { useCapture } from './services';
 import { hasQueryOrFragment, prepareClipExport, type ClipExportSource, type Inclusion } from './clip-export';
-import { Reference, NewKnowledgeNote } from './choice';
+import { Open, Reference, NewKnowledgeNote } from './choice';
 
 export function ClipOptions({ clip, include, change }: ClipExportSource & { change: (value: Inclusion) => void }) {
   return (
@@ -144,8 +144,16 @@ export function ExportPreview({ sources, webOrigin }: { sources: readonly ClipEx
             )}
           </p>
         )}
-        <NewKnowledgeNote origin={webOrigin} id={subjectId} />
-        <small>Opening Notes sends no clip. Sign in if needed, then paste and save.</small>
+        <div className="row">
+          <NewKnowledgeNote origin={webOrigin} id={subjectId} />
+          <Open href={webOrigin + '/en/knowledge/new?destination=notebook'}>
+            {subjectId ? 'Choose another Subject' : 'New notebook note'}
+          </Open>
+        </div>
+        <small>
+          Opening Notes sends no clip. Copy Markdown and sign in if needed. For a notebook, choose Paste from Connect in
+          a blank note.
+        </small>
       </div>
     </div>
   );
