@@ -140,6 +140,10 @@ export function CONTENT_EVENTS() {
           },
           { additionalProperties: false },
         ),
+        'com.rezics.content.thread.accepted-answer.changed.v1': Type.Object(
+          { actorId: UUID, selectionId: UUID },
+          { additionalProperties: false },
+        ),
         'com.rezics.content.discussion.fields.changed.v1': Type.Object(
           { realmId: UUID, actorId: UUID, revision: Type.Integer({ minimum: 1 }) },
           { additionalProperties: false },

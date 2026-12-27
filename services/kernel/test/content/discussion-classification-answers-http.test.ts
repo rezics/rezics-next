@@ -1,13 +1,14 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import replyKeys from '../../src/content/answer-reply-keys.sql';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { capture } from '../support/growth.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 
-test('managed filters combine the Thread question flag with public acceptance of the exact selected revision', async () => {
-  const w = await realmBoardWorld({ acceptedAnswers: true });
+test('managed filters combine the Thread question flag with viewer-specific acceptance of the exact selected revision', async () => {
+  const w = await realmBoardWorld();
   try {
     const grant = {
       resource: PLATFORM_RESOURCE,
@@ -17,6 +18,15 @@ test('managed filters combine the Thread question flag with public acceptance of
     };
     await w.checked('POST', '/v1/grants', grant);
     const realmId = w.realm.realmId as string;
+    await w.checked(
+      'PUT',
+      '/v1/publication-places/' + realmId + '/answer-policy',
+      {
+        expectedRevision: 0,
+        mode: 'discussions',
+      },
+      204,
+    );
     const base = (id: string) => '/v1/realms/' + id;
     const list = (id: string, query = '', status = 200, bearer = w.owner.bearer) =>
       w.checked('GET', base(id) + '/discussionClassifications?' + query, undefined, status, { bearer });
@@ -84,9 +94,7 @@ test('managed filters combine the Thread question flag with public acceptance of
     const measured = await capture(w.db, () => ids(both + '&' + open));
     expect(measured.value.sort()).toEqual([ordinary.id, question.id].sort());
     // A discussion with a reply and one without any reply need the same selection check.
-    expect(
-      measured.capture.statements.some((sql) => /FROM content\.post\b[^;]*ORDER BY created_at, post_id/i.test(sql)),
-    ).toBe(false);
+    expect(measured.capture.statements).not.toContain(replyKeys.sql);
     await w.checked(
       'PUT',
       '/v1/threads/' + ordinary.id + '/accepted-answer',
@@ -138,7 +146,9 @@ test('managed filters combine the Thread question flag with public acceptance of
     expect(await ids('filters=' + general + '&' + open, reader.bearer)).toEqual([ordinary.id]);
     expect(await ids(accepted)).toEqual([ordinary.id]);
 
-    // In the other direction, an explicit grant cannot make a publicly restricted revision count.
+    // Use a reader without the earlier denial to isolate the effect of restricting the selected revision.
+    const visitor = await w.person();
+    expect((await shared(visitor.bearer)).discussions).toEqual([answered]);
     await w.checked('POST', '/v1/grants', {
       ...grant,
       resource: { route: routeOf(post.id), id: post.id },
@@ -155,9 +165,11 @@ test('managed filters combine the Thread question flag with public acceptance of
       200,
     );
     await w.checked('GET', '/v1/posts/' + post.id + '/revisions/' + post.revisionId, undefined, 200);
-    expect(await ids(accepted)).toEqual([]);
-    expect((await shared(w.owner.bearer)).discussions[0]).not.toHaveProperty('hasAcceptedAnswer');
-    expect(await ids('filters=' + general + '&' + open)).toEqual([ordinary.id]);
+    expect(await ids(accepted)).toEqual([ordinary.id]);
+    expect((await shared(w.owner.bearer)).discussions).toEqual([answered]);
+    const restricted = await shared(visitor.bearer);
+    expect(restricted.discussions).toEqual([expect.objectContaining({ id: ordinary.id })]);
+    expect(restricted.discussions[0]).not.toHaveProperty('hasAcceptedAnswer');
 
     // Together with the ordinary Thread, these publish a full rejected window on
     // both indexes. A shorter linked-Subject path would otherwise skip the prefix.

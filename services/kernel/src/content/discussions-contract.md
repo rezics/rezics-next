@@ -40,6 +40,14 @@ An author publishes a question through the normal discussion policy with `questi
 media, reactions and any available accepted-answer capability. The optional list filters are `discussion`,
 `review`, `question` and `quotation`. The dedicated question list consumes the exact question filter.
 
+Both this feed and the place-specific Subject threads page can include `thread.card.acceptedAnswer`
+on a current discussion or question. [Answer disclosure](accepted-answer.ts) checks the publication
+place's policy, the opening and the reader's access to the exact selected reply revision. A later edit
+does not replace that revision. A readable selection returns `postId`, `revisionId` and an optional
+text excerpt represented by `null` for spoilers or missing text. Otherwise omit the whole field,
+including any indication of a hidden selection. This grants no action and changes neither the order
+nor which Subjects the discussion references.
+
 The query seeks a bounded window from each direct, Realm and Semantic quotation source. It merges one ordered
 frontier and deduplicates direct and Realm discoveries by thread identity. Native disclosure consumes at most
 four merged candidates per requested slot and returns at most 20 cards. An opaque continuation binds the Subject,
@@ -293,6 +301,14 @@ Realm policy can cross a separate community presentation read. Keep its addition
 post-presentation source check. An unavailable destination, an unavailable policy
 and a denied read keep their distinct paths. The identity lookup by place and
 purpose supplies no posting permission.
+
+Both Subject reads use [one candidate query](subject-answer-candidates.sql) over at most 20 retained
+current discussion keys, skipping the query when none qualify. Release that checkout before the
+sequential exact reads. Charge at most one [answer disclosure](accepted-answer.ts) per candidate
+under the page deadline, including policy, opening, ancestor, Access and selection rechecks. No
+reply list is scanned. Each selected revision uses the native 2 MiB document limit. Inspect at most
+4096 nodes to depth 64 and retain at most 160 characters (640 UTF-8 bytes), two IDs and one additional
+source anchor per disclosed answer. Dependency failures leave the input cursor available for retry.
 
 - Touches: selection performs one released Subject Access snapshot and a bounded Subject/place/kind prefix read in the requested order. Subject context prepares and finalizes one Semantic reference/current-label observation and, for Realm places, two separate ordinary Realm reads with Realm binding, membership/ban and native Access work. Candidate disclosure reads at most 80 raw keys until it retains 20 through native Board batches. Card composition adds the shared selected-card batch, including one bounded reaction count/viewer-slot projection, plus final source/author/reaction/action/watch observations and fresh Subject-scoped thread batches in preparation and finish; Home's bounded feed-context factory reads the exact opening post, immediate parent, identity summaries and recorded question/revision/scale/units citation, then rechecks selected thread/post/parent and owner observations with a Subject-scoped thread batch. Conversation activity selects and confirms at most 20 keys in one released read-only repeatable-read transaction per database per phase. Media presents only IDs on each available opening post, in chunks of at most 32; each media key performs exact native enumeration and two ordinary source/authority validations, including media Access, container/ancestor/Board, Realm and rights/credit checks. Each phase releases its checkout before opening a foreign home or preparing/evaluating Access; transaction controls, pool releases, nested Access executor/fence work, retries and the actual Subject, Semantic, Realm, Content, account-discovery, activity, reaction and media runner phases remain charged. Empty, denied, withheld and dependency-failure branches pay their reached work and never turn a failed observation into a successful empty result.
 - Bound: raw scanning is at most 80 candidates, output and all per-card context batches are at most 20, each thread body is bounded by the native 2 MiB body admission, each opening post has at most 32 unique media IDs and the page therefore presents at most 640 media IDs through at most 20 chunks. Feed context admits at most 20 exact keys, up to three authors per key, one immediate parent preview capped at 640 bytes per key, and one exact review question per key; action references are limited to each selected thread and available opening post, with the mounted operation catalogue's existing 256-operation ceiling. Reaction rows remain at most seven count rows and one viewer slot per target. The activity batch selects no protected cohort and returns only current coverage or typed unavailable state. Retained memory includes initial/final selected entries, parsed documents, parent excerpts, author and citation intermediates, reaction/activity maps, image metadata and final serialized entries; repeated source comparisons retain bounded native bodies and JSON witnesses. Semantic redirect/history/current-term rows, label aggregation, ordinary Realm summaries, nested Access materialization and database examined history inherit their owners' physical behavior and have no claimed output-derived ceiling. No total serialized-byte or examined-work ceiling is inferred from Page20/raw80 or the per-image caps.

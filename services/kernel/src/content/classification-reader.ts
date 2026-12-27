@@ -275,8 +275,7 @@ async function readClassificationWindow(
   const ids = [...new Set([...subjectTargets(fields), ...(query.subjectId ? [query.subjectId] : [])])];
   const labels = await classificationLabels(deps, context, ids, directory ? 'public' : 'private');
   const filter = selection(fields, query, labels.eligible, directory);
-  const hasFields = directory ? filter.available.size > 0 : fields.length > 0;
-  const supportsAnswerStatus = !fieldsOnly && !query.threadId && hasFields && deps.acceptedAnswerPlaceId === realmId;
+  const supportsAnswerStatus = !fieldsOnly && !query.threadId && initial.value.answerMode !== 'off';
   if (query.answerStatus && !supportsAnswerStatus) invalid();
   const ascending = query.sort === 'oldest';
   const binding: ListCursorBinding = {
@@ -297,6 +296,7 @@ async function readClassificationWindow(
       subjectId: query.subjectId ?? null,
       questionsOnly: query.questionsOnly ?? null,
       answerStatus: query.answerStatus ?? null,
+      answerRevision: initial.value.answerRevision,
       ascending,
     },
   };
@@ -333,7 +333,7 @@ async function readClassificationWindow(
   }
   // Capture native edits on both paths, including a traversal begun without census authority.
   const link =
-    query.subjectId && hasFields
+    query.subjectId && !fieldsOnly
       ? { route: realm.route, realm_id: realmId, board_id: boardId, subject_id: query.subjectId, ...through }
       : null;
   const linkedState = link ? await linkedPopulation(deps, link, initial.anchor.epoch, deadline, previousLink) : null;
@@ -342,7 +342,7 @@ async function readClassificationWindow(
   const bounded = !link || linkedState !== null;
   let rows: Candidate[] = [];
   if (query.threadId) rows.push({ thread_id: query.threadId, cursor_time: null });
-  else if (!fieldsOnly && hasFields) {
+  else if (!fieldsOnly) {
     // During board repair keep the prior partial-read path. In particular, an
     // unpopulated second group cannot displace a source with verifiable rows.
     const groups = initial.value.ready
@@ -387,7 +387,7 @@ async function readClassificationWindow(
     // bit cannot vouch for the selected revision or tell this reader who can see it.
     const answer =
       supportsAnswerStatus && (query.answerStatus || assignment.has_selection)
-        ? await readManagedAnswerStatus(deps, boardId, observed, context)
+        ? await readManagedAnswerStatus(deps, boardId, observed, context, initial.value.answerMode)
         : undefined;
     if (query.answerStatus && answer !== query.answerStatus) continue;
     const item = { id, boardId, title: opening.title, choices };
@@ -466,6 +466,7 @@ async function readClassificationWindow(
     end.anchor.epoch !== initial.anchor.epoch ||
     end.value.boardId !== boardId ||
     end.value.revision !== revision ||
+    end.value.answerRevision !== initial.value.answerRevision ||
     end.value.continuation !== initial.value.continuation ||
     (end.value.generation !== initial.value.generation && !extended) ||
     end.value.ready !== initial.value.ready ||

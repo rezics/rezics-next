@@ -20,8 +20,8 @@ limited to the same 20 MiB per object as R2. The local adapter validates canonic
 to one media UUID. It never serves files directly; downloads still use native Media authorization and disclosure.
 R2 and local storage cannot be configured together.
 
-The [HTTP configuration](../src/content/config.ts) accepts a routed place UUID in
-`CONTENT_ACCEPTED_ANSWER_PLACE_ID`. For publication assessment, supply the HTTPS
+Manage [accepted answers](../src/content/reviews-contract.md#accepted-answers) separately in Global and each Realm.
+For publication assessment, supply the HTTPS
 `CONTENT_MODERATION_CLASSIFIER_URL`, `CONTENT_MODERATION_CLASSIFIER_TOKEN` and
 `CONTENT_MODERATION_CLASSIFIER_MODEL` together. The
 [classifier](../src/content/publication-assessment.ts) limits the assessment to 4,000 characters,

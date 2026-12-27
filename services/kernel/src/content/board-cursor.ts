@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { BoardQuestionStatus } from './board-question-status.ts';
+import type { BoardQuestionStatus, ReplyFrontier } from './board-question-status.ts';
 import {
   isBoardCursorKey,
   isBoardPinRevision,
@@ -19,14 +19,16 @@ export type BoardCursorBinding = {
   sort: BoardCursorSort;
   questionsOnly?: 'yes';
   questionStatus?: BoardQuestionStatus;
+  answerRevision?: number;
+  reader?: string;
   /** Decimal board-home pin-set counter, read with the candidate range. */
   pinRevision: string;
   /** The caller supplies an authenticated account identity or an anonymous actor. */
   viewer: BoardCursorViewer;
 };
 
-export type BoardCursorKey = { createdAt: string; threadId: string };
-export type BoardRankCursorKey = { rank: number; threadId: string };
+export type BoardCursorKey = { createdAt: string; threadId: string; replyAfter?: ReplyFrontier };
+export type BoardRankCursorKey = { rank: number; threadId: string; replyAfter?: ReplyFrontier };
 
 export type BoardCursorResult =
   | { ok: true; epoch: number; after: BoardCursorKey }
@@ -65,6 +67,8 @@ function coreBinding(binding: BoardCursorBinding): CursorBinding {
       ...(binding.questionsOnly === undefined ? {} : { questionsOnly: binding.questionsOnly }),
       ...(binding.questionStatus === undefined ? {} : { questionStatus: binding.questionStatus }),
       viewer,
+      ...(binding.answerRevision === undefined ? {} : { answerRevision: binding.answerRevision }),
+      ...(binding.reader === undefined ? {} : { reader: binding.reader }),
       representation: 'pinned-cohort-v2',
       pinRevision: binding.pinRevision,
     },
@@ -119,6 +123,30 @@ function decodePosition(
   return { ok: true, epoch: decoded.epoch, after };
 }
 
+// Store the partial proof inside the same protected position as the board key.
+function replyPosition(after: unknown[]): { replyAfter?: ReplyFrontier } {
+  if (after.length === 2) return {};
+  const [, , createdAt, postId, epoch, position] = after;
+  if (
+    after.length !== 6 ||
+    !isUtcTimestamp(createdAt) ||
+    typeof postId !== 'string' ||
+    !UUID.test(postId) ||
+    typeof epoch !== 'string' ||
+    !Number.isSafeInteger(Number(epoch)) ||
+    Number(epoch) < 1 ||
+    typeof position !== 'string' ||
+    !/^\d{1,20}$/.test(position)
+  )
+    throw new TypeError('Invalid board reply position');
+  return { replyAfter: { createdAt, postId, epoch: Number(epoch), position } };
+}
+
+function replySuffix(key: BoardCursorKey | BoardRankCursorKey) {
+  const reply = key.replyAfter;
+  return reply ? [reply.createdAt, reply.postId, String(reply.epoch), reply.position] : [];
+}
+
 /** Encode the last scanned row using the shared signed cursor format and lifetime. */
 export function encodeBoardCursor(
   ring: KeyRing,
@@ -129,7 +157,7 @@ export function encodeBoardCursor(
 ): string {
   if (binding.sort !== 'newest' && binding.sort !== 'oldest') throw new TypeError('Invalid board sort');
   if (!isBoardCursorKey(after)) throw new TypeError('Invalid board cursor key');
-  return encodePosition(ring, binding, epoch, [after.createdAt, after.threadId], now);
+  return encodePosition(ring, binding, epoch, [after.createdAt, after.threadId, ...replySuffix(after)], now);
 }
 
 /** Decode for the caller's current epoch; malformed tokens and bindings return a typed failure. */
@@ -145,17 +173,12 @@ export function decodeBoardCursor(
     if (!Number.isSafeInteger(expectedEpoch) || expectedEpoch < 1) return { ok: false, reason: 'invalid' };
     const decoded = decodePosition(ring, binding, token, expectedEpoch, now);
     if (!decoded.ok) return decoded;
-    if (
-      decoded.after.length !== 2 ||
-      !isUtcTimestamp(decoded.after[0]) ||
-      typeof decoded.after[1] !== 'string' ||
-      !UUID.test(decoded.after[1])
-    )
+    if (!isUtcTimestamp(decoded.after[0]) || typeof decoded.after[1] !== 'string' || !UUID.test(decoded.after[1]))
       return { ok: false, reason: 'invalid' };
     return {
       ok: true,
       epoch: decoded.epoch,
-      after: { createdAt: decoded.after[0], threadId: decoded.after[1] },
+      after: { createdAt: decoded.after[0], threadId: decoded.after[1], ...replyPosition(decoded.after) },
     };
   } catch {
     return { ok: false, reason: 'invalid' };
@@ -172,7 +195,7 @@ export function encodeBoardRankCursor(
 ): string {
   if (binding.sort !== 'active' && binding.sort !== 'hot') throw new TypeError('Invalid ranked board sort');
   if (!isBoardRankCursorKey(after)) throw new TypeError('Invalid board rank cursor key');
-  return encodePosition(ring, binding, epoch, [String(after.rank), after.threadId], now);
+  return encodePosition(ring, binding, epoch, [String(after.rank), after.threadId, ...replySuffix(after)], now);
 }
 
 /** Decode a rank position only for its bound sort, board, query, viewer and epoch. */
@@ -188,12 +211,11 @@ export function decodeBoardRankCursor(
     if (!Number.isSafeInteger(expectedEpoch) || expectedEpoch < 1) return { ok: false, reason: 'invalid' };
     const decoded = decodePosition(ring, binding, token, expectedEpoch, now);
     if (!decoded.ok) return decoded;
-    const rank =
-      decoded.after.length === 2 && typeof decoded.after[0] === 'string' ? Number(decoded.after[0]) : Number.NaN;
-    const threadId = decoded.after.length === 2 ? decoded.after[1] : undefined;
+    const rank = typeof decoded.after[0] === 'string' ? Number(decoded.after[0]) : Number.NaN;
+    const threadId = decoded.after[1];
     if (!Number.isFinite(rank) || rank < 0 || typeof threadId !== 'string' || !UUID.test(threadId))
       return { ok: false, reason: 'invalid' };
-    return { ok: true, epoch: decoded.epoch, after: { rank, threadId } };
+    return { ok: true, epoch: decoded.epoch, after: { rank, threadId, ...replyPosition(decoded.after) } };
   } catch {
     return { ok: false, reason: 'invalid' };
   }

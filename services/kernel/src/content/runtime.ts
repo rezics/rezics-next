@@ -8,7 +8,6 @@ import type { ContentEditionConsentReader } from './edition-sale-native.ts';
 /** Trusted server composition only; domain time comes from the kernel clock. */
 export type ContentRuntime = Readonly<{
   fetchConfig?: MediaImportFetchConfig;
-  acceptedAnswerPlaceId?: string;
   /** Trusted deployment composition selects enabled kinds before the ordinary write pipeline. */
   reactionSetEnabled?: typeof isReactionSetEnabled;
   workflows?: NativeAuthorErasureWorkflows;

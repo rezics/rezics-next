@@ -9,13 +9,22 @@ import { seedResourceDenial } from './support/disclosure-fixtures.ts';
 import { observeSql } from './support/sql-observer.ts';
 
 test('managed windows use first publication for both immediate and delayed openings', async () => {
-  const w = await realmBoardWorld({ acceptedAnswers: true });
+  const w = await realmBoardWorld();
   const { admin, pool } = w.db;
   try {
     pool.options.max = 3;
     const reader = await w.person();
     const viewer = { bearer: reader.bearer };
     const realmId = w.realm.realmId as string;
+    await w.checked(
+      'PUT',
+      '/v1/publication-places/' + realmId + '/answer-policy',
+      {
+        expectedRevision: 0,
+        mode: 'discussions',
+      },
+      204,
+    );
     const base = '/v1/realms/' + realmId;
     const directory = base + '/discussionClassifications';
     const browse = base + '/publicDiscussionClassifications';

@@ -87,9 +87,9 @@ union. `descendants=yes` includes children recursively. `subjectId` always requi
 original Subject on the current opening. `emptyFieldId` requires a fully disclosed field and
 no current choice there. Apply those predicates independently of the union. `questionsOnly=yes`
 requires an explicit question. `answerStatus=accepted` or `no-accepted-answer` also requires
-`supportsAnswerStatus` on this place. Both lists mark `hasAcceptedAnswer: true` only
-after [checking the selected revision](board-question-status.ts) for public access and
-this visitor. Without a filter, the opening query skips that check when there is no selection.
+`supportsAnswerStatus` on this place. An enabled [answer policy](reviews-contract.md#accepted-answers)
+works with an empty field directory. Both lists mark `hasAcceptedAnswer: true` only
+after [checking the selected revision](board-question-status.ts) for this visitor under that policy. Without a filter, the opening query skips that check when there is no selection.
 At most one selected answer per candidate needs verification. A missing mark gives no evidence
 of silence or of a product fix. `sort` accepts `newest` or `oldest` by first publication.
 The [literal opening search](managed-search.md) adds one `query` against a visible title or

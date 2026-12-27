@@ -4,7 +4,6 @@ import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { applyBoardCandidate } from '../../src/content/board-projection.ts';
-import { readContentConfig } from '../../src/content/config.ts';
 import { createKernel, type Kernel } from '../../src/http/kernel.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -12,7 +11,7 @@ import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
 import { postPublicationFixture, type PublicationPost } from './support/post-publication-fixture.ts';
 
 const answerOf = ({ id, revisionId }: PublicationPost) => ({ postId: id, revisionId });
-type QuestionStatus = 'no-public-replies' | 'unaccepted' | 'answered';
+type QuestionStatus = 'no-public-replies' | 'unaccepted' | 'answered' | 'incomplete';
 type BoardRoute = 'with-replies' | 'threads';
 type BoardItem = { id: string } | { thread: { id: string } };
 type BoardRead = {
@@ -51,7 +50,6 @@ test('the configured publication place lists and searches public question states
     const placeId = fixture.realm.realmId;
     const boardId = await readPublicationPolicy(fixture.pool, { placeId, kind: 'discussion' }, Date.now() + 10000);
     if (!boardId) throw new Error('Missing Realm policy');
-    const disabled = fixture.system.kernel;
     let beforeFinalBoard: (() => Promise<void>) | undefined;
     const active = createKernel({
       pool: fixture.pool,
@@ -61,7 +59,6 @@ test('the configured publication place lists and searches public question states
       receiptKeys: testReceiptKeys(),
       requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
       content: {
-        ...readContentConfig({ CONTENT_ACCEPTED_ANSWER_PLACE_ID: placeId }),
         async pageDisclosureBarrier({ boardId: currentBoard, threadId }) {
           if (currentBoard !== boardId || threadId !== undefined) return;
           const pending = beforeFinalBoard;
@@ -73,6 +70,10 @@ test('the configured publication place lists and searches public question states
       ratePeer: () => '127.0.0.1',
     });
     const author = fixture.author.bearer;
+    await request(active, '/v1/publication-places/' + placeId + '/answer-policy', 204, author, {
+      mode: 'discussions',
+      expectedRevision: 0,
+    });
     const questionText = 'Can I find the navigationfolio manuscript?';
     const alternative = await fixture.thread('published', fromPlainText(questionText));
     const retainedReply = await fixture.reply(alternative.id);
@@ -91,14 +92,14 @@ test('the configured publication place lists and searches public question states
     const privateOnly = await fixture.thread('published', fromPlainText(questionText));
     const draft = await fixture.reply(privateOnly.id, 'draft');
     expect(draft.visibility).toBe('draft');
-    await request(disabled, `/v1/posts/${draft.id}`, 404);
+    await request(active, `/v1/posts/${draft.id}`, 404);
     const { post: protectedReply } = await fixture.command(`/v1/threads/${privateOnly.id}/posts`, {
       body: fromPlainText('Only readers with explicit access can see this reply.'),
       licence: 'MIT',
       visibility: 'protected',
     });
-    await request(disabled, `/v1/posts/${protectedReply.id}`, 200, author);
-    await request(disabled, `/v1/posts/${protectedReply.id}`, 404);
+    await request(active, `/v1/posts/${protectedReply.id}`, 200, author);
+    await request(active, `/v1/posts/${protectedReply.id}`, 404);
     const unrelated = await fixture.thread('published', fromPlainText('Where is the music archive?'));
     await fixture.reply(unrelated.id);
 
@@ -107,11 +108,11 @@ test('the configured publication place lists and searches public question states
       `/v1/publication-places/${id}/threads?${new URLSearchParams({ kind: 'discussion', sort: 'newest', ...(endpoint === 'with-replies' ? { includePublicReplies: '1' } : {}), ...query })}`;
     const read = (endpoint: BoardRoute, query?: Record<string, string>, bearer?: string) =>
       request<BoardRead>(active, path(endpoint, query), 200, bearer);
-    const statusOnBoth = async (threadId: string, status: QuestionStatus) => {
+    const statusOnBoth = async (threadId: string, status: QuestionStatus, answer?: ReturnType<typeof answerOf>) => {
       for (const endpoint of endpoints) {
         const page = await read(endpoint);
         expect(ids(page.threads)).toContain(threadId);
-        expect(page.questions).toContainEqual({ threadId, status });
+        expect(page.questions).toContainEqual({ threadId, status, ...(answer ? { answer } : {}) });
       }
     };
     const selectionPath = `/v1/threads/${question.id}/accepted-answer`;
@@ -121,10 +122,14 @@ test('the configured publication place lists and searches public question states
       await request(active, selectionPath, 204, author, { expectedSelectionId: selectionId, answer });
     };
 
-    // The author can read protected material and still receives the same public classification.
+    // A protected reply counts only for an admitted visitor.
     await statusOnBoth(privateOnly.id, 'no-public-replies');
     for (const endpoint of endpoints) {
-      const filtered = await read(endpoint, { questionStatus: 'no-public-replies' }, author);
+      expect((await read(endpoint, { questionStatus: 'unaccepted' }, author)).questions).toContainEqual({
+        threadId: privateOnly.id,
+        status: 'unaccepted',
+      });
+      const filtered = await read(endpoint, { questionStatus: 'no-public-replies' });
       expect(ids(filtered.threads)).toEqual([privateOnly.id]);
       expect(filtered.questions).toEqual([{ threadId: privateOnly.id, status: 'no-public-replies' }]);
     }
@@ -145,7 +150,7 @@ test('the configured publication place lists and searches public question states
     await request(active, path('threads', { ...search, query: 'music', cursor: first.next }), 400);
 
     await setAnswer(answerOf(reply));
-    await statusOnBoth(question.id, 'answered');
+    await statusOnBoth(question.id, 'answered', answerOf(reply));
     await setAnswer(null);
     await statusOnBoth(question.id, 'unaccepted');
 
@@ -155,7 +160,7 @@ test('the configured publication place lists and searches public question states
     expect(changed.status, JSON.stringify(changed.value)).toBe(200);
     const head = changed.value.post as PublicationPost;
     expect(head.revisionId).not.toBe(reply.revisionId);
-    await statusOnBoth(question.id, 'answered');
+    await statusOnBoth(question.id, 'answered', answerOf(reply));
     await fixture.command(
       `/v1/posts/${reply.id}:restrictRevision`,
       { revisionId: reply.revisionId, mode: 'public', reason: 'Withdraw the old answer revision' },
@@ -166,7 +171,7 @@ test('the configured publication place lists and searches public question states
     expect(currentReply.post.revisionId).toBe(head.revisionId);
     await statusOnBoth(question.id, 'unaccepted');
 
-    // The configuration binds one exact place. A second Realm remains ordinary.
+    // A second Realm has no policy yet.
     const { realm: ordinary } = await fixture.command('/v1/realms', {
       title: 'Ordinary discussion',
       visibility: 'public',
@@ -182,16 +187,23 @@ test('the configured publication place lists and searches public question states
       visibility: 'published',
     });
     for (const endpoint of endpoints) {
-      for (const [kernel, id, threadId] of [
-        [disabled, placeId, question.id],
-        [active, ordinary.realmId, ordinaryThread.id as string],
-      ] as const) {
-        const page = await request<BoardRead>(kernel, path(endpoint, {}, id), 200);
-        expect(page).not.toHaveProperty('questions');
-        expect(ids(page.threads)).toContain(threadId);
-        await request(kernel, path(endpoint, { questionStatus: 'unaccepted' }, id), 400);
-      }
+      const page = await request<BoardRead>(active, path(endpoint, {}, ordinary.realmId), 200);
+      expect(page).not.toHaveProperty('questions');
+      expect(ids(page.threads)).toContain(ordinaryThread.id);
+      await request(active, path(endpoint, { questionStatus: 'unaccepted' }, ordinary.realmId), 400);
     }
+
+    // A rejected reply prefix larger than one proof window cannot hide a later match.
+    const long = await fixture.thread('published', fromPlainText('Concealedprefix discussion'));
+    for (let i = 0; i < 25; i++) await fixture.reply(long.id, 'draft');
+    await fixture.reply(long.id);
+    await statusOnBoth(long.id, 'incomplete');
+    const suffix = { query: 'Concealedprefix', questionStatus: 'unaccepted' };
+    const partial = await read('threads', suffix);
+    expect(partial.threads).toEqual([]);
+    if (!partial.next) throw new Error('Expected to resume the same discussion');
+    expect(ids((await read('threads', { ...suffix, cursor: partial.next })).threads)).toEqual([long.id]);
+    await request(active, path('threads', { ...suffix, cursor: partial.next }), 400, author);
 
     // A sparse page must advance its raw frontier before a match can appear on the continuation.
     await setAnswer(answerOf(head));

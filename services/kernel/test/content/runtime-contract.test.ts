@@ -29,7 +29,6 @@ test('trusted optional content runtime types retain exactly the native ports and
   expectTypeOf<ContentRuntime>().toEqualTypeOf<
     Readonly<{
       fetchConfig?: MediaImportFetchConfig;
-      acceptedAnswerPlaceId?: string;
       reactionSetEnabled?: typeof isReactionSetEnabled;
       workflows?: NativeAuthorErasureWorkflows;
       anonymousVerifier?: TurnstileVerifier;
@@ -38,13 +37,7 @@ test('trusted optional content runtime types retain exactly the native ports and
     }>
   >();
   expectTypeOf<keyof ContentRuntime>().toEqualTypeOf<
-    | 'fetchConfig'
-    | 'reactionSetEnabled'
-    | 'acceptedAnswerPlaceId'
-    | 'workflows'
-    | 'anonymousVerifier'
-    | 'readConsent'
-    | 'editionPublisherAccess'
+    'fetchConfig' | 'reactionSetEnabled' | 'workflows' | 'anonymousVerifier' | 'readConsent' | 'editionPublisherAccess'
   >();
   expectTypeOf<KernelDependencies['content']>().toEqualTypeOf<KernelContent | undefined>();
   expectTypeOf<routes.Dependencies['cursorNow']>().toEqualTypeOf<() => number>();
