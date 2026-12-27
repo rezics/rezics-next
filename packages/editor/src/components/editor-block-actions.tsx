@@ -306,6 +306,14 @@ export function BlockActions({
         : (labels[name] ?? behaviorControlLabels[name]),
     [state.listMove, adjacentMoves, labels],
   );
+  const applyAction = useCallback(
+    (name: BlockActionName) => {
+      if (!runBlockAction(editor, name, isCurrent, !!adjacentMoves)) return false;
+      if (adjacentMoves && isAdjacentMove(name)) revealAfterMove(editor, isCurrent, 'if-covered');
+      return true;
+    },
+    [editor, isCurrent, adjacentMoves],
+  );
   const moveLabel = labels.moveBlocksTo ?? behaviorControlLabels.moveBlocksTo;
   useLayoutEffect(() => {
     onCommands?.([
@@ -314,7 +322,7 @@ export function BlockActions({
         id: name,
         label: labelFor(name),
         disabled: !state.can[name],
-        run: () => runBlockAction(editor, name, isCurrent, !!adjacentMoves),
+        run: () => applyAction(name),
       })),
       ...Object.entries({ indentList, outdentList, toggleTask }).map(([id, run]) => ({
         id,
@@ -340,7 +348,7 @@ export function BlockActions({
     canMove,
     moveLabel,
     labelFor,
-    adjacentMoves,
+    applyAction,
   ]);
   const admitted = { doc: editor.state.doc, selection: editor.state.selection };
   const current = () =>
@@ -368,7 +376,7 @@ export function BlockActions({
           return;
         }
         if (name in listActions) listActions[name as keyof typeof listActions](editor);
-        else runBlockAction(editor, name as BlockActionName, isCurrent, !!adjacentMoves);
+        else applyAction(name as BlockActionName);
         returnFocus(editor, isCurrent)();
       },
     })),
@@ -427,13 +435,19 @@ export function BlockActions({
   );
 }
 
-export function revealAfterMove(editor: Editor, isCurrent: () => boolean) {
+export function revealAfterMove(editor: Editor, isCurrent: () => boolean, mode: 'dialog' | 'if-covered' = 'dialog') {
   const { selection } = editor.state;
-  returnFocus(editor, isCurrent)();
+  if (mode === 'dialog') returnFocus(editor, isCurrent)();
   // The modal locks scrolling during dispatch. Reveal the landing in context once it releases.
   requestAnimationFrame(() => {
     if (!isCurrent() || editor.isDestroyed || !editor.view.hasFocus() || editor.state.selection !== selection) return;
     const { $head } = selection;
+    if (mode === 'if-covered') {
+      // Native scrollIntoView cannot see sticky save controls over the text.
+      const { dom } = editor.view;
+      const caret = editor.view.coordsAtPos($head.pos);
+      if (dom.contains(dom.ownerDocument.elementFromPoint(caret.left, caret.top + 1))) return;
+    }
     const block = editor.view.nodeDOM($head.depth ? $head.before() : selection.from);
     if (block instanceof HTMLElement && block.clientHeight < window.innerHeight / 2)
       block.scrollIntoView({ block: 'center', inline: 'nearest' });

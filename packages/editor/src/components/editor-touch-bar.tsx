@@ -168,12 +168,15 @@ export function EditorTouchBar({
     ({ id }) =>
       id === 'bulletList' || (!compact && id === 'orderedList') || (preset === 'knowledge' && id === 'taskList'),
   );
+  // Keep undo beside movement so correcting a tap doesn't scroll the arrows out of reach.
+  const historyFirst = moves.length > 0;
+  const historyStops = [...(!compact && state.canUndo ? ['undo'] : []), ...(!compact && state.canRedo ? ['redo'] : [])];
   const availableTabStops = [
     ...(!compact && blockCommands.length ? ['blocks'] : []),
     ...moves.filter((command) => !command.disabled).map((command) => command.id),
+    ...(historyFirst ? historyStops : []),
     ...formatCommands.map((command) => command.id),
-    ...(!compact && state.canUndo ? ['undo'] : []),
-    ...(!compact && state.canRedo ? ['redo'] : []),
+    ...(historyFirst ? [] : historyStops),
     ...listCommands.map((command) => command.id),
     ...(compact && blockCommands.length ? ['blocks'] : []),
     ...(showInsert ? ['insert'] : []),
@@ -335,6 +338,13 @@ export function EditorTouchBar({
     );
   }
 
+  const historyButtons = compact ? null : (
+    <div className={cn('flex shrink-0 items-center gap-0.5 border-s ps-1', historyFirst && dockSpacing)}>
+      {commandButton(undoCommand, !state.canUndo)}
+      {commandButton(redoCommand, !state.canRedo)}
+    </div>
+  );
+
   return (
     <TooltipProvider delay={600}>
       <div className={cn('min-w-0', docked && 'min-h-[3.25rem]')}>
@@ -400,15 +410,11 @@ export function EditorTouchBar({
                 ))}
               </div>
             ) : null}
+            {historyFirst ? historyButtons : null}
             <div className={cn('flex shrink-0 items-center gap-0.5', !compact && 'border-s ps-1', dockSpacing)}>
               {formatCommands.map((command) => commandButton(command))}
             </div>
-            {compact ? null : (
-              <div className="flex shrink-0 items-center gap-0.5 border-s ps-1">
-                {commandButton(undoCommand, !state.canUndo)}
-                {commandButton(redoCommand, !state.canRedo)}
-              </div>
-            )}
+            {historyFirst ? null : historyButtons}
             {listCommands.length ? (
               <div className="flex shrink-0 items-center gap-0.5 border-s ps-1">
                 {listCommands.map((command) => commandButton(command))}

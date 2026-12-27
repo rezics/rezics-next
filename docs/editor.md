@@ -202,7 +202,8 @@ and host-supplied inspection keep their existing tools.
 
 Use **Move block up** or **Move block down** beside the block picker, or
 Alt+Shift+↑ and Alt+Shift+↓. Notebook pages opt in through `adjacentMoves`.
-Existing shortcut assignments and disabled bindings take precedence.
+Undo and Redo follow the arrows so both directions of a correction fit on
+the docked phone bar. Existing shortcut assignments and disabled bindings take precedence.
 At a caret or text selection the arrows move the touched top-level blocks,
 including an entire quote. Moving a heading alone leaves its body in place.
 Use **Arrange sections** to take the body too.
