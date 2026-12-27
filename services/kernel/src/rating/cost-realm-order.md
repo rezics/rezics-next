@@ -301,6 +301,11 @@ One standalone [local window](realm-rank-local.ts) costs two captures, BEGIN and
   routed canonical seek, omitting the leading partition. `subject_canonical_local_seek` starts directly
   at the missing flag, C name and UUID. Each seek costs O(log N + B) index work before exact points.
   Each source row has one extra B-tree entry and corresponding maintenance on key changes and removal.
+  A short raw name read proves exhaustion. After a full reserved probe with K scored repeats,
+  seek min(K, B−K) further names once if positive, strictly after the last examined key. Charge
+  that seek even when empty and the same point costs when nonempty. Both probes together skip
+  at most B raw repeats, preserving B survivor slots. The second probe can add two statements
+  before a dense fallback in the same snapshot. Charge the remaining walks separately below.
   No additional projection or cross-home writer exists.
 - Difficult active complement, possibly after the name seek. One lateral [walk](realm-rank-tail.ts)
   opens one survivor per occupied home. Charge up to 2P steps and 3P proof IDs, in logical batches of
