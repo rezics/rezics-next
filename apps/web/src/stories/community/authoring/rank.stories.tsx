@@ -237,3 +237,36 @@ export const SubjectAndText: Story = {
     );
   },
 };
+
+// The second appearance starts outside the numbered order. Its note travels with it.
+export const FindRank: Story = {
+  play: async ({ canvasElement, canvas, userEvent }) => {
+    await canvas.findByRole('textbox', { name: m.board_layout_title() }, { timeout: 15000 });
+    const name = entries[0]!;
+    const board = {
+      ...createBoard('ranking'),
+      title,
+      items: [
+        ...entries.map((label, i) => ({ key: String(i), label, cell: 0 })),
+        { key: 'audio', label: name, note: 'Audiobook', cell: -1 },
+      ],
+    };
+    const file = new File([JSON.stringify(boardInput(board))], 'reading.rezics-board.json', {
+      type: 'application/json',
+    });
+    await userEvent.upload(canvasElement.querySelector<HTMLInputElement>('input[type=file][accept*="json"]')!, file);
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: m.board_layout_select({ name, number: 1, cell: m.board_layout_pool() }),
+      }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.rank_find_action() }));
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = within(await page.findByRole('dialog', { name: m.rank_find_action() }));
+    await userEvent.click(await dialog.findByRole('button', { name: /Audiobook/ }));
+    await userEvent.click(dialog.getByRole('button', { name: /Audiobook/ }));
+    await userEvent.click(dialog.getByRole('button', { name: /^#1 / }));
+    await expect(dialog.getByRole('button', { name: m.rank_find_apply({ rank: 2 }) })).toBeVisible();
+    await expect(dialog.getByText('Audiobook')).toBeVisible();
+  },
+};

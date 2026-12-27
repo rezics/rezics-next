@@ -13,7 +13,7 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { boardNames } from './model';
 import { boardCells, stepItems } from './layout-model';
@@ -142,7 +142,9 @@ export function PlacementTools({
   update,
   standalone,
   placementOnly,
+  rankFinder,
 }: {
+  rankFinder?: ReactNode;
   standalone?: boolean;
   board: SubjectBoard;
   selected: ReadonlySet<string>;
@@ -170,7 +172,10 @@ export function PlacementTools({
     <div
       className={`flex flex-wrap items-center gap-x-1 gap-y-1 bg-background py-1 text-sm ${count ? 'sticky z-20 border-b' : ''} ${standalone ? 'top-[var(--shell-header-height,4rem)]' : 'top-0'}`}
     >
-      <span className="me-auto min-w-0 pe-1 text-muted-foreground" role="status">
+      <span
+        className={rankFinder ? 'max-sm:sr-only sm:me-auto' : 'me-auto min-w-0 pe-1 text-muted-foreground'}
+        role="status"
+      >
         {count ? (
           <>
             {standalone ? (
@@ -193,11 +198,17 @@ export function PlacementTools({
       </span>
       {count ? (
         <>
+          {rankFinder}
           <Menu
             title={m.board_layout_move()}
             trigger={
-              <Button type="button" size="sm" variant="outline" className="ui-control-sm">
-                {m.board_layout_move()}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className={rankFinder ? 'ui-control-sm max-sm:me-auto max-sm:size-11 max-sm:p-0' : 'ui-control-sm'}
+              >
+                <span className={rankFinder ? 'max-sm:sr-only' : undefined}>{m.board_layout_move()}</span>
                 <ChevronDownIcon aria-hidden="true" />
               </Button>
             }
