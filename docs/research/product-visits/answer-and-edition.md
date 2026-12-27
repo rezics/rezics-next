@@ -1,6 +1,6 @@
 # Which edition does an accepted answer establish?
 
-[Start a correction from the reply](../../products/knowledge/wiki.md#follow-up-on-a-helpful-reply)
+[Current contract](../../products/knowledge/wiki.md#follow-up-on-a-helpful-reply)
 
 **Keep the reply, the edition and the proposed fact independently reviewable.**
 A reader can settle a question about a copy in hand while a public claim still
