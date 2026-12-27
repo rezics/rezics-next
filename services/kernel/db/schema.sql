@@ -3880,19 +3880,11 @@ ALTER TABLE ONLY core.record_history_purge_set
 
 
 --
--- Name: record_history_source_set_copy record_history_source_set_cop_partition_no_artifact_type_lo_key; Type: CONSTRAINT; Schema: core; Owner: -
---
-
-ALTER TABLE ONLY core.record_history_source_set_copy
-    ADD CONSTRAINT record_history_source_set_cop_partition_no_artifact_type_lo_key UNIQUE (partition_no, artifact_type, locator);
-
-
---
 -- Name: record_history_source_set_copy record_history_source_set_copy_pkey; Type: CONSTRAINT; Schema: core; Owner: -
 --
 
 ALTER TABLE ONLY core.record_history_source_set_copy
-    ADD CONSTRAINT record_history_source_set_copy_pkey PRIMARY KEY (source_partition, original_transaction, set_incarnation, partition_no, artifact_type, locator);
+    ADD CONSTRAINT record_history_source_set_copy_pkey PRIMARY KEY (partition_no, artifact_type, locator);
 
 
 --
@@ -4221,6 +4213,13 @@ CREATE INDEX record_history_receiving_pending ON core.record_history_locator USI
 --
 
 CREATE INDEX record_history_source_set_copy_pending ON core.record_history_source_set_copy USING btree (source_partition, original_transaction, set_incarnation, next_attempt, partition_no, artifact_type, locator) WHERE ((state = 'pending'::text) OR (gap = 'record-source-native-release-pending'::text));
+
+
+--
+-- Name: record_history_source_set_copy_unpositioned; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX record_history_source_set_copy_unpositioned ON core.record_history_source_set_copy USING btree (source_partition, original_transaction, set_incarnation) WHERE (original_position IS NULL);
 
 
 --

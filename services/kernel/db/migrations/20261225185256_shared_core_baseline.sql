@@ -2142,8 +2142,7 @@ CREATE TABLE core.record_history_source_set_copy (
     CONSTRAINT record_history_source_set_copy_original_position_check CHECK ((original_position >= 0)),
     CONSTRAINT record_history_source_set_copy_producer_version_check CHECK ((producer_version = 1)),
     CONSTRAINT record_history_source_set_copy_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'minimized'::text]))),
-    CONSTRAINT record_history_source_set_cop_partition_no_artifact_type_lo_key UNIQUE (partition_no, artifact_type, locator),
-    CONSTRAINT record_history_source_set_copy_pkey PRIMARY KEY (source_partition, original_transaction, set_incarnation, partition_no, artifact_type, locator)
+    CONSTRAINT record_history_source_set_copy_pkey PRIMARY KEY (partition_no, artifact_type, locator)
 );
 
 CREATE TABLE core.relay_checkpoint_reset (
@@ -2237,6 +2236,8 @@ CREATE INDEX record_history_purge_set_runnable ON core.record_history_purge_set 
 CREATE INDEX record_history_receiving_pending ON core.record_history_locator (source_key, next_attempt, partition_no, artifact_type, locator) WHERE ((state = 'pending'::text) OR (gap = 'record-source-native-release-pending'::text));
 
 CREATE INDEX record_history_source_set_copy_pending ON core.record_history_source_set_copy (source_partition, original_transaction, set_incarnation, next_attempt, partition_no, artifact_type, locator) WHERE ((state = 'pending'::text) OR (gap = 'record-source-native-release-pending'::text));
+
+CREATE INDEX record_history_source_set_copy_unpositioned ON core.record_history_source_set_copy (source_partition, original_transaction, set_incarnation) WHERE (original_position IS NULL);
 
 CREATE INDEX relay_head_change ON core.partition (relay_head_xid, partition_no) WHERE (relay_head_xid IS NOT NULL);
 
