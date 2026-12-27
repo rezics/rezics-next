@@ -91,7 +91,7 @@ export type SearchService = Omit<SearchServiceImplementation, 'releaseGroups'> &
 };
 
 const object = { additionalProperties: false } as const;
-const bookSearchOpeningGroups = ['search', 'search_advanced'] as const;
+const advancedSearchGroups = ['search', 'search_advanced'] as const;
 function unauthorized() {
   return memoizedValue(unauthorized, () => problemSchema('authentication_required', 'invalid_credentials'));
 }
@@ -239,8 +239,8 @@ export function searchRoutes<App>(
   >(
     async (deadline) => {
       const at = clock();
-      if (includeEligibility) return observeAnonymousBookSearchOpening({ pool, deadline }, bookSearchOpeningGroups, at);
-      await admitAnonymousGroups(pool, bookSearchOpeningGroups, at, deadline);
+      if (includeEligibility) return observeAnonymousBookSearchOpening({ pool, deadline }, advancedSearchGroups, at);
+      await admitAnonymousGroups(pool, advancedSearchGroups, at, deadline);
       return true;
     },
     (deadline, check) =>
@@ -263,7 +263,7 @@ export function searchRoutes<App>(
   const publicBookReads = createPublicBookReads<
     { needsAdvanced: boolean; check: AccessCheck },
     PendingBookPage | undefined
-  >(pool, clock, bookSearchOpeningGroups);
+  >(pool, clock, advancedSearchGroups);
 
   const trending = createTrendingSearchesService({ pool, clock });
   const mounted = knowledgeDiscoveryRoutes(app, {
@@ -434,8 +434,8 @@ export function searchRoutes<App>(
         const geoClusters = body.geoClusters;
         const openedAt = { wall: Date.now(), monotonic: performance.now() };
         const { emptyRecoveryActions: _emptyRecoveryActions, geoClusters: _geoClusters, ...nativeBody } = body;
-        const openBookGroups = () => admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), job.deadline);
-        async function admitOpening(groupsOpened?: true, openBook: () => Promise<void> = openBookGroups) {
+        const openSearchGroups = () => admitAnonymousGroups(pool, advancedSearchGroups, clock(), job.deadline);
+        async function admitOpening(groupsOpened?: true, openBook: () => Promise<void> = openSearchGroups) {
           if (body.geo !== undefined || geoClusters !== undefined) {
             set.headers['cache-control'] = 'private, no-store';
             await admitGroup({
@@ -652,7 +652,7 @@ export function searchRoutes<App>(
               ? async () => {
                   const opening = await observeAnonymousBookSearchOpening(
                     accessContext,
-                    bookSearchOpeningGroups,
+                    advancedSearchGroups,
                     clock(),
                   );
                   eligibility = opening(actor, accessContext);
@@ -721,7 +721,7 @@ export function searchRoutes<App>(
               : permit(work, options);
           let authorized = new Set<string>();
           const checkBook = (client: Parameters<AccessCheck>[0], includePeers = false) =>
-            withCurrentExposureGroups(client, bookSearchOpeningGroups, clock, async (groups, time) => {
+            withCurrentExposureGroups(client, advancedSearchGroups, clock, async (groups, time) => {
               if (groups.some((group) => !group.open)) throw new ProblemError('platform_closed');
               const checkLeader = async () => {
                 if (!(await check(client, time))) throw new ProblemError('forbidden');
@@ -1036,8 +1036,12 @@ export function searchRoutes<App>(
             let checkReaderLifetime: (() => void) | undefined;
             async function authorizeCollection(requireLive?: () => void) {
               if (requireLive) checkReaderLifetime = requireLive;
-              await admitSearchGroup(actor, job, 'search');
-              if (needsAdvanced) await admitSearchGroup(actor, job, 'search_advanced');
+              // Validation already chose both gates. Take a fresh observation for each late check.
+              if (actor.kind === 'anonymous' && needsAdvanced) await openSearchGroups();
+              else {
+                await admitSearchGroup(actor, job, 'search');
+                if (needsAdvanced) await admitSearchGroup(actor, job, 'search_advanced');
+              }
               await admitCatalogue(permit);
               checkReaderLifetime?.();
             }
