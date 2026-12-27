@@ -4,6 +4,7 @@ import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { AnonymousSessionContext } from '../../session/query';
 import { readingHref } from './reading-destination';
+import { useChapterEntry } from './reading-link';
 import { readSubjectBookAction } from './subject-contents-read';
 import type { SubjectBookAction } from './subject-contents-model';
 import { BookReadActionContext, type ReadAction } from './book-read-action-context';
@@ -84,11 +85,14 @@ export function BookReadActionProvider({
   children: ReactNode;
 }) {
   const resolved = useSubjectBookAction(subjectId, locale);
+  const openChapter = useChapterEntry(locale);
   let action: ReadAction | null = null;
   if (resolved) {
     if (resolved.chapter) {
       const href = readingHref(resolved.chapter, subjectId, locale as Locale, workReturn);
-      action = resolved.resume ? { kind: 'resume', href, saved: resolved.saved } : { kind: 'read', href };
+      action = resolved.resume
+        ? { kind: 'resume', href, saved: resolved.saved }
+        : { kind: 'read', href, onClick: openChapter };
     } else {
       action = {
         href: contents,

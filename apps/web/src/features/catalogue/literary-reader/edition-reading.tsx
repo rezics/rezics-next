@@ -7,6 +7,7 @@ import { SavedChapterLink } from '../../../books/reader/saved-chapter-link';
 import { hostedBookSubjectHref } from '../../../books/reader/address';
 import { contentsEstimate } from '../../../books/reader/estimates';
 import { readingHref } from '../../../books/reader/reading-destination';
+import { useChapterEntry } from '../../../books/reader/reading-link';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 
@@ -46,6 +47,7 @@ export function EditionReadingOptions({
 /** The Edition owns the checkpoint. The Work owns the window and statement to return to. */
 function EditionReading({ edition, locale, returnTo, row, retry }: Reading & { row: string; retry(): void }) {
   const action = useSubjectBookAction(edition, locale, { includeEstimates: true });
+  const openChapter = useChapterEntry(locale);
   const o = { locale };
   if (!action)
     return (
@@ -74,7 +76,11 @@ function EditionReading({ edition, locale, returnTo, row, retry }: Reading & { r
         (action.resume ? (
           <SavedChapterLink editionRow={row} href={href} saved={action.saved} locale={locale} />
         ) : (
-          <a href={href} className={cn(buttonVariants(), 'ui-control max-w-full whitespace-normal')}>
+          <a
+            href={href}
+            onClick={openChapter}
+            className={cn(buttonVariants(), 'ui-control max-w-full whitespace-normal')}
+          >
             <BookOpen aria-hidden="true" />
             {m.book_subject_read({}, o)}
           </a>
