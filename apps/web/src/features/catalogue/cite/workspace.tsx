@@ -82,7 +82,7 @@ export function CiteWorkspace({
               : main.current;
     const region = focus === 'list' ? list.current : main.current;
     (target ?? region)?.focus({ preventScroll: true });
-    region?.scrollIntoView({ block: 'nearest' });
+    region?.scrollIntoView({ block: focus === 'list' ? 'nearest' : 'start' });
     setFocus(undefined);
   }, [focus, task]);
   function begin(kind: Task) {
