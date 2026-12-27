@@ -13,6 +13,8 @@ import { appliesBookFilters, validZoneCursor } from '../zones/visit';
 import type { ReceivedZonePage } from '../zones/receive';
 import { readZonePage } from '../zones/zone-read';
 import {
+  bookFacetProperties,
+  bookFacetSize,
   bookSearch,
   catalogueSearch,
   topicSelection,
@@ -272,11 +274,14 @@ export async function readCataloguePreview(
 }
 
 /** The native facet page identifies Concepts but does not supply scheme membership. */
-export async function readBookFacets({ client, locale, signal }: Reader): Promise<BookFacets> {
-  const request = facetRequest({ filter: { type: { in: ['schema:Book'] } }, languages: [locale] }, [
-    { property: 'schema:keywords', size: 8 },
-    { property: 'schema:genre', size: 8 },
-  ]);
+export async function readBookFacets(
+  { client, locale, signal }: Reader,
+  only?: BookFacet['property'],
+): Promise<BookFacets> {
+  const request = facetRequest(
+    { filter: { type: { in: ['schema:Book'] } }, languages: [locale] },
+    (only ? [only] : bookFacetProperties).map((property) => ({ property, size: bookFacetSize })),
+  );
   const result = await readFacetPage(request, (body) =>
     client.subjects.$facets.post(body, {
       fetch: { signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },
@@ -288,7 +293,7 @@ export async function readBookFacets({ client, locale, signal }: Reader): Promis
     return { state: result.status === 'preparing' ? 'preparing' : 'unavailable', retryAt: result.retryAt };
   }
   const terms: BookFacet[] = [];
-  for (let index = 0; index < 8; index++) {
+  for (let index = 0; index < bookFacetSize; index++) {
     for (const { property, values } of result.page.facets) {
       const item = values[index];
       if (!item || (property !== 'schema:keywords' && property !== 'schema:genre')) continue;

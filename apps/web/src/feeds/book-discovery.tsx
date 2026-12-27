@@ -1,7 +1,7 @@
 import { isSidebarSettings } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { ArrowRight, EyeOff, Pin, PinOff, RefreshCw, RotateCcw, Shuffle, X } from 'lucide-react';
 import { Fragment, useContext, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -26,6 +26,8 @@ import { SaveSearchFeed } from './search-editor';
 import { InterestEditor, TopicAction, UnpinChoices } from './topic-editor';
 import { Books, SharedBooks, topicHref } from './topic-items';
 import {
+  bookFacetProperties,
+  bookFacetSize,
   bookPlans,
   catalogueQuery,
   catalogueSearch,
@@ -37,6 +39,8 @@ import {
   topicQuery,
   topicShelves,
   type BookPlan,
+  type BookFacet,
+  type BookFacets,
   type BookReadFailure,
   type DiscoveryTerm,
   type Interest,
@@ -47,6 +51,7 @@ import {
 const operations = ['follow.list'] as const;
 type View = {
   requested: string[];
+  kept?: string[];
   active?: string | undefined;
   phrases?: TextPlan[];
   checkedTopics?: boolean;
@@ -79,10 +84,74 @@ function shelfReason(plan: BookPlan, interests: Interest[]) {
 type FailedRead = {
   key: string;
   label: string;
+  metadata?: true;
   failure: BookReadFailure;
   busy: boolean;
   retry: () => void;
 };
+
+/** A combined page is atomic. Only an explicit retry after preparation can open
+ * the two independent first pages, each retaining its own wait and retry. */
+function useBookFacets(origin: ReturnType<typeof useReaderCurrentOrigin>, locale: string, enabled: boolean) {
+  const [separate, setSeparate] = useState(false);
+  const properties: readonly (BookFacet['property'] | undefined)[] = !enabled
+    ? []
+    : separate
+      ? bookFacetProperties
+      : [undefined];
+  const queries = useQueries(
+    {
+      queries: properties.map((property) => ({
+        ...queryOptions,
+        refetchOnReconnect: false,
+        refetchOnMount: false,
+        queryKey: ['book-facets', origin.readKey(0), locale, property],
+        queryFn: async ({ signal }: { signal: AbortSignal }): Promise<BookFacets> => {
+          const { loadBookFacets } = await import('./actions');
+          const current = () => origin.boundary.active && origin.boundary.mounted && origin.boundary.lease.current();
+          assertReaderCurrent(current, signal);
+          const result = await loadBookFacets({ data: { locale, ...(property && { property }) }, signal });
+          assertReaderCurrent(current, signal);
+          return result;
+        },
+      })),
+    },
+    origin.client,
+  );
+  const failures: FailedRead[] = [];
+  const lists = queries.map((query, index) => {
+    const result = query.isError ? ({ state: 'unavailable' } as const) : query.data;
+    if (result?.state === 'ready') return result.facets;
+    if (!result && !separate) return [];
+    const property = properties[index];
+    const tag = m.feeds_topic_tag();
+    const genre = m.feeds_topic_genre();
+    failures.push({
+      key: property ?? 'facets',
+      label: !property ? tag + ' · ' + genre : property === 'schema:genre' ? genre : tag,
+      metadata: true,
+      failure: result ?? { state: 'preparing' },
+      busy: query.isFetching,
+      retry: () => {
+        if (!property && result?.state === 'preparing') setSeparate(true);
+        else void query.refetch();
+      },
+    });
+    return [];
+  });
+  // Keep the paired page's alternating order within the current public results.
+  const terms = separate
+    ? Array.from({ length: bookFacetSize }, (_, i) => lists.flatMap((list) => list.slice(i, i + 1))).flat()
+    : (lists[0] ?? []);
+  return {
+    terms,
+    failures,
+    waiting: !separate && queries.some((query) => query.isPending),
+    busy: queries.some((query) => query.isFetching),
+    updated: Math.max(0, ...queries.map((query) => query.dataUpdatedAt)),
+    partial: separate && failures.length === 1,
+  };
+}
 
 export function BookInterests({ host }: { host?: TopicHost }) {
   const { enabled, pending, failed, settings, feedSession } = useContext(SidebarContext);
@@ -141,24 +210,15 @@ function Discovery({
     if (error?.limit) capacity.current?.scrollIntoView({ block: 'nearest' });
   }, [error]);
   const nextFocus = useRef<{ key: string; control: 'shelfKey' | 'refreshKey' | 'openKey' } | undefined>(undefined);
-  const facets = useQuery(
-    {
-      ...queryOptions,
-      queryKey: ['book-facets', locale],
-      enabled: !host,
-      queryFn: async ({ signal }) => (await import('./actions')).loadBookFacets({ data: { locale }, signal }),
-    },
-    origin.client,
-  );
-  const waiting = !host && facets.isPending;
-  const metadata = facets.isError ? ({ state: 'unavailable' } as const) : facets.data;
+  const facets = useBookFacets(origin, locale, !host);
+  const { waiting } = facets;
   const choices = bookPlans({
     interests,
     hidden,
     host,
     day,
     phrases: view.phrases,
-    facets: metadata?.state === 'ready' ? metadata.facets : [],
+    facets: facets.terms,
   });
   // Start the guaranteed first window in parallel with metadata. Never speculate on an off-screen option.
   const pins = personal ? pinnedBookPlans(sidebar.settings, host) : [];
@@ -167,8 +227,15 @@ function Discovery({
   const { candidates, visible } = bookShelfWindow(
     choices,
     pins,
-    keepSample && !view.requested.length ? ['all'] : view.requested,
+    view.requested.length ? view.requested : (view.kept ?? (keepSample ? ['all'] : [])),
   );
+  // A sibling can finish later in the same attempt. Preserve the first usable
+  // selection without treating that arrival as a temporary change by the reader.
+  useLayoutEffect(() => {
+    if (!facets.partial || view.requested.length || !visible.some(({ kind }) => kind === 'facet')) return;
+    const kept = visible.map(({ key }) => key);
+    if (view.kept?.length !== kept.length || kept.some((key, i) => view.kept?.[i] !== key)) setView({ ...view, kept });
+  }, [facets.partial, view, visible]);
   const lead = keepSample ? visible.find(({ kind }) => kind === 'all') : undefined;
   const movable = !waiting
     ? visible
@@ -239,12 +306,11 @@ function Discovery({
     }
     return { plan, page, query };
   });
-  const busy = (!host && facets.isFetching) || results.some((query) => query.isFetching);
-  const topicFailure = !host && metadata && metadata.state !== 'ready' ? metadata : undefined;
+  const busy = facets.busy || results.some((query) => query.isFetching);
   // Once the catalogue is usable, a late topic must not absorb its covers or displace its reader.
   // Only the unpersonalized opening can lead this way. Ties keep the planned topic order.
   const waitingForTopics =
-    !!topicFailure || pages.some(({ plan, page }) => plan.kind === 'facet' && page && page.state !== 'ready');
+    !!facets.failures.length || pages.some(({ plan, page }) => plan.kind === 'facet' && page && page.state !== 'ready');
   const earlySample =
     ((busy && !resume) || waitingForTopics) &&
     !sampleFirst &&
@@ -289,14 +355,15 @@ function Discovery({
       key === 'facets'
         ? (emptyTopics.current ??
           shuffle.current ??
-          root.current.querySelector<HTMLAnchorElement>('[data-discovery-topic]'))
+          root.current.querySelector<HTMLAnchorElement>('[data-discovery-topic]') ??
+          root.current.querySelector<HTMLButtonElement>('[data-retry-key]'))
         : targets.find(
             (item) => item.dataset[control] === key || (control === 'openKey' && item.dataset.retryKey === key),
           );
     const target = choice ?? targets[0] ?? root.current.querySelector('button');
     target?.focus();
     if (control === 'openKey') target?.scrollIntoView({ block: 'nearest' });
-  }, [busy, sidebar.busy, pinIds, facets.dataUpdatedAt]);
+  }, [busy, sidebar.busy, pinIds, facets.updated]);
   useLayoutEffect(() => {
     if (!root.current || (busy && !leading) || !resume || returns.get(router) !== resume) return;
     const element = root.current;
@@ -373,7 +440,7 @@ function Discovery({
           : plan.kind === 'all'
             ? m.feeds_topic_catalogue()
             : m.search_sort_rating());
-  const failures = pages.flatMap(({ plan, page, query }): FailedRead[] => {
+  const shelfFailures = pages.flatMap(({ plan, page, query }): FailedRead[] => {
     if (!page || page.state === 'ready') return [];
     return [
       {
@@ -389,17 +456,16 @@ function Discovery({
       },
     ];
   });
-  if (topicFailure)
-    failures.push({
-      key: 'facets',
-      label: m.feeds_topic_tag() + ' · ' + m.feeds_topic_genre(),
-      failure: topicFailure,
-      busy: facets.isFetching,
-      retry: () => void facets.refetch(),
-    });
   // A cold index can block both topics and all visible shelves. One manual retry can restore that visit.
-  const cold = !shelves.length && failures.length > 1 && failures.every(({ failure }) => failure.state === 'preparing');
-  const notices = cold ? [failures] : failures.map((failure) => [failure]);
+  const together = (reads: FailedRead[]) =>
+    reads.length > 1 && reads.every(({ failure }) => failure.state === 'preparing');
+  const failures = [...shelfFailures, ...facets.failures];
+  const notices =
+    !shelves.length && together(failures)
+      ? [failures]
+      : together(facets.failures)
+        ? [...shelfFailures.map((read) => [read]), facets.failures]
+        : failures.map((read) => [read]);
   const alternatives = candidates.filter((choice) => !visible.includes(choice));
   const temporary =
     !!Object.values(view.windows ?? {}).some((pos) => pos.offset > 0 || pos.cursor) ||
@@ -430,11 +496,20 @@ function Discovery({
     const windows = { ...view.windows };
     for (const { key } of view.phrases ?? [])
       if (!requested.includes(key) && !pins.some((pin) => pin.key === key)) delete windows[key];
-    setView({ phrases, requested, windows, active: requested[0] });
+    setView({ phrases, requested, windows, active: requested[0], ...(view.kept && { kept: view.kept }) });
   }
   // Key the toolbar alongside the shelves so shuffling them keeps keyboard focus.
   const rows: ((typeof shelves)[number] | 'controls')[] = [...shelves];
-  const priority = leading ? 1 : host ? 0 : shelves.filter(([first]) => first?.plan.pin).length;
+  // On a short phone the retry may be the last visible row. Put the recovered
+  // selection there when the only remaining control is for the missing list.
+  const retryOnly = facets.partial && !alternatives.length && !temporary && !shelfFailures.length;
+  const priority = leading
+    ? retryOnly
+      ? shelves.length
+      : 1
+    : host
+      ? 0
+      : shelves.filter(([first]) => first?.plan.pin).length;
   rows.splice(priority, 0, 'controls');
   const otherChoices = temporary && alternatives.length > 0 && (
     <div className={cn('flex min-w-0 items-center gap-1.5', leading ? 'flex-wrap' : 'overflow-x-auto')}>
@@ -492,7 +567,7 @@ function Discovery({
                 className="ui-touch-target"
                 onClick={(event) => {
                   if (!event.detail) shuffle.current?.focus();
-                  setView(initial);
+                  setView(view.kept ? { ...initial, kept: view.kept } : initial);
                 }}
               >
                 <RotateCcw aria-hidden /> {m.books_discovery_reset()}
@@ -508,7 +583,7 @@ function Discovery({
         </div>
       )}
       {!leading && otherChoices}
-      {view.checkedTopics && metadata?.state === 'ready' && !metadata.facets.length && !!shelves.length && (
+      {view.checkedTopics && !facets.waiting && !facets.failures.length && !facets.terms.length && !!shelves.length && (
         <p
           ref={emptyTopics}
           tabIndex={-1}
@@ -519,20 +594,28 @@ function Discovery({
         </p>
       )}
       {notices.map((reads) => {
-        const { key, label, failure } = reads[0]!;
+        const { label, failure, metadata } = reads[0]!;
+        const key = metadata && reads.length > 1 ? 'facets' : reads[0]!.key;
         const retryAt = Math.max(...reads.map((read) => read.failure.retryAt ?? 0)) || undefined;
         return (
           <BookReadNotice
             key={key}
             retryKey={key}
-            surface={key === 'facets' ? 'facets' : 'discovery'}
+            surface={metadata ? 'facets' : 'discovery'}
+            preparingText={
+              key === 'schema:keywords'
+                ? m.books_discovery_tags_preparing()
+                : key === 'schema:genre'
+                  ? m.books_discovery_genres_preparing()
+                  : undefined
+            }
             failure={{ ...failure, retryAt }}
             label={reads.length === 1 ? label : undefined}
             busy={reads.some((read) => read.busy)}
             retry={(keyboard) => {
-              if (key === 'facets') setView({ ...view, checkedTopics: true });
+              if (metadata) setView({ ...view, checkedTopics: true });
               else if (reads.length === 1 && leading && shelves.length > 1) setView({ ...view, active: key });
-              if (keyboard) nextFocus.current = { key, control: 'openKey' };
+              if (keyboard) nextFocus.current = { key: metadata ? 'facets' : key, control: 'openKey' };
               for (const read of reads) read.retry();
             }}
           />

@@ -6,6 +6,8 @@ import type { SearchLoaderDeps } from '../search/search-params';
 export type Interest = NonNullable<SidebarSettings['interests']>[number];
 export type DiscoveryTerm = NonNullable<SidebarSettings['hiddenBookInterests']>[number];
 export type BookFacet = Omit<Interest, 'scheme'>;
+export const bookFacetProperties = ['schema:keywords', 'schema:genre'] as const;
+export const bookFacetSize = 8;
 export type TopicFeed = NonNullable<SidebarSettings['topicFeeds']>[number];
 export type ZoneFeed = NonNullable<SidebarSettings['zoneFeeds']>[number];
 export type ZoneList = Pick<ZoneFeed, 'zone'>;
