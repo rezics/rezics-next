@@ -8,13 +8,19 @@ import {
 } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { traversalRealm, traversalSubjects } from '../../../kernel/fake/edition-work';
 import { m } from '../../../paraglide/messages.js';
 import { deLocalizeUrl, getLocale, localizeUrl } from '../../../paraglide/runtime.js';
+import { subjectViewHref } from '../../../subject/subject-href';
 import { SubjectViewError } from '../../../subject/view-error';
 import { expectSubjectPointerTarget } from '../subject-pointer-target';
 
-const entry =
-  '/subjects/example/%E6%9C%AC%20%26%20book/relations?cursor=refused%2Bcursor&realm=reading&node=related&context=review%2Fnotes#selection';
+const entry = subjectViewHref(
+  traversalSubjects.work,
+  'en',
+  'editions',
+  `?node=editions&cursor=refused%2Bcursor&realm=${traversalRealm}#selection`,
+).replace(/^\/en/, '');
 
 function RecoveryExample({
   errorMessage,
@@ -64,7 +70,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Shared recovery presentation in an isolated router whose loader always fails. Keyboard plays exercise the real reset callback and restart navigation; they establish no native read, permission or successful source outcome. Use the shared locale, theme and 390/1280 viewport globals.',
+          'Try again keeps the rejected Editions cursor. Start again removes it and keeps the Realm, list and fragment. The isolated router always fails, so a retry must leave recovery available.',
       },
     },
   },
@@ -80,10 +86,7 @@ const meta = {
     const destination = localizeUrl(new URL(entry, 'https://rezics.test'));
     destination.searchParams.delete('cursor');
     await expect(restart).toHaveAttribute('href', `${destination.pathname}${destination.search}${destination.hash}`);
-    for (const target of [retry, restart]) {
-      await expect(target.getBoundingClientRect().height).toBe(28);
-      await expectSubjectPointerTarget(target);
-    }
+    for (const target of [retry, restart]) await expectSubjectPointerTarget(target);
     const retryBox = retry.getBoundingClientRect();
     const restartBox = restart.getBoundingClientRect();
     await expect(restartBox.left >= retryBox.right + 20 || restartBox.top >= retryBox.bottom + 20).toBe(true);

@@ -304,7 +304,7 @@ test('mounted terminal Catalogue reuses the opening alias and release and reject
   }
 }, 300_000);
 
-test('a settled count correction restores fresh Book titles without renewing an earlier read', async () => {
+test('a settled count correction restores title search and All books without renewing an earlier read', async () => {
   const deadline = Date.now() + 240_000;
   const title = 'cataloguecountwitness';
   const property = 'rezics:chapterCount';
@@ -353,6 +353,20 @@ test('a settled count correction restores fresh Book titles without renewing an 
   const before = await freshRead();
   await correct(first, 121);
   const after = await freshRead();
+
+  // All books opens a separate, publication-attached PIT. Its all-key check
+  // must also accept the current original with a count outside this predicate.
+  const catalogueTrace = observeSql(pool);
+  const catalogue = await ready(
+    { filter: query.filter, descriptions: true, languages: ['en'], sort: 'name', limit: 20 },
+    undefined,
+    deadline,
+  ).finally(() => catalogueTrace.close());
+  expect((catalogue.body.subjects as Subject[]).map(({ id }) => id)).toContain(created.id);
+  const sealed = catalogueTrace.records
+    .filter(({ statement }) => statement.startsWith('/* semantic.privacy-final */'))
+    .at(-1);
+  assert(sealed && sealed.parameters.length === 8 && typeof sealed.parameters[6] === 'string');
 
   // Keep the same registration and current physical copy for all three decisions.
   // A completed second edit may serve a fresh START but cannot renew the first one.

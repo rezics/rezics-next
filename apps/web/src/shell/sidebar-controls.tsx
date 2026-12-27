@@ -31,7 +31,7 @@ export function useDirectoryHref(kind: 'zone' | 'realm') {
   return publicDirectory(kind, useContext(SidebarContext).settings);
 }
 
-export function StarAction({ item }: { item: string }) {
+export function StarAction({ item, name }: { item: string; name?: string }) {
   const { settings, busy, save } = useContext(SidebarContext);
   const starred = settings.favorites.includes(item);
   const label = starred ? m.sidebar_unstar() : m.sidebar_star();
@@ -42,10 +42,13 @@ export function StarAction({ item }: { item: string }) {
       type="button"
       variant="ghost"
       size="icon-sm"
-      aria-label={label}
+      aria-label={name ? label + ' · ' + name : label}
       title={label}
-      className={starred ? 'shrink-0 text-amber-600 dark:text-amber-400' : 'shrink-0 text-muted-foreground'}
+      className={
+        starred ? 'ui-touch-target text-amber-600 dark:text-amber-400' : 'ui-touch-target text-muted-foreground'
+      }
       disabled={busy}
+      focusableWhenDisabled
       aria-pressed={starred}
       onClick={() =>
         void save({

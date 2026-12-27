@@ -35,6 +35,7 @@ import {
   bookFacetPlan,
   bookFacetProperty,
   preparedBookFacet,
+  facetCapturePurpose,
   boundedFacetPreparation,
   FACET_PREPARATION_STEPS,
   type FacetNativePlan,
@@ -335,9 +336,10 @@ export function createFacetNativeOperations(
       // A statement facet derives membership from every current Semantic
       // selection, including unindexed relations. A text probe still requires
       // a separate, immutable engine PIT with the same predicate and fields.
-      const property = plan.valueKind !== 'type' && !plan.scope ? plan.property : undefined;
+      const purpose = facetCapturePurpose(plan, 'prepared');
+      const property = purpose.facetPopulation;
       const prepared = await config.capture(
-        property === undefined ? input : { ...input, facetPopulation: property },
+        { ...input, ...purpose },
         'prepared',
         context,
         property && facetObservation ? { kind: 'continuation', observation: facetObservation } : undefined,
@@ -357,6 +359,12 @@ export function createFacetNativeOperations(
       const preparationJob = prepared.repair;
       if (prepared.queried.snapshot.kind !== 'prepared')
         return { status: 'preparing' as const, repair: preparationJob, ...breakdown, cost: meter };
+      if (
+        purpose.typeFacet &&
+        facetObservation !== undefined &&
+        facetObservation !== prepared.queried.snapshot.observation
+      )
+        return { status: 'unready' as const, reason: 'observation_lost' as const, cost: meter };
       let textObservation: PublicFilterQueriedObservation | undefined;
       let unavailableText: PublicFilterConsumerCapture | undefined;
       async function readTextObservation() {

@@ -43,8 +43,14 @@ import { PageReadError } from '../../features/pages/page-read-failure';
 import { SubjectOverview } from './-overview';
 import { RealmReadingMissing, SubjectReadingError } from '../../features/pages/realm-reading-unavailable';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
+import { validSubjectId } from '../../library/save-link';
 import { saveLinkFacts } from '../../library/save-link-target';
 import { MissingSaveReview, SubjectSaveReview } from '../../features/pages/subject-save-review';
+
+// Only the original public ID can be reopened. Never carry a save request over a change of identity.
+function changedSaveTarget(originalId: string) {
+  return notFound({ data: { originalId } });
+}
 
 // Page documents type their props as unknown. The kernel already returned JSON.
 const readSubject = createServerFn({ method: 'GET', strict: false })
@@ -97,11 +103,10 @@ const readSubject = createServerFn({ method: 'GET', strict: false })
       signal.throwIfAborted();
       if (canonical.kind === 'missing') throw notFound();
       // A short publisher link resolves before review. A named review already identifies the reader's choice.
-      if (
-        new URLSearchParams(data.search.split('#', 1)[0]).get('slot') === 'save' &&
-        (canonical.value.id !== data.id || canonical.value.href.includes('/@'))
-      )
-        throw notFound();
+      if (new URLSearchParams(data.search.split('#', 1)[0]).get('slot') === 'save') {
+        if (canonical.value.href.includes('/@')) throw notFound();
+        if (canonical.value.id !== data.id) throw changedSaveTarget(data.id);
+      }
       const requestedView = canonical.value.slug === data.slug ? undefined : data.view;
       if (canonical.value.id !== data.id || canonical.value.slug !== data.slug || canonical.value.href.includes('/@'))
         throw redirect(canonicalRedirect(subjectUrlForView(canonical.value, requestedView), data.search));
@@ -349,7 +354,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     const overviewAddress =
       observed?.kind === 'page' || observed?.kind === 'address' ? observed.overviewAddress : undefined;
     const current = overviewAddress ? subjectAddressPaths(overviewAddress, locale) : undefined;
-    if (deps.slot === 'save' && current && current.id !== params.id) throw notFound();
+    if (deps.slot === 'save' && current && current.id !== params.id) throw changedSaveTarget(params.id);
     if (current && (current.id !== params.id || current.slug !== params.slug)) {
       const requestedView = current.slug !== params.slug && isView(params.slug) ? params.slug : undefined;
       throw redirect(canonicalRedirect(subjectUrlForView(current, requestedView), search));
@@ -370,7 +375,10 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
         context.queryClient.setQueryData(pageQuery.queryKey, observed);
     }
     if (page.kind === 'redirect') {
-      if (deps.slot === 'save') throw notFound();
+      if (deps.slot === 'save') {
+        if (page.target === 'account' || page.id === params.id) throw notFound();
+        throw changedSaveTarget(params.id);
+      }
       if (page.target === 'account')
         throw redirect(canonicalRedirect(accountHref(locale, page.id, view), location.searchStr, location.hash));
       const survivor = await readSubjectCanonicalQuery(
@@ -456,11 +464,17 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
   errorComponent: SubjectReadingError,
 });
 
-function MissingSubject() {
+function MissingSubject({ data }: { data?: unknown }) {
   const reviewing = useLocation({
     select: (location) => new URLSearchParams(location.searchStr).get('slot') === 'save',
   });
-  return reviewing ? <MissingSaveReview /> : <RealmReadingMissing />;
+  if (!reviewing) return <RealmReadingMissing />;
+  const originalId = data && typeof data === 'object' && 'originalId' in data ? data.originalId : undefined;
+  return typeof originalId === 'string' && validSubjectId(originalId) ? (
+    <MissingSaveReview originalId={originalId} />
+  ) : (
+    <MissingSaveReview />
+  );
 }
 
 function SubjectRoute() {

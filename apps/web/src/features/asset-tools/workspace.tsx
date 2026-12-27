@@ -14,7 +14,7 @@ import {
   type RefObject,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { acceptsFile, tools, type Settings, type Tool } from './catalogue';
+import { acceptsFile, comparisonTools, tools, type Settings, type Tool } from './catalogue';
 
 // Browser-only engines are independent chunks. The surrounding Subject and file controls survive an engine failure.
 const engines = {
@@ -62,28 +62,38 @@ function Preview({
   other: RefObject<HTMLButtonElement | null>;
   side: 'A' | 'B' | undefined;
 } & Workspace) {
-  const Engine = engines[tool];
   const [mounted, setMounted] = useState(false);
-  const [source, setSource] = useState<{ input: Source; revision: number }>({
+  const [source, setSource] = useState<{ input: Source; tool: Tool; revision: number }>({
     input: startEmpty ? undefined : 'sample',
+    tool,
     revision: 0,
   });
   const { input } = source;
+  const Engine = engines[source.tool];
   const [invalid, setInvalid] = useState(false);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const jump = useRef<HTMLButtonElement>(null);
   const instructions = useId();
   const o = { locale: locale as never };
-  const extensions = tools[tool].extensions.map((ext) => '.' + ext);
+  const choices = side === 'B' ? comparisonTools(tool) : [tool];
+  const label = !input && choices.length > 1 ? m.asset_tool_visual({}, o) : tools[source.tool].label({}, o);
+  const extensions = choices.flatMap((choice) => tools[choice].extensions.map((ext) => '.' + ext));
   const limit = tool === 'particles' ? '64 KiB' : '32 MiB';
   useEffect(() => setMounted(true), []);
+  useLayoutEffect(() => {
+    if (side !== 'B') return;
+    if (!input) focusPicker(trigger.current, 'nearest');
+    else if (jump.current?.offsetWidth) focusPicker(trigger.current);
+  }, [input, side, trigger]);
   function open(file: Source) {
-    if (file && file !== 'sample' && !acceptsFile(tool, file)) {
+    const next = file && file !== 'sample' ? choices.find((choice) => acceptsFile(choice, file)) : tool;
+    if (!next) {
       setInvalid(true);
       return;
     }
     setInvalid(false);
-    setSource((current) => ({ input: file, revision: current.revision + 1 }));
+    setSource((current) => ({ input: file, tool: next, revision: current.revision + 1 }));
     onSelection?.(file !== undefined);
   }
   const loading = (
@@ -92,14 +102,21 @@ function Preview({
     </p>
   );
   return (
-    <section className="min-w-0 space-y-3" aria-label={[tools[tool].label({}, o), side].join(' ').trim()}>
+    <section
+      className={cn(
+        'min-w-0 space-y-3',
+        // Reserve the stacked preview while its reader loads, so B can scroll above the phone navigation.
+        side === 'B' && input && '@max-[56rem]:min-h-[calc(100svh-4rem-var(--bottom-nav-height,0px))]',
+      )}
+      aria-label={side ? label + ' ' + side : label}
+    >
       <div
         data-slot="asset-picker"
         className={cn(
           'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-2',
           side === 'A'
             ? 'scroll-mt-32 in-data-[slot=dialog-content]:scroll-mt-16'
-            : 'scroll-mt-16 in-data-[slot=dialog-content]:scroll-mt-0',
+            : 'scroll-mt-16 scroll-mb-[var(--bottom-nav-height,0px)] in-data-[slot=dialog-content]:scroll-mt-0',
           !input && 'justify-center rounded-xl border border-dashed px-3 py-8 text-center',
           dragging && 'border-primary bg-accent',
         )}
@@ -122,8 +139,12 @@ function Preview({
       >
         {(side || input) && (
           <div className="flex w-full items-center gap-2 text-start">
-            {side && <strong className="text-sm">{side}</strong>}
             <span className="min-w-0 flex-1 wrap-anywhere text-sm font-medium" aria-live="polite">
+              {side && (
+                <strong className="block">
+                  {side} · {label}
+                </strong>
+              )}
               {input === 'sample'
                 ? m.asset_tool_sample({}, o)
                 : input && (
@@ -137,6 +158,7 @@ function Preview({
             </span>
             {side && (
               <Button
+                ref={jump}
                 className="min-h-11 min-w-11 @min-[56rem]:hidden"
                 type="button"
                 variant="outline"
@@ -246,13 +268,11 @@ export function FilePreview({ tool, file, locale }: { tool: Tool; file: File; lo
 export function ToolWorkspace(props: Workspace) {
   const { locale } = props;
   const o = { locale: locale as never };
+  const add = comparisonTools(props.tool).length > 1 ? m.asset_tool_compare_visual({}, o) : m.asset_tool_compare({}, o);
   const first = useRef<HTMLButtonElement>(null);
   const second = useRef<HTMLButtonElement>(null);
   const [compare, setCompare] = useState(false);
   const [selected, setSelected] = useState(!props.startEmpty);
-  useLayoutEffect(() => {
-    if (compare) focusPicker(second.current, 'nearest');
-  }, [compare]);
   return (
     <div className="@container min-w-0 space-y-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -267,7 +287,7 @@ export function ToolWorkspace(props: Workspace) {
             onClick={() => setCompare(!compare)}
           >
             {compare ? <X aria-hidden /> : <Columns2 aria-hidden />}
-            {compare ? m.asset_tool_single({}, o) : m.asset_tool_compare({}, o)}
+            {compare ? m.asset_tool_single({}, o) : add}
           </Button>
         )}
       </div>
