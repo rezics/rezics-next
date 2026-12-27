@@ -9,11 +9,10 @@ import { IdentifierDetail } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { Imported } from './archive.worker';
-import { branchIds } from './addresses';
 import { help, row } from './common';
 import { downloadConversation } from './download';
 import { archiveReader } from './import-read';
-import { SelectionForm } from './selection-form';
+import { initialMessageIds, SelectionForm } from './selection-form';
 import { Transcript } from './transcript';
 
 export function importDeparture() {
@@ -62,16 +61,11 @@ type Props = {
 };
 
 function initialSelection({ conversation, currentId }: Imported, anonymous: boolean): ConversationSelection {
-  const { messages, title, edited } = conversation;
-  const ids = messages.map((turn) => turn.id);
-  const parents = messages.flatMap((turn) => (turn.parentId ? [turn.parentId] : []));
-  // A reply target is not a branch. Never infer an active sibling from array order.
-  const alternatives = messages.length - new Set(parents).size > 1;
   return {
-    title,
-    edited: !!edited,
+    title: conversation.title,
+    edited: !!conversation.edited,
     anonymous,
-    messageIds: currentId ? branchIds(messages, currentId) : alternatives ? [] : ids,
+    messageIds: initialMessageIds(conversation, currentId),
   };
 }
 
