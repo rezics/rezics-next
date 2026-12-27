@@ -17583,7 +17583,7 @@
   "subject_compare_need_show": "Compare values",
   "subject_compare_need_skip": "Skip",
   "subject_compare_need_software": "A listing shows where to find software. Check the exact release and its files for features and system compatibility.",
-  "subject_compare_need_summary": "Requested values shown · {shown}/{total}",
+  "subject_compare_need_summary": "Exact matches · {shown}/{total}",
   "subject_compare_need_unknown": "Unknown",
   "subject_compare_needs": "Requirements",
   "subject_compare_open": "Compare with another entry",

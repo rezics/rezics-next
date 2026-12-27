@@ -29,14 +29,8 @@ export function RequirementsEditor(props: Props) {
   return (
     <Dialog>
       <DialogTrigger
-        render={
-          <Button
-            type="button"
-            id={needs ? input : undefined}
-            variant={needs ? 'default' : 'outline'}
-            className="ui-control-sm"
-          />
-        }
+        id={needs ? input : undefined}
+        render={<Button type="button" variant={needs ? 'default' : 'outline'} className="ui-control-sm" />}
       >
         <ListChecks aria-hidden />
         {needs ? m.subject_compare_need_edit({}, o) : m.subject_compare_needs({}, o)}

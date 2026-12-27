@@ -122,7 +122,11 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
     <ChoiceField<ComparisonView>
       id={input}
       aria-label={m.subject_compare_view({}, o)}
-      className="max-w-full flex-1 sm:max-w-xs"
+      className={
+        ready && (selection.pair.left.fields || selection.pair.right.fields)
+          ? 'max-w-full flex-[1_1_10rem] sm:max-w-xs'
+          : 'max-w-full flex-1 sm:max-w-xs'
+      }
       wrap
       items={comparisonViews(locale)}
       value={view}
