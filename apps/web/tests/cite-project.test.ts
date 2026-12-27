@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { checkRows, openProject, projectFile, type Row } from '../src/features/catalogue/cite/project';
 import { currentEditions, openBibliography } from '../src/features/catalogue/cite/intake';
 import { formatBiblatex, pandocCitation } from '../src/features/catalogue/cite/biblatex';
+import { chicagoNote } from '../src/features/catalogue/cite/chicago';
 import { comparePassages } from '../src/features/catalogue/cite/history';
 import { formatBibliography, formatCsl } from '../src/features/catalogue/cite/format';
 import { projectSource, type Source } from '../src/features/catalogue/cite/source';
@@ -311,4 +312,38 @@ test('review reserves repeated passages before pairing a possible move and leave
   expect(pairs[2]!.differences).toEqual(['number', 'location', 'revision', 'authors', 'position']);
   const uncertain = comparePassages(before, [{ ...first, location: '' }, second, moved]);
   expect(uncertain.pairs.map((pair) => pair.differences)).toEqual([['removed'], [], ['removed'], ['added'], ['added']]);
+});
+
+test('short book notes follow a usable earlier edition, even when a second printing could share the byline', () => {
+  const { subject, related } = bookSubjectRead(id);
+  const edition = projectSource({
+    subject,
+    related,
+    locale: 'en',
+    reader: defaultReader,
+    digest: bookShowcaseDefinitions.digest,
+    definitions: bookShowcaseDefinitions.release,
+    directions: ['schema:translator', 'schema:publisher', 'schema:datePublished'].map((p) =>
+      literaryDirection(p, 'forward'),
+    ),
+  })!;
+  const authors = [{ given: 'Rin', family: 'Hayashi' }];
+  const entry = { id, revision: edition.revision, source: edition, authors, location: 'pp. 125–127' };
+  const project = (...rows: Row[]) => formatBibliography(rows, 'en', 'https://example.org', false)!;
+  const invalidFirst = project({ ...entry, location: 'ch. II' }, entry);
+  expect(chicagoNote(invalidFirst, 0).issue).toBe('pages');
+  expect(chicagoNote(invalidFirst, 1)).toMatchObject({ first: 2, short: false, issue: undefined });
+  const first = { ...entry, location: '10' };
+  const single = project(first, entry);
+  expect(chicagoNote(single, 0, { title: 'The Atlas' })).toMatchObject({
+    text: 'Rin Hayashi, The Atlas, trans. Mara Chen (Lantern Quay Press, 2018), 10.',
+  });
+  expect(chicagoNote(single, 1, { title: 'Atlas' })).toMatchObject({ text: 'Hayashi, Atlas, 125–27.' });
+  const other = { ...edition, id: bookId(103) };
+  const both = project(
+    first,
+    { ...first, id: other.id, source: other, authors: [{ given: 'Kai', family: 'Hayashi' }] },
+    entry,
+  );
+  expect(chicagoNote(both, 2)).toMatchObject({ ambiguous: true, short: false });
 });

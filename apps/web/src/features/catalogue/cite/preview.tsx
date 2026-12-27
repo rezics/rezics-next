@@ -118,7 +118,7 @@ export function CitationPreview({
           tabIndex={0}
           onFocus={selectNote}
           onClick={selectNote}
-          className="max-h-[30dvh] overflow-auto rounded-xl border bg-muted/40 p-3 text-base leading-relaxed select-text"
+          className="max-h-[30dvh] overflow-auto rounded-xl border bg-muted/40 p-3 text-base leading-relaxed wrap-anywhere select-text"
         >
           {note.before}
           <i>{note.title}</i>

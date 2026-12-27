@@ -187,16 +187,30 @@ export function Output({
   return (
     <section className="grid min-w-0 gap-3">
       {checked ? (
-        <Tabs value={format} onValueChange={(value) => setFormat(String(value))} className="min-w-0 gap-3">
+        <Tabs
+          value={format}
+          onValueChange={(value) => setFormat(String(value))}
+          className="@container/export min-w-0 gap-3"
+        >
           <TabsList
-            className="max-w-full flex-wrap rounded-2xl group-data-horizontal/tabs:h-auto [&>button]:min-h-8 [&>button]:pointer-coarse:min-h-11"
+            className="grid w-full max-w-full grid-cols-6 rounded-2xl group-data-horizontal/tabs:h-auto @md/export:flex @md/export:w-fit [&>button]:h-auto [&>button]:min-h-8 [&>button]:whitespace-normal [&>button]:pointer-coarse:min-h-11"
             aria-label={m.asset_search_format({}, o)}
           >
-            <TabsTrigger value="text">{m.editor_preferences_plain({}, o)}</TabsTrigger>
-            <TabsTrigger value="inline">{m.cite_inline({}, o)}</TabsTrigger>
-            <TabsTrigger value="chicago">Chicago</TabsTrigger>
-            <TabsTrigger value="csl">CSL-JSON</TabsTrigger>
-            <TabsTrigger value="bib">BibLaTeX</TabsTrigger>
+            <TabsTrigger value="text" className="col-span-2">
+              {m.editor_preferences_plain({}, o)}
+            </TabsTrigger>
+            <TabsTrigger value="inline" className="col-span-2">
+              {m.cite_inline({}, o)}
+            </TabsTrigger>
+            <TabsTrigger value="chicago" className="col-span-2">
+              Chicago
+            </TabsTrigger>
+            <TabsTrigger value="csl" className="col-span-3">
+              CSL-JSON
+            </TabsTrigger>
+            <TabsTrigger value="bib" className="col-span-3">
+              BibLaTeX
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="text" keepMounted={visited.includes('text')} className="grid min-w-0 gap-3">
             <p className="text-muted-foreground">{m.cite_share({}, o)}</p>
