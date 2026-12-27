@@ -1,7 +1,8 @@
 import { isView } from '@rezics/composition';
 import { atlasPath, atlasView } from '@rezics/document/atlas';
 import type { AnyRouter } from '@tanstack/react-router';
-import { is } from 'valibot';
+import { is, safeParse } from 'valibot';
+import { exactChapter, hostedBookHref, hostedBookVisitSchema } from './books/reader/address';
 import { messageFragment } from './conversations/citation';
 import { roleFilter, uuid } from './conversations/addresses';
 import { encyclopediaFieldForFragment } from './features/catalogue/encyclopedia-sections';
@@ -10,8 +11,8 @@ import { sourceObservationSelection } from './features/catalogue/source-observat
 import { comparisonSearch } from './features/catalogue/subject-comparison/address';
 import { valueCitations, valueEvidenceFragment, valueField, valueRequest } from './features/catalogue/value-address';
 import { validatePageNode, validatePageRealm } from './features/pages/view-cursor';
-import { knowledgeDocumentRequest, knowledgeExactHref, knowledgeIdPattern } from './knowledge/public-address';
-import { citationSource, sharedPublicationSources } from './knowledge/public-reference';
+import { knowledgeDocumentRequest, knowledgeExactHref } from './knowledge/public-address';
+import { publicNoteStart, sharedPublicationSources } from './knowledge/public-reference';
 import { isWithinGlobalSearchQueryLimit } from './search/query-text-limit';
 import { collectionFindTarget, sharedCollectionMemberReturn } from './subject/collection-return';
 import { referenceId } from './subject/pasted-reference';
@@ -170,12 +171,30 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
       target.searchParams.set('revisionId', revisionId);
       target.hash = messageFragment(url.hash) ?? '';
     }
+  } else if (parts[1] === 'books' && parts.length === 4 && parts[3] === 'read') {
+    const search = select(
+      url,
+      'view',
+      'openingRevision',
+      'release',
+      'occurrence',
+      'bodyDocument',
+      'bodyPost',
+      'bodyRevision',
+      'bodySha256',
+      'bodyLanguage',
+    );
+    const visit = safeParse(hostedBookVisitSchema, { catalogueId: id, locale, search });
+    if (!visit.success) return;
+    const book = visit.output;
+    const selection = exactChapter(book.search)?.search ?? book.search;
+    return new URL(hostedBookHref(book.catalogueId, book.locale, selection), localOrigin);
+  } else if (path === '/knowledge') {
+    if (select(url, 'view').view === 'notebooks') target.searchParams.set('view', 'notebooks');
   } else if (path === '/knowledge/new') {
-    const fields = select(url, 'subjectId', 'citation');
-    if (fields.subjectId !== undefined && !knowledgeIdPattern.test(fields.subjectId)) return;
-    if (fields.citation !== undefined && (!fields.subjectId || !citationSource(fields.citation, fields.subjectId)))
-      return;
-    target.search = new URLSearchParams(fields).toString();
+    const start = publicNoteStart(select(url, 'subjectId', 'citation', 'chapter', 'destination'));
+    if (!start) return;
+    target.search = new URLSearchParams(start).toString();
   } else if (path === '/knowledge/research') {
     const { evidence } = select(url, 'evidence');
     if (evidence !== undefined) {

@@ -1,9 +1,11 @@
 import { readingHref } from '../conversations/addresses';
 import { locales } from '../paraglide/runtime.js';
+import { chapterSource } from './chapter-source';
 import { parseFactCitation } from './fact-citation';
 import {
   knowledgeExactHref,
   knowledgeId,
+  knowledgeIdPattern,
   knowledgeLiveHref,
   parseKnowledgeExactCitation,
   type KnowledgeReadRequest,
@@ -77,6 +79,25 @@ export function citationSource(value: unknown, subjectId?: unknown) {
   if (typeof value !== 'string' || !value.startsWith('/')) return;
   const parsed = parsePastedReference(value, 'https://rezics.invalid', 'revision');
   return parsed?.publicationId ? value : undefined;
+}
+
+export type PublicNoteStart = { subjectId?: string; chapter?: string; citation?: string } | { destination: 'notebook' };
+
+/** The editor and a product exit admit the same public source. Notebook locations stay in the editor. */
+export function publicNoteStart(search: Record<string, unknown>): PublicNoteStart | null {
+  const keys = Object.keys(search);
+  if (keys.length === 1 && search.destination === 'notebook') return { destination: 'notebook' };
+  if (keys.some((key) => key !== 'chapter' && key !== 'subjectId' && key !== 'citation')) return null;
+  const subjectId =
+    typeof search.subjectId === 'string' && knowledgeIdPattern.test(search.subjectId) ? search.subjectId : undefined;
+  if ('subjectId' in search && !subjectId) return null;
+  if ('citation' in search) {
+    const citation = citationSource(search.citation, subjectId);
+    return keys.length === 2 && citation && subjectId ? { subjectId, citation } : null;
+  }
+  const chapter = chapterSource(search.chapter);
+  if ('chapter' in search && !chapter) return null;
+  return { ...(subjectId ? { subjectId } : {}), ...(chapter ? { chapter } : {}) };
 }
 
 export const sharedSourceLimit = 4;

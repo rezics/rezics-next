@@ -13,6 +13,7 @@ const id = '0193ca00-0000-7000-8000-000000000001';
 const revision = '0193ca00-0000-7000-8000-000000000002';
 const publication = '0193ca00-0000-7000-8000-000000000003';
 const digest = 'd'.repeat(64);
+const chapter = `/fr/books/${id}/read?view=chapter&release=${revision}&occurrence=${publication}&bodyPost=${id}&bodyRevision=${revision}&bodySha256=${digest}`;
 const document = knowledgeExactHref('fr', id, revision, {
   sha256: digest,
   blockId: 'paragraph-2',
@@ -53,6 +54,7 @@ test('the Worker and router reconstruct public pins without workspace fields', a
   for (const path of [
     document,
     atlas,
+    chapter,
     '/fr/cite?source=' + id,
     '/fr/catalogue/compare?left=' + id + '&right=' + revision + '&view=different',
     '/fr/knowledge/research?' + new URLSearchParams({ evidence: '1|' + document }),
@@ -71,6 +73,15 @@ test('the Worker and router reconstruct public pins without workspace fields', a
   };
   const input = new URL(create + '&body=private', research.entry.origin);
   expect(productLink(input, research)).toBe(website + create + '#');
+  for (const location of [
+    '/fr/knowledge?view=notebooks',
+    '/fr/knowledge/new?destination=notebook',
+    '/fr/knowledge/new?' + new URLSearchParams({ chapter }),
+  ]) {
+    expect(productLink(new URL(location + '&body=private', research.entry.origin), research)).toBe(
+      website + location + '#',
+    );
+  }
   const own = new URL(document + '&returnTo=local#local', research.entry.origin);
   expect(productLink(own, research)).toBe(own.href);
   expect(productLink(input, undefined)).toBe(input.href);
@@ -129,6 +140,10 @@ test('only native fragments for the selected reading surface survive browser nav
 test('malformed exact selectors never turn into latest or partially selected results', async () => {
   for (const invalid of [
     document + '&revisionId=' + id,
+    chapter + '&release=' + id,
+    chapter.slice(0, -1),
+    '/fr/knowledge/new?' + new URLSearchParams({ subjectId: id, chapter, citation: document }),
+    '/fr/knowledge/new?' + new URLSearchParams({ chapter: chapter + '#private' }),
     '/fr/knowledge/documents/' + id + '?blockId=private',
     atlas + '&revision=14',
     '/fr/atlases/' + id + '?marker=door',
