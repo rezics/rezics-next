@@ -1,7 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { decodeJwt } from 'jose';
 import * as v from 'valibot';
-import { editionDocumentDigest } from '../content-editions/edition-model';
+import { editionDocumentDigest } from '../content-editions/edition-digest';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { m } from '../paraglide/messages.js';
 import { getLocale, locales } from '../paraglide/runtime.js';
@@ -11,19 +11,17 @@ import {
   hostedId,
   hostedKey,
   hostedOwnerViewer,
+  hostedRoute,
   sameHostedViewer,
-  validOpeningSelection,
   type HostedOwnerViewer,
 } from './hosted-contract';
 import { hostedFailure } from './hosted-native';
-import { hostedRoute } from './hosted-structure';
 import {
   createBookInput,
   createDocumentInput,
   listDocumentsInput,
   listRevisionsInput,
   manuscriptPage,
-  manuscriptView,
   readDocumentInput,
   reviseDocumentInput,
   setVisibilityInput,
@@ -32,6 +30,7 @@ import {
   type ManuscriptPort,
   type ManuscriptReceipt,
 } from './manuscript-contract';
+import { manuscriptView, manuscriptViewIssue } from './manuscript-document';
 
 // Compare the current Website session only. Kernel authenticates this same bearer and authorizes every call.
 export function manuscriptSessionViewer(accountId: string | undefined, credential: string): HostedOwnerViewer | null {
@@ -223,17 +222,9 @@ export function createManuscriptNative(
         if (!parsed.success) return unavailable();
         const value = parsed.output;
         if (
-          value.authorId !== viewer.accountId ||
-          value.catalogueId !== catalogueId ||
-          value.documentId !== documentId ||
-          (documentId !== catalogueId && value.visibility !== 'draft') ||
-          !validOpeningSelection(value, value.headRevisionId) ||
-          !sameHome(value) ||
-          hostedRoute(value.headRevisionId) !== hostedRoute(catalogueId) ||
-          value.revisionId !== (revisionId ?? value.headRevisionId) ||
           (revisionId === undefined &&
             new Headers(result.headers).get('etag') !== JSON.stringify(value.headRevisionId)) ||
-          (await editionDocumentDigest(value.body)) !== value.sha256 ||
+          (await manuscriptViewIssue(value, viewer.accountId, data)) ||
           signal.aborted
         )
           return unavailable();

@@ -1,19 +1,16 @@
 import type { KernelClient } from '@rezics/client';
-import { checkDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import * as v from 'valibot';
 import type { StudioResult } from './contract';
 import {
-  hostedDocumentTarget,
   hostedDraftLanguageMetadata,
   hostedId,
   hostedOutlineWindowPage,
   hostedOwnerBookResponse,
   hostedOwnerViewer,
   hostedRoute,
-  openingPublication,
   sameHostedViewer,
-  validOpeningSelection,
 } from './hosted-contract';
+import { manuscriptView, manuscriptViewIssue } from './manuscript-document';
 import { ManuscriptExportJob, type ManuscriptExportReaders } from './manuscript-export-job';
 import { ExportStopped, type ExportOptions } from './manuscript-export-text';
 
@@ -28,18 +25,6 @@ const selectionSchema = v.strictObject({
   documentRevisionId: hostedId,
 });
 export type ManuscriptExportSelection = v.InferOutput<typeof selectionSchema>;
-
-// Only the fields needed to verify and project an exact saved revision enter the job.
-const documentSchema = v.object({
-  ...hostedDocumentTarget.entries,
-  ...openingPublication,
-  authorId: hostedId,
-  headRevisionId: hostedId,
-  title: v.pipe(v.string(), v.maxLength(512)),
-  visibility: v.picklist(['draft', 'published']),
-  licence: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
-  body: v.custom<DocumentSnapshot>(checkDocument),
-});
 
 function decode<S extends v.GenericSchema>(
   schema: S,
@@ -115,28 +100,15 @@ export function createManuscriptExport(
     async readDocument({ documentId, revisionId }, signal) {
       if (hostedRoute(documentId) !== home || hostedRoute(revisionId) !== home) throw new ExportStopped('stale');
       const result = decode(
-        documentSchema,
+        manuscriptView,
         await client
           .manuscripts({ catalogueId })
           .documents({ documentId })
           .get({ query: { revisionId }, fetch: fetchOptions(signal) }),
       );
       if (!result.ok) return result;
-      const view = result.value;
-      if (view.authorId !== viewer.accountId || (documentId !== catalogueId && view.visibility !== 'draft'))
-        throw new ExportStopped('denied');
-      if (
-        view.catalogueId !== catalogueId ||
-        view.documentId !== documentId ||
-        view.revisionId !== revisionId ||
-        !validOpeningSelection(view, view.headRevisionId) ||
-        hostedRoute(view.headRevisionId) !== home
-      )
-        throw new ExportStopped('stale');
-      const bytes = new TextEncoder().encode(serializeDocument(view.body));
-      const digest = await crypto.subtle.digest('SHA-256', bytes);
-      const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-      if (hash !== view.sha256) throw new ExportStopped('stale');
+      const issue = await manuscriptViewIssue(result.value, viewer.accountId, { catalogueId, documentId, revisionId });
+      if (issue) throw new ExportStopped(issue);
       return result;
     },
   };

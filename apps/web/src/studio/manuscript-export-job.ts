@@ -14,6 +14,7 @@ import {
   type HostedOwnerBook,
   type HostedOwnerViewer,
 } from './hosted-contract';
+import type { ManuscriptView } from './manuscript-document';
 import {
   copyBytes,
   englishManuscriptFormat,
@@ -22,7 +23,6 @@ import {
   manuscriptFile,
   selectManuscript,
   type BlockedChapter,
-  type ExportDocument,
   type ExportIssue,
   type ExportOptions,
   type ManuscriptFormat,
@@ -41,7 +41,7 @@ export type ManuscriptExportReaders = {
   readOwn(viewer: HostedOwnerViewer, catalogueId: string, signal: AbortSignal): Promise<StudioResult<HostedOwnedBook>>;
   readOutline(input: HostedOutlineWindowRequest, signal: AbortSignal): Promise<StudioResult<HostedOutlineWindowPage>>;
   readLanguage(input: LanguageRequest, signal: AbortSignal): Promise<StudioResult<HostedDraftLanguages>>;
-  readDocument(input: DocumentRequest, signal: AbortSignal): Promise<StudioResult<ExportDocument>>;
+  readDocument(input: DocumentRequest, signal: AbortSignal): Promise<StudioResult<ManuscriptView>>;
 };
 export type ManuscriptPreview = ReturnType<typeof manuscriptFile>;
 

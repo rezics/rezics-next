@@ -1,5 +1,6 @@
 import { countDocumentText, documentText, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import type { HostedDocumentTarget } from './hosted-contract';
+import type { ManuscriptView } from './manuscript-document';
 
 // The file format has an English default. Studio supplies its active translations at the edge.
 export const englishManuscriptFormat = {
@@ -17,14 +18,6 @@ export const englishManuscriptFormat = {
   unknownLanguage: 'Language unspecified',
 };
 export type ManuscriptFormat = Readonly<typeof englishManuscriptFormat>;
-
-export type ExportDocument = HostedDocumentTarget & {
-  title: string;
-  authorId: string;
-  headRevisionId: string;
-  body: DocumentSnapshot;
-  licence: string;
-};
 
 export type ExportOptions = {
   byline: string;
@@ -129,7 +122,7 @@ function manuscriptText(body: DocumentSnapshot, format: ManuscriptFormat) {
 }
 
 export function exportSection(
-  view: ExportDocument,
+  view: ManuscriptView,
   title: string,
   number: number,
   depth: number,
