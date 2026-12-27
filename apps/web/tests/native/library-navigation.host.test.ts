@@ -118,14 +118,14 @@ async function followCollectionsAndReturnToShelf(signal: AbortSignal) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${native.web}/en/library?${initialShelf}`, { waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor();
-  const view = page.getByRole('button', { name: 'View options', exact: true });
+  const view = page.getByRole('button', { name: 'View', exact: true });
   await view.click();
   const list = page
-    .getByRole('group', { name: 'Layout', exact: true })
-    .getByRole('button', { name: 'List', exact: true });
+    .getByRole('dialog', { name: 'View', exact: true })
+    .getByRole('radio', { name: 'List', exact: true });
   await list.click();
   await page.waitForURL((url) => url.searchParams.get('layout') === 'list');
-  await page.keyboard.press('Escape');
+  await list.waitFor({ state: 'hidden' });
   const sort = page.getByRole('button', { name: /^Sort by / });
   await sort.click();
   await page.getByRole('radio', { name: 'Date added', exact: true }).click();

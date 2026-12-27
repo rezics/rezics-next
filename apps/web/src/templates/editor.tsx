@@ -1,3 +1,4 @@
+import { ActionBar } from '@rezics/ui/toolbar';
 import { templateKind, templateProblem } from '@rezics/document/templates';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -261,8 +262,17 @@ function DraftEditor(props: Props) {
       <p className="text-sm text-muted-foreground">
         {source.fork ? m.tpl_gallery_copy_note() : m.tpl_gallery_draft_note()}
       </p>
-      <div className="sticky bottom-0 z-10 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t bg-background py-3">
-        {write.notice}
+      <ActionBar
+        label={m.library_entry_actions({ title: draft.title.trim() || m.tpl_gallery_title() })}
+        className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 justify-end gap-2 border-t bg-background py-3"
+        context={write.notice}
+        primary={
+          <Button className={actionClass} type="button" disabled={!canSave} onClick={save}>
+            <Save aria-hidden />
+            {m.studio_workspace_save()}
+          </Button>
+        }
+      >
         {card &&
         write.failure instanceof TemplateError &&
         write.failure.status === 409 &&
@@ -287,11 +297,7 @@ function DraftEditor(props: Props) {
           <Eye aria-hidden />
           {m.authored_preview_step()}
         </Button>
-        <Button className={actionClass} type="button" disabled={!canSave} onClick={save}>
-          <Save aria-hidden />
-          {m.studio_workspace_save()}
-        </Button>
-      </div>
+      </ActionBar>
     </div>
   );
 }

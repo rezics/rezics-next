@@ -3,10 +3,14 @@ import { ContinueSection } from '../../../library/continue';
 import { continueProgress } from '../../../library/continue-read';
 import type { ContinueEntry, ContinueView } from '../../../library/continue-source';
 import { LibraryNavigation } from '../../../library/library-nav';
+import { LibraryWorkspace, LibraryWorkspaceBody } from '../../../library/workspace/panes';
+import { LibrarySections } from '../../../library/workspace/sections';
+import { PageHeading } from '../../../shell/page-heading';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { recordedContinueSessions } from '../../../kernel/fake/library-continue';
 
-/** Recorded presentation examples; these do not stand in for the absent production caller. */
+/** Recorded Continue entries for the Shelf and the standalone Continue region. */
 export const shelfExamples: ContinueEntry[] = recordedContinueSessions('en')
   .slice(0, 4)
   .map((session) => ({
@@ -47,16 +51,33 @@ export function ContinueExample({ state, navigation = false }: { state: Continue
           }),
         }
       : current;
+  const region = (
+    <ContinueSection
+      destination={navigation}
+      state={localized}
+      locale={locale}
+      onRetry={() => setCurrent({ state: 'loaded', entries: continueExamples, next: null })}
+    />
+  );
+  if (!navigation) return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">{region}</div>;
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
-      {navigation ? (
-        <LibraryNavigation current="continue" pins={{ state: 'closed' }} collections={[]} locale={locale} />
-      ) : null}
-      <ContinueSection
-        state={localized}
-        locale={locale}
-        onRetry={() => setCurrent({ state: 'loaded', entries: continueExamples, next: null })}
-      />
-    </div>
+    <LibraryWorkspace>
+      <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5">
+        <header className="flex min-w-0 items-center gap-2 border-b">
+          <LibraryNavigation
+            besideTitle
+            current="continue"
+            pins={{ state: 'closed' }}
+            collections={[]}
+            locale={locale}
+          />
+          <LibrarySections active="shelf" locale={locale} />
+        </header>
+        <LibraryWorkspaceBody>
+          <PageHeading>{m.library_continue()}</PageHeading>
+          {region}
+        </LibraryWorkspaceBody>
+      </div>
+    </LibraryWorkspace>
   );
 }

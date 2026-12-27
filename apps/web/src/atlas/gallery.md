@@ -8,6 +8,11 @@ text keeps the exact Subject. Switching to global search opens a blank query. Su
 the Subject or clearing filters starts on the first page. The address records the filters and page for browser
 history. Each page requests up to 20 summaries and previews at most two Subjects per result.
 
+Signed-in readers can open [Exploration](progress.md) beside My atlases, including from an empty
+gallery. Returning to the gallery restores the original scope, filters, page and keyboard focus for
+that visit. A direct visit to Exploration links back to the public gallery. The link carries no private
+notes, map targets or gallery cursor.
+
 ## Read a version
 
 Each result opens the version shown. The title, description and related Subjects belong to that

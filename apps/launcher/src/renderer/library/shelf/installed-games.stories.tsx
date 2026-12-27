@@ -1,0 +1,145 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
+import { LauncherApp } from '../../main';
+import { withDesktop } from '../../stories/desktop';
+
+const meta = {
+  title: 'Library/Installed Games',
+  tags: ['api-owner'],
+  component: LauncherApp,
+  args: { development: false },
+  parameters: {
+    docs: {
+      description: {
+        component:
+          'The desktop renderer runs against a temporary local profile. Search, collections, journals, play sessions and Overlay events stay in this canvas.',
+      },
+    },
+  },
+} satisfies Meta<typeof LauncherApp>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const ReturningPlayer: Story = { beforeEach: withDesktop('returning') };
+export const SteamShortcutChanged: Story = {
+  beforeEach: withDesktop('steam-changed'),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const desktop = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: /^Options for Night Train .*Plan to read$/ }));
+    await userEvent.click(await desktop.findByRole('menuitem', { name: 'Add to Steam' }));
+    await userEvent.click(await desktop.findByRole('radio', { name: /North Pier/ }));
+    await userEvent.click(await desktop.findByRole('button', { name: 'Review shortcut' }));
+    await userEvent.click(await desktop.findByRole('checkbox', { name: /Steam and all shortcut editors/ }));
+    await userEvent.click(await desktop.findByRole('button', { name: 'Add to Steam' }));
+    await userEvent.click(await desktop.findByRole('button', { name: 'Review shortcut' }));
+    await expect(await desktop.findByRole('checkbox', { name: /Steam and all shortcut editors/ })).not.toBeChecked();
+    await expect(await desktop.findByRole('button', { name: 'Add to Steam' })).toBeDisabled();
+  },
+};
+export const SameTitle: Story = { beforeEach: withDesktop('copies') };
+export const FirstVisit: Story = { beforeEach: withDesktop('welcome') };
+export const EmptyLibrary: Story = { beforeEach: withDesktop('empty') };
+export const FirstNovel: Story = { beforeEach: withDesktop('single') };
+export const ExpeditionArchive: Story = { beforeEach: withDesktop('large') };
+export const OverlayShortcutBusy: Story = { beforeEach: withDesktop('playing') };
+
+export const FindAndFavorite: Story = {
+  tags: ['!dev', 'interaction'],
+  beforeEach: withDesktop('returning'),
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole('navigation', { name: 'Launcher' });
+    const sidebar = canvas.queryByRole('button', { name: 'Library sidebar' });
+    if (sidebar) await userEvent.click(sidebar);
+    const search = await canvas.findByRole('searchbox', { name: 'Search installed games' });
+    await userEvent.type(search, 'Orchard');
+    await userEvent.hover(await canvas.findByRole('button', { name: /^Apricot Orchard Local game/ }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Favorite Apricot Orchard' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Open Favorites collection' }));
+    await expect(await canvas.findByRole('heading', { name: 'Favorites 4' })).toBeVisible();
+    await expect(search).toHaveValue('');
+    await expect(canvas.getByRole('button', { name: 'Unfavorite Apricot Orchard' })).toBeEnabled();
+  },
+};
+
+export const ReturnFromLastPage: Story = {
+  tags: ['!dev', 'interaction'],
+  beforeEach: withDesktop('large'),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Show more games (8)' }));
+    const last = await canvas.findByRole('button', { name: /^Summit Express Local game/ });
+    await userEvent.click(last);
+    await userEvent.click(await canvas.findByRole('button', { name: 'All games' }));
+    await expect(await canvas.findByRole('button', { name: /^Summit Express Local game/ })).toHaveFocus();
+    await expect(canvas.getByRole('button', { name: 'Show previous games (60)' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'List view' }));
+    await expect(canvas.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.getByRole('button', { name: /^Summit Express Local game/ })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Show previous games (60)' })).toBeVisible();
+  },
+};
+
+export const BrowseCollectionInPlace: Story = {
+  tags: ['!dev', 'interaction'],
+  beforeEach: withDesktop('large'),
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole('heading', { name: 'All games 68' });
+    const sidebar = canvas.queryByRole('button', { name: 'Library sidebar' });
+    if (sidebar) await userEvent.click(sidebar);
+    const rail = within(canvas.getByRole('navigation', { name: 'Game list' }));
+    await userEvent.click(rail.getByRole('button', { name: 'Expand Minecraft' }));
+    await expect(rail.getByRole('button', { name: 'Expand Favorites' })).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvas.getByRole('heading', { name: 'All games 68' })).toBeVisible();
+    await userEvent.click(rail.getByRole('button', { name: 'Show more (50)' }));
+    await expect(canvas.getByRole('button', { name: 'Show more games (8)' })).toBeVisible();
+    await userEvent.click(rail.getByRole('button', { name: 'Open Minecraft collection' }));
+    await expect(await canvas.findByRole('heading', { name: 'Minecraft 58' })).toBeVisible();
+    if (sidebar) await expect(sidebar).toHaveAttribute('aria-expanded', 'false');
+  },
+};
+
+export const RecoverOverlay: Story = {
+  tags: ['!dev', 'interaction'],
+  beforeEach: withDesktop('playing'),
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole('navigation', { name: 'Launcher' });
+    const sidebar = canvas.queryByRole('button', { name: 'Library sidebar' });
+    if (sidebar) await userEvent.click(sidebar);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Retry Overlay' }));
+    await expect(await canvas.findByRole('button', { name: 'Restart Overlay' })).toBeEnabled();
+    await expect(canvas.getByRole('region', { name: 'Active game' })).toHaveTextContent('Harbor Pilot');
+  },
+};
+
+export const ProtectedPlay: Story = {
+  beforeEach: withDesktop('returning'),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /^Apricot Orchard Local game/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Protected play' }));
+  },
+};
+
+export const FirstImport: Story = {
+  name: 'Add a game and find another in the same folder',
+  beforeEach: withDesktop('empty'),
+  play: async ({ canvas, userEvent }) => {
+    const click = async (name: string) => userEvent.click(await canvas.findByRole('button', { name }));
+    await click('Import a game');
+    await click('Choose game executable');
+    await userEvent.click(await within(canvas.getByRole('main')).findByRole('button', { name: 'Import game' }));
+    await canvas.findByRole('heading', { name: 'Lantern Crossing' });
+    await click('Library');
+    await click('Import a game');
+    await click('Scan a folder');
+    await click('Choose games folder');
+    await expect(await canvas.findByRole('checkbox', { name: /Lantern Crossing.exe/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await userEvent.click(await canvas.findByRole('checkbox', { name: /Tidal Letters.exe/ }));
+    await click('Review selection (1)');
+    await click('Add to library (1)');
+    await click('Done');
+    await canvas.findByRole('button', { name: /^Tidal Letters/ });
+  },
+};

@@ -7,7 +7,7 @@ import {
   type ExplorationRun,
 } from '@rezics/document/atlas';
 import { Button } from '@rezics/ui/shadcn/button';
-import { CurrentLibraryNavigation } from '../library/library-nav';
+import { LibraryNavigation } from '../library/library-nav';
 import { useCurrentLibraryNavigation } from '../library/pins-current';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -15,6 +15,7 @@ import { PageHeading } from '../shell/page-heading';
 import { exactRevisionHref } from '../threads/exact-revision-href';
 import { markerHref } from '../threads/subject-boards/map-reading';
 import { atlasHref, atlasListHref, useAtlasDetail, useAtlasSession } from './api';
+import { useGalleryReturn } from './gallery-navigation';
 import { RunRow, pageSize, usePage } from './exploration-row';
 import { action, links } from './progress-fields';
 import { useProgressSession, type ProgressSession } from './progress-session';
@@ -26,7 +27,7 @@ function LibraryLinks() {
   const locale = getLocale();
   const { data } = useCurrentLibraryNavigation(locale, 8, 'exploration');
   return (
-    <CurrentLibraryNavigation
+    <LibraryNavigation
       current="exploration"
       pins={data.pins}
       collections={data.collections}
@@ -158,6 +159,19 @@ function Directory({ session }: { session: ProgressSession }) {
   );
 }
 
+export function ExplorationGalleryLink() {
+  const origin = useGalleryReturn('exploration');
+  return (
+    <a className={links} href={origin?.href ?? atlasListHref()} onClick={origin?.back}>
+      {origin?.scope === 'mine'
+        ? m.atlas_gallery_mine()
+        : origin?.scope === 'realm'
+          ? m.atlas_gallery_realm()
+          : m.atlas_gallery_title()}
+    </a>
+  );
+}
+
 export function ExplorationLibrary() {
   const viewer = useAtlasSession();
   const session = useProgressSession(!!viewer.reader);
@@ -166,9 +180,7 @@ export function ExplorationLibrary() {
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <PageHeading>{m.atlas_entry_exploration()}</PageHeading>
         {session?.store.account ? <LibraryLinks /> : null}
-        <a className={links} href={atlasListHref()}>
-          {m.atlas_gallery_title()}
-        </a>
+        <ExplorationGalleryLink />
       </header>
       {session ? (
         <Directory key={session.identity} session={session} />

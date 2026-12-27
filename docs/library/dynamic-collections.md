@@ -122,23 +122,30 @@ for the finite parent required before new preparation admission.
 
 Native growth fixtures stage real nonmatching catalogue subjects before scenario subjects so sparse owner-source growth can add preceding facts without rewriting selected membership; this fixed catalogue baseline is separate from each axis's grow-to total.
 
-The existing Collection resource and `GET /v1/collections/{collectionId}/members` remain the canonical page for both membership
-kinds. The Web shelf page is this page for the account's built-in dynamic Collection, with no shelf template fork; it uses the actual
-shared Collection page/template. The shelf has no independent list route or cursor.
+The Collection resource and `GET /v1/collections/{collectionId}/members` supply the canonical page
+for both membership kinds. Built-in dynamic Collections use the ordinary Collection reader.
+The [tracked shelf](visits.md#tracked-entries-and-continue) reads explicit entries separately.
+An expanded [Library shortcut](../../apps/web/src/library/collections.md#expand-a-collection-in-the-library)
+uses the Collection member endpoint and preserves its cursor when opening the full reader.
 Collection list and detail reads include built-ins visible to the curator. Curated response fields and occurrence
-behavior remain intact. Both kinds use the same page envelope, page-size limit, filter and sort validation, subject summary
-resolver, cursor codec, follow target, export, and Zone-mount identity.
+behavior remain intact. Both kinds use the same page envelope, page-size limit, filter and sort validation,
+Subject summary resolver, follow target, export and Zone-mount identity. Keep each cursor bound to its
+source. A cursor for a dynamic result can require the original reader and page size.
 
 | Page behavior                   | Curated                                                                  | Dynamic                                                                          |
 | ------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| Returned identity               | one card per canonical subject; editor retains all occurrences           | one row per unique `subjectId`                                                   |
-| Default order                   | Admitted canonical browsing order; editor keeps ordinal/occurrence order | Stable subject-ID keyset                                                         |
-| Note, occurrence ID, added time | Preserved in occurrence editing                                          | Absent                                                                           |
+| Returned identity               | One row per disclosed occurrence in the ordinary unfiltered list         | One row per unique `subjectId`                                                   |
+| Default order                   | Curator’s occurrence order in the ordinary list                          | Stable subject-ID keyset                                                         |
+| Note, occurrence ID, added time | Kept on the curated occurrence                                          | Absent                                                                           |
 | Exact member total              | Stored occurrence count retains its contract; never a filtered total     | Absent                                                                           |
 | Membership edits                | Add, remove, move, and note edit as today                                | Add, remove, move, and note edits fail with `409 dynamic_membership_immutable`   |
 | Collection metadata             | Existing title, description, visibility and revision rules               | Same rules; built-in query identity is immutable and built-ins cannot be deleted |
 
-The page size is `P`, `1 <= P <= 100`. Success fills the requested page or establishes a genuinely exhausted
+The [ordinary curated read](../../services/kernel/src/library/collection-reads.ts) can return a sparse
+page after disclosure. Preserve its continuation. A filtered Source can combine matching originals
+under [canonical browsing](collections.md#logical-identities-and-canonical-browsing).
+
+For dynamic results the page size is `P`, `1 <= P <= 100`. Success fills the requested page or establishes a genuinely exhausted
 final page. If admitted work cannot establish either, return explicit preparation/readiness with retained progress.
 Never expose successful short/empty raw-candidate windows as pages. Dynamic results expose no global count.
 

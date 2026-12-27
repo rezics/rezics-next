@@ -4,7 +4,9 @@ import { CollectionReadingToolbar } from './collection-reading-toolbar';
 import { CollectionFilteredActions } from './collection-filtered-actions';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { collectionFindTarget } from '../subject/collection-return';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { CoverSources } from '../shell/cover-credit';
@@ -12,7 +14,9 @@ import type { DynamicCollectionPage as DynamicCollectionPageData } from './dynam
 import type { DynamicMembersResult } from './collection-load';
 import { CollectionFilterFeedback, CollectionFilters } from './collection-filters';
 import { PinControlView, usePinControlActions } from './pin-control';
-import { CurrentLibraryNavigation } from './library-nav';
+import { LibraryWorkspace, LibraryWorkspaceBody } from './workspace/panes';
+import { CollectionSections } from './workspace/collection-sections';
+import { LibraryNavigation } from './library-nav';
 import { useCurrentLibraryNavigation } from './pins-current';
 import { CollectionFollow } from './collection-follow';
 import { CollectionReadActions, CollectionReadMembers, CollectionReadingTools } from './collection-reading';
@@ -296,6 +300,14 @@ function DynamicCollectionPageLifetime({
   };
   const resultCursor = current.cursorRestarted ? undefined : current.cursor;
   const resultsHref = savedQueryResultsAddress(locale, current.id, resultCursor, search, { layout, returnTo });
+  const router = useRouter({ warn: false });
+  const hash = useSyncExternalStore(
+    (notify) => router?.subscribe('onResolved', notify) ?? (() => {}),
+    () => router?.state.location.hash ?? '',
+    () => '',
+  );
+  const target = collectionFindTarget('#' + hash);
+  const find = target?.kind === 'subject' ? target : undefined;
   const firstPageHref = savedQueryResultsAddress(locale, current.id, undefined, search, { layout, returnTo });
   if (access === 'denied') return <CollectionAccessState state="not-found" />;
   if (access === 'closed') return <p role="alert">{m.platform_closed_message()}</p>;
@@ -310,8 +322,11 @@ function DynamicCollectionPageLifetime({
         }
       : null;
   return (
+    <LibraryWorkspace>
     <div className="w-full min-w-0 space-y-3 text-foreground sm:space-y-4">
-      <CurrentLibraryNavigation current={{ collectionId: current.id }} pins={pins} collections={collections} />
+      {viewerId ? returnTo ? <CollectionSections id={current.id} directoryHref={returnTo} pins={pins} collections={collections} />
+        : <LibraryNavigation current={{ collectionId: current.id }} pins={pins} collections={collections} /> : null}
+      <LibraryWorkspaceBody>
       <article
         className={cn(
           'mx-auto w-full min-w-0 space-y-3 text-foreground sm:space-y-4',
@@ -418,7 +433,8 @@ function DynamicCollectionPageLifetime({
           searchId={membersReady && current.publicMemberWindow ? current.id : undefined}
           value={layout ?? 'list'}
           href={(next) =>
-            savedQueryResultsAddress(locale, current.id, resultCursor, search, { layout: next, returnTo })
+            savedQueryResultsAddress(locale, current.id, resultCursor, search, { layout: next, returnTo }) +
+            (find?.hash ?? '')
           }
         >
           {current.filterProperties && current.filterParams ? (
@@ -459,9 +475,17 @@ function DynamicCollectionPageLifetime({
           )
         ) : current.unavailable ? (
           <CollectionMembersStatus state="unavailable" headingLevel={2} />
-        ) : membersReady && current.members.length ? (
+        ) : membersReady && (current.members.length || find) ? (
           <CollectionReadMembers
             members={current.members}
+            find={
+              find && {
+                ...find,
+                next: current.next
+                  ? savedQueryResultsAddress(locale, current.id, current.next, search, { layout, returnTo }) + find.hash
+                  : null,
+              }
+            }
             layout={layout ?? 'list'}
             returnSource={current}
             typeRatios={current.typeRatios}
@@ -590,6 +614,8 @@ function DynamicCollectionPageLifetime({
         />
         <CoverSources cover={current.cover} locale={locale} />
       </article>
+      </LibraryWorkspaceBody>
     </div>
+    </LibraryWorkspace>
   );
 }

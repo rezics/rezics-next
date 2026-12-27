@@ -59,3 +59,20 @@ and inspect the [label shelf](label-shelf-read.ts), [summary](shelf-summary-read
 and [type list](shelf-types-read.ts) separately. Check backfill and counter-only
 rebuild with the owner’s signed-in account and bundled Definition resource types.
 Reading that owner’s shelf uses the same admission as listing their entries.
+
+## Collection shortcut reads
+
+Keep the [expanded group](collections.md#expand-a-collection-in-the-library) under the current
+signed-in viewer’s `collection.get` and `collection_member.list` admission. The
+[server read](workspace/rail-read.ts) checks the prepared session against the requested viewer,
+reads the exact Collection and verifies the credential again after each read. A pin or directory
+preview supplies no member authority. Losing access removes the previous rows and their actions.
+
+Use the current credential for private members. For public and unlisted Collections, an admitted
+header leads to the ordinary reader’s public member population. A refused header ends the read.
+Do not retry a failed authenticated request anonymously. Keep the response private and uncached.
+
+The [member window](workspace/rail-window.ts) retires outstanding requests when the Collection,
+viewer observation, admission, language or address changes. Accept only the matching result for
+the requested cursor. Check that the same window remains current before inspecting a row or moving
+focus. A slow response from an earlier group must never replace the selected group.

@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { ArrowLeft, FolderOpen } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Failure, Pending, useAction } from '../../renderer/actions';
-import type { ImportCollection } from '../../renderer/import-collection';
+import type { ImportCollection } from '../../renderer/library/collections/import-collection';
 import type { DesktopApi, DesktopVisualNovelScan, VisualNovelBatchResult } from '../../shared/desktop';
 
 type ScanApi = Pick<DesktopApi, 'scanVisualNovelFolder' | 'discardVisualNovelScan' | 'importScannedVisualNovels'>;

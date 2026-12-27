@@ -169,10 +169,9 @@ test('sort and display navigate complete queries; history restores the controls 
     await run(() => choice.click());
   };
   const chooseLayout = async (name: string) => {
-    await run(() => within(host).getByRole('button', { name: m.library_shelf_tools() }).click());
-    const view = within(document.body).getByRole('dialog', { name: m.library_shelf_tools() });
-    await run(() => within(view).getByRole('button', { name }).click());
-    await run(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await run(() => within(host).getByRole('button', { name: m.library_view() }).click());
+    const view = await within(document.body).findByRole('dialog', { name: m.library_view() });
+    await run(() => within(view).getByRole('radio', { name }).click());
   };
   const search = () => validateShelfSearch(f.router.state.location.search);
   try {
@@ -216,7 +215,7 @@ test('sort and display navigate complete queries; history restores the controls 
     await run(() => f.router.history.back());
     await run(() => f.router.history.back());
     await run(() => f.respond({ cursorReset: true }));
-    await chooseLayout(m.library_layout_grid());
+    await chooseLayout(m.library_view_medium_covers());
     expect(search()).not.toHaveProperty('cursor');
     expect(search().state).toBe('planned');
     expect(search().type).toBe(initial.type);

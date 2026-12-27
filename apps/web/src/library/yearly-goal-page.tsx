@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ProgressRow } from '@rezics/ui/progress-row';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { PageHeading } from '../shell/page-heading';
+import { ActivityNavigation, StatisticsHeading } from './activity/navigation';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { reportPresentation } from './private-diary/presentation';
 import { diaryReturnContext } from './private-diary/address';
@@ -365,24 +365,10 @@ function YearlyGoalScreen({
   };
 
   return (
-    <PageContent className="@container/goals mx-auto w-full min-w-0 max-w-6xl space-y-5 px-4 py-6 [overflow-wrap:anywhere]">
-      <nav aria-label={m.library_nav_sidebar_label()} className="flex flex-wrap gap-x-5">
-        <a href={`/${locale}/library`} className={control}>
-          {m.library_nav_tracked_entries()}
-        </a>
-        {year !== undefined ? (
-          <>
-            <a href={`/${locale}${diaryReturnContext({ year, returnTo })}`} className={control}>
-              {m.library_diary_nav()}
-            </a>
-            <a href={`/${locale}/library/insights?year=${year}`} className={control}>
-              {m.library_insights_title()}
-            </a>
-          </>
-        ) : null}
-      </nav>
+    <PageContent className="@container/goals mx-auto w-full min-w-0 max-w-6xl space-y-4 [overflow-wrap:anywhere]">
+      <ActivityNavigation active="goals" year={year} />
       <header className="space-y-3">
-        <PageHeading>{m.library_yearly_goal_title()}</PageHeading>
+        <StatisticsHeading active="goals" year={year} />
         <p className="text-sm text-muted-foreground">{m.library_yearly_goal_metric()}</p>
       </header>
       <div className="flex flex-wrap items-end justify-between gap-x-6">

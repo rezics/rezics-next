@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { LibraryWorkspace, LibraryWorkspaceBody } from '../../../library/workspace/panes';
 import { ShelfEntries, LabelShelfEntries } from '../../../library/shelf-view';
 import { shelfContextExamples, shelfExampleId } from '../../../library/shelf-work-context/examples';
 import { prepareShelfWorkContext } from '../../../library/shelf-work-context/context';
@@ -45,7 +46,11 @@ function Examples({ layout, labelShelf = false }: { layout: ShelfLayout; labelSh
             })}
           />
         ) : (
-          <ShelfEntries entries={entries} locale={locale} layout={layout} size="m" />
+          <LibraryWorkspace>
+            <LibraryWorkspaceBody>
+              <ShelfEntries entries={entries} locale={locale} layout={layout} size="m" />
+            </LibraryWorkspaceBody>
+          </LibraryWorkspace>
         )}
       </section>
     </PatternStory>

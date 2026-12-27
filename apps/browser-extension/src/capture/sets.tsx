@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, FolderOpen, RefreshCw, Trash2, X } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ActionBar } from '@rezics/ui/toolbar';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useCapture } from './services';
 import { researchSet, sameCapture, type ResearchSet, type SavedClip } from './saved';
@@ -288,19 +289,28 @@ export function SetReview({
 
   return (
     <section className="stack clip-review">
-      <div className="row justify-between clip-status">
-        <Button ref={previous} autoFocus variant="ghost" size="sm" disabled={busy} onClick={back}>
+      <ActionBar label={set?.name ?? 'Review selection'} className="justify-between clip-status">
+        <Button
+          ref={previous}
+          className="ui-control-sm"
+          autoFocus
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={back}
+        >
           <ArrowLeft aria-hidden /> Back to clips
         </Button>
         {!editing && complete && (
           <div className="row">
             {set && !unchanged(selection) && (
-              <Button size="sm" disabled={busy} onClick={() => void save(set)}>
+              <Button size="sm" className="ui-control-sm" disabled={busy} onClick={() => void save(set)}>
                 Update set
               </Button>
             )}
             <Button
               ref={create}
+              className="ui-control-sm"
               size="sm"
               variant="outline"
               disabled={busy}
@@ -314,7 +324,7 @@ export function SetReview({
             </Button>
           </div>
         )}
-      </div>
+      </ActionBar>
       <div>
         <h1 dir="auto">{set?.name ?? 'Review selection'}</h1>
         <div className="row justify-between">

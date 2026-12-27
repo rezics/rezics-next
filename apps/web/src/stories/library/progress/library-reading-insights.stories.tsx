@@ -1,3 +1,5 @@
+import { AppShell } from '../../../shell/shell';
+import { PatternStory } from '../../page';
 import { openResourceDetails } from '../../support/resource-details';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -13,6 +15,15 @@ const meta = {
   id: 'pages-library-reading-insights',
   component: ReadingInsightsView,
   parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <PatternStory visitor="Signed In" path="/library/insights?year=2026">
+        <AppShell>
+          <Story />
+        </AppShell>
+      </PatternStory>
+    ),
+  ],
   args: { year: 2026, state: { kind: 'ready', value: full }, onRefresh: () => {}, onYear: () => {} },
 } satisfies Meta<typeof ReadingInsightsView>;
 export default meta;

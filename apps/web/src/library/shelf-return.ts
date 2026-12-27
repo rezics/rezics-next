@@ -53,9 +53,7 @@ export function useShelfSortReturn(region: RefObject<HTMLElement | null>, curren
         ? page.querySelector<HTMLButtonElement>(`th[data-shelf-column="${sorted.field}"][aria-sort] button`)
         : null;
     const control = header ?? page.querySelector<HTMLButtonElement>('[data-shelf-sort] button');
-    const collapsed = control?.closest('details:not([open])');
-    if (collapsed) collapsed.querySelector('summary')?.focus();
-    else control?.focus();
+    control?.focus();
   });
 
   return (field: ShelfColumnId | 'menu') => {

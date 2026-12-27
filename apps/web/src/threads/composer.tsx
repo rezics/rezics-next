@@ -1,3 +1,4 @@
+import { ActionBar } from '@rezics/ui/toolbar';
 import { ResourceIdentifier } from '../resource-identifier';
 import { replyParentExcerpt } from './reply-parent-read';
 import { DraftDetails } from './own-drafts/details';
@@ -1838,7 +1839,7 @@ function PostComposerContent<T, Context = undefined>({
       {opening ? (
         <div
           data-slot="publication-actions"
-          className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 mt-5 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3 md:bottom-0"
+          className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 mt-5 min-w-0 border-t border-border bg-background py-3 md:bottom-0"
         >
           {existingReview ? (
             <div role="alert" className="min-w-0 basis-full text-sm">
@@ -1853,22 +1854,27 @@ function PostComposerContent<T, Context = undefined>({
               />
             </div>
           ) : (
-            <>
+            <ActionBar
+              label={bodyLabel}
+              className="justify-end gap-2"
+              primary={
+                mediaUpload.review ? (
+                  <div className="flex min-w-0 max-w-full items-center justify-end gap-2">
+                    {mediaUpload.review}
+                    {send}
+                  </div>
+                ) : (
+                  send
+                )
+              }
+            >
               {opening.reviewReminder}
               {publishing.control && <div className="min-w-0 basis-full">{publishing.control}</div>}
               {(!publishing.author.publishingAs || publishingRestricted) && opening.draftChoice}
               {inspection ? (
                 <WritingInspectionToolbar inspection={inspection} compact={opening.draftChoice ? 'narrow' : false} />
               ) : null}
-              {mediaUpload.review ? (
-                <div className="flex min-w-0 max-w-full items-center justify-end gap-2">
-                  {mediaUpload.review}
-                  {send}
-                </div>
-              ) : (
-                send
-              )}
-            </>
+            </ActionBar>
           )}
         </div>
       ) : null}
@@ -2709,11 +2715,12 @@ function InlinePostEditorContent({
           renderUpload={mediaUpload.renderUpload}
           onUploadState={handleUploadState}
           actions={
-            <div
+            <ActionBar
+              label={bodyLabel}
               className={
                 ownDraftContext
-                  ? 'grid w-full min-w-0 grid-cols-2 items-stretch gap-2 wrap-anywhere sm:flex sm:flex-wrap sm:justify-end'
-                  : 'flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere]'
+                  ? 'grid w-full grid-cols-2 items-stretch gap-2 wrap-anywhere sm:flex sm:justify-end'
+                  : 'gap-2 wrap-anywhere'
               }
             >
               {mediaUpload.review}
@@ -2752,7 +2759,7 @@ function InlinePostEditorContent({
               >
                 {m.thread_edit_cancel()}
               </Button>
-            </div>
+            </ActionBar>
           }
         />
         {failure ? (

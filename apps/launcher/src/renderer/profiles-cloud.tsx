@@ -1,7 +1,7 @@
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { Identifier } from './identifier';
 import { ProfileRecovery } from './save-inventory';
-import { kinds } from './library-model';
+import { kinds } from './library/model/library-model';
 import { visualNovelJournalLabels } from '@rezics/launcher-contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';

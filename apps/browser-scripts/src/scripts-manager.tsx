@@ -3,6 +3,7 @@ import { CircleCheck, CodeXml, FileUp, Plus, RefreshCw } from 'lucide-react';
 import type { Request } from '@rezics/browser-sdk';
 import { LoadingFeedbackProvider, useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ListRow, ListRowLink } from '@rezics/ui/list-row';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Community } from './community';
@@ -282,24 +283,33 @@ function App({ mark }: { mark: string }) {
           state && (
             <div className="browser" data-detail={!!(detail && chosen)}>
               <aside ref={list}>
-                <div className="line">
-                  <h1>{title}</h1>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Refresh access"
-                    disabled={busy}
-                    onClick={() => refresh()}
-                  >
-                    <RefreshCw />
-                  </Button>
-                </div>
-                <Input
-                  aria-label="Search scripts"
-                  placeholder="Search scripts or sites"
-                  type="search"
-                  value={filter}
-                  onChange={(event) => setFilter(event.target.value)}
+                <ListToolbar
+                  label={title}
+                  scope={<h1>{title}</h1>}
+                  scopeClassName="basis-full"
+                  className="gap-y-2"
+                  filters={
+                    <Input
+                      className="min-w-0 flex-1"
+                      aria-label="Search scripts"
+                      placeholder="Search scripts or sites"
+                      type="search"
+                      value={filter}
+                      onChange={(event) => setFilter(event.target.value)}
+                    />
+                  }
+                  actions={
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="ui-touch-target"
+                      aria-label="Refresh access"
+                      disabled={busy}
+                      onClick={() => refresh()}
+                    >
+                      <RefreshCw />
+                    </Button>
+                  }
                 />
                 <ul>
                   {rows.map(({ release, current, status, update }) => {

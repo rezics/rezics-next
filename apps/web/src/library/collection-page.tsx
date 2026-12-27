@@ -92,7 +92,9 @@ import {
 import { collectionRequestVariant, type CollectionPageResult, type EditableCollectionPage } from './collection-load';
 import { admitsCollectionOperation, type CollectionMemberUndo } from './collection-records';
 import type { CollectionMember, CollectionVisibility } from './reads';
-import { LibraryNavigationNotice, libraryNavigationMenuEntries, useLibraryProgressNavigation } from './library-nav';
+import { LibraryWorkspace, LibraryWorkspaceBody } from './workspace/panes';
+import { CollectionSections } from './workspace/collection-sections';
+import { LibraryNavigationNotice, libraryNavigationMenuEntries } from './library-nav';
 import { useCurrentLibraryNavigation } from './pins-current';
 import { PinControlNotice, usePinControlActions } from './pin-control';
 import { CollectionFilterFeedback, CollectionFilters } from './collection-filters';
@@ -331,7 +333,6 @@ function CollectionPageLifetime({
   const router = useRouter();
   const queryClient = useQueryClient();
   const session = useSession();
-  const progressAvailable = useLibraryProgressNavigation();
   const mounted = useRef(false);
   const article = useRef<HTMLElement>(null);
   usePublicCollectionRestore(article, page.provenance?.mode === 'anonymous');
@@ -1853,9 +1854,14 @@ function CollectionPageLifetime({
       </footer>
     </section>
   ) : null;
+  const inLibrary = !!(returnTo && viewerId && page.provenance?.mode !== 'anonymous' && !editing && !showingPublicOrder);
   return (
+    <LibraryWorkspace>
     <div className="w-full min-w-0 text-foreground">
       {draftNavigation}
+      {inLibrary && <CollectionSections id={page.id} directoryHref={returnTo} pins={pins} collections={navigationCollections}
+        collectionsState={navigation.data?.collectionsState ?? 'loaded'} />}
+      <LibraryWorkspaceBody>
       {publicView}
       {/* Retain independent owner drafts and uncertain commands while the anonymous list is visible. */}
       <article
@@ -1868,7 +1874,7 @@ function CollectionPageLifetime({
       >
         {!editing ? (
           <>
-            {returnTo ? (
+            {returnTo && !inLibrary ? (
               <a
                 className="ui-control inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
                 href={savedQueryReturnTo(returnTo, getLocale())}
@@ -1921,17 +1927,16 @@ function CollectionPageLifetime({
                       ? [{ type: 'link' as const, label: m.rwcountshelf_followers(), href: followCountsHref }]
                       : []),
                     ...pinActions.entries,
-                    {
-                      type: 'submenu',
+                    ...(viewerId && !inLibrary ? [{
+                      type: 'submenu' as const,
                       label: m.library_nav_selector(),
                       entries: libraryNavigationMenuEntries(
                         { collectionId: page.id },
                         pins,
                         navigationCollections,
                         getLocale(),
-                        progressAvailable,
                       ),
-                    },
+                    }] : []),
                     ...(deleteAdmitted
                       ? [
                           {
@@ -2006,7 +2011,7 @@ function CollectionPageLifetime({
                 </>
               }
             />
-            <LibraryNavigationNotice pins={pins} collectionsState={navigation.data?.collectionsState ?? 'loaded'} />
+            {viewerId && !inLibrary ? <LibraryNavigationNotice pins={pins} collectionsState={navigation.data?.collectionsState ?? 'loaded'} /> : null}
           </>
         ) : null}
         {page.viewerActions?.state === 'unavailable' ? (
@@ -3086,6 +3091,8 @@ function CollectionPageLifetime({
         ) : null}
         {!editing ? <CoverSources cover={page.cover} locale={getLocale()} /> : null}
       </article>
+      </LibraryWorkspaceBody>
     </div>
+    </LibraryWorkspace>
   );
 }

@@ -58,7 +58,7 @@ export const ReadyZeroFirstUse: Story = {
     const browse = canvas.getByRole('link', { name: m.library_browse() });
     await expect(browse).toBeVisible();
     await expect(browse).toHaveAttribute('href', `/${getLocale()}/catalogue`);
-    await expect(canvas.queryByRole('group', { name: m.library_layout() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_view() })).toBeNull();
     await expect(canvas.queryByRole('group', { name: m.library_shelf_filters() })).toBeNull();
     await expect(canvasElement.querySelector('[data-header-search] input[name="q"]')).toBeInTheDocument();
   },

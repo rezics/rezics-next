@@ -42,7 +42,8 @@ import {
   stageSavedQueryResultsWindowMove,
   type ResultsWindowMove,
 } from '../../library/saved-query-results-windows';
-import { isOrdinarySavedQuery, savedQueryDirectoryReturn } from '../../library/saved-query-results';
+import { admittedDirectoryReturn } from '../../library/saved-query-management/return-to';
+import { isOrdinarySavedQuery } from '../../library/saved-query-results';
 
 export const Route = createFileRoute('/collections/$id')({
   staticData: { publicCache: true, readingWindowSearch: /^(?:(?:cursor|type|layout)$|[frl]\.)/ },
@@ -55,7 +56,7 @@ export const Route = createFileRoute('/collections/$id')({
     );
     const filters: Record<string, string | string[]> = {};
     const returnTo =
-      typeof search.returnTo === 'string' ? savedQueryDirectoryReturn(search.returnTo, getLocale()) : undefined;
+      typeof search.returnTo === 'string' ? admittedDirectoryReturn(search.returnTo, getLocale()) : undefined;
     for (const [key, value] of Object.entries(search))
       if (key === 'type' && typeof value === 'string' && value.length <= 128) filters[key] = value;
       else if (

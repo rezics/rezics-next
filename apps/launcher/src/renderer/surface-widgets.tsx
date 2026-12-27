@@ -30,7 +30,7 @@ type WidgetApi = MinecraftAccountApi &
 
 export type WidgetHost = {
   openMods?: (() => void) | undefined;
-  journals?: import('./library-model').ReadingIndex | undefined;
+  journals?: import('./library/model/library-model').ReadingIndex | undefined;
   selectPanel: (panel: string, focusId: string) => void;
   api: WidgetApi;
   instance: Instance;

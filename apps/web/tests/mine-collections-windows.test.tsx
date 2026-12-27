@@ -226,13 +226,15 @@ test('the private Collections route retains admitted cursor coordinates across l
     expect(document.activeElement?.getAttribute('aria-current')).toBe('page');
     expect(document.activeElement?.textContent).toBe(m.subject_connections_page_status({ page: 2 }));
 
-    const layout = host.querySelector<HTMLButtonElement>('[data-slot="layout-select"]');
-    if (!layout) throw new Error('Missing layout control on the sparse continuation');
-    await click(layout);
-    const previews = document.querySelector<HTMLElement>('[data-layout-option="previews"]');
+    const previews = host.querySelector<HTMLElement>(
+      `[data-slot="view-pair"] button[aria-label="${m.library_collection_previews()}"]`,
+    );
     if (!previews) throw new Error('Missing preview layout option on the sparse continuation');
+    previews.focus();
     await click(previews);
     expect(router.state.location.search).toEqual({ cursor: 'cursor-a', layout: 'previews' });
+    expect(document.activeElement?.getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(m.library_collection_previews());
 
     await click(movementLink(m.library_next_page()));
     expect((router.state.location.search as Record<string, unknown>).cursor).toBe('cursor-b');

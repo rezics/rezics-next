@@ -1,22 +1,12 @@
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
-import { ListRow, ListRowLink } from '@rezics/ui/list-row';
+import { CollectionRail } from './workspace/collection-rail';
+import type { ContinueEntry } from './continue-source';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
-import {
-  BookOpenIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  FolderIcon,
-  LibraryBigIcon,
-  ListIcon,
-  PinIcon,
-  ShieldCheckIcon,
-} from 'lucide-react';
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { ChevronDownIcon, PanelLeftIcon } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
 import { useTemplateMode } from '../templates/api';
-import { useOperation } from '../kernel/exposure';
-import { useSession } from '../session';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { builtinCollectionDestinations, type BuiltinCollectionRecord } from './builtin-collections';
@@ -24,24 +14,13 @@ import type { LibraryPinsRead } from './pins-read';
 import { compareCollectionTitles, type CollectionComparison } from './collection-comparison';
 import { dynamicCollectionTitle } from './dynamic-collection';
 
-export type LibraryDestination =
-  | 'records'
-  | 'tracked'
-  | 'continue'
-  | 'collections'
-  | 'follow-counts'
-  | 'progress'
-  | 'history'
-  | 'exploration'
-  | 'logs'
-  | 'goals'
-  | 'insights'
-  | { collectionId: string };
+export type LibraryDestination = 'tracked' | 'continue' | 'collections' | 'exploration' | { collectionId: string };
 export type LibraryNavigationEntry = {
   id: string;
   label: string;
   href?: string;
   current: boolean;
+  collection?: {dynamic:boolean; liked?:boolean; count?:number|undefined};
   pin?: { collectionId: string; available: boolean };
 };
 type CollectionsState = 'loaded' | 'preparing' | 'denied' | 'unavailable' | 'error';
@@ -52,7 +31,6 @@ export function libraryNavigationEntries(
   pins: LibraryPinsRead,
   collections: readonly BuiltinCollectionRecord[],
   locale: string,
-  progressAvailable = false,
   directoryComparisons?: ReadonlyMap<string, CollectionComparison>,
 ) {
   const seen = new Set<string>();
@@ -60,6 +38,7 @@ export function libraryNavigationEntries(
   const overflow: LibraryNavigationEntry[] = [];
   const collectionEntry = (collection: BuiltinCollectionRecord): LibraryNavigationEntry => ({
     id: collection.id,
+    collection: {dynamic:collection.membershipKind==='dynamic',count:collection.memberCount},
     label:
       collection.title ??
       (collection.membershipKind === 'dynamic' && collection.builtinKind
@@ -92,12 +71,6 @@ export function libraryNavigationEntries(
       current: current === 'tracked',
     },
     {
-      id: 'records',
-      label: m.library_records(),
-      href: `/${locale}/library/records`,
-      current: current === 'records',
-    },
-    {
       id: 'continue',
       label: m.library_continue(),
       href: `/${locale}/library/continue`,
@@ -115,6 +88,7 @@ export function libraryNavigationEntries(
     seen.add(builtin.id);
     primary.push({
       id: builtin.id,
+      collection: { dynamic:true, liked:builtin.kind==='liked' },
       label: builtin.title,
       href: `/${locale}/collections/${encodeURIComponent(builtin.id)}`,
       current: typeof current === 'object' && current.collectionId === builtin.id,
@@ -139,7 +113,7 @@ export function libraryNavigationEntries(
     );
   }
   for (const entry of choices) entry.label = comparisons.get(entry.id)?.label ?? entry.label;
-  return { primary, pinned, tools: managementDestinations(current, locale, progressAvailable), overflow };
+  return { primary, pinned, overflow };
 }
 
 function destinationMenuEntries(entries: readonly LibraryNavigationEntry[]): MenuEntry[] {
@@ -150,159 +124,20 @@ function destinationMenuEntries(entries: readonly LibraryNavigationEntry[]): Men
   );
 }
 
-const destinationIcons = new Map([
-  ['tracked', LibraryBigIcon],
-  ['continue', BookOpenIcon],
-  ['records', ShieldCheckIcon],
-  ['collections', FolderIcon],
-]);
-
-function DestinationIcon({ entry }: { entry: LibraryNavigationEntry }) {
-  const Icon = entry.pin ? PinIcon : (destinationIcons.get(entry.id) ?? ListIcon);
-  return <Icon aria-hidden className="size-4 shrink-0" />;
-}
-
-/** Show full titles in either host. Only the open selector reveals unavailable pin identities. */
-function DestinationList({
-  entries,
-  collectionsCount,
-  inMenu = true,
-}: {
-  inMenu?: boolean;
-  entries: readonly LibraryNavigationEntry[];
-  collectionsCount?: ReactNode;
-}) {
-  const countId = useId();
-  if (!entries.length) return null;
-  return (
-    <ul data-library-destinations className="m-0 min-w-0 max-w-full list-none p-0">
-      {entries.map((entry) =>
-        inMenu && entry.href ? (
-          <li key={entry.id} data-library-destination={entry.id} data-library-pin={entry.pin?.collectionId}>
-            <a
-              href={entry.href}
-              className="ui-menu-row aria-[current=page]:bg-muted"
-              aria-current={entry.current ? 'page' : undefined}
-              aria-label={entry.label}
-              aria-describedby={entry.id === 'collections' && collectionsCount ? countId : undefined}
-            >
-              <span className="min-w-0 flex-1">
-                {entry.label}
-                {entry.id === 'collections' && collectionsCount ? <span id={countId}>{collectionsCount}</span> : null}
-              </span>
-              {entry.current ? <CheckIcon aria-hidden="true" /> : null}
-            </a>
-          </li>
-        ) : (
-          <ListRow
-            key={entry.id}
-            data-library-destination={entry.id}
-            data-library-pin={entry.pin?.collectionId}
-            className="min-w-0 rounded-md p-0 aria-[current=page]:bg-muted"
-            aria-current={entry.current && !entry.href ? 'page' : undefined}
-          >
-            <div
-              aria-hidden={entry.href ? true : undefined}
-              className={`ui-touch-target flex min-h-10 min-w-0 items-center gap-2 rounded-md px-3 py-2 text-sm leading-5 ${entry.current ? 'bg-muted font-semibold' : ''} ${entry.href ? '' : 'text-muted-foreground'}`}
-            >
-              <DestinationIcon entry={entry} />
-              <div className="min-w-0 flex-1 space-y-1 whitespace-normal [overflow-wrap:anywhere]">
-                <span>{entry.label}</span>
-                {!entry.href && inMenu ? <span className="block text-xs font-normal">{entry.id}</span> : null}
-              </div>
-              {entry.id === 'collections' && collectionsCount ? <span id={countId}>{collectionsCount}</span> : null}
-              {entry.current ? <CheckIcon aria-hidden="true" className="size-4 shrink-0" /> : null}
-            </div>
-            {entry.href ? (
-              <ListRowLink
-                href={entry.href}
-                aria-current={entry.current ? 'page' : undefined}
-                aria-describedby={entry.id === 'collections' && collectionsCount ? countId : undefined}
-                className="min-w-0 before:inset-0 focus-visible:-outline-offset-2"
-              >
-                {entry.label}
-              </ListRowLink>
-            ) : null}
-          </ListRow>
-        ),
-      )}
-    </ul>
-  );
-}
-
-function managementDestinations(
-  current: LibraryDestination,
-  locale: string,
-  progressAvailable: boolean,
-): LibraryNavigationEntry[] {
-  const destinations: LibraryNavigationEntry[] = [];
-  if (progressAvailable) {
-    destinations.push(
-      {
-        id: 'progress',
-        label: m.library_progress_heading(),
-        href: `/${locale}/library/progress`,
-        current: current === 'progress',
-      },
-      {
-        id: 'history',
-        label: m.library_diary_nav(),
-        href: `/${locale}/library/history?returnTo=${encodeURIComponent(`/${locale}/library`)}`,
-        current: current === 'history',
-      },
-    );
-  }
-  destinations.push(
-    {
-      id: 'exploration',
-      label: m.atlas_entry_exploration(),
-      href: `/${locale}/library/exploration`,
-      current: current === 'exploration',
-    },
-    {
-      id: 'insights',
-      label: m.library_insights_title(),
-      href: `/${locale}/library/insights`,
-      current: current === 'insights',
-    },
-    {
-      id: 'goals',
-      label: m.library_yearly_goal_title(),
-      href: `/${locale}/library/goals`,
-      current: current === 'goals',
-    },
-    {
-      id: 'logs',
-      label: m.library_my_logs_heading(),
-      href: `/${locale}/library/logs`,
-      current: current === 'logs',
-    },
-    {
-      id: 'follow-counts',
-      label: m.library_follow_counts_heading(),
-      href: `/${locale}/library/follow-counts`,
-      current: current === 'follow-counts',
-    },
-  );
-  return destinations;
-}
-
 /** The same destinations for a page's overflow menu, without a second selected-title trigger. */
 export function libraryNavigationMenuEntries(
   current: LibraryDestination,
   pins: LibraryPinsRead,
   collections: readonly BuiltinCollectionRecord[],
   locale = getLocale(),
-  progressAvailable = false,
 ): MenuEntry[] {
-  const { primary, pinned, tools, overflow } = libraryNavigationEntries(
+  const { primary, pinned, overflow } = libraryNavigationEntries(
     current,
     pins,
     collections,
     locale,
-    progressAvailable,
   );
-  return destinationMenuEntries([...primary, ...tools, ...pinned, ...overflow]);
+  return destinationMenuEntries([...primary, ...pinned, ...overflow]);
 }
 
 function DestinationMenu({
@@ -334,22 +169,10 @@ function DestinationMenu({
           <span id={purposeId} className="sr-only">
             {m.library_nav_selector()}
           </span>
-          <ChevronDownIcon aria-hidden="true" />
+          {besideTitle ? <PanelLeftIcon aria-hidden /> : <ChevronDownIcon aria-hidden />}
         </Button>
       }
     />
-  );
-}
-
-function PinnedDestinations({ entries, inMenu }: { entries: readonly LibraryNavigationEntry[]; inMenu: boolean }) {
-  if (!entries.length) return null;
-  return (
-    <div data-library-pin-shortcuts className="border-t pt-2">
-      <h3 className="px-3 py-1 text-xs font-semibold wrap-anywhere text-muted-foreground">
-        {m.library_pin_pinned_section()}
-      </h3>
-      <DestinationList entries={entries} inMenu={inMenu} />
-    </div>
   );
 }
 
@@ -358,6 +181,9 @@ export function LibraryNavigation({
   current,
   currentHref,
   besideTitle = false,
+  resume,
+  workspace = false,
+  directoryHref,
   pins,
   collections,
   comparisons,
@@ -365,10 +191,11 @@ export function LibraryNavigation({
   collectionsCount,
   collectionsState = 'loaded',
   showCollectionsNotice = true,
-  progressAvailable = false,
 }: {
   collectionsCount?: ReactNode;
-  progressAvailable?: boolean;
+  resume?:readonly ContinueEntry[]|undefined;
+  workspace?:boolean;
+  directoryHref?:string|undefined;
   current: LibraryDestination;
   /** The active personal page owns its admitted filters, display and window. */
   currentHref?: string | undefined;
@@ -383,104 +210,51 @@ export function LibraryNavigation({
 }) {
   const templateMode = useTemplateMode();
   const mobile = useIsMobile();
-  const { primary, pinned, tools, overflow } = libraryNavigationEntries(
+  const { primary, pinned, overflow } = libraryNavigationEntries(
     current,
     pins,
     collections,
     locale,
-    progressAvailable,
     comparisons,
   );
-  if (templateMode !== 'off')
-    tools.unshift({
-      id: 'templates.saved',
-      label: m.tpl_gallery_saved_title(),
-      href: `/${locale}/templates?scope=saved`,
-      current: false,
-    });
-  const selectorOnly = mobile || typeof current === 'object';
-  const limit = selectorOnly ? 3 : 8;
-  const remainingPins = pinned.slice(limit);
-  const selectedTool = selectorOnly ? undefined : tools.find((entry) => entry.current);
-  const pages = primary.map((entry) =>
-    entry.current && typeof current === 'string' && currentHref ? { ...entry, href: currentHref } : entry,
+  const reader = typeof current === 'object' && !workspace;
+  const selected = [...primary,...pinned,...overflow].find(entry=>entry.current);
+  const pages=primary.map(entry=>
+     entry.current && typeof current==='string' && currentHref ? {...entry,href:currentHref}:entry
   );
-  const destinations = (
-    <DestinationList
-      inMenu={selectorOnly}
-      entries={selectedTool ? [...pages, selectedTool] : pages}
-      collectionsCount={collectionsCount}
-    />
-  );
-  const shortcuts = <PinnedDestinations entries={pinned.slice(0, limit)} inMenu={selectorOnly} />;
-  const additional = (
-    <>
-      <div className="border-t first:border-0">
-        <DestinationList entries={tools.filter((entry) => entry !== selectedTool)} />
-      </div>
-      {remainingPins.length ? (
-        <div className="border-t pt-2">
-          <h3 className="px-3 py-1 text-xs font-semibold wrap-anywhere text-muted-foreground">
-            {m.library_pin_pinned_section()}
-          </h3>
-          <DestinationList entries={remainingPins} />
-        </div>
-      ) : null}
-      {overflow.length ? (
-        <div className="border-t pt-2">
-          <h3 className="px-3 py-1 text-xs font-semibold wrap-anywhere text-muted-foreground">
-            {m.collection_discovery_more()}
-          </h3>
-          <DestinationList entries={overflow} />
-        </div>
-      ) : null}
-    </>
-  );
-  const notice = (
-    <LibraryNavigationNotice
-      pins={pins}
-      collectionsState={collectionsState}
-      showCollectionsNotice={showCollectionsNotice}
-    />
-  );
-  if (selectorOnly) {
-    const selected = [...primary, ...pinned, ...tools, ...overflow].find((entry) => entry.current);
-    return (
-      <nav
-        aria-label={m.library_nav_sidebar_label()}
-        data-library-navigation
-        data-collections-state={collectionsState}
-        className="min-w-0"
-      >
+  const notice=<LibraryNavigationNotice pins={pins} collectionsState={collectionsState} showCollectionsNotice={showCollectionsNotice}/>;
+  const host=(content:ReactNode)=>{
+    const template=templateMode!=='off' ? <a className="ui-control mt-2 flex min-w-0 items-center border-t px-2 text-sm hover:underline" href={`/${locale}/templates?scope=saved`}>{m.tpl_gallery_saved_title()}</a> : null;
+    if(mobile||reader)return (
+      <nav aria-label={m.library_nav_sidebar_label()} data-library-navigation data-collections-state={collectionsState} className="min-w-0">
         <DestinationMenu current={selected?.label} besideTitle={besideTitle}>
-          {destinations}
-          {shortcuts}
-          {additional}
+          {content}
+          {template}
         </DestinationMenu>
         {notice}
       </nav>
     );
-  }
-  return (
-    <ShellContextNavigation workspace label={m.library_nav_sidebar_label()}>
-      <div data-library-navigation data-collections-state={collectionsState} className="min-w-0 space-y-2">
-        {destinations}
-        {shortcuts}
-        <DestinationMenu>{additional}</DestinationMenu>
-        {notice}
-      </div>
-    </ShellContextNavigation>
-  );
-}
-
-export function useLibraryProgressNavigation() {
-  const session = useSession();
-  const listable = useOperation('progress_session.list');
-  return session.state === 'signed-in' && !!session.subject && listable;
-}
-
-export function CurrentLibraryNavigation(props: Omit<ComponentProps<typeof LibraryNavigation>, 'progressAvailable'>) {
-  return <LibraryNavigation {...props} progressAvailable={useLibraryProgressNavigation()} />;
+    return (
+      <ShellContextNavigation workspace label={m.library_nav_sidebar_label()}>
+        <div data-library-navigation data-collections-state={collectionsState} className="min-w-0 space-y-2">
+          {content}
+          {template}
+          {notice}
+        </div>
+      </ShellContextNavigation>
+    );
+  };
+  return <CollectionRail
+    locale={locale}
+    pages={pages}
+    pins={pinned}
+    collections={overflow}
+    count={collectionsCount}
+    resume={resume}
+    currentDirectory={current==='collections'?currentHref:directoryHref}
+    privateLinks={!reader}
+    host={host}
+  />;
 }
 
 export function LibraryNavigationNotice({

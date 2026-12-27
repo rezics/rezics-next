@@ -2,7 +2,10 @@
 
 Open **Knowledge** on the [new tab page](workspace.md) and choose **New note**. Enter your observations, a title or both, then choose **Create and open**. If you leave the title blank, the list and tab show the beginning of your note. You can add a title later in the same tab and choose **Save**.
 
-Use **Knowledge** to return to the selected workspace’s list. Search there by title, text, linked name or destination. The newest edits appear first.
+Use **Knowledge** to return to the selected workspace’s list. Search there by title, text, linked name or destination.
+The newest edits appear first. When several notes match, open **Edited** to reverse the order or switch to **Title**.
+Title uses the name shown in the list, including the opening words of an untitled note. Sorting keeps the search
+and applies to the current list only. **Recent notes** on Home always follows edit time.
 
 ## Collect references
 

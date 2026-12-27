@@ -19,8 +19,8 @@ import { marketplaceExamples } from '../shared/marketplace';
 import { describeExtension, extensionStatus } from './marketplace-model';
 import { choiceProvider, readChoice, surfaceKey } from './surface-choice';
 import { Failure, Pending, useRemote } from './actions';
-import type { LibraryState } from './library-state';
-import { libraryPageSize, type LibraryGroup } from './library-model';
+import type { LibraryState } from './library/model/library-state';
+import { libraryPageSize, type LibraryGroup } from './library/model/library-model';
 import { type ContributionsApi, useContributions } from './workbench-library';
 
 type Props = {

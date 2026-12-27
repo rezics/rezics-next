@@ -42,7 +42,11 @@ export const OpenEmptyYear: Story = {
       expect.stringContaining(`year=${readingInsightsYear}`),
     );
 
-    await expect(originalYear.getByRole('link', { name: m.library_yearly_goal_title() })).toHaveAttribute(
+    const activity = within(canvas.getByRole('navigation', { name: m.library_workspace_activity() }));
+    await expect(
+      activity.getByRole('link', { name: m.library_activity_statistics(), current: 'page' }),
+    ).toHaveAttribute('href', `/${getLocale()}/library/insights?year=${readingInsightsYear}`);
+    await expect(canvas.getByRole('link', { name: m.library_yearly_goal_title() })).toHaveAttribute(
       'href',
       `/${getLocale()}/library/goals?year=${readingInsightsYear}`,
     );
@@ -61,6 +65,10 @@ export const OpenEmptyYear: Story = {
     const selectedYear = within(
       await canvas.findByRole('region', { name: m.library_insights_reported_year({ year: emptyReadingInsightsYear }) }),
     );
+    await expect(canvas.getByRole('link', { name: m.library_yearly_goal_title() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/goals?year=${emptyReadingInsightsYear}`,
+    );
     const unallocated = selectedYear.getByRole('link', { name: m.library_insights_unallocated() });
     await expect(unallocated).toHaveAttribute(
       'href',
@@ -70,7 +78,9 @@ export const OpenEmptyYear: Story = {
     await expect(destination.searchParams.get('returnTo')).toBe(
       `/${getLocale()}/library/insights?year=${emptyReadingInsightsYear}`,
     );
-    await expect(within(canvasElement.ownerDocument.body).queryByRole('dialog', { name: m.rw_progress_month_details() })).toBeNull();
+    await expect(
+      within(canvasElement.ownerDocument.body).queryByRole('dialog', { name: m.rw_progress_month_details() }),
+    ).toBeNull();
     for (const count of within(unallocated.closest('tr')!).getAllByRole('cell')) {
       await expect(count).toHaveTextContent(/^0$/);
     }

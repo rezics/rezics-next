@@ -86,9 +86,12 @@ Publication, Book activation and producer authority keep their installed control
 
 ### The writing canvas
 
-The editable title leads the writing canvas. The document bar keeps the private save state beside
-**Preview** or **Write**, **Version history** and **Save draft**. Select a saved time to inspect its exact
-UTC value. The bar scrolls with the page on short screens. Book outline import follows the editor.
+The editable title leads the writing canvas. A new discussion shows unsaved changes and snapshot
+problems beside **Preview** and **Create private discussion draft**. After creation, discussions,
+columns and book posts keep the save state beside **Preview** or **Write**, **Version history**
+and **Save draft**. On narrow screens the view commands keep their icons and the save action
+keeps its text. Select a saved time to inspect its exact UTC value. The bar scrolls with the page
+on short screens. Book outline import follows the editor.
 Choosing Preview focuses the private reader. Escape from the reader or Write returns to the editor.
 When available, Publication opens and focuses the review area. It makes no selection or publication request.
 Chapters show their titles and inclusion choices. Their menus expose the exact revisions and digests.

@@ -4,6 +4,7 @@ export type BuiltinCollectionRecord = {
   id: string;
   title?: string | null;
   description?: string | null;
+  memberCount?: number;
   membershipKind?: string;
   builtinKind?: DynamicBuiltinKind;
   builtinLabels?: Record<string, string>;

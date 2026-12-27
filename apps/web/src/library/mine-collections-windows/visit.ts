@@ -163,7 +163,12 @@ export class MineCollectionsWindowsVisit {
     return true;
   }
 
-  beginLayoutChange(authorityKey: string, cursor: MineCollectionsCoordinate, layout: MineCollectionsLayout): boolean {
+  beginLayoutChange(
+    authorityKey: string,
+    cursor: MineCollectionsCoordinate,
+    layout: MineCollectionsLayout,
+    source?: HTMLElement,
+  ): boolean {
     if (this.disposed) return false;
     if (
       this.authorityKey !== authorityKey ||
@@ -171,9 +176,26 @@ export class MineCollectionsWindowsVisit {
       !sameCursor(this.snapshot.coordinates.at(-1) ?? null, cursor)
     )
       return false;
-    this.cancelFocus();
+    this.armFocus(source);
     this.layoutTransition = { cursor, layout };
     this.replace({ ...this.snapshot, focusReady: false });
+    return true;
+  }
+
+  /** Only the replacement directory for this exact view change can inherit its button focus. */
+  consumeLayoutFocus(authorityKey: string, cursor: MineCollectionsCoordinate, layout: MineCollectionsLayout) {
+    if (
+      this.disposed ||
+      this.authorityKey !== authorityKey ||
+      !this.focusSource ||
+      this.observedCursor !== cursor ||
+      this.observedLayout !== layout ||
+      this.layoutTransition ||
+      this.snapshot.movement ||
+      this.snapshot.focusReady
+    )
+      return false;
+    this.cancelFocus();
     return true;
   }
 

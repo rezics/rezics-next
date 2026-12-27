@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { PageHeading } from '../../shell/page-heading';
+import { ActivityNavigation, StatisticsHeading } from '../activity/navigation';
 import { insightsDiaryHref, insightsHref, insightsSearch } from './address';
 import { useInsightsReading, type InsightsReader, type InsightsState } from './current';
 import { InsightsWorkspace } from './insights-workspace';
@@ -67,14 +67,6 @@ export function ReadingInsightsView({
               : state.kind === 'loading'
                 ? m.library_insights_loading()
                 : m.library_insights_changed();
-  const intro = (
-    <div className="min-w-0">
-      <a href={`/${locale}/library`} className={insightLink}>
-        {m.nav_library()}
-      </a>
-      <PageHeading>{m.library_insights_title()}</PageHeading>
-    </div>
-  );
   const actions = (
     <div className="min-w-0 space-y-2">
       <form
@@ -145,7 +137,8 @@ export function ReadingInsightsView({
   );
   return (
     <InsightsWorkspace
-      intro={intro}
+      navigation={<ActivityNavigation active="insights" year={year} />}
+      intro={<StatisticsHeading active="insights" year={year} current={value ? current : undefined} />}
       actions={actions}
       status={status}
       allTime={

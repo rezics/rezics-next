@@ -1,4 +1,4 @@
-import { editionNames } from './library-model';
+import { editionNames } from './library/model/library-model';
 import type { Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -6,7 +6,7 @@ import type { DesktopApi } from '../shared/desktop';
 import type { PortableModApi, PortableModReview } from '../shared/manual-mods';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import { InstallationPicker } from './installation-picker';
-import { instanceMetadata } from './installed-games';
+import { instanceMetadata } from './library/shelf/installed-games';
 import { ManifestSummary } from './mod-manifest';
 
 type ListApi = PortableModApi & Pick<DesktopApi, 'workbenchContext'>;

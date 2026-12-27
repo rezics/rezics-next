@@ -388,7 +388,7 @@ export const items = {
   noFolder: 'No folder',
   missing: 'Unavailable item',
   search: 'Search items',
-  searchHint: 'Search by name, account, URL or tag',
+  searchHint: 'Name, account, URL or tag',
   clear: 'Clear search',
   new: 'New item',
   newFolder: 'New folder',
@@ -578,7 +578,7 @@ export function syncLabel(state: State) {
 export const codes = {
   all: 'All vaults',
   search: 'Search authenticators',
-  hint: 'Search by name, account or vault',
+  hint: 'Name, account or vault',
   filter: 'Filter codes by vault',
   folders: 'All folders',
   folder: 'Filter codes by folder',

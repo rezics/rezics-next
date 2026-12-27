@@ -21,6 +21,7 @@ import {
 import type { Content, LabelKind, LibraryFilter, Scope, View } from '@rezics/vault';
 import { folderPath, type Label } from '@rezics/vault/view';
 import { EmptyState } from '@rezics/ui/empty-state';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { ListRow } from '@rezics/ui/list-row';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator } from '@rezics/ui/shadcn/breadcrumb';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -28,7 +29,7 @@ import { cn } from '@rezics/ui/utils';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
 import { browse, hasCode, inFolder, location, pageFor, type Filter, type Library } from './folders';
-import { itemAddress, useItemList } from './item-list';
+import { itemAddress, useItemList, useItemOrder } from './item-list';
 import { writable } from './model';
 import { date, kinds } from './ui';
 import { codes, items } from './messages';
@@ -103,6 +104,7 @@ export function Browse({
   showCodes: (id: string, scope: Scope) => void;
 }) {
   const list = useItemList(50);
+  const { direction, sortMenu } = useItemOrder(list.first);
   const [selected, setSelected] = useState('');
   const [draft, setDraft] = useState<Draft>();
   const [editing, edit] = useState<{ kind: LabelKind; label?: Label }>();
@@ -125,8 +127,8 @@ export function Browse({
   const canAdd = writable(view, profile) && (filter === 'all' || !!folder);
   const canOrganize = scope === 'personal' || writable(view, profile);
   const { results, counts } = useMemo(
-    () => browse(lib, filter, category, list.query),
-    [lib, filter, category, list.query],
+    () => browse(lib, filter, category, list.query, direction),
+    [lib, filter, category, list.query, direction],
   );
   const repeated = useMemo(() => {
     const seen = new Set<string>();
@@ -314,31 +316,46 @@ export function Browse({
               ))}
             </div>
           )}
-          {list.input(
-            items.search,
-            index
-              ? 'Search ' + labelTitles[index].toLowerCase()
-              : filter === 'trash'
-                ? 'Search trash or enter an item ID'
-                : items.searchHint,
-            () => setSelected(''),
-          )}
-          {filter === 'all' && (
-            <div className="flex items-center gap-2">
-              <Category
-                value={category}
-                change={(category) => {
-                  changeCategory(category);
-                  setSelected('');
-                  list.first();
-                }}
-              />
-              <Button variant="ghost" className="ui-control" onClick={() => edit({ kind: 'filter' })}>
-                <ListFilter />
-                Save filter
-              </Button>
-            </div>
-          )}
+          <ListToolbar
+            label={title}
+            className="gap-y-2"
+            filters={
+              <>
+                <div className="min-w-0 flex-[1_1_17rem]">
+                  {list.input(
+                    items.search,
+                    index
+                      ? 'Search ' + labelTitles[index].toLowerCase()
+                      : filter === 'trash'
+                        ? 'Search trash or enter an item ID'
+                        : items.searchHint,
+                    () => setSelected(''),
+                  )}
+                </div>
+                {filter === 'all' && (
+                  <div className="flex min-w-0 flex-[1_1_6rem]">
+                    <Category
+                      value={category}
+                      change={(category) => {
+                        changeCategory(category);
+                        setSelected('');
+                        list.first();
+                      }}
+                    />
+                  </div>
+                )}
+              </>
+            }
+            sort={sortMenu('Sort items', results.length)}
+            actions={
+              filter === 'all' && (
+                <Button variant="ghost" className="ui-control px-2" onClick={() => edit({ kind: 'filter' })}>
+                  <ListFilter className="@max-[22rem]/toolbar:hidden" />
+                  Save filter
+                </Button>
+              )
+            }
+          />
         </div>
         {results.length ? (
           <>

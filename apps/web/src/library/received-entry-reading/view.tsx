@@ -1,5 +1,7 @@
 import type { ReactNode, RefObject } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Cover } from '@rezics/ui/cover';
+import { shelfCover } from '../shelf-cover';
+import { InspectionControls } from '../workspace/panes';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { ShelfRow } from '../shelf-rows';
@@ -17,6 +19,7 @@ export function ReceivedEntryReader({
   isCurrent,
   progressAdmitted,
   close,
+  position,
   openProgress,
   chapters,
   peers,
@@ -28,6 +31,7 @@ export function ReceivedEntryReader({
   isCurrent: () => boolean;
   progressAdmitted: boolean;
   close: () => void;
+  position: {index: number; count: number; choose: (index: number) => void};
   openProgress: () => void;
   chapters?: ReactNode;
   peers?: readonly string[] | undefined;
@@ -41,11 +45,9 @@ export function ReceivedEntryReader({
   return (
     <section
       id={id}
-      role="dialog"
-      aria-modal="false"
       aria-labelledby={titleId}
       aria-describedby={scopeId}
-      className="fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] min-w-0 overflow-y-auto rounded-t-2xl border bg-background p-4 text-foreground shadow-2xl sm:inset-y-0 sm:right-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[min(38rem,calc(100vw-1rem))] sm:rounded-none sm:border-t-0 sm:border-r-0 sm:border-b-0 sm:border-l sm:p-6"
+      className="min-w-0 space-y-4"
       data-received-entry-reading=""
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented || !isCurrent()) return;
@@ -54,32 +56,16 @@ export function ReceivedEntryReader({
         close();
       }}
     >
-      <header className="sticky -top-4 z-10 flex min-w-0 flex-wrap items-center justify-between gap-3 bg-background py-1 sm:-top-6">
-        <h2
-          id={titleId}
-          ref={headingRef}
-          tabIndex={-1}
-          className="text-sm font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {m.library_entry_reading_heading({}, options)}
-          {edition && <span className="sr-only"> · {edition.name}</span>}
-        </h2>
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control"
-          data-received-entry-reading-close=""
-          onClick={() => {
-            if (isCurrent()) close();
-          }}
-        >
-          {m.library_entry_reading_close({}, options)}
-        </Button>
-      </header>
-      <div className="mb-3 space-y-1 border-b pb-3 wrap-anywhere">
-        <p className="text-xl font-semibold" lang={title?.lang} dir="auto">
-          {title?.text ?? m.library_subject_unavailable({}, options)}
-        </p>
+      <InspectionControls label={m.library_workspace_shelf({},options)} close={close} {...position}/>
+      <div className="grid min-w-0 grid-cols-[minmax(0,30%)_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[minmax(0,min(30%,13rem))_minmax(0,1fr)] sm:gap-6">
+        <div className="sm:row-span-2">
+          <Cover {...shelfCover(row.entry.subject)} decorative size="fill"/>
+        </div>
+        <header className="space-y-2 wrap-anywhere">
+          <p className="text-xs font-medium text-muted-foreground">{m.library_entry_reading_heading({},options)}</p>
+          <h2 id={titleId} ref={headingRef} tabIndex={-1} className="scroll-mt-44 text-xl font-semibold tracking-tight outline-none md:text-3xl" lang={title?.lang} dir="auto">
+            {title?.text ?? m.library_subject_unavailable({}, options)}
+          </h2>
         {edition && (
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
             {row.entry.subject?.typeLabel && (
@@ -94,7 +80,8 @@ export function ReceivedEntryReader({
         {edition?.context?.facts.length ? (
           <ShelfWorkContextView entry={row.entry} locale={locale} isCurrent={isCurrent} />
         ) : null}
-      </div>
+      </header>
+      <div className="min-w-0 border-t pt-3 max-sm:col-span-2">
       <p id={scopeId} className="sr-only">
         {m.library_entry_reading_scope({}, options)}
       </p>
@@ -107,6 +94,8 @@ export function ReceivedEntryReader({
         openProgress={openProgress}
         chapters={chapters}
       />
+      </div>
+      </div>
     </section>
   );
 }

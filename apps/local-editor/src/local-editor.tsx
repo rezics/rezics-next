@@ -161,13 +161,32 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
           >
             New
           </button>
-          <button disabled={busy} type="button" onClick={() => replaceManuscript('open')}>
+          <button
+            disabled={busy}
+            type="button"
+            title={isMac ? 'Open manuscript (⌘O)' : 'Open manuscript (Ctrl+O)'}
+            aria-keyshortcuts={isMac ? 'Meta+O' : 'Control+O'}
+            onClick={() => replaceManuscript('open')}
+          >
             Open…
           </button>
-          <button disabled={busy} type="button" onClick={() => run(() => session.saveAs())}>
+          <button
+            disabled={busy}
+            type="button"
+            title={isMac ? 'Save As (⇧⌘S)' : 'Save As (Ctrl+Shift+S)'}
+            aria-keyshortcuts={isMac ? 'Meta+Shift+S' : 'Control+Shift+S'}
+            onClick={() => run(() => session.saveAs())}
+          >
             Save As…
           </button>
-          <button disabled={busy} className="primary" type="button" onClick={() => run(() => session.save())}>
+          <button
+            disabled={busy}
+            className="primary"
+            type="button"
+            title={isMac ? 'Save (⌘S)' : 'Save (Ctrl+S)'}
+            aria-keyshortcuts={isMac ? 'Meta+S' : 'Control+S'}
+            onClick={() => run(() => session.save())}
+          >
             Save
           </button>
         </div>

@@ -26,7 +26,9 @@ import {
   stageContinueWindow,
   type ContinueWindowVisit,
 } from '../../library/continue-window-navigation';
-import { CurrentLibraryNavigation } from '../../library/library-nav';
+import { LibrarySections } from '../../library/workspace/sections';
+import { LibraryWorkspace, LibraryWorkspaceBody } from '../../library/workspace/panes';
+import { LibraryNavigation } from '../../library/library-nav';
 import { useCurrentLibraryNavigation } from '../../library/pins-current';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, type Locale } from '../../paraglide/runtime.js';
@@ -306,16 +308,10 @@ function ContinuePage() {
   const navigationAddress = `${locale}:${location.searchStr}`;
   const navigation = useCurrentLibraryNavigation(locale, 8, navigationAddress);
   return (
+    <LibraryWorkspace>
     <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5">
-      <header className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <PageHeading
-          ref={heading}
-          tabIndex={-1}
-          className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {m.library_continue()}
-        </PageHeading>
-        <CurrentLibraryNavigation
+      <header className="flex min-w-0 items-center gap-2 border-b">
+        <LibraryNavigation besideTitle
           current="continue"
           currentHref={continueCursorHref(locale, location.searchStr, location.hash, currentCursor)}
           locale={locale}
@@ -323,7 +319,16 @@ function ContinuePage() {
           collections={navigation.data?.collections ?? []}
           collectionsState={navigation.data?.collectionsState ?? (navigation.isError ? 'unavailable' : 'preparing')}
         />
+        <LibrarySections active="shelf" locale={locale} />
       </header>
+      <LibraryWorkspaceBody>
+      <PageHeading
+          ref={heading}
+          tabIndex={-1}
+          className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {m.library_continue()}
+        </PageHeading>
       {progressAvailable && (
         <AccountPassageDirectory locale={locale} linked={location.hash.replace(/^#/, '') === 'account-bookmarks'} />
       )}
@@ -357,6 +362,8 @@ function ContinuePage() {
           setMoving(false);
         }}
       />
+      </LibraryWorkspaceBody>
     </div>
+    </LibraryWorkspace>
   );
 }

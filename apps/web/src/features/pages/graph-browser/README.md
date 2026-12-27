@@ -11,8 +11,9 @@ Filter and selection changes create normal browser history entries. Companion an
 only the admitted filter, direction, depth and exact selected node or edge identity, then reread the bounded native
 page and detail. Returned intent never restores a response or correction authority.
 
-Graph exploration opens in the readable list. Readers manually choose list or diagram without another read or a
-history entry. Both use one current response index for supplied node and forward relation labels, expose exact
+Graph exploration opens in the readable list. The table and diagram buttons switch views without another read
+or a history entry. Switching keeps focus on the chosen button and reveals the current selection in that view.
+Both views use one current response index for supplied node and forward relation labels, expose exact
 statement identity in the adjacent inspector, and keep native sparse continuations explicit. Content-sized HTML
 controls determine diagram geometry. Unknown relation names remain unavailable.
 

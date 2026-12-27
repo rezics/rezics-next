@@ -5,7 +5,7 @@ import { AtlasBody } from '../../../atlas/detail';
 import { AtlasSourcePreview } from '../../../atlas/sources';
 import type { AtlasDrawing } from '../../../atlas/source-model';
 import { useProgressSession } from '../../../atlas/progress-session';
-import { ExplorationGroup } from '../../../atlas/exploration-library';
+import { ExplorationGalleryLink, ExplorationGroup } from '../../../atlas/exploration-library';
 import { deLocalizeUrl } from '../../../paraglide/runtime.js';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { gallerySearch } from '../../../atlas/address';
@@ -132,6 +132,7 @@ export function AtlasJourney({
         ) : library ? (
           <article className="mx-auto max-w-4xl space-y-5 px-4 py-8">
             <PageHeading>{m.atlas_entry_exploration()}</PageHeading>
+            <ExplorationGalleryLink />
             {!session?.book.local.runs.length && <p>{m.atlas_progress_empty()}</p>}
             {session &&
               items

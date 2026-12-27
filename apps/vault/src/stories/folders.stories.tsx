@@ -28,4 +28,12 @@ export const SavedFilters: Story = {
 export const LargeLibrary: Story = {
   name: 'Shared accounts and two pages of notes',
   args: { page: 'all', scenario: 'largeLibrary' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open the next page, then sort by Title from Z to A. The first page now starts with Quarterly filing 53. Open it and return to the same row and order.',
+      },
+    },
+  },
 };

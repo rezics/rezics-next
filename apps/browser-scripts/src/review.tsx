@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowUpRight, Download, Pencil, RefreshCw, ShieldCheck } fro
 import { grants } from '@rezics/browser-sdk';
 import type { ReleaseRef } from '@rezics/distribution/solver';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
+import { ActionBar } from '@rezics/ui/toolbar';
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -282,15 +283,15 @@ export function Review({
       </header>
 
       <div className="source">
-        <div className="line">
-          <h3>{previous ? `Changes from ${previous.version}` : 'Source'}</h3>
+        <ActionBar label={release.name} context={<h3>{previous ? `Changes from ${previous.version}` : 'Source'}</h3>}>
           <div className="tools">
-            <Button size="sm" variant="ghost" onClick={() => edit(release)}>
+            <Button size="sm" className="ui-control-sm" variant="ghost" onClick={() => edit(release)}>
               <Pencil />
               {bundled ? 'Make a copy' : 'Edit'}
             </Button>
             <Button
               size="sm"
+              className="ui-control-sm"
               variant="outline"
               onClick={() =>
                 download(
@@ -303,7 +304,7 @@ export function Review({
               Download
             </Button>
           </div>
-        </div>
+        </ActionBar>
         <Code source={release.source} previous={previous?.source} />
       </div>
       <FormSection

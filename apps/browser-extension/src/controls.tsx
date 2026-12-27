@@ -36,6 +36,7 @@ export function Pager({
   return (
     <div className="row justify-center">
       <Button
+        className="ui-touch-target"
         variant="outline"
         size="icon-sm"
         aria-label="Previous"
@@ -48,6 +49,7 @@ export function Pager({
         {start + 1}–{Math.min(start + step, count)} of {count}
       </span>
       <Button
+        className="ui-touch-target"
         variant="outline"
         size="icon-sm"
         aria-label="Next"

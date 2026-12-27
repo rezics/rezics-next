@@ -1,3 +1,4 @@
+import { ActivityNavigation } from '../activity/navigation';
 import { PageContent } from '../../shell/page-content';
 import { PageHeading } from '../../shell/page-heading';
 import { useLocation, useRouter } from '@tanstack/react-router';
@@ -25,7 +26,14 @@ export type PrivateDiaryReadingLoadResult =
     })
   | Exclude<PrivateDiaryLoadResult, PrivateDiaryLoad>;
 
-import { diaryRouteSearch, diarySearch, sameDiaryAddress, safeReturnTo, type DiaryAddress } from './address';
+import {
+  diaryReturnContext,
+  diaryRouteSearch,
+  diarySearch,
+  sameDiaryAddress,
+  safeReturnTo,
+  type DiaryAddress,
+} from './address';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -54,6 +62,7 @@ export function PrivateDiaryPage({
   }, []);
   const [closing, setClosing] = useState(false);
   const [closeRetry, setCloseRetry] = useState<{
+    destination: string | undefined;
     source: string;
     viewer: string;
     csrfToken: string;
@@ -265,13 +274,19 @@ export function PrivateDiaryPage({
     if (result !== 'unavailable') setReplacementRetry(null);
   }
 
-  async function closeDiary() {
+  async function closeDiary(destination = activeCloseRetry?.destination) {
+    if (closing) return;
+    const leave = () => {
+      if (destination) void router.navigate({ href: destination });
+      else window.location.assign(currentReturn);
+    };
     const continuation = activeCloseRetry?.continuation ?? navigation.continuation ?? page?.continuation;
-    if (!authorizedLoad || retired || !continuation || closing) {
-      window.location.assign(currentReturn);
+    if (!authorizedLoad || retired || !continuation) {
+      leave();
       return;
     }
     const identity = activeCloseRetry ?? {
+      destination,
       source: sourceKey,
       viewer: authorizedLoad.viewer,
       csrfToken: authorizedLoad.csrfToken,
@@ -303,7 +318,7 @@ export function PrivateDiaryPage({
       return;
     }
     setCloseRetry(null);
-    window.location.assign(currentReturn);
+    leave();
   }
 
   const firstPage = canStartFirst ? (
@@ -330,6 +345,33 @@ export function PrivateDiaryPage({
 
   return (
     <PageContent className="@container/diary mx-auto w-full min-w-0 max-w-6xl space-y-4 [overflow-wrap:anywhere]">
+      {routeNavigationAvailable ? (
+        <ActivityNavigation
+          active="history"
+          year={address.year}
+          currentHref={`/${getLocale()}${diaryReturnContext(address)}`}
+          onClickCapture={(event) => {
+            if (
+              event.defaultPrevented ||
+              event.button !== 0 ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey
+            )
+              return;
+            const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+            if (!link || link.target || link.hasAttribute('download') || link.origin !== window.location.origin) return;
+            if (link.ariaCurrent === 'page') {
+              event.preventDefault();
+              return;
+            }
+            if (!navigation.continuation && !page?.continuation) return;
+            event.preventDefault();
+            void closeDiary(link.pathname + link.search);
+          }}
+        />
+      ) : null}
       <header className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeading>{m.library_diary_heading()}</PageHeading>

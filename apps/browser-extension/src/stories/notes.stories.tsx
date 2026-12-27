@@ -154,6 +154,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Search for “Listening session”, then switch Edited to Title to compare the numbered sessions in order. */
 export const ResearchNotes: Story = {};
 export const InTab: Story = { args: { tab: true } };
 export const ConcurrentEdit: Story = {

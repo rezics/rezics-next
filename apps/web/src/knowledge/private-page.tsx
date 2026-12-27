@@ -1,3 +1,4 @@
+import { ActionBar } from '@rezics/ui/toolbar';
 import { privateDocumentHref } from './private-knowledge';
 import { placementLabels } from './placement-labels';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -2625,7 +2626,10 @@ function PrivateKnowledgeEditor({
             }
           }}
         >
-          <div className="sticky top-[var(--shell-header-height,0px)] z-10 flex min-w-0 flex-wrap items-center justify-between gap-1 border-b border-border bg-background py-1">
+          <ActionBar
+            label={m.library_entry_actions({ title: head.title }, options)}
+            className="sticky top-[var(--shell-header-height,0px)] z-10 justify-between gap-1 border-b border-border bg-background py-1"
+          >
             <div className="flex min-w-0 flex-1 basis-24 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
               {((!reviewHead && (requiresHeadReview || showRevisionFailure)) || readbackIssue) && (
                 <Button
@@ -2676,7 +2680,7 @@ function PrivateKnowledgeEditor({
                 </Button>
               </div>
             )}
-          </div>
+          </ActionBar>
           {!readOnly && access.revise !== 'available' ? <FailureNotice state={access.revise} locale={locale} /> : null}
           {!reviewHead && (requiresHeadReview || showRevisionFailure) && (
             <section ref={saveIssue} tabIndex={-1} className="min-w-0 space-y-3 border-s-2 border-foreground ps-4">

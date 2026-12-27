@@ -1,3 +1,4 @@
+import { ActionBar } from '@rezics/ui/toolbar';
 import { collectionItemCount } from '../../shell/collection-item-count';
 import { useOperation } from '../../kernel/exposure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -298,16 +299,21 @@ export function AccountIdentity(props: Record<string, unknown>) {
               </p>
             )}
           </div>
-          <div data-slot="agent-actions" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
-            {value.subject && profile.handle ? (
-              <AccountFollow
-                targetId={value.subject}
-                panelTarget={`@${profile.handle}`}
-                accountId={profile.id}
-                returnTo={accountHref(value.locale, profile.handle)}
-              />
-            ) : null}
-            {profile.kind === 'actor' && profile.handle && <ProfileMessagingActions accountId={profile.id} />}
+          <div data-slot="agent-actions" className="contents">
+            <ActionBar
+              label={m.library_entry_actions({ title: name }, options)}
+              className="gap-x-4 gap-y-2 empty:hidden"
+            >
+              {value.subject && profile.handle ? (
+                <AccountFollow
+                  targetId={value.subject}
+                  panelTarget={`@${profile.handle}`}
+                  accountId={profile.id}
+                  returnTo={accountHref(value.locale, profile.handle)}
+                />
+              ) : null}
+              {profile.kind === 'actor' && profile.handle && <ProfileMessagingActions accountId={profile.id} />}
+            </ActionBar>
           </div>
           <AccountManagementLinks key={profile.id} id={profile.id} value={value} />
           {!compact && profile.bio && (

@@ -4,6 +4,7 @@ import { atlasHref } from '../../../atlas/address';
 import { AtlasReader } from '../../../atlas/reader';
 import { AtlasSourcePreview } from '../../../atlas/sources';
 import { m } from '../../../paraglide/messages.js';
+import { localizeHref } from '../../../paraglide/runtime.js';
 import { PatternStory } from '../../page';
 import { AtlasJourney } from './atlas-journey';
 import { town } from './lantern-bay';
@@ -70,6 +71,22 @@ export const Explore: Story = {
       <AtlasJourney unavailable={unavailable} atlas={atlas} drawings={drawings} />
     </PatternStory>
   ),
+};
+
+export const ExplorationReturn: Story = {
+  ...Explore,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const exploration = await page.findByRole('link', { name: m.atlas_entry_exploration() });
+    await expect(exploration).toHaveAttribute('href', localizeHref('/library/exploration'));
+    exploration.focus();
+    await userEvent.keyboard('{Enter}');
+    await page.findByRole('heading', { name: m.atlas_entry_exploration() });
+    const back = page.getByRole('link', { name: m.atlas_gallery_mine() });
+    await expect(back.getAttribute('href')).toContain('cursor=more');
+    await userEvent.click(back);
+    await waitFor(() => expect(page.getByRole('link', { name: m.atlas_entry_exploration() })).toHaveFocus());
+  },
 };
 
 export const SharedPlace: Story = {
@@ -157,6 +174,7 @@ export const TransferReturn: Story = {
     const screen = within(canvasElement);
     const main = within(await screen.findByRole('main'));
     await userEvent.click(await main.findByRole('button', { name: m.board_directory_next() }));
+    await expect(main.queryByRole('link', { name: m.atlas_entry_exploration() })).toBeNull();
     const opening = await main.findByRole('link', { name: crossings.title });
     opening.focus();
     await userEvent.keyboard('{Enter}');

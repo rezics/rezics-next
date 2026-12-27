@@ -1,3 +1,6 @@
+import { AppShell } from '../../../shell/shell';
+import { PatternStory } from '../../page';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { openResourceDetails } from '../../support/resource-details';
 import { useEffect, useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -14,6 +17,18 @@ const meta = {
   id: 'pages-library-yearly-completion-goal',
   component: YearlyGoalPage,
   parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story, { args }) => (
+      <PatternStory
+        visitor={args.sessionState === 'signed-in' ? 'Signed In' : 'Signed Out'}
+        path="/library/goals?year=2026"
+      >
+        <AppShell>
+          <Story />
+        </AppShell>
+      </PatternStory>
+    ),
+  ],
   args: { year: 2026, sessionState: 'signed-in', viewerSubject: 'storybook-owner' },
 } satisfies Meta<typeof YearlyGoalPage>;
 export default meta;
@@ -166,19 +181,24 @@ const failedReadback: Scenario = { readbackFails: true };
 
 export const Unavailable: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(within(canvasElement).getByRole('main'));
     await expect(canvas.getByRole('status')).toHaveTextContent(m.library_yearly_goal_unavailable());
     await expect(canvas.queryByRole('progressbar')).toBeNull();
-    await expect(canvas.getByRole('link', { name: m.library_diary_nav() })).toHaveAttribute(
+    const activity = within(canvas.getByRole('navigation', { name: m.library_workspace_activity() }));
+    const history = await activity.findByRole('link', { name: m.library_activity_history() });
+    const destination = new URL((history as HTMLAnchorElement).href);
+    await expect(destination.searchParams.get('year')).toBe('2026');
+    await expect(destination.searchParams.get('returnTo')).toBe(`/${getLocale()}/library/goals?year=2026`);
+    await expect(canvas.getByRole('link', { name: m.library_insights_title() })).toHaveAttribute(
       'href',
-      expect.stringContaining('/library/history?year=2026'),
+      `/${getLocale()}/library/insights?year=2026`,
     );
   },
 };
 export const SignedOut: Story = {
   args: { sessionState: 'signed-out' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(within(canvasElement).getByRole('main'));
     await expect(canvas.getByText(m.library_yearly_goal_signed_out())).toBeInTheDocument();
     await expect(canvas.getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
       'href',
@@ -216,7 +236,9 @@ export const TargetEditAndClear: Story = {
     await userEvent.clear(input);
     await userEvent.type(input, '12');
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(canvasElement.querySelector('[tabindex="-1"]')).toHaveFocus());
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[aria-labelledby="yearly-goal-target"] p[tabindex="-1"]')).toHaveFocus(),
+    );
     const revision1 = await openResourceDetails(canvasElement, m.library_insights_exact_details());
     await expect(revision1.getByText(m.library_yearly_goal_target_revision({ revision: '1' }))).toBeVisible();
     await userEvent.keyboard('{Escape}');
@@ -260,7 +282,9 @@ export const UncertainDelivery: Story = {
     const retry = canvas.getByRole('button', { name: m.library_yearly_goal_retry_exact() });
     await expect(retry).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(canvasElement.querySelector('[tabindex="-1"]')).toHaveFocus());
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[aria-labelledby="yearly-goal-target"] p[tabindex="-1"]')).toHaveFocus(),
+    );
     const revision1 = await openResourceDetails(canvasElement, m.library_insights_exact_details());
     await expect(revision1.getByText(m.library_yearly_goal_target_revision({ revision: '1' }))).toBeVisible();
     await userEvent.keyboard('{Escape}');
@@ -280,7 +304,9 @@ export const StaleRevisionReview: Story = {
     await expect(canvas.getByRole('textbox', { name: m.library_yearly_goal_target() })).toHaveFocus();
     await expect(await canvas.findByText(m.library_yearly_goal_review())).toBeInTheDocument();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(canvasElement.querySelector('[tabindex="-1"]')).toHaveFocus());
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[aria-labelledby="yearly-goal-target"] p[tabindex="-1"]')).toHaveFocus(),
+    );
     const revision9 = await openResourceDetails(canvasElement, m.library_insights_exact_details());
     await expect(revision9.getByText(m.library_yearly_goal_target_revision({ revision: '9' }))).toBeVisible();
     await userEvent.keyboard('{Escape}');

@@ -53,16 +53,16 @@ import {
   Shortcuts,
   AddExisting,
   WorkspaceButton,
-} from './application-library';
+} from './library/shelf/application-library';
 import { WorkspaceSwitcher, useWorkspaces } from './workspaces';
 import { DropdownMenuItem } from '@rezics/ui/shadcn/dropdown-menu';
 import { CreativeTools, useCreativeTools } from '../plugins/creative-tools';
 import { ArchivedInstances } from './archived-instances';
 import { ConfirmAction } from './confirm-action';
 import { ImportGame } from './create-instance';
-import { GameIcon, instanceMetadata } from './installed-games';
+import { GameIcon, instanceMetadata } from './library/shelf/installed-games';
 import { GameAtlasPanel } from './game-atlas';
-import { GameArt } from './library-covers';
+import { GameArt } from './library/shelf/library-covers';
 import { CloudWorkspace } from './cloud-workspace';
 import { LauncherMode, useDeviceAccount, useDeviceAccountName, useOfflineMode } from './launcher-mode';
 import { OverlayControls, OverlayPreferencePanel } from './overlay-controls';
@@ -82,15 +82,16 @@ import { WorkbenchExtensions } from './workbench-extensions';
 import { WorkbenchGame, hasGameContributions } from './workbench-game';
 import { useContributions } from './workbench-library';
 import { composeGameSurfaces, DownloadsSurface, OnlineSurface } from './surface-host';
-import { GameSidebar } from './library-sidebar';
-import { LibraryDialogs } from './library-dialogs';
+import { GameSidebar } from './library/sidebar/library-sidebar';
+import { LibraryDialogs } from './library/collections/library-dialogs';
 import { CommandPalette } from './command-palette';
-import { CollectionPage, LocalLibrary, LibraryNotice } from './library-page';
-import { useLibraryState, type LibraryState } from './library-state';
+import { CollectionPage } from './library/collections/collection-page';
+import { LocalLibrary, LibraryNotice } from './library/shelf/library-page';
+import { useLibraryState, type LibraryState } from './library/model/library-state';
 import './styles.css';
-import './library.css';
+import './library/library.css';
 import './appearance.css';
-import './application-library.css';
+import './library/shelf/application-library.css';
 
 type GameNavigation = { panel: string; focusId?: string };
 

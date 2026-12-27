@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 
 export function InsightsWorkspace({
+  navigation,
   intro,
   actions,
   status,
@@ -11,6 +12,7 @@ export function InsightsWorkspace({
   profiles,
   assessments,
 }: {
+  navigation: ReactNode;
   intro: ReactNode;
   actions: ReactNode;
   status: ReactNode;
@@ -21,7 +23,8 @@ export function InsightsWorkspace({
   assessments: ReactNode;
 }) {
   return (
-    <article className="@container/insights mx-auto min-w-0 max-w-6xl space-y-6 px-4 py-6 text-foreground [overflow-wrap:anywhere]">
+    <article className="@container/insights mx-auto min-w-0 max-w-6xl space-y-4 text-foreground [overflow-wrap:anywhere]">
+      {navigation}
       <header className="space-y-3 border-b pb-5">
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-4">
           {intro}

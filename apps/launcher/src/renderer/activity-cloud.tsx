@@ -1,7 +1,7 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Identifier } from './identifier';
-import { editionNames } from './library-model';
+import { editionNames } from './library/model/library-model';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useCallback, useState } from 'react';

@@ -21,7 +21,9 @@ import { useSession } from '../session';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
-import { CurrentLibraryNavigation } from './library-nav';
+import { CollectionSections } from './workspace/collection-sections';
+import { LibraryWorkspace, LibraryWorkspaceBody } from './workspace/panes';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { PinControl } from './pin-control';
 import { matchesPinsOrigin, type LibraryPinsRead } from './pins-read';
 import { useLibraryReadOrigin, type AcceptedPinsOrigin } from './pins-current';
@@ -39,7 +41,7 @@ import { type MineCollectionsAddress, type MineCollectionsViewerPage } from './m
 import {
   CollectionBrowseList,
   distinguishCollections,
-  CollectionLayoutSelect,
+  CollectionViewPair,
   type CollectionBrowseLayout,
   type CollectionBrowseRecord,
 } from './collection-browser';
@@ -325,10 +327,10 @@ function MineCollectionsViewerRead({
           return false;
         return windows.beginMovement(authorityKey, action, admittedCursor, target, element);
       }}
-      onLayoutChange={(nextLayout) => {
+      onLayoutChange={(nextLayout, source) => {
         const currentCursor = accepted?.page.cursorReset ? null : (address.cursor ?? null);
         if (windows && authorityKey && admittedCollections)
-          windows.beginLayoutChange(authorityKey, currentCursor, nextLayout);
+          windows.beginLayoutChange(authorityKey, currentCursor, nextLayout, source);
       }}
       onRetry={(element) => {
         if (windows && authorityKey) windows.retryMovement(authorityKey, address.cursor ?? null, element);
@@ -350,7 +352,7 @@ function browseRecords(
     .map((collection) => ({
       ...collection,
       preview: collection.preview ?? { state: 'unavailable' },
-      ...(collection.builtinKind || collection.membershipKind === 'dynamic' ? {} : { returnTo: directory }),
+      returnTo: directory,
     }));
 }
 
@@ -382,7 +384,7 @@ export function MineCollectionsPageView({
   windowAuthorityKey?: string | null;
   windowCurrent?: () => boolean;
   onMove?: (action: MineCollectionsWindowAction, target: string | null, element: HTMLElement) => boolean;
-  onLayoutChange?: (layout: CollectionBrowseLayout) => void;
+  onLayoutChange?: (layout: CollectionBrowseLayout, source?: HTMLElement) => void;
   onRetry?: (element: HTMLElement) => void;
 }) {
   const navigate = useNavigate();
@@ -417,11 +419,14 @@ export function MineCollectionsPageView({
   const currentHref = `/${getLocale()}/library/collections?${search}`;
   const exploreHref = `/${getLocale()}${canReadLibrary ? '/library' : '/search'}`;
   const exploreLabel = canReadLibrary ? m.library_heading() : m.search_heading();
+  const directoryRef = useRef<HTMLElement>(null);
   const setLayout = (next: CollectionBrowseLayout) => {
-    onLayoutChange?.(next);
+    const source = directoryRef.current?.querySelector<HTMLElement>('[data-slot="view-pair"] button:focus');
+    onLayoutChange?.(next, source ?? undefined);
     void navigate({
       to: '/library/collections',
       search: { ...criteria, ...(currentCursor ? { cursor: currentCursor } : {}), layout: next },
+      resetScroll: false,
     });
   };
   const windowSnapshot = useSyncExternalStore(
@@ -430,6 +435,25 @@ export function MineCollectionsPageView({
     getEmptyWindowsSnapshot,
   );
   const collectionRegion = useRef<HTMLDivElement>(null);
+  const pendingViewFocus = useRef(false);
+  useEffect(() => {
+    const directory = directoryRef.current;
+    if (!directory || !windows || !windowAuthorityKey) return;
+    // This reader remounts on an address change. Keep focus in the directory while it prepares,
+    // then return to the active view or recovery action only if the user has stayed here.
+    const retained = pendingViewFocus.current && document.activeElement === directory;
+    pendingViewFocus.current = false;
+    if (!retained && !windows.consumeLayoutFocus(windowAuthorityKey, requestedCursor ?? null, layout)) return;
+    if (preparingWindow || page.state === 'preparing') {
+      pendingViewFocus.current = true;
+      directory.focus({ preventScroll: true });
+      return;
+    }
+    const action = directory.querySelector<HTMLElement>(
+      loaded ? '[data-slot="view-pair"] button[aria-pressed="true"]' : '[data-collections-state] :is(button,a)',
+    );
+    (action ?? collectionRegion.current ?? directory).focus({ preventScroll: true });
+  }, [windows, windowAuthorityKey, requestedCursor, layout, loaded, preparingWindow, page.state]);
   useEffect(() => {
     if (loaded && viewerId && collectionRegion.current && windowCurrent?.()) {
       restoreCollection(router, collectionRegion.current, viewerId, currentHref);
@@ -507,38 +531,32 @@ export function MineCollectionsPageView({
     ) : null;
   if (requestedAddress.addressError) return <MineCollectionsAddressRecovery address={requestedAddress} />;
   const directory = (
-    <section aria-labelledby="mine-collections-directory-heading" className="min-w-0 space-y-4" data-current-directory>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div id="mine-collections-directory-heading" className="min-w-0">
-          <PageHeading>
+    <section
+      ref={directoryRef}
+      tabIndex={-1}
+      aria-labelledby="mine-collections-directory-heading"
+      className="min-w-0 space-y-4"
+      data-current-directory
+    >
+      <ListToolbar
+        label={m.library_collections_heading()}
+        scope={
+          <PageHeading id="mine-collections-directory-heading" className="text-lg sm:text-xl">
             <Link to="/library/collections" search={{ layout }} className="hover:underline">
               {m.library_collections_heading()}
             </Link>
           </PageHeading>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full">
-          {page.signedIn ? (
-            <CurrentLibraryNavigation
-              current="collections"
-              currentHref={title || currentCursor || layout !== 'rows' ? currentHref : undefined}
-              pins={pins}
-              collections={navigationCollections}
-              comparisons={comparisons}
-              collectionsState={page.state ?? 'loaded'}
-              showCollectionsNotice={false}
-            />
-          ) : null}
-          {loaded && page.collections.length ? (
+        }
+        filters={loaded && page.collections.length ? (
             <Exposure operation="library_label.list">
               <Link to="/library/labels" className={buttonVariants({ variant: 'ghost' })}>
                 {m.library_labels_heading()}
               </Link>
             </Exposure>
           ) : null}
-          {loaded && !firstPageEmpty ? <CollectionLayoutSelect layout={layout} onLayoutChange={setLayout} /> : null}
-          {firstPageEmpty ? null : createAction}
-        </div>
-      </header>
+        view={loaded && !firstPageEmpty ? <CollectionViewPair layout={layout} onLayoutChange={setLayout} /> : null}
+        actions={firstPageEmpty ? null : createAction}
+      />
       {preset && !inHeader ? (
         <form
           role="search"
@@ -712,6 +730,11 @@ export function MineCollectionsPageView({
     </section>
   );
   return (
+    <LibraryWorkspace>
+    {page.signedIn ? <CollectionSections directoryHref={title || currentCursor || layout !== 'rows' ? currentHref : undefined}
+      pins={pins} collections={navigationCollections} comparisons={comparisons}
+      collectionsState={page.state ?? 'loaded'} showCollectionsNotice={false} /> : null}
+    <LibraryWorkspaceBody>
     <MineCollectionsWorkspace
       directory={directory}
       pins={pins}
@@ -723,5 +746,7 @@ export function MineCollectionsPageView({
         if (viewerId && windowCurrent?.()) rememberCollection(router, event, viewerId, currentHref);
       }}
     />
+    </LibraryWorkspaceBody>
+    </LibraryWorkspace>
   );
 }

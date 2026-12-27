@@ -3,6 +3,7 @@ import { ResultEmptyState } from '../search/result-empty-state';
 import { progressDecimalIssue } from './progress-decimal-input';
 import { ProgressDecimalInput } from './progress-decimal-input-field';
 import { progressAddressIssue, progressIndexAddress } from './progress-address';
+import { ActivityNavigation } from './activity/navigation';
 import { LibraryReturnLink } from './library-return-link';
 import { ProgressAddressCorrection } from './progress-address-correction';
 import { Exposure, useOperation } from '../kernel/exposure';
@@ -230,17 +231,8 @@ type CurrentViewerProgressIndexProps = {
   sourceReturnTo?: string | undefined;
 };
 
-export function CurrentViewerProgressIndexPage(props: CurrentViewerProgressIndexProps) {
-  return (
-    <>
-      {!props.requested.subjectId && <LibraryReturnLink />}
-      <CurrentViewerProgressIndexContent {...props} />
-    </>
-  );
-}
-
 /** Mounted by the real route: loader provenance is authority only for SSR/initial hydration. */
-function CurrentViewerProgressIndexContent({
+export function CurrentViewerProgressIndexPage({
   loader,
   requested,
   returnSelection: explicitReturnSelection,
@@ -725,10 +717,16 @@ function CurrentViewerProgressIndexContent({
     },
   };
   if (addressIssue || (matches(result) && result?.page.addressIssue))
-    return <ProgressAddressCorrection address={requested} issue={addressIssue ?? result?.page.addressIssue} />;
+    return (
+      <>
+        <ActivityNavigation active="progress" />
+        <ProgressAddressCorrection address={requested} issue={addressIssue ?? result?.page.addressIssue} />
+      </>
+    );
   if (!viewer && (hydrated ? renderedSession.state === 'signed-out' : loader.page.viewerState === 'signed_out'))
     return (
       <article className="max-w-4xl space-y-6">
+        {!requested.subjectId ? <LibraryReturnLink /> : null}
         <PageHeading>{m.library_progress_heading()}</PageHeading>
         <p role="status">{m.library_progress_discovery_signed_out()}</p>
         <a
@@ -745,6 +743,7 @@ function CurrentViewerProgressIndexContent({
     if (exposure?.status === 'error' || decision?.state === 'unavailable' || decision?.subject === viewer)
       return (
         <article className="max-w-4xl space-y-6">
+          <ActivityNavigation active="progress" />
           <PageHeading>{m.library_progress_heading()}</PageHeading>
           <p role="status">
             {exposure?.status === 'error' || decision?.state === 'unavailable'
@@ -757,6 +756,7 @@ function CurrentViewerProgressIndexContent({
   if (origin.retired || source.retired || query.isError || !matches(result))
     return (
       <article className="max-w-4xl space-y-6">
+        <ActivityNavigation active="progress" />
         <PageHeading>{m.library_progress_heading()}</PageHeading>
         {returnSelection ? (
           <ProgressReturnRecovery
@@ -1264,6 +1264,7 @@ function ProgressIndexPageContent({
   if (page.staleContinuation)
     return (
       <article className="max-w-4xl space-y-6">
+        <ActivityNavigation active="progress" />
         <PageHeading>{m.library_progress_heading()}</PageHeading>
         <p role="status">{m.library_progress_discovery_stale()}</p>
         {returnSelection ? (
@@ -1291,6 +1292,7 @@ function ProgressIndexPageContent({
   if (viewerState !== 'signed_in' && !(viewerState === 'unavailable' && page.signedIn))
     return (
       <article className="max-w-4xl space-y-6">
+        <ActivityNavigation active="progress" />
         <PageHeading>{m.library_progress_heading()}</PageHeading>
         <p role="status">
           {viewerState === 'signed_out'

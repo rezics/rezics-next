@@ -77,7 +77,7 @@ export const ContinueAbsent: Story = {
       `/${getLocale()}/catalogue`,
     );
     await expect(canvas.queryByText(m.library_empty_title())).toBeNull();
-    await expect(canvas.queryByRole('group', { name: m.library_layout() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_view() })).toBeNull();
     await expect(canvas.queryByText(m.library_shelf_view_details())).toBeNull();
     await expect(canvasElement.querySelector('[data-shelf-sort]')).toBeNull();
     await expect(canvas.queryByText(m.library_continue_empty())).toBeNull();
@@ -610,10 +610,11 @@ export const ChosenColumns: Story = {
   name: 'Chosen table columns retained',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toBeEnabled());
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_view() })).toBeEnabled());
     await expect(canvas.getByRole('columnheader', { name: m.library_column_status() })).toBeInTheDocument();
     await expect(canvas.queryByRole('columnheader', { name: m.library_sort_activity() })).toBeNull();
     const picker = await openShelfView(canvasElement);
+    await userEvent.click(picker.getByText(m.library_view_show(), { selector: 'summary' }));
     await expect(picker.getByRole('checkbox', { name: m.library_column_title() })).toHaveAttribute(
       'aria-disabled',
       'true',
@@ -621,7 +622,7 @@ export const ChosenColumns: Story = {
     await userEvent.click(picker.getByRole('checkbox', { name: m.library_column_cover() }));
     await waitFor(() => expect(picker.getByRole('checkbox', { name: m.library_column_cover() })).toBeChecked());
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toHaveFocus());
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_view() })).toHaveFocus());
     await chooseShelfView(canvasElement, m.library_layout_list());
     await chooseShelfView(canvasElement, m.library_layout_table());
     await waitFor(() =>

@@ -1,4 +1,6 @@
 import { ListRow } from '@rezics/ui/list-row';
+import { SortMenu } from '@rezics/ui/sort-selector';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -17,6 +19,8 @@ import {
   type ResearchNote,
 } from './note-library';
 
+const titles = new Intl.Collator(undefined, { numeric: true });
+
 function preview(note: ResearchNote, needle: string, links: Map<string, Item>) {
   const { title, detail } = noteDisplay(note, 180);
   if (!needle || title.toLowerCase().includes(needle)) return { title, detail };
@@ -32,6 +36,8 @@ function preview(note: ResearchNote, needle: string, links: Map<string, Item>) {
 
 export function Notes({ space, run }: { space: Workspace; run: Run }) {
   const [query, search] = useState('');
+  const [sort, setSort] = useState<'updated' | 'title'>('updated');
+  const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
   const [dialog, show] = useState<'new' | { note: ResearchNote; title: string; detail: string }>();
   const close = () => show(undefined);
   const notes = space.notes ?? [];
@@ -42,7 +48,10 @@ export function Notes({ space, run }: { space: Workspace; run: Run }) {
       const display = preview(note, needle, links);
       return display ? [{ note, ...display }] : [];
     })
-    .sort((a, b) => b.note.updated - a.note.updated);
+    .sort((a, b) => {
+      const order = sort === 'updated' ? a.note.updated - b.note.updated : titles.compare(a.title, b.title);
+      return direction === 'asc' ? order : -order;
+    });
   return (
     <section>
       <div className="section-head">
@@ -52,13 +61,42 @@ export function Notes({ space, run }: { space: Workspace; run: Run }) {
         </Button>
       </div>
       {notes.length > 0 || query ? (
-        <Input
-          type="search"
-          autoComplete="off"
-          aria-label="Search notes and references"
-          placeholder="Search notes and references"
-          value={query}
-          onChange={(event) => search(event.target.value)}
+        <ListToolbar
+          label="Research notes"
+          filters={
+            <Input
+              className="min-w-0 flex-[1_1_11rem]"
+              type="search"
+              autoComplete="off"
+              aria-label="Search notes and references"
+              placeholder="Find by text or link"
+              value={query}
+              onChange={(event) => search(event.target.value)}
+            />
+          }
+          sort={
+            results.length > 1 && (
+              <SortMenu<'updated' | 'title'>
+                label="Sort notes"
+                value={sort}
+                options={[
+                  { value: 'updated', label: 'Edited' },
+                  { value: 'title', label: 'Title' },
+                ]}
+                onValueChange={(field) => {
+                  setSort(field);
+                  setDirection(field === 'updated' ? 'desc' : 'asc');
+                }}
+                direction={{
+                  label: 'Direction',
+                  value: direction,
+                  ascending: sort === 'updated' ? 'Oldest first' : 'A to Z',
+                  descending: sort === 'updated' ? 'Newest first' : 'Z to A',
+                  onValueChange: setDirection,
+                }}
+              />
+            )
+          }
         />
       ) : (
         <p className="empty">Write a note and collect saved sites, files and servers in this workspace.</p>

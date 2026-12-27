@@ -16,7 +16,7 @@ import { FolderOpen, Pencil } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { SteamAccount, SteamReview, SteamShortcutDesktopApi } from '../shared/steam-shortcuts';
 import { Failure, Pending, useAction, useRemote } from './actions';
-import { GameArt } from './library-covers';
+import { GameArt } from './library/shelf/library-covers';
 
 function Account({ account, verify }: { account: SteamAccount; verify: boolean }) {
   return (

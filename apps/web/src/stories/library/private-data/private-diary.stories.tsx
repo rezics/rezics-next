@@ -88,6 +88,23 @@ export const PastMonth = diaryRoute(
   '/library/history?year=2026&month=11',
   'Go to the next page to find the evening paperback on November 13. Move its reported finish to December. Open the saved period, revisit the same reading and compare the November morning reading. For a first journal, open All time and go to page three for the undated afternoon reading.',
 );
+export const YearInStatistics: Story = {
+  ...PastMonth,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await page.findByRole('heading', { name: m.library_diary_occurrences() });
+    const activity = within(page.getByRole('navigation', { name: m.library_workspace_activity() }));
+    const statistics = activity.getByRole('link', { name: m.library_activity_statistics() });
+    await expect(statistics).toHaveAttribute('href', `/${getLocale()}/library/insights?year=2026`);
+    statistics.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await page.findByRole('heading', { name: m.library_insights_title() })).toBeVisible();
+    await expect(page.getByRole('link', { name: m.library_yearly_goal_title() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/goals?year=2026`,
+    );
+  },
+};
 export const BackdatedFinishes = diaryRoute(
   'backdated',
   '/library/history?year=2025&month=12&startAt=0192f3a0-6c1e-7b2a-9d4e-000000001224',

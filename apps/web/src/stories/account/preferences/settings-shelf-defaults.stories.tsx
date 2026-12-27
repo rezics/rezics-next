@@ -130,6 +130,7 @@ export const BookOpening: Story = {
     <PageStory
       visitor="Signed In"
       accountId={journeyAccount}
+      credentialMode="session"
       path="/settings#shelf"
       prepareFixture={prepareMovieShelfJourney}
       onReady={captureJourneyPage}
@@ -149,6 +150,7 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     <PageStory
       visitor="Signed In"
       accountId={journeyAccount}
+      credentialMode="session"
       path="/settings#shelf"
       prepareFixture={prepareMovieShelfJourney}
       onReady={captureJourneyPage}
@@ -160,9 +162,11 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     const { main, save, preferences } = await draftMovieTable(context);
     await userEvent.click(save);
     await expect(await main.findByText(m.settings_saved(), { exact: true })).toBeVisible();
-    await expect(preferences.calls).toEqual([
-      expect.objectContaining({ expectedVersion: 0, shelf: { layouts: { [movie]: 'table' } } }),
-    ]);
+    await waitFor(() =>
+      expect(preferences.calls).toEqual([
+        expect.objectContaining({ expectedVersion: 0, shelf: { layouts: { [movie]: 'table' } } }),
+      ]),
+    );
     await expect(preferences.current()).toMatchObject({ version: 1, shelf: { layouts: { [movie]: 'table' } } });
     if (!journeyPage) throw new Error('The Settings journey has no mounted router');
     const { router } = journeyPage;
@@ -181,21 +185,24 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     await expect(address().searchParams.has('layout')).toBe(false);
     await expect(preferences.reads()).toBeGreaterThan(readsBeforeLibrary);
 
-    const presentation = async (message: string) => {
-      const view = await openShelfView(canvasElement);
-      await userEvent.click(view.getByText(m.library_shelf_view_details()));
-      const source = await view.findByTestId('shelf-presentation-source');
-      await waitFor(() => expect(source).toHaveTextContent(message));
-      await expect(source).toBeVisible();
-      await userEvent.keyboard('{Escape}');
-      await waitFor(() => expect(library.getByRole('button', { name: m.library_shelf_tools() })).toHaveFocus());
-    };
-    await presentation(m.library_layout_source_type());
+    const inherited = await openShelfView(canvasElement);
+    await expect(inherited.getByRole('radio', { name: m.library_layout_table() })).toBeChecked();
+    await expect(inherited.queryByRole('button', { name: m.library_view_reset() })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(library.getByRole('button', { name: m.library_view() })).toHaveFocus());
     await expect(shelf.getByRole('table')).toBeVisible();
 
-    await chooseShelfView(canvasElement, m.library_layout_grid());
+    await chooseShelfView(canvasElement, m.library_view_medium_covers());
     await waitFor(() => expect(address().searchParams.get('layout')).toBe('grid'));
-    await presentation(m.library_layout_source_url());
+    await expect(address().searchParams.get('size')).toBe('m');
+    const override = await openShelfView(canvasElement);
+    await expect(override.getByRole('radio', { name: m.library_view_medium_covers() })).toBeChecked();
+    await userEvent.click(override.getByRole('button', { name: m.library_view_reset() }));
+    await waitFor(() => expect(address().searchParams.has('layout')).toBe(false));
+    await waitFor(() => expect(library.getByRole('button', { name: m.library_view() })).toHaveFocus());
+    await expect(address().searchParams.has('size')).toBe(false);
+    await expect(address().searchParams.get('type')).toBe(movie);
+    await expect(await shelf.findByRole('table')).toBeVisible();
     await expect(preferences.calls).toHaveLength(1);
 
     const readsBeforeSettings = preferences.reads();

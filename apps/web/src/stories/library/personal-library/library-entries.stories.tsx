@@ -1,7 +1,7 @@
 import { currentList } from '../current-list';
 import { chooseSelectValue } from '../../support/select-option';
 import { chooseSortOption } from '../../support/sort-option';
-import { chooseShelfView, openLibraryMenu, phoneLibrary } from '../navigation';
+import { chooseShelfView, libraryShortcuts, phoneLibrary } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { userEvent, within, waitFor } from 'storybook/test';
@@ -27,9 +27,9 @@ import {
   prepareReadingShelf,
   recoverLibraryChapters,
 } from '../../../kernel/fake/library-checkpoint-story';
-import { setContinueStorySize, prepareIndependentSession } from '../../../kernel/fake/library-continue';
-import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
-import { largeShelfCount, shelfVolumeTitle } from '../../../kernel/fake/library-member-fixture';
+import { setContinueStorySize } from '../../../kernel/fake/library-continue';
+import { mixedShelfCollections, setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
+import { largeShelfCount, memberShelfFixture, shelfVolumeTitle } from '../../../kernel/fake/library-member-fixture';
 import { PERSONAL_SHELF_PAGE_LIMIT } from '../../../library/entries-read';
 
 const meta = {
@@ -64,18 +64,21 @@ const ownerParameters = {
   ],
 };
 function prepareMixedShelf() {
+  const shelfCollections = mixedShelfCollections(getLocale());
+  memberShelfFixture.select('populated', shelfCollections.length);
+  setLibraryNavigationStoryState({ shelfCollections });
   const chapter = prepareLibraryChapter();
-  const progress = prepareIndependentSession('measures');
   return () => {
     chapter();
-    progress();
+    memberShelfFixture.select(null);
+    setLibraryNavigationStoryState({});
   };
 }
 
 export const MixedShelf: Story = {
   name: 'My library',
-  parameters: ownerParameters,
-  beforeEach: () => memberShelf('populated'),
+  parameters: { admitted: [...ownerParameters.admitted, 'library_continue.list'] },
+  beforeEach: () => setContinueStorySize(3),
   render: () => (
     <PageStory
       visitor="Signed In"
@@ -85,6 +88,39 @@ export const MixedShelf: Story = {
       prepareFixture={prepareMixedShelf}
     />
   ),
+};
+
+export const MemberOccurrence: Story = {
+  ...MixedShelf,
+  name: 'Inspect a repeated book, return to its placement and continue',
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await libraryEntriesReady(context);
+    const { canvasElement } = context;
+    const title = 'Harbour book club';
+    const shortcuts = () => libraryShortcuts(canvasElement, m.library_nav_tracked_entries());
+    let rail = within(await shortcuts());
+    await enterLinkOrButton(await rail.findByRole('button', { name: m.library_workspace_expand({ title }) }));
+    const atlas = await rail.findAllByRole('link', { name: /The Atlas of Quiet Harbours/ });
+    await expect(atlas).toHaveLength(2);
+    const second = atlas[1]!;
+    const href = second.getAttribute('href');
+    await expect(href).toMatch(/#find-member-/);
+    await expect(href).not.toEqual(atlas[0]!.getAttribute('href'));
+    await enterLinkOrButton(second);
+    const view = within(canvasElement);
+    await expect(await view.findByText(/Read the final chapter again after the screening/)).toBeVisible();
+    await expect(view.getByRole('link', { name: m.library_workspace_see_all() })).toHaveAttribute('href', href);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(view.queryByRole('button', { name: m.library_workspace_return({ title }) })).toBeNull());
+    if (phoneLibrary()) rail = within(await shortcuts());
+    else await waitFor(() => expect(canvasElement.ownerDocument.activeElement).toHaveAttribute('href', href));
+    await enterLinkOrButton(await rail.findByRole('button', { name: m.search_window_next() }));
+    const next = await rail.findByRole('link', { name: /Letters from Beyond the Last Tide/ });
+    await expect(next).toHaveFocus();
+    await expect(next.getAttribute('href')).toMatch(/\?cursor=[^#]+#find-member-/);
+    await expect(rail.queryAllByRole('link', { name: /The Atlas of Quiet Harbours/ })).toHaveLength(0);
+  },
 };
 
 export const SignedIn: Story = {
@@ -186,10 +222,7 @@ export const StateFilterCleared: Story = {
     await waitFor(() => expect(mountedShelfRows(context.canvasElement)).toHaveLength(3));
     await expect(await canvas.findByRole('heading', { name: m.library_tracked_entries() })).toBeVisible();
     expect(canvas.queryByRole('link', { name: m.library_clear_state() })).toBeNull();
-    await expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toHaveAttribute(
-      'data-shelf-view',
-      'list',
-    );
+    await expect(canvas.getByRole('button', { name: m.library_view() })).toHaveAttribute('data-shelf-view', 'list');
   },
 };
 
@@ -333,10 +366,7 @@ export const ChosenColumns: Story = {
     const canvas = within(context.canvasElement);
     const title = displayLibraryTitle(entries.libraryEntries[0]!.subject.label, getLocale()).text;
     await expect(await canvas.findByRole('link', { name: title })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toHaveAttribute(
-      'data-shelf-view',
-      'table',
-    );
+    await expect(canvas.getByRole('button', { name: m.library_view() })).toHaveAttribute('data-shelf-view', 'table');
     await expect(canvas.getByRole('columnheader', { name: m.library_column_status() })).toBeInTheDocument();
     await expect(canvas.queryByRole('columnheader', { name: m.library_sort_activity() })).toBeNull();
     await expect(canvas.getByRole('button', { name: m.library_entry_actions({ title }) })).toBeEnabled();
@@ -462,8 +492,8 @@ async function enterLinkOrButton(control: HTMLElement) {
   await userEvent.keyboard('{Enter}');
 }
 
-async function openLibraryDestinations(canvasElement: HTMLElement) {
-  return within(await openLibraryMenu(canvasElement, m.library_nav_tracked_entries()));
+async function librarySections(canvasElement: HTMLElement) {
+  return within(await within(canvasElement).findByRole('navigation', { name: m.library_workspace_sections() }));
 }
 
 export const OwnerProgressRoundTrip: Story = {
@@ -485,8 +515,8 @@ export const OwnerProgressRoundTrip: Story = {
     const indexHref = `${libraryHref}/progress`;
     const session = progress.progressSession;
     await libraryEntriesReady(context);
-    const destinations = await openLibraryDestinations(canvasElement);
-    const progressLink = await destinations.findByRole('link', { name: m.library_progress_heading() });
+    const destinations = await librarySections(canvasElement);
+    const progressLink = destinations.getByRole('link', { name: m.library_workspace_activity() });
     await expect(progressLink).toHaveAttribute('href', indexHref);
     const links = destinations.getAllByRole('link');
     links[0]!.focus();
@@ -520,7 +550,7 @@ export const OwnerProgressRoundTrip: Story = {
     const restored = await canvas.findByRole('link', { name: session.subject.label });
     await expect(restored).toHaveAttribute('href', `${indexHref}/${session.id}`);
     await waitFor(() => expect(restored.closest('[data-progress-session-id]')).toHaveFocus());
-    const library = await canvas.findByRole('link', { name: m.library_export_return_library() });
+    const library = (await librarySections(canvasElement)).getByRole('link', { name: m.library_workspace_shelf() });
     await expect(library).toHaveAttribute('href', libraryHref);
     await enterLinkOrButton(library);
     await libraryEntriesReady(context);
@@ -541,17 +571,15 @@ export const OwnerProgressWithheld: Story = {
   ),
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
-    const destinations = await openLibraryDestinations(context.canvasElement);
-    const shortcuts = phoneLibrary() ? destinations : within(context.canvasElement);
-    await expect(await shortcuts.findByRole('link', { name: m.library_nav_tracked_entries() })).toHaveAttribute(
-      'aria-current',
-      'page',
+    const destinations = await librarySections(context.canvasElement);
+    await expect(destinations.getByRole('link', { name: m.library_workspace_shelf(), current: 'page' })).toBeVisible();
+    await expect(destinations.getByRole('link', { name: m.library_workspace_activity() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/logs`,
     );
-    await expect(destinations.queryByRole('link', { name: m.library_progress_heading() })).toBeNull();
     await expect(
       context.canvasElement.ownerDocument.querySelector(`a[href="/${getLocale()}/library/progress"]`),
     ).toBeNull();
-    await userEvent.keyboard('{Escape}');
   },
 };
 
@@ -807,7 +835,7 @@ export const MemberSelected: Story = {
         m.library_selection_count({ count: 8 }),
       ),
     ).toBeVisible();
-    await chooseShelfView(canvasElement, m.library_layout_grid());
+    await chooseShelfView(canvasElement, m.library_view_medium_covers());
     await expect(within(selection()).getByText(m.library_selection_count({ count: 8 }))).toBeVisible();
     await expect(await canvas.findByRole('checkbox', { name: 'Kokoro' })).toBeChecked();
     const review = within(selection()).getByRole('button', { name: m.library_selection_review() });

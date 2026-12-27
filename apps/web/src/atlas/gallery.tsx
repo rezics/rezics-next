@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Plus, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { realmHomePath } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { PageHeading } from '../shell/page-heading';
@@ -213,6 +213,17 @@ export function GalleryContent({
               {label}
             </a>
           ))}
+          {session.reader ? (
+            <a
+              ref={navigation.exploration}
+              data-history-return-key="exploration"
+              className={buttonVariants({ variant: 'ghost', className: control })}
+              href={localizeHref('/library/exploration')}
+              onClick={navigation.open}
+            >
+              {m.atlas_entry_exploration()}
+            </a>
+          ) : null}
         </nav>
         {canCreate ? (
           <a

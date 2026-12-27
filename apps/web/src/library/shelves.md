@@ -8,19 +8,24 @@ changing any saved record. For personal facts see [records and labels](records.m
 
 ## Library navigation
 
-[Library destinations](../../../../docs/library/visits.md#destinations-and-actions) share one set of
-localized links. Tracked entries, Continue and My collections use the shell workspace rail on desktop and one
-current-title selector in the phone header. The rail shows Tracked entries, Continue, All Collections, returned
-Everything and Liked destinations, and up to eight ordered pins. More holds admitted Progress and History, Insights, goals,
-logs, private follow counts and the remaining supplied Collections. The phone selector promotes three pins
-and keeps the other supplied pins in a separate group from unpinned Collections in the same panel.
-On the tracked shelf the phone selector sits beside the Library title and lock. Its accessible name includes
-the current destination and the selector's purpose. It includes the admitted Progress directory even when
-there is no active session. Wide headers also link directly to Progress. Browse and Wish list keep their
-accessible names when only their icons fit.
-Organize opens Labels, Copies, the asset shelf and admitted list imports. A populated tracked shelf adds
-record visibility destinations for the current state to that menu. On an empty unfiltered shelf the import
-links appear beside Browse instead. Use the same registered preview operations for both placements.
+[Library sections](workspace/sections.tsx) link to **Shelf**, **Collections** and
+[Activity](reading.md#library-activity). Continue belongs to Shelf. Activity opens Progress when the
+signed-in reader can list sessions, including when none are active. Otherwise it opens Logs.
+Following and private follow counts belong to [Feeds](following-reading/README.md).
+
+Tracked entries, Continue and My collections share the [Library rail](workspace/collection-rail.tsx).
+On phones the same destinations open from the navigation button beside the section links. Its accessible
+name includes the current destination and the selector's purpose. Keep Tracked entries, Continue,
+All Collections and returned Everything and Liked destinations easy to reach. Show ordered pins separately
+from the remaining supplied Collections. In each group show the first eight and disclose any additional
+rows already received. Use All Collections for the directory and pin management.
+
+**Organize** holds Labels, Copies, the asset shelf, Record visibility, admitted imports, Shelf settings
+and available View details. A populated tracked shelf can also offer visibility changes for the current
+state. On an empty unfiltered shelf the import links appear beside **Browse**. Use the same registered
+preview operations for both placements. Keep the accessible names of icon actions on narrow screens.
+When space runs out, find Browse and the landing page’s Account bookmarks link under Organize.
+
 The admitted Labels directory gives the mounted header its literal name prefix. Changing or clearing
 the prefix starts at the first window through the directory GET form. Without that header the form shows
 its own field. Label drafts keep their navigation guard. Tracked entries use the
@@ -32,11 +37,12 @@ scrolling, closing another dialog and paging. Only a newer confirmed deletion wi
 Restore by ID and revision. A retryable refusal keeps the receipt. A stale, missing or expired target retires it.
 A successful Undo names the restored label and returns focus to its link in the current window or to the
 receipt when the row is elsewhere. Leave focus alone if the reader moved on while waiting.
-A direct Copies visit offers a Library return. Finding a copy by ID is an explicit disclosure. Collection detail keeps its reader layout.
-The curated reader uses its existing actions submenu and the dynamic reader uses the selector.
+A direct Copies visit offers a Library return. Finding a copy by ID is an explicit disclosure.
 
-Each Collection identity occurs once within navigation. A state Collection becomes a shortcut only by pinning.
-An unavailable pin keeps its position without a link. The directory owns pin management and pagination.
+Show each Collection identity once. A pin takes precedence over the same unpinned destination. An
+unavailable pin keeps its position and ID without a link or disclosure. A Collection title opens the
+reader. Its [separate disclosure](collections.md#expand-a-collection-in-the-library) reveals members
+without replacing the current page. The directory owns pagination.
 An empty first page puts the single admitted New collection action beside its guidance. A populated page
 or sparse continuation keeps creation and layout in the header. Search remains in the shell. Library list
 and preview requests use the FULL view, distinct from the Settings privacy inventory on the same endpoint.
@@ -56,14 +62,15 @@ A different profile state keeps its supplied label and never receives an invente
 supplies counts. The Collection count accompanies All Collections under its own admission, and summary failures
 and retries remain visible outside the selector. Changing a state starts on page one with the other explicit
 choices intact. The pre-hydration disclosure uses the same GET links. The Type or independent label stays visible.
-Keep the heading, count and pager together. Follow with State, Type, the current order, **View options**
+Keep the heading, count and pager together. Follow with State, Type, the current order, **View**
 and **Select entries**. On phones keep the order visible and let the controls wrap after the heading.
 The sort menu has separate checked choices for field and direction. Each change navigates immediately
 and returns focus to the same control on the next visit. The menu remains available while the order is
 being prepared, including when the sortable table has been replaced by a recovery action.
 Before hydration the same choices are ordinary links. See [personal shelf ordering](../../../../docs/library/visits.md#personal-shelf-ordering).
-**View options** opens a popover or phone sheet with layout, grid size or table columns, links to defaults
-and details about how the current view was chosen. Keep the current filters and their clear actions visible.
+**View** selects large, medium or small covers, List or Table. In a tracked table, **Show** controls
+the columns. **Reset view** clears the current display overrides. Before hydration, the layouts and reset
+remain ordinary links. Keep the current filters and their clear actions visible.
 An unsupported filter explains its save limit on request. **Select entries** reveals individual checks and
 the page selection action. Entering this mode alone selects nothing. Retained cross-page targets keep
 their checks and review actions available. Clearing the selection also ends selection mode.
@@ -72,8 +79,8 @@ The phone grid shows four, three or two covers across for small, medium or large
 the available shelf width, including when a sidebar changes it. Allow two lines for titles and preserve
 the full name on the link. Put the entry menu and selection in opposite bottom corners of the image.
 On covers narrower than 88px, move selection to the top corner so the two 44px targets stay separate.
-Keep the primary link independent of both controls. The grid and list offer **Shelf
-record** from the entry menu. On a phone the list leaves dates to that record.
+Keep the primary link independent of both controls. On a phone the list leaves dates to the
+[shelf record](#inspect-a-shelf-record).
 The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
 from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
 and a matching zero total establish first use. Leave site search global, omit shelf filters and show one
@@ -87,10 +94,9 @@ page and any supplied continuation.
 
 ### Choose content for the first page
 
-When an unfiltered first page has exactly one work, no continuation and a matching total of one, collect
-sorting, filters, display and selection under **View options**. The application default here is a list row
-with the title, status and audience beside the cover. Keep any saved or explicit layout, size and column
-choices ahead of this default.
+When an unfiltered first page has exactly one work, no continuation and a matching total of one,
+default to a list row with the title, status and audience beside the cover. Keep saved and explicit
+layout, size and column choices ahead of this default. The same toolbar serves one or many entries.
 Collection shortcuts have their own loading and failure feedback. Retry reads only Collections under the
 current viewer and address, keeping the shelf and pins in place. Show the Collection count only when both
 the shortcut read and summary are available.
@@ -100,11 +106,11 @@ Subject page owns the cover credit. A label shelf names the selection in its hea
 only when there are entries. First use puts guidance beside Browse and imports. Empty filtered shelves put
 the clear action beside the result.
 
-On the unfiltered first page show compact saved chapter and active session rows before the tracked shelf.
-Place the two independent sources beside each other on wide screens and stack them on phones. A failure
-keeps its own message and retry beside the affected source while the shelf remains usable. Keep summary counts
-with tracked entries, omit the redundant zero on first use and limit empty copy to its own source. Filtered
-and later pages lead with their requested shelf and keep active works below it. The route retains the shelf
+The tracked shelf leads. On its unfiltered first page, put saved chapters and active sessions below
+the works, side by side on wide screens and stacked on phones. Each source keeps its own failure and retry.
+The rail can reuse admitted Continue rows while no Collection is expanded and no record is open.
+Type, state and later pages keep active works below the shelf. Title lookup omits those previews.
+Keep summary counts with tracked entries and omit the redundant zero on first use. The route retains the shelf
 while the page, cursor, layout, size, columns or explicit order settle. Paging pins the effective order in
 the address. A changed order, filter, query or viewer retires previous coordinates and label selection.
 Display changes keep the page and selection. Only label targets can span pages. Recheck each selected
@@ -123,10 +129,26 @@ Back restores the same visible work only on the same history entry, viewer and e
 A shelf row omits absent progress, unknown type and missing personal scores. Keep a real zero on the same
 numeric scale as the Book page. A supplied progress session without a unit label keeps its exact amount,
 identifies unavailable unit meaning and omits the visual share.
-Apply the same rule to the compact session preview and entry details. Details show the received state,
-progress and available Work and Progress actions before any supplied work context and dates. Show the
-exact amount once. A supplied locator can stand alone without a numeric position. A long title scrolls with
-the record, leaving Close in reach. Closing or pressing Escape returns focus to the current opener.
+Apply the same rule to the compact session preview and entry details.
+
+### Inspect a shelf record
+
+Use the **Shelf record** button in a grid or list, or **Record** in a table, to inspect the
+[received entry](received-entry-reading/use-reading.tsx) in the main pane. The grid and list
+also offer **Shelf record** in the entry menu. The title or cover keeps its own
+[reading destination](reading.md#opening-a-book). Selecting entries is independent of inspecting them.
+
+Keep the current results mounted. Use the received row for its state, available Work context, dates and
+active progress. Show the exact amount once. A supplied locator can stand alone without a numeric position.
+Opening a record makes no extra request and settles no pending command. Open Work, Open Progress and
+the optional chapter lookup each use their own access checks.
+
+Focus the record heading. Previous, Next and the current page’s list beneath the Collection groups
+switch between admitted records in order. Keep the source address, display, selection and scroll position.
+**Back to Shelf** or Escape returns to the opener while its entry is current. If it disappeared, use
+the matching current control or the shelf itself. Retire the record when the viewer, source, revision,
+incarnation or received observation changes. Never transfer focus or facts to an unrelated row.
+
 Main review stories mount the actual `/library` route with a populated shelf, a saved chapter with no
 tracked entries, an independent active session, both sources together, first use and separate recovery
 for each source. Use a recorded account ID for authenticated checkpoint reads. Exercise unavailable
@@ -183,14 +205,14 @@ as actual changes. Open admitted note and priority corrections from the selectio
 Table mode keeps one table for the current window, including the initial HTML and phone widths. The layout
 and column controls continue to describe that same table when a reader resizes or opens a saved view.
 Keep the title and its supplied identifying context together. The leading checkbox selects an entry without
-changing the title link. Details and admitted actions stay in their own trailing cell, including when the
+changing the title link. Record and admitted actions stay in their own trailing cell, including when the
 reader hides status and activity. Column changes preserve the current order, window and selection. Sorting
 starts a fresh window and returns keyboard focus to the activated header so the reader can reverse the order.
 
 Keep complete dates aligned in wide tables. A dash in the finish column means no recorded finish and carries
 that explanation for assistive technology. Narrow tables use the shelf sort control and show the date
 for the current order, or last activity for a different order. Keep all explicitly chosen date columns
-and make the complete record available in Details. Progress keeps the supplied precision and unit information.
+and make the complete shelf record available from that row. Progress keeps the supplied precision and unit information.
 A label shelf groups status and progress under its status choice and shows the type column only when type names are supplied. It offers no date order.
 The Library Entries stories exercise three entries, 637 entries and an 8,227-entry boundary, with separate
 interaction coverage for replacement pages, the final partial page and keyboard focus after paging.
@@ -215,8 +237,9 @@ are described as unavailable. The table maps the
 currently supplied cover, title, type, status, active progress, added, finished and last-activity fields. Unsupported
 creator, rating and started columns remain in the native preference array and never appear as Library controls.
 
-Changing a view changes its URL only. “Use saved view defaults” removes display and order overrides while keeping
-type, state and label filters. A deliberate Settings save sends only changed shelf parts, so unrelated scopes and
+Changing a view changes its URL only. **Reset view** removes layout, size and column overrides while
+keeping order, filters, title lookup and the current window. A deliberate Settings save sends only
+changed shelf parts, so unrelated scopes and
 unsupported saved choices survive. Reset sends `shelf: null`, which clears the complete native shelf preference;
 reading and notification preferences are omitted. A stale version keeps the local draft for review. An uncertain
 save can retry only with its original idempotency key; refreshing reads the current version and does not replace the

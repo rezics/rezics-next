@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import { ConfirmAction } from './confirm-action';
-import { instanceMetadata } from './installed-games';
+import { instanceMetadata } from './library/shelf/installed-games';
 
 type ArchivedApi = Pick<
   DesktopApi,

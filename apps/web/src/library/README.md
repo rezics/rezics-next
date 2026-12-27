@@ -14,6 +14,7 @@ when changing the search action inside a list.
 | Task | Guide | Start in code |
 | --- | --- | --- |
 | Navigate a shelf, restore its layout or inspect a Like | [Shelves and saves](shelves.md) | [Library navigation](library-nav.tsx), [entry read](entries-read.ts) |
+| Inspect a shelf record or a Collection member in place | [Shelf records](shelves.md#inspect-a-shelf-record), [Collection shortcuts](collections.md#expand-a-collection-in-the-library) | [Library panes](workspace/panes.tsx), [Collection rail](workspace/collection-rail.tsx) |
 | Change status, labels, visibility or an imported record | [Records and labels](records.md) | [Labels](labels-page.tsx), [selected corrections](selected-entry-correction.md) |
 | Identify a copy, change it or lend it | [Copy inventory](copies.md) | [Copy windows](copies-windows.md), [loans](loans-reading.md) |
 | Continue reading, correct progress or publish a log | [Reading and history](reading.md) | [Book checkpoints](hosted-checkpoint-books.tsx), [private diary](private-diary/README.md) |

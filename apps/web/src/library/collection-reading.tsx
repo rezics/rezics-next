@@ -136,7 +136,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         kind: 'subject' | 'member';
         id: string;
         next: string | null;
-        navigate: (event: MouseEvent<HTMLAnchorElement>) => void;
+        navigate?: (event: MouseEvent<HTMLAnchorElement>) => void;
       }
     | undefined;
   pageKey?: string;
@@ -284,22 +284,27 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     ? positions.filter((index) => {
         const member = members[index]!;
         return (
-          member.id &&
           (member.subject || member.resource) &&
-          (find.kind === 'member' ? member.id === find.id : member.subject?.id === find.id)
+          (find.kind === 'member'
+            ? member.id === find.id
+            : member.subject?.id === find.id || (!member.id && member.subjectId === find.id))
         );
       })
     : [];
-  const requestedMember = find?.kind === 'member' ? find.id : undefined;
-  const foundMember = requestedMember && matches.length === 1 ? requestedMember : undefined;
+  // Dynamic rows have a subject address but no durable occurrence ID. Locate them in the rendered order.
+  const findRow = (position: number) =>
+    region.current?.querySelectorAll<HTMLElement>('[data-collection-occurrence-availability]')[position];
+  const unique = matches.length === 1 ? matches[0] : undefined;
+  const foundPosition =
+    unique !== undefined && (find?.kind === 'member' || !members[unique]?.id) ? positions.indexOf(unique) : -1;
   useEffect(() => {
-    if (!foundMember || !pageReady) return;
+    if (foundPosition < 0 || !pageReady) return;
     const document = region.current?.ownerDocument;
-    const row = document?.getElementById(`collection-member-${foundMember}`);
-    if (!document || !row || !region.current?.contains(row) || document.activeElement !== document.body) return;
+    const row = findRow(foundPosition);
+    if (!document || !row || document.activeElement !== document.body) return;
     row.focus({ preventScroll: true });
     row.scrollIntoView?.({ block: 'center' });
-  }, [foundMember, pageReady]);
+  }, [find?.id, foundPosition, pageReady, pageKey]);
 
   const titleAt = (index: number) =>
     labels[index]?.text || (members[index]!.subject ? m.subject_value_unlabelled() : m.library_subject_unavailable());
@@ -479,14 +484,14 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
             <div className="flex min-w-0 items-center gap-2 overflow-x-auto">
               {matches.map((index) => (
                 <Button
-                  key={members[index]!.id}
+                  key={members[index]!.id ?? index}
                   variant="link"
                   type="button"
                   size="sm"
                   className="ui-control px-1 underline"
                   onClick={() => {
-                    const row = region.current?.ownerDocument.getElementById(`collection-member-${members[index]!.id}`);
-                    if (!row || !region.current?.contains(row)) return;
+                    const row = findRow(positions.indexOf(index));
+                    if (!row) return;
                     row.focus({ preventScroll: true });
                     row.scrollIntoView({ block: 'center' });
                   }}
@@ -623,9 +628,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
                   member,
                 };
               })}
-              target={(index) =>
-                region.current?.querySelectorAll<HTMLElement>('[data-collection-occurrence-availability]')[index]
-              }
+              target={findRow}
             />
           )}
         </div>

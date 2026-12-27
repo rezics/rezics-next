@@ -166,7 +166,7 @@ test('offline local review is discarded if extensions change while the file pick
 test('players choose a community library, keep local search and fall back when its extension is disabled', () =>
   withDesktop(async ({ root, click, window, input, text }) => {
     const { WorkbenchLibrary } = await import('./workbench-library');
-    const { InstalledGames } = await import('./installed-games');
+    const { InstalledGames } = await import('./library/shelf/installed-games');
     const instances: Instance[] = [
       { id: 'z', kind: 'local', name: 'Zinnia' },
       { id: 'a', kind: 'visual-novel', name: 'Azalea' },

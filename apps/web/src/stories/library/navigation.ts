@@ -1,11 +1,16 @@
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
 
 export const phoneLibrary = () => window.matchMedia('(max-width: 767px)').matches;
 
+export function privateCollectionHref(id: string, directory = `/${getLocale()}/library/collections`) {
+  return `/${getLocale()}/collections/${encodeURIComponent(id)}?returnTo=${encodeURIComponent(directory)}`;
+}
+
 export async function openLibraryMenu(canvas: HTMLElement, current: string) {
   const trigger = await within(canvas).findByRole('button', {
-    name: `${phoneLibrary() ? current : m.library_more()} ${m.library_nav_selector()}`,
+    name: `${current} ${m.library_nav_selector()}`,
   });
   trigger.focus();
   await expect(trigger).toHaveFocus();
@@ -26,18 +31,17 @@ export async function libraryShortcuts(canvas: HTMLElement, current: string) {
 }
 
 export async function openShelfView(canvas: HTMLElement) {
-  const trigger = await within(canvas).findByRole('button', { name: m.library_shelf_tools() });
+  const trigger = await within(canvas).findByRole('button', { name: m.library_view() });
   await userEvent.click(trigger);
-  const dialog = await within(canvas.ownerDocument.body).findByRole('dialog', { name: m.library_shelf_tools() });
+  const dialog = await within(canvas.ownerDocument.body).findByRole('dialog', { name: m.library_view() });
   await waitFor(() => expect(dialog).toBeVisible());
   return within(dialog);
 }
 
 export async function chooseShelfView(canvas: HTMLElement, label: string) {
   const view = await openShelfView(canvas);
-  const choice = view.getByRole('button', { name: label });
+  const choice = view.getByRole('radio', { name: label });
   await userEvent.click(choice);
-  await waitFor(() => expect(choice).toHaveAttribute('aria-pressed', 'true'));
-  await userEvent.keyboard('{Escape}');
-  await waitFor(() => expect(within(canvas).getByRole('button', { name: m.library_shelf_tools() })).toHaveFocus());
+  await waitFor(() => expect(choice).not.toBeInTheDocument());
+  await waitFor(() => expect(within(canvas).getByRole('button', { name: m.library_view() })).toHaveFocus());
 }

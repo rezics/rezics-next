@@ -1,5 +1,8 @@
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { PanelRightOpenIcon } from 'lucide-react';
+import { useLibraryPanes } from '../workspace/panes';
+import { ShelfSourceList } from './source-list';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useNavigate } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
@@ -17,15 +20,18 @@ import {
 } from './current';
 import type { OpenShelfChapter } from '../shelf-return';
 import { recordEdition, shelfEditionPeers } from './edition';
+import { ReceivedEntryProgress } from './progress';
 import { EntryChapters } from './chapters';
 import { ReceivedEntryReader } from './view';
 
-type Reading = { visit: ReceivedEntryVisit; row: ShelfRow; marker: Element | null };
+type Reading = { visit: ReceivedEntryVisit; row: ShelfRow };
 type TriggerReference = { observation: string; element: HTMLButtonElement };
 
 /** A local, one-row reading state that consumes the shelf's admitted page and original origin. */
 export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'origin'>) {
   const navigate = useNavigate();
+  const workspace = useLibraryPanes();
+  const returnTarget = useRef<HTMLButtonElement | null>(null);
   const origin = useContext(PersonalShelfOrigin);
   const currentSource: ReceivedEntryReadSource = { ...source, origin };
   const latest = useRef(currentSource);
@@ -39,7 +45,6 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
   const retireFocus = useRef(false);
   const focusOrigin = useRef<{
     visit: ReceivedEntryVisit;
-    entry: PersonalLibraryEntry;
     element: HTMLButtonElement;
   } | null>(null);
   const triggerElements = useRef(new Map<string, TriggerReference>());
@@ -83,13 +88,13 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
   };
 
   // Clear private values in the same render that detects a stale source, before stale content can commit.
-  if (reading && !visitCurrent(reading.visit, currentSource)) retire();
+  if (reading && workspace?.active !== 'entry') retire(false);
+  else if (reading && !visitCurrent(reading.visit, currentSource)) retire();
 
   const originTrigger = (visit: ReceivedEntryVisit, entry: PersonalLibraryEntry) => {
     const original = focusOrigin.current;
     if (
-      original?.visit === visit &&
-      receivedEntryObservation(original.entry) === visit.entryObservation &&
+      original && currentRow(original.visit, latest.current) &&
       original.element.isConnected &&
       !original.element.disabled
     )
@@ -110,16 +115,20 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
     readingRef.current = null;
     focusOrigin.current = null;
     setReading(null);
-    if (target) target.focus();
-    else focusShelf();
+    returnTarget.current = target ?? null;
+    retireFocus.current = true;
   };
 
   useLayoutEffect(() => {
-    if (retireFocus.current) {
+    if (!reading && workspace?.active === 'entry') workspace.inspect(null);
+    if (retireFocus.current && !reading) {
       retireFocus.current = false;
-      focusShelf();
+      const target = returnTarget.current;
+      returnTarget.current = null;
+      if(target?.isConnected && !target.disabled) target.focus({preventScroll:true});
+      else focusShelf();
     }
-  }, [reading, originChange, source.population, source.locale]);
+  }, [reading, originChange, source.population, source.locale, workspace]);
   useLayoutEffect(() => {
     const active = readingRef.current;
     if (focusRequest > 0 && active && visitCurrent(active.visit)) heading.current?.focus();
@@ -132,7 +141,8 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
       triggerElements.current.delete(entry.subjectId);
   };
 
-  const open = (row: ShelfRow, opener: HTMLButtonElement) => {
+  const open = (row: ShelfRow, opener?: HTMLButtonElement) => {
+    if (!workspace?.pane) return;
     const { entry } = row;
     const observation = receivedEntryObservation(entry);
     if (!latest.current.isCurrent()) return;
@@ -149,13 +159,9 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
     const visit = captureReceivedEntryVisit(latest.current, row);
     if (!visit) return;
     if (active) active.visit.active = false;
-    focusOrigin.current = { visit, entry, element: opener };
-    // The list and grid open through menus. Table records already have a dedicated expanded trigger.
-    const marker =
-      opener
-        .closest('[data-slot="list-row"], [data-slot="cover-card"]')
-        ?.querySelector('[data-shelf-entry-identity]') ?? null;
-    readingRef.current = { visit, row, marker };
+    if(opener) focusOrigin.current = { visit, element: opener };
+    workspace.inspect('entry');
+    readingRef.current = { visit, row };
     setReading(readingRef.current);
     setFocusRequest((value) => value + 1);
   };
@@ -178,7 +184,7 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
     };
   };
 
-  const trigger = (row: ShelfRow) => {
+  const trigger = (row: ShelfRow, placement: 'list' | 'cover' | 'table' = 'table') => {
     const entry = row.entry;
     const observation = receivedEntryObservation(entry);
     const position = currentSource.population.findIndex((received) => received.subjectId === entry.subjectId) + 1;
@@ -196,9 +202,13 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
       <Button
         ref={(element) => registerTrigger(entry, element)}
         type="button"
-        variant="link"
-        size="sm"
-        className="ui-control-sm relative z-20 h-auto max-w-full px-1 text-xs whitespace-normal wrap-anywhere"
+        variant={placement === 'table' ? 'link' : 'ghost'}
+        size={placement === 'table' ? 'sm' : 'icon-sm'}
+        title={m.library_entry_reading_heading({},options)}
+        className={placement === 'cover'
+          ? 'ui-touch-target absolute! start-0 z-20 size-9 items-end justify-start rounded-none rounded-es-lg border-none bg-[radial-gradient(farthest-corner_at_20%_80%,#000a,transparent_76%)] ps-2 pb-1.5 text-white hover:bg-black/30 hover:text-white focus-visible:bg-black/50 @max-[88px]/cover-controls:top-0 @max-[88px]/cover-controls:items-start @max-[88px]/cover-controls:rounded-ss-lg @max-[88px]/cover-controls:rounded-es-none @max-[88px]/cover-controls:bg-black/40 @max-[88px]/cover-controls:pt-2 @min-[88px]/cover-controls:bottom-0 md:pointer-fine:opacity-0 md:pointer-fine:focus-visible:opacity-100 md:pointer-fine:in-[[data-slot=cover-card]:is(:hover,:focus-within)]:opacity-100'
+          : placement === 'list' ? 'ui-touch-target relative z-20 text-muted-foreground'
+          : 'ui-control-sm relative z-20 h-auto max-w-full px-1 text-xs whitespace-normal wrap-anywhere'}
         aria-label={m.library_entry_reading_open_named({ position, title: titleText }, options)}
         aria-controls={reading && selected ? readerId : undefined}
         aria-expanded={!!selected}
@@ -208,13 +218,18 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
           open(row, event.currentTarget);
         }}
       >
-        {selected ? m.library_entry_reading_selected({}, options) : m.library_entry_reading_open({}, options)}
+        {placement !== 'table' ? <PanelRightOpenIcon aria-hidden className="size-4"/> : selected ? m.library_entry_reading_selected({}, options) : m.library_entry_reading_open({}, options)}
       </Button>
     );
   };
 
   const active = reading && visitCurrent(reading.visit, currentSource) ? reading : null;
   const activeRow = active ? currentRow(active.visit, currentSource) : undefined;
+  const choose = (index: number) => {
+    const next = latest.current.rows[index];
+    if (!active || !next || !visitCurrent(active.visit)) return;
+    open(next);
+  };
   const openProgress = (visit: ReceivedEntryVisit, entry: PersonalLibraryEntry) => {
     if (!visitCurrent(visit) || !latest.current.progressAdmitted() || !entry.subject) return;
     visit.active = false;
@@ -225,23 +240,31 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
     void navigate({ to: '/library/progress', search: { subjectId: entry.subject.id } });
   };
 
+  // The Collection only names the subject. Eligibility and local row reconciliation stay on the shelf.
+  const matched = workspace?.active === 'member' && workspace.summary && currentSource.isCurrent() ?
+    currentSource.rows.find(({entry})=>entry.subject?.id===workspace.summary?.subjectId) : null;
+  const entry = matched && !matched.conflict && !matched.unknownIntent && !matched.unknownRemove ? matched.entry : null;
+  const details = entry && workspace?.summary ? createPortal(
+    <div className="min-w-0 space-y-2 text-sm">
+      <p className="text-muted-foreground">{[entry.subject?.typeLabel,entry.stateLabel].filter(Boolean).join(' · ')}</p>
+      {currentSource.progressAdmitted() && entry.activeProgressSession ?
+        <ReceivedEntryProgress progress={entry.activeProgressSession} locale={currentSource.locale}/> : null}
+    </div>,workspace.summary.element
+  ) : null;
   return {
     shelf,
     editionPeers,
     trigger,
     menu,
     surface: (openChapter: OpenShelfChapter) =>
-      active && activeRow ? (
+      active && activeRow && workspace?.pane ? (
         <>
-          {active.marker && editionOf(activeRow.entry)
-            ? createPortal(
-                <span className="font-medium text-destination" data-entry-reading-origin="">
-                  {m.library_entry_reading_selected({}, { locale: currentSource.locale as Locale })}
-                </span>,
-                active.marker,
-              )
-            : null}
-          <ReceivedEntryReader
+          {workspace.rail ? createPortal(
+            <ShelfSourceList rows={currentSource.rows} current={activeRow} choose={choose} locale={currentSource.locale} peers={editionPeers}/>,
+            workspace.rail
+          ) : null}
+          {createPortal(<ReceivedEntryReader
+            position={{index:currentSource.rows.indexOf(activeRow), count:currentSource.rows.length, choose}}
             key={focusRequest}
             peers={editionPeers.get(activeRow.entry.subjectId)}
             chapters={
@@ -260,8 +283,8 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
             progressAdmitted={currentSource.progressAdmitted()}
             close={close}
             openProgress={() => openProgress(active.visit, active.row.entry)}
-          />
+          />, workspace.pane)}
         </>
-      ) : null,
+      ) : details,
   };
 }

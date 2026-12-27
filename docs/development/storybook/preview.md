@@ -48,7 +48,8 @@ bun run guide
 bun run guide --path apps/web/src/feeds/new-filter.tsx
 bun run guide select --path apps/web/src/feeds/editor.tsx
 bun run guide pager
-bun run guide LayoutSelect
+bun run guide ViewMenu
+bun run guide LibraryRailGroup
 ```
 
 A comparison links to the rule, alternatives, public entries and example IDs. A caller shows the

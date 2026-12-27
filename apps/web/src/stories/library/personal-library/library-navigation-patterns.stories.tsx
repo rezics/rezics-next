@@ -3,8 +3,10 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { LibraryNavigation } from '../../../library/library-nav';
+import { PersonalLibraryPage } from '../../../library/entries-page';
+import { shelfExamples } from '../continue/example';
 import type { LibraryPinsRead } from '../../../library/pins-read';
-import { openLibraryMenu, phoneLibrary } from '../navigation';
+import { libraryShortcuts, openLibraryMenu, privateCollectionHref } from '../navigation';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import collectionRecording from '../../../kernel/recorded/library-collection.json';
@@ -49,45 +51,47 @@ const pins: Extract<LibraryPinsRead, { state: 'loaded' }> = {
 };
 
 export const SelectorOpen: Story = {
+  name: 'Pinned and other Collections',
   render: () => (
     <PatternStory visitor="Signed In" path="/library">
       <AppShell>
-        <LibraryNavigation current="tracked" pins={pins} collections={destinations} />
+        <PersonalLibraryPage
+          locale={getLocale()}
+          page={{ signedIn: true, entries: [], next: null }}
+          display={{ layout: 'grid', size: 'm' }}
+          continueState={{ state: 'loaded', entries: shelfExamples, next: null }}
+          acceptedNavigation={{ pins, collections: destinations.map((row) => ({ ...row, curator: null })) }}
+        />
       </AppShell>
     </PatternStory>
   ),
   play: async ({ canvasElement }) => {
-    const surface = await openLibraryMenu(canvasElement, m.library_nav_tracked_entries());
-    const shortcuts = phoneLibrary() ? surface : canvasElement;
+    const shortcuts = await libraryShortcuts(canvasElement, m.library_nav_tracked_entries());
     const menu = within(shortcuts);
-    const limit = phoneLibrary() ? 3 : 8;
-    await expect(shortcuts.querySelectorAll('[data-library-pin-shortcuts] [data-library-pin]')).toHaveLength(limit);
-    await expect(within(surface).getByRole('link', { name: 'Reading now' })).toBeVisible();
-    await expect(
-      shortcuts.querySelector('[data-library-pin-shortcuts] [data-library-destination="story-reading"]'),
-    ).toBeNull();
-    for (const [index, pin] of pins.pins.entries()) {
+    const reading = menu.getByRole('link', { name: 'Reading now' });
+    await expect(reading).toHaveAttribute('href', privateCollectionHref('story-reading'));
+    await expect(reading.closest('[data-library-pin-shortcuts]')).toBeNull();
+    const pinList = within(shortcuts.querySelector<HTMLElement>('[data-library-pin-shortcuts]')!);
+    await userEvent.click(pinList.getByText(m.library_workspace_more_pins()));
+    for (const pin of pins.pins) {
       if (!pin.target) continue;
-      const view = index < limit ? menu : within(surface);
-      const link = view.getByRole('link', { name: pin.target.title! });
-      link.scrollIntoView({ block: 'nearest' });
+      const title = pin.target.title!;
+      const link = pinList.getByRole('link', { name: (name) => name.startsWith(title) });
       await expect(link).toBeVisible();
-      await expect(link).toHaveAttribute('href', `/${getLocale()}/collections/${encodeURIComponent(pin.collectionId)}`);
-      await expect(view.getByText(pin.target.title!, { exact: true, selector: 'span:not(.sr-only)' })).toBeVisible();
+      await expect(link).toHaveAttribute('href', privateCollectionHref(pin.collectionId));
+      await expect(link).toHaveTextContent(title);
     }
     for (const label of [m.library_dynamic_everything(), m.library_dynamic_liked(), m.library_nav_all_collections()]) {
       const link = menu.getByRole('link', { name: label });
-      link.scrollIntoView({ block: 'nearest' });
       await expect(link).toBeVisible();
     }
     const unavailable = shortcuts.querySelector('[data-library-destination="story-pinned-6"]')!;
     await expect(unavailable).toHaveTextContent(m.library_pin_unavailable());
     await expect(unavailable.querySelector('a, button, [tabindex]')).toBeNull();
-    await expect(menu.getByRole('link', { name: m.library_nav_tracked_entries() })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    const hrefs = [...document.querySelectorAll<HTMLAnchorElement>('[data-library-destination] a')].map(
+    const selected = menu.getByRole('link', { name: m.library_nav_tracked_entries(), current: 'page' });
+    selected.scrollIntoView({ block: 'nearest' });
+    await expect(selected).toBeVisible();
+    const hrefs = [...shortcuts.querySelectorAll<HTMLAnchorElement>('[data-library-destination] a')].map(
       (link) => link.href,
     );
     await expect(new Set(hrefs).size).toBe(hrefs.length);
@@ -107,23 +111,23 @@ export const SelectedCollectionSelector: Story = {
     });
     await expect(selector).toBeVisible();
     await expect(selector).toHaveTextContent(selectedCollection.title);
-    selector.focus();
-    await userEvent.keyboard('{Enter}');
-    const surface = await within(document.body).findByRole('dialog', { name: m.library_nav_selector() });
-    const destination = within(surface).getByRole('link', { name: selectedCollection.title });
+    const surface = await openLibraryMenu(canvasElement, selectedCollection.title);
+    const destination = within(surface).getByRole('link', {
+      name: (name) => name.startsWith(selectedCollection.title),
+      current: 'page',
+    });
     destination.scrollIntoView({ block: 'nearest' });
     await waitFor(() => expect(destination).toBeVisible());
     await expect(destination).toHaveAttribute(
       'href',
       `/${getLocale()}/collections/${encodeURIComponent(selectedCollection.id)}`,
     );
-    await expect(destination).toHaveAttribute('aria-current', 'page');
-    await expect(destination.closest('[data-library-destination]')?.querySelector('svg')).toBeVisible();
+    await expect(destination.closest('details')).toHaveAttribute('open');
     destination.focus();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(selector).toHaveFocus());
     await expect(selector).toHaveAccessibleName(`${selectedCollection.title} ${m.library_nav_selector()}`);
-    await expect(within(document.body).queryByRole('dialog', { name: m.library_nav_selector() })).toBeNull();
+    await waitFor(() => expect(surface).not.toBeInTheDocument());
   },
 };
 
@@ -142,10 +146,10 @@ export const UnavailableCurrentDestination: Story = {
     await waitFor(() => expect(surface).toBeVisible());
     const row = surface.querySelector<HTMLElement>('[data-library-destination="story-pinned-6"]')!;
     row.scrollIntoView({ block: 'nearest' });
-    await expect(within(row).getByText(m.library_pin_unavailable(), { exact: true })).toBeVisible();
+    await expect(row).toHaveTextContent(m.library_pin_unavailable());
     await expect(within(row).getByText('story-pinned-6', { exact: true })).toBeVisible();
     await expect(row).toHaveAttribute('aria-current', 'page');
-    await expect(row.querySelector('svg')).toBeVisible();
+    await expect(row).toHaveAttribute('aria-disabled', 'true');
     await expect(row.querySelector('a, button, [tabindex]')).toBeNull();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(selector).toHaveFocus());
@@ -190,7 +194,7 @@ export const DestinationReadStates: Story = {
     const unavailable = within(canvas.getByRole('region', { name: 'Unavailable destinations' }));
     await expect(unavailable.getByRole('status')).toHaveTextContent(m.library_pin_read_failed());
     const region = canvas.getByRole('region', { name: 'Unavailable destinations' });
-    const links = phoneLibrary() ? within(await openLibraryMenu(region, m.library_nav_tracked_entries())) : unavailable;
+    const links = within(await libraryShortcuts(region, m.library_nav_tracked_entries()));
     await expect(links.getByRole('link', { name: m.library_nav_all_collections() })).toHaveAttribute(
       'href',
       `/${getLocale()}/library/collections`,

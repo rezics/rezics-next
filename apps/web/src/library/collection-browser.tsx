@@ -8,11 +8,11 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { compareCollectionTitles, type CollectionComparison } from './collection-comparison';
 import { ResourceIdentifier } from '../resource-identifier';
-import { LayoutSelect } from '@rezics/ui/layout-select';
+import { ViewPair } from '@rezics/ui/view-menu';
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLinkProps } from '@tanstack/react-router';
-import { ChevronRightIcon, EllipsisIcon, LockKeyholeIcon } from 'lucide-react';
+import { ChevronRightIcon, EllipsisIcon, GalleryHorizontalEndIcon, ListIcon, LockKeyholeIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -376,7 +376,7 @@ export function CollectionPreview({ collection, menu }: { collection: Collection
   );
 }
 
-export function CollectionLayoutSelect({
+export function CollectionViewPair({
   layout,
   onLayoutChange,
 }: {
@@ -384,10 +384,10 @@ export function CollectionLayoutSelect({
   onLayoutChange: (layout: CollectionBrowseLayout) => void;
 }) {
   const options = [
-    { value: 'rows', label: m.library_layout_list() },
-    { value: 'previews', label: m.library_collection_previews() },
+    { value: 'rows', label: m.library_layout_list(), icon: <ListIcon /> },
+    { value: 'previews', label: m.library_collection_previews(), icon: <GalleryHorizontalEndIcon /> },
   ] as const;
-  return <LayoutSelect label={m.library_layout()} value={layout} options={options} onValueChange={onLayoutChange} />;
+  return <ViewPair label={m.library_layout()} value={layout} options={options} onValueChange={onLayoutChange} />;
 }
 
 export function CollectionBrowseList({

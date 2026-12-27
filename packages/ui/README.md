@@ -64,9 +64,18 @@ order legible first. Use `scopeClassName` to wrap a list heading as a unit befor
 The bars supply grouping and spacing. The caller owns links, forms, permissions and persistence.
 See [order and view](docs/lists.md#order-and-view) and [placement](../../docs/development/design/components.md#controls-and-placement).
 
+### Library navigation
+
+[LibraryRailGroup and LibraryRailItem](src/components/library-rail/index.tsx) keep a destination, its
+disclosure and optional row actions independent. Compare the [Web shelf](../../apps/web/src/library/workspace/collection-rail.tsx)
+and [Launcher](../../docs/launcher/library-sources.md). Supply ordinary links or buttons, localized names,
+and counts only when known. The caller owns access, data windows and the selected occurrence.
+[Try both controls](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-library-rail--browse-collection)
+with the keyboard or by touch.
+
 ### List presentation
 
-[LayoutSelect](src/components/layout-select.tsx) switches between supported views.
+[ViewPair and ViewMenu](src/components/view-menu.tsx) offer two direct controls or one menu of presets.
 [MemberReadingItem](docs/lists.md#list-presentation) renders a Collection entry with its own Inspect detail.
 [Switch views](https://storybook.rezics.com/?path=/story/pages-collections-showcase--books) from the
 [toolbar](../../apps/web/src/library/collection-reading-toolbar.tsx). The [reader](../../apps/web/src/library/collection-reading.tsx)

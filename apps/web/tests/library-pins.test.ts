@@ -346,8 +346,8 @@ test('the rail includes eight pins without a second set of shortcuts or a second
   expect(html.match(/data-library-pin=/g)).toHaveLength(8);
   expect(html.match(/href="\/en\/library\/collections"/g)).toHaveLength(1);
   expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-  expect(html).toContain(m.library_nav_selector());
-  expect(html).toContain('aria-current="page"');
+  expect(html).toContain(m.library_pin_pinned_section());
+  expect(html).toContain('href="/en/collections/c7?returnTo=%2Fen%2Flibrary%2Fcollections"');
 });
 
 test('no pins shows only tracked entries and All Collections, while a failed pins read reports unavailable once', () => {

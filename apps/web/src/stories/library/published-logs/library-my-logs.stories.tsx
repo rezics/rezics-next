@@ -54,6 +54,26 @@ async function ready({ canvasElement }: { canvasElement: HTMLElement }) {
 }
 
 export const Owner: Story = { name: 'Open a log, withdraw it or undo', render, play: ready };
+export const WithoutProgress: Story = {
+  name: 'Reading progress withheld',
+  render,
+  parameters: { admitted: ['personal_library', 'collections'] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(m.library_my_logs_denied());
+    const activity = within(canvas.getByRole('navigation', { name: m.library_workspace_activity() }));
+    await expect(activity.queryByRole('link', { name: m.library_progress_heading() })).toBeNull();
+    await expect(activity.queryByRole('link', { name: m.library_activity_history() })).toBeNull();
+    await expect(activity.getByRole('link', { name: m.library_activity_logs(), current: 'page' })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/logs`,
+    );
+    await expect(activity.getByRole('link', { name: m.library_activity_statistics() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/insights`,
+    );
+  },
+};
 export const Empty: Story = {
   render,
   beforeEach: scenario('empty'),

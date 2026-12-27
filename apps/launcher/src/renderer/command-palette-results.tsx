@@ -5,7 +5,7 @@ import { Command, CommandInput, CommandItem, CommandList, CommandShortcut } from
 import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { AppWindow, PanelsTopLeft, Compass, Gamepad2, Layers3, Puzzle } from 'lucide-react';
 import { useMemo, useState, type RefObject } from 'react';
-import { editionNames, gameTerms, kinds } from './library-model';
+import { editionNames, gameTerms, kinds } from './library/model/library-model';
 
 export type PaletteSources = {
   instances: readonly Instance[];

@@ -87,15 +87,13 @@ const workflowLabels = {
   filter: 'Filter by an especially long list of translated statuses and categories',
   clearFilters: 'Clear every selected filter from this collection',
   removeFilter: 'Remove this selected filter from the current collection',
-  layout: 'Choose the presentation layout for this collection',
-  grid: 'Cover grid presentation',
+  show: 'Show',
   list: 'Detailed list presentation',
   table: 'Tabular collection presentation',
   controls: 'Shelf controls',
-  density: 'Choose the amount of information shown for each item',
-  small: 'Small amount of detail',
-  medium: 'Medium amount of detail',
-  large: 'Large amount of detail',
+  small: 'Small covers',
+  medium: 'Medium covers',
+  large: 'Large covers',
   select: 'Select items in this collection',
   view: 'View layout and display options',
   items: 'items in this collection',
@@ -290,9 +288,11 @@ function ConnectedShelfJourney() {
         onRemoveFilter={(key) => setActiveFilters((current) => current.filter((filter) => filter.key !== key))}
         onClearFilters={() => setActiveFilters([])}
         layout={layout}
-        onLayoutChange={setLayout}
         density={density}
-        onDensityChange={setDensity}
+        onViewChange={(nextLayout, nextDensity) => {
+          setLayout(nextLayout);
+          setDensity(nextDensity);
+        }}
         columns={
           <div className="grid min-w-0 gap-3">
             {pickerMounted && (
@@ -424,8 +424,11 @@ export const ConnectedShelfConfigurationJourney: Story = {
     };
 
     if (browser.matchMedia('(max-width: 767px), (pointer: coarse)').matches) {
+      const initial = await openView();
+      await userEvent.click(within(initial).getByRole('radio', { name: workflowLabels.table }));
+      await waitFor(() => expect(initial).not.toBeInTheDocument());
       const view = within(await openView());
-      await userEvent.click(view.getByRole('button', { name: workflowLabels.table }));
+      await userEvent.click(view.getByText(workflowLabels.show, { selector: 'summary' }));
       await expect(view.getByText('Visible columns')).toBeVisible();
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog', { name: workflowLabels.view })).not.toBeInTheDocument());
@@ -471,10 +474,13 @@ export const ConnectedShelfConfigurationJourney: Story = {
     await expect(canvas.getByTestId('toolbar-sort')).toHaveTextContent('title:desc');
     await waitFor(() => expect(canvas.getByRole('button', { name: new RegExp(workflowLabels.sort) })).toHaveFocus());
 
+    const gridPanel = await openView();
+    await userEvent.click(within(gridPanel).getByRole('radio', { name: workflowLabels.large }));
+    await expect(canvas.getByTestId('toolbar-density')).toHaveTextContent('large');
+    await waitFor(() => expect(gridPanel).not.toBeInTheDocument());
     const layoutPanel = await openView();
-    await userEvent.click(within(layoutPanel).getByRole('button', { name: workflowLabels.table }));
+    await userEvent.click(within(layoutPanel).getByRole('radio', { name: workflowLabels.table }));
     await expect(canvas.getByTestId('toolbar-layout')).toHaveTextContent('table');
-    await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(layoutPanel).not.toBeInTheDocument());
     const table = canvas.getByRole('table');
     await expect(within(table).getByRole('columnheader', { name: 'Title' })).toBeVisible();
@@ -484,8 +490,7 @@ export const ConnectedShelfConfigurationJourney: Story = {
     await expect(canvas.getByRole('checkbox', { name: 'Select book' })).toBeChecked();
 
     const displayPanel = await openView();
-    const densityGroup = within(displayPanel).getByRole('group', { name: workflowLabels.density });
-    await userEvent.click(within(densityGroup).getByRole('button', { name: workflowLabels.large }));
+    await userEvent.click(within(displayPanel).getByText(workflowLabels.show, { selector: 'summary' }));
     await expect(canvas.getByTestId('toolbar-density')).toHaveTextContent('large');
 
     const mainPicker = displayPanel.querySelector<HTMLElement>('[data-shelf-column-picker]');

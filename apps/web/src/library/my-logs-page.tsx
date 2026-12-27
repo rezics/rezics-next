@@ -1,3 +1,4 @@
+import { ActivityNavigation } from './activity/navigation';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { ListRow, ListRowControl } from '@rezics/ui/list-row';
@@ -404,25 +405,19 @@ export function MyLogsPageView({
   });
   return (
     <article ref={listRoot} className="mx-auto min-w-0 max-w-4xl space-y-5 text-foreground [overflow-wrap:anywhere]">
+      {page.state !== 'signed-out' ? (
+        <ActivityNavigation
+          active="logs"
+          currentHref={addressFor(effectiveCursor).link}
+          onClickCapture={(event) => {
+            if (page.state === 'loaded' && origin?.isCurrent() === false) event.preventDefault();
+          }}
+        />
+      ) : null}
       <header className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-x-5">
-          <PageHeading ref={listHeading} data-history-return-heading tabIndex={-1}>
-            {m.library_my_logs_heading()}
-          </PageHeading>
-          {page.state === 'loaded' ? (
-            <Exposure operation="progress_session.list">
-              <a
-                href={`/${locale}/library/progress`}
-                className="ui-control inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
-                onClick={(event) => {
-                  if (origin?.isCurrent() === false) event.preventDefault();
-                }}
-              >
-                {m.library_progress_heading()}
-              </a>
-            </Exposure>
-          ) : null}
-        </div>
+        <PageHeading ref={listHeading} data-history-return-heading tabIndex={-1}>
+          {m.library_my_logs_heading()}
+        </PageHeading>
         {page.state === 'loaded' ? (
           <p className="text-sm text-muted-foreground">{m.library_journal_public_boundary()}</p>
         ) : null}

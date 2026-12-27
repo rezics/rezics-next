@@ -34,6 +34,7 @@ function readingHtml(entry: ReturnType<typeof shelfContextExamples>[number], loc
       isCurrent: () => true,
       progressAdmitted: true,
       close: () => {},
+      position: { index: 0, count: 1, choose: () => {} },
       openProgress: () => {},
     }),
   );
@@ -183,8 +184,7 @@ test('received Entry reading keeps supplied dates, active Progress and exact Wor
     const title = displayLibraryTitle(entry.subject!.label, locale).text;
     const work = subjectHref({ id: entry.subject!.id, label: title }, locale).href;
 
-    expect(output).toContain('role="dialog"');
-    expect(output).toContain('aria-modal="false"');
+    expect(output).toContain('aria-labelledby="entry-reading-test-title"');
     expect(output).toContain(`href="${work}"`);
     expect(output).toContain('data-received-entry-progress-destination');
     expect(output).toContain(m.library_entry_reading_state_heading({}, options));
@@ -197,7 +197,7 @@ test('received Entry reading keeps supplied dates, active Progress and exact Wor
     expect(output.match(/0\.50/g)).toHaveLength(1);
     expect(output).toContain('pages');
     expect(output).toContain(m.library_entry_reading_context_heading({}, options));
-    expect(output).toContain(m.library_entry_reading_close({}, options));
+    expect(output).toContain(m.library_workspace_return({ title: m.library_workspace_shelf({}, options) }, options));
   }
 });
 
@@ -283,6 +283,7 @@ test('an uncertain state action leaves the last received value as the reader sta
       isCurrent: () => true,
       progressAdmitted: true,
       close: () => {},
+      position: { index: 0, count: 1, choose: () => {} },
       openProgress: () => {},
     }),
   );

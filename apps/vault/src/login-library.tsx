@@ -5,7 +5,6 @@ import type { Entry, State, View } from '@rezics/vault';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRow } from '@rezics/ui/list-row';
 import { ListToolbar } from '@rezics/ui/toolbar';
-import { SortMenu } from '@rezics/ui/sort-selector';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Prompt, useClient } from './ui';
 import type { LoginSelection } from './site-login-conflict';
@@ -15,7 +14,7 @@ import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
 import { credentialsFor, folderPath, matchesAccount, passwordItem } from '@rezics/vault/view';
 import { library as indexLibrary } from './folders';
-import { itemAddress, useItemList } from './item-list';
+import { itemAddress, useItemList, useItemOrder } from './item-list';
 import { access, items, kinds } from './messages';
 import { group, itemAudience, writable } from './model';
 import { destinations, NewItem } from './new-item';
@@ -205,8 +204,7 @@ export function LoginLibrary({
   const exceptions = siteControls ? state.siteExceptions : undefined;
   const list = useItemList(24);
   const [review, setReview] = useState(false);
-  const [sort, setSort] = useState<'title' | 'vault'>('title');
-  const [direction, setDirection] = useState<'asc' | 'desc'>('asc');
+  const { sort, direction, sortMenu } = useItemOrder(list.first);
   const { rows, occurrences, sources, itemPrefixes, vaultPrefixes, incompleteCount } = useMemo(
     () => library(state.vaults, profile, exceptions),
     [state.vaults, profile, exceptions],
@@ -328,36 +326,7 @@ export function LoginLibrary({
                 )}
               </>
             }
-            sort={
-              results.length > 1 && (
-                <SortMenu<'title' | 'vault'>
-                  label="Sort logins"
-                  value={sort}
-                  options={
-                    state.vaults.length > 1 || sort === 'vault'
-                      ? [
-                          { value: 'title', label: 'Title' },
-                          { value: 'vault', label: 'Vault' },
-                        ]
-                      : [{ value: 'title', label: 'Title' }]
-                  }
-                  onValueChange={(field) => {
-                    list.first();
-                    setSort(field);
-                  }}
-                  direction={{
-                    label: 'Direction',
-                    ascending: 'A to Z',
-                    descending: 'Z to A',
-                    value: direction,
-                    onValueChange: (value) => {
-                      list.first();
-                      setDirection(value);
-                    },
-                  }}
-                />
-              )
-            }
+            sort={sortMenu('Sort logins', results.length, state.vaults.length > 1)}
           />
         </div>
         {review && incompleteCount > 0 && (

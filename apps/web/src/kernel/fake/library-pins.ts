@@ -3,7 +3,9 @@ import type { FakeRoute } from '../fake-modules.ts';
 import collectionsRecording from '../recorded/library-collections.json';
 import collectionRecording from '../recorded/library-collection.json';
 import membersRecording from '../recorded/library-collection-members.json';
-import { reviewBooks, reviewMember } from '../fixtures/collection-showcase';
+import { bookReviewMembers, readingGroupMembers, reviewBooks, reviewId, reviewMember } from '../fixtures/collection-showcase';
+import entries from '../recorded/library-entries.json';
+import { shelfArtwork } from '../fixtures/library-artwork';
 import type { CollectionPreview } from '../../library/collection-preview';
 
 export type LibraryNavigationStoryState = {
@@ -17,6 +19,7 @@ export type LibraryNavigationStoryState = {
   collectionCount: number;
   likedVisit?: { accountId: string; subjectId: string };
   directoryPages?: boolean;
+  shelfCollections?: ReturnType<typeof mixedShelfCollections>;
   collectionTitles?: readonly string[];
   previews?: 'recorded' | 'pending' | 'unavailable';
   conflict?: boolean;
@@ -127,7 +130,40 @@ const readingGroups = [
   };
 });
 function readingGroup(id: string) {
-  return state.directoryPages ? readingGroups.find((row) => row.collection.id === id) : undefined;
+  return (state.directoryPages ? readingGroups : state.shelfCollections)?.find((row) => row.collection.id === id);
+}
+
+/** Explicit MixedShelf population shared by the directory, rail and full Collection reader. */
+export function mixedShelfCollections(locale: string) {
+  const source = collectionsRecording.collections[0]!;
+  const books = entries.libraryEntries.slice(0, 4).map(({ subjectId, subject, createdAt }, index) => ({
+    id: reviewId(9400 + index),
+    target: { family: 'subject' as const, id: subjectId },
+    subjectId,
+    subject: { ...subject, id: subjectId, cover: shelfArtwork(subjectId) },
+    addedAt: createdAt,
+    note: null,
+  }));
+  const novels = bookReviewMembers(locale);
+  const club = [...readingGroupMembers(locale), ...novels.filter(({ subjectId }) =>
+    subjectId !== reviewBooks[0]!.id && subjectId !== reviewBooks[2]!.id,
+  )];
+  const dynamic = [...books, ...novels].map(({ subjectId, subject }) => ({ kind: 'dynamic', subjectId, subject }));
+  return [
+    { title: 'Japanese literature', members: books },
+    { title: 'Harbour book club', members: club },
+    { title: 'Weekend reading', members: [] },
+    { title: 'Novels', members: dynamic },
+  ].map(({ title, members }, index) => ({
+    members,
+    collection: {
+      ...source,
+      id: reviewId(9410 + index),
+      title,
+      membershipKind: members === dynamic ? 'dynamic' : 'curated',
+      memberCount: members === dynamic ? null : members.length,
+    },
+  }));
 }
 const directoryTitles = [
   'To read this winter',
@@ -180,7 +216,15 @@ function ownerCollections(preview: boolean, limit: number, params: URLSearchPara
       ? { previewStatus: 'pending', previewMembers: [] }
       : {}),
   }));
-  const directory = state.directoryPages
+  const directory = state.shelfCollections?.map(({ collection, members }) => ({
+    ...collection,
+    ...(preview ? {
+      previewStatus: 'ready',
+      previewMembers: members.slice(0, 3).map(({ subjectId, subject }) => ({
+        target: { family: 'subject', id: subjectId }, subjectId, subject,
+      })),
+    } : {}),
+  })) ?? (state.directoryPages
     ? directoryTitles.map((title, index) => {
         const updatedAt = new Date(Date.UTC(2026, 10, 7, 12 - index)).toISOString();
         if (index === directoryTitles.length - 1) return recorded[1]!;
@@ -211,7 +255,7 @@ function ownerCollections(preview: boolean, limit: number, params: URLSearchPara
           ...(preview ? previewFields(id) : {}),
         };
       })
-    : recorded;
+    : recorded);
   const key = (title: string) => title.normalize('NFKC').toLowerCase();
   const needle = key(params.get('title') ?? '');
   const stored = needle
@@ -349,7 +393,14 @@ function builtinMembersRecord(request: Request): KernelRecording | undefined {
   if (request.method !== 'GET' || !match) return undefined;
   const id = decodeURIComponent(match[1]!);
   const group = readingGroup(id);
-  if (group && request.headers.has('authorization')) return { status: 200, members: group.members, next: null };
+  if (group && request.headers.has('authorization')) {
+    const query = new URL(request.url).searchParams;
+    const cursor = query.get('cursor');
+    const offset = cursor ? Number(cursor.match(/^group-(\d+)$/)?.[1]) : 0;
+    if (!Number.isSafeInteger(offset)) return { status: 409, code: 'stale_cursor' };
+    const end = offset + Number(query.get('limit') ?? 100);
+    return { status: 200, members: group.members.slice(offset, end), next: end < group.members.length ? 'group-' + end : null };
+  }
   const aliasKind = id === 'dynamic-everything' ? 'everything' : id === 'dynamic-liked' ? 'liked' : undefined;
   if (id === 'story-builtin-liked' && state.likedVisit) {
     const members = membersRecording.members

@@ -45,6 +45,11 @@ export const SignedIn: Story = {
     const { canvasElement } = context;
     await libraryProgressReady(context);
     const view = within(context.canvasElement);
+    const activity = within(view.getByRole('navigation', { name: m.library_workspace_activity() }));
+    const historyLink = await activity.findByRole('link', { name: m.library_activity_history() });
+    const destination = new URL((historyLink as HTMLAnchorElement).href);
+    await expect(destination.pathname).toBe(`/${getLocale()}/library/history`);
+    await expect(destination.searchParams.get('returnTo')).toBe(`/${getLocale()}${pagePaths['library-progress']}`);
     const row = context.canvasElement.querySelector<HTMLElement>(
       `[data-progress-session-id="${originalHistorySessionId}"]`,
     )!;

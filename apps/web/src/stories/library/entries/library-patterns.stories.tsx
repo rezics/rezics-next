@@ -15,7 +15,7 @@ import entries from '../../../kernel/recorded/library-entries.json';
 import entriesZhHans from '../../../kernel/recorded/library-entries-zh-Hans.json';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import { PersonalLibraryCurrent } from '../../../library/personal-library-current';
-import { readPersonalLibraryCurrent } from '../../../library/personal-library-server';
+import { personalLibraryAddress, readPersonalLibraryCurrent } from '../../../library/personal-library-server';
 import { libraryStateLabel, libraryStateOptions } from '../../../library/profiles';
 import {
   shelfDisplay,
@@ -68,6 +68,15 @@ const meta = {
   id: 'patterns-library-tracked-entries',
   parameters: {
     layout: 'fullscreen',
+    admitted: [
+      'personal_library',
+      'reading_progress',
+      'collections',
+      'library_operation.preview',
+      'library_operation.confirm',
+      'library_operation.get',
+      'library_operation.outcomes',
+    ],
     docs: {
       description: {
         component:
@@ -112,7 +121,8 @@ function TrackedEntriesPattern() {
   const search = validateShelfSearch(location.search);
   const locale = getLocale();
   const { data } = useSuspenseQuery({
-    queryKey: ['story', 'tracked-entries', locale, search],
+    // Match the route's read identity. A presentation change does not replace the loaded shelf.
+    queryKey: ['story', 'tracked-entries', personalLibraryAddress(search, locale)],
     queryFn: () => readPersonalLibraryCurrent({ data: search }),
   });
   return (
@@ -143,7 +153,7 @@ function sourceEntries() {
   return getLocale() === 'zh-Hans' ? entriesZhHans.libraryEntries : entries.libraryEntries;
 }
 
-async function ready(canvasElement: HTMLElement) {
+async function selectionReady(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await canvas.findByRole('heading', { name: m.library_tracked_entries() });
   const select = await canvas.findByRole('button', { name: m.library_selection_start() });
@@ -152,25 +162,26 @@ async function ready(canvasElement: HTMLElement) {
 }
 
 async function expectPresentation(canvasElement: HTMLElement, display: ShelfDisplay) {
-  const { canvas } = await ready(canvasElement);
+  const canvas = within(canvasElement);
+  await canvas.findByRole('button', { name: m.library_view() });
   const view = canvasElement.ownerDocument.defaultView!;
-  const wide = view.matchMedia('(min-width: 640px)').matches;
   await waitFor(() =>
-    expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toHaveAttribute(
-      'data-shelf-view',
-      display.layout,
-    ),
+    expect(canvas.getByRole('button', { name: m.library_view() })).toHaveAttribute('data-shelf-view', display.layout),
   );
   const body = within(canvasElement.querySelector('fieldset[aria-busy]')!);
   if (display.layout === 'grid') {
     const grid = canvasElement.querySelector('[data-slot="cover-grid"]')!;
     await expect(grid).toBeVisible();
     expect(grid.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(sourceEntries().length);
-    const columns = view.getComputedStyle(grid).gridTemplateColumns.split(' ').map(Number.parseFloat);
-    if (wide) {
-      const rem = Number.parseFloat(view.getComputedStyle(canvasElement.ownerDocument.documentElement).fontSize);
-      for (const width of columns) expect(width).toBeCloseTo({ s: 6, m: 7.5, l: 9 }[display.size] * rem, 1);
-    } else expect(columns).toHaveLength({ s: 4, m: 3, l: 2 }[display.size]);
+    const style = view.getComputedStyle(grid);
+    const columns = style.gridTemplateColumns.split(' ').map(Number.parseFloat);
+    const rem = Number.parseFloat(view.getComputedStyle(canvasElement.ownerDocument.documentElement).fontSize);
+    const width = grid.getBoundingClientRect().width;
+    const gap = Number.parseFloat(style.columnGap);
+    const minimum = { s: 5.5, m: 8.5, l: 10.5 }[display.size] * rem;
+    const count = width >= 28 * rem ? Math.floor((width + gap) / (minimum + gap)) : { s: 4, m: 3, l: 2 }[display.size];
+    expect(columns).toHaveLength(count);
+    for (const track of columns) expect(track).toBeCloseTo((width - (count - 1) * gap) / count, 1);
     expect(body.queryByRole('list')).toBeNull();
     expect(body.queryByRole('table')).toBeNull();
   } else if (display.layout === 'table') {
@@ -185,7 +196,8 @@ async function expectPresentation(canvasElement: HTMLElement, display: ShelfDisp
 }
 
 async function expectRecordedDestinations(canvasElement: HTMLElement, display: ShelfDisplay) {
-  const { canvas } = await ready(canvasElement);
+  const canvas = within(canvasElement);
+  await canvas.findByRole('button', { name: m.library_view() });
   const titles = sourceEntries().map((entry) => displayLibraryTitle(entry.subject.label, getLocale()).text);
   const subjectLinks = canvas.getAllByRole('link').filter((link) => titles.includes(link.textContent ?? ''));
   expect(subjectLinks.map((link) => link.textContent)).toEqual(titles);
@@ -200,7 +212,7 @@ async function expectRecordedDestinations(canvasElement: HTMLElement, display: S
     const title = displayLibraryTitle(entry.subject.label, getLocale()).text;
     await expect(canvas.getByRole('link', { name: title })).toHaveAttribute(
       'href',
-      subjectHref({ id: entry.subject.id, label: title }, getLocale()).href,
+      `${subjectHref({ id: entry.subject.id, label: title }, getLocale()).href}?open=read`,
     );
     const status = libraryStateLabel(release, entry.subject.type, entry.state, getLocale())!.text;
     expect(within(shelf).queryByRole('link', { name: status })).toBeNull();
@@ -222,7 +234,7 @@ export const EntryPresentations: Story = {
       await expectRecordedDestinations(canvasElement, { layout: 'table', size: 'm' });
     });
     await step('Production grid control retains recorded entries and destinations', async () => {
-      await chooseShelfView(canvasElement, m.library_layout_grid());
+      await chooseShelfView(canvasElement, m.library_view_medium_covers());
       await expectPresentation(canvasElement, { layout: 'grid', size: 'm' });
       await expectRecordedDestinations(canvasElement, { layout: 'grid', size: 'm' });
     });
@@ -271,7 +283,10 @@ export const EntryGridSizes: Story = {
     });
     for (const size of ['m', 'l'] as const) {
       await step(`Production size control selects ${size}`, async () => {
-        await chooseShelfView(canvasElement, size === 'm' ? m.library_size_medium() : m.library_size_large());
+        await chooseShelfView(
+          canvasElement,
+          size === 'm' ? m.library_view_medium_covers() : m.library_view_large_covers(),
+        );
         await expectPresentation(canvasElement, { layout: 'grid', size });
         await expectRecordedDestinations(canvasElement, { layout: 'grid', size });
       });
@@ -326,7 +341,7 @@ export const SelectionMode: Story = {
   name: 'Owner, one tracked entry selected',
   render: () => renderPattern(),
   play: async ({ canvasElement }) => {
-    const { canvas, select } = await ready(canvasElement);
+    const { canvas, select } = await selectionReady(canvasElement);
     const first = displayLibraryTitle(sourceEntries()[0]!.subject.label, getLocale()).text;
     expect(canvas.queryByRole('checkbox', { name: first })).toBeNull();
     await userEvent.click(select);
@@ -345,7 +360,8 @@ export const LongTitles: Story = {
   parameters: { trackedEntriesFixture: 'long-titles' },
   render: () => renderPattern(),
   play: async ({ canvasElement }) => {
-    const { canvas } = await ready(canvasElement);
+    const canvas = within(canvasElement);
+    await canvas.findByRole('button', { name: m.library_view() });
     for (const entry of sourceEntries()) {
       const title = Array.from({ length: 4 }, () => entry.subject.label.value).join(' — ');
       await expect(canvas.getByRole('link', { name: title })).toBeVisible();
@@ -359,7 +375,7 @@ export const SubjectUnavailable: Story = {
   parameters: { trackedEntriesFixture: 'subject-unavailable' },
   render: () => renderPattern(),
   play: async ({ canvasElement }) => {
-    const { canvas, select } = await ready(canvasElement);
+    const { canvas, select } = await selectionReady(canvasElement);
     await canvas.findByText(m.library_subject_unavailable());
     const title = displayLibraryTitle(sourceEntries()[0]!.subject.label, getLocale()).text;
     expect(canvas.queryByRole('link', { name: title })).toBeNull();
@@ -375,7 +391,7 @@ export const ViewerRetired: Story = {
   name: 'Owner selection retired after sign out',
   render: () => renderPattern(),
   play: async ({ canvasElement }) => {
-    const { canvas, select } = await ready(canvasElement);
+    const { canvas, select } = await selectionReady(canvasElement);
     await userEvent.click(select);
     await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_page() }));
     await expect(canvas.getByRole('region', { name: m.library_selection_heading() })).toBeVisible();

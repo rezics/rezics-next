@@ -76,6 +76,10 @@ with the visitor's current access. Private lists, counts, feed selection and Rea
 
 ## Finding and saving a follow
 
+Open **Follow counts** beside Feeds above the current list, including when the list is empty.
+The [private report](../../../../../docs/library/private-follow-counts.md) admits its own counts.
+Keep the current kind, cursor and local search out of the report link.
+
 On phones show the selected kind as one button beside the page order. Its popover contains the
 same destination links as the desktop row. A new kind always starts at its first page.
 

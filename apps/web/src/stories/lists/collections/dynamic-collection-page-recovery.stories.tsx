@@ -49,9 +49,9 @@ function page(change: Partial<Page> = {}): Page {
 const member = (id: string, label: string): Page['members'][number] => ({
   subject: { id, label, type: 'schema:Book', types: ['schema:Book'], cover: null },
 });
-function render(change: Partial<Page> = {}, acceptedSearch?: Record<string, string | string[]>) {
+function render(change: Partial<Page> = {}, acceptedSearch?: Record<string, string | string[]>, hash = '') {
   return (
-    <PatternStory path={`/collections/${encodeURIComponent(id)}`}>
+    <PatternStory path={`/collections/${encodeURIComponent(id)}${hash}`}>
       <main className="mx-auto w-full min-w-0 max-w-4xl p-4">
         <DynamicCollectionPage page={page(change)} {...(acceptedSearch ? { search: acceptedSearch } : {})} />
       </main>
@@ -133,17 +133,27 @@ export const SparseFirstPage: Story = {
     expect(nav.getByRole('link', { name: m.library_collection_more() })).toBeVisible();
   },
 };
+const firstSubject = '0192f3a0-6c1e-7b2a-9d4e-000000000015';
 export const LaterMembers: Story = {
   name: 'Later members, first page recovery',
   render: () =>
-    render({
-      cursor,
-      next,
-      members: [member('second', 'Second'), { subject: null }, member('first', 'First'), member('second', 'Second')],
-    }),
+    render(
+      {
+        cursor,
+        next,
+        members: [member('second', 'Second'), { subject: null }, member(firstSubject, 'First'), member('last', 'Second')],
+      },
+      undefined,
+      '#find-subject-' + firstSubject,
+    ),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     expect(await view.findAllByRole('link', { name: 'Second' })).toHaveLength(2);
+    const match = await view.findByRole('button', { name: m.library_collection_position_on_page({ position: 3 }) });
+    await userEvent.click(match);
+    const item = view.getByRole('link', { name: 'First' }).closest('[data-collection-occurrence-availability]');
+    expect(item).toHaveFocus();
+    expect(item).not.toHaveAttribute('data-collection-member-id');
     expect(view.getByText(m.library_subject_unavailable())).toBeVisible();
     expect(view.getByRole('link', { name: m.library_dynamic_page_reader_first_page() })).toBeVisible();
     expect(view.queryByText(m.library_dynamic_page_reader_empty())).toBeNull();

@@ -272,19 +272,21 @@ async function mountedPresentation(canvasElement: HTMLElement, layout: 'list' | 
     expect(container.querySelectorAll('[data-slot="collection-member-card"]')).toHaveLength(
       layout === 'grid' ? ids.length : 0,
     );
-    const currentControl = within(canvasElement).getByRole('combobox', { name: m.library_layout() });
+    const currentControl = within(canvasElement).getByRole('group', { name: m.library_layout() });
     expect(currentControl.isConnected).toBe(true);
-    expect(currentControl).toHaveTextContent(layout === 'list' ? m.library_layout_list() : m.library_layout_grid());
+    expect(
+      within(currentControl).getByRole('button', {
+        name: layout === 'list' ? m.library_layout_list() : m.library_layout_grid(),
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 }
 
 async function selectPresentation(canvasElement: HTMLElement, layout: 'list' | 'grid') {
   // PatternStory replaces its routed subtree when the address changes. Never retain this control for the next choice.
-  const currentControl = await within(canvasElement).findByRole('combobox', { name: m.library_layout() });
-  await userEvent.click(currentControl);
-  const popup = await within(canvasElement.ownerDocument.body).findByRole('listbox');
+  const currentControl = await within(canvasElement).findByRole('group', { name: m.library_layout() });
   await userEvent.click(
-    within(popup).getByRole('option', {
+    within(currentControl).getByRole('button', {
       name: layout === 'list' ? m.library_layout_list() : m.library_layout_grid(),
     }),
   );
@@ -419,7 +421,7 @@ async function returnToComparison(canvasElement: HTMLElement, via: string, repla
 
 async function recoverExample(canvasElement: HTMLElement, missingDefinitions = false) {
   const canvas = within(canvasElement);
-  await canvas.findByRole('combobox', { name: m.library_layout() });
+  await canvas.findByRole('group', { name: m.library_layout() });
   const beforeRecovery = mountedAddress(canvasElement);
   await expect(canvasElement.querySelectorAll('[data-collection-detail-opener]')).toHaveLength(0);
   await userEvent.click(canvas.getByRole('button', { name: 'Recover same cursor' }));

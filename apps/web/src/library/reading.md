@@ -7,6 +7,19 @@ can coexist. Follow the [Book reader](../books/reader/README.md) for chapter ide
 Keep [progress pages](progress-index-windows.md) and [history pages](progress-history-windows.md)
 bound to the active owner.
 
+## Library Activity
+
+[Activity](activity/navigation.tsx) groups Progress, History, Logs and Statistics. From
+[Shelf or Collections](workspace/sections.tsx), Activity opens Progress for a signed-in reader
+with session list access and Logs otherwise. The same access controls the History link. Each destination
+checks its own access again. Logs opens the reader’s published snapshots. Keep private journal text out
+of this list and keep its original page and focus when returning from a publication.
+
+Statistics opens Reading Insights. Use the link beside the report heading to switch between Insights and
+the yearly completion goal. The reports share the selected year, including when one read fails or no
+finishes were reported. Typing a different year leaves that link unchanged until the reader opens the year.
+Opening a destination does not load the other reports, start a session or change a target.
+
 ## Opening a book
 
 A personal shelf book opens through [the saved preference](../settings/privacy.md#shelf-defaults),
@@ -58,8 +71,9 @@ returns to the newest saves.
 
 ## Account bookmarks
 
-Offer **Account bookmarks** on the landing shelf even when empty. The shortcut opens the same
-section on **Continue**. Keep its reads independent of saved chapters and works in progress.
+On the landing shelf, offer **Account bookmarks** to readers with session list access even when
+the shelf is empty. Find it in the header on desktop and under **Organize** on phones. The shortcut
+opens the same section on **Continue**. Keep its reads independent of saved chapters and works in progress.
 Opening it reads one [page of private names](../../../../services/kernel/src/library/hosted-reading.md#account-bookmark-directory).
 Show up to three names in each publication before **Show more**. Compare short references on this
 page only. A reader can open the next page without expanding any names.

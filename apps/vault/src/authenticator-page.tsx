@@ -4,6 +4,7 @@ import { ChevronRight, Clock3, Eye, EyeOff, FolderPlus, GitMerge, Plus, ArrowLef
 import type { Content, Entry, Scope, View } from '@rezics/vault';
 import { initials } from '@rezics/ui/avatar-initials';
 import { EmptyState } from '@rezics/ui/empty-state';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { AuthenticatorCode } from './authenticator-code';
@@ -12,7 +13,7 @@ import { ItemDetails } from './entries';
 import { folderPath, itemFolder, organization } from '@rezics/vault/view';
 import { hasCode, inFolder } from './folders';
 import { LabelEditor } from './organization';
-import { searchIndex, useItemList } from './item-list';
+import { searchIndex, useItemList, useItemOrder } from './item-list';
 import { codes, items, kinds, text } from './messages';
 import { group, writable, type Groups } from './model';
 import { useClient } from './ui';
@@ -70,13 +71,19 @@ function accounts(vaults: View[], scope: string, folder: string) {
       results.push({ view, groups, row, path, words: view.name.toLocaleLowerCase() + ' ' + words(row) });
     }
   }
-  return results.sort(
-    (a, b) =>
+  return results;
+}
+
+function orderAccounts<T extends Account>(rows: T[], sort: 'title' | 'vault', direction: 'asc' | 'desc') {
+  return [...rows].sort((a, b) => {
+    const title =
       a.row.value.title.localeCompare(b.row.value.title) ||
-      (a.row.value.username ?? '').localeCompare(b.row.value.username ?? '') ||
-      a.view.name.localeCompare(b.view.name) ||
-      identity(a).localeCompare(identity(b)),
-  );
+      (a.row.value.username ?? '').localeCompare(b.row.value.username ?? '');
+    const vault = a.view.name.localeCompare(b.view.name);
+    const order =
+      sort === 'title' ? title || vault : vault || a.view.directory.id.localeCompare(b.view.directory.id) || title;
+    return (direction === 'asc' ? 1 : -1) * (order || identity(a).localeCompare(identity(b)));
+  });
 }
 
 // One read per visible vault. Keep only the material needed by client.otp
@@ -235,6 +242,7 @@ export function AuthenticatorPage({
 }) {
   const client = useClient();
   const list = useItemList(24);
+  const { sort, direction, sortMenu } = useItemOrder(list.first);
   const [hidden, setHidden] = useState(false);
   const [scope, setScope] = useState('');
   const [folder, setFolder] = useState(initialFolder ?? '');
@@ -245,11 +253,11 @@ export function AuthenticatorPage({
   const activeFolder = folder === 'none' || folders.has(folder) ? folder : '';
   const location = folders.get(activeFolder);
   const index = useMemo(() => accounts(vaults, activeScope, activeFolder), [vaults, activeScope, activeFolder]);
+  const ordered = useMemo(() => orderAccounts(index, sort, direction), [index, sort, direction]);
   const results = useMemo(() => {
-    if (!list.query) return index;
     const terms = list.query.split(/\s+/);
-    return index.filter(({ words }) => terms.every((term) => words.includes(term)));
-  }, [index, list.query]);
+    return list.query ? ordered.filter(({ words }) => terms.every((term) => words.includes(term))) : ordered;
+  }, [ordered, list.query]);
   const destinations = vaults.filter((v) => writable(v, profile));
   const target = location?.vault || activeScope;
   const destination =
@@ -387,21 +395,29 @@ export function AuthenticatorPage({
               </div>
             </div>
           </header>
-          <p role="status" className="border-b pb-3 text-xs font-semibold text-muted-foreground">
-            {codes.count(results.length)}
-            {vaults.length === 1 && ' · ' + vaults[0]!.name}
-            {location && (
-              <Button
-                variant="link"
-                className="h-auto max-w-full px-2 py-0 text-xs"
-                disabled={!canOrganize}
-                onClick={() => editFolder('existing')}
-              >
-                <span className="truncate">{location.label}</span>
-                <ChevronRight />
-              </Button>
-            )}
-          </p>
+          <ListToolbar
+            label={items.otp}
+            className="border-b pb-2"
+            scopeClassName="flex-1"
+            scope={
+              <p role="status" className="min-w-0 text-xs font-semibold text-muted-foreground">
+                {codes.count(results.length)}
+                {vaults.length === 1 && ' · ' + vaults[0]!.name}
+                {location && (
+                  <Button
+                    variant="link"
+                    className="h-auto max-w-full px-2 py-0 text-xs"
+                    disabled={!canOrganize}
+                    onClick={() => editFolder('existing')}
+                  >
+                    <span className="truncate">{location.label}</span>
+                    <ChevronRight />
+                  </Button>
+                )}
+              </p>
+            }
+            sort={sortMenu('Sort accounts', results.length, vaults.length > 1 && !activeScope && !location)}
+          />
           {results.length ? (
             <>
               <AccountList
@@ -492,7 +508,7 @@ export function AuthenticatorPage({
             const savedFolder = parent ? editor.vault + '/' + folderMode + '/' + parent : 'none';
             const nextFolder = activeFolder === savedFolder ? activeFolder : '';
             setFolder(nextFolder);
-            const rows = accounts(latest, nextScope, nextFolder);
+            const rows = orderAccounts(accounts(latest, nextScope, nextFolder), sort, direction);
             const index = rows.findIndex(({ view, row }) => view.directory.id === editor.vault && row.item === item);
             setScope(nextScope);
             list.update('', Math.max(0, index));

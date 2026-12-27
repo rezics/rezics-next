@@ -23,13 +23,18 @@ export function savedQueryReturnToLimit(locale: string): number {
 
 /** A delete return can address only the same locale's bounded My Collections page. */
 export function savedQueryReturnTo(value: string | undefined, locale: string): string {
+  return admittedDirectoryReturn(value, locale) ?? `/${encodeURIComponent(locale)}/library/collections`;
+}
+
+/** Only a valid local directory address opts a signed-in reader into the private Library workspace. */
+export function admittedDirectoryReturn(value: string | undefined, locale: string): string | undefined {
   const path = `/${encodeURIComponent(locale)}/library/collections`;
-  if (!value || value.length > savedQueryReturnToLimit(locale)) return path;
+  if (!value || !value.startsWith(path) || value.length > savedQueryReturnToLimit(locale)) return undefined;
   let destination: URL;
   try {
     destination = new URL(value, returnOrigin);
   } catch {
-    return path;
+    return undefined;
   }
   if (
     destination.origin !== returnOrigin ||
@@ -40,12 +45,12 @@ export function savedQueryReturnTo(value: string | undefined, locale: string): s
     destination.searchParams.getAll('cursor').length > 1 ||
     destination.searchParams.getAll('layout').length > 1
   )
-    return path;
+    return undefined;
   const address = admitMineCollectionsAddress({
     title: destination.searchParams.get('title') ?? undefined,
     cursor: destination.searchParams.get('cursor') ?? undefined,
     layout: destination.searchParams.get('layout') ?? undefined,
   });
-  if (address.addressError) return path;
+  if (address.addressError) return undefined;
   return `${destination.pathname}${destination.search}`;
 }

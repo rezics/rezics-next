@@ -12,7 +12,6 @@ import {
   type YearlyGoalSnapshot,
   type YearlyGoalWriteResult,
 } from '../src/library/yearly-goal-page';
-import { libraryNavigationEntries } from '../src/library/library-nav';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import { nativeYearlyGoalSnapshot } from './yearly-goal.native-fixture';
@@ -153,25 +152,17 @@ test('year selection accepts the native Gregorian bounds and keeps invalid addre
     expect(yearlyGoalSearch({ year })).toEqual({ year: 'invalid' });
 });
 
-test('all eight locales expose the goal destination, metric, unavailable state and selected-year history', () => {
+test('all eight locales expose the goal metric, unavailable state and selected-year Insights', () => {
   const original = getLocale;
   try {
     expect(locales).toHaveLength(8);
     for (const locale of locales) {
       overwriteGetLocale(() => locale);
-      const { tools } = libraryNavigationEntries('goals', { state: 'preparing' }, [], locale);
-      expect(tools.find((entry) => entry.id === 'goals')).toEqual({
-        id: 'goals',
-        label: m.library_yearly_goal_title(),
-        href: `/${locale}/library/goals`,
-        current: true,
-      });
       const html = renderToStaticMarkup(<YearlyGoalPage year={2020} sessionState="signed-in" />);
       for (const text of [m.library_yearly_goal_metric(), m.library_yearly_goal_unavailable()])
         expect(html).toContain(renderToStaticMarkup(<p>{text}</p>).slice(3, -4));
-      expect(html).toContain(
-        `href="/${locale}/library/history?year=2020&amp;returnTo=${encodeURIComponent(`/${locale}/library/goals?year=2020`)}"`,
-      );
+      expect(html).toContain(`href="/${locale}/library/insights?year=2020"`);
+      expect(html).not.toContain('/library/history?year=');
       expect(html).toContain(`action="/${locale}/library/goals"`);
       expect(html).toContain('method="get"');
       expect(html).toContain('value="2020"');
@@ -216,11 +207,7 @@ test('mounted owner reads native progress, sets and clears a target, and reads b
     expect(page.container.querySelector('[data-slot="progress-row"]')).toBeNull();
     expect(page.container.textContent).toContain('9007199254740993123');
     expect(page.container.querySelectorAll('a[href*="/library/history?year=2026&month="]')).toHaveLength(13);
-    expect(
-      page.container.querySelector(
-        'a[href="/en/library/history?year=2026&returnTo=%2Fen%2Flibrary%2Fgoals%3Fyear%3D2026"]',
-      ),
-    ).not.toBeNull();
+    expect(page.container.querySelector('a[href="/en/library/insights?year=2026"]')).not.toBeNull();
 
     await click(page.container, m.library_yearly_goal_edit());
     expect(window.document.activeElement).toBe(page.container.querySelector('#yearly-goal-target-value'));
@@ -591,11 +578,7 @@ test('source, locale and same-account reader replacement retire drafts and late 
     await page.render(2026, 'owner', next.api);
     expect(page.container.querySelector('#yearly-goal-target-value')).toBeNull();
     expectCurrentGoal(page.container, 7);
-    expect(
-      page.container.querySelector(
-        'a[href="/fr/library/history?year=2026&returnTo=%2Ffr%2Flibrary%2Fgoals%3Fyear%3D2026"]',
-      ),
-    ).not.toBeNull();
+    expect(page.container.querySelector('a[href="/fr/library/insights?year=2026"]')).not.toBeNull();
   } finally {
     await page.dispose();
   }

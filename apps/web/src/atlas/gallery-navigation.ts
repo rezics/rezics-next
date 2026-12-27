@@ -2,6 +2,7 @@ import type { AtlasCard, AtlasQuery } from '@rezics/document/atlas';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
+import { localizeHref } from '../paraglide/runtime.js';
 import { atlasHref, currentAtlasSession, useAtlasSession } from './api';
 
 // The return belongs to a specific push from a particular gallery, never to a copied atlas link.
@@ -12,22 +13,20 @@ export function useGalleryNavigation(query: AtlasQuery, ready: boolean) {
   const router = useRouter();
   const { identity } = useAtlasSession();
   const root = useRef<HTMLDivElement>(null);
+  const exploration = useRef<HTMLAnchorElement>(null);
   useLayoutEffect(() => {
     const list = root.current;
     if (!list || !ready || currentAtlasSession().identity !== identity) return;
-    restoreHistoryReturnFocus(
-      router,
-      'atlas-gallery',
-      list,
-      identity,
-      (key) =>
-        Array.from(list.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key]')).find(
-          (link) => link.dataset.historyReturnKey === key,
-        ) ?? list,
+    restoreHistoryReturnFocus(router, 'atlas-gallery', list, identity, (key) =>
+      key === 'exploration'
+        ? (exploration.current ?? undefined)
+        : (Array.from(list.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key]')).find(
+            (link) => link.dataset.historyReturnKey === key,
+          ) ?? list),
     );
   });
   function open(event: MouseEvent<HTMLAnchorElement>) {
-    if (!ready || currentAtlasSession().identity !== identity) {
+    if ((!ready && event.currentTarget !== exploration.current) || currentAtlasSession().identity !== identity) {
       event.preventDefault();
       return;
     }
@@ -49,10 +48,10 @@ export function useGalleryNavigation(query: AtlasQuery, ready: boolean) {
     });
     void router.navigate({ href: destination }).finally(stop);
   }
-  return { root, open };
+  return { root, open, exploration };
 }
 
-export function useGalleryReturn(atlas: AtlasCard) {
+export function useGalleryReturn(atlas: AtlasCard | 'exploration') {
   const router = useRouter();
   const { identity } = useAtlasSession();
   const current = returns.get(router);
@@ -60,7 +59,10 @@ export function useGalleryReturn(atlas: AtlasCard) {
     !current ||
     current.identity !== identity ||
     current.key !== router.history.location.state.__TSR_key ||
-    current.destination !== atlasHref({ id: atlas.id, revision: atlas.revision }) ||
+    current.destination !==
+      (atlas === 'exploration'
+        ? localizeHref('/library/exploration')
+        : atlasHref({ id: atlas.id, revision: atlas.revision })) ||
     current.destination !== router.history.location.href
   )
     return;

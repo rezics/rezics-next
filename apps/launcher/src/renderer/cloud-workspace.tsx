@@ -1,4 +1,4 @@
-import { editionNames } from './library-model';
+import { editionNames } from './library/model/library-model';
 import { StorageInventory } from './save-inventory';
 import { CloudPanel as Agent } from './agent-cloud';
 import type { Instance } from '@rezics/launcher-contract';
@@ -9,11 +9,11 @@ import { useMemo, useState } from 'react';
 import { forCloudAccount } from '../shared/cloud';
 import type { DesktopApi } from '../shared/desktop';
 import { CloudPanel as Activity } from './activity-cloud';
-import { CloudPanel as Sources } from './library-cloud';
+import { CloudPanel as Sources } from './library/sources/library-cloud';
 import { CloudPanel as Profiles } from './profiles-cloud';
 import { CloudPanel as Saves } from './saves-cloud';
 import { CloudPanel as Sync } from './sync-cloud';
-import { instanceMetadata } from './installed-games';
+import { instanceMetadata } from './library/shelf/installed-games';
 import type { CloudProps } from './cloud-props';
 
 const destinations = [

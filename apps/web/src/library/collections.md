@@ -7,6 +7,45 @@ ordering, originating page and selected member together. Use the
 [comparison contract](collection-comparison/README.md) for paired inspection and
 [Collection editing](collection-editing.md) for changing membership.
 
+## Expand a Collection in the Library
+
+The [Library rail](workspace/collection-rail.tsx) and phone chooser separate two actions. The title
+opens the ordinary Collection reader. The disclosure shows members in place and leaves the main pane
+alone. Keep only one group expanded. Resizing or reopening the chooser uses the same admitted page.
+An unavailable pin has neither action. The directory preview can lack occurrence IDs, so never use a
+thumbnail, title or Subject match to identify a placement.
+
+On expansion, check [the current viewer and access](admission.md#collection-shortcut-reads) before
+showing the result. The [member reader](workspace/rail-read.ts) asks for one native page. The
+[rail](workspace/rail-window.ts) shows up to eight positions in supplied order.
+
+| Source | Row identity and destination | Continuation |
+| --- | --- | --- |
+| Curated | Keep each occurrence ID, note and position, even when two rows point to the same work. Use `#find-member-<id>`. | Read eight at a time. The ordinary reader accepts the same cursor and checks the current order epoch. |
+| Dynamic | Keep the supplied Subject ID. Use `#find-subject-<id>`. Dynamic results have no invented occurrence, note or member total. | Use the ordinary reader’s limit of 100 because its cursor binds the page size. Show the rest of this page in groups of eight before requesting the native continuation. |
+
+Keep an unavailable position without a link or private details. Preserve an empty page’s supplied
+continuation. Only a successful first page with no rows and no continuation can announce an empty
+Collection. Retain one previous native address and offer First when needed. Retry a temporary failure
+or preparation at the requested address. An expired cursor offers an explicit restart.
+
+Choosing an available item opens its detail in the main pane and focuses its heading. Move the source
+list beneath the Collection groups and mark the selected item. Previous and Next in the detail switch
+among available items in the visible group of eight. Keep each item’s position on the original native
+page, including unavailable positions. Personal state or progress requires a separate current shelf
+observation for that work. Back or Escape returns to the source and restores the exact
+opener if still available. On a phone the chooser can be reopened at the same group.
+
+Modified clicks and **Open full list** use the ordinary reader with the selected fragment, native
+page cursor if present and the validated directory return. A missing match can be sought on a later
+page. A fragment never grants access or identifies a sibling by title. Keep private navigation out of
+shared URLs. A direct public visit keeps its own reader and actions. Only a signed-in visit with an
+admitted Library return uses the Collection workspace navigation.
+
+In the [Library stories](../stories/library/personal-library/library-entries.stories.tsx), compare the
+two Atlas notes in Harbour book club. Return from the third item, then continue to the next page.
+Check Novels for a later dynamic Subject and Weekend reading for a confirmed empty Collection.
+
 ## Collection reading entrance
 
 Put the Collection label, known extent and kind with the heading. Keep the curator, visibility and date

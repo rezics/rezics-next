@@ -11,6 +11,9 @@ year matches. The whole-year link returns from a month to its totals. A failed s
 retry. If the page also failed, the page retry refreshes both reads.
 
 Direct visits return to the localized Library by default. A supplied safe caller survives period and page changes.
+The Activity links keep the selected year when opening Statistics. Leaving History through a Library link in
+the same tab cancels the current continuation first. Retry retains the chosen destination. Opening a
+link in another tab leaves this visit and its continuation intact.
 On wide screens the timeline leads beside the totals. On narrow screens the period precedes the timeline.
 All-time totals open on demand there so the first reading and its details fit above phone navigation.
 Keep selected month and year totals visible, along with any failed summary's recovery.

@@ -5,8 +5,10 @@ import * as Stories from './list-presentation.stories';
 
 # List presentation
 
-Use [LayoutSelect](./?path=/story/data-display-shelves-layout-select--collection-layout) from
-`@rezics/ui/layout-select` to switch views. The page supplies supported options and keeps the current selection.
+Use [ViewPair](./?path=/story/data-display-shelves-view-pair--collection-layout) from
+`@rezics/ui/view-menu` to switch directly between two views. Use `ViewMenu` from the same entry for
+[several presets](./?path=/story/data-display-shelf-page--configurable). The page supplies the supported
+options and owns the selection.
 For a Collection, use `MemberReadingItem` from `@rezics/ui/list-presentation` to render that selection.
 Compare [the same members in a list](./?path=/story/data-display-list-presentation--collection-reading-list)
 and [in a grid](./?path=/story/data-display-list-presentation--collection-reading-grid). Open Inspect on a repeated

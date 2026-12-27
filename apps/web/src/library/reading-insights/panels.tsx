@@ -149,26 +149,15 @@ export function YearPanel({
       <div className="py-1 [&_dd]:text-2xl [&_dd]:tracking-tight [&_dl]:items-end @min-[36rem]/insights:[&_dl]:grid-cols-4">
         <Facts values={completionFacts(value)} />
       </div>
-      <nav aria-label={m.library_insights_diary()} className="flex flex-wrap gap-x-5">
-        <a
-          href={insightsDiaryHref(actions.diary, locale)}
-          className={insightLink}
-          onClick={(event) => {
-            if (!current()) event.preventDefault();
-          }}
-        >
-          {m.library_insights_diary()}
-        </a>
-        <a
-          href={`/${locale}/library/goals?year=${value.year}`}
-          className={insightLink}
-          onClick={(event) => {
-            if (!current()) event.preventDefault();
-          }}
-        >
-          {m.library_yearly_goal_title()}
-        </a>
-      </nav>
+      <a
+        href={insightsDiaryHref(actions.diary, locale)}
+        className={insightLink}
+        onClick={(event) => {
+          if (!current()) event.preventDefault();
+        }}
+      >
+        {m.library_insights_diary()}
+      </a>
       <ReportedMonths
         summary={value}
         unallocated={m.library_insights_unallocated()}

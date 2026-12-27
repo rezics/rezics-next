@@ -46,7 +46,7 @@ the Overlay. Microsoft accounts use OS-backed encryption when available.
 Run `bun run --cwd apps/launcher storybook` from the workspace root. Open
 [Returning player](http://127.0.0.1:6008/?path=/story/library-installed-games--returning-player)
 for the production renderer, or see the [scenario guide](src/renderer/launcher.mdx).
-Library, Reading and Packages live in this catalogue. [Installed Games](src/renderer/installed-games.stories.tsx)
+Library, Reading and Packages live in this catalogue. [Installed Games](src/renderer/library/shelf/installed-games.stories.tsx)
 owns the shared `LauncherApp` API. Keep the [owner tag](../../docs/development/storybook/publication.md#component-api-ownership)
 there when adding new renderer scenarios. The install review keeps its
 `hosts-launcher-package-install-review` ID for existing links.
@@ -78,3 +78,15 @@ Follow the [Windows qualification procedure](windows-qualification.md) for insta
 - `REZICS_WEB_URL` sets the linked game origin, default `https://rezics.com`.
 - `REZICS_MINECRAFT_CLIENT_ID` takes an approved public Microsoft client ID at development startup or packaging.
 - `REZICS_OVERLAY_PATH` overrides the Overlay executable in development, checks or packaging.
+
+## Library renderer
+
+[Sidebar](src/renderer/library/sidebar/library-sidebar.tsx) and
+[shelf](src/renderer/library/shelf/library-page.tsx) share the workspace
+[model](src/renderer/library/model/library-model.ts). The sidebar uses the shared
+[Library rail](../../packages/ui/src/components/library-rail/index.tsx) for disclosure, thumbnail
+rows and keyboard targets. The shelf owns the full local game order and the displayed window.
+[Collections](src/renderer/library/collections/collection-page.tsx),
+[imports](src/renderer/library/imports/library-import.tsx) and
+[online sources](src/renderer/library/sources/library-cloud.tsx) keep their own command boundaries.
+See the [navigation contract](../../docs/launcher/library.md#navigation) for return behavior.

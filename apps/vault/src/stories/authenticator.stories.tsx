@@ -16,7 +16,7 @@ export const AllVaults: Story = {
     docs: {
       description: {
         story:
-          'Search for GitHub to compare two accounts. One lives in Home and one belongs to North Quay Studio. Choose Design to see a login with a code alongside a standalone authenticator.',
+          'Search for GitHub to compare two accounts. Sort by Vault and reverse the order to see Home and North Quay Studio swap places. Clear search and choose Design to see a login with a code alongside a standalone authenticator.',
       },
     },
   },

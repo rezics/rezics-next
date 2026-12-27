@@ -410,7 +410,7 @@ test('Unknown-unit disclosure keeps exact scalar, literal cursor and completed-c
   const original = structuredClone(sessions);
   const h = await mount(envelope({ sessions, next: 'next/opaque+==' }));
   try {
-    const history = h.view.getByRole('link', { name: m.library_diary_nav() });
+    const history = h.view.getByRole('link', { name: m.library_activity_history() });
     expect(new URL(history.getAttribute('href')!, window.location.href).searchParams.get('returnTo')).toBe(
       `/en/library/progress?subjectId=${id(1)}`,
     );

@@ -1,10 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { LibraryNavigation } from '../../../library/library-nav';
 import type { LibraryPinsRead } from '../../../library/pins-read';
-import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { libraryShortcuts, phoneLibrary } from '../navigation';
+import { libraryShortcuts, privateCollectionHref } from '../navigation';
 import { PatternStory } from '../../page';
 
 const meta = {
@@ -19,8 +18,8 @@ function Shortcuts({ count }: { count: number }) {
   const pins: LibraryPinsRead = {
     state: 'loaded',
     revision: 1,
-    next: count > 8 ? 'next-page' : null,
-    pins: Array.from({ length: Math.min(count, 8) }, (_, index) => {
+    next: null,
+    pins: Array.from({ length: count }, (_, index) => {
       const id = `story-pin-${index + 1}`;
       return {
         collectionId: id,
@@ -39,14 +38,20 @@ async function checkShortcuts(canvasElement: HTMLElement, count: number) {
   const surface = await libraryShortcuts(canvasElement, m.library_nav_tracked_entries());
   const viewport = canvasElement.ownerDocument.documentElement;
   await expect(viewport.scrollWidth).toBeLessThanOrEqual(viewport.clientWidth);
-  const links = within(surface).queryAllByRole('link', { name: /Reading list/ });
-  await expect(links).toHaveLength(Math.min(count, 8));
-  if (count) await expect(links[0]).toHaveAttribute('href', `/${getLocale()}/collections/story-pin-1`);
-  await expect(surface.querySelectorAll('[data-library-pin-shortcuts] a')).toHaveLength(
-    Math.min(count, phoneLibrary() ? 3 : 8),
-  );
-  await expect(within(surface).getByRole('link', { name: m.library_nav_all_collections() })).toBeVisible();
-  await expect(within(surface).getByRole('link', { name: m.library_nav_tracked_entries() })).toHaveAttribute(
+  const shortcuts = within(surface);
+  const links = [...surface.querySelectorAll('[data-library-pin] a')];
+  await expect(links.filter((link) => !link.closest('details'))).toHaveLength(Math.min(count, 8));
+  const more = shortcuts.queryByText(m.library_workspace_more_pins());
+  if (count > 8) {
+    await userEvent.click(more!);
+    await expect(shortcuts.getByRole('link', { name: `Reading list ${count}` })).toHaveAttribute(
+      'href',
+      privateCollectionHref(`story-pin-${count}`),
+    );
+  } else await expect(more).toBeNull();
+  await expect(shortcuts.queryAllByRole('link', { name: /Reading list/ })).toHaveLength(count);
+  await expect(shortcuts.getByRole('link', { name: m.library_nav_all_collections() })).toBeVisible();
+  await expect(shortcuts.getByRole('link', { name: m.library_nav_tracked_entries() })).toHaveAttribute(
     'aria-current',
     'page',
   );
@@ -65,6 +70,7 @@ export const Some: Story = {
 };
 
 export const Many: Story = {
+  name: 'Open the ninth pin',
   render: () => <Shortcuts count={9} />,
   play: async ({ canvasElement }) => {
     await checkShortcuts(canvasElement, 9);

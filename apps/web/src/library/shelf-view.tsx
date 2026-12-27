@@ -41,12 +41,11 @@ import {
   LockKeyholeIcon,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type ReactNode, type RefObject } from 'react';
-import { coverSrc } from '../media/cover-src';
+import { shelfCover } from './shelf-cover';
 import { m } from '../paraglide/messages.js';
 import { useShelfDestination } from './shelf-destination';
 import { libraryEntryStateWrite, type LibraryEntryStateRead, type PersonalLibraryEntry } from './entries-read';
 import { libraryEntryTitle } from './entry-title';
-import { coverSubject } from './subject-row';
 import { displayLibraryTitle } from './title';
 import { shelfProgress } from './progress-label';
 import {
@@ -76,7 +75,6 @@ import { useBulkLibraryRemoval } from './bulk-library-removal-controller';
 import { BulkLibraryRemovalAction, BulkLibraryRemovalReviewView } from './bulk-library-removal-view';
 import { useSession } from '../session';
 import { selectableEntry, shelfSelectionLimit, type ShelfRemovalIdentity } from './shelf-selection';
-import type { LibrarySubject } from './reads';
 import type { LabelShelfEntry } from './label-shelf-read';
 import {
   SelectionReviewView,
@@ -116,19 +114,6 @@ function titleOf(entry: Pick<PersonalLibraryEntry, 'subject'>, locale: string) {
     ? displayLibraryTitle(entry.subject.label, locale)
     : { text: m.library_subject_unavailable(), lang: undefined };
 }
-export function shelfCover(subject: LibrarySubject | null) {
-  return {
-    subject: coverSubject(subject),
-    cover: subject?.cover ?? null,
-    src: coverSrc,
-    labels: {
-      withheld: m.thread_cover_withheld(),
-      reveal: m.thread_cover_reveal(),
-      credit: m.thread_cover_credit(),
-      via: m.thread_cover_via(),
-    },
-  };
-}
 function coverOf(entry: PersonalLibraryEntry) {
   return shelfCover(entry.subject);
 }
@@ -150,7 +135,7 @@ type Controls = ReturnType<typeof useShelfRows> & {
   columns?: string;
   scoreQuestion?: LibraryScoreQuestion;
   viewerFacts?: LibraryViewerFacts;
-  readEntry: (row: ShelfRow) => ReactNode;
+  readEntry: ReturnType<typeof useReceivedEntryReading>['trigger'];
   readEntryMenu: ReturnType<typeof useReceivedEntryReading>['menu'];
   destination: ReturnType<typeof useShelfDestination>;
   editionPeers: ReturnType<typeof useReceivedEntryReading>['editionPeers'];
@@ -825,6 +810,7 @@ function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
                     selection={selection}
                     className="absolute start-2 z-20 w-auto rounded-md bg-background p-1.5 shadow-sm @max-[88px]/cover-controls:top-2 @min-[88px]/cover-controls:bottom-2 [&_[data-slot=checkbox]]:after:-inset-[14px]"
                   />
+                  {!controls.selecting && controls.readEntry(row, 'cover')}
                   <ListRowControl className="absolute! end-0 bottom-0 z-20">
                     <MenuTriggerSlot />
                   </ListRowControl>
@@ -867,6 +853,7 @@ function ListView({ controls }: { controls: Controls }) {
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 {status ? <span>{status}</span> : null}
                 {progress ? <ProgressRow {...progress} /> : null}
+                {!controls.selecting && controls.readEntry(row, 'list')}
                 <EntryMenu row={row} controls={controls}>
                   <span className="max-md:hidden">
                     <Updated entry={entry} locale={locale} />
@@ -892,7 +879,8 @@ function ListView({ controls }: { controls: Controls }) {
             {...(progress ? { progress } : {})}
             {...(status ? { status: <EntryStatus row={row} controls={controls} /> } : {})}
             date={
-              <span className="inline-flex flex-wrap items-center gap-2">
+              <span className="inline-flex flex-wrap items-center gap-1">
+                {!controls.selecting && controls.readEntry(row, 'list')}
                 <EntryMenu row={row} controls={controls}>
                   <span className="max-md:hidden">
                     <Updated entry={entry} locale={locale} />

@@ -2,7 +2,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import { createContext, useContext, useId, useLayoutEffect, useState, type ReactNode } from 'react';
-import { LibraryArt } from './library-art';
+import { LibraryArt } from './library/shelf/library-art';
 import { useWorkspacePreferences, WorkspacePreferences } from './workspaces';
 
 const storageKey = 'rezics.launcher.appearance';

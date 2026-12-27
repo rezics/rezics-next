@@ -43,10 +43,8 @@ export const GameReturn: Story = {
     const rows = () => [...root.querySelectorAll<HTMLElement>('[data-collection-member-id]')];
     await waitFor(() => expect(games()).toBeVisible());
     await userEvent.click(games());
-    await userEvent.click(canvas.getByRole('combobox', { name: m.library_layout() }));
-    await userEvent.click(
-      await within(root.ownerDocument.body).findByRole('option', { name: m.library_layout_grid() }),
-    );
+    const views = within(canvas.getByRole('group', { name: m.library_layout() }));
+    await userEvent.click(views.getByRole('button', { name: m.library_layout_grid() }));
     await waitFor(() => expect(root.querySelector('[data-collection-layout="grid"]')).toBeVisible());
     await expect(rows()).toHaveLength(2);
     await userEvent.click(within(rows()[1]!).getByRole('link'));

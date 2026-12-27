@@ -10,7 +10,6 @@ import { ActionBar, ListToolbar } from '@rezics/ui/toolbar';
 import { ManageRecordVisibility } from './record-links';
 import {
   BookMarkedIcon,
-  ChartNoAxesColumnIcon,
   BookmarkXIcon,
   ChevronDownIcon,
   CompassIcon,
@@ -22,7 +21,7 @@ import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
 import { ContinueSection, useContinueRefresh } from './continue';
-import { CurrentLibraryNavigation } from './library-nav';
+import { LibraryNavigation } from './library-nav';
 import { assetShelfHref, visibleAssetSubjects } from './asset-shelf';
 import { AssetOffers } from './asset-offers';
 import { WishList } from './wish-list';
@@ -45,7 +44,9 @@ import {
 import type { ShelfPresentationResolution } from './shelf-preferences';
 import { ShelfEntries, ShelfScoreUnavailable } from './shelf-view';
 import { useShelfSortReturn } from './shelf-return';
-import { DisplayControls, SortControls, EntriesFirstPage } from './entries-current';
+import { LibraryWorkspace, LibraryWorkspaceBody } from './workspace/panes';
+import { LibrarySections } from './workspace/sections';
+import { DisplayControls, SortControls, PresentationNotice, EntriesFirstPage } from './entries-current';
 import { useHydrated, shelfMutationLease, type ShelfMutationLease } from './shelf-rows';
 import { LabelShelfEntries } from './shelf-view';
 import type { LabelShelfPageData } from './label-shelf-read';
@@ -388,8 +389,14 @@ export function PersonalLibraryPage({
         shelfPreview
       />
     );
+  const recent = !continueAdmitted || continueAbsent ? undefined :
+    currentContinue ? (currentContinue.state === 'loaded' ? currentContinue.entries : undefined) : continueEntries;
   const organization = (
     <div className="ui-menu-list min-w-0">
+      {landing ? <Exposure operation="progress_session.list">
+        <a className="ui-menu-row md:hidden" href={`/${locale}/library/continue#account-bookmarks`}>{m.book_reader_bookmarks()}</a>
+      </Exposure> : null}
+      {!offerDiscovery ? <a className="ui-menu-row min-[24rem]:hidden" href={`/${locale}/catalogue`}>{m.library_browse()}</a> : null}
       <Exposure operation="library_label.list">
         <a className="ui-menu-row" href={`/${locale}/library/labels`}>
           {m.library_nav_labels()}
@@ -403,6 +410,7 @@ export function PersonalLibraryPage({
       <a className="ui-menu-row" href={assetShelfHref(locale)}>
         {m.library_asset_library()}
       </a>
+      <a className="ui-menu-row" href={`/${locale}/library/records`}>{m.library_records()}</a>
       {entriesAdmitted && !titleTerm && !page.readState && page.entries.length ? (
         <ManageRecordVisibility
           menu
@@ -410,13 +418,17 @@ export function PersonalLibraryPage({
         />
       ) : null}
       {offerDiscovery ? null : <ShelfImportLinks locale={locale} menu />}
+      <a className="ui-menu-row border-t" href={`/${locale}/settings#shelf`}>{m.settings_shelf_heading()}</a>
+      {presentation ? <details>
+        <summary className="ui-menu-row cursor-pointer">{m.library_shelf_view_details()}</summary>
+        <div className="max-w-xs px-3 py-2"><PresentationNotice display={shelfDisplay} presentation={presentation}/></div>
+      </details> : null}
     </div>
   );
   const displayControls =
     page.entries.length > 0 ? (
       <Exposure operation="library_entry.list">
         <DisplayControls
-          inline={single}
           {...typeSearch}
           {...(page.state ? { state: page.state } : {})}
           locale={locale}
@@ -536,20 +548,7 @@ export function PersonalLibraryPage({
 
     return (
       <>
-        {single ? (
-          <>
-            {scope}
-            <NativeDisclosure label={m.library_shelf_tools()}>
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {filters}
-                {sortControls}
-                {selection}
-              </div>
-              {displayControls}
-            </NativeDisclosure>
-          </>
-        ) : (
-          <ListToolbar
+        <ListToolbar
             label={heading}
             scopeClassName="max-lg:w-full max-lg:mb-0.5"
             className="max-[23rem]:gap-x-0.5"
@@ -559,7 +558,6 @@ export function PersonalLibraryPage({
             view={displayControls}
             actions={selection}
           />
-        )}
         {entriesAdmitted && !firstUse && (
           <ShelfTitleSearch
             view={firstPage}
@@ -587,18 +585,12 @@ export function PersonalLibraryPage({
       <>
         <ActionBar
           label={m.library_heading()}
-          className="max-sm:gap-x-0.5 max-[22rem]:gap-x-0"
+          className="gap-x-1 [&>div:first-child]:flex-1 [&>div:first-child]:flex-nowrap [&>div:first-child]:gap-1"
           context={
-            <div className="flex min-w-0 items-center">
-              <PageHeading
-                tabIndex={-1}
-                className="flex items-center gap-2 text-2xl max-[25rem]:text-[22px] max-[23rem]:text-xl max-[21rem]:text-[15px] md:text-3xl"
-              >
-                <a href={`/${locale}/library`}>{m.library_heading()}</a>
-                <LockKeyholeIcon className="size-4 shrink-0 text-muted-foreground max-[23rem]:hidden" aria-hidden />
-              </PageHeading>
-              <span className="sr-only">{m.library_shelf_private()}</span>
-              <CurrentLibraryNavigation
+            <>
+              <PageHeading tabIndex={-1} className="sr-only">{m.library_heading()}</PageHeading>
+              <LibraryNavigation
+                resume={recent?.slice(0, 8)}
                 besideTitle
                 current="tracked"
                 currentHref={currentHref}
@@ -615,7 +607,12 @@ export function PersonalLibraryPage({
                   ) : null
                 }
               />
-            </div>
+              <LibrarySections active="shelf" currentHref={currentHref} locale={locale} />
+              <span title={m.library_shelf_private()} className="hidden text-muted-foreground @3xl/toolbar:block">
+                <LockKeyholeIcon className="size-3.5" aria-hidden />
+                <span className="sr-only">{m.library_shelf_private()}</span>
+              </span>
+            </>
           }
         >
           {landing && (
@@ -626,7 +623,7 @@ export function PersonalLibraryPage({
                 className={buttonVariants({
                   variant: 'ghost',
                   size: 'sm',
-                  className: 'ui-control-sm @max-3xl/toolbar:px-0',
+                  className: 'ui-control-sm max-md:hidden @max-3xl/toolbar:px-0',
                 })}
               >
                 <BookMarkedIcon aria-hidden />
@@ -634,20 +631,6 @@ export function PersonalLibraryPage({
               </a>
             </Exposure>
           )}
-          <Exposure operation="progress_session.list">
-            <a
-              href={`/${locale}/library/progress`}
-              title={m.library_progress_index_list_heading()}
-              className={buttonVariants({
-                variant: 'ghost',
-                size: 'sm',
-                className: 'ui-control-sm max-md:hidden @max-xl/toolbar:px-0',
-              })}
-            >
-              <ChartNoAxesColumnIcon aria-hidden className="@xl/toolbar:hidden" />
-              <span className="@max-xl/toolbar:sr-only">{m.library_progress_index_list_heading()}</span>
-            </a>
-          </Exposure>
           {hydrated ? (
             <Menu
               closeOnNavigation
@@ -674,7 +657,7 @@ export function PersonalLibraryPage({
             <a
               href={`/${locale}/catalogue`}
               title={m.library_browse()}
-              className={buttonVariants({ size: 'sm', className: 'ui-control-sm' })}
+              className={buttonVariants({ size: 'sm', className: 'ui-control-sm max-[24rem]:hidden' })}
             >
               <CompassIcon aria-hidden />
               <span className="max-md:sr-only">{m.library_browse()}</span>
@@ -686,8 +669,9 @@ export function PersonalLibraryPage({
     );
   }
   return (
+    <LibraryWorkspace>
     <div className="group/library mx-auto w-full min-w-0 max-w-6xl space-y-1.5 md:space-y-3" data-personal-library-page>
-      <header className="min-w-0 space-y-2 border-b pb-2 md:pb-3">
+      <header className="min-w-0 space-y-2 border-b">
         {currentNavigation.collectionsState === 'unavailable' ||
         (acceptedNavigation && currentNavigation.collectionsState === 'preparing') ? (
           <ShelfCollectionRecovery href={currentHref} isCurrent={isCurrent} source={currentNavigation}>
@@ -697,17 +681,9 @@ export function PersonalLibraryPage({
           destinations(currentNavigation)
         )}
       </header>
+      <LibraryWorkspaceBody>
       {undo ? <EntryUndoForm undo={undo} locale={locale} csrfToken={csrfToken ?? null} returnTo={currentHref} /> : null}
       {restore ? <EntryRestoreFeedback restore={restore} locale={locale} /> : null}
-      {landing ? (
-        <div
-          data-shelf-resume
-          className="grid min-w-0 items-start gap-3 border-b py-1 pb-2 empty:hidden md:grid-cols-2 md:gap-4 md:[&>section:only-child]:col-span-2"
-        >
-          {savedChapters}
-          {activity}
-        </div>
-      ) : null}
       {summary && !titleTerm ? <ShelfSummaryNotice summary={summary} /> : null}
       <section
         ref={results}
@@ -850,8 +826,19 @@ export function PersonalLibraryPage({
         )}
         {!page.readState ? windowRetry : null}
       </section>
+      {landing ? (
+        <div
+          data-shelf-resume
+          className="grid min-w-0 items-start gap-3 border-t py-3 empty:hidden md:grid-cols-2 md:gap-4 md:[&>section:only-child]:col-span-2"
+        >
+          {savedChapters}
+          {activity}
+        </div>
+      ) : null}
       {landing || titleTerm ? null : activity}
+      </LibraryWorkspaceBody>
     </div>
+    </LibraryWorkspace>
   );
 }
 

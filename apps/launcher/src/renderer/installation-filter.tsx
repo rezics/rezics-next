@@ -1,5 +1,5 @@
 import { installedFrom, isInstallPlatform, type InstallPlatform, type Instance } from '@rezics/launcher-contract';
-import { installationLabels } from './library-model';
+import { installationLabels } from './library/model/library-model';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 

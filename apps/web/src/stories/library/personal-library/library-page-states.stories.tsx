@@ -9,7 +9,7 @@ import {
   passageScenario,
   preparePassageDirectory,
 } from '../../../kernel/fake/library-passage-directory';
-import { libraryShortcuts } from '../navigation';
+import { libraryShortcuts, privateCollectionHref } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -126,18 +126,14 @@ export const FirstSave: Story = {
     });
     await expect(main().queryByRole('heading', { name: m.library_empty_title() })).toBeNull();
     await expect(main().queryByRole('heading', { name: m.library_progress_index_list_heading() })).toBeNull();
-    const tools = () => main().getByText(m.library_shelf_tools(), { selector: 'summary' });
-    await userEvent.click(tools());
+    await expect(main().getByRole('button', {name:m.library_view()})).toBeVisible();
     await userEvent.click(main().getByRole('button', { name: (name) => name.startsWith(m.library_sort_by()) }));
     const role = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches ? 'radio' : 'menuitemradio';
     await userEvent.click(await within(document.body).findByRole(role, { name: m.library_sort_created() }));
-    await waitFor(() => expect(tools()).toHaveFocus());
-    await userEvent.click(tools());
     const committed = await main().findByRole('button', {
       name: [m.library_sort_by(), m.library_sort_created(), m.library_sort_newest()].join(' '),
     });
-    await waitFor(() => expect(committed).toBeVisible());
-    await userEvent.click(tools());
+    await waitFor(() => expect(committed).toHaveFocus());
   },
 };
 
@@ -470,11 +466,11 @@ export const EverythingAndLiked: Story = {
     const main = await libraryShortcuts(context.canvasElement, m.library_nav_tracked_entries());
     await expect(await within(main).findByRole('link', { name: m.library_dynamic_everything() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/collections/story-builtin-everything`,
+      privateCollectionHref('story-builtin-everything'),
     );
     await expect(within(main).getByRole('link', { name: m.library_dynamic_liked() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/collections/story-builtin-liked`,
+      privateCollectionHref('story-builtin-liked'),
     );
   },
 };

@@ -1,3 +1,4 @@
+import { ActivityNavigation } from './activity/navigation';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import type { MouseEventHandler, ReactNode, RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -38,22 +39,12 @@ export function ProgressIndexWorkspace({
       className="@container/progress mx-auto min-w-0 max-w-6xl space-y-4 text-foreground [overflow-wrap:anywhere]"
       onClickCapture={onClickCapture}
     >
+      <ActivityNavigation active="progress" currentHref={historyReturn} />
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-6">
         <PageHeading>{m.library_progress_heading()}</PageHeading>
-        <nav aria-label={m.library_nav_sidebar_label()} className="flex flex-wrap gap-x-5">
-          <a className={path} href={`/${locale}/library/continue`}>
-            {m.library_continue()}
-          </a>
-          <a
-            className={path}
-            href={`/${locale}/library/history?returnTo=${encodeURIComponent(historyReturn ?? `/${locale}/library/progress`)}`}
-          >
-            {m.library_diary_nav()}
-          </a>
-          <a className={path} href={`/${locale}/library/insights`}>
-            {m.library_insights_title()}
-          </a>
-        </nav>
+        <a className={path} href={`/${locale}/library/continue`}>
+          {m.library_continue()}
+        </a>
       </header>
       {currentWork}
       <div className="grid min-w-0 items-start gap-x-8 gap-y-1 border-t pt-2 @min-[52rem]/progress:grid-cols-[minmax(0,1fr)_auto]">

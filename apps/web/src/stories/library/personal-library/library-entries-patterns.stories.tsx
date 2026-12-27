@@ -65,26 +65,16 @@ function story(name: string, layout: ShelfLayout, size: ShelfSize = 'm', state?:
       const view = within(canvasElement);
       await view.findByRole('heading', { name: m.library_heading() });
       const picker = await openShelfView(canvasElement);
-      const layoutGroup = within(picker.getByRole('group', { name: m.library_layout() }));
-      const layoutLabel =
-        layout === 'grid'
-          ? m.library_layout_grid()
-          : layout === 'list'
-            ? m.library_layout_list()
-            : m.library_layout_table();
-      await expect(await layoutGroup.getByRole('button', { name: layoutLabel }).getAttribute('aria-pressed')).toBe(
-        'true',
-      );
-      if (layout === 'grid') {
-        const sizeGroup = within(picker.getByRole('group', { name: m.library_size() }));
-        const sizeLabel =
-          size === 's' ? m.library_size_small() : size === 'l' ? m.library_size_large() : m.library_size_medium();
-        await expect(await sizeGroup.getByRole('button', { name: sizeLabel }).getAttribute('aria-pressed')).toBe(
-          'true',
-        );
-      }
+      const coverLabels = {
+        s: m.library_view_small_covers(),
+        m: m.library_view_medium_covers(),
+        l: m.library_view_large_covers(),
+      };
+      const name =
+        layout === 'grid' ? coverLabels[size] : layout === 'list' ? m.library_layout_list() : m.library_layout_table();
+      await expect(picker.getByRole('radio', { name })).toBeChecked();
       await userEvent.keyboard('{Escape}');
-      await waitFor(() => expect(view.getByRole('button', { name: m.library_shelf_tools() })).toHaveFocus());
+      await waitFor(() => expect(view.getByRole('button', { name: m.library_view() })).toHaveFocus());
       if (state) {
         const status = activeStateLabel();
         await view.findByRole('heading', { name: m.library_tracked_entries_state({ status }) });

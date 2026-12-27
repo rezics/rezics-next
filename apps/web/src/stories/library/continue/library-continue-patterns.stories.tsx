@@ -9,6 +9,7 @@ import { ContinueExample, continueExamples, shelfExamples } from './example';
 import type { ContinueView } from '../../../library/continue-source';
 import { ContinueSection } from '../../../library/continue';
 import { continueCursorHref } from '../../../library/continue-address';
+import { libraryShortcuts } from '../navigation';
 import { expectCompactMiraTarget } from '../mira-control-target';
 
 const meta = {
@@ -20,7 +21,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Supplied Continue presentations inside PatternStory plus the shared AppShell at /library/continue. ContinueExample remains the region renderer. These are contextual supplied-region examples, not the actual /library/continue PageStory or native route proof. Review the same IDs with global locale, theme, phone390 and desktop1280. Keyboard, visual and native provenance remain unmeasured.',
+          'Recorded Continue states inside the shared app shell. The navigation example shows the current Continue destination, the Shelf tab and the Library rail or phone chooser. The Continue Page stories cover the mounted route.',
       },
     },
   },
@@ -220,27 +221,24 @@ export const Denied: Story = {
   },
 };
 export const Navigation: Story = {
-  ...example({ state: 'unavailable', reason: 'missing-binding' }, true),
+  ...example({ state: 'loaded', entries: continueExamples, next: null }, true),
   play: async ({ canvasElement }) => {
     const canvas = await continueMain(canvasElement);
-    await expect(canvas.queryByRole('heading', { level: 1, name: m.library_continue() })).toBeNull();
-    await expect(canvasElement.querySelectorAll('[data-library-navigation]')).toHaveLength(1);
-    if (window.matchMedia('(min-width: 768px)').matches) {
-      const rail = within(canvasElement.querySelector<HTMLElement>('[data-library-navigation]')!);
-      await expect(await rail.findByRole('link', { name: m.library_continue() })).toHaveAttribute(
-        'aria-current',
-        'page',
-      );
-      await expect(rail.getByRole('link', { name: m.library_nav_tracked_entries() })).toHaveAttribute(
-        'href',
-        `/${getLocale()}/library`,
-      );
-    } else {
-      await userEvent.click(
-        await canvas.findByRole('button', { name: `${m.library_continue()} ${m.library_nav_selector()}` }),
-      );
-      await expect(await within(document.body).findByText(m.library_nav_tracked_entries())).toBeVisible();
-    }
+    await expect(await canvas.findByRole('heading', { level: 1, name: m.library_continue() })).toBeVisible();
+    const sections = within(canvas.getByRole('navigation', { name: m.library_workspace_sections() }));
+    await expect(sections.getByRole('link', { name: m.library_workspace_shelf(), current: 'page' })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library`,
+    );
+    const rail = within(await libraryShortcuts(canvasElement, m.library_continue()));
+    await expect(rail.getByRole('link', { name: m.library_continue(), current: 'page' })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/continue`,
+    );
+    await expect(rail.getByRole('link', { name: m.library_nav_tracked_entries() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library`,
+    );
   },
 };
 

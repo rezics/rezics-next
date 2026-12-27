@@ -1,46 +1,26 @@
-import { Menu } from '@rezics/ui/menu';
+import { ViewMenu, shelfViewOptions, type ShelfView } from '@rezics/ui/view-menu';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { SortMenu } from '@rezics/ui/sort-selector';
-import { ToolbarButton } from '@rezics/ui/toolbar';
-import { LayoutGridIcon, ListIcon, Table2Icon } from 'lucide-react';
 import { useHydrated, useNavigate } from '@tanstack/react-router';
-import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
-import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import type { LibraryEntryStateWrite } from './entries-read';
 import {
   shelfHref,
-  shelfTitleFilter,
   type ShelfTitleFilter,
-  shelfLayouts,
-  shelfSizes,
   explicitShelfDisplay,
   type ShelfSort,
-  type ShelfLayout,
-  type ShelfSize,
   type ShelfDisplay,
   type ShelfSearch,
   type ShelfPresentationIntent,
 } from './shelf-params';
-import { replaceShelfAddress, shelfIntentWith, type ShelfPresentationResolution } from './shelf-preferences';
+import { replaceShelfAddress, type ShelfPresentationResolution } from './shelf-preferences';
 import { ShelfColumnsControl } from './shelf-columns';
 
 type Display = ShelfDisplay;
-const layoutIcons = { grid: LayoutGridIcon, list: ListIcon, table: Table2Icon };
 
-function layoutLabel(layout: ShelfLayout): string {
-  return layout === 'grid'
-    ? m.library_layout_grid()
-    : layout === 'list'
-      ? m.library_layout_list()
-      : m.library_layout_table();
-}
-function sizeLabel(size: ShelfSize): string {
-  return size === 's' ? m.library_size_small() : size === 'm' ? m.library_size_medium() : m.library_size_large();
-}
-function PresentationNotice({
+export function PresentationNotice({
   presentation,
   display,
   label,
@@ -88,7 +68,6 @@ function PresentationNotice({
   );
 }
 export function DisplayControls({
-  inline = false,
   state,
   type,
   locale,
@@ -107,7 +86,6 @@ export function DisplayControls({
   label?: string;
   filterSort?: ShelfSort & ShelfTitleFilter;
   cursor?: string;
-  inline?: boolean;
   tableAvailable?: boolean;
   presentation?: ShelfPresentationResolution;
   isCurrent?: () => boolean;
@@ -123,158 +101,83 @@ export function DisplayControls({
     ...(cursor ? { cursor } : {}),
     ...(label ? { label } : {}),
   };
-  const labelSearch = label ? { label } : {};
-  const restoreHref = shelfHref(locale, {
-    ...(stateSearch.titleContains || stateSearch.titlePrefix
-      ? { ...shelfTitleFilter(stateSearch), orderBy: 'title', direction: stateSearch.direction ?? 'desc' }
-      : {}),
-    ...(label ? labelSearch : typeSearch),
-    ...(state ? { state } : {}),
+  const coverSizes = { large: 'l', medium: 'm', small: 's' } as const;
+  const covers = { l: 'large', m: 'medium', s: 'small' } as const;
+  const value = display.layout === 'grid' ? covers[display.size] : display.layout;
+  const options = shelfViewOptions({
+    large: m.library_view_large_covers(),
+    medium: m.library_view_medium_covers(),
+    small: m.library_view_small_covers(),
+    list: m.library_layout_list(),
+    table: m.library_layout_table(),
   });
-  const choice = (patch: Partial<ShelfPresentationIntent>) =>
-    presentation ? shelfIntentWith(presentation, patch) : { ...stateSearch, ...patch };
-  const navigateToChoice = (patch: Partial<ShelfPresentationIntent>) => {
+  const choice = (view: ShelfView): ShelfPresentationIntent =>
+    view === 'list' || view === 'table'
+      ? { ...stateSearch, layout: view, layoutExplicit: true }
+      : { ...stateSearch, layout: 'grid', layoutExplicit: true, size: coverSizes[view], sizeExplicit: true };
+  // Remove only the URL overrides owned by View. Sort, title lookup and the current window stay intact.
+  const {
+    layout,
+    size,
+    columns,
+    layoutExplicit: _layout,
+    sizeExplicit: _size,
+    columnsExplicit: _columns,
+    ...defaults
+  } = stateSearch;
+  const canReset = !!(layout || size || columns);
+  const navigateToChoice = (next: ShelfPresentationIntent) => {
     if (!(isCurrent?.() ?? true)) return;
-    const next = choice(patch);
-    void navigate({ to: '/library', search: (previous) => replaceShelfAddress(previous, next) });
+    void navigate({ to: '/library', search: (previous) => replaceShelfAddress(previous, next), resetScroll: false });
   };
-  const viewDetails = (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 border-t pt-2">
-      <a className="ui-control-sm inline-flex items-center text-sm text-destination hover:underline" href={restoreHref}>
-        {m.library_shelf_restore_defaults()}
-      </a>
-      <a
-        className="ui-control-sm inline-flex items-center text-sm text-destination hover:underline"
-        href={`/${locale}/settings#shelf`}
-      >
-        {m.settings_shelf_heading()}
-      </a>
-      {presentation && (
-        <details className="w-full">
-          <LibraryDisclosureSummary className="text-sm">{m.library_shelf_view_details()}</LibraryDisclosureSummary>
-          <PresentationNotice presentation={presentation} display={display} {...(label ? { label } : {})} />
-        </details>
-      )}
-    </div>
-  );
   if (!hydrated) {
-    const selected = (current: boolean) =>
-      buttonVariants({ variant: current ? 'default' : 'outline', className: 'ui-control' });
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <nav aria-label={m.library_layout()} className="flex min-w-0 flex-wrap gap-1">
-          {shelfLayouts.map((layout) => (
+      <details className="min-w-0 max-w-full">
+        <LibraryDisclosureSummary className="text-sm">{m.library_view()}</LibraryDisclosureSummary>
+        <nav aria-label={m.library_view()} className="min-w-0">
+          {options.map((option) => (
             <a
-              key={layout}
-              href={shelfHref(locale, choice({ layout, layoutExplicit: true }))}
-              aria-current={display.layout === layout ? 'page' : undefined}
-              className={selected(display.layout === layout)}
+              key={option.value}
+              href={shelfHref(locale, choice(option.value))}
+              aria-current={value === option.value ? 'page' : undefined}
+              className="ui-menu-row aria-[current=page]:font-semibold"
             >
-              {layoutLabel(layout)}
+              {option.label}
             </a>
           ))}
+          {canReset && (
+            <a className="ui-menu-row border-t" href={shelfHref(locale, defaults)}>
+              {m.library_view_reset()}
+            </a>
+          )}
         </nav>
-        {display.layout === 'grid' ? (
-          <nav aria-label={m.library_size()} className="flex min-w-0 flex-wrap gap-1">
-            {shelfSizes.map((size) => (
-              <a
-                key={size}
-                href={shelfHref(locale, choice({ size, sizeExplicit: true }))}
-                aria-current={display.size === size ? 'page' : undefined}
-                className={selected(display.size === size)}
-              >
-                {sizeLabel(size)}
-              </a>
-            ))}
-          </nav>
-        ) : null}
-        {viewDetails}
-      </div>
+      </details>
     );
   }
-  const choices = (
-    <div className="w-full min-w-0 space-y-4 px-1 py-2 text-sm md:w-80">
-      <div className="space-y-2">
-        <p className="font-medium">{m.library_layout()}</p>
-        <ToggleGroup
-          aria-label={m.library_layout()}
-          className={`${choiceGroupClass} w-full`}
-          spacing={0}
-          value={[display.layout]}
-          onValueChange={(values) => {
-            const layout = values[0] as ShelfLayout | undefined;
-            if (layout) navigateToChoice({ layout, layoutExplicit: true });
-          }}
-          variant="outline"
-        >
-          {shelfLayouts.map((layout) => {
-            const Icon = layoutIcons[layout];
-            return (
-              <ToggleGroupItem
-                key={layout}
-                value={layout}
-                className={`${choiceItemClass} h-auto min-w-0 flex-1 flex-col gap-1 py-2 whitespace-normal wrap-anywhere`}
-              >
-                <Icon aria-hidden="true" />
-                {layoutLabel(layout)}
-              </ToggleGroupItem>
-            );
-          })}
-        </ToggleGroup>
-      </div>
-      {display.layout === 'table' && !label && tableAvailable ? (
-        <ShelfColumnsControl
-          {...(display.columns ? { value: display.columns } : {})}
-          view={stateSearch}
-          {...(isCurrent ? { isCurrent } : {})}
-        />
-      ) : null}
-      {display.layout === 'grid' ? (
-        <div data-shelf-size className="space-y-2">
-          <p className="font-medium">{m.library_size()}</p>
-          <ToggleGroup
-            className={`${choiceGroupClass} w-full`}
-            aria-label={m.library_size()}
-            spacing={0}
-            value={[display.size]}
-            onValueChange={(values) => {
-              const size = values[0] as ShelfSize | undefined;
-              if (size) navigateToChoice({ size, sizeExplicit: true });
-            }}
-            variant="outline"
-          >
-            {shelfSizes.map((size) => (
-              <ToggleGroupItem
-                key={size}
-                value={size}
-                className={`${choiceItemClass} min-w-0 flex-1 whitespace-normal wrap-anywhere`}
-              >
-                {sizeLabel(size)}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </div>
-      ) : null}
-      {viewDetails}
-    </div>
-  );
-  if (inline) return choices;
-  const LayoutIcon = layoutIcons[display.layout];
   return (
-    <Menu
+    <ViewMenu
+      label={m.library_view()}
+      layout={display.layout}
+      compact
       closeOnNavigation
-      title={m.library_shelf_tools()}
-      trigger={
-        <ToolbarButton
-          label={m.library_shelf_tools()}
-          title={`${m.library_shelf_tools()} · ${layoutLabel(display.layout)}`}
-          icon={<LayoutIcon />}
-          disclosure
-          compact
-          data-shelf-view={display.layout}
-        />
+      options={options}
+      value={value}
+      onValueChange={(next) => navigateToChoice(choice(next))}
+      show={
+        display.layout === 'table' && !label && tableAvailable
+          ? {
+              label: m.library_view_show(),
+              content: (
+                <ShelfColumnsControl
+                  {...(display.columns ? { value: display.columns } : {})}
+                  view={stateSearch}
+                  {...(isCurrent ? { isCurrent } : {})}
+                />
+              ),
+            }
+          : undefined
       }
-      content={choices}
+      reset={canReset ? { label: m.library_view_reset(), onSelect: () => navigateToChoice(defaults) } : undefined}
     />
   );
 }
