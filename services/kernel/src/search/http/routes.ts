@@ -3,14 +3,14 @@ import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { FILTER_LIMITS } from '@rezics/filter';
 import { recoveryCut, type RecoveryCut } from '../recovery-cut.ts';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
-import { executeCatalogueSearch } from './catalogue-search.ts';
+import { createRouteCatalogue } from './catalogue-search.ts';
 import { hasPublicBookSearchShape, isBookTopicSample } from '../request.ts';
 import { knowledgeDiscoveryRoutes } from '../http.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { TextDiagnosticSchema } from './text-diagnostic.ts';
 export { FactSchema } from './catalogue.ts';
-import { createCatalogueResponseAdapter, searchResponse, type SearchHttpResponse } from './catalogue.ts';
+import { searchResponse, type SearchHttpResponse } from './catalogue.ts';
 import { releaseGroupsResponse, releaseChildrenResponse, releaseResponse } from './releases.ts';
 import {
   facetPreviewProblem,
@@ -227,7 +227,7 @@ export function searchRoutes<App>(
       );
     });
   }
-  const catalogueResponses = createCatalogueResponseAdapter({ pool, routeKey });
+  const { catalogue: catalogueResponses, execute: executeCatalogueSearch } = createRouteCatalogue({ pool, routeKey });
   const { fill } = catalogueResponses;
   type BookGroupOpening = true | Awaited<ReturnType<typeof observeAnonymousBookSearchOpening>>;
   const bookRankOpenings = createStockBookRankOpenings<
@@ -1010,7 +1010,6 @@ export function searchRoutes<App>(
               actor,
               active,
               authorize: (resource) => authorize(resource, permit),
-              catalogue: catalogueResponses,
               ...(publicBook && bookTopicPreview && !composed
                 ? {
                     topicSample: () =>

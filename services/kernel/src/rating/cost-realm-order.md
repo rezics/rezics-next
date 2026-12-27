@@ -285,7 +285,7 @@ points and, with an active prior, P pending-prefix probes and U−P retained-onl
 Rows, digest work and transport remain linear in U. The ordered union can sort U keys. At routed
 admission without complete placement charge the unsuccessful local capture as well.
 
-One [local window](realm-rank-local.ts) costs two captures, BEGIN and COMMIT and the following work.
+One standalone [local window](realm-rank-local.ts) costs two captures, BEGIN and COMMIT and the following work.
 
 - Score or raw name seek, B ≤ 200. One ordered statement and one [point batch](realm-rank-figures.sql)
   when nonempty. Charge at most B ordered keys, 4H home points for H touched homes and 3B keyed points.
@@ -304,10 +304,31 @@ One [local window](realm-rank-local.ts) costs two captures, BEGIN and COMMIT and
   A sparse probe spends its own allowance before this work. All proofs and local refills share the
   same snapshot and selection pair.
 
-Search additionally charges opening observation, before and after each phase, and closing observation.
-With one phase and one nonempty direct window this is six captures plus four statements, before
-Search generation, Subject access, predicates, hydration and other owners. Rejections, terminal reads
-and further phases have their own costs. This does not establish the [full page budgets](../../../../docs/search/filtered-list-cost.md#budgets).
+A generic Search reader adds opening observation, before and after each phase, and closing observation.
+One phase and one nonempty direct window cost six captures plus four statements.
+
+### Installed local HTTP page
+
+[Private staging](../search/realm-rating-native.md#complete-co-located-source) pays for two fresh selections
+per page. For W raw windows charge W+2 [compact inventories](realm-rank-cut.ts), including empty windows.
+Each nonempty window spends at least one of the at most 600 raw candidates. Each of the at most
+six phase calls can end with one empty window, so W ≤ 606 under the shared deadline and seek caps.
+Each inventory still reads the singleton, P+S inputs, up to 2U points and up to U prefix probes as above.
+The materialized union feeds two scans of max(1,U) rows for validation and ordered hashing, then masks.
+Charge distinct and ordered aggregates, up to 512 mask groups, 512 byte positions and two ordered
+512-byte masks. The application receives one row per ready inventory and checks 4,096 bits per mask.
+Bytea text transfer can double the mask bytes. Placement and digest are additional. The 4,097th home
+is an error. Empty ready coverage has one sentinel and two zero masks. Unavailable placement spends one
+attempted selection and inventory before the routed capture, as in standalone admission.
+
+Each window also pays for BEGIN, COMMIT and three selection points within its snapshot, up to two
+Realm head rows, four question rows and three prior rows. Total statements are
+`2(T+1) + 6W` plus ordered reads, exact batches and local walks as above. For A = A_R + A_Q,
+one nonempty direct window costs `14 + 2A`, down from `22 + 6A`. One dense probe with 4,096
+walks, both jump endpoints and a survivor per home adds 49 statements for that shape.
+Refills and terminal probes pay their own window and key costs. Charge closing selection on
+failure too. Search generation, Subject access, predicates, hydration and other owners remain
+additional. This does not establish the [full page budgets](../../../../docs/search/filtered-list-cost.md#budgets).
 Qualification needs physical plans for both generic continuation keys, same-home probes, all-home
 gates and the lateral walk, including current and revoked authority, topology change and deadline.
 

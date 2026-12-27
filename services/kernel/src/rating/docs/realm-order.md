@@ -27,10 +27,13 @@ on every occupied home, reject pending published scores and prove retained-only 
 independently of the continuation. Missing placement at admission selects the routed reader.
 Loss within a local seek refuses it. Either mode or placement changing invalidates the continuation.
 
-A local window takes fresh selection evidence, then one bounded repeatable-read snapshot for the
-inventory, ordered reads and routed exact proofs. After releasing that connection, take a fresh
-selection and inventory before returning any keys. This includes empty results. Both local indexes
-read one relation apiece. Access, predicate and final disclosure stay with Search. See
+Standalone local reads bracket each window with fresh selection and inventory. The installed
+[private Search page](../../search/realm-rating-native.md#complete-co-located-source) brackets the
+entire operation instead. Each window still reads current Realm head, question, prior and complete
+inventory in the same bounded repeatable-read snapshot as the order and routed exact proofs.
+The [compact inventory](../realm-rank-cut.ts) hashes the same ordered union and packs membership
+for the local walks. Point positions come from that snapshot. Both local indexes read one relation
+apiece. Predicate and final disclosure stay with Search. See
 [work and write costs](../cost-realm-order.md#co-located-standard-catalogue).
 
 On the routed path Rating supplies selected-question observations, the complete scored opening

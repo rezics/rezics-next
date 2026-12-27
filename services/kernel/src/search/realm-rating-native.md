@@ -1,13 +1,13 @@
 # Native Realm rating Search
 
-`createRealmRatingNativeSource` in [realm-rating-native.ts](realm-rating-native.ts) is installed as
-`realmRatings` in [the server host](../server-host.ts). The installation supplies the same configured
-`rated.source` used by the outer Search reader. Its route fences, native relation capabilities
+[The server host](../server-host.ts) installs the [native reader](realm-rating-native.ts)
+through [the HTTP service composition](installed-service.ts). Both paths share the outer
+Search reader’s configured `rated.source`. Its route fences, native relation capabilities
 and current Subject facts remain authoritative for predicate execution.
 
 ## Current execution
 
-Observation reads live Realm Access and ban authority, question identity/revision/provenance,
+Page admission and close read live Realm Access and ban authority, question identity/revision/provenance,
 prior eligibility and generation, figure publication, canonical Subject population, Search
 generation and current release digest/head. These observations and the admitted principal,
 text and filter bind the continuation. Internal before/after observations retain the original
@@ -19,6 +19,21 @@ selects local or routed execution. The observation digest binds both mode and pl
 Changing either restarts the page, even if every returned key happens to be identical.
 
 ### Complete co-located source
+
+Only the installed service with its own [route completion](http/catalogue-search.ts) can use
+a single [private page](../rating/realm-rank-local.ts). The route holds the projected response,
+including the encrypted cursor, until Search resolves. A one-use binding checks the service, pool,
+original authority and deadline. Standalone readers and arbitrary completion callbacks keep the
+per-window grants. Collection admission and finite figure reads are separate.
+
+The original reader must pass both Realm and Global decisions at opening and closing, including
+empty and failed work after admission. A late denial supersedes private outcomes. A revoke and
+regrant entirely between observations may go undetected. Each sequential window compares the
+Realm head, standard question, prior, anchor positions and complete placement and inventory on
+its own snapshot. The compact observation binds its own execution mode and the full ordered
+union digest. Older continuations can require restart. The exact proof supplies the home position
+for each hit's hydration. Search retains the phase and final alias and release checks, both
+Subject checks and one cumulative allowance. No reader or grant is retained for the next page.
 
 For each raw window B, the [local reader](../rating/realm-rank-local.ts) seeks the whole selected
 score prefix once. It checks the returned keys by exact routed points before disclosure. Search

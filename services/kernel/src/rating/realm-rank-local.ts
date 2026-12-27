@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { nativeQueryValues } from '../database/native-source-query.ts';
+import { requireAccessDeadline } from '../access/unavailable.ts';
+import { contains, inventoryValues, readRankCut, type RankCut } from './realm-rank-cut.ts';
 import { pg } from '../database/pg-fragment.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -56,17 +57,7 @@ const digest = (data: unknown) => createHash('sha256').update(JSON.stringify(dat
 /** A ready topology supplies one sentinel for an empty catalogue. Absence of the
  * singleton allows only a new routed read, never a locally empty answer. */
 async function inventory(client: PoolClient, scope: SelectionEvidence) {
-  const { rows } = await client.query<Home>(
-    homesStatement.sql,
-    nativeQueryValues(homesStatement, {
-      question_id: scope.question.id,
-      population_id: scope.populationId,
-      identity: scope.questionIdentity,
-      active: scope.priorActive,
-      prior_generation: scope.priorGeneration,
-      prior_epoch: scope.priorEpoch ?? 0,
-    }),
-  );
+  const { rows } = await client.query<Home>(homesStatement.sql, inventoryValues(scope));
   if (!rows.length) return null;
   const placement = rows[0]!.placement;
   if (!placement || rows.length > 4096) throw unavailable();
@@ -170,11 +161,12 @@ type Figures = (client: PoolClient, keys: ReturnType<typeof figureKeys>) => Prom
 function proofs(
   client: PoolClient,
   scope: SelectionEvidence,
-  observed: RealmRankOrderObservation,
+  observed: RealmRankOrderObservation | RankCut,
   read: Figures,
 ): Proof {
-  const homes = new Map(observed.canonicalPopulation.homes.map((h) => [h.partition, h]));
-  const publications = new Map(observed.scoredHomes.map((h) => [h.partition, h]));
+  const homes =
+    'occupied' in observed ? null : new Map(observed.canonicalPopulation.homes.map((h) => [h.partition, h]));
+  const publications = 'occupied' in observed ? null : new Map(observed.scoredHomes.map((h) => [h.partition, h]));
   return async (ids) => {
     const result = new Map<string, Point>();
     for (let i = 0; i < ids.length; i += 256) {
@@ -184,9 +176,25 @@ function proofs(
         subjectIds: ids.slice(i, i + 256),
       });
       const rows = await read(client, keys);
+      const positions = new Map<number, string>();
       for (const row of rows) {
-        const home = homes.get(row.partition);
-        const publication = publications.get(row.partition);
+        // The cut and these route-first points read the same rows on the same
+        // snapshot. Only the returned homes need their full position in Search.
+        if (row.position === null || (positions.has(row.partition) && positions.get(row.partition) !== row.position))
+          throw restart();
+        positions.set(row.partition, row.position);
+        if ('occupied' in observed) {
+          if (
+            row.state !== 'active' ||
+            !contains(observed.occupied, row.partition) ||
+            contains(observed.published, row.partition) !== (row.publication !== null) ||
+            (scope.priorActive && (row.generation !== row.covered || !row.coverageRevision))
+          )
+            throw restart();
+          continue;
+        }
+        const home = homes?.get(row.partition);
+        const publication = publications?.get(row.partition);
         if (
           row.state !== 'active' ||
           !home ||
@@ -201,7 +209,7 @@ function proofs(
       }
       for (const point of proveFigureRows(keys, rows, scope)) {
         const partition = partitionOf(routeOf(point.subjectId)!);
-        result.set(point.subjectId, { ...point, partition, position: BigInt(homes.get(partition)!.position) });
+        result.set(point.subjectId, { ...point, partition, position: BigInt(positions.get(partition)!) });
       }
     }
     if (result.size !== ids.length) throw unavailable();
@@ -216,19 +224,30 @@ const keyOf = (p: Point): Key => ({ id: p.subjectId, name: p.name });
  * buffer. A home outside the first B heads cannot contribute to B winners. */
 async function complement(
   client: PoolClient,
-  observed: RealmRankOrderObservation,
+  scope: SelectionEvidence,
+  observed: RealmRankOrderObservation | RankCut,
   after: Key | null,
   limit: number,
   prove: Proof,
   reserve: Reserve,
 ) {
-  const publications = new Set(observed.scoredHomes.map((h) => h.partition));
+  const occupied: number[] = [];
+  const publications = new Set<number>();
+  if ('occupied' in observed) {
+    for (let partition = 0; partition < 4096; partition++) {
+      if (contains(observed.occupied, partition)) occupied.push(partition);
+      if (contains(observed.published, partition)) publications.add(partition);
+    }
+  } else {
+    for (const home of observed.canonicalPopulation.homes) occupied.push(home.partition);
+    for (const home of observed.scoredHomes) publications.add(home.partition);
+  }
   type Head = { batch: Point[]; offset: number };
   const compare = (a: Head, b: Head) => compareNames(keyOf(a.batch[a.offset]!), keyOf(b.batch[b.offset]!));
   const fill = async (partitions: number[], lower: Key | null, size: number) => {
     for (const _ of partitions) reserve(size);
     if (!partitions.length) return [];
-    const batches = await readRankTailBatch(client, observed, partitions, publications, lower, size);
+    const batches = await readRankTailBatch(client, scope, partitions, publications, lower, size);
     const proofs = await prove(batches.flatMap((page) => [...page.skipped, ...page.candidates.map((v) => v.id)]));
     const heads: Head[] = [];
     for (const page of batches) {
@@ -243,15 +262,7 @@ async function complement(
     }
     return heads;
   };
-  const heads = (
-    await fill(
-      observed.canonicalPopulation.homes.map((h) => h.partition),
-      after,
-      1,
-    )
-  )
-    .sort(compare)
-    .slice(0, limit);
+  const heads = (await fill(occupied, after, 1)).sort(compare).slice(0, limit);
   const points: Point[] = [];
   while (points.length < limit) {
     const head = heads.shift();
@@ -274,7 +285,7 @@ async function complement(
 async function readWindow(
   client: PoolClient,
   current: SelectionEvidence,
-  observed: RealmRankOrderObservation,
+  observed: RealmRankOrderObservation | RankCut,
   request: Input,
   read: Figures,
   reserve: Reserve,
@@ -303,17 +314,39 @@ async function readWindow(
     if (!skipped) return { points, skipped, exhausted: rows.length === 0 };
     after = rows.at(-1)!;
   }
-  const rest = await complement(client, observed, after, request.limit - points.length, prove, reserve);
+  const rest = await complement(client, current, observed, after, request.limit - points.length, prove, reserve);
   return { points: [...points, ...rest.points], exhausted: rest.exhausted, skipped };
 }
 
-export function createRankCatalogue(io: {
+function validate(request: Input, expected: SelectionEvidence) {
+  const { phase, after, limit } = request;
+  if (
+    expected.question.id !== STANDARD_QUESTION_ID ||
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > 200 ||
+    (phase !== 'scored' && phase !== 'unscored') ||
+    (phase === 'scored' && !expected.priorActive)
+  )
+    throw new ProblemError('invalid_request');
+  if (
+    after &&
+    (!validName(after.name) ||
+      routeOf(after.id) === null ||
+      (request.phase === 'scored' && !storedScore.test(request.after!.score)))
+  )
+    throw new ProblemError('invalid_cursor');
+}
+
+type CatalogueIO = {
   selection(actor: Actor, input: Selection, deadline: number): Promise<SelectionEvidence>;
   routed: RealmRankOrderSource['observe'];
   connection<T>(deadline: number, read: (client: PoolClient) => Promise<T>): Promise<T>;
   snapshot<T>(deadline: number, read: (client: PoolClient) => Promise<T>): Promise<T>;
   figures: Figures;
-}): RealmRankCatalogue {
+};
+
+export function createRankCatalogue(io: CatalogueIO): RealmRankCatalogue {
   return {
     async observe(actor, input, { deadline }) {
       if (input.questionId !== STANDARD_QUESTION_ID) throw new ProblemError('invalid_request');
@@ -333,24 +366,8 @@ export function createRankCatalogue(io: {
       const expected = structuredClone(cut);
       const request = structuredClone(input);
       const selected = { realmId: expected.populationId, questionId: expected.question.id };
-      const { phase, after, limit } = request;
-      if (
-        !expected.placement ||
-        selected.questionId !== STANDARD_QUESTION_ID ||
-        !Number.isInteger(limit) ||
-        limit < 1 ||
-        limit > 200 ||
-        (phase !== 'scored' && phase !== 'unscored') ||
-        (phase === 'scored' && !expected.priorActive)
-      )
-        throw new ProblemError('invalid_request');
-      if (
-        after &&
-        (!validName(after.name) ||
-          routeOf(after.id) === null ||
-          (request.phase === 'scored' && !storedScore.test(request.after!.score)))
-      )
-        throw new ProblemError('invalid_cursor');
+      if (!expected.placement) throw new ProblemError('invalid_request');
+      validate(request, expected);
       const verify = async (client: PoolClient, selection: SelectionEvidence) => {
         const observed = await inventory(client, selection);
         if (!observed) throw new ProblemError('partition_unavailable');
@@ -374,4 +391,100 @@ export function createRankCatalogue(io: {
       return window;
     },
   };
+}
+
+export type LocalRankPage = SelectionEvidence & {
+  placement: string;
+  publicationGeneration: string;
+  canonicalPopulation: { generation: string; count: number };
+  read(input: Input, reserve: Reserve): Promise<Window>;
+};
+
+type LocalIO = Omit<CatalogueIO, 'routed'> & {
+  current(client: PoolClient, actor: Actor, selection: Selection): Promise<SelectionEvidence>;
+};
+
+/** One installed, privately staged Search operation. Absence of placement at
+ * admission leaves the routed reader in charge. Never switch after opening. */
+export async function withLocalRankPage<T>(
+  io: LocalIO,
+  actor: Actor,
+  realmId: string,
+  deadline: number,
+  work: (page: LocalRankPage) => Promise<T>,
+): Promise<{ local: false } | { local: true; result: T }> {
+  const authority = snapshotReadActor(actor);
+  const selected = { realmId, questionId: STANDARD_QUESTION_ID };
+  if (!Number.isFinite(deadline)) throw new ProblemError('invalid_request');
+  requireAccessDeadline(deadline);
+  const opening = await io.selection(authority, selected, deadline);
+  const capture = () => io.connection(deadline, (client) => readRankCut(client, opening));
+  let cut: RankCut | null | undefined;
+  let closed = false,
+    failed = false;
+  let pending: Promise<void> | undefined;
+  const verify = (current: RankCut | null) => {
+    if (!current) throw new ProblemError('partition_unavailable');
+    if (
+      !cut ||
+      current.placement !== cut.placement ||
+      current.generation !== cut.generation ||
+      !current.occupied.equals(cut.occupied) ||
+      !current.published.equals(cut.published)
+    )
+      throw restart();
+    return current;
+  };
+  const read: LocalRankPage['read'] = (input, reserve) => {
+    if (closed || failed || pending) {
+      failed = true;
+      return Promise.reject(unavailable());
+    }
+    const result = (async () => {
+      requireAccessDeadline(deadline);
+      const request = structuredClone(input);
+      validate(request, opening);
+      const window = await io.snapshot(deadline, async (client) => {
+        const current = await io.current(client, authority, selected);
+        checkSelection(current, opening);
+        const inventory = verify(await readRankCut(client, current));
+        return readWindow(client, current, inventory, request, io.figures, reserve);
+      });
+      if (closed || failed) throw unavailable();
+      return window;
+    })();
+    pending = result.then(
+      () => {
+        pending = undefined;
+      },
+      () => {
+        pending = undefined;
+        failed = true;
+      },
+    );
+    return result;
+  };
+  try {
+    cut = await capture();
+    if (!cut) return { local: false };
+    const result = await work({
+      ...structuredClone(opening),
+      placement: cut.placement,
+      publicationGeneration: cut.generation,
+      canonicalPopulation: { generation: cut.generation, count: cut.count },
+      read,
+    });
+    if (pending || failed) throw unavailable();
+    return { local: true, result };
+  } finally {
+    closed = true;
+    if (pending) await pending;
+    // Denial takes precedence over even a private failure. No result was read
+    // when the topology declined local admission.
+    if (cut !== null) {
+      checkSelection(await io.selection(authority, selected, deadline), opening);
+      if (cut) verify(await capture());
+      requireAccessDeadline(deadline);
+    }
+  }
 }

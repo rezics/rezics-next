@@ -8,7 +8,7 @@ import { readAccount, readPublicIdentities } from '../access/account-data.ts';
 import { deadlineClient, within } from '../access/authenticate.ts';
 import { GrantDeniedError } from '../access/grant-commands.ts';
 import { resourceAuthorization } from '../access/index.ts';
-import { readRealm } from '../community/realm.ts';
+import { readRealm, readRealmSettingsHead } from '../community/realm.ts';
 import { problemSchema } from '../http/problem.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER, idempotencyKeyOf } from '../http/request.ts';
 import {
@@ -75,6 +75,7 @@ export function composeRatingDependencies(): void {
     readPublicViews,
     readPublicIdentities,
     readRealm,
+    readRealmSettingsHead,
     readRelease,
     readSubjectSummaryObservation,
     readableSubjects,

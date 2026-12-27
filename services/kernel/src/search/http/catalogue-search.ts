@@ -14,7 +14,7 @@ import { searchHttpExecute, searchHttpPrincipal } from './search.ts';
 type ActiveRelease = Awaited<ReturnType<typeof activeRelease>>;
 type Catalogue = ReturnType<typeof createCatalogueResponseAdapter>;
 
-export async function executeCatalogueSearch(input: {
+type CatalogueInput = {
   search: Pick<SearchServiceContract, 'search'>;
   body: SearchRequest;
   now: number;
@@ -24,37 +24,93 @@ export async function executeCatalogueSearch(input: {
   catalogue: Catalogue;
   topicSample?: () => boolean;
   context: Omit<PublicSearchReadContext, 'complete'>;
-}): Promise<SearchHttpResponse> {
+};
+
+export function executeCatalogueSearch(input: CatalogueInput) {
+  return execute(input);
+}
+
+// An ordinary complete callback can publish immediately. Only mark the closure
+// below for the duration of this route's own Search call, never an extension's.
+const staged = new WeakMap<
+  PublicSearchReadContext['complete'],
+  {
+    service: object;
+    pool: Pool;
+    authority: PublicSearchReadContext['realmAuthority'];
+    deadline: number;
+  }
+>();
+
+export function claimCataloguePage(service: object, pool: Pool, context: PublicSearchReadContext) {
+  const stage = staged.get(context.complete);
+  if (
+    !stage ||
+    stage.service !== service ||
+    stage.pool !== pool ||
+    stage.authority !== context.realmAuthority ||
+    context.deadline > stage.deadline
+  )
+    return false;
+  staged.delete(context.complete);
+  return true;
+}
+
+export function createRouteCatalogue(options: { pool: Pool; routeKey: Uint8Array }) {
+  const catalogue = Object.freeze(createCatalogueResponseAdapter(options));
+  return {
+    catalogue,
+    execute: (input: Omit<CatalogueInput, 'catalogue'>) => execute({ ...input, catalogue }, options.pool),
+  };
+}
+
+async function execute(input: CatalogueInput, pool?: Pool): Promise<SearchHttpResponse> {
   const { search, body, actor, active, catalogue, context } = input;
   const authority = context.scope ? { access: context.scope.access, actor } : undefined;
   let completed: SearchHttpResponse | undefined;
-  await searchHttpExecute(body, () =>
-    search.search(searchHttpPrincipal(actor), body, input.now, active, {
-      ...context,
-      ...(actor.kind === 'account' && (hasPublicBookSearchShape(body) || body.geo !== undefined)
-        ? {
-            bookViewer: {
-              actor,
-              readAllowed: (ids, deadline) => catalogue.readAllowedSubjects(ids, deadline, input.authorize, authority),
-            },
-          }
-        : {}),
-      async complete(page) {
-        completed = catalogue.publicBases(
-          await catalogue.fill(page, input.authorize, body.languages, active, {
-            deadline: context.deadline,
-            bookIdentity: body.descriptions === true && hasPublicBookSearchShape(body),
-            ...(authority ? { authority } : {}),
-            ...(input.topicSample && { topicSample: input.topicSample }),
-            ...(context.bookPage ? { bookPage: context.bookPage } : {}),
-          }),
-          body.languages ?? [],
-          active,
-        );
-        if (context.emptyRecovery && !page.subjects.length && page.next === null) carryRecoveryCut(page, completed);
-      },
-    }),
-  );
+  const read: PublicSearchReadContext = {
+    ...context,
+    ...(actor.kind === 'account' && (hasPublicBookSearchShape(body) || body.geo !== undefined)
+      ? {
+          bookViewer: {
+            actor,
+            readAllowed: (ids, deadline) => catalogue.readAllowedSubjects(ids, deadline, input.authorize, authority),
+          },
+        }
+      : {}),
+    async complete(page) {
+      completed = catalogue.publicBases(
+        await catalogue.fill(page, input.authorize, body.languages, active, {
+          deadline: context.deadline,
+          bookIdentity: body.descriptions === true && hasPublicBookSearchShape(body),
+          ...(authority ? { authority } : {}),
+          ...(input.topicSample && { topicSample: input.topicSample }),
+          ...(context.bookPage ? { bookPage: context.bookPage } : {}),
+        }),
+        body.languages ?? [],
+        active,
+      );
+      if (context.emptyRecovery && !page.subjects.length && page.next === null) carryRecoveryCut(page, completed);
+    },
+  };
+  const invoke = () => search.search(searchHttpPrincipal(actor), body, input.now, active, read);
+  const { realmAuthority, scope, deadline } = read;
+  if (
+    pool &&
+    body.population &&
+    realmAuthority &&
+    realmAuthority.actor === actor &&
+    scope &&
+    scope.actor === actor &&
+    scope.access === realmAuthority.access
+  ) {
+    staged.set(read.complete, { service: search, pool, authority: realmAuthority, deadline });
+  }
+  try {
+    await searchHttpExecute(body, invoke);
+  } finally {
+    staged.delete(read.complete);
+  }
   if (!completed) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
   return completed;
 }

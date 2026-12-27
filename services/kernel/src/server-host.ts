@@ -58,7 +58,7 @@ import type { Access } from './request/access.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { setupPresentation } from './presentation/setup.ts';
 import { createRatedSubjectSource } from './search/rated-source.ts';
-import { createRealmRatingNativeSource } from './search/realm-rating-native.ts';
+import { createInstalledSearchService } from './search/installed-service.ts';
 import { setupSemantic } from './semantic/setup.ts';
 import { readRelease } from './semantic/definitions.ts';
 import { shareSubjectWriterHomes } from './semantic/http/create-admission.ts';
@@ -66,7 +66,6 @@ import { setupContent } from './content/setup.ts';
 import { createRealmSubjectSearchSource } from './content/index.ts';
 import { createOpenSearch } from './search/opensearch.ts';
 import { observeSearchIdentityEpoch } from './search/canonical-keyset.ts';
-import { createSearchService } from './search/service.ts';
 import { readSearchConfig, type SearchConfig } from './search/work.ts';
 import { configuredBookRankLifetime, readBookRankReceiverKeys } from './search/config.ts';
 import { createBookRankReceiver, type BookRankReceiverKeys } from './search/book-rank-receiver.ts';
@@ -375,7 +374,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
     const search =
       openSearch === undefined || searchConfig === undefined || rated === undefined
         ? undefined
-        : createSearchService({
+        : createInstalledSearchService({
             ...(geographicSearch ? { geo: () => geographicSearch } : {}),
             disclosure: defaults.searchDisclosure(openSearch),
             pool,
@@ -383,13 +382,6 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
             prefix: searchConfig.prefix,
             source: rated.source,
             ratings: rated.ratings,
-            realmRatings: createRealmRatingNativeSource({
-              pool,
-              search: openSearch,
-              prefix: searchConfig.prefix,
-              tokens: config.tokens,
-              source: rated.source,
-            }),
             realmSubjectsForReader: (reader) => createRealmSubjectSearchSource({ pool, reader }),
             cursors: config.tokens,
             clock: defaults.clock,

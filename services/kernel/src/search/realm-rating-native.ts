@@ -6,10 +6,13 @@ import type { Pool } from 'pg';
 import { ProblemError } from '../http/problem-error.ts';
 import {
   createRealmRankOrderSource,
+  withRealmRankPage,
+  type LocalRankPage,
   type CatalogueObservation,
   type RealmRankScoredCanonicalKey,
 } from '../rating/realm-rank.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
+import { snapshotReadActor } from '../request/access.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -66,16 +69,21 @@ function requestSearch(search: OpenSearch, query: RealmRatingQuery): OpenSearch 
   };
 }
 
+function pageEvidence({ read: _read, ...evidence }: LocalRankPage) {
+  return evidence;
+}
+
 function contextOf(
-  observed: CatalogueObservation,
+  observed: CatalogueObservation | LocalRankPage,
   query: RealmRatingQuery,
   generation: number,
   meaning: { digest: string; head: number } | null,
 ): RealmRatingContext {
   const meaningDigest = query.meaningDigest ?? null;
+  const compact = 'read' in observed;
   const observation = canonicalize([
-    observed.placement ? 'local' : 'routed',
-    observed,
+    compact ? 'local-page' : observed.placement ? 'local' : 'routed',
+    compact ? pageEvidence(observed) : observed,
     generation,
     meaning,
     query.principal,
@@ -139,6 +147,56 @@ function scoredRequest(request: SearchFrontier & { size: number }): RealmRankSco
 
 /** Live request authority is mandatory; native observations never constitute a cached grant. */
 export function createRealmRatingNativeSource(deps: Dependencies): RealmRatingSource {
+  return createSource(deps);
+}
+
+/** Run only the installed Search processors. An unavailable topology declines
+ * before reading candidates. Once local work starts a failure is final. */
+export async function withNativeRealmPage<T>(
+  deps: Dependencies & { clock: (() => Date) | undefined },
+  query: RealmRatingQuery,
+  work: (source: RealmRatingSource) => Promise<T>,
+): Promise<T> {
+  remaining(query);
+  const authority = query.authority;
+  if (!authority || !deps.source) throw notReady();
+  const actor = snapshotReadActor(authority.actor);
+  if (query.principal !== (actor.kind === 'anonymous' ? 'anonymous' : `account:${actor.accountId}`)) throw notReady();
+  const { access } = authority;
+  const { pool, tokens, clock } = deps;
+  const owner = { pool, tokens, access, ...(clock && { clock }) };
+  let privateFailure: unknown;
+  try {
+    const outcome = await withRealmRankPage(owner, actor, query.populationId, query.deadline, async (page) => {
+      const scoped = { query, page, native: createRealmRankOrderSource(owner), live: true };
+      try {
+        return await work(createSource(deps, scoped));
+      } catch (error) {
+        privateFailure = error;
+        throw error;
+      } finally {
+        scoped.live = false;
+      }
+    });
+    if (outcome.local) return outcome.result;
+  } catch (error) {
+    if (error === privateFailure || error instanceof ProblemError) throw error;
+    remaining(query);
+    throw notReady();
+  }
+  // The compact attempt already paid the standard admission and observed no
+  // local placement. Continue at the same routed capture as catalogue.observe.
+  return work(createSource(deps, undefined, query));
+}
+
+type ScopedPage = {
+  query: RealmRatingQuery;
+  page: LocalRankPage;
+  native: ReturnType<typeof createRealmRankOrderSource>;
+  live: boolean;
+};
+
+function createSource(deps: Dependencies, scoped?: ScopedPage, routedOpening?: RealmRatingQuery): RealmRatingSource {
   // Request-local work only. No native observations, candidates or grants survive a read.
   // The outer collector has at most three rounds. Reserve raw frontier work too,
   // including empty seeks and unused candidates; useful hits cannot refund it.
@@ -203,9 +261,19 @@ export function createRealmRatingNativeSource(deps: Dependencies): RealmRatingSo
     if (!authority) throw notReady();
     const principal = authority.actor.kind === 'anonymous' ? 'anonymous' : `account:${authority.actor.accountId}`;
     if (query.principal !== principal) throw notReady();
-    const native = createRealmRankOrderSource({ pool: deps.pool, access: authority.access, tokens: deps.tokens });
+    if (scoped && (!scoped.live || query !== scoped.query)) throw notReady();
+    const native =
+      scoped?.native ?? createRealmRankOrderSource({ pool: deps.pool, access: authority.access, tokens: deps.tokens });
     const selected = { realmId: query.populationId, questionId: STANDARD_QUESTION_ID };
-    const observed = await native.catalogue.observe(authority.actor, selected, { deadline: query.deadline });
+    let observed: CatalogueObservation | LocalRankPage;
+    if (scoped) observed = scoped.page;
+    else if (routedOpening === query) {
+      routedOpening = undefined;
+      observed = {
+        ...(await native.observe(authority.actor, selected, { deadline: query.deadline })),
+        placement: null,
+      };
+    } else observed = await native.catalogue.observe(authority.actor, selected, { deadline: query.deadline });
     if (observed.populationId !== query.populationId || observed.question.id !== STANDARD_QUESTION_ID) throw notReady();
     let meaning: { digest: string; head: number } | null = null;
     if (query.release !== undefined || query.meaningDigest !== undefined || query.filter !== undefined) {
@@ -253,7 +321,7 @@ export function createRealmRatingNativeSource(deps: Dependencies): RealmRatingSo
         const value = await observe(query);
         // The public observation brackets an outer page invocation. Internal
         // current() observations never renew its refill allowance or authority.
-        budgets.delete(query);
+        if (!scoped) budgets.delete(query);
         return value.context;
       }),
     readScoredFrontiers: (query, context, request) =>
