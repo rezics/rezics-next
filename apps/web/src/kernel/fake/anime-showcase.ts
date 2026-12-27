@@ -74,6 +74,8 @@ export type AnimeScenario =
   | 'rich'
   | 'mixed-episode-positions'
   | 'checklist-pages'
+  | 'episode-return'
+  | 'episode-search'
   | 'realm-fallback'
   | 'synopses'
   | AnimeFailure
@@ -148,6 +150,10 @@ export function selectAnimeShowcase(next?: AnimeScenario) {
   // Exact marks leave a gap and remain independent of the three-episode scalar.
   marks.add(seasonEpisodes[0]!.id);
   marks.add(seasonEpisodes[2]!.id);
+  if (scenario === 'episode-return') marks.add(seasonEpisodes[15]!.id);
+  if (scenario === 'episode-search') {
+    for (const episode of seasonEpisodes.slice(0, 20)) marks.add(episode.id);
+  }
   markReceipts.clear();
   if (!scenario) return;
   for (const id of [anime.id, animeSeasons[0]!.id, animeSpecial.id]) {
@@ -295,6 +301,11 @@ export function animeRelationRows(id: string, property: string, inverse: boolean
       const target = inverse ? owner.id : statement.value.content;
       if (!animeSubjectMap.has(target)) return [];
       const summary = animeSummary(target, locale);
+      if (scenario === 'episode-return' && inverse && property === 'schema:isPartOf') {
+        // Identical catalogue labels and positions can lead to separate episode records.
+        if (target === seasonEpisodes[4]!.id) summary.label = animeSummary(seasonEpisodes[3]!.id, locale).label;
+        if (target === seasonEpisodes[5]!.id) summary.label = { value: '夜の帰り道', language: 'ja' };
+      }
       const positions =
         scenario === 'mixed-episode-positions' && inverse && property === 'schema:isPartOf'
           ? mixedEpisodePositions.get(owner.id)
@@ -751,7 +762,7 @@ export const routes: FakeRoute[] = [
         if (failOnce('episode-page-recovery')) return { status: 503, code: 'dependency_unavailable' };
         return { status: 200, links: [], next: 'anime:schema:isPartOf:21', freshness };
       }
-      const checklist = seasonMembership && scenario === 'checklist-pages';
+      const checklist = seasonMembership && (scenario === 'checklist-pages' || scenario === 'episode-search');
       if (checklist && checklistFailure) {
         const status = checklistFailure;
         checklistFailure = undefined;
@@ -972,7 +983,12 @@ export const routes: FakeRoute[] = [
           episodeSubjectId,
           completed: marks.has(episodeSubjectId),
           membership: 'member',
-          ordinal: String(seasonEpisodes.findIndex(({ id }) => id === episodeSubjectId) + 1),
+          ordinal:
+            scenario === 'episode-return' && episodeSubjectId === seasonEpisodes[15]!.id
+              ? 'SP 1'
+              : scenario === 'episode-return' && episodeSubjectId === seasonEpisodes[4]!.id
+                ? '4'
+                : String(seasonEpisodes.findIndex(({ id }) => id === episodeSubjectId) + 1),
         })),
       };
     },
