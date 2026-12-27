@@ -13875,6 +13875,7 @@
   "rfm_kind": "선택지 유형",
   "rfm_leave": "토론 분류에서 나갈까요?",
   "rfm_limit": "{total}개 중 최대 {maximum}개",
+  "rfm_lower_limit": "한도를 낮춰도 기존 선택은 유지됩니다. 다음에 분류를 변경할 때는 새 한도를 지켜야 합니다. 보호된 항목은 관리자만 선택 해제할 수 있습니다.",
   "rfm_local": "로컬 이름",
   "rfm_managers": "관리자만",
   "rfm_maximum": "최대 선택 수",

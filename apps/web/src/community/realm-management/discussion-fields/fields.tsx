@@ -119,7 +119,14 @@ export function FieldList({ fields, edit }: { fields: Field[]; edit: (field?: Fi
   );
 }
 
+function reducesLimit(saved: Field | undefined, field: Field) {
+  if (!saved || field.maximum >= saved.maximum) return false;
+  const retained = new Set(field.options.map((item) => item.id));
+  return saved.options.filter((item) => retained.has(item.id)).length > field.maximum;
+}
+
 type FieldProps = {
+  saved: Field | undefined;
   editing: Editing;
   fields: Field[];
   subjects: Subject[];
@@ -130,7 +137,17 @@ type FieldProps = {
   remove: () => void;
 };
 
-export function FieldEditor({ editing, fields, subjects, active, coverSrc, update, finish, remove }: FieldProps) {
+export function FieldEditor({
+  editing,
+  fields,
+  saved,
+  subjects,
+  active,
+  coverSrc,
+  update,
+  finish,
+  remove,
+}: FieldProps) {
   const input = useId();
   const { field, option, original } = editing;
   const all = put(fields, field);
@@ -161,6 +178,7 @@ export function FieldEditor({ editing, fields, subjects, active, coverSrc, updat
   }
 
   const issue = problem(field, all);
+  const warnLimit = reducesLimit(saved, field);
   return (
     <form
       className="grid min-w-0 gap-4"
@@ -205,6 +223,7 @@ export function FieldEditor({ editing, fields, subjects, active, coverSrc, updat
         )}
         <ChoiceField
           label={m.rfm_maximum()}
+          aria-describedby={warnLimit ? input + '-limit' : undefined}
           value={String(field.maximum)}
           items={Array.from({ length: 8 }, (_, index) => ({ value: String(index + 1), label: index + 1 }))}
           onValueChange={(value) => change({ maximum: Number(value) })}
@@ -217,6 +236,11 @@ export function FieldEditor({ editing, fields, subjects, active, coverSrc, updat
               {m.rfm_required()}
             </Toggle>
           </div>
+        )}
+        {warnLimit && (
+          <p id={input + '-limit'} role="status" className="text-sm sm:col-span-2">
+            {m.rfm_lower_limit()}
+          </p>
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
@@ -309,6 +333,7 @@ export function PolicyReview({ before, fields, subjects }: { before: Field[]; fi
               <bdi>{field.name}</bdi>
             </h3>
             <p className="text-sm text-muted-foreground">{summary(field)}</p>
+            {reducesLimit(previous, field) && <p className="text-sm">{m.rfm_lower_limit()}</p>}
             <ul className="grid gap-x-4 gap-y-2 pt-1 sm:grid-cols-2">
               {field.options.map((value) => (
                 <li key={value.id}>

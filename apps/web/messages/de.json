@@ -13875,6 +13875,7 @@
   "rfm_kind": "Art der Option",
   "rfm_leave": "Diskussionsklassifizierung verlassen?",
   "rfm_limit": "Bis zu {maximum} von {total}",
+  "rfm_lower_limit": "Eine niedrigere Grenze lässt die bisherige Auswahl bestehen. Bei der nächsten Änderung der Klassifizierung gilt die neue Grenze. Nur die Verwaltung kann geschützte Einträge entfernen.",
   "rfm_local": "Lokale Bezeichnung",
   "rfm_managers": "Nur für die Verwaltung",
   "rfm_maximum": "Maximale Auswahl",

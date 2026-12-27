@@ -13875,6 +13875,7 @@
   "rfm_kind": "Option type",
   "rfm_leave": "Leave discussion classification?",
   "rfm_limit": "Up to {maximum} of {total}",
+  "rfm_lower_limit": "Lowering the limit keeps existing choices. The next classification change must meet the new limit. Only managers can remove protected choices.",
   "rfm_local": "Local label",
   "rfm_managers": "Managers only",
   "rfm_maximum": "Maximum choices",

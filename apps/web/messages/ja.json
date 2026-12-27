@@ -13875,6 +13875,7 @@
   "rfm_kind": "選択肢の種類",
   "rfm_leave": "議論の分類を終了しますか？",
   "rfm_limit": "{total}件から最大{maximum}件",
+  "rfm_lower_limit": "上限を下げても現在の選択は保持されます。次に分類を変更するときは新しい上限が適用されます。保護された選択を解除できるのは管理者のみです。",
   "rfm_local": "このRealm内のラベル",
   "rfm_managers": "管理者のみ",
   "rfm_maximum": "選択数の上限",

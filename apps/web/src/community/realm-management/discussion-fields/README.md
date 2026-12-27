@@ -2,10 +2,14 @@
 
 Open **Manage Realm → Discussion classification** in an existing public Realm. The editor requires
 Realm management, a writable Realm and access to the discussion classification feature.
-A discussion moderator may have different permissions. A catalogue is optional.
+Being a discussion author, a moderator or a manager of another Realm is insufficient.
+The server checks management of this Realm again on every retry. A catalogue is optional.
 
 1. Choose **Add field**. Give the field a unique name, choose its source and set the maximum
-   number of choices from one to eight.
+   number of choices from one to eight. Lowering the maximum preserves existing choices.
+   Authors can still edit the opening text. The next classification change must meet the new
+   limit. If three protected choices remain and the maximum drops to one, a manager must
+   remove at least two in the same update.
 2. For **Direct selection**, add local labels such as “Reading notes” or look up exact public Subjects.
    Search by name or paste a Subject link or ID. A required field needs at least one option
    without direct or inherited restrictions.

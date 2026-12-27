@@ -230,6 +230,7 @@ function Draft({
       {editing ? (
         <FieldEditor
           editing={editing}
+          saved={policy.fields.find((item) => item.id === editing.field.id)}
           fields={fields}
           subjects={subjects}
           coverSrc={coverSrc}
