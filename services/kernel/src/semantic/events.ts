@@ -411,7 +411,10 @@ export const SEMANTIC_EVENTS = {
       security_revision: Type.Integer({ minimum: 0 }),
       release: Type.String({ pattern: '^sha256:[0-9a-f]{64}$' }),
       visible: Type.Boolean(),
-      cursor: Type.Array(Type.Union([Type.String(), Type.Integer()])),
+      cursor: Type.Union([
+        Type.Array(UUID, { maxItems: 0 }),
+        Type.Tuple([UUID, Type.String({ minLength: 1 }), UUID, UUID]),
+      ]),
     },
     { additionalProperties: false },
   ),

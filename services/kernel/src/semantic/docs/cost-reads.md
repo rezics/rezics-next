@@ -49,11 +49,43 @@ Expanded Global heads keep the stored `search_selected` body and adoption rank.
   covers compact and expanded heads, retract, competing candidates, lifecycle, rank, qualifier, late commit, Context,
   disclosure and unreadied coverage. This does not claim a new Search page acceptance.
 
+## Whole-Subject visibility
+
+[Hide and restore](../links.ts) both seek the [all-state membership range](../list-outbound-visibility.sql)
+for one holder. Read up to 101 rows and consume up to 100 in (Context, property, filter, statement)
+order. Carry the last consumed tuple on the same revision, security revision, release and visibility
+event only when a lookahead exists. Even a page with no eligible changes advances. A fixed set of N
+addresses including absences costs P = max(1, ceil(N/100)) range starts and N + P − 1 returned rows per
+complete pass. Separate membership changes own additions behind the cursor.
+
+Hide sends the stored target and the unfiltered cast member's Character inverse withdrawals before the
+forward withdrawal. A retry before that final commit still has the original addresses. Every strictly
+older membership, including an absence, advances its negative clock. This fences a delayed restore
+that read the old absence before another worker passed its checkpoint. Charge up to 100 forward and
+200 inverse proposals per page, split by receiving home in batches of at most 100 plus redirect work.
+Current or newer negatives incur no writes. No slot or holder-label read is required for hide.
+
+[Restore](../link-visibility.ts) reads the visible holder, original release, current holder keys,
+effective Global selections and Context overrides on one public snapshot per page with work.
+Charge one batch of up to 100 Global slot addresses, defaults per distinct local Context, and up to
+100 local selections including inheritance and acceptance reads. A slot can recur across pages.
+Charge its fact reads and qualifier expansion each time. Only admitted statements and filters reach
+the receivers. Each admitted unfiltered cast member can also supply its matching Character inverse.
+The same limits on proposals apply. Revisit an equal-version positive to finish inverse delivery and
+the exact installation check before advancing. [Interrupted cast coverage](../../../test/semantic/directed-cast-person-credits.test.ts)
+splits the unfiltered and role copies across a page boundary after a full page of withdrawals.
+
 ## Anchored subject read
 
 Global relation previews share one SQL statement across the type's relation properties. Each property seeks
-the ordered Global range for the subject and reads up to 13 candidates (12 plus a sentinel). A Context uses
-up to 12 Global candidates per property for inherited-slot resolution and keeps its own override-aware page.
+the ordered Global range for the subject and reads up to 13 candidates (12 plus a sentinel).
+[Payload hydration](../subject-global-link-previews.sql) uses one point per admitted row on
+(route, subject, Context, property, filter, statement), checking presence, relation, order and target in
+the same snapshot. [Representative editions](../summaries-representative-editions.sql) use the same
+key for at most 12 slot locators per requested holder. The ordered preview range still checks relation
+on its live index. Charge any skipped nonrelation entries if a property contains both kinds.
+A Context uses up to 12 Global candidates per property for inherited-slot resolution and keeps its own
+override-aware page.
 Private candidates, current-fact disclosure and the final 12-entry merge use the same transaction snapshot.
 Scalar properties share one indexed head query. Each declared slot contributes at most its newest operation;
 the same snapshot resolves the compact or expanded facts and applies disclosure.
