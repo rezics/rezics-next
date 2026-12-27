@@ -26,6 +26,37 @@ type Ready = {
 type Page = Ready | Exclude<Result, { kind: 'ready' }> | { kind: 'loading' | 'review' };
 const loading: Page = { kind: 'loading' };
 
+// Only identifiers from the reviewed list survive an interrupted write. Never retain the form or command.
+type Review = {
+  accountId: string;
+  organizationId: string | undefined;
+  action: Change['action'] | 'register';
+  appId?: string;
+  clientId?: string;
+};
+type Uncertainty = 'none' | 'shown' | 'dismissed' | Review;
+
+function reviewFor({ inventory, editor }: Ready): Uncertainty {
+  if (!editor) return 'shown';
+  const owner = { accountId: inventory.account_id, organizationId: inventory.organization?.organization_id };
+  if (editor.action === 'create')
+    return editor.app ? { ...owner, action: 'register', appId: editor.app.app_id } : { ...owner, action: 'create' };
+  const client = inventory.apps.find((row) => row.client_id === editor.client_id);
+  if (!client) return 'shown';
+  return { ...owner, action: editor.action, appId: client.app_id, clientId: client.client_id };
+}
+
+function samePublisher(review: Review, inventory: Inventory) {
+  return review.accountId === inventory.account_id && review.organizationId === inventory.organization?.organization_id;
+}
+
+function afterReply(previous: Uncertainty, result: Result): Uncertainty {
+  if (typeof previous !== 'object') return previous;
+  if (result.kind === 'denied' || result.kind === 'signedOut') return 'shown';
+  if (result.kind === 'ready' && !samePublisher(previous, result.inventory)) return 'shown';
+  return previous;
+}
+
 function commandFor(change: Change, inventory: Inventory): Command {
   const command = { ...change, account_id: inventory.account_id };
   return inventory.organization
@@ -35,7 +66,7 @@ function commandFor(change: Change, inventory: Inventory): Command {
 
 export function useDeveloperSession(request: typeof developerRequest, organizationId?: string) {
   const [page, setPage] = useState<Page>(loading);
-  const [uncertainty, setUncertainty] = useState<'none' | 'shown' | 'dismissed'>('none');
+  const [uncertainty, setUncertainty] = useState<Uncertainty>('none');
   const current = useRef<Page>(loading);
   const active = useRef<AbortController | null>(null);
   const hidden = useRef(false);
@@ -79,12 +110,13 @@ export function useDeveloperSession(request: typeof developerRequest, organizati
           }
         }
         // The issuer can lose the session during its final check after a change has committed.
-        if (result.kind !== 'invalid' && result.kind !== 'limited') setUncertainty('shown');
+        if (result.kind !== 'invalid' && result.kind !== 'limited')
+          setUncertainty(afterReply(reviewFor(before), result));
         if (result.kind === 'ready' || result.kind === 'unavailable') {
           show({ kind: 'review' });
           return;
         }
-      }
+      } else setUncertainty((previous) => afterReply(previous, result));
       if (result.kind === 'ready' && result.inventory.organization?.organization_id !== organizationId) {
         show({ kind: 'unavailable' });
         return;
@@ -97,7 +129,7 @@ export function useDeveloperSession(request: typeof developerRequest, organizati
   useLayoutEffect(() => {
     function clear() {
       const before = current.current;
-      if (before.kind === 'ready' && before.busy && before.editor) setUncertainty('shown');
+      if (before.kind === 'ready' && before.busy && before.editor) setUncertainty(reviewFor(before));
       active.current?.abort();
       active.current = null;
       opener.current = null;
@@ -152,6 +184,17 @@ export function useDeveloperSession(request: typeof developerRequest, organizati
     opener.current = null;
   }
 
+  const review =
+    page.kind === 'ready' && typeof uncertainty === 'object' && samePublisher(uncertainty, page.inventory)
+      ? uncertainty
+      : undefined;
+  const target =
+    page.kind === 'ready' && review?.appId
+      ? page.inventory.apps.find(
+          (row) => row.app_id === review.appId && (!review.clientId || row.client_id === review.clientId),
+        )
+      : undefined;
+
   return {
     page,
     edit,
@@ -162,7 +205,8 @@ export function useDeveloperSession(request: typeof developerRequest, organizati
     reload() {
       if (page === current.current && !(page.kind === 'ready' && page.editor)) void run();
     },
-    uncertain: uncertainty === 'shown',
+    uncertain: uncertainty === 'shown' || typeof uncertainty === 'object',
+    review: review && { action: review.action, target },
     dismiss: () => setUncertainty('dismissed'),
   };
 }

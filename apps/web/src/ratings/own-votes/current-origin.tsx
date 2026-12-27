@@ -10,6 +10,8 @@ import {
   useReaderResponseOrigin,
 } from '../../session/reader';
 import { personalRead } from '../../kernel/query';
+import { viewerExposureQuery } from '../../kernel/viewer-exposure';
+import { sessionQuery } from '../../session/query';
 import { readOwnVotesForViewer, type OwnVotesRead } from './actions';
 import type { OwnVotesPage } from './types';
 import { OWN_VOTES_OPERATION, OWN_VOTES_SOURCE, OWN_VOTES_CONTEXT } from './inventory';
@@ -81,6 +83,18 @@ function matches(
   );
 }
 
+/** This address can report a failed preparation. It has no viewer or authority to supply a page. */
+function preparationFailed(read: OwnVotesRead, cursor: string | null, locale: string) {
+  return (
+    read.state === 'unavailable' &&
+    read.subject === null &&
+    read.page === null &&
+    read.source === null &&
+    read.cursor === cursor &&
+    read.locale === locale
+  );
+}
+
 /** The loader result is a candidate. Session, exposure, locale, address and native source admit it again. */
 function isOwnVotesRead(value: unknown): value is OwnVotesRead {
   if (!value || typeof value !== 'object' || !('state' in value)) return false;
@@ -109,9 +123,43 @@ export function useOwnVotesCurrentOrigin(
   const address = useReaderAddress(initial ? '/library/ratings' : '/library/records', cursor ?? undefined, locale);
   const originAddress = JSON.stringify([address.key, invalidAddress, audience, cursor]);
   const origin = useReaderCurrentOrigin(originAddress, operations, initial?.subject ?? null);
-  const { store, value: admission } = useWorkspaceAdmission(operations);
+  const { store, value: admission, exposure } = useWorkspaceAdmission(operations);
   const reading = origin.readLease(0);
   const current = () => address.isCurrent() && reading.current();
+  const failedCheck: 'session' | 'access' | null =
+    !initial || !origin.hydrated || invalidAddress
+      ? null
+      : origin.session.state === 'unavailable'
+        ? 'session'
+        : admission.observation && (exposure.isError || exposure.data?.state === 'unavailable')
+          ? 'access'
+          : null;
+  const checkKey =
+    failedCheck === 'access' ? viewerExposureQuery(admission.observation).queryKey : sessionQuery.queryKey;
+  const checkState = failedCheck && client.getQueryState(checkKey);
+  const retryCheck = async () => {
+    if (
+      !origin.boundary.mounted ||
+      !origin.boundary.active ||
+      !address.isCurrent() ||
+      client.getQueryState(checkKey) !== checkState ||
+      checkState?.fetchStatus !== 'idle'
+    )
+      return;
+    if (failedCheck === 'session') {
+      // An unavailable observation is cached. Only an explicit click should reread it.
+      await client.fetchQuery({ ...sessionQuery, staleTime: 0 }).catch(() => {});
+    } else if (failedCheck === 'access' && store.read().observation === admission.observation) {
+      await exposure.refetch({ cancelRefetch: false });
+    }
+  };
+  // Failure feedback may settle a page movement. Only a matching viewer can own a response or a command.
+  const belongsToPage = useCallback(
+    (read: unknown): read is OwnVotesRead =>
+      isOwnVotesRead(read) &&
+      (matches(read, origin.subject, cursor, locale, audience) || preparationFailed(read, cursor, locale)),
+    [origin.subject, cursor, locale, audience],
+  );
   const responseReads = useRef<{ started: number; completed: number; data: OwnVotesRead | undefined }>({
     started: 0,
     completed: 0,
@@ -139,12 +187,7 @@ export function useOwnVotesCurrentOrigin(
         !!origin.subject &&
         origin.allowed[0] === true &&
         address.isCurrent(),
-      ...(origin.seed &&
-      !invalidAddress &&
-      !suspendInitial &&
-      origin.subject &&
-      initial &&
-      matches(initial, origin.subject, cursor, locale, audience)
+      ...(origin.seed && !invalidAddress && !suspendInitial && origin.subject && belongsToPage(initial)
         ? { initialData: initial, initialDataUpdatedAt: Date.now() }
         : {}),
     },
@@ -157,8 +200,12 @@ export function useOwnVotesCurrentOrigin(
   const data = query.data;
   const state = useMemo(() => {
     if (invalidAddress) return 'invalid-cursor' as const;
+    if (failedCheck) return 'unavailable' as const;
+    if (initial && admission.observation && !admission.allowed[0])
+      return exposure.isSuccess ? ('denied' as const) : ('preparing' as const);
     if (query.isError) return 'unavailable' as const;
     if (!isCurrent()) {
+      if (data && origin.allowed[0] && preparationFailed(data, cursor, locale)) return 'unavailable' as const;
       if (isOwnVotesRead(data) && data.cursor === cursor && data.locale === locale && data.state === 'signed-out')
         return 'signed-out' as const;
       if (
@@ -179,7 +226,7 @@ export function useOwnVotesCurrentOrigin(
       return 'preparing' as const;
     }
     return data?.state ?? 'preparing';
-  }, [invalidAddress, query.isError, data, origin, admission, readIsCurrent]);
+  }, [invalidAddress, failedCheck, initial, exposure.isSuccess, query.isError, data, origin, admission, readIsCurrent]);
   const page = state === 'ready' && data?.state === 'ready' ? data.page : null;
   const dataUpdatedAt = client.getQueryState(options.queryKey)?.dataUpdatedAt ?? 0;
   const dataUpdateCount = client.getQueryState(options.queryKey)?.dataUpdateCount ?? 0;
@@ -217,15 +264,9 @@ export function useOwnVotesCurrentOrigin(
     locale,
     OWN_VOTES_SOURCE,
   ]);
-  const isAdmittedRead = (value: unknown): value is OwnVotesRead => {
+  const isPageResult = (value: unknown): value is OwnVotesRead => {
     const queryState = client.getQueryState(options.queryKey);
-    return (
-      queryState?.status === 'success' &&
-      queryState.data === value &&
-      isOwnVotesRead(value) &&
-      matches(value, origin.subject, cursor, locale, audience) &&
-      current()
-    );
+    return queryState?.status === 'success' && queryState.data === value && belongsToPage(value) && current();
   };
   const captureReturnOwner = useCallback(
     (previousResponseVersion = -1): OwnVotesReturnOwner => {
@@ -314,11 +355,10 @@ export function useOwnVotesCurrentOrigin(
     (read: OwnVotesRead, previousResponseVersion: number): Promise<unknown> | null => {
       if (responseVersion <= previousResponseVersion || consumedRouteResponse.current === responseVersion) return null;
       consumedRouteResponse.current = responseVersion;
-      if (current() && isOwnVotesRead(read) && matches(read, origin.subject, cursor, locale, audience))
-        client.setQueryData(options.queryKey, read);
+      if (current() && belongsToPage(read)) client.setQueryData(options.queryKey, read);
       return Promise.resolve({ isSuccess: true, data: read, responseVersion });
     },
-    [responseVersion, current, origin.subject, cursor, locale, client, options.queryKey, audience],
+    [responseVersion, current, belongsToPage, client, options.queryKey],
   );
 
   return {
@@ -331,7 +371,15 @@ export function useOwnVotesCurrentOrigin(
     viewKey,
     responseIdentity,
     coordinateAuthority,
-    isAdmittedRead,
+    isPageResult,
+    failedCheck,
+    retryCheck,
+    retrying:
+      failedCheck === 'access'
+        ? exposure.fetchStatus !== 'idle'
+        : failedCheck === 'session'
+          ? checkState?.fetchStatus !== 'idle'
+          : query.isFetching,
     isCurrent,
     captureReturnOwner,
     admitRouteResponse,
