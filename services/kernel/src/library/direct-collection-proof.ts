@@ -35,6 +35,7 @@ export function admitPopulation(
   limit: number,
   allowOwnerOverflow = false,
   visitorLimit = 0,
+  allowVisitorOrder = false,
 ) {
   const { membershipKind, authority, visibility, curatorAccountId, outputPublication } = metadata;
   const lost = !curatorAccountId || current.lostCurator;
@@ -56,6 +57,8 @@ export function admitPopulation(
       count + 1 <= visitorLimit
     )
       return { manual, count, expanded: true as const };
+    if (allowVisitorOrder && visibility !== 'private' && (!manual || !lost))
+      return { manual, count, visitor: true as const };
     throw new ProblemError('unsupported_query');
   }
   return { manual, count };
@@ -115,7 +118,7 @@ function consistentSupports(supports: Support[]) {
   return supports;
 }
 
-export function readableSupport({ original, terminal }: Support, anchors: ReadonlyMap<string, Anchor>) {
+export function readableSupport({ original, terminal }: EndpointPair, anchors: ReadonlyMap<string, Anchor>) {
   const from = anchors.get(original);
   const to = anchors.get(terminal);
   if (!from || !to || from.redirect !== (original === terminal ? null : terminal) || to.redirect !== null)
@@ -126,7 +129,7 @@ export function readableSupport({ original, terminal }: Support, anchors: Readon
 export function eligiblePopulation(observation: Observation, anchors: ReadonlyMap<string, Anchor>) {
   const eligible = new Set<string>();
   const evidence = observation.supports.map(({ occurrence, original, terminal }) => {
-    if (readableSupport({ original, terminal, occurrence }, anchors)) eligible.add(terminal);
+    if (readableSupport({ original, terminal }, anchors)) eligible.add(terminal);
     return [occurrence, original, terminal, anchors.get(original), anchors.get(terminal)];
   });
   return { subjectIds: Object.freeze([...eligible].sort()), digest: digest([observation.source, evidence]) };

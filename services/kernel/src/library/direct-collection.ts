@@ -1,5 +1,6 @@
-/** Both paths start with the same current Collection authority. Direct reads repeat the complete
- * observation at close. Only owner overflow can open an ordered request. */
+/** All paths start with current Collection authority. Only a verified owner overflow
+ * can open Members. A visitor range has no owner write or wake capability. */
+import { isDeepStrictEqual } from 'node:util';
 import type { AuthoritativeTime } from '../command/command.ts';
 import { visitorDisclosure } from './direct-collection-visitor.ts';
 import type { UnbuiltCollectionSource } from './canonical-source-wake.ts';
@@ -8,8 +9,7 @@ import { observeAnchors, visitCollection, type CollectionInput as Input } from '
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
-import { readSelectedPublicIdentityOutput } from '../semantic/identity-public-output-capture.ts';
-import { CollectionSourceLedger, NativeCollectionWork } from './collection-native-work.ts';
+import type { CollectionSourceLedger } from './collection-native-work.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
 import { requireCanonicalGeneration } from './collection-source.ts';
 import {
@@ -20,15 +20,14 @@ import {
 import type { CollectionPopulation, CompleteCollectionPopulation, WorkAllowance } from './contract/index.ts';
 import admission from './direct-collection-admission.sql';
 import supports from './direct-collection-supports.sql';
-import { requireLibraryDomain } from './domain-binding.ts';
-import { readPublicDisclosureRows } from './public-collection-members.ts';
+import { published } from './direct-collection-output.ts';
+import { openVisitorSource } from './direct-collection-ranges.ts';
 import {
   admitPopulation,
   completeCollection,
   curatedSupports,
   digest,
   eligiblePopulation,
-  publishedSupports,
   unavailable,
   visitorWindow,
 } from './direct-collection-proof.ts';
@@ -105,54 +104,8 @@ async function curated(
   };
 }
 
-async function published(
-  input: Input,
-  ledger: CollectionSourceLedger,
-  metadata: NativeCollectionMetadata,
-  count: number,
-  expanded: boolean,
-) {
-  const { pool, deadline, collectionId } = input;
-  const native = requireLibraryDomain().nativePublicOutput;
-  if (!native) unavailable();
-  const page = await ledger.run((allowance) =>
-    readSelectedPublicIdentityOutput(
-      pool,
-      {
-        collectionId,
-        sourceGeneration: metadata.sourceGeneration,
-        accountFree: metadata.curatorAccountId === null,
-        after: null,
-        limit: count,
-        ...(expanded && { visitorLimit: count + 1 }),
-      },
-      { deadline, allowance },
-      native,
-    ),
-  );
-  if (page.status === 'changed') throw new ProblemError('stale_cursor');
-  if (page.status !== 'ready' || page.more || page.rows.length !== count) unavailable();
-  if (page.generation !== metadata.outputGeneration || page.epoch !== metadata.stamp.epoch)
-    throw new ProblemError('stale_cursor');
-  const work = new NativeCollectionWork(ledger.allowance(), deadline);
-  try {
-    const rows = await readPublicDisclosureRows(pool, deadline, metadata.route, collectionId, page, work);
-    return {
-      source: digest([page.generation, page.digest, page.epoch, metadata.outputPublication]),
-      supports: publishedSupports(page.rows, rows),
-    };
-  } finally {
-    ledger.take(work.receipt());
-  }
-}
-
-async function observeSource(
-  input: Input,
-  ledger: CollectionSourceLedger,
-  at: AuthoritativeTime,
-  allowOrdered: boolean,
-) {
-  const { pool, deadline, access, actor, collectionId, limit } = input;
+async function readAuthority(input: Input, ledger: CollectionSourceLedger, at: AuthoritativeTime) {
+  const { pool, deadline, access, actor, collectionId } = input;
   const route = routeOf(collectionId);
   if (route === null) throw new ProblemError('not_found');
   const { metadata } = await ledger.run((allowance) =>
@@ -198,15 +151,58 @@ async function observeSource(
       ),
   );
   if (!current) throw new ProblemError('stale_cursor');
-  const owner = actor.kind === 'account' && actor.accountId === curator && routeOf(actor.accountId) === route;
-  const { manual, count, overflow, expanded } = admitPopulation(
+  return { metadata, current, visitorLimit, sealed };
+}
+
+async function observeSource(
+  input: Input,
+  ledger: CollectionSourceLedger,
+  at: AuthoritativeTime,
+  allowOrdered: boolean,
+) {
+  const { actor, collectionId, limit } = input;
+  const { metadata, current, visitorLimit, sealed } = await readAuthority(input, ledger, at);
+  const owner =
+    actor.kind === 'account' &&
+    actor.accountId === metadata.curatorAccountId &&
+    routeOf(actor.accountId) === metadata.route;
+  const visit =
+    allowOrdered &&
+    input.visitorOrder === true &&
+    metadata.visibility !== 'private' &&
+    (sealed || (metadata.authority === 'curated' && !owner && !current.lostCurator && !!metadata.curatorAccountId));
+  const { manual, count, overflow, expanded, visitor } = admitPopulation(
     metadata,
     current,
     limit,
     allowOrdered && owner,
     visitorLimit,
+    visit,
   );
-  const disclosure = count < visitorLimit ? visitorDisclosure(input, current.emptyInverse) : undefined;
+  const disclosure = !visitor && count < visitorLimit ? visitorDisclosure(input, current.emptyInverse) : undefined;
+  // Realm members may need a role-bound cut even when the raw count would fit a simple visitor packet.
+  if (visitor || (visit && expanded && !disclosure)) {
+    const source = await openVisitorSource(input, metadata, ledger, count, async (closing, fresh) => {
+      const { metadata: currentSource, current: status } = await readAuthority(input, closing, fresh);
+      if (currentSource.visibility === 'private' || (status.lostCurator && currentSource.visibility !== 'public'))
+        throw new ProblemError('not_found');
+      if (
+        currentSource.incarnation !== metadata.incarnation ||
+        currentSource.visibility !== metadata.visibility ||
+        currentSource.authority !== metadata.authority ||
+        currentSource.sourceGeneration !== metadata.sourceGeneration ||
+        currentSource.curatorAccountId !== metadata.curatorAccountId ||
+        currentSource.revision !== metadata.revision ||
+        currentSource.stamp.epoch !== metadata.stamp.epoch ||
+        currentSource.outputGeneration !== metadata.outputGeneration ||
+        !isDeepStrictEqual(currentSource.outputPublication, metadata.outputPublication) ||
+        current.lostCurator !== status.lostCurator ||
+        (manual && status.memberCount !== count)
+      )
+        throw new ProblemError('stale_cursor');
+    });
+    return { visitor: source };
+  }
   if (expanded && !disclosure) throw new ProblemError('unsupported_query');
   if (disclosure && count * 2 + Number(sealed) > ledger.allowance().remaining.candidateKeys)
     throw new ProblemError('unsupported_query');
@@ -242,7 +238,11 @@ async function observeSource(
 async function observe(input: Input, allowance: WorkAllowance, allowOrdered: boolean) {
   return visitCollection(input, allowance, async (ledger, at) => {
     const observation = await observeSource(input, ledger, at, allowOrdered);
-    if (observation.ordered) return observation;
+    if (observation.visitor) return { kind: 'visitor' as const, source: observation.visitor };
+    if (observation.ordered) {
+      if ('kind' in observation.ordered) return observation.ordered;
+      return { kind: 'ordered' as const, source: observation.ordered };
+    }
     const population = observation.disclosure
       ? await observation.disclosure(observation, ledger, at)
       : eligiblePopulation(
@@ -252,6 +252,7 @@ async function observe(input: Input, allowance: WorkAllowance, allowOrdered: boo
           ]),
         );
     return {
+      kind: 'direct' as const,
       direct: {
         ...population,
         ...(observation.expanded && { expanded: observation.expanded }),
@@ -264,7 +265,7 @@ async function observe(input: Input, allowance: WorkAllowance, allowOrdered: boo
 function repeat(input: Input) {
   return async (allowance: WorkAllowance) => {
     const result = await observe(input, allowance, false);
-    return 'direct' in result ? result.direct : unavailable();
+    return result.kind === 'direct' ? result.direct : unavailable();
   };
 }
 
@@ -272,15 +273,12 @@ export function readCompleteCollection(input: Input): Promise<CompleteCollection
   return completeCollection(input.allowance, repeat(input));
 }
 
-/** Only a count overflow on the authorized owner path can select derived work. */
+/** A request-local visitor source never enters the owner opening registry. */
 export async function readCollectionPopulation(
   request: Input,
 ): Promise<CollectionPopulation | UnbuiltCollectionSource> {
   const input = { ...request };
   const sample = await observe(input, input.allowance, true);
-  if ('ordered' in sample) {
-    if ('kind' in sample.ordered) return sample.ordered;
-    return { kind: 'ordered', source: sample.ordered };
-  }
+  if (sample.kind !== 'direct') return sample;
   return { kind: 'direct', population: await completeCollection(input.allowance, repeat(input), sample.direct) };
 }

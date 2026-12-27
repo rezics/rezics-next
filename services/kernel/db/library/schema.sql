@@ -10510,6 +10510,13 @@ CREATE INDEX collection_source_output_member_identity_original ON library.collec
 
 
 --
+-- Name: collection_source_output_member_restored; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX collection_source_output_member_restored ON library.collection_source_output_member USING btree (route, collection_id, generation, original_subject_id) WHERE (original_subject_id IS NOT NULL);
+
+
+--
 -- Name: collection_source_output_publication_account; Type: INDEX; Schema: library; Owner: -
 --
 

@@ -59,7 +59,7 @@ const lockCut = cut.sql.trimEnd().replace(/;$/, '') + ' FOR SHARE OF c,p,a,h,g,s
 async function readHead(
   client: Pick<PoolClient, 'query'>,
   metadata: NativeCollectionMetadata,
-  actor: LibraryAccountActor,
+  actor: CollectionInput['actor'],
   lock: boolean,
 ) {
   const identity = nativeSourceIdentity(metadata);
@@ -68,7 +68,7 @@ async function readHead(
   const values = nativeQueryValues(cut, {
     route: metadata.route,
     collection_id: metadata.collectionId,
-    owner_id: actor.accountId,
+    owner_id: metadata.curatorAccountId ?? unavailable(),
     visibility: metadata.visibility,
     source_generation: metadata.sourceGeneration,
     revision: metadata.revision,
@@ -101,11 +101,9 @@ async function readHead(
       metadata.visibility,
       row.generation,
       basis.digest,
-      actor.accountId,
-      actor.clientId,
-      actor.requestedBy,
-      actor.authnEpoch,
-      [...new Set(actor.scopes)].sort(),
+      ...(actor.kind === 'account'
+        ? [actor.accountId, actor.clientId, actor.requestedBy, actor.authnEpoch, [...new Set(actor.scopes)].sort()]
+        : [null]),
     ]),
   };
 }
@@ -136,6 +134,106 @@ async function disclosure(
   }
 }
 
+/** The curator selects structural custody only. Both readers use the same complete
+ * cut, live occurrence probes and change indexes. No owner opening is issued here. */
+export async function openCuratedReferences(
+  input: CollectionInput,
+  metadata: NativeCollectionMetadata,
+  opening: CollectionSourceLedger,
+) {
+  const { pool, actor, collectionId, deadline } = input;
+  const route = metadata.route;
+  if (
+    metadata.authority !== 'curated' ||
+    metadata.collectionId !== collectionId ||
+    routeOf(collectionId) !== route ||
+    !metadata.curatorAccountId ||
+    routeOf(metadata.curatorAccountId) !== route
+  )
+    unavailable();
+  const connection = <T>(read: (client: PoolClient) => Promise<T>) =>
+    withCollectionReadConnection(pool, deadline, read);
+  const head = (ledger: CollectionSourceLedger) =>
+    ledger.bounded(cutCost, () => connection((client) => readHead(client, metadata, actor, false)));
+  const pinned = await head(opening);
+  if (!pinned) return null;
+  const ref = { route, collection_id: collectionId, generation: pinned.generation };
+  return {
+    pinned,
+    head,
+    async range(ledger: CollectionSourceLedger, after: string | null, limit: number) {
+      const start = resumeCollection(after, pinned.digest, route);
+      const rows = await ledger.bounded(
+        {
+          candidateKeys: limit,
+          nativeRows: 8 + 8 * limit,
+          nativePoints: 1 + limit,
+          witnessKeys: limit,
+          emptySeeks: 1,
+          statements: 1,
+          bytes: Buffer.byteLength(range.sql) + 512 + 512 * limit,
+        },
+        () =>
+          connection((client) =>
+            nativeSourceQuery(client, range, {
+              ...ref,
+              limit,
+              terminal: start?.terminal ?? null,
+              original: start?.original ?? null,
+              occurrence: start?.occurrence ?? null,
+            }),
+          ),
+        (page) => ({ candidateKeys: page.length, witnessKeys: page.length, emptySeeks: Number(!page.length) }),
+      );
+      return {
+        rows,
+        settle: (readable: readonly boolean[]) => settleCollection(pinned.digest, route, start, limit, rows, readable),
+      };
+    },
+    async prove(ledger: CollectionSourceLedger, keys: readonly CollectionWitness[]) {
+      const n = keys.length;
+      const present = await ledger.bounded(
+        {
+          nativeRows: 8 + 8 * n,
+          nativePoints: 2 * n,
+          witnessKeys: n,
+          emptySeeks: 1,
+          statements: 1,
+          bytes: Buffer.byteLength(points.sql) + 512 + 384 * n,
+        },
+        () =>
+          connection((client) =>
+            nativeSourceQuery(client, points, {
+              ...ref,
+              terminals: keys.map((k) => k.terminal),
+              originals: keys.map((k) => k.original),
+              occurrences: keys.map((k) => k.occurrence),
+            }),
+          ),
+      );
+      const supported = new Set(present.map((point) => point.terminal));
+      if (supported.size !== n || keys.some((key) => !supported.has(key.terminal)))
+        throw new ProblemError('stale_cursor');
+    },
+    async affected(ledger: CollectionSourceLedger, keys: string[]) {
+      const n = keys.length;
+      const match = await ledger.bounded(
+        {
+          nativeRows: 8 + 8 * n,
+          nativePoints: 2 * n,
+          witnessKeys: n,
+          emptySeeks: 1,
+          statements: 1,
+          bytes: Buffer.byteLength(affected.sql) + 512 + 64 * n,
+        },
+        () => connection((client) => nativeSourceQuery(client, affected, { ...ref, ids: keys })),
+      );
+      if (typeof match?.affected !== 'boolean') unavailable();
+      return match.affected;
+    },
+  };
+}
+
 export async function openOrderedSource(
   input: Owner,
   metadata: NativeCollectionMetadata,
@@ -152,13 +250,9 @@ export async function openOrderedSource(
   )
     unavailable();
   requireReader(input);
-  const connection = <T>(read: (client: PoolClient) => Promise<T>) =>
-    withCollectionReadConnection(pool, deadline, read);
-  const head = (ledger: CollectionSourceLedger) =>
-    ledger.bounded(cutCost, () => connection((client) => readHead(client, metadata, actor, false)));
-  const pinned = await head(opening);
-  if (!pinned) return unbuiltCollectionSource(input, metadata, opening.receipt(), () => requireReader(input));
-  const ref = { route, collection_id: collectionId, generation: pinned.generation };
+  const references = await openCuratedReferences(input, metadata, opening);
+  if (!references) return unbuiltCollectionSource(input, metadata, opening.receipt(), () => requireReader(input));
+  const { pinned, head } = references;
   const current = (observed: typeof pinned | null) => {
     requireReader(input);
     if (!observed) unavailable();
@@ -207,7 +301,6 @@ export async function openOrderedSource(
       const { result, work } = await visit(allowance, async (ledger, at) => {
         if (!Number.isSafeInteger(requested) || requested < 1 || requested > ORDINARY_COLLECTION_PAGE_LIMIT)
           unavailable();
-        const start = resumeCollection(after, pinned.digest, route);
         const roles = profile(reader, at);
         let limit = requested;
         if (roles) {
@@ -225,30 +318,9 @@ export async function openOrderedSource(
           limit = Math.min(requested, Math.floor((ledger.allowance().remaining.nativePoints - fixed) / perPair));
           if (limit < 1) unavailable();
         }
-        const rows = await ledger.bounded(
-          {
-            candidateKeys: limit,
-            nativeRows: 8 + 8 * limit,
-            nativePoints: 1 + limit,
-            witnessKeys: limit,
-            emptySeeks: 1,
-            statements: 1,
-            bytes: Buffer.byteLength(range.sql) + 512 + 512 * limit,
-          },
-          () =>
-            connection((client) =>
-              nativeSourceQuery(client, range, {
-                ...ref,
-                limit,
-                terminal: start?.terminal ?? null,
-                original: start?.original ?? null,
-                occurrence: start?.occurrence ?? null,
-              }),
-            ),
-          (page) => ({ candidateKeys: page.length, witnessKeys: page.length, emptySeeks: Number(!page.length) }),
-        );
-        const readable = await disclosure(input, ledger, at, rows, reader, source);
-        return settleCollection(pinned.digest, route, start, limit, rows, readable);
+        const page = await references.range(ledger, after, limit);
+        const readable = await disclosure(input, ledger, at, page.rows, reader, source);
+        return page.settle(readable);
       });
       return { ...result, work };
     },
@@ -257,29 +329,7 @@ export async function openOrderedSource(
         const keys = collectionPoints(witnesses, route);
         profile(reader, at);
         if (!keys.length) return;
-        const n = keys.length;
-        const present = await ledger.bounded(
-          {
-            nativeRows: 8 + 8 * n,
-            nativePoints: 2 * n,
-            witnessKeys: n,
-            emptySeeks: 1,
-            statements: 1,
-            bytes: Buffer.byteLength(points.sql) + 512 + 384 * n,
-          },
-          () =>
-            connection((client) =>
-              nativeSourceQuery(client, points, {
-                ...ref,
-                terminals: keys.map((k) => k.terminal),
-                originals: keys.map((k) => k.original),
-                occurrences: keys.map((k) => k.occurrence),
-              }),
-            ),
-        );
-        const supported = new Set(present.map((point) => point.terminal));
-        if (supported.size !== n || keys.some((key) => !supported.has(key.terminal)))
-          throw new ProblemError('stale_cursor');
+        await references.prove(ledger, keys);
         const readable = await disclosure(input, ledger, at, keys, reader, source);
         if (!readable.every(Boolean)) throw new ProblemError('stale_cursor');
       });
@@ -290,20 +340,7 @@ export async function openOrderedSource(
         if (!Array.isArray(ids) || ids.length > 100 || ids.some((id) => routeOf(id) === null)) unavailable();
         const keys = [...new Set(ids)];
         if (!keys.length) return false;
-        const n = keys.length;
-        const match = await ledger.bounded(
-          {
-            nativeRows: 8 + 8 * n,
-            nativePoints: 2 * n,
-            witnessKeys: n,
-            emptySeeks: 1,
-            statements: 1,
-            bytes: Buffer.byteLength(affected.sql) + 512 + 64 * n,
-          },
-          () => connection((client) => nativeSourceQuery(client, affected, { ...ref, ids: keys })),
-        );
-        if (typeof match?.affected !== 'boolean') unavailable();
-        return match.affected;
+        return references.affected(ledger, keys);
       });
       return { affected: result, work };
     },

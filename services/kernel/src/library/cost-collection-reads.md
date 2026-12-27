@@ -40,7 +40,7 @@ still apply independently of compatibility accounting.
 
 [Population admission](direct-collection.ts) uses the authorized count plus one key for direct exhaustion.
 Only a live, same-route curator with a verified request can use the [ordered path](direct-collection-ordered.ts)
-when a curated count exceeds that window. Other readers and published selections retain the direct limit.
+when a curated count exceeds that window. A funded visitor takes the read-only ranges below.
 The canonical producer indexes live Subject placements independently of Everything. Non-Subject items count
 toward admission and have no Subject reference.
 
@@ -65,6 +65,23 @@ toward admission and have no Subject reference.
 - [Change detection](direct-collection-affected.sql) uses two indexed prefix probes per distinct changed ID
   (up to 100), covering denied and excluded supports too. Search owns complete change coverage, reader
   validity and order. Current page proofs alone cannot certify an unchanged result.
+
+## Shared Collection ranges
+
+A [visitor turn](direct-collection-ranges.ts) pays Collection metadata, admission, resource authorization
+and the complete current cut at both ends, including a change-only turn. It consumes no Members slot.
+Curated ranges, points and change probes use the same statements as ordered owner results. Each mode
+charges disclosure per raw pair on advance and per supplied witness on proof. Anonymous and signed
+readers use the current visitor policy. Missing or obsolete curated heads supply no range.
+
+For [sealed output](direct-collection-output.ts), the two selected checks use zero-width reads.
+Both pay actual accepted bytes and native authority. The intervening [immutable range](direct-collection-output-range.sql)
+charges up to 101 selected keys, including lookahead. The last consumed retained key controls the frontier.
+[Proof](direct-collection-output-points.sql) takes one exact point per witness. Range and proof each
+[restore](public-collection-members.ts) every consumed key, one complete header plus one member point per key.
+[Changes](direct-collection-output-affected.sql) use up to three prefix probes per changed key, including
+the restored original index. A page seek of s and its proof consume at most 2s candidates across Search
+and Library. Every operation remains subject to the shared point, byte and deadline limits.
 
 ## Public Collection discovery summaries
 
