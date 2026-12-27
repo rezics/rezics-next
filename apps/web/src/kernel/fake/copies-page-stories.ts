@@ -1,3 +1,4 @@
+import { scanFixture, type ScanMode } from './shelf-scan';
 import accounts from '../recorded/accounts.json';
 import { resetCopyKindsStory } from './copies-kinds';
 import { storyAccountId, storyViewerId } from './identities';
@@ -5,6 +6,7 @@ import type { FakeRoute } from '../fake-modules.ts';
 import recording from '../recorded/library-copies.json';
 
 export type CopiesStoryMode =
+  | ScanMode
   | 'none'
   | 'one'
   | 'many'
@@ -19,6 +21,7 @@ export type CopiesStoryMode =
   | 'platforms'
   | 'exact-copy';
 const created = new Map<string, { id: string; subjectId: string; subject: unknown }>();
+let scan: ReturnType<typeof scanFixture> | undefined;
 let mode: CopiesStoryMode = 'many';
 let exactCopyRead: { accountId: string; id: string; status: number } | undefined;
 
@@ -29,6 +32,7 @@ export function setCopiesStoryMode(
 ): void {
   resetCopyKindsStory();
   mode = next;
+  scan = next.startsWith('scan') ? scanFixture(next as ScanMode) : undefined;
   holdings = inventory;
   created.clear();
   exactCopyRead = undefined;
@@ -176,6 +180,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/copies',
     story: ({ request }) => {
+      if (scan) return scan(request);
       if (mode === 'platforms') return platformInventory(request);
       if (mode === 'exact-copy') return { status: 200, copies: exactStoryCopies(), next: null };
       if (mode === 'denied-list') return { status: 403, code: 'forbidden' };
@@ -238,6 +243,7 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path: '/v1/copies',
     story: async ({ request }) => {
+      if (scan) return scan(request);
       if (mode === 'none' && storyAccountId() === accounts.accounts[0]!.id) {
         const input = (await request.json()) as { subjectId: string };
         const { isGameShowcase, gameSummary } = await import('../fixtures/game-showcase');
