@@ -90,6 +90,55 @@ async function mounted() {
   };
 }
 
+test('Editing a namesake series keeps the volume as holder and its exact target through an empty review', async () => {
+  const ui = await mounted();
+  const { within, user, click, render, RelationEditor, relationFixture, m, region } = ui;
+  try {
+    const { mangaFixture, mangaVolumeId, otherSeriesId, addNamesakeSeries } =
+      await import('../src/kernel/fake/catalogue-manga-profile');
+    const volume = mangaFixture().reads.get(mangaVolumeId)!;
+    addNamesakeSeries(volume);
+    const fixture = relationFixture('ready', 'en', volume);
+    const initial = await fixture.transport.read();
+    await render(
+      h(RelationEditor, {
+        id: mangaVolumeId,
+        locale: 'en',
+        initial,
+        transport: fixture.transport,
+        initialProperty: 'wdt:P179',
+        autoOpen: true,
+        search: async () => [],
+      }),
+    );
+    const scope = region();
+    const edit = within(scope).getByRole('button', { name: m.relation_edit_existing(), description: /position: 2a/ });
+    expect(within(scope).queryByRole('textbox', { name: 'position' })).toBeNull();
+    await act(async () => user.click(edit));
+    const position = within(scope).getByRole('textbox', { name: 'position' }) as HTMLInputElement;
+    expect(position.value).toBe('2a');
+    await act(async () => {
+      await user.clear(position);
+      await user.type(position, '3');
+    });
+    await click(scope, m.relation_review_slot());
+    const review = within(scope).getByRole('region', { name: m.relation_review_slot() });
+    expect(review.textContent).toContain(m.candidate_empty());
+    expect(review.textContent).toContain('The Paper Observatory');
+    expect(review.querySelector('code')?.textContent).toContain(otherSeriesId.slice(-6));
+    expect(fixture.calls.filter((call) => call.path.endsWith('/candidates'))).toEqual([
+      expect.objectContaining({
+        method: 'GET',
+        path: `/v1/subjects/${mangaVolumeId}/candidates`,
+        query: expect.objectContaining({ property: 'wdt:P179', target: otherSeriesId }),
+      }),
+    ]);
+    expect(position.value).toBe('3');
+  } finally {
+    await ui.close();
+  }
+});
+
 test('Relation Editor proposal/exact-slot family keeps independent native associations, complete evidence and deliberate native review/recovery', async () => {
   const ui = await mounted();
   const {
