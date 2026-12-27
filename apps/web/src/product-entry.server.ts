@@ -78,7 +78,7 @@ export async function productEntryResponse(
     if (!productOwnsPath(site, path)) {
       // Do not distinguish a concealed Zone from guesses at neighboring Zone addresses.
       if ('zoneId' in site && path.startsWith('/zones/')) return unavailable();
-      const exit = productExit(url, env.PUBLIC_ORIGIN);
+      const exit = productExit(url, env.PUBLIC_ORIGIN, site);
       return exit ? redirect(exit) : unavailable();
     }
   }

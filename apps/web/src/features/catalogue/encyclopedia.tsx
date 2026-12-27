@@ -1,4 +1,5 @@
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
+import { productAnchor } from '../../product-entry-navigation';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -176,6 +177,8 @@ function EntryLookup({
     void router.navigate({ href: event.currentTarget.getAttribute('href')! });
   }
   function destination(href: string) {
+    const target = productAnchor(router, href);
+    if (target !== href) return { href: target };
     return { href, 'data-history-return-key': href, onClick: open };
   }
   return (

@@ -3,11 +3,16 @@ import { subjectViewHref } from '../../subject/subject-href';
 import { candidateContext } from './candidate-context';
 import type { SourcesPageData } from './subject-sources';
 import { valueExplanationHref, type ValueAddress, type ValuePage } from './value-explanation';
+import {
+  valueCitations,
+  valueField as field,
+  valueFieldPrefix as prefix,
+  valueEvidenceFragment,
+} from './value-address';
+
+export { valueCitations } from './value-address';
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
-const field = /^[a-zA-Z][\w-]*:[\w.-]+$/;
-const prefix = '#field-evidence=';
-export const valueCitations = '#value-citations';
 
 // A navigation hint only. Never use a fragment to request a statement or to infer disclosure.
 async function fingerprint(address: ValueAddress, locale: string, realm?: string) {
@@ -39,9 +44,9 @@ export async function valueEvidenceHref(
 }
 
 export async function resolveValueEvidence(page: SourcesPageData, locale: string, hash: string, signal?: AbortSignal) {
-  if (!hash.startsWith(prefix) || hash.length > prefix.length + 256 + 65 || page.selectedSynopsis) return;
-  const [property, token, extra] = hash.slice(prefix.length).split('~');
-  if (!property || !field.test(property) || !token || !/^[a-f0-9]{64}$/.test(token) || extra !== undefined) return;
+  const location = valueEvidenceFragment(hash);
+  if (!location || page.selectedSynopsis) return;
+  const { property, token } = location;
   const { id, realm, context } = page;
   if (!uuid.test(id)) return;
   if (realm !== undefined) {

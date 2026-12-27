@@ -1,4 +1,10 @@
 import type { PublishedConversation } from '@rezics/document/conversation';
+import * as v from 'valibot';
+
+// Published IDs use random UUIDs independent of the account partition.
+export const uuid = v.pipe(v.string(), v.uuid());
+
+export const roleFilter = v.picklist(['about', 'generatedBy', 'participant', 'application']);
 
 type PublicAddress = Pick<PublishedConversation, 'id' | 'revisionId'>;
 

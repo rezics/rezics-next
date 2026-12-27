@@ -1,0 +1,144 @@
+import { expect, test } from 'bun:test';
+import { atlasPath } from '@rezics/document/atlas';
+import { readingHref } from '../src/conversations/addresses';
+import { knowledgeExactHref } from '../src/knowledge/public-address';
+import { productExit, productLink, type ProductSite } from '../src/product-entry-navigation';
+import { productEntryResponse } from '../src/product-entry.server';
+import { zoneRouteHref } from '../src/zones/visit';
+
+const website = 'https://www.example.test';
+const origin = 'https://notes.example.test';
+const site: ProductSite = { entry: { origin, mode: 'site', product: 'notes' }, website };
+const id = '0193ca00-0000-7000-8000-000000000001';
+const revision = '0193ca00-0000-7000-8000-000000000002';
+const publication = '0193ca00-0000-7000-8000-000000000003';
+const digest = 'd'.repeat(64);
+const document = knowledgeExactHref('fr', id, revision, {
+  sha256: digest,
+  blockId: 'paragraph-2',
+  publicationId: publication,
+});
+const subject = '/fr/subjects/' + id + '/title';
+const list = '/fr/collections/' + id;
+const member = list + '/members/' + revision;
+const atlas = atlasPath('fr', {
+  id,
+  revision: 12,
+  sheet: 'north',
+  at: -25,
+  branch: 'first visit',
+  marker: 'door',
+  layers: ['ground'],
+});
+
+function blocked(): never {
+  throw new Error('Exits must not serve a page, resolve a reader or contact Kernel');
+}
+
+function request(path: string) {
+  return productEntryResponse(
+    new Request(origin + path),
+    {
+      PUBLIC_ORIGIN: website,
+      SITE_ORIGINS: [website, origin].join(','),
+      PRODUCT_ENTRIES: JSON.stringify([site.entry]),
+      READS_10S: { limit: blocked },
+      READS_60S: { limit: blocked },
+    },
+    { client: blocked, serve: blocked, sessionApi: () => undefined, manifest: () => undefined },
+  );
+}
+
+test('the Worker and router reconstruct public pins without workspace fields', async () => {
+  for (const path of [
+    document,
+    atlas,
+    '/fr/cite?source=' + id,
+    '/fr/catalogue/compare?left=' + id + '&right=' + revision + '&view=different',
+    '/fr/knowledge/research?' + new URLSearchParams({ evidence: '1|' + document }),
+    subject + '/sources?provider=vndb&digest=' + digest,
+  ]) {
+    const input = path + '&session=secret&note=private&revealed=mine&return_to=elsewhere';
+    const response = await request(input);
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe(website + path + '#');
+    expect(productLink(new URL(origin + input + '#private'), site)).toBe(website + path + '#');
+  }
+  const create = '/fr/knowledge/new?' + new URLSearchParams({ subjectId: id, citation: document });
+  const research: ProductSite = {
+    entry: { origin: 'https://research.example.test', mode: 'site', product: 'research' },
+    website,
+  };
+  const input = new URL(create + '&body=private', research.entry.origin);
+  expect(productLink(input, research)).toBe(website + create + '#');
+  const own = new URL(document + '&returnTo=local#local', research.entry.origin);
+  expect(productLink(own, research)).toBe(own.href);
+  expect(productLink(input, undefined)).toBe(input.href);
+});
+
+test('List and Zone returns keep the selected occurrence without admitting an arbitrary backlink', async () => {
+  const occurrence = member + '?layout=grid#collection-member-' + revision;
+  const direct = await request(member + '?layout=grid&view=context&cursor=private');
+  expect(direct.headers.get('location')).toBe(
+    website + member + '?layout=grid&view=context#collection-member-' + revision,
+  );
+  const visit = (via: string) => subject + '?' + new URLSearchParams({ via });
+  const listVisit = visit(member + '?layout=grid&returnTo=private#wrong-row');
+  expect(productLink(new URL(listVisit, origin), site)).toBe(website + visit(occurrence) + '#');
+  const club: ProductSite = {
+    entry: { origin: 'https://club.example.test', mode: 'site', zoneId: publication },
+    website,
+  };
+  const route = zoneRouteHref('fr', publication, 'shelf', 'next_2', undefined, 'items.' + id);
+  const selected = '/fr/zones/' + publication + '/subjects/' + id + '?' + new URLSearchParams({ via: route });
+  expect(productLink(new URL(selected, origin), site)).toBe(website + selected + '#');
+  expect(productLink(new URL(visit(route), club.entry.origin), club)).toBe(website + visit(route) + '#');
+  for (const invalid of [
+    route.replace(publication, revision),
+    route.replace('/fr/', '/en/'),
+    route + '&code=secret',
+    '//outside.example.test/',
+  ]) {
+    expect(productLink(new URL(visit(invalid), club.entry.origin), club)).toBe(website + subject + '#');
+  }
+});
+
+test('only native fragments for the selected reading surface survive browser navigation', () => {
+  const turn = readingHref(
+    'fr',
+    { id: '0193ca00-0000-4000-8000-000000000004', revisionId: '0193ca00-0000-4000-8000-000000000005' },
+    'm-1',
+  );
+  const passage = '?block=answer&offset=4&length=19&sha256=' + digest;
+  const fact = subject + '/value?property=rezics%3Aauthor&statement=' + revision;
+  const link = (href: string) => productLink(new URL(href, origin), site);
+  for (const href of [
+    turn,
+    turn + passage,
+    subject + '/details#detail-history',
+    subject + '/details#candidate-review',
+    fact + '#value-citations',
+  ]) {
+    expect(link(href)).toBe(website + href);
+  }
+  expect(link(turn + passage + '&text=private')).toBe(website + turn.split('#')[0] + '#');
+  expect(link(subject + '/details#detail-history?draft=secret')).toBe(website + subject + '/details#');
+  expect(link(subject + '/gallery#detail-history')).toBe(website + subject + '/gallery#');
+});
+
+test('malformed exact selectors never turn into latest or partially selected results', async () => {
+  for (const invalid of [
+    document + '&revisionId=' + id,
+    '/fr/knowledge/documents/' + id + '?blockId=private',
+    atlas + '&revision=14',
+    '/fr/atlases/' + id + '?marker=door',
+    '/fr/knowledge/research?' + new URLSearchParams({ evidence: '2|' + document }),
+    '/fr/cite?source=private',
+    '/fr/search?q=' + 'x'.repeat(513),
+  ]) {
+    expect(productExit(new URL(invalid, origin), website)).toBeUndefined();
+    const response = await request(invalid);
+    expect(response.status).toBe(404);
+    expect(response.headers.has('location')).toBe(false);
+  }
+});

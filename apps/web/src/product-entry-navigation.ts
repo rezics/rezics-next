@@ -1,6 +1,24 @@
-import { locales } from './paraglide/runtime.js';
-import { isApplicationDocument } from './paths/address';
-import { productOwnsPath, type ProductEntry } from './product-entry-config';
+import { isView } from '@rezics/composition';
+import { atlasPath, atlasView } from '@rezics/document/atlas';
+import type { AnyRouter } from '@tanstack/react-router';
+import { is } from 'valibot';
+import { messageFragment } from './conversations/citation';
+import { roleFilter, uuid } from './conversations/addresses';
+import { encyclopediaFieldForFragment } from './features/catalogue/encyclopedia-sections';
+import { characterReturn } from './features/catalogue/game-content-visit';
+import { sourceObservationSelection } from './features/catalogue/source-observation/contract';
+import { comparisonSearch } from './features/catalogue/subject-comparison/address';
+import { valueCitations, valueEvidenceFragment, valueField, valueRequest } from './features/catalogue/value-address';
+import { validatePageNode, validatePageRealm } from './features/pages/view-cursor';
+import { knowledgeDocumentRequest, knowledgeExactHref, knowledgeIdPattern } from './knowledge/public-address';
+import { citationSource, sharedPublicationSources } from './knowledge/public-reference';
+import { isWithinGlobalSearchQueryLimit } from './search/query-text-limit';
+import { collectionFindTarget, sharedCollectionMemberReturn } from './subject/collection-return';
+import { referenceId } from './subject/pasted-reference';
+import { zoneSubjectVisitReturn, zoneVisitReturn } from './zones/visit';
+import { baseLocale, locales } from './paraglide/runtime.js';
+import { isApplicationDocument, routedIdPattern } from './paths/address';
+import { exactHttpsOrigin, productOwnsPath, type ProductEntry } from './product-entry-config';
 
 export type ProductSite = { entry: ProductEntry; website: string };
 
@@ -21,32 +39,215 @@ export function productRoute(pathname: string) {
   return { locale, path: locale ? pathname.slice(locale.length + 1) || '/' : pathname };
 }
 
-/** Only a document destination can leave a site. Never relay arbitrary parameters, service paths or fragments. */
-export function productExit(url: URL, website: string): string | undefined {
-  const { path } = productRoute(url.pathname);
+const routedId = new RegExp('^' + routedIdPattern + '$');
+const localOrigin = 'https://rezics.invalid';
+const addressLimit = 32_768;
+
+// Only select fields the destination consumes. Never let a repeated pin become a different visit.
+function select(url: URL, ...names: string[]) {
+  const result: Record<string, string> = {};
+  for (const name of names) {
+    const values = url.searchParams.getAll(name);
+    const value = values[0];
+    if (value === undefined) continue;
+    if (values.length > 1 || /[\u0000-\u001f\u007f]/u.test(value)) throw new Error('Invalid public selector');
+    result[name] = value;
+  }
+  return result;
+}
+
+function listResult(url: URL, path: string, locale: string) {
+  const { layout, view } = select(url, 'layout', 'view');
+  const target = new URL('/' + locale + path, localOrigin);
+  if (layout === 'list' || layout === 'grid') target.searchParams.set('layout', layout);
+  const shared = sharedCollectionMemberReturn(target, locale);
+  if (shared) {
+    const member = new URL(shared, localOrigin);
+    if (view === 'context') member.searchParams.set('view', view);
+    return member;
+  }
+  const match = /^\/collections\/([^/]+)$/.exec(path);
+  if (!match || !referenceId.test(match[1]!)) return;
+  const occurrence = /^#collection-member-(.+)$/.exec(url.hash)?.[1];
+  if (occurrence && referenceId.test(occurrence)) target.hash = url.hash;
+  else target.hash = collectionFindTarget(url.hash)?.hash ?? '';
+  return target;
+}
+
+// Subject visits may retain one native List occurrence or a same-language Zone locator.
+// Private shelf cursors, saved queries and arbitrary nested return URLs do not cross sites.
+function subjectOrigin(href: string, locale: string, id: string, entry?: ProductEntry) {
+  if (!href.startsWith('/' + locale + '/') || /[\\\u0000-\u001f\u007f]/u.test(href)) return;
+  const source = new URL(href, localOrigin);
+  if (source.pathname !== href.split(/[?#]/, 1)[0]) return;
+  const { path } = productRoute(source.pathname);
+  if (path.startsWith('/collections/')) {
+    const list = listResult(source, path, locale);
+    if (list?.hash.startsWith('#collection-member-')) return list.pathname + list.search + list.hash;
+  }
+  const parts = path.split('/');
+  if (parts[1] !== 'zones' || (entry && 'zoneId' in entry && parts[2] !== entry.zoneId)) return;
+  return parts[3] === 'subjects' ? zoneSubjectVisitReturn(href, id, locale) : zoneVisitReturn(href, locale);
+}
+
+function subjectResult(
+  url: URL,
+  target: URL,
+  id: string,
+  view: string | undefined,
+  locale: string,
+  entry?: ProductEntry,
+) {
+  if (!referenceId.test(id)) return;
+  if (view === 'value') {
+    const fields = select(url, 'property', 'statement', 'context', 'realm');
+    const value = valueRequest({ ...fields, id, locale });
+    if (!valueField.test(value.property)) return;
+    if (url.hash === valueCitations) target.hash = valueCitations;
+    target.search = new URLSearchParams(fields).toString();
+    return target;
+  }
+  if (view && view !== 'sources' && !isView(view)) return target;
+  const { realm, node, via } = select(url, 'realm', 'node', 'via');
+  const selectedRealm = validatePageRealm(realm);
+  const selectedNode = isView(view) ? validatePageNode(node) : undefined;
+  if (selectedRealm) target.searchParams.set('realm', selectedRealm);
+  if (selectedNode) target.searchParams.set('node', selectedNode);
+  if (via) {
+    const source = subjectOrigin(via, locale, id, entry);
+    if (source) target.searchParams.set('via', source);
+  }
+  if (view === 'sources') {
+    const selection = select(url, 'provider', 'digest');
+    if (Object.keys(selection).length && !sourceObservationSelection(selection)) return;
+    for (const [key, value] of Object.entries(selection)) target.searchParams.set(key, value);
+  }
+  const { hash } = url;
+  if (
+    (view === 'details' && (encyclopediaFieldForFragment(hash) || (!realm && hash === '#candidate-review'))) ||
+    (view === 'sources' && (hash === '#subject-sources-heading' || valueEvidenceFragment(hash))) ||
+    (view === 'characters' && characterReturn(hash)) ||
+    (!view && (hash === '#subject-heading' || hash === '#connections')) ||
+    (selectedNode && hash === '#' + selectedNode)
+  )
+    target.hash = hash;
+  return target;
+}
+
+function publicResult(url: URL, path: string, locale: string, entry?: ProductEntry) {
+  const target = new URL('/' + locale + path, localOrigin);
+  const parts = path.split('/');
+  const id = parts[2];
+  if (path === '/search') {
+    const { q } = select(url, 'q');
+    if (q !== undefined) {
+      if (!isWithinGlobalSearchQueryLimit(q)) return;
+      target.searchParams.set('q', q);
+    }
+  } else if (path === '/catalogue/compare') {
+    const comparison = comparisonSearch(select(url, 'left', 'right', 'view'));
+    if (!comparison) return;
+    target.search = new URLSearchParams(comparison).toString();
+  } else if (path === '/cite') {
+    const { source } = select(url, 'source');
+    if (source !== undefined) {
+      if (!referenceId.test(source)) return;
+      target.searchParams.set('source', source.toLowerCase());
+    }
+  } else if (path === '/conversations') {
+    const filters = select(url, 'subjectId', 'role');
+    if (
+      !filters.subjectId ||
+      !routedId.test(filters.subjectId) ||
+      (filters.role !== undefined && !is(roleFilter, filters.role))
+    )
+      return;
+    target.search = new URLSearchParams(filters).toString();
+  } else if (parts[1] === 'conversations' && id && parts.length === 3) {
+    const { revisionId } = select(url, 'revisionId');
+    if (!is(uuid, id) || (revisionId !== undefined && !is(uuid, revisionId))) return;
+    if (revisionId) {
+      target.searchParams.set('revisionId', revisionId);
+      target.hash = messageFragment(url.hash) ?? '';
+    }
+  } else if (path === '/knowledge/new') {
+    const fields = select(url, 'subjectId', 'citation');
+    if (fields.subjectId !== undefined && !knowledgeIdPattern.test(fields.subjectId)) return;
+    if (fields.citation !== undefined && (!fields.subjectId || !citationSource(fields.citation, fields.subjectId)))
+      return;
+    target.search = new URLSearchParams(fields).toString();
+  } else if (path === '/knowledge/research') {
+    const { evidence } = select(url, 'evidence');
+    if (evidence !== undefined) {
+      if (!sharedPublicationSources(evidence, locale)) return;
+      target.searchParams.set('evidence', evidence);
+    }
+  } else if (parts[1] === 'knowledge' && id === 'documents' && parts.length === 4) {
+    const pins = select(url, 'revisionId', 'sha256', 'blockId', 'publicationId');
+    const request = knowledgeDocumentRequest(parts[3]!, pins.revisionId, locale, pins);
+    if (!request) return;
+    if (request.revisionId)
+      return new URL(knowledgeExactHref(locale, request.documentId, request.revisionId, request.citation), localOrigin);
+  } else if (
+    parts[1] === 'atlases' &&
+    id &&
+    id !== 'new' &&
+    (parts.length === 3 || (parts.length === 4 && (parts[3] === 'copy' || parts[3] === 'edit')))
+  ) {
+    if (url.searchParams.has('invalid')) return;
+    const atlas = atlasView(id, select(url, 'revision', 'sheet', 'at', 'branch', 'marker', 'layers'));
+    if (!atlas) return;
+    return new URL(atlasPath(locale, atlas), localOrigin);
+  } else if (parts[1] === 'collections' && id && id !== 'new' && (parts.length === 3 || parts[3] === 'members')) {
+    return listResult(url, path, locale);
+  } else if (parts[1] === 'subjects' && id && parts.length <= 5) {
+    return subjectResult(url, target, id, parts[4], locale, entry);
+  } else if (parts[1] === 'zones' && id && routedId.test(id)) {
+    const subject = parts[3] === 'subjects' && parts[4];
+    const query = subject ? select(url, 'via') : select(url, 'selection', 'cursor', 'focus');
+    target.search = new URLSearchParams(query).toString();
+    const route = target.pathname + target.search;
+    const visit = subject ? zoneSubjectVisitReturn(route, subject, locale) : zoneVisitReturn(route, locale);
+    if (!visit) return;
+    return new URL(visit, localOrigin);
+  }
+  return target;
+}
+
+/** Keep the destination pinned to Main. Invalid explicit pins must never reopen the latest publication. */
+export function productExit(url: URL, website: string, entry?: ProductEntry): string | undefined {
+  if (url.href.length > addressLimit || !exactHttpsOrigin(website)) return;
+  const { path, locale } = productRoute(url.pathname);
   if (path.includes('//') || /\\|%(?:2f|5c|25|00)/i.test(path)) return;
   if (path !== '/' && !isApplicationDocument(path)) return;
-  if (path === '/library/entry' || /^\/orders\/[^/]+\/status$/.test(path)) return;
-  const destination = new URL(website);
-  destination.pathname = url.pathname;
-  // Rebuild only the public selectors for the destination. Its route still validates the complete input.
-  const copy = (...keys: string[]) => {
-    for (const key of keys) {
-      for (const value of url.searchParams.getAll(key)) destination.searchParams.append(key, value);
-    }
-  };
-  if (path === '/search') copy('q');
-  if (path === '/catalogue/compare') copy('left', 'right');
-  if (path === '/conversations') copy('subjectId', 'role');
-  if (/^\/conversations\/[^/]+$/.test(path)) copy('revisionId');
-  if (/^\/knowledge\/documents\/[^/]+$/.test(path)) copy('revisionId', 'publicationId', 'sha256', 'blockId');
-  return destination.href + '#';
+  const documentPath = path.replace(/\/$/, '');
+  if (documentPath === '/library/entry' || /^\/orders\/[^/]+\/status$/.test(documentPath)) return;
+  try {
+    const result = publicResult(url, documentPath, locale ?? baseLocale, entry);
+    if (!result) return;
+    // An explicit empty fragment prevents browsers inheriting a private hash across an HTTP redirect.
+    const exit = website + url.pathname + result.search + (result.hash || '#');
+    return exit.length <= addressLimit ? exit : undefined;
+  } catch {
+    return;
+  }
 }
 
 /** The Home link deliberately exits. Typing the site's root into the browser still opens the product. */
 export function productLink(url: URL, site: ProductSite | undefined): string {
-  if (!site) return url.href;
+  if (!site || site.entry.mode !== 'site') return url.href;
   const { path } = productRoute(url.pathname);
   if (path !== '/' && productOwnsPath(site.entry, path)) return url.href;
-  return productExit(url, site.website) ?? url.href;
+  return productExit(url, site.website, site.entry) ?? url.href;
+}
+
+/** Native anchors must cross the site boundary before HTTP discards the link's fragment. */
+export function productAnchor(router: AnyRouter | undefined, href: string): string {
+  if (!router?.rewrite?.output || !href.startsWith('/') || href.startsWith('//')) return href;
+  const url = new URL(href, router.origin);
+  if (url.origin !== router.origin) return href;
+  const rewritten = router.rewrite.output({ url });
+  if (!rewritten) return href;
+  const target = new URL(rewritten);
+  return target.origin !== router.origin && target.protocol === 'https:' ? target.href : href;
 }
