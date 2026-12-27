@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { normalizeBookIsbn, type IsbnEdition, type ReadBookIsbn } from '../../books/catalogue/isbn-intake';
+import { type IsbnEdition, type ReadBookIsbn } from '../../books/catalogue/isbn-intake';
 import { readBookIsbn } from '../../books/catalogue/server';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -8,7 +8,7 @@ import { websiteSignInHref } from '../../session/return-target';
 import { subjectHref } from '../../subject/subject-href';
 import { catalogueEntries } from './catalogue-entry';
 import { taskLink } from './encyclopedia-tasks';
-import { SourceValue } from './source-value';
+import { currentIsbnEdition, IsbnEditionFacts } from './isbn-edition-facts';
 import type { SourcesResult } from './subject-sources';
 import { loadSubjectSources, readCurrentSubjectSources } from './subject-sources-actions';
 
@@ -21,15 +21,6 @@ type Visit = {
   current(): boolean;
 };
 const open = { target: '_blank', rel: 'noopener noreferrer', className: taskLink };
-const properties = new Set([
-  'schema:exampleOfWork',
-  'schema:datePublished',
-  'schema:publisher',
-  'schema:inLanguage',
-  'wdt:P437',
-  'schema:numberOfPages',
-  'schema:gtin',
-]);
 
 type BookChoice = {
   locale: Locale;
@@ -77,22 +68,7 @@ export function IsbnEditionRow({
       });
     return () => operation.abort();
   }, [show, edition.id, locale, reader, csrf, current]);
-  const page =
-    reading?.kind === 'ready' &&
-    reading.page.id === edition.id &&
-    reading.page.context?.population.kind === 'global' &&
-    reading.page.fields.some(
-      (field) =>
-        field.property === 'schema:isbn' &&
-        field.facts.some(
-          ({ snak }) =>
-            snak.value.type === 'value' &&
-            typeof snak.value.content === 'string' &&
-            normalizeBookIsbn(snak.value.content) === isbn,
-        ),
-    )
-      ? reading.page
-      : null;
+  const page = currentIsbnEdition(reading, edition.id, isbn);
   const viewer = page?.viewer;
   const guest = editor?.guest;
   const failed = reading && !page;
@@ -150,24 +126,7 @@ export function IsbnEditionRow({
             <p role="status">{reading.kind === 'ready' ? m.changes_conflict({}, o) : m.sources_unavailable({}, o)}</p>
           ) : (
             <>
-              <dl className="space-y-1 empty:hidden">
-                {page.fields
-                  .filter((field) => properties.has(field.property))
-                  .map((field) => (
-                    <div key={field.property} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3">
-                      <dt className="text-muted-foreground" lang={field.label.lang}>
-                        {field.label.text}
-                      </dt>
-                      <dd>
-                        {field.facts.map((fact, index) => (
-                          <div key={fact.statement ?? index}>
-                            <SourceValue snak={fact.snak} related={page.related} locale={locale} />
-                          </div>
-                        ))}
-                      </dd>
-                    </div>
-                  ))}
-              </dl>
+              <IsbnEditionFacts page={page} locale={locale} />
               {editor && (
                 <div className="flex flex-wrap items-center gap-x-4">
                   <a {...open} href={page.sourcesHref}>

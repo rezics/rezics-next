@@ -11,6 +11,8 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import {
+  lazy,
+  Suspense,
   useCallback,
   useLayoutEffect,
   useId,
@@ -43,7 +45,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { ContentActionTrigger } from '@rezics/ui/content-actions';
 import { cn } from '@rezics/ui/utils';
-import { PlusIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { ScanBarcodeIcon, PlusIcon, SlidersHorizontalIcon } from 'lucide-react';
 
 import type { CopyProfile, CopySubjectResult } from './copies-profiles';
 import { adoptCopyConflictDraft, CopyConflictReview, type ConflictReview } from './copy-conflict-review';
@@ -81,6 +83,7 @@ import { CopyInventoryHistory, hasUnresolvedHistory } from './copy-inventory-rev
 import { CopyInventoryFilters } from './copy-inventory-filters';
 import { copiesLocationSearch, copiesSubjectId, matchesInventory } from './copies-query';
 export { CopiesFallback } from './copies-fallback';
+const ShelfScan = lazy(() => import('./shelf-scan/page'));
 const controlWrap = 'ui-control';
 const locale = () => getLocale();
 const blank = (value: string): string | null => (value === '' ? null : value);
@@ -124,6 +127,7 @@ export function CopyForm({
   showLoans = true,
   openLoan,
   initialKind,
+  editionContext,
   detailState = 'ready',
   inventoryDenied = false,
   inspectionRetired = false,
@@ -148,6 +152,7 @@ export function CopyForm({
   showLoans?: boolean;
   openLoan?: boolean | undefined;
   initialKind?: string;
+  editionContext?: ReactNode;
   detailState?: 'loading' | 'ready' | 'unavailable' | 'forbidden' | 'closed';
   inventoryDenied?: boolean;
   inspectionRetired?: boolean;
@@ -685,6 +690,7 @@ export function CopyForm({
             </div>
           </section>
         ) : null}
+        {editionContext}
         {savedIdentity}
         {loanPresent ? (
           <p role="status" className="text-sm font-medium">
@@ -820,13 +826,17 @@ export function CopyForm({
             ) : null}
           </div>
         ) : selected ? (
-          <CopyChoiceField
-            name="status"
-            label={m.library_copy_status()}
-            value={draft.status}
-            choices={selected.statuses}
-            onChange={(value) => change('status', value)}
-          />
+          editionContext && selected.statuses.length === 1 ? (
+            <input type="hidden" name="status" value={draft.status} />
+          ) : (
+            <CopyChoiceField
+              name="status"
+              label={m.library_copy_status()}
+              value={draft.status}
+              choices={selected.statuses}
+              onChange={(value) => change('status', value)}
+            />
+          )
         ) : null}
         {editable ? (
           <CopyOptionalFields
@@ -1392,6 +1402,8 @@ function LoadedCopiesPage({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [copies, setCopies] = useState(page.copies);
+  const [scanning, setScanning] = useState(false);
+  const scanner = useRef<HTMLButtonElement>(null);
   const router = useRouter({ warn: false });
   const loans = useInventoryLoans(page.inventoryState ? undefined : originating, copies);
   const [savedId, setSavedId] = useState<string>();
@@ -1607,6 +1619,22 @@ function LoadedCopiesPage({
       setCopies((current) => current.filter((item) => item.id !== next.id));
     }
   }
+  const canScan = originating?.viewer && currentPage('copy.list') && page.inventoryState !== 'forbidden';
+  if (scanning && canScan && originating) {
+    return (
+      <Suspense fallback={<p role="status">{m.candidate_loading()}</p>}>
+        <ShelfScan
+          origin={originating}
+          Editor={CopyForm}
+          onDone={(changed) => {
+            setScanning(false);
+            if (changed) onRetryInventory?.();
+            requestAnimationFrame(() => scanner.current?.focus());
+          }}
+        />
+      </Suspense>
+    );
+  }
   const selectedSubject = page.selectedSubject?.id === page.subjectId ? (page.selectedSubject ?? null) : null;
   const filteredLabel =
     selectedSubject?.label ?? page.copies.find((copy) => copy.subject?.id === page.subjectId)?.subject?.label;
@@ -1756,6 +1784,20 @@ function LoadedCopiesPage({
             {m.library_copy_loans()}
           </Link>
         </Exposure>
+        {canScan ? (
+          <Button
+            ref={scanner}
+            variant="link"
+            className="ui-control-sm px-0"
+            size="sm"
+            onClick={() => {
+              if (currentPage('copy.list')) setScanning(true);
+            }}
+          >
+            <ScanBarcodeIcon aria-hidden="true" />
+            {m.library_scan_check()}
+          </Button>
+        ) : null}
         {originating && currentPage('copy.get') ? (
           <Exposure operation="copy.get">
             <NativeDisclosure label={m.library_copy_find_id()}>

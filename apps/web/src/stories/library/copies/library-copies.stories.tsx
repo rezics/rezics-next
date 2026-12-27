@@ -1,3 +1,4 @@
+import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
 import { currentList } from '../current-list';
 import { chooseSelectValue } from '../../support/select-option';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -45,9 +46,13 @@ type Story = StoryObj<typeof meta>;
 
 function prepareInventory(mode: CopiesStoryMode) {
   const release = prepareStoryServerRequests();
+  const books = mode.startsWith('scan')
+    ? prepareBookShowcase(mode === 'scan-compare' ? 'isbn-comparison' : 'rich')
+    : undefined;
   setCopiesStoryMode(mode);
-  setLoansStoryMode(mode === 'many' ? 'inventory' : 'copy');
+  setLoansStoryMode(mode === 'many' || mode.startsWith('scan') ? 'inventory' : 'copy');
   return () => {
+    books?.();
     resetLoansStoryMode();
     setCopiesStoryMode('many');
     release();
@@ -80,6 +85,12 @@ async function closeHistory(scope: HTMLElement) {
     expect(within(scope).getByRole('button', { name })).toHaveFocus();
   });
 }
+
+// Scan 9784991000027, then 9784991000010. In Compare the second binding shares the first ISBN.
+export const CheckIsbn: Story = { render: () => <CopiesStory mode="scan" /> };
+export const SharedIsbn: Story = { render: () => <CopiesStory mode="scan-compare" /> };
+export const InterruptedIsbn: Story = { render: () => <CopiesStory mode="scan-retry" /> };
+export const PagedIsbn: Story = { render: () => <CopiesStory mode="scan-pages" /> };
 
 export const ManyCopies: Story = {
   name: 'Owner',

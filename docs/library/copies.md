@@ -18,6 +18,31 @@ Even a verified report from an outside platform cannot issue a copy for sale.
 The [native Copy contract](../../services/kernel/src/library/imports.md#platform-references-on-copies) owns admission,
 retention and list windows. [Owner filters](owner-queries.md) define matching in saved rules.
 
+## Check a book by ISBN
+
+In **Copies → Check ISBN**, Enter resolves one valid ISBN through the existing
+[Books lookup](../../apps/web/src/books/catalogue/README.md#discovery-and-reading).
+No camera, external catalogue, saved scan file or private inventory URL is needed.
+A complete single match opens in place. Compare multiple matches two at a time
+by binding, date and distinct ID. Check each visible Edition’s current global ISBN
+and show the selected Edition’s publication facts before reading
+the owner’s physical Copies. A failed or incomplete lookup offers retry. Editing the
+field retires the previous choice and reads.
+
+The [Web visit](../../apps/web/src/library/shelf-scan/page.tsx) uses the current viewer
+and the exact Edition and physical kind, independent of the inventory page’s filters.
+Only an exhausted empty first page establishes no recorded physical Copies for that
+Edition. Keep the stored status and location per Copy. Only a successful open-loan
+batch establishes absence of a loan on a row. A private failure leaves the inventory
+unknown. Checking a book never returns a loan.
+
+Offer creation for the current Edition’s admitted physical, owned pair after the page
+and its loan summaries resolve. The usual editor owns the new Copy and uncertain retry.
+A save returns to the field. **Next book** skips without writing. The latest twelve
+decisions stay in this visit only. Selecting an ISBN again repeats the reads. Return
+to Copies to leave the visit and refresh the original inventory after a save.
+[Comparison and counterexample](../research/product-visits/shelfscan.md)
+
 ## Open and compare the right Copies
 
 An empty Subject selector means all Copies. Otherwise it must be a UUID. The opaque page cursor is at

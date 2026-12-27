@@ -410,7 +410,13 @@ async function readCopyPage(client: KernelClient, authorization: string, input: 
     )
       throw new CopyFilterUnavailableError();
     const page = readLibraryResult(result);
-    if (page.copies.some((copy) => !matchesInventory(copy, input))) throw new CopyFilterUnavailableError();
+    // Check the raw identity before an unavailable summary can lose it.
+    if (
+      page.copies.some(
+        (copy) => (input.subjectId && copy.subjectId !== input.subjectId) || !matchesInventory(copy, input),
+      )
+    )
+      throw new CopyFilterUnavailableError();
     return page;
   };
   try {
