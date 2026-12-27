@@ -20,7 +20,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { bundledNamespace, latest, sameRelease, type Release } from './release';
+import { bundledNamespace, compareReleases, latest, newestFirst, sameRelease, type Release } from './release';
 import type { ManagerState, Edit, Installation } from './catalogue';
 import { Distribution } from './distribution';
 import { useManagerServices } from './services';
@@ -163,18 +163,16 @@ export function Review({
 }: ReviewProps) {
   const { download } = useManagerServices();
   const { book, available } = state;
-  const versions = book.releases
-    .filter((row) => row.packageId === release.packageId)
-    .sort((a, b) => b.version.localeCompare(a.version, 'en', { numeric: true }));
+  const versions = book.releases.filter((row) => row.packageId === release.packageId).sort(newestFirst);
   const newest = latest(versions, release.packageId);
   const entry = book.installed.find((row) => row.packageId === release.packageId);
   const installed = entry && versions.find((row) => sameRelease(entry, row));
-  const selected = installed === release ? entry : undefined;
-  const previous = installed !== release ? installed : undefined;
+  const { change, siteRequests, grantRequests } = compareReleases(release, installed);
+  const selected = change === 'current' ? entry : undefined;
+  const previous = change === 'current' ? undefined : installed;
   const update = selected && newest !== release ? newest : undefined;
   const alternatives = versions.filter((row) => row !== release && row !== installed && row !== update);
   const pending = entry ? inbox.filter((item) => item.installation === entry.channel).length : 0;
-  const removedSites = previous?.sites.filter((site) => !release.sites.includes(site)) ?? [];
   const [sites, setSites] = useState(selected?.sites ?? []);
   const changed =
     !selected || selected.sites.length !== sites.length || selected.sites.some((site) => !sites.includes(site));
@@ -193,7 +191,6 @@ export function Review({
   }, [result]);
   const apply = (chosen: string[], enabled: boolean) => submit({ type: 'apply', release, sites: chosen, enabled });
   const lostSites = entry?.sites.filter((site) => !sites.includes(site)) ?? [];
-  const removedGrants = previous?.grants.filter((grant) => !release.grants.includes(grant)) ?? [];
   const versionLinks = alternatives.map((row) => (
     <a key={row.version} className="link ui-touch-target" href={href(page, row)}>
       {row.version}
@@ -281,7 +278,7 @@ export function Review({
           <div className="comparison">
             <div className="tools">
               <b>
-                {versions.indexOf(release) < versions.indexOf(previous) ? 'Update' : 'Downgrade'} to {release.version}
+                {change === 'update' ? 'Update' : 'Downgrade'} to {release.version}
               </b>
               <a className="link ui-touch-target" href={href(page, previous)}>
                 {previous.version} · Installed ·{' '}
@@ -369,14 +366,14 @@ export function Review({
                     (entry?.sites.includes(site) ? (
                       <strong>Saved</strong>
                     ) : (
-                      !previous.sites.includes(site) && <strong>New</strong>
+                      siteRequests.added.includes(site) && <strong>New</strong>
                     ))}
                 </FieldLabel>
               </Field>
             ))}
           </div>
         </FieldSet>
-        {removedSites.length > 0 && <p>No longer requested · {hostNames(removedSites)}</p>}
+        {siteRequests.removed.length > 0 && <p>No longer requested · {hostNames(siteRequests.removed)}</p>}
         <div>
           <h3>Script permissions</h3>
           {release.grants.length === 0 ? (
@@ -387,16 +384,16 @@ export function Review({
                 <div key={grant}>
                   <dt>
                     {grant}
-                    {previous && !previous.grants.includes(grant) && <strong> New</strong>}
+                    {previous && grantRequests.added.includes(grant) && <strong> New</strong>}
                   </dt>
                   <dd>{grants[grant]}</dd>
                 </div>
               ))}
             </dl>
           )}
-          {removedGrants.length > 0 && (
+          {grantRequests.removed.length > 0 && (
             <p>
-              Permissions removed in {release.version} · {removedGrants.join(', ')}
+              Permissions removed in {release.version} · {grantRequests.removed.join(', ')}
             </p>
           )}
         </div>
