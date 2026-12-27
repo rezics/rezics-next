@@ -82,6 +82,7 @@ function needsDeviceReview(local: DeviceCheckpoint, server: CheckpointView, page
 }
 export type HostedBookCheckpointProps = {
   ending?: HTMLElement | null;
+  returnToList?: (() => void) | undefined;
   subjectId: string;
   viewer: string;
   page: BookPage;
@@ -101,6 +102,7 @@ export type HostedBookCheckpointProps = {
 /** A private checkpoint belongs to one admitted reading, never to a replacement visit. */
 export function HostedBookCheckpoint({
   ending,
+  returnToList,
   subjectId,
   viewer,
   page,
@@ -621,6 +623,7 @@ export function HostedBookCheckpoint({
                 revision={value.revision}
                 isCurrent={owner.current}
                 refresh={reload}
+                returnToList={returnToList}
                 navigate={navigate}
               />
             </Suspense>

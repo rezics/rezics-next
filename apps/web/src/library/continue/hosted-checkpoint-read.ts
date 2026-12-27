@@ -75,7 +75,12 @@ export const checkLibraryHostedChapter = createServerFn({ method: 'POST' })
     const subjects = await readWorkLabels(client, authorization, new Set([data.subjectId]), request.signal);
     const work = subjects.get(data.subjectId);
     if (!work?.kind) return result;
-    const follow = { kind: work.kind, title: work.value, language: work.language };
+    const follow = {
+      kind: work.kind,
+      title: work.value,
+      language: work.language,
+      ...(work.edition && { edition: work.edition.value }),
+    };
     if (result.next.state !== 'end' || work.kind === 'series') return { ...result, follow };
     // Catalogue discovery must not replace the confirmed chapter result on failure.
     const books = await readRelatedBooks(client, data.subjectId, work.kind, data.locale, request.signal).catch(() => {

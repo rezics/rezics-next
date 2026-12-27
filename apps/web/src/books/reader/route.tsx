@@ -1113,6 +1113,7 @@ export function HostedBookVisitView({
                     {subjectId && (
                       <HostedBookCheckpoint
                         ending={ending}
+                        returnToList={savedExit?.preview === false ? savedExit.go : undefined}
                         fromChapterStart={location?.search.start === 'chapter'}
                         onSaved={savedExit?.saved}
                         subjectId={subjectId}

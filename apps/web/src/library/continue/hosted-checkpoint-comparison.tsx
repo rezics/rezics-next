@@ -15,6 +15,7 @@ export type CheckChapter = (item: UpdateSource, signal: AbortSignal) => Promise<
 /** A single expanded row owns the request. Its result is never part of the shelf cache or browser history. */
 export function HostedCheckpointComparison({
   check,
+  reference,
   item,
   locale,
   openChapter,
@@ -22,6 +23,7 @@ export function HostedCheckpointComparison({
   focusTrigger,
 }: {
   check: CheckChapter;
+  reference?: string | undefined;
   item: UpdateSource;
   locale: Locale;
   openChapter?: ((event: MouseEvent<HTMLAnchorElement>) => void) | undefined;
@@ -120,7 +122,7 @@ export function HostedCheckpointComparison({
             ? m.gaprelease_next_unavailable({}, options)
             : null}{' '}
         {chapter.state === 'current'
-          ? m.library_hosted_current({}, options)
+          ? next.state !== 'end' && m.library_hosted_current({}, options)
           : chapter.state === 'same'
             ? m.library_hosted_same({}, options)
             : m.library_hosted_revised({}, options)}
@@ -155,7 +157,9 @@ export function HostedCheckpointComparison({
           </a>
         );
       })}
-      {result.follow && <ChapterFollow subjectId={item.subjectId} target={result.follow} locale={locale} />}
+      {result.follow && (
+        <ChapterFollow reference={reference} subjectId={item.subjectId} target={result.follow} locale={locale} />
+      )}
     </>
   );
 }
