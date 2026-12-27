@@ -1,17 +1,16 @@
 import type { Static } from 'typebox';
-import { allowRealmRead } from '../community/realm.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import {
   READ_CLASSIFICATIONS_ACTION,
   classificationLabels,
+  prepareClassificationRead,
   requireClassificationReadScope,
   requireOpenDiscussionDirectory,
 } from './classification-evidence.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import { admitGroup } from './access-port.ts';
-import { prepareRealmRead, type ContentBoardDependencies } from './boards.ts';
+import type { ContentBoardDependencies } from './boards.ts';
 import type { ReadContext } from './model.ts';
 import {
   ContentNotFoundError,
@@ -37,7 +36,6 @@ import {
 
 const zero = '00000000-0000-0000-0000-000000000000';
 const last = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
-const anonymous = { kind: 'anonymous' } as const;
 type Query = Static<typeof RealmDiscussionSubjectsQuerySchema>;
 type Response = Static<typeof RealmDiscussionSubjectsResponseSchema>;
 type Association = Awaited<ReturnType<typeof witnesses.run>>[number];
@@ -90,17 +88,7 @@ async function linkedWindow(
   if (query.threadCursor && !subjectId) throw new ProblemError('invalid_cursor');
   const now = new Date(dependencies.cursorNow());
   const openingContext = { ...context, authorRealmId: realmId };
-  // Both the current caller and the unauthenticated public floor must admit the Realm.
-  const checkRealm = async () => {
-    const viewer = await prepareRealmRead(dependencies, actor, realmId, context.deadline);
-    const publicly =
-      actor.kind === 'anonymous' ? viewer : await prepareRealmRead(dependencies, anonymous, realmId, context.deadline);
-    if (!viewer || !publicly) throw new ContentNotFoundError();
-    return async (client: AccessClient) => {
-      if (!(await allowRealmRead(viewer, client)) || (publicly !== viewer && !(await allowRealmRead(publicly, client))))
-        throw new ContentNotFoundError();
-    };
-  };
+  const checkRealm = () => prepareClassificationRead(dependencies, { route, id: realmId }, context, audience);
   const store = createRealmSubjectCandidates(dependencies.pool);
   const observe = async () =>
     observeRealmSubjectPopulation(
@@ -110,10 +98,15 @@ async function linkedWindow(
       context.deadline,
     );
   const realm = await checkRealm();
-  await snapshot(dependencies, realmId, context, realm);
+  const initial = await snapshot(dependencies, realmId, context, realm);
   const population = await observe();
   // Directory progress survives switching Subjects. Thread progress never crosses a selection.
-  const common = { realmId, subjectType: subjectType ?? null, revision: population.revision };
+  const common = {
+    realmId,
+    visibility: initial.value.visibility,
+    subjectType: subjectType ?? null,
+    revision: population.revision,
+  };
   const stream = audience === 'public' ? 'realm.publicDiscussionSubjects' : 'realm.discussionSubjects';
   const viewer = actor.kind === 'account' ? actor.accountId : null;
   const directoryBinding = {
@@ -288,7 +281,8 @@ async function linkedWindow(
   if (finalPopulation.revision !== population.revision) throw new ProblemError('dependency_unavailable');
   const finalRealm = await checkRealm();
   const current = await snapshot(dependencies, realmId, context, finalRealm);
-  if (current.anchor.epoch !== selected.anchor.epoch) throw new ProblemError('dependency_unavailable');
+  if (current.anchor.epoch !== selected.anchor.epoch || current.value.visibility !== initial.value.visibility)
+    throw new ProblemError('dependency_unavailable');
   if (audience === 'public') await requireOpenDiscussionDirectory(dependencies, context.deadline);
   else
     await admitGroup({

@@ -3127,6 +3127,31 @@ export async function prepareRealmSubjectThreadDisclosure(
     },
   };
 }
+
+/** A delivery worker has a recipient account, without a client or delegated session. */
+export async function realmReadableByAccount(
+  dependencies: Pick<ContentReadDependencies, 'pool' | 'access'>,
+  accountId: string,
+  realmId: string,
+  context: Pick<ReadContext, 'deadline'>,
+): Promise<boolean> {
+  const realmRoute = routeOf(realmId);
+  if (realmRoute === null) return false;
+  const identity = { route: realmRoute, id: realmId };
+  try {
+    const decisions = await accountStandingCheck(dependencies.access, {
+      accountId,
+      action: 'realm:read',
+      target: { ...identity, eligibility: realmReadEligibility(identity) },
+      context: { pool: dependencies.pool, deadline: context.deadline },
+    });
+    return decisions[realmId] === true;
+  } catch (error) {
+    if (error instanceof ProblemError && error.code === 'not_found') return false;
+    throw error;
+  }
+}
+
 /** Send-time disclosure uses the ordinary read resources and current account standing,
  * without constructing a bearer principal. Release every observation before Access checks. */
 export async function postReadableByAccount(
@@ -3160,17 +3185,7 @@ export async function postReadableByAccount(
       });
       return decisions[row.id] === true;
     };
-    const checkRealm = async () => {
-      if (!realmId) return true;
-      const identity = { route: route(realmId), id: realmId };
-      const decisions = await accountStandingCheck(dependencies.access, {
-        accountId,
-        action: 'realm:read',
-        target: { ...identity, eligibility: realmReadEligibility(identity) },
-        context: { pool: dependencies.pool, deadline: context.deadline },
-      });
-      return decisions[identity.id] === true;
-    };
+    const checkRealm = () => !realmId || realmReadableByAccount(dependencies, accountId, realmId, context);
     if (!(await checkRealm()) || !(await check(initial.thread))) return false;
     for (const row of initial.posts) if (!(await check(row))) return false;
     const current = await snapshot(dependencies, threadId, context, (client) => chain(client, threadId, postId));
@@ -4802,7 +4817,10 @@ function publishedRulesBody(
   if (!body || body.profile !== 'text' || !isSpdxLicense(row.licence)) return null;
   const canonical = serializeDocument(body);
   const digest = createHash('sha256').update(canonical).digest('hex');
-  if (Buffer.byteLength(canonical) > realmRulesDocumentByteLimit || digest !== Buffer.from(row.body_sha256).toString('hex'))
+  if (
+    Buffer.byteLength(canonical) > realmRulesDocumentByteLimit ||
+    digest !== Buffer.from(row.body_sha256).toString('hex')
+  )
     return null;
   return { postId: row.post_id, revisionId: row.revision_id, body, licence: row.licence, sha256: digest };
 }

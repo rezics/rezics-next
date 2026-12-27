@@ -31,6 +31,7 @@ type RetainedPost = Parameters<RetainContentRead<NativePostMetadata>>[0];
 type ManagedOpening = {
   opening: Pick<NativePostMetadata, 'id' | 'threadId' | 'revisionId'>;
   anchor: AnchoredPosition;
+  protectedRealm: boolean;
 };
 
 const replyPageSize = 24;
@@ -83,7 +84,7 @@ function readReplyKeys(
   );
 }
 
-/** Both lists require the same public opening and exact selected revision. */
+/** In a protected Realm, prove the published opening and exact selection as the admitted visitor. */
 async function observeAnswer(
   dependencies: ContentReadDependencies,
   boardId: string,
@@ -93,7 +94,7 @@ async function observeAnswer(
 ) {
   const route = routeOf(threadId);
   if (route === null) return { status: undefined };
-  const context: ReadContext = { actor: { kind: 'anonymous' }, deadline };
+  const context: ReadContext = managed?.protectedRealm ? managed.viewer : { actor: { kind: 'anonymous' }, deadline };
   const readSource = (client: AccessClient) => readQuestionSource(client, route, boardId, threadId);
   const source = await snapshot(dependencies, threadId, context, readSource);
   requireSameSourcePosition(source.anchor, managed?.anchor);
@@ -148,7 +149,10 @@ async function observeAnswer(
   // A selected historical revision can remain public after the reply's head changes.
   if (answerPostId && answerRevisionId && answerPostId !== openingPostId) {
     // A public reply may still be denied to this account. Never use an account grant to substitute for public access.
-    const readers = managed?.viewer.actor.kind === 'account' ? [context, managed.viewer] : [context];
+    const readers =
+      managed && !managed.protectedRealm && managed.viewer.actor.kind === 'account'
+        ? [context, managed.viewer]
+        : [context];
     const replies: RetainedPost[] = [];
     for (const reader of readers) {
       let retainAnswer!: RetainedPost;
@@ -175,13 +179,14 @@ async function observeAnswer(
 export async function readManagedAnswerStatus(
   dependencies: ContentReadDependencies,
   boardId: string,
-  { opening, anchor }: ManagedOpening,
+  { opening, anchor, protectedRealm }: ManagedOpening,
   viewer: ReadContext,
 ) {
   const observed = await observeAnswer(dependencies, boardId, opening.threadId, viewer.deadline, {
     opening,
     anchor,
     viewer,
+    protectedRealm,
   });
   if (observed.status === 'pending') return (await observed.finish('no-accepted-answer')).status;
   return observed.status === 'answered' ? 'accepted' : undefined;

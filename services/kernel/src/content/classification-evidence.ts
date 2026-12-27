@@ -73,19 +73,21 @@ export async function classificationPolicy(client: AccessClient, realm: Resource
   return { boardId: row.board_id, ...policyOf(row) };
 }
 
-/** Evaluate the real caller and the public floor independently. A Realm need not own a catalogue. */
+/** Only a public endpoint requires a second, anonymous read. The actual visitor always needs current Realm access. */
 export async function prepareClassificationRead(
   deps: ContentCommandDependencies,
   realm: Resource,
   context: ReadContext,
+  audience: 'public' | 'private',
   attempt?: CommandAttempt,
 ) {
+  if (audience === 'private') requireClassificationReadScope(context.actor);
   const scope = { pool: deps.pool, deadline: context.deadline };
   const request = attempt ? commandAccessContext(scope, attempt) : scope;
   const read = (actor: Actor) =>
     accessCheck(deps.access, actor, 'realm:read', { ...realm, eligibility: realmReadEligibility(realm) }, request);
   const viewer = await read(context.actor);
-  const publicly = context.actor.kind === 'anonymous' ? undefined : await read(anonymous);
+  const publicly = audience === 'public' && context.actor.kind !== 'anonymous' ? await read(anonymous) : undefined;
   return async (client: AccessClient) => {
     if (
       !(await allowRealmRead(viewer, client, attempt?.time)) ||
@@ -97,7 +99,8 @@ export async function prepareClassificationRead(
       id: realm.id,
       at: attempt ? authoritativeTimeValue(attempt.time) : deps.clock().toISOString(),
     });
-    if (!row || row.visibility !== 'public') throw new ContentNotFoundError();
+    if (!row || (row.visibility !== 'public' && !(audience === 'private' && row.visibility === 'protected')))
+      throw new ContentNotFoundError();
     return row;
   };
 }
@@ -108,14 +111,14 @@ export async function prepareClassificationRealm(
   context: ReadContext,
   attempt?: CommandAttempt,
 ) {
-  const verify = await prepareClassificationRead(deps, realm, context, attempt);
+  const verify = await prepareClassificationRead(deps, realm, context, 'private', attempt);
   const scope = { pool: deps.pool, deadline: context.deadline };
   const request = attempt ? commandAccessContext(scope, attempt) : scope;
   const manage = await accessCheck(deps.access, context.actor, 'realm:manage', realm, request);
   return async (client: AccessClient) => {
     const row = await verify(client);
     const canManage = row.ownership_state === 'owned' && (await manage(client, attempt?.time));
-    return { canManage };
+    return { canManage, visibility: row.visibility };
   };
 }
 

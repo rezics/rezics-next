@@ -227,7 +227,7 @@ async function readClassificationWindow(
   const term = openingTerm(query.query);
   const observe = async () => {
     const verify = directory
-      ? await prepareClassificationRead(deps, realm, context)
+      ? await prepareClassificationRead(deps, realm, context, 'public')
       : await prepareClassificationRealm(deps, realm, context);
     const participate = directory
       ? undefined
@@ -248,6 +248,7 @@ async function readClassificationWindow(
       const projection = listing ? await readiness.run(client, { route: realm.route, board_id: policy.boardId }) : null;
       return {
         ...policy,
+        visibility: authority.visibility,
         canManage,
         canParticipate,
         ready: !listing || projection?.ready === true,
@@ -286,6 +287,7 @@ async function readClassificationWindow(
       realmId,
       boardId,
       revision,
+      protected: initial.value.visibility === 'protected',
       ready: initial.value.ready,
       generation: initial.value.ready ? initial.value.continuation : initial.value.generation,
       filters: filter.filters.join(','),
@@ -387,7 +389,12 @@ async function readClassificationWindow(
     // bit cannot vouch for the selected revision or tell this reader who can see it.
     const answer =
       supportsAnswerStatus && (query.answerStatus || assignment.has_selection)
-        ? await readManagedAnswerStatus(deps, boardId, observed, context)
+        ? await readManagedAnswerStatus(
+            deps,
+            boardId,
+            { ...observed, protectedRealm: initial.value.visibility === 'protected' },
+            context,
+          )
         : undefined;
     if (query.answerStatus && answer !== query.answerStatus) continue;
     const item = { id, boardId, title: opening.title, choices };
@@ -465,6 +472,7 @@ async function readClassificationWindow(
   if (
     end.anchor.epoch !== initial.anchor.epoch ||
     end.value.boardId !== boardId ||
+    end.value.visibility !== initial.value.visibility ||
     end.value.revision !== revision ||
     end.value.continuation !== initial.value.continuation ||
     (end.value.generation !== initial.value.generation && !extended) ||

@@ -11,7 +11,7 @@ A repair to one index cannot grant the other relationship.
 
 ## File and change a discussion
 
-A public Realm has one discussion Board. The [policy](classification-policy.sql) on its
+A public or protected Realm has one discussion Board. The [policy](classification-policy.sql) on its
 publication place owns one classification revision and one set of definitions. The Thread
 owns a revision, selected option IDs and the opening revision supporting any approvals.
 The [three sources](../../../../docs/realm-classification.md#choose-the-source) have different
@@ -22,7 +22,7 @@ Under `/v1/realms/{realmId}` use the smallest operation that answers the questio
 
 | Operation | What it authorizes |
 | --- | --- |
-| GET `discussionForm` | A signed-in writer with `thread:create`, `realm:participate` and current access to a public Realm gets policy and visible choices. No Thread records or private directory grant required. |
+| GET `discussionForm` | A signed-in writer with `thread:create`, `realm:participate` and current access to this Realm gets policy and visible choices. No Thread records or private directory grant required. |
 | GET `discussionClassifications?fieldsOnly=yes` | Inspect the policy under the explicit `realm_discussion_classification` platform grant and `realm:read`. Unavailable Subject slots omit the Subject ID and name. |
 | PUT `discussionFields` | An authorized manager submits `policyRevision` and the full set of fields. Read back the new definition to obtain the assigned IDs. |
 | GET `discussionClassifications?threadId=…` | Inspect one current Thread, its opening revision, selection revision, visible choices, eligible approvals and editing capability. This read bypasses the directory projection. |
@@ -38,13 +38,30 @@ rejects a new stale change with 409. Use the same idempotency key and body after
 A later refusal cannot prove the first request failed. Reconcile the observed publication or
 decision before issuing a replacement.
 
+### Protected Realms
+
+A book club can require a Section, file a discussion and find it again without opening the club
+to guests. [Check the visitor](classification-evidence.ts) with the Realm's ordinary `realm:read`
+eligibility, including current protected grants and bans. The private reader repeats this check
+when closing the list, linked directory, single Thread or form. A lost grant also prevents replay
+and [filtered watch delivery](watches-contract.md). A classification grant alone provides no Realm
+access. A classification change never changes who can read, start or reply.
+
+Only the public directory requires an anonymous Realm read as well. Even a manager cannot use
+a public route for a protected Realm. The [private reader](classification-reader.ts) still
+requires a published discussion and opening under normal disclosure. Original Subjects must
+remain public and readable by the visitor. Neither a manager label nor membership can publish
+a restricted revision. A visibility change invalidates a continuation without rebuilding the
+index. Each observation costs one visitor check and an exact head read, plus one anonymous
+check for a signed-in public visit. The page and candidate bounds below are unchanged.
+
 ### Which changes are valid?
 
 [Validation](discussion-classification.ts) admits up to eight fields, 64 options total,
 one to eight direct choices per field as its configured maximum, and at most 32 choices
 per Thread. Names are trimmed, single-line NFC text up to 80 code points. An option names
 one local label or one original public Subject. A Subject can occur in several fields.
-Each option may carry a public description under the same text rules up to 64 code
+Each option may carry a description for readers under the same text rules up to 64 code
 points. Editing it retains that option's identity, assignments and watches.
 Every new key is rebound on the server, including references in rules. Keep an existing
 field's source and each retained option's Subject fixed. Changing meaning requires a new key.
@@ -69,9 +86,8 @@ A required field must have an unrestricted direct path. An approval field cannot
 `POST /v1/threads` and publishing the opening of an existing account draft take the same
 `classification: { policyRevision, choices }`. Check the current Realm and Board in the
 [publication transaction](classification-publication.ts). Fresh publication enforces required
-fields even when the caller omitted the selection. Empty public forms also carry the observed
-revision. A protected Realm suspends the public policy and rejects supplied public choices.
-The saved definition and previous decisions survive. A reply or subsequent text edit cannot
+fields even when the caller omitted the selection. Empty forms also carry the observed revision.
+Changing Realm visibility preserves the definition, requirements and eligible decisions. A reply or subsequent text edit cannot
 file a selection. Use the classification command to move an existing report.
 
 A successful change records the operator, policy revision, Thread, opening and before/after
@@ -88,8 +104,8 @@ original Subject on the current opening. `emptyFieldId` requires a fully disclos
 no current choice there. Apply those predicates independently of the union. `questionsOnly=yes`
 requires an explicit question. `answerStatus=accepted` or `no-accepted-answer` also requires
 `supportsAnswerStatus` on this place. Both lists mark `hasAcceptedAnswer: true` only
-after [checking the selected revision](board-question-status.ts) for public access and
-this visitor. Without a filter, the opening query skips that check when there is no selection.
+after [checking the selected revision](board-question-status.ts) for this visitor.
+In a public Realm also require public access to the selection. Without a filter, the opening query skips that check when there is no selection.
 At most one selected answer per candidate needs verification. A missing mark gives no evidence
 of silence or of a product fix. `sort` accepts `newest` or `oldest` by first publication.
 The [literal opening search](managed-search.md) adds one `query` against a visible title or
@@ -244,7 +260,7 @@ and [Web session cases](../../../../apps/web/tests/public-discussion-transport.t
 ## Linked discussion Subjects
 
 `GET /v1/realms/{realmId}/discussionSubjects` requires a signed-in reader with the
-`gate:realm_discussion_classification` grant, current Realm read authority and a publicly readable Realm.
+`gate:realm_discussion_classification` grant, client scopes and [current Realm access](#protected-realms).
 The response is private. [Classification](../../../../apps/web/src/community/realm-catalogue-navigation.md#linked-discussion-subjects)
 starts with the distinct types of the Subjects linked by current, published discussion openings.
 An exact `subjectType` lists those Subjects. Adding `subjectId` lists discussions for that exact
@@ -252,8 +268,8 @@ pair even when the Subject is off the current directory page. A Book, Person, Co
 or model release retains its original identity and type. The link carries no manager confirmation.
 
 Only explicit opening references qualify. An edit or withdrawal changes the result. A reply,
-prose mention, catalogue adoption, review, redirected original or protected opening cannot supply
-a row. The live writer, census and identity repair project the original type on the existing
+prose mention, catalogue adoption, review, redirected original or individually protected opening cannot
+supply a row. A published opening inside a protected Realm can qualify for a private reader. The live writer, census and identity repair project the original type on the existing
 Realm Subject candidate. The [reader](realm-discussion-subjects.ts) checks current direct Subject
 identity, type and label, published Board and Realm placement, exact opening and head revision,
 current references and reader access. It verifies the retained observations and grant before

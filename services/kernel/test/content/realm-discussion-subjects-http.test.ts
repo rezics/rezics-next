@@ -8,7 +8,7 @@ import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 
-test('Linked discussion Subjects require their exact gate and count only current public openings in that Realm', async () => {
+test('Linked discussion Subjects require their exact gate and count only current published openings in that Realm', async () => {
   const world = await realmBoardWorld();
   try {
     const path = '/v1/realms/' + world.realm.realmId + '/discussionSubjects';
@@ -312,6 +312,17 @@ test('Linked discussion Subjects require their exact gate and count only current
 
     await world.checked('POST', '/v1/grants:revoke', { ...grant, subject: readerSubject }, 200);
     expect((await world.call('GET', filter(concept), undefined, readerCredentials)).value.code).toBe('platform_closed');
+    await world.checked('POST', '/v1/grants', { ...grant, subject: readerSubject });
+
+    // The exact linked selection remains available to the owner when the Realm becomes protected.
+    const realmId = world.realm.realmId;
+    await world.checked('PATCH', '/v1/realms/' + realmId, { visibility: 'protected' }, 200, {
+      headers: { 'if-match': JSON.stringify(world.realm.headRevisionId) },
+    });
+    const protectedPage = await world.checked('GET', modelPath, undefined, 200);
+    expect(protectedPage.selection).toMatchObject({ id: model });
+    expect(ids(protectedPage.discussions)).toEqual(ids(firstWindow.discussions));
+    await world.checked('GET', modelPath, undefined, 404, readerCredentials);
   } finally {
     await world.close();
   }

@@ -21,6 +21,7 @@ import {
 } from './board-slow.ts';
 import { setBoardWatch } from './board-watch.ts';
 import { readBoardWatchPage } from './board-watch-page.ts';
+import { ContentNotFoundError as CommandNotFoundError } from './command-errors.ts';
 import type { ContentCommandDependencies } from './commands.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import { readPublicationPolicy, type PublicationPolicySelection } from './publication-policy.ts';
@@ -105,7 +106,8 @@ async function controlOperation<T>(operation: () => Promise<T>): Promise<T> {
   try {
     return await operation();
   } catch (error) {
-    if (error instanceof ContentNotFoundError) throw new ProblemError('not_found');
+    if (error instanceof ContentNotFoundError || error instanceof CommandNotFoundError)
+      throw new ProblemError('not_found');
     if (error instanceof GrantDeniedError) throw new ProblemError('forbidden');
     if (error instanceof BoardPinLimitError) throw new ProblemError('conflict');
     if (error instanceof BoardSlowModeInputError) throw new ProblemError('invalid_request');
