@@ -292,6 +292,7 @@ type Row = {
   board_id: string | null;
   parent_id: string | null;
   author_id: string | null;
+  author_erased?: boolean;
   published_by_delegate?: boolean;
   head_id: string | null;
   first_post_id: string | null;
@@ -1536,6 +1537,38 @@ export async function discloseBoardPageThreads(
   return { ...result, boardAnchor: result.boardAnchor! };
 }
 
+type DiscussionHead = { id: string; title: string | null; openingRevisionId: string };
+
+/** Prepare outside checkout. The Realm edge and both published openings are observed on the
+ * caller's single snapshot, including inside command admission before receipt replay. */
+export async function prepareDiscussionHeads(
+  dependencies: ContentReadDependencies,
+  context: ReadContext,
+  realmId: string,
+  attempt?: CommandAttempt,
+) {
+  const base = { pool: dependencies.pool, deadline: context.deadline };
+  const prepared = await prepareReadDecisions(dependencies.access, {
+    actor: context.actor,
+    actions: new Set(['realm:read', 'board:read', 'thread:read', 'post:read']),
+    context: attempt ? commandAccessContext(base, attempt) : base,
+    ...(attempt && { time: attempt.time }),
+  });
+  const decisions: ReadDecisions = attempt
+    ? { decide: (client, input) => prepared.decide(client, input, attempt.time) }
+    : prepared;
+  return async (client: AccessClient, boardId: string, threadIds: string[]) => {
+    if (threadIds.length > 100) throw new RangeError('At most 100 opening headers');
+    const heads = new Map<string, DiscussionHead>();
+    await discloseSelectedThreads(dependencies, threadIds, context, decisions, undefined, client, {
+      id: boardId,
+      realmId,
+      heads,
+    });
+    return heads;
+  };
+}
+
 async function discloseSelectedThreads(
   dependencies: ContentReadDependencies,
   inputThreadIds: readonly string[],
@@ -1543,24 +1576,29 @@ async function discloseSelectedThreads(
   decisions: ReadDecisions,
   inputSubjectScope?: { subjectId: string; placeId: string },
   snapshotClient?: AccessClient,
-  boardSelection?: Readonly<{
-    id: BoardId;
-    baseline: BoardView;
-    expectedRevisions: ReadonlyMap<string, string>;
-    query: string;
-  }>,
+  boardSelection?:
+    | Readonly<{
+        id: BoardId;
+        baseline: BoardView;
+        expectedRevisions: ReadonlyMap<string, string>;
+        query: string;
+      }>
+    | Readonly<{ id: BoardId; realmId: string; heads: Map<string, DiscussionHead> }>,
 ) {
   const boardId = boardSelection?.id;
-  const baseline = boardSelection && { ...boardSelection.baseline };
-  const query = boardSelection?.query ?? '';
+  const page = boardSelection && 'baseline' in boardSelection ? boardSelection : undefined;
+  const headers = boardSelection && 'heads' in boardSelection ? boardSelection : undefined;
+  const baseline = page && { ...page.baseline };
+  const query = page?.query ?? '';
   const threadIds = [...inputThreadIds];
-  const expectedRevisions = new Map(boardSelection?.expectedRevisions);
+  const expectedRevisions = new Map(page?.expectedRevisions);
   // Retain the Actor object carrying the Session proof and the original absolute deadline.
   const context: ReadContext = { ...inputContext };
   const subjectScope = inputSubjectScope ? { ...inputSubjectScope } : undefined;
   const ids = [...threadIds];
   if (boardId) ids.push(boardId);
   if (baseline?.realmId) ids.push(baseline.realmId);
+  if (headers) ids.push(headers.realmId);
   if (subjectScope) for (const threadId of threadIds) await dependencies.disclosureBarrier?.({ threadId });
   const result = await batchSnapshot(
     dependencies,
@@ -1568,9 +1606,16 @@ async function discloseSelectedThreads(
     context,
     async (client, anchors) => {
       let currentBoard: Row | undefined;
-      if (boardId && baseline) {
+      if (boardId) {
         [currentBoard] = await batchRows(client, 'board', [batchKey(boardId)]);
-        if (!currentBoard || signature(currentBoard) !== signature(boardRowFromView(baseline)))
+        if (
+          !currentBoard ||
+          (baseline && signature(currentBoard) !== signature(boardRowFromView(baseline))) ||
+          (headers &&
+            (currentBoard.realm_id !== headers.realmId ||
+              currentBoard.board_purpose !== 'discussion' ||
+              currentBoard.visibility !== 'published'))
+        )
           return { items: new Map<string, ThreadView | null>(), parentAllowed: false };
         if (subjectScope && (currentBoard.realm_id ?? GLOBAL_CONTEXT) !== subjectScope.placeId)
           return { items: new Map<string, ThreadView | null>(), parentAllowed: false };
@@ -1686,6 +1731,36 @@ async function discloseSelectedThreads(
           continue;
         if (withheld && !postPlaceholder.get(post.id)) continue;
         passed.push(id);
+      }
+      if (headers) {
+        // A readable tombstone or an explicit right to inspect a restricted revision cannot supply a link.
+        for (const id of passed) {
+          const thread = byThread.get(id)!;
+          const post = postByThread.get(id)!;
+          const revision = revisionByPost.get(post.id)!;
+          if (
+            thread.thread_kind !== 'discussion' ||
+            thread.publication_place_id !== headers.realmId ||
+            thread.visibility !== 'published' ||
+            thread.availability !== 'available' ||
+            !thread.published_at ||
+            post.id !== thread.first_post_id ||
+            post.visibility !== 'published' ||
+            post.availability !== 'available' ||
+            post.deleted_at ||
+            post.author_erased ||
+            revision.availability !== 'available' ||
+            revision.revision_restriction !== null ||
+            revision.id !== post.head_id
+          )
+            continue;
+          headers.heads.set(id, {
+            id,
+            title: thread.title?.slice(0, 512).replace(/[\uD800-\uDBFF]$/u, '') ?? null,
+            openingRevisionId: revision.id,
+          });
+        }
+        return { items: new Map<string, ThreadView | null>(), parentAllowed: true };
       }
       let matched = new Set(passed);
       if (query && passed.length) {
@@ -4802,7 +4877,10 @@ function publishedRulesBody(
   if (!body || body.profile !== 'text' || !isSpdxLicense(row.licence)) return null;
   const canonical = serializeDocument(body);
   const digest = createHash('sha256').update(canonical).digest('hex');
-  if (Buffer.byteLength(canonical) > realmRulesDocumentByteLimit || digest !== Buffer.from(row.body_sha256).toString('hex'))
+  if (
+    Buffer.byteLength(canonical) > realmRulesDocumentByteLimit ||
+    digest !== Buffer.from(row.body_sha256).toString('hex')
+  )
     return null;
   return { postId: row.post_id, revisionId: row.revision_id, body, licence: row.licence, sha256: digest };
 }
