@@ -34,7 +34,7 @@ if your occurrence is later in the list.
 
 On the recording, look under **Where this recording is used**. Open **Citations**
 to check the scene and cut. Follow the work title and look for **Selected cue**.
-If the same take plays twice, you may need **Next page** to find the second use.
+If the same take plays twice, you may need the next page to find the second use.
 **Return to the source page** brings you back to the recording. Expand the list
 to compare more uses. A matching track title alone cannot identify the take.
 

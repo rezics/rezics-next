@@ -255,14 +255,19 @@ function Reading(props: Scope) {
   const rows = here?.stream.key === selected.key ? workOccurrences(id, here) : undefined;
   const region = useRef<HTMLDivElement>(null);
   const restore = useRef(resume);
-  const cue = selected.property === 'rezics:usesMusic';
+  const retry = useRef<HTMLButtonElement>(null);
+  const cue = selected.property === 'rezics:usesMusic' && (!selected.inbound || props.scenes);
   const failed = snapshot.failure ?? (here && !here.section.ok ? here.section.status : undefined);
   const changed = failed === 409 || failed === 400;
   const retryable = cue && !changed && !!page?.failed;
   useEffect(() => {
     const target = restore.current;
     if (busy || !target || !region.current) return;
-    if (retryable) return;
+    if (retryable) {
+      retry.current?.focus({ preventScroll: true });
+      retry.current?.scrollIntoView({ block: 'center' });
+      return;
+    }
     restore.current = undefined;
     const row =
       target.reading === here?.reading && target.focus
@@ -469,14 +474,28 @@ function Reading(props: Scope) {
       ) : (
         <div role="alert" className="space-y-2">
           <p>{cue && changed ? m.subject_relation_changed({}, o) : m.subject_relation_unavailable({}, o)}</p>
-          {retryable && (
-            <Button variant="outline" onClick={() => void visit.retry('relations')}>
-              {m.subject_section_retry({}, o)}
+          <div className="flex flex-wrap gap-2">
+            {retryable && (
+              <Button
+                ref={retry}
+                className="ui-control"
+                variant="outline"
+                onClick={() => void visit.retry('relations')}
+              >
+                {m.subject_section_retry({}, o)}
+              </Button>
+            )}
+            <Button
+              className="ui-control"
+              variant="outline"
+              onClick={() => {
+                if (cue) restore.current = { stream: selected.key };
+                void visit.load('relations', { stream: selected.key });
+              }}
+            >
+              {m.subject_relation_restart({}, o)}
             </Button>
-          )}
-          <Button variant="outline" onClick={() => void visit.load('relations', { stream: selected.key })}>
-            {m.subject_relation_restart({}, o)}
-          </Button>
+          </div>
         </div>
       )}
     </div>

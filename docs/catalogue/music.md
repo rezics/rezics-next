@@ -40,7 +40,7 @@ the composition cannot supply a missing credit. [Comparison and counterexample](
 
 Open the work title to find **Selected cue** in **Music used**. Match the work,
 statement and recording on the current page. If the occurrence is later, choose
-**Next page**. A hidden or changed cue can remain unavailable. Never reveal a
+the next page number. A hidden or changed cue can remain unavailable. Never reveal a
 spoiler to find a match. Return to the recording to compare another use. The
 original scene return survives when both visits fit the bounded Subject address.
 Retry an interrupted relation page at the same cursor. Start again for a changed
