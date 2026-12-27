@@ -219,6 +219,7 @@ function OfferPurchase({
           </div>
         </header>
       }
+      priceHeading={phase === 'terms-changed' ? m.offer_previously_reviewed_price() : m.offer_price()}
       revision={m.offer_terms_revision({ revision: String(offer.revision) })}
       priceDecision={
         <div ref={decision} className="min-w-0 space-y-3">

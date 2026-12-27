@@ -45,6 +45,7 @@ export function TermsConflictResolution({
   reviewed,
   locale,
   fieldLabel,
+  tagLabel,
   controlId,
   disabled,
   onChoose,
@@ -63,6 +64,7 @@ export function TermsConflictResolution({
   reviewed: boolean;
   locale: string;
   fieldLabel: (field: TermField) => string;
+  tagLabel: (tag: string) => string;
   controlId: (part: string) => string;
   disabled: boolean;
   onChoose: (language: string, field: TermField, kind: ResolutionKind | '') => void;
@@ -114,7 +116,8 @@ export function TermsConflictResolution({
         {unresolved.length > 0 && (
           <ul className="flex min-w-0 flex-wrap gap-2">
             {unresolved.map((change) => {
-              const name = languageName(change.language, locale);
+              const tag = tagLabel(change.language);
+              const name = tag === change.language ? languageName(change.language, locale) : undefined;
               const target = targetId(change);
               return (
                 <li key={resolutionKey(change.language, change.field)} className="min-w-0 max-w-full">
@@ -127,7 +130,7 @@ export function TermsConflictResolution({
                     onClick={(event) => event.currentTarget.ownerDocument.getElementById(target)?.focus()}
                   >
                     <span>
-                      {name ? `${name} (${change.language})` : change.language} · {fieldLabel(change.field)}
+                      {name ? `${name} (${change.language})` : tag} · {fieldLabel(change.field)}
                     </span>
                   </Button>
                 </li>
@@ -144,7 +147,7 @@ export function TermsConflictResolution({
           return (
             <FieldSet key={key} disabled={disabled} className="min-w-0 gap-0">
               <FieldLegend className="px-1">
-                {change.language}: {fieldLabel(change.field)}
+                {tagLabel(change.language)}: {fieldLabel(change.field)}
               </FieldLegend>
               <ContentItemFrame as="div" className={frameClassName}>
                 <dl
@@ -243,7 +246,7 @@ export function TermsConflictResolution({
           <ul className="flex min-w-0 flex-col gap-2 text-sm">
             {classified.map((change) => (
               <li key={resolutionKey(change.language, change.field)}>
-                {change.language}: {fieldLabel(change.field)} — {classLabel(change)}
+                {tagLabel(change.language)}: {fieldLabel(change.field)} — {classLabel(change)}
               </li>
             ))}
           </ul>
@@ -302,7 +305,7 @@ export function TermsConflictResolution({
             {patchRows.map((row) => (
               <div key={row.key}>
                 <dt className="font-medium">
-                  {row.language}: {row.field}
+                  {tagLabel(row.language)}: {row.field}
                 </dt>
                 <dd>{readout(row.presence, row.language, absent, empty)}</dd>
               </div>
@@ -310,12 +313,14 @@ export function TermsConflictResolution({
           </dl>
           <p className="text-sm">
             {m.catalogue_terms_review_omitted({}, options)}:{' '}
-            {omittedLanguages.length ? omittedLanguages.join(', ') : m.catalogue_terms_review_none({}, options)}
+            {omittedLanguages.length
+              ? omittedLanguages.map(tagLabel).join(', ')
+              : m.catalogue_terms_review_none({}, options)}
           </p>
           <p className="text-sm">
             {m.catalogue_terms_review_removals({}, options)}:{' '}
             {removals.length
-              ? removals.map((row) => `${row.language}: ${fieldLabel(row.field)}`).join(', ')
+              ? removals.map((row) => `${tagLabel(row.language)}: ${fieldLabel(row.field)}`).join(', ')
               : m.catalogue_terms_review_none({}, options)}
           </p>
         </section>

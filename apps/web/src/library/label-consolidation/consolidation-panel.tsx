@@ -435,6 +435,12 @@ function SelectedAssignments({
   );
 }
 
+function partialMoveTarget(target: string, unchanged: ResultItem['targetUnchanged']) {
+  if (unchanged === true) return m.library_consolidation_target_existing({ target });
+  if (unchanged === false) return m.library_consolidation_target_added({ target });
+  return m.library_consolidation_target_confirmed({ target });
+}
+
 function ResultAssignment({
   item,
   workName,
@@ -470,7 +476,14 @@ function ResultAssignment({
         <span className="h-auto break-words font-medium">{title}</span>
         <span className="text-sm">{stateLabel(item.status)}</span>
       </div>
-      {item.targetUnchanged ? <p className="mt-2 text-sm">{m.library_consolidation_target_unchanged()}</p> : null}
+      {item.status === 'target_applied_source_retained' ? (
+        <div className="mt-2 text-sm">
+          <p>{partialMoveTarget(targetName, item.targetUnchanged)}</p>
+          <p>{m.library_consolidation_source_not_removed({ source: sourceName })}</p>
+        </div>
+      ) : item.targetUnchanged ? (
+        <p className="mt-2 text-sm">{m.library_consolidation_target_unchanged()}</p>
+      ) : null}
       {item.status === 'processing' ? (
         <Button className={control} disabled={busy || hasRetainedCommand} onClick={() => onRetryItem(item.item)}>
           {m.library_consolidation_retry()}

@@ -107,6 +107,14 @@ export function VndbScoreReview({
     setReplace(false);
   }, [row.ordinal, targetId, question?.id, question?.revision, native.currentVote]);
 
+  function selectChoice(next: 'vote' | 'clear') {
+    if (next === choice) return;
+    setChoice(next);
+    setUnits('');
+    setConsent(false);
+    setReplace(false);
+  }
+
   function review() {
     if (!canReview || !question || !targetId) return;
     const selection = choice === 'vote' ? { kind: 'vote' as const, units: Number(units) } : { kind: 'clear' as const };
@@ -219,12 +227,7 @@ export function VndbScoreReview({
                 type="button"
                 variant={choice === 'vote' ? 'default' : 'outline'}
                 aria-pressed={choice === 'vote'}
-                onClick={() => {
-                  setChoice('vote');
-                  setUnits('');
-                  setConsent(false);
-                  setReplace(false);
-                }}
+                onClick={() => selectChoice('vote')}
               >
                 {m.library_vndb_score_use_candidate()}
               </ImportAction>
@@ -234,12 +237,7 @@ export function VndbScoreReview({
                 type="button"
                 variant={choice === 'clear' ? 'default' : 'outline'}
                 aria-pressed={choice === 'clear'}
-                onClick={() => {
-                  setChoice('clear');
-                  setUnits('');
-                  setConsent(false);
-                  setReplace(false);
-                }}
+                onClick={() => selectChoice('clear')}
               >
                 {m.library_vndb_score_clear()}
               </ImportAction>
@@ -254,6 +252,7 @@ export function VndbScoreReview({
                 items={scoreUnitsOptions}
                 value={units || null}
                 onValueChange={(value) => {
+                  if ((value ?? '') === units) return;
                   setUnits(value ?? '');
                   setConsent(false);
                 }}

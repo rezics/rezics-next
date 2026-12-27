@@ -1,5 +1,6 @@
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import type { ConnectionWindowResume } from '../../pages/subject-connections-window';
 import { m } from '../../../paraglide/messages.js';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
 
@@ -23,6 +24,58 @@ function ordinaryClick(event: MouseEvent<HTMLAnchorElement>) {
 function resting(document: Document) {
   const active = document.activeElement;
   return !active || active === document.body || active === document.documentElement || active.id === 'main-content';
+}
+
+export type ReleaseChoice = {
+  id: string;
+  membership: string;
+  file?: { id: string; statement: string; resume: ConnectionWindowResume } | undefined;
+};
+export type PairVisit = { owner: string; choices: ReleaseChoice[]; focus: number };
+
+// A copied destination has no paired history entry. Its ordinary via link remains usable.
+const destinations = new WeakMap<AnyRouter, { key: string; href: string; origin: string }>();
+
+export function usePairVisit(origin: string) {
+  const router = useRouter({ warn: false });
+  return (event: MouseEvent<HTMLAnchorElement>, visit: PairVisit) => {
+    const link = event.currentTarget;
+    const href = link.getAttribute('href');
+    if (
+      !router ||
+      !href ||
+      !rememberHistoryReturnFocus(router, 'software-releases', event, origin, {
+        link,
+        key: JSON.stringify(visit),
+      })
+    )
+      return;
+    event.preventDefault();
+    void router.navigate({ href }).then(() => {
+      const destination = router.history.location;
+      const key = destination.state.__TSR_key;
+      if (key && destination.href === href) destinations.set(router, { key, href, origin });
+    });
+  };
+}
+
+export function useSoftwareFileReturn() {
+  const router = useRouter({ warn: false });
+  return (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!router || !ordinaryClick(event)) return;
+    const destination = destinations.get(router);
+    const current = router.history.location;
+    if (
+      destination &&
+      destination.key === current.state.__TSR_key &&
+      destination.href === current.href &&
+      destination.origin === event.currentTarget.getAttribute('href') &&
+      router.history.canGoBack()
+    ) {
+      event.preventDefault();
+      router.history.back();
+    }
+  };
 }
 
 /** The file or notes reader links to the exact release heading, which can mount after navigation. */
@@ -73,6 +126,7 @@ export function SoftwareHistoryReturn({
 export function useReleaseHistoryFocus(returnTo: string) {
   const router = useRouter({ warn: false });
   const list = useRef<HTMLDivElement>(null);
+  const [pair, setPair] = useState<PairVisit>();
   const [missing, setMissing] = useState(false);
   useLayoutEffect(() => {
     const host = list.current;
@@ -84,7 +138,15 @@ export function useReleaseHistoryFocus(returnTo: string) {
       if (!row) setMissing(true);
       return row ?? host;
     };
-    if (restoreHistoryReturnFocus(router, 'software-releases', host, returnTo, find)) return;
+    if (
+      restoreHistoryReturnFocus(router, 'software-releases', host, returnTo, (key) => {
+        if (!key.startsWith('{')) return find(key);
+        // Only the in-memory opener created by usePairVisit can supply a pair.
+        setPair(JSON.parse(key) as PairVisit);
+        return undefined;
+      })
+    )
+      return;
     const saved = router.history.location.state.softwareReleaseRow;
     if (saved?.href !== returnTo) return;
     const target = saved.key ? find(saved.key) : host;
@@ -103,5 +165,5 @@ export function useReleaseHistoryFocus(returnTo: string) {
     const href = event.currentTarget.getAttribute('href')!;
     void router.navigate({ href, state: { softwareReleaseRow: { href: href + '#software-releases' } } });
   }
-  return { list, missing, open, move };
+  return { list, missing, open, move, pair };
 }
