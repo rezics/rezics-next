@@ -1958,7 +1958,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           'x-private-response': true,
           operationId: 'publication_place.search_discussions',
           'x-read-only': true,
-          'x-resource-types': ['content.thread', 'content.post'],
+          'x-resource-types': ['content.thread'],
           'x-exposure': 'public',
           'x-action': 'thread:read',
           'x-required-actions': ['thread:read', 'post:read'],
