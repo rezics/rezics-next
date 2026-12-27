@@ -30,7 +30,7 @@ export const OpenNotebookAndRetry: Story = {
     docs: {
       description: {
         story:
-          'Open the owned notebook from the installed Knowledge directory. The first outline read fails. Choose Retry this page to read the same outline and reveal its document link. This story uses a synthetic signed-in account.',
+          'Open the notebook from Your notebooks in Notes. The first outline read fails. Choose Retry this page to read the same outline and reveal its document link. This story uses a synthetic signed-in account.',
       },
     },
   },
@@ -45,7 +45,7 @@ export const OpenNotebookAndRetry: Story = {
   ),
   play: async ({ canvas, userEvent }) => {
     const main = within(await canvas.findByRole('main'));
-    await expect(await main.findByRole('heading', { level: 1, name: m.knowledge_navigation_heading() })).toBeVisible();
+    await expect(await main.findByRole('heading', { level: 1, name: m.rw_knowledge_notebooks() })).toBeVisible();
     const { notebook, placement } = notebookDirectoryExample;
     await expect(await main.findByRole('combobox', { name: m.rw_knowledge_filter() })).toBeVisible();
     await expect(main.queryByRole('link', { name: m.knowledge_private_create_kind() })).toBeNull();
@@ -65,7 +65,7 @@ export const OpenNotebookAndRetry: Story = {
       `/${getLocale()}/knowledge/notebooks/${notebook.notebookId}/documents/${placement.documentId}`,
     );
     await expect(outline.queryByText(m.rw_knowledge_manage())).toBeNull();
-    await userEvent.click(outline.getByRole('link', { name: m.knowledge_navigation_heading() }));
+    await userEvent.click(outline.getByRole('link', { name: m.rw_knowledge_notebooks() }));
     await expect(
       await canvas.findByRole('link', {
         name: `${m.knowledge_navigation_open_notebook()}: ${notebook.title}`,
