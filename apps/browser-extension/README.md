@@ -106,9 +106,30 @@ Compare revisions on replacement or deletion. Removing a clip never scans sets.
 
 Review reads only those IDs in one transaction and keeps their order. Show missing
 positions until the reader resolves them. Reopening reads current copies and resets
-export choices. Use the shared clip writer for each entry, then copy, share or save
-the exact preview. Only an explicit link shared by all entries can supply a Subject
-ID to the [Notes destination](../../docs/products/applications/connect.md#use-clips-in-notes).
+export choices.
+
+### Prepare a clip export
+
+A trusted host passes 1–32 distinct [captured clips](src/capture/saved.ts) in review order
+to [prepareClipExport](src/capture/clip-export.ts). Supply all three booleans for each clip.
+For example, given a selected passage in `clip`, prepare its text without the source address
+or private annotation.
+
+```ts
+import { prepareClipExport } from './src/capture/clip-export';
+
+const { markdown, citation, subjectId } = prepareClipExport([
+  { clip, include: { url: false, body: true, note: false } },
+]);
+```
+
+The [shared writer](../../packages/web-clipper/src/markdown.ts) produces the exact preview.
+`url` controls the whole citation address. An included article body keeps its embedded links.
+`citation` is null for multiple clips. The [Notes](../../docs/products/applications/connect.md#use-clips-in-notes)
+destination gets a `subjectId` only when every clip explicitly links to the same Subject.
+Otherwise the ID is empty. Invalid selections and missing or non-boolean options throw
+before delivery. The function grants no page, library, file, clipboard or share access.
+The host decides whether to deliver the reviewed result.
 
 ## Read later
 

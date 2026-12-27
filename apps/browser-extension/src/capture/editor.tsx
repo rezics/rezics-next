@@ -1,6 +1,7 @@
 import { Open, Reference } from './choice';
 import { useRef, useState } from 'react';
-import { ClipOptions, defaults, ExportPreview } from './export';
+import { defaultInclusion } from './clip-export';
+import { ClipOptions, ExportPreview } from './export';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ActionBar } from '@rezics/ui/toolbar';
@@ -37,7 +38,7 @@ export function Editor({
   const [reading, read] = useState(!!(fromQueue && initial.revision && initial.reading));
   const dirty = !value.revision || value !== saved;
   const backButton = useRef<HTMLButtonElement>(null);
-  const [include, setInclude] = useState(() => defaults(initial));
+  const [include, setInclude] = useState(() => defaultInclusion(initial));
   const [duplicate, setDuplicate] = useState<SavedClip>();
   const [confirm, ask] = useState<'discard' | 'delete'>();
   const [busy, setBusy] = useState(false);
