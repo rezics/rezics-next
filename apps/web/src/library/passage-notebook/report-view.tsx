@@ -55,7 +55,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
         ? body.current?.querySelector<HTMLElement>('[data-entry="' + focus.current + '"]')
         : body.current;
       target?.focus({ preventScroll: true });
-      if (target === body.current) target?.closest('[role="dialog"]')?.scrollTo(0, 0);
+      if (target === body.current) target?.closest('[data-slot="bottom-sheet-body"], [role="dialog"]')?.scrollTo(0, 0);
       else target?.scrollIntoView({ block: 'center' });
       focus.current = undefined;
     });
@@ -105,7 +105,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
         return setNotice(m.library_passage_error());
       }
       setRows(next.entries);
-      if (next.preview.text !== preview?.text) {
+      if (!preview || next.preview.text !== preview.text) {
         if (preview) setNotice(m.library_report_recheck());
         setPreview(next.preview);
         return;
@@ -213,7 +213,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
                     key={row.key}
                     tabIndex={-1}
                     data-entry={row.key}
-                    className="scroll-my-2 space-y-1 py-3 outline-none first:pt-0"
+                    className="scroll-mt-2 scroll-mb-20 space-y-1 py-3 outline-none first:pt-0"
                   >
                     <div className="flex items-center gap-1">
                       <span className="me-auto font-semibold">
@@ -280,7 +280,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
               })}
             </ol>
           )}
-          <div className="sticky bottom-0 space-y-2 border-t bg-background py-2">
+          <div className="sticky -bottom-4 space-y-2 border-t bg-popover pt-2 pb-4 sm:-bottom-6 sm:pb-6">
             <p role="status" className="empty:hidden">
               {busy ? m.library_passage_loading() : notice}
             </p>
