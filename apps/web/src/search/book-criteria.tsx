@@ -81,7 +81,7 @@ export function countRangeLabel(property: BookCount, range: FilterRange, options
   });
   const name = countLabel(property, options);
   const text = name + ' ' + bounds;
-  if (!paired) return text;
+  if (!paired) return { text, chip: text };
   // Short names already fit inline. Below 22.5rem the details button needs the second row.
   const stack = !['zh-Hans', 'zh-Hant', 'ja', 'ko'].includes(options.locale);
   return {

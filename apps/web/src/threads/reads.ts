@@ -11,6 +11,7 @@ import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import { kernelClient } from '../kernel/client';
+import { checkThreadRead } from './thread-page-errors';
 import { threadTitle } from './thread-href';
 import { loadThreadPageWithAuthors } from '../identity/page-loaders';
 import { boardQuestionStatus, type BoardQuestionStatus } from './board-question-status';
@@ -114,14 +115,6 @@ function validateNewThreadPageInput(input: unknown): NewThreadPageInput {
   return { id: input.id, expectedReaderSubject: input.expectedReaderSubject };
 }
 
-function checkRead<T>(result: { error?: unknown; status?: number; data?: T | null }, resource: string): NonNullable<T> {
-  if (result.error) {
-    if (result.status === 404) throw notFound();
-    throw new Error(`Kernel ${resource} read failed`);
-  }
-  return result.data as NonNullable<T>;
-}
-
 export const readDiscussionPublicationPage = createServerFn({ method: 'GET' })
   .validator((input: { placeId: string; expectedReaderSubject: string; meetingId?: string }) => {
     if (!input || !isPublicationScopeId(input.placeId)) throw notFound();
@@ -190,7 +183,7 @@ export const readThreadSlug = createServerFn({ method: 'GET' })
     const result = authorization
       ? await kernelClient().threads({ id: data.id }).get({ headers: { authorization } })
       : await kernelClient().threads({ id: data.id }).get();
-    const thread = checkRead<Thread>(result, 'thread');
+    const thread = checkThreadRead<Thread>(result, 'thread', !!authorization);
     if (thread.thread.id !== data.id) throw notFound();
     return { id: thread.thread.id, title: threadTitle(thread.thread) };
   });

@@ -78,7 +78,7 @@ import { threadPageOperation, threadPageViewerMatches } from './thread-page-advi
 import type { ThreadPageObservation } from './thread-page';
 import { ClosedErrorPage } from '../shell/closed';
 import { isThreadPageCursorError } from './thread-page-errors';
-import { ThreadPageError, UnavailableInboxPost } from './thread-page-error';
+import { ThreadPageError, threadSignInRecovery, UnavailableInboxPost } from './thread-page-error';
 import { admittedPollDirectoryReturn } from '../community/realm-community/polls-address';
 import type { ReplyQuoteReceiver } from './reply-quote-blocks';
 import { PostQuoteCopy } from './post-quote-copy';
@@ -137,7 +137,10 @@ export function ThreadRouteError({ fromInbox, ...props }: ErrorComponentProps & 
       subjectReturn={subjectReturn}
     />
   ) : (
-    <ClosedErrorPage {...props} />
+    <ClosedErrorPage
+      {...props}
+      genericRecovery={fromInbox ? null : threadSignInRecovery(props.error, id, post, sort)}
+    />
   );
 }
 
