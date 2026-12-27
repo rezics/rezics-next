@@ -47,6 +47,7 @@ export type DiscussionRealm = {
   id: string;
   title: string;
   address?: string;
+  visibility: 'public' | 'protected';
   official: boolean;
   includeInFeed: boolean;
 };

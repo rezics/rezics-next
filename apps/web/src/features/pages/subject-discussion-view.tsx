@@ -1,5 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { compareWorksHref, realmReadingSelection, subjectShelfReturn } from '../../community/realm-reading-return';
+import { managedHref } from '../../community/realm-community/managed-address';
+import { useOperationAdmission, usePublicDiscussionAdmission } from '../../kernel/exposure';
 import { realmReference } from '../../community/realm-place';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -28,6 +30,7 @@ import { SubjectReviewRow } from './subject-review-row';
 import { subjectReplyCount } from './subject-community';
 import type {
   DiscussionItem,
+  DiscussionRealm,
   SubjectCommunityCursor,
   SubjectDiscussionRead,
   SubjectDiscussionView,
@@ -114,6 +117,78 @@ function ComparisonShelfLink({
     <a className={destinationClass} href={href}>
       {origin === href ? m.rwreading_works({}, options) : m.rwreading_open({}, options)}
     </a>
+  );
+}
+
+function RelatedRealms({
+  realms,
+  locale,
+  subjectId,
+  comparison,
+  questionsHref,
+}: {
+  realms: DiscussionRealm[];
+  locale: string;
+  subjectId: string;
+  comparison: string | null | undefined;
+  questionsHref: (realm: string) => string;
+}) {
+  const options = { locale: locale as never };
+  const privateRead = useOperationAdmission('realm.discussion_classifications', undefined, true);
+  const publicRead = usePublicDiscussionAdmission(
+    privateRead === 'denied' && realms.some((r) => r.visibility === 'public'),
+  );
+  return (
+    <ul className="grid gap-2 @sm:grid-cols-2 @3xl:grid-cols-1">
+      {realms.map((realm) => (
+        <li
+          key={realm.id}
+          className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-border px-3 py-2"
+        >
+          <div
+            className={
+              comparison ? 'flex min-w-0 flex-wrap items-baseline gap-x-2 max-sm:basis-full' : 'min-w-0 space-x-2'
+            }
+          >
+            <a
+              className="font-medium wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              href={realmHref(locale, realm.id)}
+            >
+              {realm.title}
+            </a>
+            {realm.official && (
+              <span className="text-xs text-muted-foreground">{m.subject_discussion_realm_official({}, options)}</span>
+            )}
+            {comparison && realm.address && (
+              <bdi className="text-sm text-muted-foreground wrap-anywhere">
+                {realmReference(realm.id, realm.address)}
+              </bdi>
+            )}
+          </div>
+          {comparison && (
+            <ComparisonShelfLink origin={comparison} locale={locale} subject={subjectId} realm={realm.id} />
+          )}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+            {(privateRead === 'available' || (realm.visibility === 'public' && publicRead === 'available')) && (
+              <a
+                className={destinationClass}
+                href={managedHref(realmHref(locale, realm.id), { subjectId })}
+                aria-label={m.subject_discussion_linked_in({ realm: realm.title }, options)}
+              >
+                {m.subject_discussion_linked({}, options)}
+              </a>
+            )}
+            <a
+              className={cn(linkClass, 'inline-flex min-h-11 items-center')}
+              href={questionsHref(realm.id)}
+              aria-label={m.subject_question_ask_realm({ realm: realm.title }, options)}
+            >
+              {m.subject_question_ask({}, options)}
+            </a>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -745,49 +820,13 @@ export function SubjectDiscussionView({
                 </a>
               )}
             {realms.state === 'ready' && realms.items.length > 0 && (
-              <ul className="grid gap-2 @sm:grid-cols-2 @3xl:grid-cols-1">
-                {realms.items.map((realm) => (
-                  <li
-                    key={realm.id}
-                    className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-border px-3 py-2"
-                  >
-                    <div
-                      className={
-                        comparison
-                          ? 'flex min-w-0 flex-wrap items-baseline gap-x-2 max-sm:basis-full'
-                          : 'min-w-0 space-x-2'
-                      }
-                    >
-                      <a
-                        className="font-medium wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        href={realmHref(locale, realm.id)}
-                      >
-                        {realm.title}
-                      </a>
-                      {realm.official && (
-                        <span className="text-xs text-muted-foreground">
-                          {m.subject_discussion_realm_official({}, options)}
-                        </span>
-                      )}
-                      {comparison && realm.address && (
-                        <bdi className="text-sm text-muted-foreground wrap-anywhere">
-                          {realmReference(realm.id, realm.address)}
-                        </bdi>
-                      )}
-                    </div>
-                    {comparison && (
-                      <ComparisonShelfLink origin={comparison} locale={locale} subject={subjectId} realm={realm.id} />
-                    )}
-                    <a
-                      className={cn(linkClass, 'inline-flex min-h-11 items-center')}
-                      href={questionsHref(realm.id)}
-                      aria-label={m.subject_question_ask_realm({ realm: realm.title }, options)}
-                    >
-                      {m.subject_question_ask({}, options)}
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <RelatedRealms
+                realms={realms.items}
+                locale={locale}
+                subjectId={subjectId}
+                comparison={comparison}
+                questionsHref={questionsHref}
+              />
             )}
             <WindowStatus
               window={realms}

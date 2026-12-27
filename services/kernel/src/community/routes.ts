@@ -803,6 +803,7 @@ function subjectCommunityRealmList() {
             id,
             title: t.String(),
             address: t.Optional(t.String()),
+            visibility: t.Union([t.Literal('public'), t.Literal('protected')]),
             official: t.Boolean(),
             includeInFeed: t.Boolean(),
           },

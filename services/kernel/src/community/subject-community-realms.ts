@@ -49,7 +49,14 @@ type VisibleConfiguration = Readonly<{
   withheld: boolean;
 }>;
 
-type RealmEntry = Readonly<{ id: string; title: string; address?: string; official: boolean; includeInFeed: boolean }>;
+type RealmEntry = Readonly<{
+  id: string;
+  title: string;
+  address?: string;
+  visibility: 'public' | 'protected';
+  official: boolean;
+  includeInFeed: boolean;
+}>;
 
 const emptyConfiguration: Configuration = { revision: null, sourceRealmIds: [], officialRealmId: null };
 
@@ -231,6 +238,7 @@ export async function listSubjectCommunityRealms(
         return {
           id: realmId,
           title: realm.title,
+          visibility: realm.visibility,
           ...(claim?.head === realm.realmHead ? { address: claim.address } : {}),
           official: selection.config.officialRealmId === realmId,
           includeInFeed: selection.config.sourceRealmIds.includes(realmId),

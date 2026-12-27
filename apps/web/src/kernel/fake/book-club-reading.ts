@@ -485,7 +485,14 @@ export const routes: FakeRoute[] = [
               (club) =>
                 !obscured(club, request) && !(club === east && visit?.changed && visit.scenario === 'withdrawn'),
             )
-            .map(({ id, title, address }) => ({ id, title, address, official: false, includeInFeed: false })),
+            .map(({ id, title, address }) => ({
+              id,
+              title,
+              address,
+              visibility: 'public',
+              official: false,
+              includeInFeed: false,
+            })),
           next: null,
         };
       if (match?.[2] === 'community') return communityFeedRecording(request, subject, []);

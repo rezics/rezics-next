@@ -3,7 +3,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
-import { holdClassicBookReviewPage } from '../../../kernel/fake/classic-books';
+import { chamberRealm, holdClassicBookReviewPage } from '../../../kernel/fake/classic-books';
 import { chamberReviewExamples } from '../../../kernel/fake/book-review-fixtures';
 import { catalogueStressId } from '../../../kernel/fixtures/book-catalogue-stress';
 import { classicBook, classicSummary } from '../../../kernel/fixtures/classic-books';
@@ -512,9 +512,17 @@ export const Discussion: Story = {
 export const FindReviewReply: Story = {
   name: 'Discussion · find a later reply on a review',
   tags: ['!dev', 'interaction'],
+  parameters: { admitted: ['realm_discussion_classification', 'realm.discussion_classifications'] },
   render: () => <ClassicBookStory view="discussion" />,
   play: async (context) => {
     await atView(context, 'discussion');
+    const linked = await within(context.canvasElement).findByRole('link', {
+      name: m.subject_discussion_linked_in({ realm: chamberRealm.title }),
+    });
+    await expect(linked).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/${chamberRealm.id}?view=classification&source=managed&subject=${classicBook(frontPageClassic).id}`,
+    );
     const feed = within(
       await within(context.canvasElement).findByRole('region', { name: m.subject_discussion_feed() }),
     );

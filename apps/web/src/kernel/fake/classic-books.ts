@@ -299,6 +299,7 @@ const chamberSubject = { id: chamber.id, label: chamber.title.en! };
 export const chamberRealm = {
   id: classicFixtureId(chamber.id, 7000),
   title: 'Red Chamber Reading Circle',
+  visibility: 'public' as const,
   official: true,
   includeInFeed: true,
 };
