@@ -5,7 +5,7 @@ import {
   paper,
   researchReports,
 } from '../../../kernel/fake/knowledge-public-document';
-import { seriesHref, startSeriesHref } from '../../../knowledge/series/address';
+import { readingHash, seriesHref, startSeriesHref } from '../../../knowledge/series/address';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
 import {
@@ -164,3 +164,31 @@ export const RepublishedRevision: Story = {
     />
   ),
 };
+
+const stations = conflictingSourcesFixture('stations');
+
+function stationVisit(block?: string, corrected = false) {
+  const position = readingHash(
+    1,
+    {
+      locale: getLocale(),
+      documentId: paper.documentId,
+      revisionId: paper.revisionId,
+      citation: { publicationId: paper.publicationId, sha256: paper.sha256 },
+    },
+    block,
+  );
+  const path = shared(
+    corrected
+      ? [researchReports[0]!, correctedPaper, researchReports[1]!]
+      : [researchReports[0]!, paper, researchReports[1]!],
+  );
+  return <PageStory visitor="Signed Out" path={path + '#' + position} prepareFixture={stations.prepare} />;
+}
+
+// Find both identical observations below the station list. Only the second follows the lower gauge.
+export const RepeatedPassages: Story = { render: () => stationVisit() };
+export const LowerGauge: Story = { render: () => stationVisit('record-lower') };
+export const MissingPassage: Story = { render: () => stationVisit('record-east') };
+// A fragment carried over from the original publication must not target the corrected paper.
+export const ChangedSelection: Story = { render: () => stationVisit('record-lower', true) };
