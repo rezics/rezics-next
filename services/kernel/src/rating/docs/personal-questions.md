@@ -29,7 +29,9 @@ alone cannot establish that a definition is personal.
 ## Reader operations
 
 All six operations require the current authenticated account with `rating:vote` and the
-`personal_library` exposure gate. The caller supplies no owner. Use private, no-store responses.
+`personal_library` exposure gate. Bind controls to their [operation markers](../../../../../packages/operations/src/protocol.ts)
+from `GET /v1/platform/exposure`. A client allowed to browse a Library may lack the rating
+scope. The caller supplies no owner. Use private, no-store responses.
 The account command runner checks lifecycle, authentication epoch and scope before receipt replay.
 Reading or changing an answer also checks Subject access. Answer commands lock the exact owned definition
 before replay and check the live terminal on a fresh write. Keep the same idempotency key and same

@@ -372,6 +372,16 @@ test('An open Library advertises only the exact control operations covered by ea
     await read(readOnly, readOperations);
     await read(deleteOnly, ['library_entry.delete']);
     await read(writeOnly, writeOperations);
+    // An ordinary Library credential cannot open the question editor and needs no rating scope.
+    const questions = await bearer(ordinaryId, undefined, ['exposure:read', 'rating:vote']);
+    await read(questions, [
+      'rating.personal_directory',
+      'rating.personal_answers',
+      'rating.personal_questions',
+      'rating.personal_question_create',
+      'rating.personal_question_lifecycle',
+      'rating.personal_answer_set',
+    ]);
     const all = await bearer(ordinaryId, undefined, [
       'exposure:read',
       'library_entry:list',

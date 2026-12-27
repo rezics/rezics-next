@@ -2,8 +2,19 @@
 export const SESSION_HEADER = 'rezics-session-token';
 export const IDEMPOTENCY_HEADER = 'idempotency-key';
 
+/** Private questions require rating:vote even when the account can already browse its Library. */
+export const PERSONAL_QUESTION_OPERATION_MARKERS = Object.freeze([
+  'rating.personal_directory',
+  'rating.personal_answers',
+  'rating.personal_questions',
+  'rating.personal_question_create',
+  'rating.personal_question_lifecycle',
+  'rating.personal_answer_set',
+] as const);
+
 /** The Library controls that require an exact, scoped operation in GET /v1/platform/exposure. */
 export const LIBRARY_OPERATION_MARKERS = Object.freeze([
+  ...PERSONAL_QUESTION_OPERATION_MARKERS,
   'library_entry.delete',
   'library_entry.restore',
   'library_entry_state_history.list',
