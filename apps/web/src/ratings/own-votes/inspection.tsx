@@ -78,7 +78,7 @@ export function OwnVotesInspection({
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-center gap-x-3 gap-y-1 @min-[34rem]/ratings:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,auto)] @min-[34rem]/ratings:gap-x-6">
               <div className="col-span-full flex min-w-0 items-baseline justify-between gap-3 @min-[34rem]/ratings:contents">
                 <div id={editorId + '-title'} className="col-start-1 min-w-0 leading-snug wrap-anywhere">
-                  <OwnVoteSubject entry={entry} references={references} locale={locale}>
+                  <OwnVoteSubject entry={entry} references={references} locale={locale} expanded={selected}>
                     <h2 className="inline text-lg leading-snug font-semibold">
                       <Link
                         lang={entry.subject.label?.language ?? undefined}
@@ -104,7 +104,7 @@ export function OwnVotesInspection({
                 id={editorId + '-question'}
                 className="col-span-full row-start-2 leading-snug wrap-anywhere @min-[34rem]/ratings:col-span-1"
               >
-                <OwnVoteQuestion entry={entry} references={references} locale={locale} />
+                <OwnVoteQuestion entry={entry} references={references} locale={locale} expanded={selected} />
               </p>
 
               <div
