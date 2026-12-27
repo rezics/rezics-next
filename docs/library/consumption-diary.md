@@ -173,6 +173,39 @@ The same summary batch makes at most 50 constant type comparisons and adds at mo
 Web groups at most 25 rows in one pass and renders at most one comparison per film.
 It retains no other pages and makes no additional reads until a person chooses a session.
 
+#### Transfer a Letterboxd diary row
+
+From an admitted History page, [review one screening](../research/product-visits/screenmove.md)
+in the [Web transfer](../../apps/web/src/library/activity/private-diary/film-transfer/transfer.tsx).
+This requires list, read, create and complete on private sessions plus journal read and update.
+An extracted eight-column UTF-8 `diary.csv` stays in the current reader visit. Opening it performs
+no network request. A chosen title search uses ordinary Subject suggestions. Check the indexed
+Movie, any available year and an optional version explicitly. A rewatch flag creates no extra
+sessions. A known conflicting year blocks review. Missing dates remain unknown. Library never
+takes dates from activity times, follows imported URLs or copies tags, scores or reviews.
+
+One confirmation starts a private minute session with no amount or total, checks its initial
+active revision, completes it and optionally sets the finish at journal revision zero. This can
+raise an existing entry’s activity. Its status and audience stay unchanged. These are separate
+commands. An interrupted session may still need completion or correction. Retain each key and
+body through uncertain replies. Read back the exact session and its journal before reporting
+success. A changed record goes to the addressed editor. A lost reply can be retried in this
+visit, even after dismissing the dialog. Leaving the visit loses the local file and retry state.
+
+The short `boxd.it` code is opaque. Suppress repeated codes in the file and derive a stable start
+key per account and code so the native receipt can protect a repeated submission while retained.
+A different target with the same key conflicts. No permanent source registry exists. Distinct
+links or manual records can describe one screening, so the viewer checks earlier viewings.
+
+Work is linear in up to 2 MiB and 5,000 records, with eight displayed rows. Filtering scans the
+bounded local preview. The first row beyond either limit rejects the file. A selected work opens
+one completed Progress discovery page of 20 and its existing profile resolution. Another page
+or an earlier journal needs an explicit request. A save costs one start, two addressed Progress
+reads (including their bounded history and unit windows), one completion, at most one journal
+patch with its own readback and a final journal read. Retry resumes at a missing response or
+verification. [Native costs](../../services/kernel/src/library/cost-progress.md#session-start)
+apply to each operation independently of the file size.
+
 ## Native bounds and scenarios
 
 The owner index is `(route, account_id, started_at DESC, session_id DESC)`. Initial and continuation statements use
