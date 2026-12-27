@@ -30,7 +30,9 @@ A model can have several published scores even if the authors never shared their
 
 ## Choose an application
 
-Start on the [main website](applications/web.md) for discovery, discussion, reading and publishing.
+On the [website](applications/web.md), open [Knowledge](personal/knowledge.md) to work on notes,
+[Studio](creation/studio.md) to write or a [Zone](knowledge/zones.md) to explore a topic.
+You can bookmark any of these starting points.
 [Desktop](applications/desktop.md) and [Mobile](applications/mobile.md) open the same site with device features.
 
 - Organize research with [REZICS Browser](applications/browser.md), import an exchange with [Connect](applications/connect.md) or manage [Scripts](applications/scripts.md).

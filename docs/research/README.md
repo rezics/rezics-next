@@ -6,6 +6,7 @@ REZICS decision. [Engineering reference](../reference.md) · [How to contribute 
 
 ## Find and identify a record
 
+- **Which task deserves its own address?** Compare [notes, shared guides and specialist tools](index/product-entries.md).
 - **What survives a new application?** Compare [removing a capability](index/product-boundaries.md),
   [a release and a book](index/shared-index.md) and [views of one index](index/views.md).
 - **Which entity does this claim describe?** Trace an [anime release](index/anime-releases.md),
