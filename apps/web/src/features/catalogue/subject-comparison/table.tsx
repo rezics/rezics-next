@@ -1,13 +1,14 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { identityPeers, type ShortIdentifierProps } from '@rezics/ui/short-identifier';
-import { Fragment, useId, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { subjectHref } from '../../../subject/subject-href';
 import { contextHref } from '../../pages/context-navigation';
 import { valueExplanationHref, type ValueAddress, type ValueRead } from '../value-explanation';
 import { ValueExplanationSession } from '../value-explanation-session';
+import type { ComparisonView } from './address';
 import { compareRecords, type ComparisonRecord, type Fact, type Pair } from './model';
 
 type Visit = { address: ValueAddress; title: string };
@@ -19,7 +20,11 @@ type Props = {
   realm?: string | undefined;
   returning: boolean;
   preview: ShortIdentifierProps['preview'];
-  refresh: (statement: string) => void;
+  remember: (address: ValueAddress) => void;
+  refresh: (address: ValueAddress) => void;
+  view?: ComparisonView;
+  tools?: ReactNode;
+  change?: (side: keyof Pair) => ReactNode;
   evidence?: Evidence | undefined;
 };
 const episode: ValueRead = { kind: 'unavailable' };
@@ -36,26 +41,39 @@ export function ComparisonTable({
   realm,
   returning,
   preview,
+  remember,
   refresh,
+  view = 'all',
+  tools,
+  change,
   evidence: Inspection = LiveEvidence,
 }: Props) {
   const o = { locale: locale as never };
   const [sources, showSources] = useState(returning);
   const [visit, inspect] = useState<Visit>();
-  const { shared, different, single } = compareRecords(pair);
+  const groups = compareRecords(pair);
+  const { shared, different, single } = groups;
+  const visible = view === 'all' ? pair.left.facts.length + pair.right.facts.length > 0 : groups[view].length > 0;
   const table = useId();
   const header = useRef<HTMLTableSectionElement>(null);
   useLayoutEffect(() => {
     const element = header.current;
     const tabs = element?.closest('[data-slot="tabs"]')?.querySelector<HTMLElement>(':scope > [data-slot="view-tabs"]');
-    if (!element || !tabs) return;
+    if (!element) return;
     const place = () => {
-      element.style.top = `calc(var(--shell-header-height, 0px) + ${tabs.offsetHeight}px)`;
+      if (tabs) element.style.top = `calc(var(--shell-header-height, 0px) + ${tabs.offsetHeight}px)`;
+      // Edition titles can differ only in their last word. Let long headings scroll away intact.
+      element.style.position = element.offsetHeight > window.innerHeight / 4 ? 'static' : '';
     };
     const observer = new ResizeObserver(place);
-    observer.observe(tabs);
+    if (tabs) observer.observe(tabs);
+    observer.observe(element);
+    window.addEventListener('resize', place);
     place();
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+    };
   }, []);
   const title = (record: ComparisonRecord) => record.title.text || m.subject_value_unlabelled({}, o);
   const records = [pair.left, pair.right];
@@ -68,7 +86,7 @@ export function ComparisonTable({
     (item) => item.id,
     (item) => [item.text],
   );
-  function entry(id: string, label: string, lang?: string, type?: ComparisonRecord['type']) {
+  function entry(id: string, label: string, lang?: string, type?: ComparisonRecord['type'], action?: ReactNode) {
     const ids = peers.get(id);
     const chosen = !ids && preview?.value === id ? preview : undefined;
     return (
@@ -79,9 +97,7 @@ export function ComparisonTable({
           rel="noreferrer"
           href={contextHref(subjectHref({ id, label }, locale).href, realm)}
         >
-          <bdi lang={lang} className={type ? 'line-clamp-3' : undefined}>
-            {label}
-          </bdi>
+          <bdi lang={lang}>{label}</bdi>
           <span className="sr-only"> · {m.catalogue_context_new_tab({}, o)}</span>
         </a>
         {type?.text && (
@@ -92,6 +108,7 @@ export function ComparisonTable({
             {type.text}
           </span>
         )}
+        {action}
         {(ids || chosen) && (
           <ResourceIdentifier
             label={m.draft_preview_subject_id({}, o)}
@@ -143,10 +160,12 @@ export function ComparisonTable({
                   className={link + ' text-sm'}
                   href={valueExplanationHref({ ...address, title: title(record) }, locale)}
                   data-comparison-statement={record.id + '.' + statement}
+                  data-comparison-property={property}
                   aria-haspopup="dialog"
                   onClick={(event) => {
                     if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
                     event.preventDefault();
+                    remember(address);
                     inspect({ address, title: title(record) });
                   }}
                 >
@@ -163,13 +182,18 @@ export function ComparisonTable({
       </td>
     );
   }
-  function group(name: string, heading: string, rows: typeof shared) {
-    if (!rows.length) return null;
+  function group(name: keyof typeof groups, heading: string, rows: typeof shared) {
+    if (!rows.length || (view !== 'all' && view !== name)) return null;
     const section = table + name;
     return (
       <tbody>
         <tr>
-          <th id={section} className="pt-4 pb-2 font-semibold" colSpan={2} scope="rowgroup">
+          <th
+            id={section}
+            className={view === 'all' ? 'pt-4 pb-2 font-semibold' : 'sr-only'}
+            colSpan={2}
+            scope="rowgroup"
+          >
             {heading}
           </th>
         </tr>
@@ -206,9 +230,12 @@ export function ComparisonTable({
   }
   return (
     <>
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4">
-        <p className="min-w-48 flex-1 text-sm text-muted-foreground">{m.subject_compare_scope({}, o)}</p>
-        {(pair.left.facts.length > 0 || pair.right.facts.length > 0) && (
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p className={`min-w-48 flex-1 text-sm text-muted-foreground ${change ? 'basis-full' : ''}`}>
+          {m.subject_compare_scope({}, o)}
+        </p>
+        {tools}
+        {visible && (
           <Button
             type="button"
             className="ui-control-sm"
@@ -225,20 +252,20 @@ export function ComparisonTable({
         id={table}
         className="w-full table-fixed text-start wrap-anywhere [&_th]:text-start [&_a]:scroll-mb-[calc(var(--bottom-nav-height,0px)+1rem)] [&_a]:scroll-mt-[calc(var(--shell-header-height,0px)+12rem)]"
       >
-        <caption className="sr-only">{m.subject_compare_open({}, o)}</caption>
+        <caption className="sr-only">{m.subject_compare_title({}, o)}</caption>
         <thead
           ref={header}
           className="[@media(min-height:32rem)]:sticky top-[var(--shell-header-height,0px)] z-10 border-b border-border bg-background"
         >
           <tr>
-            {records.map((record) => (
+            {records.map((record, index) => (
               <th
                 key={record.id}
                 id={table + '-' + record.id}
                 scope="col"
                 className="py-2 align-top font-semibold odd:pe-3 even:ps-3"
               >
-                {entry(record.id, title(record), record.title.lang, record.type)}
+                {entry(record.id, title(record), record.title.lang, record.type, change?.(index ? 'right' : 'left'))}
               </th>
             ))}
           </tr>
@@ -247,12 +274,14 @@ export function ComparisonTable({
         {group('different', m.subject_compare_different({}, o), different)}
         {group('single', m.subject_compare_single({}, o), single)}
       </table>
-      {!pair.left.facts.length && !pair.right.facts.length && <p>{m.subject_compare_empty({}, o)}</p>}
+      {!visible && (
+        <p role="status">{view === 'all' ? m.subject_compare_empty({}, o) : m.subject_compare_view_empty({}, o)}</p>
+      )}
       {visit && (
         <Dialog
           open
           onOpenChange={(open) => {
-            if (!open) refresh(visit.address.id + '.' + visit.address.statement);
+            if (!open) refresh(visit.address);
           }}
         >
           <DialogContent
