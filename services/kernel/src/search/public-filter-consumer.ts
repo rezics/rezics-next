@@ -5109,6 +5109,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           const current = await join(q, execution.id, m, context);
           if (!isDeepStrictEqual(current.execution, execution) || !isDeepStrictEqual(current.covered, joined.covered))
             return m.unavailable('observation_lost');
+          return {
+            status: 'queried',
+            queried: q,
+            execution: execution.id,
+            start,
+            preparedDefinition: current.definition,
+            cost: m.cost,
+          };
         }
         return { status: 'queried', queried: q, execution: execution.id, start, cost: m.cost };
       } finally {

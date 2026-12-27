@@ -6,7 +6,7 @@ import {
   withBoundedReadConnection,
   withBoundedReadOnlyTransaction,
 } from '../database/pool.ts';
-import { readFacetContributors } from './facet-contributors.ts';
+import { readCurrentFacetContributors, readFacetContributors } from './facet-contributors.ts';
 import { readPartition } from '../partition/partition.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
 import { createPublicFilterSourceBinding } from './public-filter-source-binding.ts';
@@ -97,6 +97,11 @@ function validate(request: FacetPopulationRequest) {
   if (typeof request.population !== 'string' || request.population.length < 1 || request.population.length > 1024)
     throw new TypeError('Population must name a registered native read definition');
   if (request.frontier !== null && !UUID.test(request.frontier)) throw new TypeError('Invalid population frontier');
+  if (
+    request.terminal !== undefined &&
+    ((request.terminal !== 'settle' && request.terminal !== 'current') || request.frontier === null)
+  )
+    throw new TypeError('A terminal facet read requires an existing frontier');
   const capture = request.capture;
   if (
     capture.kind !== 'population' ||
@@ -213,28 +218,54 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
           withBoundedReadConnection(config.pool, context.deadline, (client) => currentHome(client, work), readOptions);
         const appendStorage = <T>(work: (client: PoolClient) => Promise<T>): Promise<T | null> =>
           withBoundedReadConnection(config.pool, context.deadline, (client) => currentHome(client, work), readOptions);
-        const load = async (frontier: string, successor: boolean) =>
-          readStorage(async (client) => {
-            const rows = await client.query<Retained>(
-              successor ? replaySql : loadSql,
-              successor
-                ? [owner.partition, frontier, Math.max(0, request.inputLimit - cost.inputKeys)]
-                : [owner.partition, frontier],
-            );
-            return rows.rows[0];
-          });
-        const prior = request.frontier === null ? undefined : await load(request.frontier, false);
-        if (request.frontier !== null && !prior) return fail('changed');
-        if (prior && (prior.binding !== signature || prior.capture !== captured || Number(prior.expires) <= now))
-          return fail('changed');
+        const load = async (client: PoolClient, frontier: string, successor: boolean) => {
+          const rows = await client.query<Retained>(
+            successor ? replaySql : loadSql,
+            successor
+              ? [owner.partition, frontier, Math.max(0, request.inputLimit - cost.inputKeys)]
+              : [owner.partition, frontier],
+          );
+          return rows.rows[0];
+        };
+        const matches = (row: Retained) =>
+          row.binding === signature &&
+          row.capture === captured &&
+          row.observation === joined.queried.snapshot.observation &&
+          Number(row.expires) > now;
+        const frontier = request.frontier;
+        if (request.terminal === 'current') {
+          if (!property || !frontier || cost.inputKeys + 5 > request.inputLimit) return fail('unready');
+          // Keep the owner check, exact retained frontier and current seal on
+          // one bounded checkout. This branch never clears a dirty range.
+          return (
+            (await readStorage(async (client): Promise<FacetPopulationPage> => {
+              const prior = await load(client, frontier, false);
+              if (!prior || !matches(prior)) return fail('changed');
+              const selection = prior.state.selection;
+              if (!prior.complete || !selection || prior.state.phase !== 'seal') return fail('unready');
+              cost = plus(cost, { inputKeys: 5, dependencyPoints: 5 });
+              const current = await readCurrentFacetContributors(
+                client,
+                property,
+                selection.after,
+                selection.generation,
+              );
+              if (current !== 'current') return fail(current === 'changed' ? 'changed' : 'unready');
+              return {
+                status: 'complete',
+                observation: prior.observation,
+                subjects: [],
+                frontier: prior.frontier,
+                cost,
+              };
+            })) ?? fail('unready')
+          );
+        }
+        const prior = frontier === null ? undefined : await readStorage((client) => load(client, frontier, false));
+        if (prior === null) return fail('unready');
+        if (frontier !== null && (!prior || !matches(prior))) return fail('changed');
         const deliver = (row: Retained): FacetPopulationPage => {
-          if (
-            row.binding !== signature ||
-            row.capture !== captured ||
-            Number(row.expires) <= now ||
-            row.observation !== joined.queried.snapshot.observation ||
-            (property !== undefined && row.state.selection?.generation !== selected?.generation)
-          )
+          if (!matches(row) || (property !== undefined && row.state.selection?.generation !== selected?.generation))
             return fail('changed');
           // A retry with a smaller allowance cannot read/replay an oversized retained page for free.
           if (
@@ -253,14 +284,20 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
         };
         const state = structuredClone(prior?.state ?? initial());
         let selected: Awaited<ReturnType<typeof readFacetContributors>>;
+        if (request.terminal && (!prior?.complete || !property || !state.selection || state.phase !== 'seal'))
+          return fail('unready');
         if (property !== undefined) {
           // The complete active property heads are a superset. Hidden, redirected,
           // rejected and overflow rows stay in the candidate stream. The owner
           // reopens full projections before any value can be released.
-          if (cost.inputKeys + 67 > request.inputLimit) return fail('unready');
-          cost = plus(cost, { inputKeys: 67, dependencyPoints: 67 });
+          const settle = request.terminal === 'settle';
+          // Reserve 64 conditional revision clears and the durable property
+          // seal in addition to the complete membership seek.
+          const inputs = settle ? 132 : 67;
+          if (cost.inputKeys + inputs > request.inputLimit) return fail('unready');
+          cost = plus(cost, { inputKeys: inputs, dependencyPoints: inputs, resultWrites: settle ? 65 : 0 });
           const page = await readStorage((client) =>
-            readFacetContributors(client, property, state.selection?.after ?? null, 1),
+            readFacetContributors(client, property, state.selection?.after ?? null, 1, settle),
           );
           if (!page || !page.generation || page.subjects.length > 1 || page.complete !== (page.subjects.length === 0))
             return fail('unready');
@@ -271,7 +308,7 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
         if (prior?.complete)
           return { status: 'complete', observation: prior.observation, subjects: [], frontier: prior.frontier, cost };
         if (prior) {
-          const replay = await load(prior.frontier, true);
+          const replay = await readStorage((client) => load(client, prior.frontier, true));
           if (replay) return deliver(replay);
         }
         let next = state;
@@ -402,7 +439,7 @@ export const createNativeFacetPopulationSource: FacetPopulationSourceFactory = (
         if (saved === null || Date.now() >= context.deadline) return fail('unavailable');
         if (!saved) {
           // The winning successor is durable; a loser never publishes its discarded subjects.
-          const winner = prior ? await load(prior.frontier, true) : undefined;
+          const winner = prior ? await readStorage((client) => load(client, prior.frontier, true)) : undefined;
           return winner ? deliver(winner) : fail('changed');
         }
         cost = plus(cost, { outputSlots: subjects.length });
