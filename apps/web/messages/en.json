@@ -14225,6 +14225,7 @@
   "rwearned_hidden": "Hidden",
   "rwearned_history": "Evidence and history",
   "rwearned_inbox": "Show in my inbox",
+  "rwearned_inbox_scope": "The Unread filter and page controls apply only to notifications.",
   "rwearned_no_match": "No achievements match on this page.",
   "rwearned_profile": "Show on my profile",
   "rwearned_restored": "Restored",

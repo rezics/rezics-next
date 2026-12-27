@@ -14225,6 +14225,7 @@
   "rwearned_hidden": "숨김",
   "rwearned_history": "근거 및 기록",
   "rwearned_inbox": "받은편지함에 표시",
+  "rwearned_inbox_scope": "‘읽지 않음’ 필터와 페이지 이동은 알림 목록에만 적용됩니다.",
   "rwearned_no_match": "이 페이지에 일치하는 업적이 없습니다.",
   "rwearned_profile": "내 프로필에 표시",
   "rwearned_restored": "복원됨",

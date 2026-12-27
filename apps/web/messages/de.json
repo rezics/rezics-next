@@ -14225,6 +14225,7 @@
   "rwearned_hidden": "Verborgen",
   "rwearned_history": "Nachweise und Verlauf",
   "rwearned_inbox": "In meinem Posteingang anzeigen",
+  "rwearned_inbox_scope": "Der Filter „Ungelesen“ und der Seitenwechsel betreffen nur Benachrichtigungen.",
   "rwearned_no_match": "Auf dieser Seite gibt es keine passenden Erfolge.",
   "rwearned_profile": "In meinem Profil anzeigen",
   "rwearned_restored": "Wiederhergestellt",

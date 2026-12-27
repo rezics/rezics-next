@@ -14225,6 +14225,7 @@
   "rwearned_hidden": "非表示",
   "rwearned_history": "根拠と履歴",
   "rwearned_inbox": "受信トレイに表示",
+  "rwearned_inbox_scope": "未読の絞り込みとページの切り替えは通知にのみ適用されます。",
   "rwearned_no_match": "このページに一致する実績はありません。",
   "rwearned_profile": "プロフィールに表示",
   "rwearned_restored": "復元済み",

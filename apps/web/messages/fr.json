@@ -14225,6 +14225,7 @@
   "rwearned_hidden": "Masqué",
   "rwearned_history": "Justificatifs et historique",
   "rwearned_inbox": "Afficher dans ma boîte de réception",
+  "rwearned_inbox_scope": "Le filtre « Non lues » et les changements de page concernent uniquement les notifications.",
   "rwearned_no_match": "Aucune réussite ne correspond sur cette page.",
   "rwearned_profile": "Afficher sur mon profil",
   "rwearned_restored": "Rétabli",

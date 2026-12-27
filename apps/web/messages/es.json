@@ -14225,6 +14225,7 @@
   "rwearned_hidden": "Oculto",
   "rwearned_history": "Pruebas e historial",
   "rwearned_inbox": "Mostrar en mi bandeja de entrada",
+  "rwearned_inbox_scope": "El filtro «Sin leer» y los cambios de página solo afectan a las notificaciones.",
   "rwearned_no_match": "No hay logros que coincidan en esta página.",
   "rwearned_profile": "Mostrar en mi perfil",
   "rwearned_restored": "Restablecido",

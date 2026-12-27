@@ -14225,6 +14225,7 @@
   "rwearned_hidden": "已隐藏",
   "rwearned_history": "依据与历史记录",
   "rwearned_inbox": "在我的收件箱中显示",
+  "rwearned_inbox_scope": "未读筛选和翻页只影响通知列表。",
   "rwearned_no_match": "本页没有符合条件的成就。",
   "rwearned_profile": "在我的个人资料中显示",
   "rwearned_restored": "已恢复",
