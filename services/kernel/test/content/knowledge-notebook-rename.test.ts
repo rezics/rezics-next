@@ -41,6 +41,7 @@ test('an owner renames the exact notebook revision and can replay the receipt af
     subjectId: subject.id,
     title: 'Research',
     metadataRevisionId: expect.any(String),
+    unshared: true,
   });
   const input = { title: 'Field research', expectedMetadataRevisionId: initial.value.metadataRevisionId };
   const key = crypto.randomUUID();
@@ -69,7 +70,7 @@ test('an owner renames the exact notebook revision and can replay the receipt af
   expect((await fixture.call('POST', renamePath, { ...input, title: laterTitle }, { key })).status).toBe(422);
 
   const metadata = await fixture.call('GET', notebookPath);
-  expect(metadata.value).toEqual({ ...later.value, subjectId: subject.id, title: laterTitle });
+  expect(metadata.value).toEqual({ ...later.value, subjectId: subject.id, title: laterTitle, unshared: true });
   const inventory = await fixture.call('GET', `/v1/accounts/${accountId}/knowledge/notebooks`);
   expect(inventory.value.notebooks).toContainEqual(
     expect.objectContaining({ notebookId, title: laterTitle, structureRevisionId: document.structureRevisionId }),

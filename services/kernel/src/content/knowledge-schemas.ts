@@ -38,6 +38,10 @@ export const KnowledgeNotebookMetadataSchema = t.Object(
   { ...KnowledgeNotebookRenameReceiptSchema.properties, title: notebookTitle, subjectId: UUID },
   { additionalProperties: false },
 );
+export const KnowledgeOwnedNotebookMetadataSchema = t.Object(
+  { ...KnowledgeNotebookMetadataSchema.properties, unshared: t.Boolean() },
+  { additionalProperties: false },
+);
 export function KnowledgeDocumentCreateSchema() {
   return memoizedValue(KnowledgeDocumentCreateSchema, () =>
     t.Object(

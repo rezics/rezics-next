@@ -101,24 +101,32 @@ test('notebook roles permit two accounts to compare and retry a stale save, then
 
   const collaboration = `/v1/knowledge/notebooks/${notebook.notebookId}/collaboration`;
   const document = `${collaboration}/documents/${note.documentId}`;
-  const collaborators = `/v1/accounts/${owner.actor.accountId}/knowledge/notebooks/${notebook.notebookId}/collaborators`;
+  const metadata = `/v1/accounts/${owner.actor.accountId}/knowledge/notebooks/${notebook.notebookId}`;
+  const collaborators = `${metadata}/collaborators`;
   const grant = `${collaborators}/${collaboratorId}`;
 
   for (const bearer of [null, owner.bearer, collaborator.bearer]) {
     expect((await request('GET', collaboration, bearer, 403)).body.code).toBe('platform_closed');
   }
+  const privateNotebook = (await request('GET', metadata, owner.bearer, 200)).body;
+  expect(privateNotebook.unshared).toBe(true);
   const admit = await platformGrantor();
   await admit(owner.actor.accountId);
-  expect((await request('GET', collaboration, owner.bearer, 200)).body.role).toBe('owner');
+  const pilotOwner = (await request('GET', collaboration, owner.bearer, 200)).body;
+  expect(pilotOwner.role).toBe('owner');
+  expect(pilotOwner).not.toHaveProperty('unshared');
   expect((await request('GET', collaborators, owner.bearer, 200)).body).toMatchObject({ collaborators: [] });
 
   const reader = { accountId: collaboratorId, role: 'reader' };
   expect((await request('PUT', grant, owner.bearer, 200, { role: 'reader' })).body).toEqual(reader);
+  expect((await request('GET', metadata, owner.bearer, 200)).body).toEqual({ ...privateNotebook, unshared: false });
   expect((await request('GET', collaborators, owner.bearer, 200)).body).toMatchObject({ collaborators: [reader] });
   expect((await request('GET', collaboration, collaborator.bearer, 403)).body.code).toBe('platform_closed');
   await admit(collaboratorId);
   const joined = await request('GET', collaboration, collaborator.bearer, 200);
   expect(joined.body.role).toBe('reader');
+  expect(joined.body).not.toHaveProperty('unshared');
+  await request('GET', metadata, collaborator.bearer, 404);
   expect(joined.headers.get('cache-control')).toBe('private, no-store');
   const outline = await request('GET', `${collaboration}/outline`, collaborator.bearer, 200);
   expect(outline.body.placements).toMatchObject([{ documentId: note.documentId, title: 'Selected public note' }]);
@@ -210,6 +218,7 @@ test('notebook roles permit two accounts to compare and retry a stale save, then
   ]);
   const revoked = await request('DELETE', grant, owner.bearer, 200);
   expect(revoked.body).toEqual({ accountId: collaboratorId, role: null });
+  expect((await request('GET', metadata, owner.bearer, 200)).body).toEqual(privateNotebook);
   expect((await request('GET', collaborators, owner.bearer, 200)).body).toMatchObject({ collaborators: [] });
   for (const deniedPath of [collaboration, `${collaboration}/outline`, titles, document, comparePath]) {
     const denied = await request('GET', deniedPath, collaborator.bearer, 404);
@@ -248,12 +257,14 @@ test('Realm-backed notebook permission follows current Realm membership while th
   });
   const collaboration = `/v1/knowledge/notebooks/${notebook.notebookId}/collaboration`;
   const document = `${collaboration}/documents/${note.documentId}`;
-  const collaborators = `/v1/accounts/${owner.actor.accountId}/knowledge/notebooks/${notebook.notebookId}/collaborators`;
+  const metadata = `/v1/accounts/${owner.actor.accountId}/knowledge/notebooks/${notebook.notebookId}`;
+  const collaborators = `${metadata}/collaborators`;
   const grant = `${collaborators}/realms/${realmId}`;
   const reader = { realmId, role: 'reader' };
   expect((await request('PUT', grant, owner.bearer, 200, { role: 'reader' })).body).toEqual(reader);
   await request('GET', document, peer.bearer, 404);
   // The Realm grant alone changes the audience, even before this reader joins.
+  expect((await request('GET', metadata, owner.bearer, 200)).body.unshared).toBe(false);
   const documents = `/v1/knowledge/notebooks/${notebook.notebookId}/documents`;
   const privateNote = {
     ...documentInput('Personal notes'),

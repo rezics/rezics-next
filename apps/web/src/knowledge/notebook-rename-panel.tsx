@@ -10,6 +10,7 @@ export type NotebookRenameMetadata = Readonly<{
   subjectId: string;
   title: string;
   metadataRevisionId: string;
+  unshared: boolean;
 }>;
 export type NotebookRenameReadResult =
   | { state: 'ready'; metadata: NotebookRenameMetadata }

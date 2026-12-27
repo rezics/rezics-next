@@ -1087,6 +1087,7 @@ export const readKnowledgeNotebookMetadataVisit = createServerFn({ method: 'POST
         value.notebookId !== data.notebookId ||
         !isKnowledgeId(value.subjectId) ||
         !isKnowledgeId(value.metadataRevisionId) ||
+        typeof value.unshared !== 'boolean' ||
         typeof value.title !== 'string' ||
         !value.title.trim() ||
         value.title.length > 256
@@ -1098,6 +1099,7 @@ export const readKnowledgeNotebookMetadataVisit = createServerFn({ method: 'POST
           notebookId: value.notebookId,
           subjectId: value.subjectId,
           metadataRevisionId: value.metadataRevisionId,
+          unshared: value.unshared,
           title: value.title,
         },
       };

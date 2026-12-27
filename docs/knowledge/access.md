@@ -30,6 +30,21 @@ indexed populations even when one API composes their results. Avoid traversing e
 subject visit. Canonical identity aggregation consumes Semantic's admitted mapping/source capability; an unavailable
 mapping cannot be approximated by scanning all originals.
 
+### Check whether a notebook is shared
+
+The owner can read `GET /v1/accounts/{accountId}/knowledge/notebooks/{notebookId}` with
+`account:read` even when the collaboration pilot is closed. The required `unshared` boolean
+is true when no grant is installed on the notebook. One direct or Realm grant makes it false,
+even if the recipient cannot currently open the notebook. Public selections are independent.
+The response contains no recipients or roles. The pilot response omits this field for every role.
+
+After the account check and exact live notebook lookup, the
+[owner read](../../services/kernel/src/content/knowledge-reads.ts) makes one
+[indexed Access probe](../../services/kernel/src/access/knowledge-notebook-unshared.sql)
+by notebook ID and route in the same snapshot. It stops at the first grant. Sharing can
+change without a title or structure revision. Read again when the decision matters and
+use the command guard below for an owner-only insertion.
+
 ### First save in an unshared notebook
 
 When a new note must be for the owner alone at insertion, send `requireUnshared: true` on

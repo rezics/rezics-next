@@ -55,9 +55,9 @@ export async function prepareKnowledgeCollaboratorRecipient(
     (await manage(client, time)) && read(client, time);
 }
 
-/** The owner has locked the notebook against role changes for this insertion. */
-export async function isKnowledgeNotebookUnshared(tx: CommandTransaction, resource: Resource): Promise<boolean> {
-  const row = await nativeSourceQuery(tx, notebookUnshared, { resource_id: resource.id, route: resource.route });
+/** Observe installed grants in the owner's snapshot. Guarded insertions also hold the notebook lock. */
+export async function isKnowledgeNotebookUnshared(client: AccessClient, resource: Resource): Promise<boolean> {
+  const row = await nativeSourceQuery(client, notebookUnshared, { resource_id: resource.id, route: resource.route });
   return row.unshared;
 }
 
