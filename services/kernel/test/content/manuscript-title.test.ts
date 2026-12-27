@@ -4,7 +4,7 @@ import { readAccount } from '../../src/access/account-data.ts';
 import { createLifecycleCommands, createLifecycleInternals } from '../../src/access/lifecycle.ts';
 import { createManuscriptBook } from '../../src/content/manuscript-commands.ts';
 import { readManuscriptDocument } from '../../src/content/manuscript-reads.ts';
-import { readManuscriptTitle, writeManuscriptTitle } from '../../src/content/manuscript-title.ts';
+import { readManuscriptTitle, writeManuscriptEdit } from '../../src/content/manuscript-editor.ts';
 import { ContentNotFoundError } from '../../src/content/reads.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createNativeContentSystem } from './support/native-system.ts';
@@ -62,10 +62,10 @@ test('a new membership or title grant invalidates old edits on the same private 
     const view = () => readManuscriptTitle(deps, editor, id, deadline(), false);
     const assign = async (recipient: typeof team | null) => {
       const { etag } = await readManuscriptTitle(deps, author, id, deadline(), true);
-      await writeManuscriptTitle(deps, author, id, etag, { recipient }, context());
+      await writeManuscriptEdit(deps, author, id, etag, 'title', { recipient }, context());
     };
     const edit = (etag: string, request = key()) =>
-      writeManuscriptTitle(deps, editor, id, etag, { title: 'The crossing' }, context(request));
+      writeManuscriptEdit(deps, editor, id, etag, 'title', { title: 'The crossing' }, context(request));
 
     await assign(team);
     const original = await view();
