@@ -59,6 +59,7 @@ export function useStudyCards({
   const [revision, setRevision] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  const recovery = useRef<HTMLButtonElement>(null);
   const focus = useRef(!!returning);
   const lifetime = useRef<AbortController | null>(null);
   const pending = useRef<AbortController | null>(null);
@@ -133,7 +134,15 @@ export function useStudyCards({
   }, [upcoming, now]);
 
   useLayoutEffect(() => {
-    if (!focus.current || !panel.current) return;
+    if (!focus.current) return;
+    if (!panel.current) {
+      if (recovery.current) {
+        focus.current = false;
+        const active = document.activeElement;
+        if (active === document.body || active === document.getElementById('main-content')) recovery.current.focus();
+      }
+      return;
+    }
     focus.current = false;
     const node = panel.current.querySelector('textarea') ?? panel.current;
     node.focus({ preventScroll: true });
@@ -257,10 +266,10 @@ export function useStudyCards({
         </button>
         {storage && (
           <div role="alert" className="flex flex-wrap items-center gap-2">
-            {conflict ? m.study_conflict() : m.study_storage()}
+            {conflict ? (deck ? m.study_conflict() : m.study_round_changed()) : m.study_storage()}
             {(conflict || !deck) && (
-              <Button variant="outline" size="sm" disabled={busy} onClick={reload}>
-                {m.library_hosted_refresh()}
+              <Button ref={recovery} variant="outline" size="sm" disabled={busy} onClick={reload}>
+                {m.study_reload()}
               </Button>
             )}
           </div>

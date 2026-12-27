@@ -264,7 +264,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
           ? m.library_continue_first_window({}, options)
           : target && failure.state === 'unavailable'
             ? m.library_progress_retry({}, options)
-            : m.library_hosted_refresh({}, options)}
+            : m.library_passage_refresh({}, options)}
       </Button>
     </div>
   );
@@ -317,7 +317,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
                   </p>
                 )}
                 <Button variant="ghost" size="sm" className="ms-auto" onClick={refresh}>
-                  {m.library_hosted_refresh({}, options)}
+                  {m.library_passage_refresh({}, options)}
                 </Button>
               </div>
               <div className="grid min-w-0 items-start gap-3 md:grid-cols-2">
