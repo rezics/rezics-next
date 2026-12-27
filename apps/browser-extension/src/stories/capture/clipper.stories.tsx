@@ -118,11 +118,11 @@ export const ReviewAnotherClip: Story = {
   args: { view: 'annotation' },
   play: async ({ canvas, userEvent }) => {
     const review = async () => userEvent.click(await canvas.findByText(/^Copy for Notes/));
-    const note = () => canvas.getByRole('link', { name: /^New (private memo|notebook note)$/ });
+    const notebook = () => canvas.getByRole('link', { name: 'New notebook note' });
     const annotation = () => canvas.getByRole('checkbox', { name: /Include my annotation/ });
     const destination = import.meta.env.REZICS_WEB_ORIGIN + '/en/knowledge/new';
     await review();
-    await expect(note()).toHaveAttribute('href', destination + '?subjectId=' + annotated.subjectId);
+    await expect(notebook()).toHaveAttribute('href', destination + '?subjectId=' + annotated.subjectId);
     await userEvent.click(annotation());
     await userEvent.click(canvas.getByRole('button', { name: 'Copy Markdown' }));
     await canvas.findByText('Markdown copied.');
@@ -131,7 +131,8 @@ export const ReviewAnotherClip: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Saved clips' }));
     await userEvent.click(await canvas.findByRole('button', { name: /Two ports.*Ferry times/ }));
     await review();
-    await expect(note()).toHaveAttribute('href', destination);
+    await expect(canvas.getByRole('link', { name: 'New private memo' })).toHaveAttribute('href', destination);
+    await expect(notebook()).toHaveAttribute('href', destination + '?destination=notebook');
     await expect(annotation()).not.toBeChecked();
     await expect(canvas.queryByText('Markdown copied.')).not.toBeInTheDocument();
     const preview = canvas.getByRole('textbox', { name: 'Markdown preview' }) as HTMLTextAreaElement;
