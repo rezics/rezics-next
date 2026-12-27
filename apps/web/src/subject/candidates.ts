@@ -1,4 +1,5 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
+import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import { candidateContext, candidateFailure } from '../features/pages/visit-host-port';
 import type { CandidateFailure } from '../features/pages/visit-host-port';
 
@@ -397,7 +398,7 @@ export async function selectCandidate(
       input.operation === 'adopt' &&
       ((context === candidateContext && mode !== 'replace') ||
         (mode !== 'replace' && selection.length !== 0) ||
-        selection.length > 32 ||
+        selection.length > MAX_SLOT_SELECTION ||
         new Set(selection.map((entry) => entry.candidate)).size !== selection.length ||
         selection.some((entry) => entry.rank !== 'normal' && entry.rank !== 'preferred'))
     )

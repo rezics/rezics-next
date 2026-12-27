@@ -1,14 +1,16 @@
 import type { BatchCommand, BatchStatement } from '@rezics/definitions/bulk';
+import type { RelationSlotAddress } from '@rezics/definitions/contract';
 import type { ShowcaseManifest } from './showcase-contract.ts';
 import type { VndbWorkRelationOutcome } from '../seed/cross-media-seed.ts';
 
 export const showcaseAdoptInvocationBound = 32;
 
-export type ShowcaseRelationSlot = Readonly<{ target: string; key?: string }>;
+export type ShowcaseRelationSlot = Readonly<RelationSlotAddress>;
 
 export type ShowcaseAdoptBody = {
   target?: string;
   key?: string;
+  sameAs?: string;
   context: string;
   property: string;
   mode: 'replace';

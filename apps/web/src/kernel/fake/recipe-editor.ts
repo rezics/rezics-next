@@ -11,7 +11,15 @@ import {
 } from '../../features/catalogue/recipe-editor';
 import { readCreatedSubject } from '../../features/catalogue/create-subject-request';
 import type { StatementInput } from '../../features/catalogue/statement-editor';
-import { candidateContext, readCandidates, selectCandidate, type Candidate } from '../../subject/candidates';
+import {
+  candidateContext,
+  readCandidates,
+  selectCandidate,
+  type Candidate,
+  type CandidateSlot,
+} from '../../subject/candidates';
+import { candidateSlotForStatement } from '../../subject/relation-candidates';
+import { fixtureSlot } from './catalogue-actions';
 import type { CandidateTransport } from '../../subject/candidate-review';
 import type { FakeRoute } from '../fake-modules';
 import definitions from '../recorded/definitions-release.json';
@@ -61,6 +69,8 @@ export function recipeFixture(scenario: RecipeScenario = 'ready', locale = 'en')
   }[] = [];
   const receipts = new Map<string, unknown>();
   const candidates = new Map<string, Candidate>();
+  const slotOf = (statement: Candidate['statement']) =>
+    fixtureSlot(statement.property.id, candidateSlotForStatement(statement, release));
   const documents = new Map<string, DocumentView>();
   const adoptions = new Map<string, { head: number; mode: 'replace' }>();
   let active = scenario;
@@ -189,16 +199,24 @@ export function recipeFixture(scenario: RecipeScenario = 'ready', locale = 'en')
             revision,
           });
         } else if (path.endsWith(':adopt')) {
-          const selection = body as {
+          const selection = body as CandidateSlot & {
             property: string;
             selection: { candidate: string; rank: 'normal' | 'preferred' }[];
           };
-          publicRead.subject.statements[selection.property] = selection.selection.map((entry) => ({
+          const slot = fixtureSlot(selection.property, selection);
+          const selected = selection.selection.map((entry) => ({
             ...candidates.get(entry.candidate)!.statement,
             rank: entry.rank,
           }));
+          if (selected.some((statement) => slotOf(statement) !== slot)) return json({ code: 'invalid_request' }, 400);
+          publicRead.subject.statements[selection.property] = [
+            ...(publicRead.subject.statements[selection.property] ?? []).filter(
+              (statement) => slotOf(statement) !== slot,
+            ),
+            ...selected,
+          ];
           ++revision;
-          adoptions.set(selection.property, { head: revision, mode: 'replace' });
+          adoptions.set(slot, { head: revision, mode: 'replace' });
           return json({
             adoption: {
               context: candidateContext,
@@ -218,17 +236,11 @@ export function recipeFixture(scenario: RecipeScenario = 'ready', locale = 'en')
       }
       if (path.endsWith('/candidates')) {
         const query = new URL(request.url).searchParams;
-        const property = query.get('property')!;
+        const slot = fixtureSlot(query.get('property')!, query);
         return json({
-          candidates: [...candidates.values()].filter(
-            (candidate) =>
-              candidate.statement.property.id === property &&
-              (!query.get('target') ||
-                (candidate.statement.value.type === 'value' &&
-                  candidate.statement.value.content === query.get('target'))),
-          ),
+          candidates: [...candidates.values()].filter((candidate) => slotOf(candidate.statement) === slot),
           next: null,
-          adoption: adoptions.get(property) ?? null,
+          adoption: adoptions.get(slot) ?? null,
         });
       }
       return json({ code: 'not_found' }, 404);
@@ -252,8 +264,8 @@ export function recipeFixture(scenario: RecipeScenario = 'ready', locale = 'en')
   };
   const review = (property: string): CandidateTransport => ({
     reader: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10',
-    read: async (_property, cursor, session) => {
-      const read = await readCandidates(client, 'Bearer fixture', recipeId, property, cursor, undefined, session);
+    read: async (_property, cursor, session, _work, slot) => {
+      const read = await readCandidates(client, 'Bearer fixture', recipeId, property, cursor, slot, session);
       return read.ok
         ? {
             ...read,

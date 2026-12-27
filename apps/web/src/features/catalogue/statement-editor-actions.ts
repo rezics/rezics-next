@@ -3,6 +3,7 @@ import { projectSubjectGallery } from './subject-gallery/model';
 import { originalReaderInput } from './editor-reader-input';
 import { candidateAuthorization, expectedCandidateReader } from '../../subject/candidate-admission';
 import { createServerFn } from '@tanstack/react-start';
+import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import { kernelClient, requestLocale } from '../../kernel/client';
 import {
   readCandidates,
@@ -139,7 +140,8 @@ export const confirmCorrection = createServerFn({ method: 'POST', strict: false 
     // The shared review edits the whole selected set; dropping it would silently clear other languages/values.
     let selection: CandidateCommand['selection'];
     if (input.selection !== undefined) {
-      if (!Array.isArray(input.selection) || input.selection.length > 32) throw new Error('Invalid selection');
+      if (!Array.isArray(input.selection) || input.selection.length > MAX_SLOT_SELECTION)
+        throw new Error('Invalid selection');
       selection = input.selection.map((entry: unknown) => {
         if (!entry || typeof entry !== 'object') throw new Error('Invalid selection');
         const item = entry as Record<string, unknown>;

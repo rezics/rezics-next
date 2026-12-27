@@ -12,6 +12,25 @@ import {
 import { statementInput } from '../src/features/catalogue/statement-editor';
 import { recipeExample, recipeFixture, recipeId, ingredientId, dietId } from '../src/kernel/fake/recipe-editor';
 import type { SessionEnv } from '../src/session/client';
+import { candidateSlotForStatement } from '../src/subject/relation-candidates';
+
+test('an unresolved material can be reviewed only at its external identity', async () => {
+  const fixture = recipeFixture();
+  const property = 'wdt:P186';
+  const statement = recipeExample().statements[property]![0]!;
+  const sameAs = 'https://example.org/material/rice';
+  statement.value = { type: 'somevalue' };
+  statement.qualifiers = [{ property: { id: 'schema:sameAs' }, value: { type: 'value', content: sameAs } }];
+  const proposal = await fixture.transport.propose({ id: recipeId, statement, key: crypto.randomUUID() });
+  if (!proposal.ok) throw new Error('Expected a cited material proposal');
+  const slot = candidateSlotForStatement(statement, fixture.release);
+  expect(slot).toEqual({ sameAs });
+  const review = fixture.review(property);
+  const unkeyed = await review.read(property);
+  expect(unkeyed.ok && unkeyed.page?.candidates).toEqual([]);
+  const exact = await review.read(property, undefined, undefined, undefined, slot);
+  expect(exact.ok && exact.page?.candidates[0]?.id).toBe(proposal.candidate);
+});
 
 test('Create and correct a released recipe with authored instructions and cited ingredients through existing native authority and current reading', async () => {
   const fixture = recipeFixture();

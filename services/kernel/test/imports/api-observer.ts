@@ -1,4 +1,4 @@
-import { isTargetSlottedClassification } from '@rezics/definitions/contract';
+import { statementRelationSlot } from '@rezics/definitions/contract';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { randomUUID } from 'node:crypto';
 import type { BatchWriteResult, Rights, Source as SourceEnvelope } from '@rezics/definitions/bulk';
@@ -309,10 +309,12 @@ export async function openApiObserver(runtime: ApiRuntime, options: { reviewedMe
       contexts.set(id, context);
     }
     const slot =
-      typeof value === 'string' &&
-      isTargetSlottedClassification(property, bundledRelease.properties[property]?.relation)
-        ? { target: value }
-        : {};
+      statementRelationSlot(
+        property,
+        bundledRelease.properties[property]?.relation,
+        { value: { type: 'value', content: value } },
+        (id) => routeOf(id) !== null,
+      ) ?? {};
     const listing = await required(
       `/v1/subjects/${id}/candidates?${new URLSearchParams({ property, context, limit: '100', ...slot })}`,
     );

@@ -1,6 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { candidateContext, candidateHasPayload, type CandidateSlot } from '../../subject/candidates';
-import { relationHasTargetSlot } from '../../subject/relation-candidates';
+import { relationHasTargetSlot } from '@rezics/definitions/contract';
+import { candidateSlotForStatement } from '../../subject/relation-candidates';
 import { originalLanguage } from '../../subject/language';
 import { defaultReader, type Reader } from '../../subject/reader';
 import { subjectHref } from '../../subject/subject-href';
@@ -177,29 +178,8 @@ function selectedSlot(statement: Statement, definitions: GuideRelease): Candidat
   const property = definitions.properties[statement.property.id];
   if (!property) return;
   const relation = property.relation;
-  if (!relation || !relationHasTargetSlot(statement.property.id, relation)) return {};
-  if (statement.value.type === 'somevalue') {
-    const sameAs = statement.qualifiers.find((part) => part.property.id === 'schema:sameAs');
-    return sameAs?.value.type === 'value' && typeof sameAs.value.content === 'string'
-      ? { sameAs: sameAs.value.content }
-      : undefined;
-  }
-  if (
-    statement.value.type !== 'value' ||
-    typeof statement.value.content !== 'string' ||
-    !uuid.test(statement.value.content)
-  )
-    return;
-  const key = relation.slotKey && statement.qualifiers.find((part) => part.property.id === relation.slotKey);
-  if (
-    relation.slotKey &&
-    (!key || key.value.type !== 'value' || typeof key.value.content !== 'string' || !uuid.test(key.value.content))
-  )
-    return;
-  return {
-    target: statement.value.content,
-    ...(key && key.value.type === 'value' && typeof key.value.content === 'string' ? { key: key.value.content } : {}),
-  };
+  if (!relationHasTargetSlot(statement.property.id, relation)) return {};
+  return candidateSlotForStatement(statement, definitions);
 }
 
 /** One current read establishes the fact. One bounded slot page can add metadata, never replace it. */

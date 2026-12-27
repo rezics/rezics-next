@@ -14,6 +14,22 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ValueExplanationPage } = await import('../src/features/catalogue/value-explanation-page');
 const html = (result: ValueRead) => renderToStaticMarkup(createElement(ValueExplanationPage, { result, locale: 'en' }));
 
+test('a voice credit without a known Character still has a reviewable target slot', async () => {
+  const fixture = valueExplanationFixture();
+  const property = 'wdt:P725';
+  const actor = '00000000-0000-8000-8000-000000000112';
+  fixture.read.subject.type = 'schema:Movie';
+  fixture.selected.property = { id: property, data_type: 'wikibase-item' };
+  fixture.selected.value = { type: 'value', content: actor };
+  fixture.selected.qualifiers = [];
+  fixture.read.subject.statements = { [property]: [fixture.selected] };
+  const result = await readValueExplanation(fixture.client, { ...fixture.address, property });
+  expect(result.kind === 'ready' && result.page.competition?.kind).toBe('returned');
+  const query = new URLSearchParams(fixture.calls.find((call) => call.path.endsWith('/candidates'))?.query);
+  expect(query.get('target')).toBe(actor);
+  expect(query.has('key')).toBe(false);
+});
+
 test('Explain why a currently selected value is being read through existing current APIs with honest incomplete or denied states', async () => {
   const fixture = valueExplanationFixture();
   const result = await fixture.transport();

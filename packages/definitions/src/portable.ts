@@ -89,15 +89,10 @@ export type TypeDefinition = {
   schemaOrgType?: string;
   library?: LibraryProfileReference;
 };
-export type RelationGroup =
-  | 'order'
-  | 'derivation'
-  | 'world'
-  | 'membership'
-  | 'association'
-  | 'credit'
-  | 'appearance'
-  | 'classification';
+/** Compact statements at creation and an explicit replacement share this per-slot bound. */
+export const MAX_SLOT_SELECTION = 32;
+const targetGroups = ['order', 'derivation', 'world', 'membership', 'association', 'credit', 'appearance'] as const;
+export type RelationGroup = (typeof targetGroups)[number] | 'classification';
 export type RelationDefinition = {
   group: RelationGroup;
   inverse?: string;
@@ -108,15 +103,46 @@ export type RelationDefinition = {
   filter?: string | string[];
   slotKey?: string;
 };
-/** Native Concept classification candidates compete only for the same target. */
-export function isTargetSlottedClassification(
+/** Only three Concept classifications use the same per-target selection as ordinary relations. */
+export function relationHasTargetSlot(property: string, relation?: { group?: string }): boolean {
+  if (relation?.group === 'classification')
+    return property === 'schema:genre' || property === 'schema:keywords' || property === 'wdt:P106';
+  return targetGroups.some((group) => group === relation?.group);
+}
+
+export type RelationSlotAddress =
+  | { target: string; key?: string; sameAs?: never }
+  | { sameAs: string; target?: never; key?: never };
+
+/** Read the address from a public statement or its compact draft. An absent address selects the property. */
+export function statementRelationSlot(
   property: string,
-  relation: Pick<RelationDefinition, 'group'> | undefined,
-): boolean {
-  return (
-    relation?.group === 'classification' &&
-    (property === 'schema:genre' || property === 'schema:keywords' || property === 'wdt:P106')
-  );
+  relation: { group?: string; slotKey?: string } | undefined,
+  statement: unknown,
+  validTarget: (id: string) => boolean,
+): RelationSlotAddress | undefined {
+  const record = (part: unknown): part is Record<string, unknown> =>
+    typeof part === 'object' && part !== null && !Array.isArray(part);
+  if (!relationHasTargetSlot(property, relation) || !record(statement) || !record(statement.value)) return;
+  const qualifier = (id: string, absolute = false) => {
+    if (!Array.isArray(statement.qualifiers)) return;
+    for (const part of statement.qualifiers) {
+      if (!record(part) || !record(part.value) || part.value.type !== 'value') continue;
+      const name = record(part.property) ? part.property.id : part.property;
+      const content = part.value.content;
+      if (name === id && typeof content === 'string' && (!absolute || /^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+$/.test(content)))
+        return content;
+    }
+  };
+  const { type, content } = statement.value;
+  if (type === 'value' && typeof content === 'string' && validTarget(content)) {
+    const key = relation?.slotKey && qualifier(relation.slotKey);
+    return key ? { target: content, key } : { target: content };
+  }
+  if (type === 'somevalue') {
+    const sameAs = qualifier('schema:sameAs', true);
+    if (sameAs) return { sameAs };
+  }
 }
 export type RelationDirection = 'forward' | 'inverse';
 export type ReleasedRelationQualifierMeaning = {

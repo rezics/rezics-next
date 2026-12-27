@@ -95,6 +95,7 @@ function sealedAdoptBody(value: unknown): AdoptBody | null {
     property: body.property,
     ...(typeof body.target === 'string' ? { target: body.target } : {}),
     ...(typeof body.key === 'string' ? { key: body.key } : {}),
+    ...(typeof body.sameAs === 'string' ? { sameAs: body.sameAs } : {}),
     mode: 'replace',
     expected_head,
     selection,

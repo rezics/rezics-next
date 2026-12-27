@@ -1,4 +1,10 @@
-import { effectiveRelationTargets, type PropertyDefinition, type Release } from './portable.ts';
+import {
+  effectiveRelationTargets,
+  MAX_SLOT_SELECTION,
+  statementRelationSlot,
+  type PropertyDefinition,
+  type Release,
+} from './portable.ts';
 import { Compile } from 'typebox/schema';
 import { checkDocument, serializeDocument } from '@rezics/document';
 import spdxLicenseIds from 'spdx-license-ids';
@@ -12,6 +18,8 @@ export type Violation = {
 };
 
 const languagePattern = /^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;
+const routedTarget = (id: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id);
 const own = (value: object, key: string) => Object.prototype.hasOwnProperty.call(value, key);
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -174,42 +182,16 @@ export function checkSubjectStructure(input: unknown, release?: Pick<Release, 'p
           if (snak && typeof rank === 'string')
             entries.push({ property: prop, rank, value: snak.value, qualifiers, references });
         });
-        // Selection limits apply to each relation target, including its declared slot key.
-        // Unknown values share one property slot unless an external identity is supplied.
-        const relation = release?.properties[prop]?.relation;
-        const selections = new Map<string, number>();
-        for (const entry of entries) {
-          const value = entry.value;
-          const qualifier = (id: string, absolute = false) =>
-            entry.qualifiers.find(
-              (part): part is { property: string; value: { type: 'value'; content: string } } =>
-                isObject(part) &&
-                part.property === id &&
-                isObject(part.value) &&
-                part.value.type === 'value' &&
-                typeof part.value.content === 'string' &&
-                (!absolute || /^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+$/.test(part.value.content)),
-            )?.value.content;
-          let key = '';
-          if (relation && isObject(value)) {
-            if (
-              value.type === 'value' &&
-              typeof value.content === 'string' &&
-              /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value.content)
-            )
-              key = JSON.stringify([
-                'target',
-                value.content,
-                relation.slotKey ? (qualifier(relation.slotKey) ?? '') : '',
-              ]);
-            else if (value.type === 'somevalue') {
-              const iri = qualifier('schema:sameAs', true);
-              if (iri) key = JSON.stringify(['external', iri]);
-            }
+        // Preflight counts all facts. The selected release determines which statements share a slot.
+        if (release && entries.length > MAX_SLOT_SELECTION) {
+          const relation = release.properties[prop]?.relation;
+          const selections = new Map<string, number>();
+          for (const entry of entries) {
+            const key = JSON.stringify(statementRelationSlot(prop, relation, entry, routedTarget) ?? {});
+            const count = (selections.get(key) ?? 0) + 1;
+            selections.set(key, count);
+            if (count === MAX_SLOT_SELECTION + 1) add(at, 'out_of_range');
           }
-          const count = (selections.get(key) ?? 0) + 1;
-          selections.set(key, count);
-          if (count === 33) add(at, 'out_of_range');
         }
         drafts.push({ property: prop, entries });
       }

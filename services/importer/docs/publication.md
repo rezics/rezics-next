@@ -28,6 +28,10 @@ A dependent consumer still needs an independently adopted identity.
 
 ## Recover the candidate listing
 
+Use the [native slot](../../kernel/src/semantic/docs/relations.md#candidate-slots) for both the
+listing and the adoption. For example, query a Work’s genre by Concept target. To check a Concept’s
+scheme, read the whole `skos:inScheme` selection and match the scheme ID in the returned statements.
+
 [Current reads](../src/dev-fixtures/showcase/showcase-current-reads.ts) derive selection from live
 candidate ranks, verdicts, adoption mode, head and deletion tombstones. Follow `next` in pages of
 up to 100 until the terminal page. Checkpoint candidate pages and adoption heads in the journal.
@@ -48,7 +52,8 @@ journal, while the manifest counts each native candidate once.
    prevents automated acceptance. The action receipt records `decision: accept`.
 2. With `context:adopt`, preserve unrelated editorial selections and their `normal` or `preferred`
    ranks. Exclude deleted and deprecated candidates from effective selection. New selections default
-   to `normal`. Check the current adoption mode and head before replacing a selection.
+   to `normal`. Check the current adoption mode and head before replacing a selection. If more than
+   32 candidates would be selected in one slot, leave that slot unchanged and report it as incomplete.
 3. Bind each review key to the target and body. An explicit 422 key collision can replace the key
    only after recording the refusal and both keys in `showcase_action_decision`. An unknown result
    always resumes the original bytes and key. A changed head or new editorial selection cannot

@@ -1,5 +1,6 @@
 import { importCommandPages } from '../../api/import-client.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import { checkBatchWrite, type BatchCommand, type BatchReference, type BatchStatement } from '@rezics/definitions/bulk';
 import type { SourceVocabularyBindings } from '@rezics/conversion';
 import { vndbPublicTagParentRevision } from '@rezics/conversion/vndb-vocabulary';
@@ -1900,6 +1901,8 @@ export async function adoptAcceptedReviewedTagSelection(
     if (choice.kind === 'bound') throw new TypeError('Reviewed-tag adopt generation bound exceeded');
     const { action, body } = choice;
     if (choice.kind === 'fresh') {
+      if (body.selection.length > MAX_SLOT_SELECTION)
+        return { adoption: planned.opened.adoption, retiredCandidateIds: [], complete: false };
       const alreadyCurrent =
         planned.opened.adoption && sameAdoptionSelection(planned.opened.adoption.selection, body.selection);
       if (alreadyCurrent || (!body.selection.length && !planned.opened.adoption && !planned.retired.length))

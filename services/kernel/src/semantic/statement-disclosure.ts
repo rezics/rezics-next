@@ -2,6 +2,7 @@ import { subjectPageSlot, recordSubjectPageDiff } from './subject-page-publicati
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
+import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import {
   principalCommandIdentity,
   currentCommand,
@@ -162,7 +163,8 @@ export async function keepStatementPrivate(
     ...(adoption?.mode === 'replace' ? adoption.selection : []).filter((entry) => entry.candidate !== input.candidate),
     { candidate: input.candidate, rank: 'normal' as const },
   ];
-  if (selection.length > 32) throw new SubjectInputError([{ pointer: '/selection', code: 'out_of_range' }]);
+  if (selection.length > MAX_SLOT_SELECTION)
+    throw new SubjectInputError([{ pointer: '/selection', code: 'out_of_range' }]);
   await insertAdoption(
     tx,
     input.subject,
