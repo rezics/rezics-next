@@ -51,6 +51,36 @@ A restored browser document must reread before showing the site again. If the cu
 missing, offer the full Zone directory and the usual access recovery without showing the old
 site name or trying a guessed Home.
 
+### Find a passage in a guide
+
+From a public or unlisted prose page with another disclosed page, open **Find in guide**.
+Browse in primary path order or enter up to 120 characters. Match a literal phrase
+within a displayed block, a page title or a primary path, ignoring case and repeated
+whitespace. Expand a match to read the passage. Check the full path when titles repeat.
+Open it in another tab or copy its localized primary address. A Section or level-two
+heading carries its node as `focus`. Other text belongs to the preceding section or the
+page. Keep the query, original position and other reader state out of that address.
+Closing the tab leaves the results in place. Closing search discards the guide text
+and returns to the initiating control. [Comparison and counterexample](../research/product-visits/guidebook.md)
+
+The first missed answer can be on page two. The ordinary page and its menu still cost
+one page read. Opening the [finder](../../apps/web/src/zones/guide-search.ts) starts one
+anonymous read per disclosed primary route, including the current page, at most 16 in
+sequence. Use the existing [page costs](#static-configured-page-runtime-and-cost) for
+each. Navigation cannot predict a source-dependent page, so allow its ordinary initial
+read cost too. Follow no continuations. Search only documents made of Heading, Text
+and childless Section blocks with no data reads. List results, private pages, aliases
+and unpublished changes never supply search text. A prior owner check grants no access.
+
+At most 16 × 65,536 bytes of authored documents and 16 × 256 nodes supply one local
+pass. Keep the displayed translations only. A change of phrase scans that bounded
+text without sending it or the phrase to a search service. Reveal eight matching
+passages at a time. A skipped or unavailable page leaves its path and a retry.
+Stopping discards the pass. A different revision, audience or navigation invalidates
+the results. Open the actual link under current authority. An owner can select a
+repeated title in [guest review](configuration.md#check-a-whole-guide), revise the
+title or path and save before checking again.
+
 ## Return within a mixed page
 
 A guide can contain prose, a list of novels, a list of games and a closing section. Give the
