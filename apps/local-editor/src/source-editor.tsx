@@ -13,10 +13,13 @@ import {
   type Ref,
 } from 'react';
 import type { LocalSession } from './local-session.ts';
-import { ManuscriptOutline, type OutlineControls } from './manuscript-outline.tsx';
+import { ManuscriptOutline, outlineLine, type OutlineControls } from './manuscript-outline.tsx';
 import type { PreviewTarget } from './manuscript-preview.tsx';
 import type { ReviewedDraft } from './reviewed-draft.ts';
 import { markdownBuffer, markdownSource, reviewTransaction } from './markdown-buffer.ts';
+import { exchanged, movePlace, sceneHistory } from './scene-history.ts';
+import { MoveDialog } from './move-dialog.tsx';
+import type { MoveRequest } from './scene-move.ts';
 import { FindDialog } from './find-dialog.tsx';
 import { sourceWrapping } from './source-wrapping.ts';
 import { lineAnchor, type ManuscriptNavigation, type Place, type PreviewPosition } from './manuscript-navigation.ts';
@@ -44,7 +47,9 @@ export function SourceEditor({
   navigation,
   present,
   finding,
-  cancelFind,
+  move,
+  onMove,
+  cancelDialog,
   open,
   onClose,
   render,
@@ -54,7 +59,9 @@ export function SourceEditor({
   navigation: ManuscriptNavigation;
   present: (mode: 'source' | 'preview') => void;
   finding: boolean;
-  cancelFind: () => void;
+  move?: MoveRequest;
+  onMove: (request: MoveRequest) => void;
+  cancelDialog: () => void;
   open: boolean;
   onClose: () => void;
   render: () => void;
@@ -78,6 +85,7 @@ export function SourceEditor({
         doc: initial,
         extensions: [
           markdownBuffer(initial),
+          sceneHistory,
           readOnly.current.of([]),
           keymap.of([...defaultKeymap, ...historyKeymap]),
           EditorView.contentAttributes.of({ 'aria-label': 'Markdown source' }),
@@ -90,9 +98,14 @@ export function SourceEditor({
               const state = update.state;
               setTarget(null);
               setMissing(false);
-              outline.current?.follow(state.doc.lineAt(state.selection.main.head).number);
+              outline.current?.follow(outlineLine(update.view));
               if (update.docChanged) {
-                navigation.map(update.changes);
+                for (const transaction of update.transactions) {
+                  if (!transaction.docChanged) continue;
+                  const swap = transaction.effects.find((effect) => effect.is(exchanged));
+                  if (swap) navigation.remap((place) => movePlace(place, swap.value));
+                  else navigation.map(transaction.changes);
+                }
                 session.edit({ length: state.doc.length, read: () => markdownSource(state) });
                 render();
               }
@@ -219,10 +232,25 @@ export function SourceEditor({
 
   return (
     <>
+      {move && view && (
+        <MoveDialog
+          view={view}
+          request={move}
+          onCancel={cancelDialog}
+          onApply={(transaction) => {
+            const origin = here(view);
+            const swap = transaction.effects.find((effect) => effect.is(exchanged));
+            if (swap) movePlace(origin, swap.value);
+            view.dispatch(transaction);
+            if (preview || !origin.selection.eq(view.state.selection)) navigation.leave(origin);
+            visit(view, { selection: view.state.selection });
+          }}
+        />
+      )}
       {finding && view && (
         <FindDialog
           view={view}
-          onCancel={cancelFind}
+          onCancel={cancelDialog}
           onJump={(from, to) => jump(EditorSelection.single(from, to))}
           onReplace={(transaction, remember) => {
             if (remember) navigation.leave(here(view));
@@ -242,6 +270,8 @@ export function SourceEditor({
             ref={outline}
             view={view}
             open={open}
+            onMove={onMove}
+            busy={session.pending !== null}
             onClose={onClose}
             onJump={(heading, levels) => {
               revealLine(heading.line, { doc: view.state.doc, heading, levels });

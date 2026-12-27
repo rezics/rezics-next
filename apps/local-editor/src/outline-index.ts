@@ -5,6 +5,7 @@ export type Heading = {
   level: number;
   title: string;
   previewIndex: number;
+  nested?: boolean;
 };
 
 export type OutlineIndex = { headings: Heading[]; previewLevels: string };
@@ -122,7 +123,9 @@ export function indexHeadings(source: string, fullPreview = true): OutlineIndex 
   for (const [index, token] of tokens.entries()) {
     if (token.type === 'html_block') html = true;
     if (token.type !== 'heading_open' || !token.map) continue;
-    headings.push({ ...headingAt(tokens, index), previewIndex: -1 });
+    const heading: Heading = { ...headingAt(tokens, index), previewIndex: -1 };
+    if (token.level) heading.nested = true;
+    headings.push(heading);
   }
   // Excerpts begin at the chosen source line and need no global reader ordinals.
   if (!fullPreview) return { headings, previewLevels: '' };

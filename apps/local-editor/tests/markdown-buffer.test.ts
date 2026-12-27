@@ -1,6 +1,8 @@
 import { redo, undo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { expect, test } from 'bun:test';
+import { moveTransaction } from '../src/scene-history.ts';
+import { planMove } from '../src/scene-move.ts';
 import { manuscriptChanges } from '../src/manuscript-changes.ts';
 import { reviewedDraft } from '../src/reviewed-draft.ts';
 import { markdownBuffer, markdownSource, reviewTransaction } from '../src/markdown-buffer.ts';
@@ -100,4 +102,19 @@ test('one undo recovers the unsaved reading after two choices shift mixed line e
   expect(manuscript.source()).toBe(mine);
   manuscript.redo();
   expect(manuscript.source()).toBe(combined);
+});
+
+test('a selection through the last break follows the complete section to the next heading', () => {
+  const source = '# Chapter\r\n## Dawn\nThe first note.\n## Noon\rThe bell.\n## Dusk\nThe second note.\r\n';
+  const state = EditorState.create({ doc: source, extensions: markdownBuffer(source) });
+  const selected = state.update({
+    selection: { anchor: state.doc.line(2).from, head: state.doc.line(4).from },
+  }).state;
+  const review = planMove(source, { line: 2, direction: 'down' });
+  if (typeof review === 'string') throw new Error(review);
+  const moved = moveTransaction(selected, source, review)!.state;
+  expect(markdownSource(moved)).toBe(
+    '# Chapter\r\n## Noon\rThe bell.\n## Dawn\nThe first note.\n## Dusk\nThe second note.\r\n',
+  );
+  expect(moved.sliceDoc(moved.selection.main.from, moved.selection.main.to)).toBe('## Dawn\nThe first note.\n');
 });

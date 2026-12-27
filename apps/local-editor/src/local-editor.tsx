@@ -20,6 +20,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { LocalSession, type FileComparison, type LocalFailure, type EditorFilePort } from './local-session.ts';
+import type { MoveRequest } from './scene-move.ts';
 import { ProofDialog } from './proof-dialog.tsx';
 import { SourceEditor, type ManuscriptControls } from './source-editor.tsx';
 import { DiscardDialog } from './editor-dialog.tsx';
@@ -53,7 +54,7 @@ function describeFailure({ operation, reason }: LocalFailure): string {
   }
 }
 
-type Dialog = 'new' | 'open' | 'close' | 'find' | 'proof' | FileComparison;
+type Dialog = 'new' | 'open' | 'close' | 'find' | 'proof' | { move: MoveRequest } | FileComparison;
 const isMac = navigator.platform.startsWith('Mac');
 
 export function LocalEditor({ files }: { files: EditorFilePort }) {
@@ -319,7 +320,13 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                 title="File actions"
                 sheetDescription={session.name}
                 trigger={
-                  <ToolbarButton label="File" aria-label="File actions" icon={<FolderOpen />} disclosure disabled={busy} />
+                  <ToolbarButton
+                    label="File"
+                    aria-label="File actions"
+                    icon={<FolderOpen />}
+                    disclosure
+                    disabled={busy}
+                  />
                 }
                 entries={fileActions.map(({ label, icon, onSelect }) => ({ type: 'item', label, icon, onSelect }))}
               />
@@ -403,7 +410,9 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
         navigation={navigation}
         present={present}
         finding={dialog === 'find'}
-        cancelFind={() => setDialog(null)}
+        move={dialog && typeof dialog === 'object' && 'move' in dialog ? dialog.move : undefined}
+        onMove={(move) => setDialog({ move })}
+        cancelDialog={() => setDialog(null)}
         open={open}
         onClose={closeOutline}
         render={render}
@@ -418,7 +427,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
           onConfirm={() => (dialog === 'close' ? close() : replaceManuscript(dialog, true))}
         />
       )}
-      {dialog && typeof dialog === 'object' ? (
+      {dialog && typeof dialog === 'object' && 'conflict' in dialog ? (
         <ComparisonDialog
           name={session.name}
           comparison={dialog}

@@ -8,6 +8,7 @@ import {
   RangeValue,
   StateEffect,
   StateField,
+  type EditorSelection,
   type Range,
   type Text,
 } from '@codemirror/state';
@@ -118,7 +119,11 @@ export function markdownSource(state: EditorState): string {
 
 // Map whole raw lines, including a possible BOM, to CodeMirror's single-unit
 // breaks. Inserted ending effects use the coordinates after all replacements.
-export function reviewTransaction(state: EditorState, draft: ReviewedDraft) {
+export function reviewTransaction(
+  state: EditorState,
+  draft: Pick<ReviewedDraft, 'text' | 'revisions'>,
+  move?: { selection: EditorSelection; effect: StateEffect<unknown> },
+) {
   const at = (line: number) => (line > state.doc.lines ? state.doc.length : state.doc.line(line).from);
   const preferred = state.facet(preferredBreak);
   const differing: Range<LineEnding>[] = [];
@@ -131,7 +136,8 @@ export function reviewTransaction(state: EditorState, draft: ReviewedDraft) {
   });
   const transaction = state.update({
     changes,
-    effects: restoreEndings.of(differing),
+    selection: move?.selection,
+    effects: move ? [restoreEndings.of(differing), move.effect] : restoreEndings.of(differing),
     annotations: isolateHistory.of('full'),
   });
   return markdownSource(transaction.state) === draft.text ? transaction : null;

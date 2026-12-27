@@ -36,14 +36,18 @@ export class ManuscriptNavigation {
     return destination;
   }
 
+  remap(visit: (place: Place) => void) {
+    for (const place of [...this.back, ...this.forward]) visit(place);
+  }
+
   map(changes: ChangeDesc) {
-    for (const place of [...this.back, ...this.forward]) {
+    this.remap((place) => {
       place.selection = place.selection.map(changes);
       if (place.scroll) {
         const snapshot = place.scroll.snapshot.map(changes);
         place.scroll = snapshot && { ...place.scroll, snapshot };
       }
       if (place.preview) place.preview.at = changes.mapPos(place.preview.at);
-    }
+    });
   }
 }
