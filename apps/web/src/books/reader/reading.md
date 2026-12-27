@@ -65,6 +65,25 @@ disclosure without erasing drafts. Closing Tools suspends chapter search and clo
 Reopening a bookmark list rechecks its source. Account bookmarks group this chapter separately from other
 bookmarks in the edition. Device bookmarks describe this book on this device.
 
+### Find in chapter
+
+**Tools → Find in chapter** searches the active article in its current publication, occurrence and language.
+Type a literal phrase. Case, canonical Unicode composition and runs of whitespace can differ. Accents and
+punctuation matter. Matches are non-overlapping. Inline emphasis can divide a match and ruby readings are
+skipped. A concealed spoiler breaks a phrase. Revealing it updates the results. Controls, footnotes, hidden
+text and the inactive neighbouring chapter stay outside the search.
+
+Choose a context row or use Up and Down, then Enter. Earlier and later groups each show up to six matches.
+Enter in the search field steps forward and Shift+Enter steps back. Both wrap. The list button reopens the
+contexts around a selected match. A browser supporting custom highlights marks the chosen text without
+changing selection. Other hosts outline its block.
+
+**Back to reading** closes Tools and restores the line from before the detour, even after several jumps
+or a corrected query. Use the original scroll position when a text anchor is unavailable. Escape or Close
+ends the search in place and focuses Find. Closing Tools alone suspends the search. A new occurrence,
+language, body or reader lifetime drops the query and return. These controls perform no Save, bookmark,
+chapter navigation or request. See the [search comparison](../../../../../docs/research/product-visits/readingfind.md).
+
 ### Reading across a chapter break
 
 On the Web reader, keep scrolling down at the end or up at the beginning. A vertical wheel gesture or
