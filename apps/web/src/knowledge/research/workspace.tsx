@@ -13,7 +13,6 @@ import { websiteSignInHref } from '../../session/return-target';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
 import { usePrivateNoteEntry } from '../note-entry';
 import { KnowledgePrivatePage, type KnowledgeInitialDraft } from '../private-page';
-import { KnowledgeCitation } from '../page';
 import { publicPasteOrigin } from '../reference-paste';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { knowledgePublicDisclosure } from '../public-read';
@@ -30,6 +29,7 @@ import {
   type Source,
   type VersionCheck,
 } from './evidence';
+import { CitationList, reviewedCitations } from './citation-list';
 import { SourceLookup } from './lookup';
 import { findingLabels, ResearchSource } from './source';
 
@@ -85,6 +85,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const [conclusion, setConclusion] = useState('');
   const [review, setReview] = useState<VersionCheck[] | null>(null);
 
+  const [selection, setSelection] = useState<string[] | null>(null);
   const visit = useRef(0);
   const panel = useRef<HTMLElement>(null);
   const target = useRef<string | null>(null);
@@ -110,12 +111,14 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const full = sources.length >= sharedSourceLimit;
   const partial = sources.some((row) => !!row.failure);
   const checked = !busy && !!sources.length && sources.every((row) => !!row.document);
-  const share = checked
+  const returnLink = checked
     ? researchHref(
         locale,
         sources.map((source) => source.request),
       )
     : null;
+  const citations = review ? reviewedCitations(sources) : [];
+  const selected = citations.filter((row) => selection === null || selection.includes(row.path));
   const canContinue =
     checked && writable && !!claim.trim() && !!conclusion.trim() && sources.every((row) => row.finding);
   const revisionPeers = sources.flatMap((s) => (s.document ? [s.document.revisionId] : []));
@@ -221,9 +224,11 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
       return;
     }
     if (changed !== -1) setNotice(m.research_changed());
-    if (reviewing && failed === -1 && changed === -1) {
+    if (reviewing && changed === -1 && next.some((row) => row.document)) {
+      // A refusal never silently converts a requested set into a smaller public one.
+      if (failed !== -1) setSelection([]);
       setReview(versions);
-      setRemoved(null);
+      if (failed === -1) setRemoved(null);
       target.current = '[data-review]';
     } else {
       target.current = '[data-source="' + ((index ?? (failed !== -1 ? failed : changed)) + 1) + '"]';
@@ -287,7 +292,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
     });
   }
 
-  const signIn = websiteSignInHref(share ?? '/' + locale + '/knowledge/research');
+  const signIn = websiteSignInHref(returnLink ?? '/' + locale + '/knowledge/research');
   return (
     <section ref={panel} className="mx-auto w-full min-w-0 max-w-5xl space-y-6 [overflow-wrap:anywhere]">
       <header className="space-y-2">
@@ -360,7 +365,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
                 {sources.length} / {sharedSourceLimit}
               </span>
             </h2>
-            {removed && !full && (
+            {removed && !full && !review && (
               <Button variant="ghost" className={knowledgeControl} data-undo disabled={busy} onClick={undo}>
                 {m.research_undo()}
               </Button>
@@ -397,6 +402,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
       )}
       {!review && !full && <SourceLookup onAdd={add} busy={busy} />}
       {notice && <p role="alert">{notice}</p>}
+      {review && citations.length > 0 && <CitationList rows={citations} selected={selected} onSelect={setSelection} />}
       {writable && !!sources.length && (
         <section className="space-y-2 border-t border-border pt-5">
           {review && <h2 className="font-semibold">{m.research_private()}</h2>}
@@ -416,7 +422,9 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
               />
             </label>
           )}
-          {(!review || !canContinue) && <p className="text-sm text-muted-foreground">{m.research_explain()}</p>}
+          {(!review || (!canContinue && !partial)) && (
+            <p className="text-sm text-muted-foreground">{m.research_explain()}</p>
+          )}
           {canContinue && review && (
             <Button type="button" className={knowledgeControl} onClick={continueWriting}>
               {m.research_continue()}
@@ -428,12 +436,6 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
         <Button type="button" className={knowledgeControl} disabled={busy} onClick={() => void check(sources)}>
           {m.research_review()}
         </Button>
-      )}
-      {review && checked && (
-        <section className="space-y-3 border-t border-border pt-5">
-          <p className="text-sm text-muted-foreground">{share ? m.research_share() : m.research_too_long()}</p>
-          {share && <KnowledgeCitation href={share} selection />}
-        </section>
       )}
       {session.state === 'signed-out' && (
         <p className="text-sm text-muted-foreground">

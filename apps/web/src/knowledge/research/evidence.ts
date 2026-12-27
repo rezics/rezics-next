@@ -121,7 +121,7 @@ export async function checkSource({ request, comment, finding }: Source): Promis
 }
 
 export function passages(document: KnowledgePublicDocument) {
-  const choices: { id: string; text: string }[] = [];
+  const choices: { id: string; text: string; ordinal: number }[] = [];
   visitReferenceNodes(document.body.doc, (node) => {
     const id = node.attrs?.id;
     if (
@@ -133,7 +133,7 @@ export function passages(document: KnowledgePublicDocument) {
     )
       return;
     const text = inspectedPassage(document.body, node).trim();
-    if (text) choices.push({ id, text });
+    if (text) choices.push({ id, text, ordinal: choices.length + 1 });
   });
   return choices;
 }

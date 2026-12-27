@@ -12,7 +12,7 @@ import { KnowledgeDetails, knowledgeControl, knowledgeLink } from '../workspace'
 import { KnowledgeReferenceList } from '../reference-view';
 import { knowledgeExactHref, type KnowledgePublicDocument } from '../public-read';
 import { VersionTrail, type VersionProps } from './versions';
-import { passages, sourceHref, type Finding } from './evidence';
+import { exactSource, passages, sourceHref, type Finding } from './evidence';
 
 export function findingLabels(): Record<Finding, string> {
   return { supports: m.research_supports(), challenges: m.research_challenges(), unclear: m.research_unclear() };
@@ -67,8 +67,10 @@ function SourcePassage({
   choices,
   blockId,
   onSelect,
+  adding = false,
 }: {
   choices: ReturnType<typeof passages>;
+  adding?: boolean;
   blockId: string | undefined;
   onSelect: (value: string) => void;
 }) {
@@ -85,11 +87,11 @@ function SourcePassage({
   );
   const options = useMemo(
     () =>
-      choices.map(({ id, text }, i) => ({
+      choices.map(({ id, text, ordinal }) => ({
         value: id,
         label: (
           <bdi>
-            {i + 1}. {passageLabel(text)}
+            {ordinal}. {passageLabel(text)}
           </bdi>
         ),
         text,
@@ -131,10 +133,13 @@ function SourcePassage({
       )}
       <ChoiceField
         wrap
-        label={m.knowledge_block_citation_choose()}
+        label={adding ? m.research_list_add() : m.knowledge_block_citation_choose()}
         value={blockId ?? ''}
         onValueChange={onSelect}
-        items={[{ value: '', label: m.knowledge_reference_whole() }, ...page]}
+        items={[
+          { value: '', label: adding ? m.knowledge_block_citation_choose() : m.knowledge_reference_whole() },
+          ...page,
+        ]}
       />
       {!matches.length && (
         <p role="status" className="text-sm">
@@ -161,6 +166,13 @@ export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess
   const { document, request, finding, comment } = source;
   const blockId = request.citation?.blockId;
   const choices = useMemo(() => (document ? passages(document) : []), [document]);
+  const [adding, setAdding] = useState(false);
+  const used = sources.flatMap(({ request: other }) =>
+    other.documentId === request.documentId && other.revisionId === request.revisionId && other.citation?.blockId
+      ? [other.citation.blockId]
+      : [],
+  );
+  const available = (choice: { id: string }) => !used.includes(choice.id);
   const selected = blockId ? choices.find((p) => p.id === blockId) : undefined;
   const preview =
     selected?.text ??
@@ -242,6 +254,20 @@ export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess
               <p className="text-xs text-muted-foreground">{m.research_preview()}</p>
               <PassagePreview text={preview} />
             </div>
+          )}
+          {!review && onAdd && choices.some(available) && (
+            <KnowledgeDetails label={m.research_list_add()} onReveal={() => setAdding(true)}>
+              {adding && (
+                <SourcePassage
+                  choices={choices.filter(available)}
+                  blockId={undefined}
+                  adding
+                  onSelect={(id) => {
+                    if (id) onAdd(sourceHref(exactSource(document, request.locale, id)));
+                  }}
+                />
+              )}
+            </KnowledgeDetails>
           )}
           {!review && <VersionTrail {...trail} />}
           {!review && onAdd && <CitedSources add={onAdd} document={document} locale={request.locale} />}
