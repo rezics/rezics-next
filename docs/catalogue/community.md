@@ -163,6 +163,14 @@ A discussion about the book alone cannot put the club in the directory. On wide 
 the directory beside Discussion. On phones, link to the directory below the feed. The
 [Web reader](../../apps/web/src/features/pages/subject-discussion-read.ts) pages them independently.
 
+To keep track of unanswered questions about one edition, open its Discussion view and
+choose **No visible replies**. **Linked discussions** in a related Realm starts a list
+there with the same order, reply filter and original Subject. For questions alone, choose
+**Ask a question** for that Realm and follow **View questions in…**. The Subject page
+still shows questions from across REZICS. The new link goes to that Realm's direct opening
+references and starts on its first page. With private access, open [Saved views](../products/community/realms.md#find-a-phrase-and-return-to-a-list)
+there to save or subscribe. No question is posted by these steps.
+
 With Global `context:adopt`, open [Realm settings](../../apps/web/src/community/subject-community-realm-settings.tsx)
 in this directory. Choose up to four Realms dedicated to the Subject as sources. Reserve this choice
 for groups whose discussions and reviews belong here even without a direct reference. A club covering

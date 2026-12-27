@@ -159,24 +159,63 @@ function ComparisonShelfLink({
   );
 }
 
+type DiscussionSelection = ReturnType<typeof subjectDiscussionSelectionFromParams>;
+type LinkedRealm = Pick<DiscussionRealm, 'id' | 'title' | 'visibility'>;
+
+function useLinkedRealmAccess(hasPublicRealm: boolean) {
+  const privateRead = useOperationAdmission('realm.discussion_classifications', undefined, true);
+  const publicRead = usePublicDiscussionAdmission(privateRead === 'denied' && hasPublicRealm);
+  return (realm: LinkedRealm) =>
+    privateRead === 'available' || (realm.visibility === 'public' && publicRead === 'available');
+}
+
+// A new Realm selection always starts from the original Subject. No feed cursor or authoring advice travels.
+function linkedRealmHref(locale: string, realm: LinkedRealm, subjectId: string, selection: DiscussionSelection) {
+  return managedHref(realmHref(locale, realm.id), {
+    subjectId,
+    sort: selection.sort,
+    ...(selection.replyStatus ? { replyStatus: selection.replyStatus } : {}),
+    ...(selection.kind === 'question' ? { questionsOnly: 'yes' as const } : {}),
+  });
+}
+
+function QuestionsInRealm({
+  realm,
+  locale,
+  subjectId,
+  selection,
+}: {
+  realm: LinkedRealm;
+  locale: string;
+  subjectId: string;
+  selection: DiscussionSelection;
+}) {
+  const canRead = useLinkedRealmAccess(realm.visibility === 'public');
+  if (!canRead(realm)) return null;
+  return (
+    <a className={destinationClass} href={linkedRealmHref(locale, realm, subjectId, selection)}>
+      {m.subject_question_linked_in({ realm: realm.title }, { locale: locale as never })}
+    </a>
+  );
+}
+
 function RelatedRealms({
   realms,
   locale,
   subjectId,
+  selection,
   comparison,
   questionsHref,
 }: {
   realms: DiscussionRealm[];
   locale: string;
   subjectId: string;
+  selection: DiscussionSelection;
   comparison: string | null | undefined;
   questionsHref: (realm: string) => string;
 }) {
   const options = { locale: locale as never };
-  const privateRead = useOperationAdmission('realm.discussion_classifications', undefined, true);
-  const publicRead = usePublicDiscussionAdmission(
-    privateRead === 'denied' && realms.some((r) => r.visibility === 'public'),
-  );
+  const canRead = useLinkedRealmAccess(realms.some((r) => r.visibility === 'public'));
   return (
     <ul className="grid gap-2 @sm:grid-cols-2 @3xl:grid-cols-1">
       {realms.map((realm) => (
@@ -208,10 +247,10 @@ function RelatedRealms({
             <ComparisonShelfLink origin={comparison} locale={locale} subject={subjectId} realm={realm.id} />
           )}
           <div className="flex min-w-0 flex-wrap items-center gap-x-4">
-            {(privateRead === 'available' || (realm.visibility === 'public' && publicRead === 'available')) && (
+            {canRead(realm) && (
               <a
                 className={destinationClass}
-                href={managedHref(realmHref(locale, realm.id), { subjectId })}
+                href={linkedRealmHref(locale, realm, subjectId, selection)}
                 aria-label={m.subject_discussion_linked_in({ realm: realm.title }, options)}
               >
                 {m.subject_discussion_linked({}, options)}
@@ -566,6 +605,7 @@ export function SubjectDiscussionView({
     !selectedRealm || (read.authoring?.kind === 'realm' && read.authoring.id === selectedRealm) ? read.authoring : null;
   const failure =
     read.realmFailure?.state === 'denied' && read.realmFailure.id !== selectedRealm ? undefined : read.realmFailure;
+  const questionRealm = authoring?.kind === 'realm' ? authoring : failure?.state === 'denied' ? failure : null;
   const params = new URL(visitHref, 'https://rezics.invalid').searchParams;
   const listing = questions ? questionListReturn(params.get('placeReturn'), selectedRealm, locale) : undefined;
   const selection = subjectDiscussionSelectionFromParams(view, params);
@@ -743,6 +783,9 @@ export function SubjectDiscussionView({
         {questions && selectedRealm && !authoring && failure && (
           <RealmPublicationNotice key={visitHref} failure={failure} locale={locale} onRetry={onRetry} />
         )}
+        {questions && selectedRealm && questionRealm && (
+          <QuestionsInRealm realm={questionRealm} locale={locale} subjectId={subjectId} selection={selection} />
+        )}
         {!questions && (
           <nav
             aria-label={m.subject_community_views({}, options)}
@@ -899,6 +942,7 @@ export function SubjectDiscussionView({
                 realms={realms.items}
                 locale={locale}
                 subjectId={subjectId}
+                selection={selection}
                 comparison={comparison}
                 questionsHref={questionsHref}
               />

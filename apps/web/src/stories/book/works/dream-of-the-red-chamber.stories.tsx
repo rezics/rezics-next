@@ -603,11 +603,16 @@ export const ExpiredDiscussion: Story = {
 export const AskInReadingRealm: Story = {
   name: 'Interaction · ask a question in the reading realm',
   tags: ['!dev', 'interaction'],
-  render: () => <ClassicBookStory view="discussion" />,
+  parameters: { admitted: ['realm_discussion_classification', 'realm.discussion_classifications'] },
+  render: () => <ClassicBookStory view="discussion" query="sort=oldest&replyStatus=no-replies" />,
   play: async (context) => {
     await atView(context, 'discussion');
     const canvas = within(context.canvasElement);
     const realms = await canvas.findByRole('region', { name: m.subject_discussion_realms() });
+    const linked = `/${getLocale()}/realms/${chamberRealm.id}?view=classification&source=managed&subject=${classicBook(frontPageClassic).id}&sort=oldest&replyStatus=no-replies`;
+    await expect(
+      await within(realms).findByRole('link', { name: m.subject_discussion_linked_in({ realm: chamberRealm.title }) }),
+    ).toHaveAttribute('href', linked);
     await userEvent.click(
       within(realms).getByRole('link', {
         name: m.subject_question_ask_realm({ realm: 'Red Chamber Reading Circle' }),
@@ -622,6 +627,9 @@ export const AskInReadingRealm: Story = {
       name: m.subject_question_ask_realm({ realm: 'Red Chamber Reading Circle' }),
     });
     await expect(ask).toHaveAttribute('href', expect.stringMatching(/\/publish\/[^/]+\/question\?/));
+    await expect(
+      await canvas.findByRole('link', { name: m.subject_question_linked_in({ realm: chamberRealm.title }) }),
+    ).toHaveAttribute('href', linked + '&questionsOnly=yes');
   },
 };
 

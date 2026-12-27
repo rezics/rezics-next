@@ -53,7 +53,9 @@ export type DiscussionRealm = {
   includeInFeed: boolean;
 };
 
-type RealmFailure = { state: 'denied'; id: string; title: string } | { state: 'unreadable' | 'unavailable' };
+type RealmFailure =
+  | ({ state: 'denied' } & Pick<DiscussionRealm, 'id' | 'title' | 'visibility'>)
+  | { state: 'unreadable' | 'unavailable' };
 type RealmPublication =
   | { authoring: Extract<CommunityDisplayContext['place'], { kind: 'realm' }> }
   | { authoring: null; realmFailure: RealmFailure };
@@ -192,7 +194,10 @@ export async function readSubjectDiscussion(
       if (entry.state === 'concealed') return unreadable;
       if (entry.state !== 'current' || typeof place.title !== 'string' || !place.title.trim()) return unavailable;
       if (entry.actions.createThread === 'denied')
-        return { authoring: null, realmFailure: { state: 'denied', id: place.id, title: place.title } };
+        return {
+          authoring: null,
+          realmFailure: { state: 'denied', id: place.id, title: place.title, visibility: place.visibility },
+        };
       return subjectFeedCanPublish(entry, id, placeId) ? { authoring: place } : unavailable;
     } catch {
       signal?.throwIfAborted();
