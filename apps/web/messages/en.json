@@ -857,6 +857,7 @@
   "atlas_visit_first_sheet": "Choose Add sheet and paste a Post revision or map marker link. Need a map? Publish an interactive map in a Blocks Post in a new tab, then bring its link back here. Keep this tab open to keep your draft.",
   "atlas_worlddesk_access": "Maps use your access. Other readers may see less.",
   "atlas_worlddesk_without": "Simulate no access to this Post",
+  "atlas_worlddesk_search": "Search draft events",
   "atlas_worlddesk_author": "Author review",
   "atlas_worlddesk_audience": "If published · {audience}",
   "atlas_worlddesk_here": "Only events at this place",

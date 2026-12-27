@@ -857,6 +857,7 @@
   "atlas_visit_first_sheet": "「地図ページを追加」で投稿の特定の版や地図マーカーへのリンクを貼り付けます。新しい地図を作るには、別のタブでブロック形式の投稿にインタラクティブ地図を追加して公開し、リンクをここに貼り付けます。下書きを残すには、このタブを開いたままにしてください。",
   "atlas_worlddesk_access": "地図には自分の閲覧権限が適用されます。他の読者には見えない場合があります。",
   "atlas_worlddesk_without": "この投稿を閲覧できない場合を試す",
+  "atlas_worlddesk_search": "下書きのイベントを検索",
   "atlas_worlddesk_author": "作者用の確認",
   "atlas_worlddesk_audience": "公開時の対象 · {audience}",
   "atlas_worlddesk_here": "この場所のイベントのみ",

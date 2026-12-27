@@ -857,6 +857,7 @@
   "atlas_visit_first_sheet": "选择“添加图页”，粘贴帖子特定版本或地图标记的链接。需要新地图时，在新标签页中发布含互动地图的区块帖子，再将链接带回这里。请保持此标签页打开，以免丢失草稿。",
   "atlas_worlddesk_access": "地图使用你的访问权限，其他读者可能看不到部分内容。",
   "atlas_worlddesk_without": "模拟无权访问此帖子",
+  "atlas_worlddesk_search": "搜索草稿中的事件",
   "atlas_worlddesk_author": "作者检查",
   "atlas_worlddesk_audience": "发布后的受众 · {audience}",
   "atlas_worlddesk_here": "仅显示此处的事件",

@@ -106,8 +106,19 @@ export function StudioEditor({
   const [preview, show] = useState<AtlasDetail | null>(null);
   const [problem, report] = useState<StudioIssue | null>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
   const fields = useRef<HTMLFieldSetElement>(null);
   const failure = useRef<HTMLDivElement>(null);
+  // The new sheet's fields only exist after the preview and selection commit together.
+  useEffect(() => {
+    if (preview || !returning.current) return;
+    returning.current = false;
+    const input = fields.current?.querySelector<HTMLInputElement>('[data-studio="event"] input[aria-required]');
+    if (input) {
+      input.focus({ preventScroll: true });
+      input.scrollIntoView({ block: 'center' });
+    } else previewButton.current?.focus();
+  }, [preview]);
   useEffect(() => {
     if (write.error) failure.current?.focus();
   }, [write.error]);
@@ -385,9 +396,8 @@ export function StudioEditor({
           atlas={preview}
           active={active}
           entry={view}
-          fields={fields}
-          trigger={previewButton}
           close={(next) => {
+            returning.current = true;
             if (next) select(next);
             show(null);
           }}

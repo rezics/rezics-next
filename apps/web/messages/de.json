@@ -857,6 +857,7 @@
   "atlas_visit_first_sheet": "Wähle „Kartenblatt hinzufügen“ und füge einen Link zu einer Beitragsversion oder einer Kartenmarkierung ein. Noch keine Karte? Veröffentliche eine interaktive Karte in einem Blockbeitrag im neuen Tab und kopiere den Link hierher. Lass diesen Tab für deinen Entwurf offen.",
   "atlas_worlddesk_access": "Karten nutzen deine Zugriffsrechte. Andere sehen eventuell weniger.",
   "atlas_worlddesk_without": "Fehlenden Zugriff auf diesen Beitrag simulieren",
+  "atlas_worlddesk_search": "Ereignisse im Entwurf suchen",
   "atlas_worlddesk_author": "Autorenansicht",
   "atlas_worlddesk_audience": "Bei Veröffentlichung · {audience}",
   "atlas_worlddesk_here": "Nur Ereignisse an diesem Ort",
