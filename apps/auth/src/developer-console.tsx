@@ -54,17 +54,28 @@ export function DeveloperConsole(props: DeveloperConsoleProps) {
   return (
     <AuthPage heading={m.auth_home_developers()}>
       <div className="developer-console">
-        <nav className="flex flex-wrap justify-between gap-2 text-sm font-medium">
-          <a className={authFocusClass + ' inline-flex items-center gap-2 hover:underline'} href="/">
+        <nav
+          aria-labelledby="auth-heading"
+          className="mt-2 flex flex-wrap items-center justify-between gap-x-3 text-sm font-medium"
+        >
+          <a
+            className={authFocusClass + ' inline-flex items-center gap-2 rounded-sm underline-offset-4 hover:underline'}
+            href="/"
+          >
             <ArrowLeft aria-hidden="true" size={16} />
             {m.auth_security_rezics_account()}
           </a>
-          <a href="/apps" className={authFocusClass + ' underline underline-offset-4'}>
-            {appDirectoryMessages(locale).heading}
-          </a>
-          <a className={authFocusClass + ' developer-guide-link underline underline-offset-4'} href="#guide">
-            {t.guide}
-          </a>
+          <div className="flex flex-wrap items-center gap-x-3">
+            <a href="/apps" className={authFocusClass + ' rounded-sm underline underline-offset-4'}>
+              {appDirectoryMessages(locale).heading}
+            </a>
+            <a
+              className={authFocusClass + ' developer-guide-link rounded-sm underline underline-offset-4'}
+              href="#guide"
+            >
+              {t.guide}
+            </a>
+          </div>
         </nav>
         <div className="developer-workspace">
           {organizationId !== undefined && !isDeveloperOrganizationId(organizationId) ? (

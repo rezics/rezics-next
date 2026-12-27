@@ -1,10 +1,7 @@
 .desktop {
   --rail: clamp(222px, 19vw, 308px);
-  --shell: light-dark(#f3f5f8, #141b25);
-  --canvas: light-dark(#fcfdff, #1b2431);
-  --top: light-dark(#fff, #101720);
   --line: color-mix(in srgb, var(--foreground) 10%, transparent);
-  --tint: light-dark(#1860c2, #70bdff);
+  --tint: var(--destination);
   --soft: color-mix(in srgb, var(--tint) 13%, transparent);
   --inset: clamp(24px, 3vw, 60px);
   height: 100dvh;
@@ -12,7 +9,7 @@
   grid-template-columns: var(--rail) minmax(0, 1fr);
   grid-template-rows: 56px minmax(0, 1fr);
   isolation: isolate;
-  background: var(--canvas);
+  background: var(--background);
 }
 .desktop button:focus-visible,
 .library-dialog button:focus-visible {
@@ -28,7 +25,7 @@
   grid-template-columns: var(--rail) 1fr auto;
   align-items: stretch;
   border-bottom: 1px solid var(--line);
-  background: var(--top);
+  background: var(--card);
   min-width: 0;
   z-index: 2;
 }
@@ -91,7 +88,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 14px 10px 12px;
-  background: var(--shell);
+  background: var(--sidebar);
   border-inline-end: 1px solid var(--line);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -100,14 +97,6 @@
 .rail > * {
   min-width: 0;
   flex-shrink: 0;
-}
-.rail [data-slot='button'] {
-  border-radius: 7px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.rail [data-slot='button']:hover {
-  background: var(--line);
 }
 .rail-home button[aria-current='page'],
 .rail button[data-applied='true'] {
@@ -125,7 +114,6 @@
   flex: 1;
   justify-content: flex-start;
   gap: 9px;
-  font-size: 13px;
   padding-inline: 10px;
 }
 .rail-home button span {
@@ -142,8 +130,6 @@
   padding: 0 9px;
   justify-content: flex-start;
   gap: 8px;
-  height: 30px;
-  color: color-mix(in srgb, var(--foreground) 78%, transparent);
 }
 .rail-types svg:last-child {
   margin-inline-start: auto;
@@ -153,19 +139,14 @@
   flex: 1;
 }
 .rail-search input {
-  font-size: 13px;
   padding-inline: 32px 6px;
-  height: 34px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--background) 65%, transparent);
-  border: 1px solid var(--line);
+  background: var(--background);
 }
 .rail-search .installed-search > svg {
   width: 15px;
   z-index: 1;
 }
 .rail-clear {
-  height: 24px;
   color: var(--tint);
   padding-inline: 8px;
 }
@@ -196,15 +177,6 @@
 }
 .rail-section [data-slot='library-rail-members'] {
   border-color: var(--line);
-}
-.rail-game-actions {
-  color: var(--muted-foreground);
-}
-@media (pointer: coarse), (width < 40rem) {
-  .rail-game-actions {
-    min-width: 44px;
-    min-height: 44px;
-  }
 }
 .installation-id {
   display: block;
@@ -243,7 +215,6 @@
 }
 .rail-add {
   justify-content: flex-start;
-  font-size: 13px;
   gap: 9px;
 }
 .rail .launcher-account {
@@ -258,14 +229,6 @@
 .rail .launcher-account [role='status'] {
   flex: 1 1 auto;
   min-width: max-content;
-}
-.rail .launcher-account button {
-  padding: 4px 7px;
-  min-height: 27px;
-  font-size: 11px;
-}
-.rail .launcher-account .muted {
-  font-size: 11px;
 }
 .rail .session {
   max-height: 26vh;
@@ -419,7 +382,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--canvas);
+  background: var(--background);
   border-bottom: 1px solid var(--line);
   padding-block: 8px;
   margin-block-end: 12px;
@@ -478,12 +441,6 @@
     display: none;
   }
 }
-.shelf-heading .actions [data-slot='button'],
-.shelf-back {
-  color: var(--muted-foreground);
-  font-size: 12px;
-  gap: 7px;
-}
 .shelf-back {
   margin: -10px 0 9px -12px;
 }
@@ -493,33 +450,19 @@
   overflow-wrap: anywhere;
   margin-bottom: 12px;
 }
-.grid-switch {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--foreground) 5%, transparent);
-  padding: 2px;
-}
-.grid-switch button {
-  border-radius: 6px;
-  width: 30px;
-  height: 26px;
-  color: var(--muted-foreground);
-}
-.grid-switch [aria-pressed='true'] {
-  background: var(--background);
-  color: var(--tint);
-  box-shadow: 0 1px 4px #0001;
-}
-@media (pointer: coarse), (width < 40rem) {
+@media (pointer: coarse), (width < 48rem) {
   .shelf-heading .actions button,
+  .shelf-back,
   .installed-tools [data-slot='sort-selector'],
   .rail-home button,
   .rail-search button,
   .rail-types,
+  .rail-clear,
   .rail-add,
-  .grid-switch button {
+  .game-nav button,
+  .game-heading button,
+  .top-utilities button,
+  .launcher-top .workspace-trigger {
     min-width: 44px;
     min-height: 44px;
   }
@@ -675,15 +618,15 @@
 .tile-actions button {
   opacity: 0;
   color: #fff;
-  background: #091523b8;
+  background-color: #091523cc;
   border-radius: 50%;
-  height: 27px;
-  width: 27px;
-  backdrop-filter: blur(4px);
 }
 .tile-actions button:hover {
-  background: #091523;
+  background-color: #091523;
   color: #fff;
+}
+.library-grid[data-layout='grid'] .tile-actions button:focus-visible {
+  outline-color: white;
 }
 .tile-actions button[aria-pressed='true'] {
   opacity: 1;
@@ -712,7 +655,7 @@
 .library-grid:not([data-layout='grid']) .game-card {
   display: flex;
   gap: 12px;
-  padding: 10px 76px 10px 6px;
+  padding: 10px 84px 10px 6px;
   aspect-ratio: auto;
   border-radius: 0;
   align-items: center;
@@ -754,6 +697,25 @@
 .library-grid[data-layout='compact'] .game-card {
   padding-block: 6px;
   min-height: 40px;
+}
+@media (pointer: coarse), (width < 48rem) {
+  .library-grid:not([data-layout='grid']) .game-card {
+    min-height: 44px;
+    padding-inline-end: 108px;
+  }
+  .library-grid[data-layout='grid'] .tile-actions {
+    top: 2px;
+    right: 2px;
+    gap: 0;
+  }
+  /* Keep the full touch targets without covering the artwork with two large discs. */
+  .library-grid[data-layout='grid'] .tile-actions button {
+    border: 6px solid transparent;
+    background-clip: padding-box;
+  }
+  .library-grid[data-layout='grid'] .tile-actions button:focus-visible {
+    outline-offset: -8px;
+  }
 }
 .library-grid[data-layout='compact'] .game-symbol {
   width: 26px;
@@ -896,12 +858,6 @@
   }
   .rail .launcher-account {
     padding: 8px 2px 0;
-  }
-  .rail .launcher-account button {
-    padding-inline: 5px;
-  }
-  .rail .launcher-account [role='status'] {
-    font-size: 11px;
   }
   .rail-search input {
     padding-inline-start: 28px;

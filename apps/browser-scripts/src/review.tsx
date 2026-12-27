@@ -116,7 +116,7 @@ function Remove({
   const label = installed ? 'Uninstall' : 'Delete release';
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger disabled={busy} render={<Button variant="ghost" />}>
+      <AlertDialogTrigger disabled={busy} render={<Button variant="ghost" className="ui-control" />}>
         {label}
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -129,9 +129,10 @@ function Remove({
             : 'The local source will be removed. Download a copy first if you want to keep it.'}
         </AlertDialogDescription>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel className="ui-control">Cancel</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
+            className="ui-control"
             onClick={() => {
               setOpen(false);
               submit({ type: installed ? 'uninstall' : 'delete', release });
@@ -194,7 +195,7 @@ export function Review({
   const lostSites = entry?.sites.filter((site) => !sites.includes(site)) ?? [];
   const removedGrants = previous?.grants.filter((grant) => !release.grants.includes(grant)) ?? [];
   const versionLinks = alternatives.map((row) => (
-    <a key={row.version} className="link" href={href(page, row)}>
+    <a key={row.version} className="link ui-touch-target" href={href(page, row)}>
       {row.version}
       {row === newest && ' · Latest'}
     </a>
@@ -202,7 +203,7 @@ export function Review({
   return (
     <article className="review">
       <header>
-        <a className="link back" href={'#' + page}>
+        <a className="link back ui-touch-target" href={'#' + page}>
           <ArrowLeft size={16} />
           Back to {title}
         </a>
@@ -211,7 +212,7 @@ export function Review({
             {release.name}
           </h2>
           {selected && (
-            <FieldLabel>
+            <FieldLabel className="ui-control-lg">
               <Switch
                 checked={selected.enabled}
                 disabled={busy || (!selected.enabled && (!selected.sites.length || !available))}
@@ -242,13 +243,14 @@ export function Review({
             {(status.failed || (!selected.sites.length && available)) && (
               <div className="tools">
                 {status.failed && (
-                  <Button size="sm" variant="outline" disabled={busy} onClick={retry}>
+                  <Button size="sm" className="ui-control-sm" variant="outline" disabled={busy} onClick={retry}>
                     <RefreshCw />
                     Retry start
                   </Button>
                 )}
                 <Button
                   size="sm"
+                  className="ui-control-sm"
                   variant="ghost"
                   onClick={() => {
                     access.current?.focus({ preventScroll: true });
@@ -269,7 +271,7 @@ export function Review({
             </a>{' '}
             could not start.
             {otherFailures.length > 1 && (
-              <a className="link" href="#installed" onClick={clearSearch}>
+              <a className="link ui-touch-target" href="#installed" onClick={clearSearch}>
                 {otherFailures.length - 1} more in Installed
               </a>
             )}
@@ -281,7 +283,7 @@ export function Review({
               <b>
                 {versions.indexOf(release) < versions.indexOf(previous) ? 'Update' : 'Downgrade'} to {release.version}
               </b>
-              <a className="link" href={href(page, previous)}>
+              <a className="link ui-touch-target" href={href(page, previous)}>
                 {previous.version} · Installed ·{' '}
                 {entry.enabled && available && !status?.failed ? 'Enabled' : status?.label}
               </a>
@@ -293,7 +295,7 @@ export function Review({
             </p>
           </div>
         ) : update ? (
-          <a className="link" href={href(page, update)}>
+          <a className="link ui-touch-target" href={href(page, update)}>
             Review update to {update.version} <ArrowUpRight size={15} />
           </a>
         ) : (
@@ -361,7 +363,7 @@ export function Review({
                   disabled={busy}
                   onCheckedChange={(on) => setSites(on ? [...sites, site] : sites.filter((item) => item !== site))}
                 />
-                <FieldLabel htmlFor={site}>
+                <FieldLabel className="ui-control-sm" htmlFor={site}>
                   {site.slice(8, -2)}
                   {previous &&
                     (entry?.sites.includes(site) ? (
@@ -411,6 +413,7 @@ export function Review({
         <FormActions>
           {(changed || !selected) && (
             <Button
+              className="ui-control"
               disabled={
                 busy ||
                 (!sites.length && !selected) ||
@@ -431,7 +434,7 @@ export function Review({
           )}
           {previous && (
             <a
-              className={buttonVariants({ variant: 'outline', className: 'cancel' })}
+              className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
               href={busy ? undefined : href(page, previous)}
               aria-disabled={busy}
             >
@@ -439,12 +442,17 @@ export function Review({
             </a>
           )}
           {(selected ? changed : !previous && sites.length > 0) && (
-            <Button variant="outline" disabled={busy} onClick={() => setSites(selected?.sites ?? [])}>
+            <Button
+              variant="outline"
+              className="ui-control"
+              disabled={busy}
+              onClick={() => setSites(selected?.sites ?? [])}
+            >
               Cancel
             </Button>
           )}
           {selected && !changed && selected.sites.length > 0 && (
-            <Button variant="outline" disabled={busy} onClick={() => apply([], false)}>
+            <Button variant="outline" className="ui-control" disabled={busy} onClick={() => apply([], false)}>
               Revoke all sites
             </Button>
           )}

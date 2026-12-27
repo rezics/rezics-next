@@ -28,7 +28,7 @@ svg[data-workspace-accent] {
   min-width: 0;
   height: 36px;
   gap: 7px;
-  border-radius: 9px;
+  border-radius: var(--radius-4xl);
   font-size: 14px;
   letter-spacing: normal;
   color: var(--tint);

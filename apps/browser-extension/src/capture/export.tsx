@@ -109,19 +109,37 @@ export function ExportPreview({ sources, webOrigin }: { sources: Source[]; webOr
       {status?.error && <p role="alert">{status.error}</p>}
       {status?.status && <p role="status">{status.status}</p>}
       <div className="row">
-        <Button size="sm" disabled={busy} onClick={() => void run('Markdown')}>
+        <Button className="ui-control-sm" size="sm" disabled={busy} onClick={() => void run('Markdown')}>
           <Copy aria-hidden /> Copy Markdown
         </Button>
-        <Button variant="outline" size="sm" disabled={busy} onClick={() => void run('download')}>
+        <Button
+          className="ui-control-sm"
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={() => void run('download')}
+        >
           <Download aria-hidden /> Save .md
         </Button>
         {single && (
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => void run('citation')}>
+          <Button
+            className="ui-control-sm"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void run('citation')}
+          >
             <Copy aria-hidden /> Copy citation
           </Button>
         )}
         {share && (
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => void run('share')}>
+          <Button
+            className="ui-control-sm"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void run('share')}
+          >
             <Share2 aria-hidden /> Share Markdown
           </Button>
         )}

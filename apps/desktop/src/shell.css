@@ -1,73 +1,43 @@
-.desktop-shell {
-  color-scheme: light dark;
-  font:
-    1rem/1.5 system-ui,
-    sans-serif;
-  color: light-dark(#20252b, #eef1f6);
-  background: light-dark(#fafbfc, #171a20);
-  --muted: light-dark(#525d6b, #bbc5d1);
-  --accent: light-dark(#245aca, #a9c6ff);
-  --error: light-dark(#af283b, #ff9fa8);
-  display: grid;
-  min-height: 100vh;
-  margin: 0;
-  padding: 1.5rem;
-  box-sizing: border-box;
-  place-items: center;
+main:has(> section[hidden] + form[hidden]) {
+  display: none;
 }
+
 main {
   width: min(100%, 38rem);
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
-h1 {
-  margin: 0;
-  font-size: 1.625rem;
-  line-height: 1.25;
-  letter-spacing: -0.025em;
-}
-p {
-  margin: 0.5rem 0 1.25rem;
-  color: var(--muted);
-}
+
 .address {
   position: relative;
 }
-#paste {
-  position: absolute;
-  inset: 0.25rem 0.25rem 0.25rem auto;
-  padding: 0 0.75rem;
-  background: transparent;
-  color: var(--accent);
-}
-.address:has(#paste:not([hidden])) input {
-  padding-right: 5rem;
-}
-input,
-button {
-  font: inherit;
-  border-radius: 0.5rem;
-  padding: 0.625rem 0.875rem;
-  border: 1px solid light-dark(#8994a3, #788699);
-}
+
 input {
-  box-sizing: border-box;
   width: 100%;
   min-width: 0;
 }
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+
+#paste {
+  position: absolute;
+  inset: 0.25rem 0.25rem 0.25rem auto;
+  min-height: 0;
+  padding: 0 0.875rem;
+  border-color: transparent;
+  background: var(--accent);
 }
-[aria-invalid] {
-  border-color: var(--error);
-  outline-color: var(--error);
+
+#paste:hover {
+  text-decoration: underline;
 }
-#link-error {
-  color: var(--error);
-  font-size: 0.9375rem;
-  margin: 0.75rem 0 0;
+
+@media (pointer: coarse), (max-width: 32rem) {
+  #paste {
+    inset-block: 0.125rem;
+  }
 }
+
+.address:has(#paste:not([hidden])) input {
+  padding-right: 5rem;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -75,38 +45,16 @@ input {
   align-items: center;
   margin-top: 1.25rem;
 }
-button {
-  background: var(--accent);
-  color: light-dark(white, #132647);
-  border-color: transparent;
-  font-weight: 600;
-  padding-inline: 1.375rem;
-}
-#cancel,
-#downloads,
-#back {
-  color: inherit;
-  background: transparent;
-  border-color: light-dark(#bac2ce, #667180);
-}
+
 @media (max-width: 32rem) {
   #recovery .actions button {
     width: 100%;
   }
 }
-button:disabled {
-  background: light-dark(#e4e8ee, #363c46);
-  color: var(--muted);
-}
-button:enabled:hover {
-  box-shadow: inset 0 0 0 3rem #85858526;
-}
-button:active {
-  transform: translateY(1px);
-}
+
 @media (min-width: 50rem) {
   #open {
-    min-width: 10rem;
+    min-width: 9rem;
   }
   main:has(form:not([hidden])) {
     width: min(100%, 52rem);

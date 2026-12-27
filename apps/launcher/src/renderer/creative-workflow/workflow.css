@@ -2,7 +2,13 @@
   max-width: min(46rem, calc(100vw - 2rem));
 }
 .workflow-inspector > .section-heading {
-  padding-inline-end: 32px;
+  padding-inline-end: 44px;
+}
+@media (pointer: coarse), (width < 48rem) {
+  .workflow-dialog [data-slot='dialog-close'] {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 .workflow-inspector {
   display: grid;

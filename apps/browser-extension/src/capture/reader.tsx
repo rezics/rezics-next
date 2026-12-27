@@ -44,7 +44,7 @@ export function PassageInput({ open }: { open: (item: SavedClip) => void }) {
       <Button
         size="sm"
         variant="outline"
-        className="clip-import"
+        className="ui-control-sm clip-import"
         title="Open passage file"
         disabled={busy}
         onClick={() => {
@@ -85,6 +85,7 @@ function Transfer({ item }: { item: SavedClip }) {
           Include the full address, citation, passage and reading position
         </Check>
         <Button
+          className="ui-control-sm"
           size="sm"
           variant="outline"
           disabled={!include}
@@ -152,10 +153,10 @@ export function Reader({
     <div className="stack clip-reader">
       <header className="clip-status">
         <div className="row justify-between">
-          <Button size="sm" variant="ghost" disabled={busy} onClick={back}>
+          <Button className="ui-control-sm" size="sm" variant="ghost" disabled={busy} onClick={back}>
             <ArrowLeft aria-hidden /> {backLabel}
           </Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={edit}>
+          <Button className="ui-control-sm" size="sm" variant="outline" disabled={busy} onClick={edit}>
             Clip details
           </Button>
         </div>
@@ -180,6 +181,7 @@ export function Reader({
         <div>
           <div className="row justify-between">
             <Button
+              className="ui-control-sm"
               size="sm"
               variant="outline"
               disabled={busy || !part}
@@ -188,6 +190,7 @@ export function Reader({
               <ChevronLeft aria-hidden /> Previous
             </Button>
             <Button
+              className="ui-control-sm"
               size="sm"
               disabled={busy || part + 1 === parts.length}
               onClick={() => move({ ...reading, part: part + 1 })}
@@ -200,7 +203,7 @@ export function Reader({
       )}
       {item.quote && <Transfer item={item} key={part} />}
       <div className="clip-remove">
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => move(undefined)}>
+        <Button className="ui-control-sm" size="sm" variant="outline" disabled={busy} onClick={() => move(undefined)}>
           Remove from Read later
         </Button>
         <small>Clears your place. Keeps the clip and annotation in All clips.</small>
