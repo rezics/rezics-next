@@ -1,4 +1,4 @@
-import { compareAtlasEvents, type AtlasEvent, type AtlasSheet } from '@rezics/document/atlas';
+import { atlasPeriod, compareAtlasEvents, type AtlasEvent, type AtlasSheet } from '@rezics/document/atlas';
 import { FormFields } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -46,6 +46,7 @@ export function SheetEvents({
   const { events, sheets } = definition;
   const here = events.filter((event) => event.sheet === sheet.key).sort(compareAtlasEvents);
   const current = here.find((event) => event.key === active.event);
+  const period = current && atlasPeriod(new Map(sheets.map((item) => [item.key, item])), sheet, current.marker);
   const previous = events.find((event) => event.key === active.returnEvent);
   const marker = markers.find((marker) => marker.value === active.marker);
   const options =
@@ -129,8 +130,8 @@ export function SheetEvents({
             </label>
             <NumberField
               label={definition.calendar || m.atlas_studio_calendar()}
-              min={current.from ?? definition.start}
-              max={current.until ?? definition.end}
+              min={Math.max(current.from ?? definition.start, period?.from ?? definition.start)}
+              max={Math.min(current.until ?? definition.end, period?.until ?? definition.end)}
               optional
               placeholder={m.footprint_undated()}
               value={current.at ?? undefined}

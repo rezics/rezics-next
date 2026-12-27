@@ -79,7 +79,8 @@ function Comparison({ row, back, ...props }: SceneProps & { row: Row; back: () =
               type="button"
               variant="outline"
               size="sm"
-              className="ui-control-sm"
+              className="ui-control-sm aria-disabled:opacity-50"
+              focusableWhenDisabled
               disabled={!index}
               onClick={() => move(index - 1)}
             >
@@ -92,7 +93,8 @@ function Comparison({ row, back, ...props }: SceneProps & { row: Row; back: () =
               type="button"
               size="sm"
               variant="outline"
-              className="ui-control-sm"
+              className="ui-control-sm aria-disabled:opacity-50"
+              focusableWhenDisabled
               disabled={index === peers.length - 1}
               onClick={() => move(index + 1)}
             >
