@@ -9,7 +9,7 @@ import {
 } from '../library/contract/index.ts';
 import { routeOf } from '../route/contract.ts';
 import { CollectionCoverageProgress, openCollectionCoverage } from './collection-coverage.ts';
-import type { captureCollection, CollectionSelection } from './collection-order.ts';
+import type { captureTitlePackets, CollectionSelection } from './collection-order.ts';
 import type { titleCollectionIdentity } from './collection-ordered-page.ts';
 import type { openTitleWindow, TitleLocator, TitleWindowState } from './collection-title-window.ts';
 import { scopeOrderedNameKey } from './scope-ordered.ts';
@@ -22,7 +22,7 @@ type Input = {
   identity: ReturnType<typeof titleCollectionIdentity>;
   window: Awaited<ReturnType<typeof openTitleWindow>>;
   limit: number;
-  capture(rows: readonly CollectionWitness[], display: boolean): ReturnType<typeof captureCollection>;
+  capture(batches: readonly (readonly CollectionWitness[])[], display: boolean): ReturnType<typeof captureTitlePackets>;
   project(points: CollectionSelection['point'][], next: string | null): Promise<PublicSearchPage>;
   checkCatalogue(): Promise<void>;
   authorize(requireLive: () => void): Promise<void>;
@@ -112,6 +112,7 @@ async function readWindow(input: Input, cut: Awaited<ReturnType<typeof openColle
     if (!state && after !== null && n === limit && limit === width) await advance(1);
   }
 
+  if (batches.length === 2 && batches[0]!.length !== limit) unavailable();
   const all = [...retained, ...batches.flat()];
   if (
     all.some(
@@ -126,11 +127,10 @@ async function readWindow(input: Input, cut: Awaited<ReturnType<typeof openColle
 
   const selected = [...retained];
   const points: CollectionSelection['point'][] = [];
-  const captures = [];
+  const capture = await input.capture(batches, !state || state.ready);
   let prior: Buffer | undefined;
-  for (const batch of batches) {
-    const result = await input.capture(batch, !state || state.ready);
-    captures.push(result);
+  for (const [packet, batch] of batches.entries()) {
+    const result = capture.packets[packet]!;
     // Compare in source order. Sorting the witnesses to fit a fresh
     // selection would conceal a missed rename or inverted boundary.
     const included = new Set(result.rows.map((row) => row.point.subject.id));
@@ -159,7 +159,7 @@ async function readWindow(input: Input, cut: Awaited<ReturnType<typeof openColle
     const next = extra ? await identity.next(extra, cut.watermark) : null;
     response = await input.project(points.slice(0, limit), next);
   }
-  for (const capture of captures) await capture.finalize();
+  await capture.finalize();
   for (const batch of batches)
     work.native(await input.source.prove(batch, work.remaining(), cut.reader).catch(settleFailure));
   await input.checkCatalogue();
