@@ -94,6 +94,7 @@ import { initializeResourceGrants } from './resource-initialization.ts';
 export type { initializeResourceGrants } from './resource-initialization.ts';
 import {
   isActiveKnowledgeAccount,
+  isKnowledgeNotebookUnshared,
   prepareKnowledgeCollaboratorRecipient,
   purgeKnowledgeCollaborationRoles,
   readKnowledgeCollaborationRolePage,
@@ -120,6 +121,7 @@ export type {
 } from './manuscript-editor-access.ts';
 export type {
   isActiveKnowledgeAccount,
+  isKnowledgeNotebookUnshared,
   prepareKnowledgeCollaboratorRecipient,
   purgeKnowledgeCollaborationRoles,
   readKnowledgeCollaborationRolePage,
@@ -163,6 +165,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     durableInitiatorCommitment,
     initializeResourceGrants,
     isActiveKnowledgeAccount,
+    isKnowledgeNotebookUnshared,
     isManuscriptEditorOwner,
     lockAccountAuthority,
     lockKnowledgeRevisionAccounts,

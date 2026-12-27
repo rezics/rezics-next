@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
+import { Pool } from 'pg';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { pageKnowledgeCollaboratorLocators } from '../../src/content/knowledge-collaborator-locator.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { installRealmMember } from './support/native-board-host.ts';
 import { nativeOperator } from './support/native-system.ts';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
+import { observeSql } from './support/sql-observer.ts';
 
 setDefaultTimeout(180_000);
 
@@ -237,6 +239,17 @@ test('Realm-backed notebook permission follows current Realm membership while th
   const reader = { realmId, role: 'reader' };
   expect((await request('PUT', grant, owner.bearer, 200, { role: 'reader' })).body).toEqual(reader);
   await request('GET', document, peer.bearer, 404);
+  // The Realm grant alone changes the audience, even before this reader joins.
+  const documents = `/v1/knowledge/notebooks/${notebook.notebookId}/documents`;
+  const privateNote = {
+    ...documentInput('Personal notes'),
+    expectedStructureRevisionId: note.structureRevisionId,
+    parentPlacementId: null,
+    requireUnshared: true,
+  };
+  const privateKey = crypto.randomUUID();
+  const refused = await request('POST', documents, owner.bearer, 412, privateNote, privateKey);
+  expect(refused.body.reason).toBe('notebook_shared');
 
   await installRealmMember(fixture.pool, realmId, peerId);
   expect((await request('GET', collaboration, peer.bearer, 200)).body.role).toBe('reader');
@@ -263,4 +276,80 @@ test('Realm-backed notebook permission follows current Realm membership while th
   await request('PATCH', document, peer.bearer, 404, draft, saveKey);
   expect((await request('DELETE', grant, owner.bearer, 200)).body).toEqual({ realmId, role: null });
   expect((await request('GET', collaborators, owner.bearer, 200)).body.realms).toEqual([]);
+  await request('POST', documents, owner.bearer, 201, privateNote, privateKey);
+});
+
+test('a grant between receipt lookup and insertion blocks a private note but preserves an earlier receipt', async () => {
+  const owner = fixture.author;
+  const peer = fixture.system.actors.other;
+  const admit = await platformGrantor();
+  await admit(owner.actor.accountId);
+  await admit(peer.actor.accountId);
+  const { subject } = await fixture.command('/v1/subjects', {
+    type: 'skos:Concept',
+    labels: { en: 'Study notes' },
+  });
+  const notebook = await fixture.command('/v1/knowledge/notebooks', { subjectId: subject.id, title: 'Course notes' });
+  const base = `/knowledge/notebooks/${notebook.notebookId}`;
+  const documents = `/v1${base}/documents`;
+  const grant = `/v1/accounts/${owner.actor.accountId}${base}/collaborators/${peer.actor.accountId}`;
+  const first = {
+    ...documentInput('First idea'),
+    expectedStructureRevisionId: notebook.structureRevisionId,
+    parentPlacementId: null,
+  };
+  const guarded = { ...first, requireUnshared: true };
+  const key = crypto.randomUUID();
+  // A separate Kernel pool has its own local command gate, as on another writer.
+  const otherPool = new Pool({ ...fixture.pool.options, max: 4 });
+  const trace = observeSql(fixture.pool);
+  try {
+    const kernel = fixture.system.createKernelForPool(otherPool);
+    const saved = await request('POST', documents, owner.bearer, 201, guarded, key);
+    const lock = trace.records.find(
+      ({ statement }) => statement.includes('FROM content.knowledge_notebook') && statement.includes('FOR UPDATE'),
+    );
+    if (!lock) throw new Error('Missing notebook lock');
+    const next = {
+      ...guarded,
+      ...documentInput('Second idea'),
+      expectedStructureRevisionId: saved.body.structureRevisionId,
+    };
+    // The first lock guards receipt preflight. Stop the new transaction with its older snapshot.
+    const barrier = trace.hold({ statement: lock.statement, occurrence: 2 }, 'before');
+    const pending = fixture.call('POST', documents, next);
+    try {
+      await Promise.race([
+        barrier.entered,
+        pending.then(() => {
+          throw new Error('Save skipped the destination lock');
+        }),
+      ]);
+      expect((await fixture.call('PUT', grant, { role: 'editor' }, { kernel })).status).toBe(200);
+    } finally {
+      barrier.release();
+    }
+    expect(await pending).toMatchObject({
+      status: 412,
+      value: { code: 'precondition_failed', reason: 'notebook_shared', effect_status: 'not_applied' },
+    });
+    const outline = await request('GET', `/v1${base}/collaboration/outline`, peer.bearer, 200);
+    expect(outline.body).toMatchObject({
+      structureRevisionId: saved.body.structureRevisionId,
+      placements: [{ documentId: saved.body.documentId, title: first.title }],
+      next: null,
+    });
+    expect((await request('POST', documents, owner.bearer, 201, guarded, key)).body).toEqual(saved.body);
+    expect((await request('POST', documents, owner.bearer, 422, first, key)).body.code).toBe('idempotency_conflict');
+    await request('POST', documents, owner.bearer, 400, { ...next, requireUnshared: false });
+    // The denied insertion left the original structure revision available for ordinary shared writing.
+    await request('POST', documents, owner.bearer, 201, {
+      ...documentInput('Group exercise'),
+      expectedStructureRevisionId: saved.body.structureRevisionId,
+      parentPlacementId: null,
+    });
+  } finally {
+    await trace.close();
+    await otherPool.end();
+  }
 });
