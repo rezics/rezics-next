@@ -3,7 +3,7 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Undo2 } from 'lucide-react';
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 
 type Props = {
@@ -14,10 +14,11 @@ type Props = {
   place: (before: BoardItem | undefined) => void;
 };
 
-export function RankFinder(props: Props) {
+export function RankFinder({ selected, ...props }: Props & { selected: RefObject<HTMLButtonElement | null> }) {
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState<boolean>();
-  const result = useRef<(() => void) | null>(null);
+  // The dialog may restore focus after its close callback. Keep the destination until the next visit.
+  const result = useRef<{ before: BoardItem | undefined } | null>(null);
   return (
     <>
       <Button
@@ -26,7 +27,10 @@ export function RankFinder(props: Props) {
         variant="secondary"
         className="ui-control-sm"
         aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          result.current = null;
+          setOpen(true);
+        }}
       >
         {m.rank_find_action()}
       </Button>
@@ -36,20 +40,19 @@ export function RankFinder(props: Props) {
           title={m.rank_find_action()}
           description={m.rank_find_help()}
           closeLabel={m.post_sections_close()}
-          finalFocus={() => (result.current ? false : (opener.current ?? false))}
+          finalFocus={() => (result.current ? selected.current : opener.current) ?? false}
           onOpenChange={setOpen}
           onOpenChangeComplete={(next) => {
             if (next) return;
             setOpen(undefined);
-            result.current?.();
-            result.current = null;
+            if (result.current) props.place(result.current.before);
           }}
         >
           <RankChoices
             {...props}
             close={() => setOpen(false)}
             place={(before) => {
-              result.current = () => props.place(before);
+              result.current = { before };
               setOpen(false);
             }}
           />

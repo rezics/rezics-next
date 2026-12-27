@@ -377,6 +377,7 @@ export function BoardLayout({
                   <RankFinder
                     key={candidate.key}
                     item={candidate}
+                    selected={single}
                     ranked={cells[0]!}
                     pool={pool}
                     renderItem={renderItem}
