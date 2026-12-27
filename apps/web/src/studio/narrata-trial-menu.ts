@@ -34,6 +34,16 @@ export function trialMenuCopy(locale: Locale) {
       'Reprendre l’essai',
       'Reanudar prueba',
     ),
+    audit: t(
+      'Check draft routes',
+      '检查草稿路线',
+      '檢查草稿路線',
+      '下書きの経路を検査',
+      '초안 경로 점검',
+      'Entwurfswege prüfen',
+      'Vérifier les parcours',
+      'Revisar rutas del borrador',
+    ),
     inspect: t(
       'Route inspector',
       '路线检查',

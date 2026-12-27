@@ -1,0 +1,215 @@
+import { useRef, useState } from 'react';
+import { ChevronRight, Eye, EyeOff, Play } from 'lucide-react';
+import type { TrialAddress, TrialRoute } from '@rezics/narrata';
+import { Button } from '@rezics/ui/shadcn/button';
+import { m } from '../paraglide/messages.js';
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
+import type { DraftAudit, Findings } from './narrata-audit';
+import { auditCopy } from './narrata-audit-copy';
+import { choiceCopy } from './narrata-choice-copy';
+import { ruleLabel, ruleText } from './narrata-rule-text';
+import { trialCopy } from './narrata-trial-copy';
+import { rememberedOption } from './narrata-trial-view';
+
+type Props = {
+  audit: DraftAudit;
+  busy: boolean;
+  advance: (all: boolean) => void;
+  jump: (address: TrialAddress & { reason?: 'missing' }, route?: TrialRoute) => void;
+  replay: (route: TrialRoute) => void;
+  inspect: () => void;
+};
+
+const pageSize = 6;
+
+function Review({ audit, jump, replay }: Props) {
+  const { book, result } = audit;
+  const { locale } = book.binding;
+  const copy = { ...trialCopy(locale), ...auditCopy(locale) };
+  const [reveal, setReveal] = useState(false);
+  const [filter, setFilter] = useState<keyof Findings>();
+  const [page, setPage] = useState(1);
+  const heading = useRef<HTMLHeadingElement>(null);
+  if (!result) return null;
+  const { groups, sampled, finished, tried, options, truncated, incomplete } = result;
+  const categories = (Object.keys(groups) as (keyof Findings)[]).filter((k) => groups[k].length);
+  const active = filter ?? categories[0];
+  const rows = active ? groups[active] : [];
+  const start = (page - 1) * pageSize;
+  function goTo(next: number) {
+    setPage(next);
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  return (
+    <>
+      <div role="status" className="grid gap-1">
+        {incomplete && <p className="font-medium">{copy.partial}</p>}
+        <p>
+          {copy.finished} · {finished}/{sampled} · {copy.coverage} · {tried}/{options}
+        </p>
+        {truncated && <p className="font-medium">{copy.incomplete}</p>}
+        <p className="text-muted-foreground">{copy.limits}</p>
+        {!active && !incomplete && !truncated && <p className="pt-2 font-medium">{copy.empty}</p>}
+      </div>
+      {active && (
+        <div className="grid min-w-0 gap-3 border-t pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {categories.map((group) => {
+              const label = copy[group] + ' · ' + groups[group].length;
+              return reveal ? (
+                <Button
+                  key={group}
+                  type="button"
+                  variant={group === active ? 'default' : 'outline'}
+                  aria-pressed={group === active}
+                  className="ui-control"
+                  onClick={() => {
+                    setFilter(group);
+                    setPage(1);
+                  }}
+                >
+                  {label}
+                </Button>
+              ) : (
+                <span key={group} className="me-3 font-medium">
+                  {label}
+                </span>
+              );
+            })}
+          </div>
+          <Button
+            type="button"
+            className="ui-control w-fit"
+            variant="outline"
+            aria-expanded={reveal}
+            onClick={() => setReveal(!reveal)}
+          >
+            {reveal ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+            {reveal ? copy.hide : copy.reveal}
+          </Button>
+          {reveal && (
+            <div className="grid min-w-0 gap-2">
+              <h3 ref={heading} tabIndex={-1} className="text-base font-semibold">
+                {copy[active]} · {start + 1}–{Math.min(start + pageSize, rows.length)} / {rows.length}
+              </h3>
+              {rows
+                .slice(start, start + pageSize)
+                .some((item) => item.route && item.address.occurrenceId === book.local.occurrenceId) && (
+                <p className="text-muted-foreground">{copy.keep}</p>
+              )}
+              <ol className="grid min-w-0 divide-y" start={start + 1}>
+                {rows.slice(start, start + pageSize).map(({ address, reason, kind, route, condition }, i) => {
+                  const { occurrenceId: id, optionId, choicePointId } = address;
+                  const row = book.directory.get(id);
+                  const point = audit.graph.get(id)?.findIndex((item) => item.address.choicePointId === choicePointId);
+                  const title = (row ? row.number + '. ' : '') + book.title(id);
+                  const label = optionId ? book.option(id, optionId) : '';
+                  const description =
+                    condition &&
+                    (condition.rule.key.startsWith('picked:')
+                      ? rememberedOption(book, condition.rule.key, id)
+                      : condition.rule.key);
+                  const local = id === book.local.occurrenceId;
+                  return (
+                    <li
+                      key={active + (start + i)}
+                      className="grid min-w-0 items-center gap-x-4 gap-y-1 py-3 md:grid-cols-[1fr_auto]"
+                    >
+                      <div className="grid min-w-0 gap-1">
+                        <p className="text-muted-foreground">
+                          {title}
+                          {point !== undefined &&
+                            point >= 0 &&
+                            choicePointId &&
+                            ' · ' + choiceCopy[locale].title + ' ' + (point + 1)}
+                        </p>
+                        {label && <p className="font-semibold">{label}</p>}
+                        <p>{copy[kind]}</p>
+                        {condition && (
+                          <p>
+                            {ruleLabel(locale, address.ruleGroup!)} ·{' '}
+                            {ruleText(condition.rule, description + ' (' + condition.actual + ')')}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                        {route && (
+                          <Button type="button" variant="outline" className="ui-control" onClick={() => replay(route)}>
+                            <Play aria-hidden />
+                            {copy.replayTo}
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          className="ui-control"
+                          onClick={() => jump({ ...address, ...(reason && { reason }) }, route)}
+                        >
+                          {local && choicePointId ? choiceCopy[locale].edit : copy.source}
+                          <ChevronRight aria-hidden />
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+              <CataloguePageNavigation
+                page={page}
+                pages={Math.ceil(rows.length / pageSize)}
+                onPageChange={goTo}
+                labels={{
+                  navigation: copy[active],
+                  previous: m.prq_previous({}, { locale }),
+                  next: m.prq_next({}, { locale }),
+                  page: (n) => m.library_window_number({ page: n }, { locale }),
+                }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function AuditView(props: Props) {
+  const { audit, busy, advance, inspect } = props;
+  const { book, first, checked, result } = audit;
+  const copy = { ...trialCopy(book.binding.locale), ...auditCopy(book.binding.locale) };
+  return (
+    <section className="grid min-w-0 gap-3 text-sm wrap-anywhere">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base">
+          {copy.opening} · <strong>{book.title(first)}</strong>
+        </h2>
+        <Button type="button" variant="outline" className="ui-control" onClick={inspect}>
+          {copy.openInspector}
+        </Button>
+      </div>
+      <p role="status" className="font-medium tabular-nums">
+        {copy.checked} · {checked}/{book.directory.size}
+        {book.more && '+'}
+      </p>
+      {result ? (
+        <Review {...props} />
+      ) : (
+        <>
+          <p className="text-muted-foreground">{copy.pending}</p>
+          {!busy && (
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" className="ui-control" onClick={() => advance(true)}>
+                {copy.all}
+              </Button>
+              <Button type="button" variant="outline" className="ui-control" onClick={() => advance(false)}>
+                {copy.more}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

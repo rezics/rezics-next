@@ -26,6 +26,7 @@ export type InspectorProps = {
   forget: (key: string) => void;
   setEntry: (first: string) => void;
   start: () => void;
+  audit: () => void;
   resume: (() => void) | undefined;
 };
 
@@ -204,6 +205,9 @@ export function TrialInspector(props: InspectorProps) {
         <p className="grow">
           {copy.opening} · <strong>{book.title(first)}</strong>
         </p>
+        <Button type="button" className="ui-control" variant="outline" onClick={props.audit}>
+          {copy.audit}
+        </Button>
         {resume && (
           <Button type="button" className="ui-control" variant="outline" onClick={resume}>
             {copy.resume}

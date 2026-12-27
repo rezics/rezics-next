@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { InvalidStoryBlock, type TrialAddress, type TrialReason, type TrialRoute } from '@rezics/narrata';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { DraftAudit } from './narrata-audit';
+import { AuditView } from './narrata-audit-view';
 import { DraftIssue } from './narrata-draft';
 import { trialCopy } from './narrata-trial-copy';
 import type { TrialCommand, TrialEditor } from './narrata-trial-entry';
@@ -28,15 +30,15 @@ type PanelProps = TrialEditor & {
   available: (state: { paused: boolean; recorded: boolean }) => void;
 };
 
-function captured(play: TrialPlay): CapturedRoute {
-  const route = recordedRoute(play);
+function captured(book: TrialBook, route: TrialRoute): CapturedRoute {
   return {
     route,
     key: JSON.stringify(route),
-    title: play.steps
-      .slice(0, 2)
-      .map((step) => stepTitle(play.book, step))
-      .join(' → '),
+    title:
+      route.steps
+        .slice(0, 2)
+        .map((step) => stepTitle(book, step))
+        .join(' → ') || book.title(route.entry),
   };
 }
 
@@ -46,6 +48,8 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   const copy = trialCopy(locale);
   const [open, setOpen] = useState(false);
   const [play, setPlay] = useState<TrialPlay>();
+  const [audit, setAudit] = useState<DraftAudit>();
+  const [, progress] = useReducer((n) => n + 1, 0);
   const [inspection, setInspection] = useState<Inspection>();
   const [origin, setOrigin] = useState<TrialOrigin>();
   const [busy, setBusy] = useState(false);
@@ -60,7 +64,10 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
 
   function remember(trial: TrialPlay | undefined) {
     if (!trial || trial.simulation || !trial.steps.length || trial.problem) return;
-    const item = captured(trial);
+    save(captured(trial.book, recordedRoute(trial)));
+  }
+
+  function save(item: CapturedRoute) {
     setSaved((previous) => [item, ...previous.filter(({ key }) => key !== item.key)]);
   }
 
@@ -77,6 +84,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   }
 
   function retire() {
+    setAudit(undefined);
     setPlay(undefined);
     setInspection(undefined);
     setOrigin(undefined);
@@ -133,15 +141,32 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
       const first = entry ?? opening ?? (await book.opening(signal));
       if (!book.directory.size) await book.next(signal);
       if (!book.directory.has(first)) await book.verify(first, signal);
+      setAudit(undefined);
       setInspection({ book, frame, first });
     });
   }
 
   function launch(next: TrialCommand) {
     setOpen(true);
+    setAudit(undefined);
     setOrigin(undefined);
     setInspection(undefined);
     setPlay(undefined);
+    if (next.kind === 'audit') {
+      let scan: DraftAudit | undefined;
+      run(async (signal) => {
+        if (!scan) {
+          const book = await fresh(signal);
+          const first = entry ?? opening ?? (await book.opening(signal));
+          if (!book.directory.size && book.more) await book.next(signal);
+          if (!book.directory.has(first)) await book.verify(first, signal);
+          scan = new DraftAudit(book, first);
+          setAudit(scan);
+        }
+        await scan.advance(signal, progress);
+      });
+      return;
+    }
     if (next.kind === 'inspect') return inspect();
     if (next.kind === 'replay' && saved[0]) return replay(saved[0].route);
     run(async (signal) => {
@@ -156,7 +181,11 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     });
   }
 
-  function jump(book: TrialBook, address: TrialAddress & { reason?: TrialReason; failedRule?: number }) {
+  function jump(
+    book: TrialBook,
+    address: TrialAddress & { reason?: TrialReason; failedRule?: number },
+    route?: TrialRoute,
+  ) {
     run(async (signal) => {
       const frame = await book.readDocument(address.occurrenceId, signal);
       const { reason, failedRule } = address;
@@ -175,6 +204,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
       if (address.occurrenceId === binding.local.occurrenceId && editor.current) {
         const marker = sourceMarker(binding.local.body, address);
         if (marker && editor.current.querySelector('[data-block-id="' + CSS.escape(marker) + '"]')) {
+          if (route) save(captured(book, route));
           focus.current = { marker, address: target };
           close();
           return;
@@ -206,8 +236,8 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
       panel.current?.scrollIntoView({ block: 'start' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [play, open, origin, inspection, failure]);
-  const active = origin ?? inspection ?? play;
+  }, [play, open, origin, inspection, audit, failure]);
+  const active = origin ?? inspection ?? play ?? audit;
   const book = active?.book;
   useEffect(() => {
     if (!open) return;
@@ -218,9 +248,11 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
         setOpen(false);
       } else if (active && !request.current && !failure)
         run(async (signal) => {
-          const { book, frame } = active;
+          const { book } = active;
+          const frame = 'frame' in active ? active.frame : undefined;
           await book.verify(book.local.occurrenceId, signal);
-          if (frame.row.occurrenceId !== book.local.occurrenceId) await book.verify(frame.row.occurrenceId, signal);
+          if (frame && frame.row.occurrenceId !== book.local.occurrenceId)
+            await book.verify(frame.row.occurrenceId, signal);
         });
     };
     window.addEventListener('focus', check);
@@ -237,7 +269,17 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   return (
     <ResponsiveDialog
       open={open}
-      title={origin ? copy.source : inspection ? copy.inspect : play?.simulation ? copy.simulation : copy.trial}
+      title={
+        origin
+          ? copy.source
+          : inspection
+            ? copy.inspect
+            : audit && !play
+              ? copy.audit
+              : play?.simulation
+                ? copy.simulation
+                : copy.trial
+      }
       description={description}
       className="sm:max-w-4xl"
       closeLabel={copy.editor}
@@ -269,7 +311,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
             {m.studio_draft_point_loading({}, { locale })}
           </p>
         )}
-        {busy && inspection && (
+        {busy && (inspection || audit) && (
           <Button type="button" className="ui-control w-fit" variant="outline" onClick={stop}>
             {m.action_cancel({}, { locale })}
           </Button>
@@ -277,9 +319,35 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
         <fieldset disabled={busy} className="grid min-w-0 gap-3">
           {origin && <TrialSourceView origin={origin} bookHref={bookHref} back={() => setOrigin(undefined)} />}
           <div hidden={!!origin} className="min-w-0">
+            {audit && (
+              <div hidden={!!play}>
+                <AuditView
+                  audit={audit}
+                  busy={busy || !!failure}
+                  advance={(all) => run((signal) => audit.advance(signal, progress, all))}
+                  jump={(address, route) => jump(audit.book, address, route)}
+                  replay={replay}
+                  inspect={inspect}
+                />
+              </div>
+            )}
+            {audit && play && (
+              <Button
+                type="button"
+                className="ui-control mb-3"
+                variant="outline"
+                onClick={() => {
+                  remember(play);
+                  setPlay(undefined);
+                }}
+              >
+                {m.atlas_reader_back({}, { locale })} · {copy.audit}
+              </Button>
+            )}
             {inspection ? (
               <TrialInspector
                 inspection={inspection}
+                audit={() => launch({ kind: 'audit' })}
                 saved={saved}
                 run={run}
                 jump={(address) => jump(inspection.book, address)}

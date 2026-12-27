@@ -142,3 +142,9 @@ export const Warnings: StoryObj<typeof meta> = {
   name: 'An interrupted read, blocked return, missing chapter and loop',
   render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={problems} />,
 };
+
+const audit = prepareManuscript('trial-audit');
+export const Preflight: StoryObj<typeof meta> = {
+  name: 'Check a second outline page and a disconnected pair of lamps',
+  render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={audit} />,
+};
