@@ -32,7 +32,6 @@ import {
 import page from './classification-page.sql';
 import source from './classification-source.sql';
 import readiness from './classification-ready.sql';
-import { BOARD_THREAD_EFFECT } from './board-projection.ts';
 
 const PAGE_SIZE = 12;
 const START_ID = '00000000-0000-0000-0000-000000000000';
@@ -156,11 +155,17 @@ export async function readDiscussionClassifications(
       const canParticipate = await participate(client);
       if (form && (!canParticipate || !(await create?.(client)))) throw new ProblemError('forbidden');
       const policy = await classificationPolicy(client, realm);
-      const ready =
-        fieldsOnly ||
-        !!query.threadId ||
-        (await readiness.run(client, { consumer: BOARD_THREAD_EFFECT }))?.ready === true;
-      return { ...policy, canManage, canParticipate, ready };
+      const projection =
+        fieldsOnly || query.threadId
+          ? { ready: true, generation: null }
+          : await readiness.run(client, { route: realm.route, board_id: policy.boardId });
+      return {
+        ...policy,
+        canManage,
+        canParticipate,
+        ready: projection?.ready === true,
+        generation: projection?.generation ?? null,
+      };
     });
   };
   const initial = await observe();
@@ -176,6 +181,7 @@ export async function readDiscussionClassifications(
       realmId,
       boardId,
       revision,
+      generation: initial.value.generation,
       filters: filter.filters.join(','),
       descendants: filter.descendants,
       match: query.match ?? 'all',
@@ -275,6 +281,8 @@ export async function readDiscussionClassifications(
     end.anchor.epoch !== initial.anchor.epoch ||
     end.value.boardId !== boardId ||
     end.value.revision !== revision ||
+    end.value.generation !== initial.value.generation ||
+    end.value.ready !== initial.value.ready ||
     end.value.canManage !== initial.value.canManage ||
     end.value.canParticipate !== initial.value.canParticipate
   )

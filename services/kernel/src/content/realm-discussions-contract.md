@@ -5,6 +5,53 @@ selects a publication place. [Subject threads](discussions-contract.md#subject-t
 require a direct opening reference. The [mixed Subject feed](discussions-contract.md#subject-community-feed)
 can include a dedicated Realm's other discussions. Each list has its own query and continuation.
 
+## Repair managed discussion classifications
+
+When a filtered list misses a discussion, compare its direct classification with the
+[managed list](classification-reader.ts) as the same authorized reader. The current Thread
+owns the assignment. Only the current disclosed opening can support a reference or approval.
+The [directory](classification-page.sql) supplies ordered candidates. Its unfiltered key also
+covers published Realm discussions without a choice, including first publication of a draft.
+
+1. Check [readiness](classification-ready.sql) with the discussion policy's route and board ID.
+   Coverage requires active co-located native homes and no pending source or projection ticket
+   for this board. Other Realms' deliveries do not affect the answer. A changed placement or
+   board generation invalidates the observation and its continuation. Restart from the first
+   page after repair. A short or empty incomplete page cannot prove absence.
+2. The Content supervisor runs `content.discussion-classification.repair` every minute. For one
+   affected board, call [`repairDiscussionClassificationPage(pool, deadline, boardId)`](classification-maintenance.ts)
+   from trusted Kernel maintenance with an absolute deadline in milliseconds. Each call examines
+   at most 16 pending keys. Recheck readiness between turns. A page length reports work selected,
+   never completeness. If placement is unavailable, restore the affected homes before retrying.
+3. Verify the direct assignment and the selected list again. A move must disappear from the old
+   selection even after an old event arrives. Check activity and pin order independently.
+
+The [Content baseline](../../db/content/migrations/20261225185305_content_baseline.sql) records
+a Thread-home ticket with publication, withdrawal or assignment changes. Mutating either
+directory table records a board-home ticket, even for deletion at the same assignment revision.
+The [live receiver](board-projection.ts) and worker lock that ticket and reread the exact routed
+Thread under a shared lock. They repair the listing and choices together, retire the board ticket
+and change the board generation in one transaction. Only then can the original Thread ticket
+be acknowledged by identity. A newer move survives that acknowledgement. No activity, pin,
+watch, publication event or public grant is written by repair.
+
+### Cost for managed classification repair
+
+One lost choice used to survive indefinitely behind an equal projection revision. An empty
+global event queue could then certify a false negative. Each readiness observation now seeks
+one placement control, one board generation and the first pending key for that board. One
+maintenance turn reads 16 ordered ticket keys at most. Each key takes a board transaction and
+at most one Thread acknowledgement. It seeks one policy, two home records, the placement
+control, two tickets, one Thread and one listing key. It upserts at most 32 choices. Seeking
+33 obsolete choices can pass at most 32 retained keys. A full removal keeps the ticket for
+another turn. These steps cost O(log N) indexed blocks at the fixed limits and O(n log N)
+for n ordinary repairs. Each successful repair writes one generation for its own board.
+
+The scheduled sweep can select up to 16 pages per minute. Sustained fallback arrivals must
+stay below completed repairs, at most 256 selected tickets per invocation before contention,
+retries or partial repairs. The [growth case](../../test/content/classification-maintenance.test.ts)
+varies pending discussions in unrelated Realms. Production throughput remains unmeasured.
+
 ## Linked discussion Subjects
 
 `GET /v1/realms/{realmId}/discussionSubjects` requires a signed-in reader with the
