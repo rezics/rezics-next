@@ -106,6 +106,21 @@ starts in the worker. A lost HTTP reply leaves that same revision visible to the
 Another reader can wake the original delivery without resetting its lease or enrolling the same
 homes. A host without a preparation worker can attempt one inline repair step.
 
+A statement cursor presents its original observation after authentication. It can reopen that
+descriptor only. A temporarily missing proof withholds the page. A replaced or closed descriptor
+requires a restart. For an independent, adopted statement an outstanding acknowledgement alone
+can mean first enrollment. Once a relevant write advances that same registration beyond the
+captured generation, the old receipt cannot settle it. After Search closes the exact observation
+and Source records retirement, a fresh read may release the matching delivery pointer and start
+one successor within the original budget. A cursor never requests that successor.
+
+An edit to another property on a returned Book or Concept can leave this filter current
+while moving one of its witnesses. FINAL compares the existing point reads with their own
+baseline. A later position under the same unfenced owner, at or below its current head,
+confirms that this witness changed. Missing or inconsistent evidence only withholds the page.
+A fresh public Book request can reserve the affected list after retirement. It returns no
+values from either generation and shares the original deadline. Continuations never reserve work.
+
 For the public Book catalogue, the worker also builds keyword and genre values after enrollment settles.
 This applies only to the unscoped, text-free Book type filter with the single matching property in
 name order. The same durable locator records the property. It carries no viewer, text, cursor or result.

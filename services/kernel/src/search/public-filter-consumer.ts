@@ -119,6 +119,7 @@ import {
   type PublicFilterConsumerCaptureInput,
   type PublicFacetPopulationExecution,
   type PublicFacetPopulationSupport,
+  type FacetObservation,
 } from './public-filter-consumer-contract.ts';
 import { compileFilter } from './filter.ts';
 import { hasPublicBookSearchShape, isBasicSearchText } from './request.ts';
@@ -4258,6 +4259,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     snapshot: 'pit' | 'prepared',
     m: Meter,
     context: PublicFilterConsumerContext,
+    facetObservation?: FacetObservation,
   ): Promise<PublicFilterConsumerCapture | undefined> {
     if (!bootstrapBinding(binding)) return;
     const {
@@ -4266,13 +4268,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       bootstrap: string;
       observation: string;
       live: boolean;
+      closing: boolean;
       kind: 'pit' | 'prepared';
       work: string | null;
     }>(
       { m },
       { points: 2, keys: 4, writes: 0 },
       `SELECT r.consumer_bootstrap AS bootstrap,o.observation,
-         (o.state='open' AND o.expires_at>$3) AS live,o.consumer_work AS work,
+         (o.state='open' AND o.expires_at>$3) AS live,o.state='closing' AS closing,o.consumer_work AS work,
          CASE WHEN o.prepared_build=r.consumer_bootstrap THEN 'prepared' ELSE 'pit' END AS kind
        FROM search.public_filter_registration r JOIN search.public_filter_observation o
          ON (o.partition_no,o.consumer_bootstrap,o.registration)=(r.partition_no,r.consumer_bootstrap,r.id)
@@ -4280,6 +4283,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
          AND (o.prepared_build=r.consumer_bootstrap OR (o.prepared_build IS NULL AND o.prepared_rows IS NULL))`,
       () => [registration.partition, registration.id, Date.now()],
     );
+    // A previously disclosed statement cursor is bound to this one adopted
+    // observation. A closed or replaced descriptor is a definite restart.
+    const lost = () => ({ ...m.unavailable('observation_lost'), status: 'unready' as const });
+    const resumeOnly = facetObservation && facetObservation.kind !== 'replacement';
+    if (facetObservation && saved?.observation !== facetObservation.observation)
+      return resumeOnly ? lost() : m.unavailable('source_pending');
+    if (resumeOnly && !saved?.live) return lost();
     if (!saved) return;
     const release = () =>
       pageSql(
@@ -4290,7 +4300,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         () => [registration.partition, registration.id, saved.bootstrap],
       );
     // Expiry releases only the delivery pointer. Observation custody owns prior executions.
-    if (!saved.live) {
+    if (
+      !saved.live &&
+      !(saved.closing && saved.kind === 'prepared' && saved.work && decodeWork(saved.work).facetPopulation)
+    ) {
       await release();
       return;
     }
@@ -4320,6 +4333,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           : `${registration.partition}:bootstrap:${encodeURIComponent(work.bootstrap.id)}`,
     };
     if (q.snapshot.kind !== snapshot) return { status: 'preparing', repair: repaired, cost: m.cost };
+    const retire = async () => {
+      const retired = await closeExact(q, context, false, undefined, m);
+      if (!retired) {
+        // A pending abort has committed the Source barrier. A failed
+        // operation leaves retirement unproved and cannot start a replacement.
+        const result = m.takePreparation(await binding.abort({ bootstrap: saved.bootstrap }, context));
+        if (result.status !== 'pending' && result.status !== 'aborted') return m.unavailable('observation_lost');
+      }
+      if (resumeOnly) return lost();
+      // Release only this delivery after both owners have stopped new use.
+      if ((await release()).rowCount !== 1) return m.unavailable('source_pending');
+    };
+    if (saved.closing || (facetObservation && facetObservation.kind !== 'continuation')) {
+      if (!work.facetPopulation) return m.unavailable('source_pending');
+      return retire();
+    }
     const recovered = m.takePreparation(await binding.recover({ bootstrap: saved.bootstrap }, context));
     if (
       recovered.status !== 'adopted' ||
@@ -4347,10 +4376,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         current.status === 'unready' &&
         current.changedFacet?.observation === q.snapshot.observation &&
         current.changedFacet.property === work.facetPopulation
-      ) {
-        await closeExact(q, context, true, undefined, m);
-        return m.unavailable('observation_lost');
-      }
+      )
+        return retire();
       if (
         current.status !== 'observed' ||
         current.coverage !== 'all_native_homes' ||
@@ -4379,7 +4406,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     context: PublicFilterConsumerContext,
     page?: Page,
     publication?: Readonly<{ job: string; consumer: PublicFilterConsumer }>,
-    preparationMeter?: { meter: Meter; scheduleFacet?: true },
+    preparationMeter?: { meter: Meter; scheduleFacet?: true; facetObservation?: FacetObservation },
     selectBookFirstWindow = false,
     waitForRank?: BookRankWait,
     stockRankMembers?: readonly StockBookRankMember[],
@@ -4606,6 +4633,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           return m.unavailable('incarnation_changed');
       }
       const registration = registered.registration;
+      const facet = preparationMeter?.facetObservation;
+      if (facet && facet.kind !== 'replacement' && 'facetPopulation' in canonical) {
+        return (
+          (await resumeUnpublishedPreparation(registration, snapshot, m, context, facet)) ??
+          m.unavailable('source_pending')
+        );
+      }
       const preparation = {
         source: config.source,
         meaning,
@@ -4817,7 +4851,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         }
       }
       if (!publication && !config.discoveryTarget && registered.consumerBootstrap !== null) {
-        const resumed = await resumeUnpublishedPreparation(registration, snapshot, m, context);
+        const resumed = await resumeUnpublishedPreparation(registration, snapshot, m, context, facet);
         if (resumed) return resumed;
       }
       if (!bootstrapBinding(binding)) return m.unavailable('source_pending');
@@ -6860,6 +6894,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       return capturePlan(plan, snapshot, context, undefined, undefined, {
         meter: meter(context, true),
         ...(request.scheduleFacet && { scheduleFacet: true }),
+        ...(request.facetObservation && { facetObservation: request.facetObservation }),
       });
     const result = await capturePlan(plan, snapshot, context, page);
     // The public report must not alias the private meter that will fund query,
