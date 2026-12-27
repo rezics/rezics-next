@@ -50,7 +50,7 @@ test('inbox list and unread summary examine bounded index rows as a recipient in
         const counter = trace.records.find(
           (record) =>
             record.statement.includes('FROM content.notice AS n') &&
-            record.statement.includes('ORDER BY n.created_at,n.notice_id'),
+            record.statement.includes('WITH frontier AS MATERIALIZED'),
         )!;
         expect(list.parameters.at(-1)).toBe(80);
         expect(counter.parameters.at(-1)).toBe(201);

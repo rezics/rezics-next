@@ -1,5 +1,5 @@
 WITH page AS MATERIALIZED (
-  SELECT ctid, notice_id
+  SELECT notice_id
   FROM content.notice
   WHERE route = :route::integer AND recipient_id = :account_id::uuid
   ORDER BY created_at DESC, notice_id DESC
@@ -7,6 +7,6 @@ WITH page AS MATERIALIZED (
   FOR UPDATE
 )
 DELETE FROM content.notice AS notice
-USING page
-WHERE notice.ctid = page.ctid
+WHERE notice.route = :route::integer
+  AND notice.notice_id = ANY(ARRAY(SELECT page.notice_id FROM page))
 RETURNING notice.notice_id;

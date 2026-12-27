@@ -4,9 +4,10 @@ import { markNoticesSeen } from '../../src/content/notice-inbox.ts';
 import { createContentWorkAccess } from '../../src/content/register.ts';
 import { contentNoticeEffects } from '../../src/content/relays.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
+import { checkGrowth } from '../support/growth.ts';
 import { replyNoticeFixture } from './support/reply-notice-fixture.ts';
 
-test('unread summary skips growing acknowledged and seen prefixes before its candidate limit', async () => {
+test('Unread and its summary seek past acknowledged and bulk-seen history before current disclosure', async () => {
   const native = await replyNoticeFixture();
   try {
     const recipient = native.accounts.recipient;
@@ -27,39 +28,73 @@ test('unread summary skips growing acknowledged and seen prefixes before its can
     );
     expect(reply.rows).toHaveLength(1);
 
-    for (const [size, previous] of [
-      [256, 0],
-      [4096, 256],
-    ] as const) {
-      const added = (size - previous) / 2;
-      const seen = Array.from({ length: added }, () => newId(route));
-      const acknowledged = Array.from({ length: added }, () => newId(route));
-      await native.db.admin.query(
-        `INSERT INTO content.notice(route,recipient_id,notice_id,kind,source_id,created_at)
-         SELECT $1::integer,$2::uuid,id,'moderation_decision',id,
-                '2026-10-01T00:00:00Z'::timestamptz + (ordinality + $5) * interval '1 millisecond'
-         FROM unnest($3::uuid[]) WITH ORDINALITY AS n(id,ordinality)
-         UNION ALL
-         SELECT $1::integer,$2::uuid,id,'moderation_decision',id,
-                '2026-10-02T00:00:00Z'::timestamptz + (ordinality + $5) * interval '1 millisecond'
-         FROM unnest($4::uuid[]) WITH ORDINALITY AS n(id,ordinality)`,
-        [route, recipient, seen, acknowledged, previous / 2],
-      );
-      await markNoticesSeen(native.db.pool, recipient, seen.at(-1)!);
-      await native.db.admin.query(
-        `INSERT INTO content.notice_ack(route,account_id,notice_id,acknowledged_at)
-         SELECT $1,$2,id,now() FROM unnest($3::uuid[]) AS n(id)`,
-        [route, recipient, acknowledged],
-      );
-
-      const summary = await native.call(recipient, 'GET', `/v1/accounts/${recipient}/notifications/count`);
-      expect(summary.status).toBe(200);
-      expect(summary.value).toMatchObject({
-        count: 1,
-        capped: false,
-        basis: 'current-visible-unread',
+    const path = `/v1/accounts/${recipient}/notifications`;
+    const noticeId = reply.rows[0]!.notice_id;
+    const read = (suffix: string) => native.call(recipient, 'GET', path + suffix);
+    const unread = '?selection=unread&limit=20';
+    // One real survivor. Grow a tied newer prefix without a marker, then keep
+    // all those receipts and grow the lower range behind a precise bulk mark.
+    const growHistory = async (prefix: 'acknowledged' | 'seen') => {
+      const report = await checkGrowth(native.db, {
+        name: `Unread list and count behind ${prefix} replies`,
+        scales: [256, 1024, 4096],
+        bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
+        repetitions: 1,
+        warmups: 1,
+        grow: async (target, scale, previous) => {
+          const ids = Array.from({ length: scale - previous }, () => newId(route));
+          await target.admin.query(
+            `INSERT INTO content.notice(route,recipient_id,notice_id,kind,source_id,created_at,acknowledged_at)
+             SELECT $1,$2,id,'reply',id,$4::timestamptz,$5::timestamptz FROM unnest($3::uuid[]) AS n(id)`,
+            [
+              route,
+              recipient,
+              ids,
+              prefix === 'seen' ? '2026-10-01T00:10:00.000627Z' : '2026-10-01T00:10:00.000630Z',
+              prefix === 'seen' ? null : '2026-10-02T00:00:00Z',
+            ],
+          );
+        },
+        operation: async () => {
+          for (const query of [unread, unread + '&kind=reply']) {
+            const page = await read(query);
+            expect(page.status).toBe(200);
+            expect(page.value).toMatchObject({ items: [{ id: noticeId, unread: true }], next: null });
+          }
+          const summary = await read('/count');
+          expect(summary.status).toBe(200);
+          expect(summary.value).toMatchObject({ count: 1, capped: false, basis: 'current-visible-unread' });
+          return summary.value.count;
+        },
       });
-    }
+      expect(report.samples.map((sample) => sample.scale)).toEqual([256, 1024, 4096]);
+    };
+
+    await growHistory('acknowledged');
+    // Returning after withdrawal must disclose nothing and must not mark the survivor.
+    await native.db.admin.query(
+      `INSERT INTO access.resource_denial (route,resource_id,subject_id,action,reason,valid,transaction_id)
+       VALUES ($1,$2,$3,'thread:read','resource','(,)',$3)`,
+      [routeOf(thread.id), thread.id, recipient],
+    );
+    expect((await read(unread)).value).toMatchObject({ items: [], next: null });
+    expect((await read('/count')).value).toMatchObject({ count: 0, capped: false, basis: 'current-visible-unread' });
+    expect((await read('/' + noticeId)).status).toBe(404);
+    await native.db.admin.query(
+      "DELETE FROM access.resource_denial WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action='thread:read'",
+      [routeOf(thread.id), thread.id, recipient],
+    );
+    expect((await read(unread)).value.items).toMatchObject([{ id: noticeId, unread: true }]);
+
+    const marker = newId(route);
+    await native.db.admin.query(
+      `INSERT INTO content.notice(route,recipient_id,notice_id,kind,source_id,created_at)
+           VALUES ($1,$2,$3,'reply',$3,'2026-10-01T00:10:00.000628Z')`,
+      [route, recipient, marker],
+    );
+    await markNoticesSeen(native.db.pool, recipient, marker);
+    await growHistory('seen');
+
     // No instant permits an empty count: the unread reply exists until the same
     // writer transaction fences the viewer and acknowledges it. The starting
     // snapshot still sees the reply, and the post-hydration viewer check refuses it.
@@ -76,15 +111,16 @@ test('unread summary skips growing acknowledged and seen prefixes before its can
              UPDATE access.account SET authn_fenced=true WHERE (route,account_id)=($1,$2)
              RETURNING route,account_id
            )
-           INSERT INTO content.notice_ack(route,account_id,notice_id) SELECT route,account_id,$3 FROM fenced`,
-            [route, recipient, reply.rows[0]!.notice_id],
+           UPDATE content.notice AS n SET acknowledged_at=now() FROM fenced
+           WHERE (n.route,n.recipient_id,n.notice_id)=(fenced.route,fenced.account_id,$3)`,
+            [route, recipient, noticeId],
           );
           const result = await dispatch();
           retained = (result as { rows: unknown[] }).rows.length;
           return result;
         },
       },
-      () => native.call(recipient, 'GET', `/v1/accounts/${recipient}/notifications/count`),
+      () => read('/count'),
     );
     expect(crossed).toBe(true);
     expect(retained).toBe(1);
@@ -94,11 +130,10 @@ test('unread summary skips growing acknowledged and seen prefixes before its can
       recipient,
     ]);
 
-    await markNoticesSeen(native.db.pool, recipient, reply.rows[0]!.notice_id);
-    const seen = await native.call(recipient, 'GET', `/v1/accounts/${recipient}/notifications/count`);
+    const seen = await read('/count');
     expect(seen.status).toBe(200);
     expect(seen.value).toMatchObject({ count: 0, capped: false, basis: 'current-visible-unread' });
   } finally {
     await native.close();
   }
-});
+}, 300_000);

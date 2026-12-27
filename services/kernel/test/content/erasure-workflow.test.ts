@@ -573,8 +573,8 @@ test('author erasure preserves the complete account inbox and its seen marker', 
   const accountRoute = routeOf(accountId)!;
   const ids = Array.from({ length: 2001 }, () => newId(accountRoute));
   await fixture.reader.query(
-    `INSERT INTO content.notice (route, recipient_id, notice_id, kind, source_id, created_at)
-     SELECT $1, $2, notice_id, 'reply', notice_id, now()
+    `INSERT INTO content.notice (route, recipient_id, notice_id, kind, source_id, created_at, acknowledged_at)
+     SELECT $1, $2, notice_id, 'reply', notice_id, now(), now()
      FROM unnest($3::uuid[]) AS seeded(notice_id)`,
     [accountRoute, accountId, ids],
   );
@@ -618,7 +618,7 @@ test('author erasure preserves the complete account inbox and its seen marker', 
 
   expect((await readNotices()).rows).toEqual(noticesBefore.rows);
   expect((await readSeen()).rows).toEqual(seenBefore.rows);
-  await fixture.reader.query('TRUNCATE TABLE content.notice_ack, content.notice_seen, content.notice');
+  await fixture.reader.query('TRUNCATE TABLE content.notice_seen, content.notice');
 });
 
 for (const revocation of ['grant', 'consent'] as const) {

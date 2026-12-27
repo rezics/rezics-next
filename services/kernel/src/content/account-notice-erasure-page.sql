@@ -9,7 +9,7 @@ WITH input AS (
     :finalization_after_kind::nullable(text) AS finalization_after_kind,
     :finalization_after_id::nullable(uuid) AS finalization_after_id
 ), notice_page AS MATERIALIZED (
-  SELECT notice.ctid, notice.created_at, notice.notice_id
+  SELECT notice.notice_id
   FROM content.notice AS notice
   CROSS JOIN input
   WHERE input.stage = 'notices'
@@ -24,9 +24,9 @@ WITH input AS (
   FOR UPDATE
 ), deleted_notice AS (
   DELETE FROM content.notice AS notice
-  USING notice_page AS page
-  WHERE notice.ctid = page.ctid
-  RETURNING notice.ctid, notice.created_at, notice.notice_id
+  WHERE notice.route = :route::integer
+    AND notice.notice_id = ANY(ARRAY(SELECT page.notice_id FROM notice_page AS page))
+  RETURNING notice.route, notice.created_at, notice.notice_id
 ), notice_remaining AS (
   SELECT EXISTS (
     SELECT 1
@@ -34,7 +34,10 @@ WITH input AS (
     CROSS JOIN input
     WHERE notice.route = input.route
       AND notice.recipient_id = input.account_id
-      AND NOT EXISTS (SELECT 1 FROM deleted_notice AS deleted WHERE deleted.ctid = notice.ctid)
+      AND NOT EXISTS (
+        SELECT 1 FROM deleted_notice AS deleted
+        WHERE (deleted.route, deleted.notice_id) = (notice.route, notice.notice_id)
+      )
   ) AS present
 ), finalization_page AS MATERIALIZED (
   SELECT finalization.ctid, finalization.created_at, finalization.kind, finalization.source_id

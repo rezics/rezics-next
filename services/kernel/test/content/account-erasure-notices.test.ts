@@ -13,6 +13,7 @@ import { createAccountErasureEffect } from '../../src/content/account-erasure.ts
 import { contentEffects, contentNoticeEffects } from '../../src/content/relays.ts';
 import { postReadableByAccount } from '../../src/content/reads.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { acknowledgeNotice } from '../../src/content/notice-inbox.ts';
 import { eraseAccountNoticesPage } from '../../src/content/notices.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
@@ -513,6 +514,7 @@ test("account notice erasure deletes the account's inbox and seen marker in boun
     )
   ).rows;
   expect(accountNotices).toHaveLength(103);
+  await acknowledgeNotice(db.pool, account.accountId, accountNotices.at(-1)!.notice_id);
   expect(accountNotices.filter((notice) => notice.kind === 'reply')).toHaveLength(102);
   expect(accountNotices.filter((notice) => notice.kind === 'mention')).toHaveLength(1);
   expect(

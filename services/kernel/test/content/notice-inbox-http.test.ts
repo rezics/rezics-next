@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { acknowledgeNotice } from '../../src/content/notice-inbox.ts';
 import { deleteExpiredNoticesPage } from '../../src/content/notices.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -25,7 +26,7 @@ async function call(path: string, method = 'GET', body?: unknown) {
 }
 
 async function seed(count: number) {
-  await db.admin.query('TRUNCATE TABLE content.notice_ack, content.notice, content.notice_seen');
+  await db.admin.query('TRUNCATE TABLE content.notice, content.notice_seen');
   const recipient = fixture.accountId;
   const r = routeOf(recipient)!;
   const ids = Array.from({ length: count }, (_, i) => newId(r));
@@ -243,8 +244,34 @@ describe('viewer admission and notice frontiers', () => {
     const base = `/v1/accounts/${fixture.accountId}/notifications`;
     const target = ids[1]!;
     const path = `${base}/${target}:markSeen`;
-    const results = await Promise.all([call(path, 'POST'), call(path, 'POST')]);
-    expect(results.map((result) => result.response.status)).toEqual([204, 204]);
+    const route = routeOf(fixture.accountId)!;
+    const foreign = newId(route);
+    await db.admin.query(
+      "INSERT INTO content.notice(route,recipient_id,notice_id,kind,source_id) VALUES ($1,$2,$3,'reply',$3)",
+      [route, newId(route), foreign],
+    );
+    expect((await call(`${base}/${foreign}:markSeen`, 'POST')).response.status).toBe(404);
+    const priorMax = db.pool.options.max;
+    db.pool.options.max = 4;
+    try {
+      const results = await Promise.all([call(path, 'POST'), call(path, 'POST')]);
+      expect(results.map((result) => result.response.status)).toEqual([204, 204]);
+    } finally {
+      db.pool.options.max = priorMax;
+    }
+
+    const receipt = async () =>
+      (
+        await db.admin.query(
+          'SELECT notice_id, acknowledged_at::text, xmin::text AS version FROM content.notice WHERE route=$1 AND acknowledged_at IS NOT NULL',
+          [route],
+        )
+      ).rows;
+    const first = await receipt();
+    expect(first).toEqual([{ notice_id: target, acknowledged_at: expect.any(String), version: expect.any(String) }]);
+    await acknowledgeNotice(db.pool, fixture.accountId, target, new Date('2040-01-01T00:00:00Z'));
+    expect(await receipt()).toEqual(first);
+    expect((await call(`${base}/${target}`)).value.notice).toMatchObject({ id: target, unread: false });
     const page = await call(`${base}?limit=10`);
     const flags = new Map(page.value.items.map((item: { id: string; unread: boolean }) => [item.id, item.unread]));
     expect(flags.get(target)).toBe(false);
@@ -291,10 +318,12 @@ describe('viewer admission and notice frontiers', () => {
      FROM unnest($1::uuid[]) WITH ORDINALITY AS v(id,i) WHERE n.route=$2 AND n.notice_id=v.id`,
       [ids, r],
     );
+    const exact = () => call(`${base}/${ids[104]}:markSeen`, 'POST');
     expect((await mark(ids[104]!)).response.status).toBe(204);
     const before = await flags();
     expect(before.filter((item) => !item.unread).map((item) => item.id)).toEqual([ids[104]!, ids[103]!]);
     expect(await count()).toEqual({ count: 100, capped: true });
+    expect((await exact()).response.status).toBe(204);
     expect(await deleteExpiredNoticesPage(db.pool, r, new Date('2026-01-01T00:00:00.001Z'))).toBe(2);
     expect(await flags()).toEqual(before.filter((item) => item.unread));
     const delayed = newId(r);
@@ -305,6 +334,7 @@ describe('viewer admission and notice frontiers', () => {
     );
     expect((await flags()).at(-1)).toEqual({ id: delayed, unread: false });
     expect((await mark(ids[104]!)).response.status).toBe(404);
+    expect((await exact()).response.status).toBe(404);
     await mark(ids[0]!);
     expect(await count()).toEqual({ count: 100, capped: true });
     await mark(ids[1]!);
@@ -320,9 +350,8 @@ describe('viewer admission and notice frontiers', () => {
     await db.admin.query('DELETE FROM content.notice_seen WHERE route=$1 AND account_id=$2', [r, fixture.accountId]);
     db.pool.options.max = 4;
     try {
-      expect((await Promise.all([mark(ids[2]!), mark(ids[1]!)])).map((result) => result.response.status)).toEqual([
-        204, 204,
-      ]);
+      const results = await Promise.all([mark(ids[2]!), mark(ids[1]!), call(`${base}/${ids[1]}:markSeen`, 'POST')]);
+      expect(results.map((result) => result.response.status)).toEqual([204, 204, 204]);
       expect(await count()).toEqual({ count: 99, capped: false });
     } finally {
       db.pool.options.max = 1;
