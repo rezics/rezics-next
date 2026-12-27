@@ -4,6 +4,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
+import type { NoteParts } from './chicago';
 import { inputLimit, locationLimit, validLocation } from './format';
 
 export function LocationField({
@@ -54,12 +55,14 @@ export function CitationPreview({
   locale,
   shortened,
   group,
+  note,
   actions,
 }: {
   text: string;
   locale: Locale;
   shortened: boolean;
   group?: 'text' | 'inline' | 'csl' | 'bib';
+  note?: NoteParts;
   actions?: ReactNode;
 }) {
   const o = { locale };
@@ -67,6 +70,10 @@ export function CitationPreview({
   const list = group === 'text';
   const [status, setStatus] = useState<'idle' | 'pending' | 'copied' | 'manual'>('idle');
   const pending = useRef(false);
+  const rich = useRef<HTMLParagraphElement>(null);
+  function selectNote() {
+    if (rich.current) window.getSelection()?.selectAllChildren(rich.current);
+  }
   // Editing away and back must not make an older clipboard completion current.
   const [draft, setDraft] = useState({ text, version: 0 });
   if (draft.text !== text) {
@@ -79,7 +86,15 @@ export function CitationPreview({
     pending.current = true;
     setStatus('pending');
     try {
-      await navigator.clipboard.writeText(text);
+      if (note && rich.current) {
+        // Only the three React text nodes and the title's italic element belong in the paste.
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/plain': new Blob([text], { type: 'text/plain' }),
+            'text/html': new Blob([rich.current.innerHTML], { type: 'text/html' }),
+          }),
+        ]);
+      } else await navigator.clipboard.writeText(text);
       setStatus('copied');
     } catch {
       setStatus('manual');
@@ -95,32 +110,48 @@ export function CitationPreview({
           {m.subject_citation_short({}, o)}
         </p>
       )}
-      <Textarea
-        readOnly
-        dir={structured || group === 'inline' ? 'ltr' : 'auto'}
-        spellCheck={false}
-        aria-label={
-          group === 'bib'
-            ? 'BibLaTeX'
-            : structured
-              ? 'CSL-JSON'
+      {note ? (
+        <p
+          ref={rich}
+          lang="en"
+          dir="ltr"
+          tabIndex={0}
+          onFocus={selectNote}
+          onClick={selectNote}
+          className="max-h-[30dvh] overflow-auto rounded-xl border bg-muted/40 p-3 text-base leading-relaxed select-text"
+        >
+          {note.before}
+          <i>{note.title}</i>
+          {note.after}
+        </p>
+      ) : (
+        <Textarea
+          readOnly
+          dir={structured || group === 'inline' ? 'ltr' : 'auto'}
+          spellCheck={false}
+          aria-label={
+            group === 'bib'
+              ? 'BibLaTeX'
+              : structured
+                ? 'CSL-JSON'
+                : list
+                  ? m.cite_bibliography({}, o)
+                  : m.subject_citation_preview({}, o)
+          }
+          className={
+            structured
+              ? 'max-h-[32dvh] font-mono text-xs wrap-anywhere'
               : list
-                ? m.cite_bibliography({}, o)
-                : m.subject_citation_preview({}, o)
-        }
-        className={
-          structured
-            ? 'max-h-[32dvh] font-mono text-xs wrap-anywhere'
-            : list
-              ? 'max-h-[48dvh] wrap-anywhere'
-              : group === 'inline'
-                ? 'min-h-11 max-h-[20dvh] wrap-anywhere'
-                : 'max-h-[16lh] wrap-anywhere'
-        }
-        value={text}
-        onFocus={(event) => event.currentTarget.select()}
-        onClick={(event) => event.currentTarget.select()}
-      />
+                ? 'max-h-[48dvh] wrap-anywhere'
+                : group === 'inline'
+                  ? 'min-h-11 max-h-[20dvh] wrap-anywhere'
+                  : 'max-h-[16lh] wrap-anywhere'
+          }
+          value={text}
+          onFocus={(event) => event.currentTarget.select()}
+          onClick={(event) => event.currentTarget.select()}
+        />
+      )}
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         {!group && actions}
         <Button

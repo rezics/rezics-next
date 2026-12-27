@@ -1,0 +1,119 @@
+import { useState } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { m } from '../../../paraglide/messages.js';
+import type { Locale } from '../../../paraglide/runtime.js';
+import { chicagoNote, type CheckedBibliography, type NoteOptions } from './chicago';
+import { PassageChoice, SourceLink } from './pandoc-citation';
+import { CitationPreview } from './preview';
+
+export function BookNote({
+  checked,
+  locale,
+  initial,
+  edit,
+}: {
+  checked: CheckedBibliography;
+  locale: Locale;
+  initial: number;
+  edit: (index: number, focus: 'authors' | 'location') => void;
+}) {
+  const o = { locale };
+  const [position, setPosition] = useState(String(initial));
+  const index = Number(position);
+  const source = checked.inline.markers[index]!.source;
+  const [options, setOptions] = useState<NoteOptions>({});
+  const note = chicagoNote(checked, index, options);
+  const failures = {
+    edition: m.cite_note_edition({}, o),
+    author: m.cite_note_author({}, o),
+    roles: m.cite_note_roles({}, o),
+    publication: m.cite_note_publication({}, o),
+    pages: m.cite_note_pages({}, o),
+    size: m.subject_citation_unavailable({}, o),
+    incomplete: m.cite_note_incomplete({}, o),
+  };
+  return (
+    <div className="grid min-w-0 gap-3">
+      <PassageChoice
+        checked={checked}
+        locale={locale}
+        label={m.cite_note_label({}, o)}
+        position={position}
+        setPosition={(value) => {
+          if (position !== value) {
+            setOptions({});
+            setPosition(value);
+          }
+        }}
+      />
+      {'first' in note && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
+            <h2 className="font-semibold">
+              {note.short ? m.cite_note_short({ position: note.first }, o) : m.cite_note_full({}, o)}
+            </h2>
+            {note.repeated && !note.ambiguous && (
+              <Button
+                type="button"
+                variant="link"
+                className="ui-control-sm"
+                onClick={() => setOptions({ full: note.short })}
+              >
+                {note.short ? m.cite_note_use_full({}, o) : m.cite_note_use_short({}, o)}
+              </Button>
+            )}
+          </div>
+          {note.ambiguous && <p role="status">{m.cite_note_ambiguous({}, o)}</p>}
+          {note.needsShortAuthor && (
+            <label className="grid gap-1 font-medium">
+              {m.cite_note_surname({}, o)} · <bdi>{note.author}</bdi>
+              <Input
+                dir="auto"
+                autoComplete="off"
+                value={options.shortAuthor ?? ''}
+                maxLength={1024}
+                onChange={(event) => setOptions({ ...options, shortAuthor: event.target.value })}
+              />
+            </label>
+          )}
+          <label className="grid min-w-0 gap-1 font-medium">
+            {note.short ? m.cite_note_title_short({}, o) : m.cite_note_title({}, o)}
+            <Input
+              dir="auto"
+              autoComplete="off"
+              value={options.title ?? note.title}
+              maxLength={8192}
+              onChange={(event) => setOptions({ ...options, title: event.target.value })}
+            />
+          </label>
+        </>
+      )}
+      {note.issue ? (
+        <p role="status">{failures[note.issue]}</p>
+      ) : (
+        <CitationPreview
+          key={position}
+          group="inline"
+          locale={locale}
+          shortened={false}
+          text={note.text}
+          note={note.parts}
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-x-3">
+        <Button
+          type="button"
+          className="ui-control-sm"
+          variant="outline"
+          onClick={() => edit(index, note.issue === 'author' ? 'authors' : 'location')}
+        >
+          {note.issue === 'author' ? m.cite_author_add({}, o) : m.library_collection_edit({}, o)}
+        </Button>
+        <SourceLink href={source.sourcesHref} locale={locale} />
+        <span className="text-muted-foreground">{m.changes_revision({ revision: String(source.revision) }, o)}</span>
+      </div>
+      <p className="text-muted-foreground">{m.cite_note_hint({}, o)}</p>
+    </div>
+  );
+}
