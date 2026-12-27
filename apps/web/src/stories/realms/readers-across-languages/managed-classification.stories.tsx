@@ -32,12 +32,13 @@ function render(
   scenario: Parameters<typeof prepareManagedDiscussions>[0] = 'current',
   accountId: string | null = realmSettingsOwnerId,
   views: Parameters<typeof prepareDiscussionViews>[1] = 'current',
+  change?: 'denied' | 'retired-section' | 'read-only',
 ) {
   const path = query === 'thread' ? threadHref(first) : managedHref('/realms/' + interfaceRealmId, query);
   const prepareFixture = () => {
     const requests = prepareStoryServerRequests();
-    const release = prepareManagedDiscussions(scenario);
-    const leave = accountId === participationAccountId ? prepareRealmParticipationFixture(true) : undefined;
+    const release = prepareManagedDiscussions(scenario, change === 'read-only' ? undefined : change);
+    const leave = accountId === participationAccountId ? prepareRealmParticipationFixture(true, change === 'read-only' ? 'read-only' : 'allowed') : undefined;
     const clearViews = accountId && prepareDiscussionViews(accountId, views);
     return () => {
       if (clearViews) clearViews();
@@ -170,6 +171,18 @@ const editionQuestions = {
 } satisfies ManagedFilters;
 export const EditionQuestions: Story = {
   render: render(editionQuestions, 'edition', participationAccountId, 'empty'),
+};
+const missingMap = { ...editionQuestions, query: 'missing map 9861' };
+export const MissingMap: Story = { render: render(missingMap, 'edition', participationAccountId, 'empty') };
+export const GuestMissingMap: Story = { parameters: publicDirectory, render: render(missingMap, 'edition', null) };
+export const ReadOnlyMissingMap: Story = {
+  render: render(missingMap, 'edition', participationAccountId, 'empty', 'read-only'),
+};
+export const QuestionAccessChanged: Story = {
+  render: render(missingMap, 'edition', participationAccountId, 'empty', 'denied'),
+};
+export const SectionRetired: Story = {
+  render: render(missingMap, 'edition', participationAccountId, 'empty', 'retired-section'),
 };
 export const SubscribeToEditionQuestions: Story = {
   ...EditionQuestions,
@@ -419,7 +432,7 @@ export const SearchOpeningsWithoutReplies: Story = {
 
     await userEvent.clear(field());
     await userEvent.type(field(), 'fox’s lines short{Enter}');
-    await expect(await view.findByText(m.rcm_search_window_empty())).toBeVisible();
+    await expect(await view.findByText(m.rcm_no_matches())).toBeVisible();
     await expect(view.queryByText(m.thread_search_replies())).toBeNull();
     const instead = { name: m.board_discussion_search_replies_choose() };
     await expect(view.queryByRole('button', instead)).toBeNull();

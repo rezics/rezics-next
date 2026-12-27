@@ -14,6 +14,8 @@ import {
   clubAccessDenied,
   interfaceRealmDiscussionThreads,
   interfaceRealmId,
+  interfaceRealmTitle,
+  participationAccountId,
   interfaceRealmReplies,
   isProtectedClub,
   newestRealmDiscussions,
@@ -42,7 +44,7 @@ export function managedDiscussionFixture(realmId: string): DiscussionClassificat
   return {
     realmId,
     canManage: storyAccountId() === realmSettingsOwnerId,
-    policyRevision: 3,
+    policyRevision: active?.retired ? 4 : 3,
     supportsAnswerStatus: active?.scenario !== 'answers-off',
     coverage: 'current',
     fields: [
@@ -53,7 +55,7 @@ export function managedDiscussionFixture(realmId: string): DiscussionClassificat
         required: true,
         maximum: 1,
         options: [
-          ...(active?.bugs ? [{ id: bugsSection, label: 'Bugs', managerOnly: false }] : []),
+          ...(active?.bugs && !active.retired ? [{ id: bugsSection, label: 'Bugs', managerOnly: false }] : []),
           { id: readingSection, label: 'Reading notes', managerOnly: false },
           {
             id: comparingEditions,
@@ -140,13 +142,15 @@ type Scenario =
 const missingStarter = key(88);
 type Visit = {
   scenario: Scenario;
+  editionEntry?: 'denied' | 'retired-section';
+  retired?: boolean;
   changed: Map<string, string[]>;
   receipt?: string;
   bugs?: ReturnType<typeof prepareBugReports>;
 };
 let active: Visit | undefined;
-export function prepareManagedDiscussions(scenario: Scenario) {
-  const visit: Visit = { scenario, changed: new Map() };
+export function prepareManagedDiscussions(scenario: Scenario, editionEntry?: Visit['editionEntry']) {
+  const visit: Visit = { scenario, changed: new Map(), ...(editionEntry ? { editionEntry } : {}) };
   if (scenario === 'bugs' || scenario === 'edition')
     visit.bugs = prepareBugReports(scenario === 'edition' ? japaneseEdition.id : linkedModel.id);
   active = visit;
@@ -167,6 +171,8 @@ function discussions() {
 
 function discussionPage(params: URLSearchParams, signedIn = false) {
   const page = managedDiscussionFixture(interfaceRealmId);
+  if (active?.retired && params.get('filters')?.split(',').includes(bugsSection))
+    return { status: 400, code: 'invalid_request' };
   if (active?.scenario === 'manager-only') {
     const status = page.fields.find((field) => field.id === key(5))!;
     page.fields = [{ ...status, options: status.options.filter((option) => option.managerOnly) }];
@@ -333,6 +339,27 @@ async function search(request: Request) {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/subjects/${japaneseEdition.id}/threads`,
+    story: async ({ request }) => {
+      const visit = active;
+      const params = new URL(request.url).searchParams;
+      if (visit?.scenario !== 'edition' || params.get('place') !== interfaceRealmId ||
+          params.get('kind') !== 'discussion' || params.get('limit') !== '1') return;
+      if (!request.headers.has('authorization') || storyAccountId() !== participationAccountId || isProtectedClub())
+        return { status: 403 };
+      const { communityCurrentEntry, communityThreadPage } = await import('./subject-community');
+      const subject = { id: japaneseEdition.id, label: japaneseEdition.labels.en };
+      const access = visit.editionEntry === 'denied' ? 'denied' : 'allowed';
+      const entry = communityCurrentEntry('discussion', subject, interfaceRealmId, access);
+      if (visit.editionEntry === 'retired-section') visit.retired = true;
+      return {
+        status: 200,
+        ...communityThreadPage('discussion', subject, [], null, interfaceRealmId, entry, interfaceRealmTitle),
+      };
+    },
+  },
   {
     method: 'POST',
     path: `/v1/realms/${interfaceRealmId}/publicDiscussionSearch`,
