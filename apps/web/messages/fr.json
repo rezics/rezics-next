@@ -13003,6 +13003,7 @@
   "notes_daily_empty": "Aucun mémo ce jour-là.",
   "notes_daily_search": "Rechercher ce jour-là",
   "notes_daily_copy": "Copier dans un nouveau mémo",
+  "notes_form_fill": "Compléter",
   "notes_form_title": "Modèles",
   "notes_form_scope": "Choisissez un mémo avec des lignes comme « Météo : soleil » ou un fichier texte avec un seul champ vide par ligne, comme « Météo : ».",
   "notes_form_file": "Ouvrir un modèle .txt",

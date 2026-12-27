@@ -13003,6 +13003,7 @@
   "notes_daily_empty": "这一天没有备忘录。",
   "notes_daily_search": "搜索当天内容",
   "notes_daily_copy": "复制到新备忘录",
+  "notes_form_fill": "填写空白",
   "notes_form_title": "模板",
   "notes_form_scope": "选择含有“天气：晴”这类内容的备忘录，或选择每行一个空白字段（如“天气：”）的文本文件。",
   "notes_form_file": "打开 .txt 模板",

@@ -13003,6 +13003,7 @@
   "notes_daily_empty": "No hay notas este día.",
   "notes_daily_search": "Buscar en este día",
   "notes_daily_copy": "Copiar en una nota nueva",
+  "notes_form_fill": "Rellenar",
   "notes_form_title": "Plantillas",
   "notes_form_scope": "Elige una nota con líneas como «Clima: soleado» o un archivo de texto con un campo vacío por línea, como «Clima:».",
   "notes_form_file": "Abrir plantilla .txt",

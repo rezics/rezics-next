@@ -159,7 +159,13 @@ function TemplatePicker({ operations, locale, head, disabled, insert }: Props) {
   }
   return (
     <div className="min-w-0 text-sm [overflow-wrap:anywhere]">
-      <div ref={menu} tabIndex={-1} hidden={!!template} className="space-y-2 focus:outline-none">
+      <div
+        ref={menu}
+        tabIndex={-1}
+        onClickCapture={() => setNotice(undefined)}
+        hidden={!!template}
+        className="scroll-mt-24 space-y-2 focus:outline-none"
+      >
         <p className="text-muted-foreground">{m.notes_form_scope()}</p>
         <div className="flex flex-wrap gap-1">
           {canRead && head && (
@@ -189,7 +195,16 @@ function TemplatePicker({ operations, locale, head, disabled, insert }: Props) {
             <div className="flex gap-2 pb-2">
               <Input
                 value={id}
-                onChange={(event) => setId(event.target.value)}
+                onChange={(event) => {
+                  setNotice(undefined);
+                  setId(event.target.value);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing && isKnowledgeId(id.trim())) {
+                    event.preventDefault();
+                    void choose(id.trim());
+                  }
+                }}
                 maxLength={64}
                 autoComplete="off"
                 spellCheck={false}
@@ -202,7 +217,7 @@ function TemplatePicker({ operations, locale, head, disabled, insert }: Props) {
                 disabled={busy || !isKnowledgeId(id.trim())}
                 onClick={() => void choose(id.trim())}
               >
-                {m.search_submit()}
+                {m.editor_formatting_open()}
               </Button>
             </div>
           </details>

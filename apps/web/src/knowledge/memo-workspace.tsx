@@ -138,7 +138,7 @@ export function MemoWorkspace({
   const timelineRef = useRef<HTMLDivElement>(null);
   const [undo, setUndo] = useState<MemoReceipt>();
   const [copied, setCopied] = useState<boolean | 'form'>(false);
-  const firstBlank = useRef<DocumentSnapshot | undefined>(undefined);
+  const [blank, setBlank] = useState<MemoHit['passage']>();
   const [recovered, setRecovered] = useState(false);
   const listAvailable = operations.can('list');
   const [head, setHead] = useState<MemoDetail>();
@@ -161,7 +161,10 @@ export function MemoWorkspace({
   const locked = useRef(false);
   const generation = useRef(0);
   const [lifecycle, setLifecycle] = useState(false);
-  const valid = useMemo(() => Boolean(documentText(draft).trim()), [draft]);
+  const { valid, hasBlank } = useMemo(() => {
+    const text = documentText(draft);
+    return { valid: !!text.trim(), hasBlank: copied === 'form' && text.includes('___') };
+  }, [draft, copied]);
   const textDirty = changing || (draft !== base.current && (!!head || valid));
   // A prefix typed to find a tag must never become one on Save or Ctrl+Enter.
   const tagReader = operations.can('search') ? operations : undefined;
@@ -209,13 +212,10 @@ export function MemoWorkspace({
   const reveal = useMemo(
     () => (restore: EditorEditPositionRestorer | null) => {
       if (!restore) return;
-      if (firstBlank.current && !head) {
-        const value = firstBlank.current;
+      if (blank && !head) {
         const frame = requestAnimationFrame(() => {
-          firstBlank.current = undefined;
-          if (!operations.current() || pending.current || body.current !== value) return;
-          const [blank] = findSnapshotPassages(value, '___', 0, 1).passages;
-          if (blank) restore(blank);
+          if (operations.current() && !pending.current) restore(blank);
+          setBlank(undefined);
         });
         return () => cancelAnimationFrame(frame);
       }
@@ -233,7 +233,7 @@ export function MemoWorkspace({
       });
       return () => cancelAnimationFrame(frame);
     },
-    [operations, hit, head, editor],
+    [operations, hit, head, blank],
   );
 
   function moveFocus() {
@@ -275,7 +275,7 @@ export function MemoWorkspace({
   }
 
   function reset(copy?: DocumentSnapshot) {
-    firstBlank.current = undefined;
+    setBlank(undefined);
     retire();
     locked.current = false;
     setLifecycle(false);
@@ -494,7 +494,7 @@ export function MemoWorkspace({
                 )
                   return false;
                 reset(value);
-                firstBlank.current = value;
+                setBlank(findSnapshotPassages(value, '___', 0, 1).passages[0]);
                 setCopied('form');
                 setOrganization({ ...organize(), tags });
                 focusEditor();
@@ -568,6 +568,19 @@ export function MemoWorkspace({
                 <div className="text-sm text-muted-foreground max-sm:order-last max-sm:basis-full">
                   <MemoCaptureTimes memo={head} locale={locale} />
                 </div>
+              )}
+              {!head && hasBlank && !blocked && (
+                <Button
+                  variant="outline"
+                  className={knowledgeControl}
+                  disabled={changing}
+                  onClick={() => {
+                    if (pending.current || !operations.current()) return;
+                    setBlank(findSnapshotPassages(body.current, '___', 0, 1).passages[0]);
+                  }}
+                >
+                  {m.notes_form_fill()}
+                </Button>
               )}
               {head && operations.can('create') && !blocked && (
                 <Button
