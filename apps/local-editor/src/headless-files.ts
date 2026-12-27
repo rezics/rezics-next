@@ -1,10 +1,13 @@
 /// <reference lib="es2024.string" />
-import { constants } from 'node:fs';
+import { constants, type BigIntStats } from 'node:fs';
 import { link, lstat, open, realpath, unlink } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { LocalSession, type LocalFilePort } from './local-session.ts';
 
 export type MarkdownGrant = { original: string; copy: string };
+type Identity = Pick<BigIntStats, 'dev' | 'ino' | 'birthtimeNs'>;
+type Snapshot = { source: string; identity: Identity };
+type Verification = 'match' | 'changed' | 'unavailable';
 export const byteLimit = 16 * 1024 * 1024;
 
 class FileFailure extends Error {
@@ -33,6 +36,10 @@ export function fileError(error: unknown) {
     default:
       return 'io';
   }
+}
+
+function sameFile(a: Identity, b: Identity) {
+  return a.dev === b.dev && a.ino === b.ino && a.birthtimeNs === b.birthtimeNs;
 }
 
 function admitted(path: string) {
@@ -70,15 +77,17 @@ export async function openGrantedDraft({ original, copy }: MarkdownGrant) {
       throw new FileFailure('invalid-grant');
   }
 
-  async function readOriginal() {
+  async function readGranted(name: keyof MarkdownGrant, expected?: Identity): Promise<Snapshot> {
+    const path = name === 'original' ? original : copy;
     await checkDirectory();
-    const entry = await lstat(original, { bigint: true });
-    if (!entry.isFile() || entry.nlink !== 1n) throw new FileFailure('file-unavailable');
+    const entry = await lstat(path, { bigint: true });
+    if (!entry.isFile() || entry.nlink !== 1n || (expected && !sameFile(entry, expected)))
+      throw new FileFailure('file-unavailable');
     if (entry.size > BigInt(byteLimit)) throw new FileFailure('too-large');
-    const file = await open(original, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
     try {
       const opened = await file.stat({ bigint: true });
-      if (!opened.isFile() || opened.dev !== entry.dev || opened.ino !== entry.ino)
+      if (!opened.isFile() || opened.nlink !== 1n || !sameFile(opened, entry))
         throw new FileFailure('file-unavailable');
       const bytes = Buffer.alloc(Number(entry.size));
       let offset = 0;
@@ -87,17 +96,17 @@ export async function openGrantedDraft({ original, copy }: MarkdownGrant) {
         if (!bytesRead) throw new FileFailure('file-unavailable');
         offset += bytesRead;
       }
-      const last = await lstat(original, { bigint: true });
+      const last = await lstat(path, { bigint: true });
       if (
-        last.dev !== entry.dev ||
-        last.ino !== entry.ino ||
+        !sameFile(last, entry) ||
+        last.nlink !== 1n ||
         last.size !== entry.size ||
         last.mtimeNs !== entry.mtimeNs ||
         last.ctimeNs !== entry.ctimeNs
       )
         throw new FileFailure('file-unavailable');
       try {
-        return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+        return { source: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes), identity: entry };
       } catch {
         throw new FileFailure('invalid-encoding');
       }
@@ -106,16 +115,28 @@ export async function openGrantedDraft({ original, copy }: MarkdownGrant) {
     }
   }
 
-  async function refresh(): Promise<boolean> {
-    const source = await readOriginal().catch((reason) => {
+  async function refresh() {
+    const snapshot = await readGranted('original').catch((reason) => {
       if (fileError(reason) === 'invalid-grant') throw reason;
       return null;
     });
-    return session.observeOriginal(source);
+    return { changed: session.observeOriginal(snapshot?.source ?? null), snapshot };
+  }
+
+  const verification: Record<keyof MarkdownGrant, Verification> = { original: 'unavailable', copy: 'unavailable' };
+  async function verify(name: keyof MarkdownGrant, expected: Snapshot | null): Promise<Verification> {
+    if (!expected) return 'unavailable';
+    try {
+      const { source } = await readGranted(name, expected.identity);
+      return source === expected.source ? 'match' : 'changed';
+    } catch {
+      // Publication already succeeded. An unreadable or replaced file cannot undo it.
+      return 'unavailable';
+    }
   }
 
   const files: LocalFilePort = {
-    open: async () => ({ handle: 'original', name: 'original.md', source: await readOriginal() }),
+    open: async () => ({ handle: 'original', name: 'original.md', source: (await readGranted('original')).source }),
     release: async () => {},
     save: async () => {
       throw new FileFailure('read-only');
@@ -125,20 +146,27 @@ export async function openGrantedDraft({ original, copy }: MarkdownGrant) {
       await checkDirectory();
       const stage = join(directory, '.draft-' + crypto.randomUUID());
       const file = await open(stage, 'wx', 0o600);
+      let identity: Identity;
+      let observed: Snapshot | null;
       try {
         try {
           await file.writeFile(source);
           await file.sync();
+          identity = await file.stat({ bigint: true });
         } finally {
           await file.close();
         }
-        if (await refresh()) throw new FileFailure('original-changed');
+        const { changed, snapshot } = await refresh();
+        if (changed) throw new FileFailure('original-changed');
+        observed = snapshot;
         // Publish only a complete file. A competing creator wins even after staging.
         await link(stage, copy);
-        return { handle: 'copy', name: 'copy.md' };
       } finally {
         await unlink(stage).catch(() => undefined);
       }
+      verification.original = await verify('original', observed);
+      verification.copy = await verify('copy', { source, identity });
+      return { handle: 'copy', name: 'copy.md' };
     },
   };
   await checkDirectory();
@@ -150,5 +178,5 @@ export async function openGrantedDraft({ original, copy }: MarkdownGrant) {
   const session = new LocalSession(files);
   await session.open();
   if (session.failure) throw session.failure.reason;
-  return { session, refresh };
+  return { session, refresh, verification };
 }

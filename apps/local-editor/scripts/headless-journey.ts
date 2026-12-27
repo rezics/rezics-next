@@ -59,7 +59,10 @@ try {
 
   const redirected = await run({ id: 'saveCopy', version, path: original });
   assert(!redirected.ok && redirected.error === 'invalid-request');
-  assert((await call('saveCopy')).state.closed);
+  const saved = await call('saveCopy');
+  assert(saved.state.closed);
+  assert.deepEqual(saved.data, { saved: true, verification: { original: 'match', copy: 'match' } });
+  console.log('SDK read-back', JSON.stringify(saved.data));
   const late = await rival.run({ id: 'saveCopy', version: unseen.state.version });
   assert(!late.ok && late.error === 'destination-exists');
   assert(rival.dispose());

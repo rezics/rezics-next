@@ -38,7 +38,11 @@ export const editorOperations = {
     params: { version, offset: 'Optional change index, default 0' },
     effect: 'Read one changed passage per side or use read for full text.',
   },
-  saveCopy: { params: { version }, effect: 'Check the original, publish one new copy and close.' },
+  saveCopy: {
+    params: { version },
+    effect:
+      'Check the original, publish one new copy and close. Inspect verification.original and verification.copy. A saved copy must never be retried.',
+  },
 } as const;
 
 type Operation = keyof typeof editorOperations;
@@ -63,7 +67,7 @@ export async function openMarkdownSession(grant: MarkdownGrant) {
   }
 }
 
-function start({ session, refresh }: Awaited<ReturnType<typeof openGrantedDraft>>) {
+function start({ session, refresh, verification }: Awaited<ReturnType<typeof openGrantedDraft>>) {
   let editor = EditorState.create({ doc: session.source, extensions: markdownBuffer(session.source) });
   const navigation = new ManuscriptNavigation();
   let revision = crypto.randomUUID();
@@ -236,7 +240,7 @@ function start({ session, refresh }: Awaited<ReturnType<typeof openGrantedDraft>
         return success(null, 'read', 'find');
       }
       case 'check':
-        if (await refresh()) {
+        if ((await refresh()).changed) {
           revision = crypto.randomUUID();
           changes = undefined;
         }
@@ -256,7 +260,7 @@ function start({ session, refresh }: Awaited<ReturnType<typeof openGrantedDraft>
           return failure(reason, 'read', 'request-grant');
         }
         closed = true;
-        return success({ saved: true });
+        return success({ saved: true, verification });
     }
   }
 

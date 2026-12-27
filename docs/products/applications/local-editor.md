@@ -122,18 +122,26 @@ the same private temporary directory. Keep that directory stable for the visit.
 Use a regular UTF-8 original up to 16 MiB with no symbolic link or additional
 hard links. The host reads it without write access. Choose a new name for the copy.
 
-```ts
-import { openMarkdownSession } from './apps/local-editor/src/headless.ts';
+To keep one visit open over standard input, have the host set `original` and
+`copy` to those paths and start the [Bun example](../../../apps/local-editor/scripts/headless-session.ts)
+from the repository root.
 
-async function readFirstPage(original: string, copy: string) {
-  const visit = await openMarkdownSession({ original, copy });
-  if (!visit.ok) return visit;
-  const first = await visit.run({ id: 'read', version: visit.state.version });
-  visit.dispose();
-  return first;
-}
+```sh
+bun apps/local-editor/scripts/headless-session.ts "$original" "$copy"
 ```
 
+The first line reports `operations` and `state` or an open failure. Send one
+UTF-8 JSON request per line, up to 256 KiB. Wait for each JSON response and
+replace `VERSION` below with its latest `state.version`. Closing standard input
+discards an unsaved visit. A successful `saveCopy` prints the result and exits.
+
+```text
+{"id":"state"}
+{"id":"read","version":"VERSION"}
+{"id":"find","version":"VERSION","query":"Harbour"}
+```
+
+For direct SDK use, call `const visit = await openMarkdownSession({ original, copy })`.
 Give the caller the JSON catalog `editorOperations`. Its keys are operation IDs.
 Each entry describes its parameters and effect. Forward only JSON requests to
 `visit.run(request, signal?)`. Keep paths, the SDK and disposal in the host.
@@ -141,7 +149,7 @@ Unknown fields are rejected. An open failure returns `{ ok: false, error, next }
 Each operation returns `ok`, the latest `state`, suggested `next` actions and either
 `data` or an `error` code. The host handles `request-grant` by choosing a fresh pair.
 
-- `{ id: 'state' }` reports the version, dirty flag, selection, navigation, length,
+- `{"id":"state"}` reports the version, dirty flag, selection, navigation, length,
   line count, last observation of the original and whether the session has closed.
   Include the current `version` in every other request. After `stale-version`,
   inspect the current draft and reselect the range before editing.
@@ -163,6 +171,14 @@ Each operation returns `ok`, the latest `state`, suggested `next` actions and ei
   Use the returned version to save an independent copy. Publication requires
   [hard link support](https://man7.org/linux/man-pages/man2/link.2.html).
   If the name is taken, `destination-exists` leaves the other file intact.
+
+After creating the copy, the SDK rereads both files. `data.verification.original`
+compares the original with its last observation before publication.
+`data.verification.copy` compares the new file with the serialized draft.
+Each reports `match`, `changed` for different content or `unavailable` if the
+file cannot be safely identified and read. The result contains no paths or
+file text. Even if verification fails, `data.saved` remains true. Inspect the
+files in the host and avoid repeating the write.
 
 Run one request at a time. Overlapping requests return `busy`. An aborted
 `AbortSignal` stops dispatch. A running search also checks between batches
