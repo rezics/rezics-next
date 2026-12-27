@@ -79,6 +79,37 @@ snapshot and offer to refresh both reads. Neither a failed read nor a
 filtered page establishes an empty month.
 See [the calendar comparison](../../../../docs/research/product-visits/datemap.md).
 
+### Start a report with blank fields
+
+[Templates](memo-templates.tsx) belongs to the signed-in Notes workspace
+with create access. Keep the visitor and direct capture entry unchanged.
+A local file needs no account read. A saved source requires read, the picker
+also needs list and filters require search. Keep private IDs out of addresses.
+Only explicit copy places an ID on the clipboard. A later exact lookup reads
+the current active memo under the current owner. Use the
+[existing windows](README.md#find-and-resume-a-memo) for discovery. Date,
+tags and a code for ties distinguish candidates without repeating excerpts.
+
+[Preparation](memo-template.ts) checks the entire saved source with the
+[plain text guard](memo-selection.ts). Inspect at selection and recheck on
+each delivery against the same ID, version, revision and derived choices.
+Request no Subject previews. A later update cannot change a transferred
+snapshot. Reject concealed content. Propose only short labels before a colon
+or full-width colon. Discard values and other prose. Require a choice for
+answered fields and every tag. Build fresh Text blocks with the reviewed
+local heading and bold labels. The clock is a wall time at minute precision.
+Reject skipped times. Repeated times have the same written label. No import
+date, pin, markup, link destination or source ID enters the draft.
+
+Row 21 takes another page, while an exact ID needs no list traversal.
+Each saved review or delivery costs one current head read, linear in at most
+2 MiB. Bound field parsing to 64,000 UTF-16 units. Accept 1–32 labels of
+up to 80 Unicode characters each. A UTF-8 .txt file is limited to 16 KiB
+and must contain only blank fields. Download writes the selected labels
+with `___` blanks, independently of tags and date. Closing drops the review.
+Only the clean composer accepts the result. Use its normal save and retry.
+[Field report comparison](../../../../docs/research/product-visits/memoform.md)
+
 ### Review a week
 
 The [weekly review](memo-week-review.tsx) adds read and create to the Journal

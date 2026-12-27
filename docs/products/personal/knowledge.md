@@ -56,6 +56,24 @@ copy and choose **Save**. It gets today's date and its own history. The original
 keeps its tags, pin and Subject links. Editing the original directly keeps it
 on its old day. Browsing days alone never creates a memo.
 
+## Repeat a field report
+
+Finish your current draft, then open **Templates** in signed-in Notes. Choose
+a saved memo with lines like `Weather: sunny`. Use **Filters** or the next
+page for older reports. You can also open a memo first and choose **Use open
+memo**. To find that exact source next time, copy its ID during review and
+use **Find by memo ID**.
+
+Select the labels and any tags to reuse. Fields that already have answers
+start unchecked. Set the local observation time, choose **Open in editor**
+and type over the blanks. **Save** creates a new private memo under today's
+date. The heading keeps the observation time. The original stays in place.
+
+**Download labels** keeps only the checked field names and blanks. Anyone
+with the file can read them. Use **Open .txt template** to reuse that file
+or write your own UTF-8 text file with one field such as `Weather:` or
+`Wind: ___` per line. Keep it under 16 KiB with at most 32 fields.
+
 ## Write a weekly note
 
 Choose the last day in **Journal**, then **Review week**. This includes that
