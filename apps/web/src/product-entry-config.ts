@@ -1,4 +1,5 @@
 import { websiteOriginFields } from '../../../packages/auth-contract/src/website-origins.ts';
+import { PAGE_GLOBAL_CONTEXT } from '../../../packages/composition/src/page-context.ts';
 import { isZoneSubjectId } from './zones/destinations';
 
 // Keep this module usable by release preparation before Web dependencies or generated locales exist.
@@ -119,6 +120,9 @@ export function productOwnsPath(entry: ProductEntry, pathname: string): boolean 
       return under(pathname, '/discover') || under(pathname, '/catalogue');
     case 'realms':
       return under(pathname, '/realms');
+    case 'rank':
+      // The draft opens on the same origin as the tab-local board and the user's browser saves.
+      return pathname === '/discussions/new/' + PAGE_GLOBAL_CONTEXT;
     case 'discussions':
       return under(pathname, '/discussions') || under(pathname, '/threads');
     case 'zones':

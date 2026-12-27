@@ -2,8 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { getLocale } from '../../../paraglide/runtime.js';
-import { PageStory } from '../../page';
+import { getLocale, localizeUrl } from '../../../paraglide/runtime.js';
+import { PageStory, type PageStoryContext } from '../../page';
+import { productLink } from '../../../product-entry-navigation';
 import { classicBooks } from '../../../kernel/fixtures/classic-books';
 import { createBoard } from '../../../threads/subject-boards/layout';
 import { boardInput } from '../../../threads/subject-boards/model';
@@ -79,10 +80,19 @@ export const TryAndReview: Story = {
   },
 };
 
+function rankSite({ router }: PageStoryContext) {
+  const site = {
+    entry: { mode: 'site', product: 'rank', origin: router.origin },
+    website: 'https://main.example.test',
+  } as const;
+  router.update({ rewrite: { ...router.options.rewrite, output: ({ url }) => productLink(localizeUrl(url), site) } });
+}
+
 // The sign-in return carries a picker hint, without a previous tab's saved board or private order.
 export const GuestContinuation: Story = {
   args: {
     path: '/discussions/new/' + PAGE_GLOBAL_CONTEXT + '#rank',
+    onReady: rankSite,
     visitor: 'Signed In',
     credentialMode: 'session',
     prepareSessionOnEntry: true,
@@ -105,24 +115,54 @@ export const GuestContinuation: Story = {
   },
 };
 
+async function openDraft(ctx: Play, retry = false) {
+  const { canvas, canvasElement, userEvent } = ctx;
+  await fill(ctx);
+  await userEvent.click(canvas.getByRole('button', { name: m.rank_review() }));
+  const start = await canvas.findByRole('button', { name: m.board_start_thread() });
+  if (retry) {
+    await userEvent.click(start);
+    await expect(await canvas.findByText(m.board_start_unavailable())).toBeVisible();
+    await expect(canvas.getByText(entries[3]!)).toBeVisible();
+    await expect(start).toBeEnabled();
+  }
+  await userEvent.click(start);
+  const page = within(canvasElement.ownerDocument.body);
+  const apply = await page.findByRole('button', { name: m.editor_apply() }, { timeout: 20000 });
+  const dialog = within(apply.closest<HTMLElement>('[role="dialog"]')!);
+  await expect(dialog.getByRole('textbox', { name: m.board_layout_title() })).toHaveValue(title);
+  await userEvent.click(apply);
+  await expect(
+    await canvas.findByRole('button', { name: m.board_preview_edit({ name: m.board_layout_ranked() }) }),
+  ).toBeVisible();
+  await expect(canvas.getByRole('button', { name: m.own_drafts_publish() })).toBeDisabled();
+}
+
+const writer = { visitor: 'Signed In', credentialMode: 'session', prepareSessionOnEntry: true } as const;
+
 export const DiscussionDraft: Story = {
-  args: { visitor: 'Signed In', credentialMode: 'session', prepareSessionOnEntry: true },
+  args: writer,
   tags: ['interaction'],
-  play: async (ctx) => {
-    const { canvas, canvasElement, userEvent } = ctx;
-    await fill(ctx);
-    await userEvent.click(canvas.getByRole('button', { name: m.rank_review() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.board_start_thread() }));
-    const page = within(canvasElement.ownerDocument.body);
-    const apply = await page.findByRole('button', { name: m.editor_apply() }, { timeout: 20000 });
-    const dialog = within(apply.closest<HTMLElement>('[role="dialog"]')!);
-    await expect(dialog.getByRole('textbox', { name: m.board_layout_title() })).toHaveValue(title);
-    await userEvent.click(apply);
-    await expect(
-      await canvas.findByRole('button', { name: m.board_preview_edit({ name: m.board_layout_ranked() }) }),
-    ).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.own_drafts_publish() })).toBeDisabled();
+  play: (ctx) => openDraft(ctx),
+};
+
+export const RankSiteRetry: Story = {
+  tags: ['interaction'],
+  args: {
+    ...writer,
+    onReady: (visit: PageStoryContext) => {
+      rankSite(visit);
+      let first = true;
+      return visit.router.history.block({
+        blockerFn: ({ nextLocation }) => {
+          if (!first || nextLocation.hash !== '#rank') return false;
+          first = false;
+          return true;
+        },
+      });
+    },
   },
+  play: (ctx) => openDraft(ctx, true),
 };
 
 export const LongBoard: Story = {

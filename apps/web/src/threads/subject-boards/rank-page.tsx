@@ -59,7 +59,7 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
   const trial = useRef<HTMLButtonElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
   const first = useRef(true);
-  const transferring = useRef(false);
+  const transferring = useRef<(() => void) | null>(null);
   const stored = saved?.board === board;
   const dirty = !stored && (board !== start.board || !!start.saved || !!start.resumed);
   const leave = useRankDeparture(() => dirty && !transferring.current);
@@ -88,25 +88,36 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
       return;
     }
     setFailed(false);
-    transferring.current = true;
+    transferring.current = retire;
     setPending(true);
+    const here = router.history.location;
+    function interrupted() {
+      if (!workspace.current?.isConnected || transferring.current !== retire) return;
+      retire?.();
+      transferring.current = null;
+      setPending(false);
+      setFailed(true);
+    }
+    // A refused history push can leave navigate() unsettled. Inspect the committed history entry,
+    // not loader completion, so a slow read still gets the entire lifetime of the offer.
+    const check = requestAnimationFrame(() => {
+      if (router.history.location === here) interrupted();
+    });
     try {
       await router.navigate({
         to: '/discussions/new/$placeId',
         params: { placeId: PAGE_GLOBAL_CONTEXT },
         hash: 'rank',
       });
-      if (workspace.current?.isConnected && router.state.location.hash !== 'rank') {
-        retire();
-        setFailed(true);
-      }
+      if (router.history.location === here || router.state.location.hash !== 'rank') interrupted();
     } catch {
-      if (!workspace.current?.isConnected) return;
-      retire();
-      setFailed(true);
+      interrupted();
     } finally {
-      transferring.current = false;
-      setPending(false);
+      cancelAnimationFrame(check);
+      if (transferring.current === retire) {
+        transferring.current = null;
+        setPending(false);
+      }
     }
   }
 

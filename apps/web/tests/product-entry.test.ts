@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
 import { readExampleWorkerVars } from '../scripts/dev-vars';
 import { parseProductEntries, productOwnsPath, type ProductEntry } from '../src/product-entry-config';
@@ -224,6 +225,28 @@ test('a site requires exact independent registration and a single recognized des
   expect(productOwnsPath(dialogue, '/studio')).toBe(false);
   expect(productOwnsPath(dialogue, '/studio/conversations')).toBe(true);
   expect(productOwnsPath(dialogue, '/conversations/' + zoneId)).toBe(true);
+});
+
+test('Rank keeps only the global composer on site for private boards and sign-in returns', async () => {
+  const rank = { ...site, product: 'rank' } as const;
+  const env = sites(rank);
+  const composer = '/fr/discussions/new/' + PAGE_GLOBAL_CONTEXT;
+  const href = alias + composer + '#rank';
+  const page = await visit(alias + composer, env, 'GET', unexpectedRead, async (request) => {
+    const current = requestProductSite(request);
+    expect(current).toEqual({ entry: rank, website });
+    expect(productLink(new URL(href), current)).toBe(href);
+    return new Response(null, { status: 204 });
+  });
+  expect(page.status).toBe(204);
+  for (const path of ['/fr/discussions/new/' + zoneId, composer + '/edit', '/fr/discussions']) {
+    const url = new URL(alias + path + '#rank');
+    expect(productLink(url, { entry: rank, website })).toBe(website + path + '#');
+    expect((await visit(url.href, env)).headers.get('location')).toBe(website + path + '#');
+  }
+  expect((await visit(alias + composer, env, 'POST')).status).toBe(404);
+  const redirect = { ...bindings, PRODUCT_ENTRIES: JSON.stringify([{ ...rank, mode: 'redirect' }]) };
+  expect((await visit(alias + composer, redirect)).status).toBe(404);
 });
 
 test('one withdrawal cannot strand the neighboring site or reopen Main through stale routes', async () => {
