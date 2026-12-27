@@ -18,6 +18,7 @@ import type { PreviewTarget } from './manuscript-preview.tsx';
 import type { ReviewedDraft } from './reviewed-draft.ts';
 import { markdownBuffer, markdownSource, reviewTransaction } from './markdown-buffer.ts';
 import { FindDialog } from './find-dialog.tsx';
+import { sourceWrapping } from './source-wrapping.ts';
 import { lineAnchor, type ManuscriptNavigation, type Place, type PreviewPosition } from './manuscript-navigation.ts';
 
 const ManuscriptPreview = lazy(() => import('./manuscript-preview.tsx'));
@@ -80,7 +81,7 @@ export function SourceEditor({
           readOnly.current.of([]),
           keymap.of([...defaultKeymap, ...historyKeymap]),
           EditorView.contentAttributes.of({ 'aria-label': 'Markdown source' }),
-          EditorView.lineWrapping,
+          sourceWrapping,
           lineNumbers(),
           highlightActiveLineGutter(),
           placeholder('Start writing Markdown…'),
@@ -219,7 +220,16 @@ export function SourceEditor({
   return (
     <>
       {finding && view && (
-        <FindDialog view={view} onCancel={cancelFind} onJump={(from, to) => jump(EditorSelection.single(from, to))} />
+        <FindDialog
+          view={view}
+          onCancel={cancelFind}
+          onJump={(from, to) => jump(EditorSelection.single(from, to))}
+          onReplace={(transaction, remember) => {
+            if (remember) navigation.leave(here(view));
+            view.dispatch(transaction);
+          }}
+          onFinish={() => visit(view, { selection: view.state.selection })}
+        />
       )}
       {missing ? (
         <p role="status" className="border-b bg-muted px-4 py-2">
