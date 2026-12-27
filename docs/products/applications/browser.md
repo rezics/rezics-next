@@ -52,17 +52,53 @@ and confirm the count to add independent notes. Previously imported entries
 start unchecked. Select one to recover another copy. Use **Add links** in each
 note to choose local sources. This works offline. Vault snapshots exclude notes.
 
-## Return to a comparison
+## Save open tabs for later
+
+On **Home → Layouts**, choose **New layout → From open tabs** in a regular
+window. Check 2–16 sources from this workspace. **Save tabs** beside the tab
+list only pins links.
+
+1. Compare the full addresses, including the last part of each path. For two
+   notes called *Field notes*, check the saved text under each name. Search
+   or go to the next page to find another source. The tab strip sets the order
+   even if you choose the last tab first.
+2. Choose **Review layout** and give it a name. Check **New pin** labels.
+   Saving adds those sites to **Saved resources**. Leave out private paths.
+   Anyone using this profile can read the addresses and layout name.
+3. On supported desktops, check which two tabs will open side by side.
+   If the first two already form a split, the option starts checked.
+   **Change tabs** keeps the name. **Cancel** saves nothing.
+4. Choose **Save layout**. Your tabs stay open. After a restart, select the
+   layout or find it by name in workspace search. Check the destinations
+   before opening fresh tabs. The first becomes active. Sites use your
+   current sign-ins and notes show their latest saved text.
+
+Only the first copy of each eligible address appears. Private windows,
+sleeping or loading tabs, internal pages other than this workspace’s saved
+notes, and links with credentials, queries or fragments stay out. Use HTTPS
+addresses up to 2,048 characters on the standard port. REZICS sign-in,
+Account and Vault hosts are excluded. Saving
+`/survey?edition=east` as `/survey` could point to a different edition,
+so the whole tab is skipped. A public-looking path can still contain a secret.
+
+If a selected tab moves to another workspace, changes address or closes,
+cancel and start again. Switching workspaces closes the review. If a saved
+item is missing later, replace it or skip the gap in **Edit layout**.
+Check the tab strip after a partial open before trying again. An opened tab
+can still show a network error or a missing page. Removing a layout leaves
+its pins and notes in place.
+
+## Build a comparison from saved items
 
 1. In the same workspace, save a reference site, add a local file or save a
    server address. Group links in folders without moving files on disk.
 2. Open your note, choose **Add links**, select the sources and save.
    **Split tabs** can put a source beside the note. If you remove a saved link,
    the note shows **Removed link** until you detach it.
-3. Under **Layouts**, choose **New layout**. Select 2 to 16 saved links or notes
-   in opening order and save. Renaming a note keeps it in the layout. Next time,
-   review the destinations before opening. Files wait for read access and servers
-   wait for a connection.
+3. Under **Layouts**, choose **New layout → From saved items**. Select 2 to 16
+   saved links or notes in opening order and save. Renaming a note keeps it in
+   the layout. Next time, review the destinations before opening. Files wait for
+   read access and servers wait for a connection.
 
 Workspaces in one browser profile share site sign-ins. Anyone using the profile
 can read its notes. Removing a workspace deletes them. The shortcut to
