@@ -10,6 +10,7 @@ A provider statistic, a native vote and a classification ballot have separate ev
   [My ratings](docs/my-ratings.md) for current personal answers or [vote readback](vote-readback.md) for selected keys.
 - [Aggregate and publish](docs/figures.md) explains thresholds, priors, privacy, display and delivery.
   [Protected Realm order](docs/realm-order.md) covers ranking, authorization and convergence.
+  [Collection rating changes](docs/collection-order.md) keep a prepared order current across requests.
 - [Author a Realm question](docs/questions.md), maintain captions and [retire or restore a question](docs/question-lifecycle.md).
 - [Publish provider figures](docs/provider-figures.md), [inspect source observations](docs/source-observations.md)
   or [apply a reviewed personal vote](docs/provider-votes.md).
