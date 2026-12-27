@@ -339,8 +339,8 @@ function sessionFor(id: string, scenario: PrivateDiaryScenario, request: Request
         },
         'anime.film',
       ),
-      subject: { id: row.subjectId, type: 'schema:Movie', label: row.subject.label },
-      versionSubject: row.versionSubject
+      subject: row.subject.label ? { id: row.subjectId, type: 'schema:Movie', label: row.subject.label } : null,
+      versionSubject: row.versionSubject?.label
         ? { id: row.versionSubject.id, type: 'rezics:AnimeRelease', label: row.versionSubject.label }
         : null,
     };
