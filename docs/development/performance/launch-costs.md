@@ -20,6 +20,32 @@ must leave zero writes. A failed [foreign write](../../../services/kernel/test/s
 keeps the source pending. Replay the full walk. Check local precedence, targets,
 qualifiers and order. A changing population still needs a stable cut or reconciliation.
 
+## Repeatedly renaming one target
+
+Use one million distinct, live, name-ordered assertions to one target. Keep each
+statement, holder, Context and filter fixed. Give the target ten distinct new sort
+keys, finishing one refresh before the next. Compare a first page and a deep page
+before and after each change.
+
+The [forward membership](../../../services/kernel/src/semantic/upsert-outbound-links.sql)
+must still have one million logical rows. A key that includes the display name can
+retain eleven million when prior addresses carry absence evidence. Measure heap
+versions, index entries, WAL, dead tuples and cleanup separately. A constant
+membership count still permits ten million key updates.
+
+The [reverse walk](../../../services/kernel/src/semantic/list-inbound-key-reemit.sql)
+can consume 100 rows per step and reread its sentinel. Each pass takes 10,000 pages
+and returns 1,009,999 rows under those assumptions. Include receiver checks and
+writes on every home. Repeat with concurrent edits and measure how long each
+reader waits for current order while new work continues to arrive.
+
+Interrupt between a Global change at row 100 and its Context override at 101.
+Check [both directions](../../../services/kernel/src/semantic/docs/relation-visits.md#context-relation-page).
+A known suppression must leave room for a tied neighbour within the raw budget.
+Also withdraw a cast credit, interrupt between inverse writes, then restore after
+renaming the actor. Check both actor and Character, order, counts and the durable
+position from which work resumed.
+
 ## Withdrawing a local credit
 
 Replace a Book author globally. Withdraw and restore the old author pinned by 17,983
