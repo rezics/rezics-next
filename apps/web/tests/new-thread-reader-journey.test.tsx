@@ -1179,3 +1179,132 @@ test('an unrelated refusal stays separate from a manual refresh that removes eve
     client.clear();
   }
 });
+
+test('only an explicit original Subject on a matching Realm return supplies a cursor-free opening suggestion', async () => {
+  const { openingSubjectFilter } = await import('../src/threads/filtered-discussion-subject');
+  const subjectId = id(115);
+  const home = `/en/realms/${realmWithForm}?view=classification`;
+  const managed = `${home}&source=managed&filters=${optionId}`;
+  const combined = `${managed}&subject=${subjectId}`;
+  const linked = `${home}&type=rezics%3AAIModel&subject=${subjectId}`;
+  const filter = (href: string) => openingSubjectFilter(href, realmWithForm, 'en');
+  expect(filter(`${combined}&cursor=private&questionsOnly=yes`)).toEqual({
+    source: 'managed',
+    query: { subjectId, filters: optionId, questionsOnly: 'yes' },
+  });
+  expect(filter(`${linked}&directoryCursor=private&threadCursor=another`)).toEqual({
+    source: 'linked',
+    query: { subjectId, subjectType: 'rezics:AIModel' },
+  });
+  for (const href of [
+    managed,
+    `${home}&subject=${subjectId}`,
+    `${combined}&subject=${subjectId}`,
+    `${linked}&subjectTitle=FromURL`,
+    combined.replace(realmWithForm, id(116)),
+    linked.replace('/en/', '/fr/'),
+    linked.replace(realmWithForm, 'by-address/readers'),
+  ])
+    expect(filter(href)).toBeUndefined();
+});
+
+async function mountModelFilter() {
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const transport = await import('../src/community/realm-community/managed-transport');
+  const { m } = await import('../src/paraglide/messages.js');
+  const client = await queryClientWith(ownerA);
+  const readers = viewerExposureLifetime(client);
+  const stop = readers.subscribe(() => {});
+  const viewer = readers.getSnapshot();
+  if (viewer.state !== 'signed-in') throw new Error('Missing writer');
+  client.setQueryData(viewerExposureQuery(viewer.observation).queryKey, {
+    subject: ownerA.subject,
+    admitted: ['realm_discussion_classification'],
+  });
+  const model = { id: id(115), type: 'rezics:AIModel', name: 'Translation model' };
+  const ready = { kind: 'ready' as const, page: { ...discussionForm(realmWithForm), subjects: [model] } };
+  const directory = spyOn(transport, 'readManagedClassifications').mockResolvedValue(ready);
+  const { page } = await preparePage(client, { placeId: realmWithForm, preparedSubject: ownerA.subject });
+  const returnTo = `/en/realms/${realmWithForm}?view=classification&source=managed&filters=${optionId}&subject=${model.id}&questionsOnly=yes&cursor=private`;
+  const browser = await mountCompositions(client, [{ key: 'model', page, returnTo }]);
+  const label = (text: string) =>
+    Array.from(browser.host.querySelectorAll<HTMLElement>('label[for]')).find((item) =>
+      item.textContent?.includes(text),
+    );
+  const link = () => label(m.rfc_link_subject());
+  const draft = () => label(m.thread_new_private_option())!;
+  async function dispose() {
+    directory.mockRestore();
+    await browser.dispose();
+    stop();
+    client.clear();
+  }
+  return { browser, link, draft, directory, ready, model, dispose, m };
+}
+
+test('only a confirmed opt-in adds the model to the opening, never the primary Subject, question or approval', async () => {
+  const { browser, link, draft, directory, ready, model, dispose, m } = await mountModelFilter();
+  try {
+    await browser.render();
+    await browser.settle(() => !!link());
+    expect(directory.mock.calls.at(-1)![0].data).toEqual({
+      realmId: realmWithForm,
+      subject: ownerA.subject,
+      locale: 'en',
+      subjectId: model.id,
+      filters: optionId,
+      questionsOnly: 'yes',
+    });
+    await browser.fill('A translation problem', 'This edition differs from the other one.');
+    const confirmation = deferred<typeof ready>();
+    directory.mockImplementationOnce(() => confirmation.promise);
+    await act(async () => browser.user.click(link()!));
+    await browser.submit();
+    expect(browser.writes).toHaveLength(0);
+    await act(async () => browser.user.click(draft()));
+    expect(link()).toBeUndefined();
+    await act(async () => browser.user.click(draft()));
+    await act(async () => confirmation.resolve(ready));
+    await browser.settle(() => !!link());
+    const subjects = () =>
+      browser.host.querySelector(`section[aria-label="${m.thread_discussion_subjects()}"] [role="status"]`);
+    expect(subjects()?.textContent).toBe('');
+    await act(async () => browser.user.click(link()!));
+    await browser.settle(() => !!subjects()?.textContent);
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 1);
+    const input = browser.writes[0]!.data;
+    expect(input).toMatchObject({
+      title: 'A translation problem',
+      subjectIds: [model.id],
+      classification: { policyRevision: 7, choices: [optionId] },
+    });
+    expect(input).not.toHaveProperty('subjectId');
+    expect(input).not.toHaveProperty('question');
+  } finally {
+    await dispose();
+  }
+}, 15_000);
+
+test('a different ID with the same label on recheck cannot replace the original or change the opening', async () => {
+  const { browser, link, directory, ready, model, dispose, m } = await mountModelFilter();
+  try {
+    await browser.render();
+    await browser.settle(() => !!link());
+    directory.mockResolvedValue({ kind: 'ready', page: { ...ready.page, subjects: [{ ...model, id: id(116) }] } });
+    await act(async () => browser.user.click(link()!));
+    await browser.settle(() => !!browser.host.textContent?.includes(m.rfc_link_unavailable()));
+    expect(browser.host.textContent).not.toContain(model.name);
+    const search = Array.from(browser.host.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === m.search_label(),
+    )!;
+    await act(async () => browser.user.click(search));
+    expect(browser.window.document.activeElement?.getAttribute('aria-label')).toBe(m.thread_discussion_subjects());
+    await browser.fill('An independent opening', 'The writer can still publish without the link.');
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 1);
+    expect(browser.writes[0]!.data).toMatchObject({ subjectIds: [], classification: { choices: [optionId] } });
+  } finally {
+    await dispose();
+  }
+}, 15_000);

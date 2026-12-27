@@ -13912,6 +13912,8 @@
   "rfc_confirm": "I’ve reviewed the current publication settings.",
   "rfc_count": "{count} selected · Maximum {maximum}",
   "rfc_description": "Choose where readers will find this discussion. These choices are separate from the subjects you link.",
+  "rfc_link_subject": "Link subject",
+  "rfc_link_unavailable": "We couldn’t verify the subject from your filters.",
   "rfc_loading": "Loading classification choices…",
   "rfc_manager": "Only a Realm manager can change this choice.",
   "rfc_missing": "Required",

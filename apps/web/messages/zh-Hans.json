@@ -13912,6 +13912,8 @@
   "rfc_confirm": "我已检查当前发布设置。",
   "rfc_count": "已选 {count} 项 · 最多 {maximum} 项",
   "rfc_description": "选择读者可以在哪里找到此讨论。分类与帖子中引用的条目分开设置。",
+  "rfc_link_subject": "引用条目",
+  "rfc_link_unavailable": "无法确认筛选条件中的条目。",
   "rfc_loading": "正在加载分类选项…",
   "rfc_manager": "只有 Realm 管理者才能更改此选项。",
   "rfc_missing": "必选",

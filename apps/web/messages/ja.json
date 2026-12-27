@@ -13912,6 +13912,8 @@
   "rfc_confirm": "現在の公開設定を確認しました。",
   "rfc_count": "{count} 件を選択中 · 上限 {maximum} 件",
   "rfc_description": "読者がこの議論を見つける場所を選びます。投稿でリンクする項目とは別に設定できます。",
+  "rfc_link_subject": "対象をリンク",
+  "rfc_link_unavailable": "絞り込みで指定した対象を確認できませんでした。",
   "rfc_loading": "分類の選択肢を読み込んでいます…",
   "rfc_manager": "この選択を変更できるのは Realm の管理者だけです。",
   "rfc_missing": "必須",

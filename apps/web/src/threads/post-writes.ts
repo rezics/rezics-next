@@ -7,12 +7,11 @@ import { prepareSession, sessionSubject, viewerCredential } from '../session/req
 import { readDraftMediaStates } from './media-state';
 import type { EditFailure, RevisedPost, WriteFailure } from './actions';
 import type { CommunityPollInput } from './community-poll-draft';
-import type { PublicationScope } from './publication-scope';
+import { discussionSubjectLimit, isPublicationScopeId, type PublicationScope } from './publication-scope';
 
 type Refusal = (status: number, headers: HeadersInit | undefined, body?: unknown) => WriteFailure;
 export type StartedThread = NonNullable<Awaited<ReturnType<KernelClient['threads']['post']>>['data']>['thread'];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const nativeSubjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 type StartThreadBase = {
   title: string;
@@ -50,11 +49,10 @@ export function discussionSubjectIds(input: object): string[] {
   if ('subjectId' in input && !('placeId' in input)) throw new Error('Invalid discussion subject');
   if (!('subjectIds' in input)) return [];
   const ids = input.subjectIds;
-  if (!Array.isArray(ids) || ids.length > 128) throw new Error('Invalid discussion subjects');
+  if (!Array.isArray(ids) || ids.length > discussionSubjectLimit) throw new Error('Invalid discussion subjects');
   const seen = new Set<string>();
   for (const id of ids) {
-    if (typeof id !== 'string' || !nativeSubjectId.test(id) || seen.has(id))
-      throw new Error('Invalid discussion subjects');
+    if (!isPublicationScopeId(id) || seen.has(id)) throw new Error('Invalid discussion subjects');
     seen.add(id);
   }
   return [...ids];

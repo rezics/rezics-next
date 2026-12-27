@@ -1,5 +1,7 @@
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { prepareChangedDiscussionForm } from '../../../kernel/fake/discussion-form';
+import { linkedModel } from '../../../kernel/fake/realm-discovery';
+import { classificationHref } from '../../../community/realm-community/linked-subject-address';
 import { comparingEditions } from '../../../kernel/fake/managed-classification';
 import { managedHref } from '../../../community/realm-community/managed-address';
 import type { Meta } from '@storybook/react-vite';
@@ -275,6 +277,94 @@ export const EditFilteredRealm = {
     await expect(writer.queryByRole('checkbox', { name: /Comparing editions/ })).toBeNull();
     await userEvent.click(writer.getByRole('checkbox', { name: m.thread_new_private_option() }));
     await expect(await writer.findByText('Book club', { selector: 'summary bdi' })).toBeVisible();
+  },
+};
+
+const modelFilter = (home: string) => managedHref(home, { filters: comparingEditions, subjectId: linkedModel.id });
+const linkName = (name: string) => name.includes(m.rfc_link_subject()) && name.includes(linkedModel.name);
+
+export const ModelReference = {
+  tags: ['interaction'],
+  parameters: { admitted: ['realm_discussion_classification'] },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={modelFilter('/realms/' + interfaceRealmId)}
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
+  play: async (context: { canvasElement: HTMLElement }) => {
+    const view = within(context.canvasElement);
+    const home = modelFilter(`/${getLocale()}/realms/${interfaceRealmId}`);
+    const start = await view.findByText(m.board_start_thread(), { selector: 'a' });
+    await expect(start).toHaveAttribute(
+      'href',
+      `/${getLocale()}/discussions/new/${interfaceRealmId}?returnTo=${encodeURIComponent(home)}`,
+    );
+    await userEvent.click(start);
+    await newThreadReady(context);
+    await expect(view.getByRole('link', { name: m.realm_view_classification() })).toHaveAttribute('href', home);
+    const link = await view.findByRole('checkbox', { name: linkName });
+    await expect(link).not.toBeChecked();
+    const summary = view.getByText(m.rfm_title(), { selector: 'summary span' }).closest('summary')!;
+    await expect(summary).toHaveTextContent('Comparing editions');
+    const subjects = view.getByRole('region', { name: m.thread_discussion_subjects() });
+    await expect(subjects).not.toHaveTextContent(linkedModel.name);
+    const title = view.getByRole('textbox', { name: m.thread_title_label() });
+    await userEvent.type(title, 'How does NLLB-200 handle these editions?');
+    await userEvent.click(link);
+    await waitFor(() => expect(link).toBeChecked());
+    await expect(subjects).toHaveTextContent(linkedModel.name);
+    await userEvent.click(summary);
+    const approval = view.getByRole('checkbox', { name: (name) => !linkName(name) && name.includes(linkedModel.name) });
+    await expect(approval).not.toBeChecked();
+    await expect(approval).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(summary);
+    await userEvent.click(link);
+    await expect(subjects).not.toHaveTextContent(linkedModel.name);
+    link.focus();
+    await userEvent.keyboard(' ');
+    await waitFor(() => expect(link).toBeChecked());
+    await expect(title).toHaveValue('How does NLLB-200 handle these editions?');
+    await expect(summary).toHaveTextContent('Comparing editions');
+  },
+};
+
+export const LinkedModelReference = {
+  tags: ['interaction'],
+  parameters: { admitted: ['realm_discussion_directory'] },
+  render: () => {
+    const home = classificationHref(`/${getLocale()}/realms/${interfaceRealmId}`, {
+      subjectType: linkedModel.type,
+      subjectId: linkedModel.id,
+    });
+    return (
+      <PageStory
+        visitor="Signed In"
+        credentialMode="session"
+        path={`/discussions/new/${interfaceRealmId}?returnTo=${encodeURIComponent(home)}`}
+        prepareFixture={prepareStoryServerRequests}
+      />
+    );
+  },
+  play: async (context: { canvasElement: HTMLElement }) => {
+    await newThreadReady(context);
+    const view = within(context.canvasElement);
+    const link = await view.findByRole('checkbox', { name: linkName });
+    await expect(link).not.toBeChecked();
+    await userEvent.click(link);
+    await waitFor(() => expect(link).toBeChecked());
+    const draft = view.getByRole('checkbox', { name: m.thread_new_private_option() });
+    await userEvent.click(draft);
+    await expect(view.queryByRole('checkbox', { name: linkName })).toBeNull();
+    await expect(view.getByRole('region', { name: m.thread_discussion_subjects() })).toHaveTextContent(
+      linkedModel.name,
+    );
+    await userEvent.click(draft);
+    await expect(await view.findByRole('checkbox', { name: linkName })).toBeChecked();
+    const summary = view.getByText(m.rfm_title(), { selector: 'summary span' }).closest('summary')!;
+    await expect(summary).toHaveTextContent(m.rfc_missing());
   },
 };
 

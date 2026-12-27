@@ -13912,6 +13912,8 @@
   "rfc_confirm": "He revisado la configuración de publicación actual.",
   "rfc_count": "{count} opciones elegidas · Máximo de {maximum}",
   "rfc_description": "Elige dónde se encontrará esta discusión. La selección es independiente de los temas enlazados.",
+  "rfc_link_subject": "Enlazar ficha",
+  "rfc_link_unavailable": "No pudimos verificar la ficha de tus filtros.",
   "rfc_loading": "Cargando opciones de clasificación…",
   "rfc_manager": "Solo la administración del Realm puede cambiar esta opción.",
   "rfc_missing": "Obligatorio",

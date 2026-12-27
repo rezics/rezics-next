@@ -62,6 +62,24 @@ Start on a filtered Realm visit to keep that selection on return. Use the locali
 the reader arrived by address. Keep cursors only within the signed-in visit. A different classification
 return starts a new [composer lifetime](thread-creation-lifetime.md) after the departure decision.
 
+When the filter names an opening Subject, [Link subject](filtered-discussion-subject.tsx) offers
+that original beside the title. Inspect the name and type, then check it to add the reference.
+Clear it there or in **Subjects** below the body. For example, a report about a model under
+**Bugs** needs both the model reference and the section choice. A Subject-backed field alone
+supplies no suggestion. A question filter stays on the return even when the author writes an
+ordinary discussion.
+
+Offer this only to the personal author of a new public Realm discussion. Read the directory
+with the same viewer and filter, omitting all cursors. The linked view needs a readable opening
+for the exact ID and type. The managed view verifies the explicit Subject even if no opening
+matches every condition. Check again on selection. Discard a late result after a change of
+reader, role, draft mode, filing or selected Subjects. A refusal or redirect offers a jump to the
+ordinary subject search. Never substitute a same-name match or infer manager approval.
+
+A confirmed link joins the ordinary ordered list of up to 128 unique opening Subjects.
+It remains removable when the author changes the filing or saves a private draft. It never
+fixes the primary Subject. Publication checks the original again.
+
 The signed-in writer reads [discussionForm](discussion-form-transport.ts) for that public Realm.
 It supplies the current policy and permitted labels under posting authority, independently of access
 to the discussion directory. The [picker](../community/realm-community/discussion-choice-picker.tsx)

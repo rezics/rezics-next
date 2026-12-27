@@ -13912,6 +13912,8 @@
   "rfc_confirm": "我已檢查目前的發佈設定。",
   "rfc_count": "已選 {count} 項 · 最多 {maximum} 項",
   "rfc_description": "選擇讀者可以在哪裡找到此討論。分類與貼文中引用的條目分開設定。",
+  "rfc_link_subject": "引用條目",
+  "rfc_link_unavailable": "無法確認篩選條件中的條目。",
   "rfc_loading": "正在載入分類選項…",
   "rfc_manager": "只有 Realm 管理者才能變更此選項。",
   "rfc_missing": "必選",
