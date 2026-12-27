@@ -25,6 +25,28 @@ after reading and validating the complete suffix against the Link worker's input
 same-home session or an uncovered foreign component remains a blocker. Polls refresh this evidence in
 their next snapshot.
 
+## Editorial revision head
+
+Native creation stores revision 1 on the routed Subject. Writers advance the number in the same
+holder mutation as the release, identity or terms. The [consent retraction](../statement-disclosure-retract-security.sql)
+uses the security update and clears the head when the candidate's release differs from the holder's.
+Security revisions, source loss, identity versions and release activation retain independent authority.
+
+The [deferred guards](../../../db/semantic/schema.sql) require a managed head to start at 1, stay
+at the same number or advance one step, and match its exact immutable revision and release.
+Every later revision also probes the final holder. A separate history append beyond its head clears
+the shortcut in the same transaction. A null head stays null. Such holders can lack history or have a
+placeholder release. Readers use the [exact history lookup](subject-reading.md#current-editorial-revision)
+in that case. The same lookup applies inside a writer before its deferred checks run.
+
+One native birth adds one deferred Subject trigger and one revision key probe. The revision trigger's
+predicate excludes revision 1. There is no second Subject write, new index, worker or client statement.
+A normal numbered edit adds one deferred trigger per head and one per append, each probing one key.
+The append's conditional update writes zero rows on a matched head. A separate unpaired append can
+invalidate one holder, including its ordinary update triggers. A replay or no-effect edit advances neither
+side. [Book birth and correction](../../../test/semantic/book-canonical-birth.test.ts) cover the holder
+write count, failed advance and a separate append with rollback.
+
 ## Anonymous Book preview
 
 An anonymous Global Book Detail without caller session components can supply one incomplete position from the

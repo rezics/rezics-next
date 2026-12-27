@@ -99,9 +99,14 @@ support transaction still governs public label disclosure. The communal revision
 `terms.ts:correctTerms` initializes the actual new `terms` revision after insertion in its native transaction.
 Its current terms, field/language explanation, receipt and canonical publication commit together. There is no backfill.
 
-A label edit with zero net facts retains the Subject writer lock and count bound. The label refresh supplies
-the Subject witnesses. Edits without a label retain the counter write because alias changes also affect credited
-names and may publish no Page component. [One statement](../terms-write-heads.sql) replaces each changed
+[Term corrections](../terms-advance.sql) advance the [editorial revision](cost-model.md#editorial-revision-head)
+and bounded count together.
+For a label change the same write supplies the proposed canonical name. The label trigger verifies the
+transaction, holder and final name against the active heads before sharing that write. When the count is
+unchanged this supplies one label's witnesses once across both arms of a mixed upsert. With a count
+change the trigger still supplies every label's witnesses. Edits without a label retain the counter
+write because aliases also affect credited names and may publish no Page component.
+[One statement](../terms-write-heads.sql) replaces each changed
 field and language once alongside its asserted facts. A deletion has an inactive head and no assertion.
 The Fact trigger verifies the native correction revision and the exact active slots before omitting recapture.
 Mixed inserts and replacements preserve each label's witnesses while writing the final canonical name once.

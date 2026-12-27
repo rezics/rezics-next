@@ -3,7 +3,7 @@ WITH input AS NOT MATERIALIZED (
 ), labels AS MATERIALIZED (
  SELECT label.* FROM jsonb_to_recordset(:labels::jsonb) AS label(slot_id uuid, language text, body jsonb)
 ), changed AS (
- UPDATE semantic.subject s SET type = input.type, current_release = input.release,
+ UPDATE semantic.subject s SET type = input.type, current_release = input.release, current_revision = current_revision + 1,
  first_book_listing_transaction_id = CASE WHEN s.type <> input.type THEN input.transaction_id
    ELSE s.first_book_listing_transaction_id END,
  current_facts = current_facts + (SELECT count(*) FROM labels)

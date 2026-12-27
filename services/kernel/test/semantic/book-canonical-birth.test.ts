@@ -11,12 +11,13 @@ import countSubject from '../../src/semantic/change-partition-subject-count.sql'
 import openBookPage from '../../src/semantic/initial-book-page-inputs.sql';
 import { pageSemanticRecordSourceSets } from '../../src/semantic/record-source-set.ts';
 import readTargets from '../../src/semantic/read-related-identities.sql';
+import readIdentity from '../../src/semantic/read-subject-identity.sql';
 import sealSource from '../../src/semantic/record-source-set-seal.sql';
 import initializePoint from '../../src/semantic/subject-page-publication-initialize.sql';
 import readPageSources from '../../src/semantic/subject-page-publication-read-source.sql';
 import initializeComponents from '../../src/semantic/subject-page-publication-initial-components.sql';
 import insertChange from '../../src/semantic/subject-page-publication-change.sql';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { createRealAccess } from './real-access.ts';
 import { openIsolatedGrowthDatabase } from '../support/isolated-growth-database.ts';
@@ -253,7 +254,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       const state = () =>
         admin
           .query(
-            `SELECT b.canonical_name AS name,k.version::text AS kind_version,
+            `SELECT b.canonical_name AS name,b.current_revision,k.version::text AS kind_version,
             (SELECT count(*)::int FROM public.book_birth_updates u WHERE u.subject_id=b.subject_id) AS updates,
             (SELECT count(*)::int FROM public.book_birth_authority_writes w
              WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS authority_writes,
@@ -281,6 +282,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       const before = await state();
       expect(before).toEqual({
         name: 'en' in labels ? labels.en : labels.ja,
+        current_revision: 1,
         kind_version: String(2 + labelCount),
         updates: 0,
         authority_writes: 1,
@@ -325,7 +327,41 @@ test('authored Book birth confirms one native name and captures its full erasure
       );
       // Adding English to a Japanese-only Book replaces no earlier Fact.
       expect(copied.rows).toEqual([...('en' in labels ? [{ role: 'actor' }] : []), { role: 'operator' }]);
-      expect(edited.updates).toBeGreaterThan(0);
+      expect(edited).toMatchObject({ current_revision: 2, updates: 1 });
+      if (scenario === cases[0]) {
+        await expect(
+          admin.query('UPDATE semantic.subject SET current_revision=3 WHERE (route,subject_id)=($1,$2)', [route, id]),
+        ).rejects.toMatchObject({ code: '23514', message: 'Missing Subject revision or mismatched release' });
+        const client = await admin.connect();
+        try {
+          await client.query('BEGIN');
+          // An independent append must be visible even before deferred guards run.
+          await client.query(
+            `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)
+             SELECT route,subject_id,3,'propose',current_release,gen_random_uuid()
+             FROM semantic.subject WHERE (route,subject_id)=($1,$2)`,
+            [route, id],
+          );
+          const identity = await readIdentity.run(client, {
+            route,
+            subject_id: id,
+            partition_no: partitionOf(route),
+            link_consumer: '',
+            observe_global_heads: false,
+          });
+          expect(identity?.revision).toBe(3);
+          await client.query('SET CONSTRAINTS semantic.revision_head IMMEDIATE');
+          const cleared = await client.query(
+            'SELECT current_revision FROM semantic.subject WHERE (route,subject_id)=($1,$2)',
+            [route, id],
+          );
+          expect(cleared.rows[0].current_revision).toBeNull();
+        } finally {
+          await client.query('ROLLBACK');
+          client.release();
+        }
+        expect(await state()).toEqual(edited);
+      }
     }
     expect((await request('POST', '/v1/subjects', { type: 'schema:Book', labels: {} })).status).toBe(400);
     const { rows } = await admin.query("SELECT count(*)::int AS count FROM semantic.subject WHERE type='schema:Book'");
