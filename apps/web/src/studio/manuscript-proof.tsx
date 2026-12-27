@@ -85,6 +85,8 @@ const stylesheet = `
     overflow: visible !important;
     background: white !important;
     color-scheme: only light !important;
+    /* Do not capture an intermediate dark background during the print media switch. */
+    transition-property: none !important;
   }
   body > :not([data-studio-print]) { display: none !important; }
   [data-studio-print] { display: block; color: black; }
