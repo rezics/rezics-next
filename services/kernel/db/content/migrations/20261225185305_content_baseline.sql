@@ -248,9 +248,9 @@ BEGIN
     RETURN NULL;
   END IF;
   IF TG_OP = 'UPDATE' AND
-     ROW(OLD.classification_revision, OLD.classification_choices, OLD.visibility, OLD.availability)
+     ROW(OLD.classification_revision, OLD.classification_choices, OLD.visibility, OLD.availability, OLD.published_at)
        IS NOT DISTINCT FROM
-     ROW(NEW.classification_revision, NEW.classification_choices, NEW.visibility, NEW.availability) THEN
+     ROW(NEW.classification_revision, NEW.classification_choices, NEW.visibility, NEW.availability, NEW.published_at) THEN
     RETURN NULL;
   END IF;
   IF NOT ((TG_OP <> 'INSERT' AND OLD.visibility = 'published' AND OLD.availability = 'available')
@@ -289,33 +289,37 @@ $$;
 CREATE FUNCTION content.track_classification_link() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE
+  first_publication boolean;
 BEGIN
   IF TG_OP = 'UPDATE' AND
-     ROW(OLD.route, OLD.realm_id, OLD.board_id, OLD.original_id, OLD.thread_id, OLD.thread_created_at,
+     ROW(OLD.route, OLD.realm_id, OLD.board_id, OLD.original_id, OLD.thread_id, OLD.thread_published_at,
          OLD.kind, OLD.active, OLD.opening_id, OLD.revision_id)
        IS NOT DISTINCT FROM
-     ROW(NEW.route, NEW.realm_id, NEW.board_id, NEW.original_id, NEW.thread_id, NEW.thread_created_at,
+     ROW(NEW.route, NEW.realm_id, NEW.board_id, NEW.original_id, NEW.thread_id, NEW.thread_published_at,
          NEW.kind, NEW.active, NEW.opening_id, NEW.revision_id) THEN
     RETURN NULL;
   END IF;
-  IF TG_OP <> 'INSERT' AND OLD.active AND OLD.kind = 'discussion' AND
-     (TG_OP = 'DELETE' OR NOT NEW.active OR NEW.kind <> 'discussion' OR
+  IF TG_OP <> 'INSERT' AND OLD.active AND OLD.kind = 'discussion' AND OLD.thread_published_at IS NOT NULL AND
+     (TG_OP = 'DELETE' OR NOT NEW.active OR NEW.kind <> 'discussion' OR NEW.thread_published_at IS NULL OR
       ROW(OLD.route, OLD.realm_id, OLD.board_id, OLD.original_id)
         IS DISTINCT FROM ROW(NEW.route, NEW.realm_id, NEW.board_id, NEW.original_id)) THEN
     UPDATE content.classification_link_generation SET continuation = gen_random_uuid()
     WHERE route = OLD.route AND realm_id = OLD.realm_id AND board_id = OLD.board_id AND original_id = OLD.original_id;
   END IF;
-  IF TG_OP <> 'DELETE' AND NEW.active AND NEW.kind = 'discussion' THEN
+  IF TG_OP <> 'DELETE' AND NEW.active AND NEW.kind = 'discussion' AND NEW.thread_published_at IS NOT NULL THEN
+    -- A structural census can precede first publication of a draft.
+    first_publication := TG_OP = 'INSERT' OR OLD.thread_published_at IS NULL;
     INSERT INTO content.classification_link_generation AS prior
-      (route, realm_id, board_id, original_id, high_created_at, high_thread_id)
-    VALUES (NEW.route, NEW.realm_id, NEW.board_id, NEW.original_id, NEW.thread_created_at, NEW.thread_id)
+      (route, realm_id, board_id, original_id, high_published_at, high_thread_id)
+    VALUES (NEW.route, NEW.realm_id, NEW.board_id, NEW.original_id, NEW.thread_published_at, NEW.thread_id)
     ON CONFLICT (route, realm_id, board_id, original_id) DO UPDATE SET
-      continuation = CASE WHEN TG_OP = 'INSERT' AND
-        (EXCLUDED.high_created_at, EXCLUDED.high_thread_id) > (prior.high_created_at, prior.high_thread_id)
+      continuation = CASE WHEN first_publication AND
+        (EXCLUDED.high_published_at, EXCLUDED.high_thread_id) > (prior.high_published_at, prior.high_thread_id)
         THEN prior.continuation ELSE gen_random_uuid() END,
-      high_created_at = greatest(prior.high_created_at, EXCLUDED.high_created_at),
+      high_published_at = greatest(prior.high_published_at, EXCLUDED.high_published_at),
       high_thread_id = CASE WHEN
-        (EXCLUDED.high_created_at, EXCLUDED.high_thread_id) > (prior.high_created_at, prior.high_thread_id)
+        (EXCLUDED.high_published_at, EXCLUDED.high_thread_id) > (prior.high_published_at, prior.high_thread_id)
         THEN EXCLUDED.high_thread_id ELSE prior.high_thread_id END;
   END IF;
   RETURN NULL;
@@ -4308,7 +4312,7 @@ CREATE TABLE content.publication_policy_classification (
     route integer NOT NULL,
     board_id uuid NOT NULL,
     thread_id uuid NOT NULL,
-    created_at timestamp with time zone NOT NULL CHECK (isfinite(created_at)),
+    published_at timestamp with time zone NOT NULL CHECK (isfinite(published_at)),
     classification_revision integer NOT NULL CHECK (classification_revision >= 0),
     CHECK (route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11))),
     PRIMARY KEY (route, board_id, thread_id)
@@ -4321,7 +4325,7 @@ CREATE TABLE content.classification_generation (
     board_id uuid NOT NULL,
     generation uuid NOT NULL DEFAULT gen_random_uuid(),
     continuation uuid NOT NULL,
-    high_created_at timestamp with time zone NOT NULL,
+    high_published_at timestamp with time zone NOT NULL,
     high_thread_id uuid NOT NULL,
     CHECK (route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11))),
     PRIMARY KEY (route, board_id)
@@ -4333,7 +4337,7 @@ CREATE TABLE content.classification_link_generation (
     board_id uuid NOT NULL,
     original_id uuid NOT NULL,
     continuation uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
-    high_created_at timestamp with time zone NOT NULL,
+    high_published_at timestamp with time zone NOT NULL,
     high_thread_id uuid NOT NULL,
     PRIMARY KEY (route, realm_id, board_id, original_id)
 );
@@ -4366,9 +4370,9 @@ CREATE TABLE content.publication_policy_choice (
     board_id uuid NOT NULL,
     thread_id uuid NOT NULL,
     choice_id uuid NOT NULL,
-    created_at timestamp with time zone NOT NULL,
+    published_at timestamp with time zone NOT NULL,
     CONSTRAINT publication_policy_choice_route_check CHECK (route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11))),
-    CONSTRAINT publication_policy_choice_time_check CHECK (isfinite(created_at)),
+    CONSTRAINT publication_policy_choice_time_check CHECK (isfinite(published_at)),
     CONSTRAINT publication_policy_choice_pkey PRIMARY KEY (route, board_id, thread_id, choice_id)
 );
 
@@ -4654,6 +4658,7 @@ CREATE TABLE content.realm_discovery_operation (
 CREATE TABLE content.realm_subject_candidate (
     route integer NOT NULL,
     thread_created_at timestamp with time zone NOT NULL CHECK (isfinite(thread_created_at)),
+    thread_published_at timestamp with time zone CHECK (isfinite(thread_published_at)),
     realm_id uuid NOT NULL,
     original_id uuid NOT NULL,
     thread_id uuid NOT NULL,
@@ -5399,13 +5404,13 @@ CREATE INDEX board_thread_active_page_idx ON content.publication_policy_thread (
 
 CREATE INDEX board_thread_hot_page_idx ON content.publication_policy_thread (route, board_id, hot_rank DESC, thread_id);
 
-CREATE INDEX publication_policy_classification_page_idx ON content.publication_policy_classification (route, board_id, created_at, thread_id);
+CREATE INDEX publication_policy_classification_page_idx ON content.publication_policy_classification (route, board_id, published_at, thread_id);
 
 CREATE INDEX classification_pending_board_idx ON content.classification_pending (board_id, thread_id);
 
 CREATE INDEX classification_pending_due_idx ON content.classification_pending (thread_id, board_id);
 
-CREATE INDEX publication_policy_choice_page_idx ON content.publication_policy_choice (route, board_id, choice_id, created_at, thread_id);
+CREATE INDEX publication_policy_choice_page_idx ON content.publication_policy_choice (route, board_id, choice_id, published_at, thread_id);
 
 CREATE INDEX board_thread_page_idx ON content.publication_policy_thread (route, board_id, created_at, thread_id);
 
@@ -5673,7 +5678,7 @@ CREATE INDEX reaction_likes_audience ON content.reaction (route, actor_account_i
 
 CREATE INDEX realm_discovery_operation_recovery ON content.realm_discovery_operation (route, intent, generation) WHERE ((NOT projected) AND (phase = ANY (ARRAY['applied'::text, 'aborted'::text])));
 
-CREATE INDEX realm_subject_discussion_created ON content.realm_subject_candidate (route, realm_id, board_id, original_id, thread_created_at, thread_id) WHERE (active AND kind = 'discussion');
+CREATE INDEX realm_subject_discussion_published ON content.realm_subject_candidate (route, realm_id, board_id, original_id, thread_published_at, thread_id) WHERE (active AND kind = 'discussion' AND thread_published_at IS NOT NULL);
 
 CREATE INDEX realm_subject_candidate_original ON content.realm_subject_candidate (original_id, route, realm_id, thread_id);
 
@@ -5794,7 +5799,7 @@ CREATE TRIGGER board_publication_authority AFTER INSERT OR DELETE OR UPDATE OF v
 CREATE TRIGGER classification_link_projection AFTER INSERT OR UPDATE OR DELETE ON content.realm_subject_candidate
     FOR EACH ROW EXECUTE FUNCTION content.track_classification_link();
 
-CREATE TRIGGER classification_source AFTER INSERT OR DELETE OR UPDATE OF classification_revision, classification_choices, visibility, availability ON content.thread
+CREATE TRIGGER classification_source AFTER INSERT OR DELETE OR UPDATE OF classification_revision, classification_choices, visibility, availability, published_at ON content.thread
     FOR EACH ROW EXECUTE FUNCTION content.queue_classification_source();
 
 CREATE TRIGGER classification_projection AFTER INSERT OR UPDATE OR DELETE ON content.publication_policy_classification

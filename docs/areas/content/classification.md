@@ -92,9 +92,10 @@ Retry an acknowledgement without changing any listing rows and reuse the continu
 On a [busy board](../../../services/kernel/src/content/realm-discussions-contract.md#continue-reading-a-busy-board),
 publish a newer opening during page one and another between pages. Read oldest and newest
 first with the same filters on the public and private routes. Each traversal should finish
-its original creation range. A fresh visit sees newer openings. Publish an older draft,
-withdraw a source and remove the reader's access between requests. Require restart or live
-suppression as appropriate. Repeat with a linked original, an unrelated census update and
+its original publication range. A fresh visit sees newer openings. Release a long-held
+draft and find it first in newest order, including through a linked original. Deliver an
+earlier publication late and require a restart. Withdraw a source and remove the reader's
+access between requests. Require restart or live suppression as appropriate. Repeat with a linked original, an unrelated census update and
 a new link to an older discussion.
 
 Measure statements, rows, bytes, latency and maintenance backlog across three scales,

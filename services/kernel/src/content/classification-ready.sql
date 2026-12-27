@@ -9,7 +9,7 @@ SELECT topology.ready AND (board.generation IS NOT NULL OR NOT EXISTS (
        topology.generation::text || '/' || COALESCE(board.generation::text, '0') AS generation,
        topology.generation::text || '/' || COALESCE(board.continuation::text,
          '00000000-0000-0000-0000-000000000000') AS continuation,
-       to_char(board.high_created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS high_time,
+       to_char(board.high_published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS high_time,
        board.high_thread_id
 FROM core.partition_coverage topology
 LEFT JOIN content.classification_generation board

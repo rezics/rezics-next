@@ -115,6 +115,7 @@ type Source = CandidateVersion &
 type ThreadState = Readonly<{
   realm: string | null;
   createdAt: string;
+  publishedAt: string | null;
   thread: string;
   opening: string;
   revision: string;
@@ -286,6 +287,7 @@ async function readThreadState(pool: Pool, thread: string, deadline: number): Pr
       await client.query<{
         thread: string;
         createdAt: string;
+        publishedAt: string | null;
         opening: string | null;
         board: string;
         kind: 'discussion' | 'review';
@@ -300,6 +302,7 @@ async function readThreadState(pool: Pool, thread: string, deadline: number): Pr
       }>(
         `SELECT t.thread_id AS thread,t.first_post_id AS opening,t.board_id AS board,t.kind,
         to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
+        to_char(t.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "publishedAt",
         t.visibility AS thread_visibility,t.availability AS thread_availability,
         p.visibility AS post_visibility,p.availability AS post_availability,p.deleted_at::text AS post_deleted_at,
         r.revision_id AS revision,r.subject_ids AS subjects,r.availability AS revision_availability
@@ -330,6 +333,7 @@ async function readThreadState(pool: Pool, thread: string, deadline: number): Pr
     realm: nativeBoard.realm,
     thread: row.thread,
     createdAt: row.createdAt,
+    publishedAt: row.publishedAt,
     opening: row.opening,
     revision: row.revision,
     board: row.board,
@@ -495,6 +499,7 @@ export function createRealmSubjectLifecycle(input: {
           identityEpoch,
           thread,
           createdAt: native.createdAt,
+          publishedAt: native.publishedAt,
           opening: native.opening,
           revision: native.revision,
           board: native.board,
@@ -568,6 +573,7 @@ export function createRealmSubjectLifecycle(input: {
         {
           ...row,
           createdAt: native.createdAt,
+          publishedAt: native.publishedAt,
           terminal,
           identityEpoch,
           active: native.active && native.subjects.includes(row.original),

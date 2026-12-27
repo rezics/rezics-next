@@ -122,19 +122,26 @@ activity, pin, watch, publication event or public grant.
 
 ### Continue reading a busy board
 
-A complete first read captures the board's greatest completed creation key, including the UTC
-microsecond and Thread ID. Every [ordered seek](classification-page.sql) uses that inclusive
-ceiling before taking thirteen keys, in both sort directions. A sealed continuation retains the
+A complete first read captures the board's greatest completed first publication key. Use
+`content.thread.published_at` at UTC microsecond precision and the Thread ID to break ties.
+A draft has no publication key until its opening is first released. Every [ordered seek](classification-page.sql)
+uses that inclusive ceiling before taking thirteen keys in either direction. A sealed continuation retains the
 same ceiling even when the next page uses a different group. A fresh visit includes newer
 publications. The captured range confers no access. Recheck each live opening and the current
 reader, selection, question flag and answer status on every visit.
 
 [Completion](classification-complete.sql) serializes changes on one board row. Every dirty
 completion advances the coverage generation. Only a fresh source-backed locator, with no
-prior damage or obsolete choices and a creation key strictly above the previous maximum,
-keeps the continuation generation. The maximum never recedes after a withdrawal. An older
-draft, out-of-order insertion, changed assignment, withdrawal or same-revision repair restarts
-the traversal. Retrying a completed acknowledgement changes neither generation.
+prior damage or obsolete choices and a publication key strictly above the previous maximum,
+keeps the continuation generation. A long-held draft released today can extend the order.
+Late delivery of a publication inside the previous range, a changed assignment, withdrawal
+or same-revision repair restarts the traversal. The maximum never recedes after withdrawal.
+Retrying a completed acknowledgement changes neither generation.
+
+The [live check](classification-source.sql) compares the candidate's time with the exact
+first publication on the Thread. A published Thread without that time keeps its repair
+ticket. Board activity and [opening notices](watches-contract.md#deliver-one-opening-notice)
+retain their own ordering and original publication evidence.
 
 The [shared reader](classification-reader.ts) accepts a different coverage generation at
 close only if both observations are complete, the ceiling advanced and the continuation
@@ -261,10 +268,12 @@ can put the first match on request 101. The [managed reader](classification-read
 start at the single original Subject link instead. With current coverage, this example reads
 thirteen Bugs keys and one NLLB key, then checks one opening on the first request.
 
-- **Order.** The live Subject writer and census copy the Thread creation instant, including
-  microseconds, into the existing Realm Subject candidate. A partial index orders discussions
-  by Realm, board, original Subject, creation time and Thread ID. Publishing a draft, revising
-  its opening or receiving a reply leaves the creation key unchanged.
+- **Order.** The live Subject writer, census and identity refresh retain Thread creation
+  and copy its exact first publication time separately. Structural drafts can be present in
+  the census. Their null publication times exclude them from the ordered index. A partial
+  index orders active discussions by Realm, board, original Subject, first publication time
+  and Thread ID. The first release fills a draft's time once. Revisions, replies, reference
+  changes and replay cannot move it.
 - **Coverage.** A Subject can supply the ordered keys only with current board coverage, a
   matching owner epoch and a complete [population observation](realm-subject-lifecycle.ts).
   Keep the census generation, unresolved count, ancestor and sweep checks. An unrelated

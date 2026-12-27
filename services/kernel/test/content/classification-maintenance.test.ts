@@ -50,7 +50,7 @@ test('a retained page and a failed key cannot block another Realm or wrap a repa
       client.release();
     }
     await admin.query(
-      `INSERT INTO content.publication_policy_choice(route, board_id, thread_id, choice_id, created_at)
+      `INSERT INTO content.publication_policy_choice(route, board_id, thread_id, choice_id, published_at)
        SELECT route, board_id, thread_id, gen_random_uuid(), now()
        FROM unnest($1::integer[], $2::uuid[], $3::uuid[]) AS keys(route,board_id,thread_id)`,
       [boards.map(routeOf), boards, blocked],
@@ -251,7 +251,7 @@ test('a missing choice makes coverage incomplete and a late filing restores only
     // Even out-of-band excess rows cannot turn one maintenance transaction into
     // an unbounded delete. Keep the valid choice while draining the obsolete ones.
     await admin.query(
-      `INSERT INTO content.publication_policy_choice(route,board_id,thread_id,choice_id,created_at)
+      `INSERT INTO content.publication_policy_choice(route,board_id,thread_id,choice_id,published_at)
        SELECT $1,$2,$3,gen_random_uuid(),now() FROM generate_series(1,34)`,
       key,
     );
@@ -314,6 +314,19 @@ test('classification repair and readiness stay bounded as unrelated Realms accum
     expect((await status())?.ready).toBe(false);
     await projectDiscussionClassification(db.pool, boardId, source.id);
     expect(await status()).toEqual(current);
+    // Delivery order differs from first publication order by just one microsecond.
+    const delayed = await recordDiscussionPost(db.pool, place, {
+      route: origin,
+      author,
+      text: 'Delivered after a newer publication',
+      at: '2026-10-25T00:00:00.123455Z',
+    });
+    await projectDiscussionClassification(db.pool, boardId, delayed.id);
+    const caughtUp = await status();
+    expect(caughtUp?.ready).toBe(true);
+    expect(caughtUp?.continuation).not.toBe(current?.continuation);
+    expect(caughtUp?.high_time).toBe('2026-10-25T00:00:00.123456Z');
+    expect(caughtUp?.high_thread_id).toBe(source.id);
     const report = await checkGrowth(db, {
       name: 'classification repair and readiness under unrelated Realm growth',
       scales: [32, 256, 2048],

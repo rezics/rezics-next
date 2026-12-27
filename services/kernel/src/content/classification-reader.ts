@@ -130,6 +130,7 @@ export async function currentOpening(
   if (
     !opening ||
     !assignment ||
+    !assignment.published_at ||
     assignment.publication_place_id !== realmId ||
     assignment.board_id !== boardId ||
     assignment.first_post_id !== opening.id ||
@@ -266,8 +267,8 @@ async function readClassificationWindow(
     },
   };
   const now = new Date(deps.cursorNow());
-  let after = { created_at: ascending ? '-infinity' : 'infinity', thread_id: START_ID };
-  // A complete read owns a finite creation prefix, including on its first
+  let after = { published_at: ascending ? '-infinity' : 'infinity', thread_id: START_ID };
+  // A complete read owns a finite publication prefix, including on its first
   // request. Incomplete reads may still disclose live rows during repair.
   let through = {
     through_time: initial.value.ready ? (initial.value.highTime ?? '-infinity') : 'infinity',
@@ -292,7 +293,7 @@ async function readClassificationWindow(
         : position.after[2] !== 'infinity' || position.after[3] !== START_ID)
     )
       throw new ProblemError('invalid_cursor');
-    after = { created_at: position.after[0], thread_id: position.after[1] };
+    after = { published_at: position.after[0], thread_id: position.after[1] };
     through = { through_time: position.after[2], through_id: position.after[3] };
     previousLink = position.after[4];
   }
@@ -335,7 +336,7 @@ async function readClassificationWindow(
     if (!observed) continue;
     const { opening, assignment } = observed;
     if (query.questionsOnly && !assignment.question) continue;
-    if (cursor_time && cursor_time !== assignment.created_at) throw new ProblemError('dependency_unavailable');
+    if (cursor_time && cursor_time !== assignment.published_at) throw new ProblemError('dependency_unavailable');
     if (expectedOpeningRevisionId && expectedOpeningRevisionId !== opening.revisionId) throw new ContentNotFoundError();
     const current = currentChoices(
       fields,

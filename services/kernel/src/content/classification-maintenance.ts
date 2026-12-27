@@ -36,15 +36,15 @@ async function reconcile(client: PoolClient, key: Locator, threadRoute: number) 
   const choices = thread?.classification_choices.filter((id): id is string => id !== null) ?? [];
   let appended = false;
   if (thread) {
-    if (!thread.created_at) throw new Error('Missing classification creation key');
+    if (!thread.published_at) throw new Error('Missing first publication time');
     const change = await advance.run(client, {
       ...key,
-      created_at: thread.created_at,
+      published_at: thread.published_at,
       revision: thread.classification_revision,
     });
     // A pre-existing dirty ticket can represent a hole at the same revision.
     appended = !!owner.source_ticket && owner.dirty === false && change?.inserted === true;
-    if (choices.length) await insert.run(client, { ...key, created_at: thread.created_at, choices });
+    if (choices.length) await insert.run(client, { ...key, published_at: thread.published_at, choices });
   } else {
     await withdraw.run(client, key);
   }
@@ -52,7 +52,7 @@ async function reconcile(client: PoolClient, key: Locator, threadRoute: number) 
   if (removed.rowCount === 33) return null;
   await complete.run(client, {
     ...key,
-    created_at: thread?.created_at ?? '-infinity',
+    published_at: thread?.published_at ?? '-infinity',
     fresh: appended && removed.rowCount === 0,
   });
   return owner.source_ticket ? { ticket: owner.source_ticket, placement: owner.placement } : null;

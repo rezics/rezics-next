@@ -8,7 +8,7 @@ import { realmBoardWorld } from './realm-board-create-support.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
 import { observeSql } from './support/sql-observer.ts';
 
-test('managed windows keep their original prefix across publication and restart after a late draft', async () => {
+test('managed windows use first publication for both immediate and delayed openings', async () => {
   const w = await realmBoardWorld({ acceptedAnswers: true });
   const { admin, pool } = w.db;
   try {
@@ -135,15 +135,22 @@ test('managed windows keep their original prefix across publication and restart 
         body: fromPlainText('Now public'),
         visibility: 'published',
         licence: 'MIT',
+        classification: { policyRevision: 1, choices: [reports] },
       },
       200,
       { headers: { 'if-match': JSON.stringify(draft.firstPost.revisionId) } },
     );
     await projectDiscussionClassification(pool, boardId, draft.id);
-    expect((await status())?.continuation).not.toBe(before?.continuation);
-    await invalid(oldest + more(first.nextCursor));
-    await invalid(newest + more(last.nextCursor));
-    expect(ids(await get(browse + '?sort=oldest'))[0]).toBe(draft.id);
+    // The draft predates every report. Its first publication is the newest
+    // key in both the choice directory and the unfiltered directory.
+    const released = await status();
+    expect(released?.continuation).toBe(before?.continuation);
+    expect(released?.high_thread_id).toBe(draft.id);
+    expect(ids(await get(oldest + more(first.nextCursor)))).toEqual([]);
+    expect(ids(await get(newest + more(last.nextCursor)))).toEqual([initial[0]!.id]);
+    expect(ids(await get(newest))[0]).toBe(draft.id);
+    expect(ids(await get(directory + '?sort=newest'))[0]).toBe(draft.id);
+    expect(ids(await get(browse + '?sort=oldest'))[0]).toBe(initial[0]!.id);
 
     // A source withdrawal blocks a complete continuation even before delivery.
     const prior = await get(newest);
