@@ -111,7 +111,7 @@ function scoredHit(
  * including empty reads. Only an empty native seek retires a frontier.
  */
 export function createRealmRatingScoredReader(input: {
-  native: RealmRankOrderSource;
+  native: Pick<RealmRankOrderSource, 'readScoredCanonicalHeads' | 'readScoredCanonicalPartition'>;
   observed: RealmRankOrderObservation;
   query: RealmRatingQuery;
   context: RealmRatingContext;
@@ -143,25 +143,13 @@ export function createRealmRatingScoredReader(input: {
     offset: number;
     exhausted: boolean;
   };
+  const after = input.after === null ? null : { ...input.after };
   const frontiers: Frontier[] = [...partitions].map((partition) => {
     if (!Number.isInteger(partition) || partition < 0 || partition > 4095) throw notReady();
-    return { partition, after: input.after, rows: [], offset: 0, exhausted: false };
+    return { partition, after, rows: [], offset: 0, exhausted: false };
   });
-  const fill = async (frontier: Frontier) => {
-    input.reserve(limit);
-    const page = await native.readScoredCanonicalPartition(
-      query.authority!.actor,
-      {
-        realmId: query.populationId,
-        questionId: context.questionId,
-        partition: frontier.partition,
-        after: frontier.after,
-        limit,
-      },
-      observed,
-      { deadline: query.deadline },
-    );
-    if (typeof page.position !== 'bigint' || page.position < 0n) throw notReady();
+  const install = (frontier: Frontier, page: ScoredPage) => {
+    if (!page || typeof page.position !== 'bigint' || page.position < 0n) throw notReady();
     const publication = publications.get(frontier.partition);
     const home = canonical.get(frontier.partition);
     if (
@@ -192,8 +180,38 @@ export function createRealmRatingScoredReader(input: {
     frontier.offset = 0;
     frontier.exhausted = page.candidates.length === 0;
   };
+  const fill = async (frontier: Frontier) => {
+    input.reserve(limit);
+    const page = await native.readScoredCanonicalPartition(
+      query.authority!.actor,
+      {
+        realmId: query.populationId,
+        questionId: context.questionId,
+        partition: frontier.partition,
+        after: frontier.after,
+        limit,
+      },
+      observed,
+      { deadline: query.deadline },
+    );
+    install(frontier, page);
+  };
+  let opened = false;
   return async (size) => {
     if (!Number.isInteger(size) || size < 1 || size > input.size) throw notReady();
+    if (!opened) {
+      // Charge every home, including empty and retained-only seeks, before any native work.
+      for (let i = 0; i < frontiers.length; i++) input.reserve(limit);
+      const pages = await native.readScoredCanonicalHeads(
+        query.authority!.actor,
+        { realmId: query.populationId, questionId: context.questionId, after },
+        observed,
+        { deadline: query.deadline },
+      );
+      if (!Array.isArray(pages) || pages.length !== frontiers.length) throw notReady();
+      frontiers.forEach((frontier, i) => install(frontier, pages[i]!));
+      opened = true;
+    }
     const hits: RealmRatingHit[] = [];
     while (hits.length < size) {
       let selected: Frontier | undefined;

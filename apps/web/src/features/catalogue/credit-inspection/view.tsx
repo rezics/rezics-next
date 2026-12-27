@@ -159,15 +159,7 @@ export function CreditInspection({
         if (!open && !editing && current()) onClose();
       }}
     >
-      <DialogContent
-        showCloseButton={false}
-        finalFocus={returnFocus}
-        className={cn(
-          'sm:max-w-2xl data-nested-dialog-open:opacity-25',
-          // Keep the nested dialog's dismissal backdrop above the credit actions along with its popup.
-          '[&~[data-slot=dialog-portal]]:relative [&~[data-slot=dialog-portal]]:z-50',
-        )}
-      >
+      <DialogContent showCloseButton={false} finalFocus={returnFocus} className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
             {m.credit_inspect({}, o)}: {title}
