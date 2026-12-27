@@ -291,6 +291,7 @@ export async function readStorybookArtifactIdentity(
 
   for (const path of [
     'apps/web/scripts/screenshots.ts',
+    'apps/web/scripts/browser-chunks.ts',
     'apps/web/scripts/message-imports.ts',
     'apps/web/scripts/paraglide-vite.ts',
     'apps/web/scripts/storybook-artifact.ts',

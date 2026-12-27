@@ -18,9 +18,9 @@ import {
   type StudioRevision,
   type StudioSelection,
   type StudioWorkspaceProps,
-} from '../../studio';
-import { m } from '../../paraglide/messages.js';
-import type { Locale } from '../../paraglide/runtime.js';
+} from '../../../studio';
+import { m } from '../../../paraglide/messages.js';
+import type { Locale } from '../../../paraglide/runtime.js';
 
 export type StudioWorkbenchScenario =
   | 'populated'
