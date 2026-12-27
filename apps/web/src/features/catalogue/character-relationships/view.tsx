@@ -18,7 +18,7 @@ import { catalogueEntries } from '../catalogue-entry';
 import type { RelationTransport, RelationDraft, RelationSlot } from '../../../subject/relation-candidates';
 import { RelationEditor } from '../relation-editor';
 import { useConsentFocus } from '../statement-consent-focus';
-import { CharacterRelationshipsGroups } from '../../pages/character-relationships';
+import { associationNames, CharacterRelationshipsGroups } from '../../pages/character-relationships';
 import { associationCorrection } from './correction';
 import {
   advanceCharacterRelationshipsCursor,
@@ -377,12 +377,17 @@ function CharacterRelationshipsLive({
       {m.candidate_reload({}, o)}
     </Button>
   );
+  const names = read && drafts.length ? associationNames(read, locale) : undefined;
   function holderLabel(draft: OpenDraft) {
-    if (!read) return;
-    if (read.public.subject.id === draft.id) return pickText(read.public.subject.labels, locale).text;
+    if (!read || !names) return;
+    if (read.public.subject.id === draft.id)
+      return names.displayName(draft.id, pickText(read.public.subject.labels, locale).text);
     // Do not retain a name after leaving a page or re-expose a concealed row.
     const row = read.rows.find((item) => `${item.holder}:${item.statementId}` === draft.key);
-    if (row?.statement && !spoilerLevel(row.statement)) return row.summary?.label?.value;
+    if (!row?.statement || spoilerLevel(row.statement) || row.summary?.id !== draft.id) return;
+    const work = names.displayName(draft.id, row.summary.label?.value);
+    const season = names.seasons.get(row);
+    return season ? `${work} · ${names.displayName(season.id, season.text)}` : work;
   }
   const changes = catalogueEntries.changes({
     id,

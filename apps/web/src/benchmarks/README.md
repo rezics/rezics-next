@@ -20,6 +20,8 @@ use the unfiltered version.
   citation or HTTPS link for an external claim. A saved report opens its sources and results.
   Only the contributing account can withdraw the report.
 - Use **Compare** to select A, then **Compare reports** to select B on this or a later page.
+  A stays above the other reports with its method, conditions and source. Expand its scores
+  to check multiple model releases. **Cancel** restores its original row if it is on this page.
   A public comparison link includes `id` and `against`. Both reports require fresh access.
   The comparison keeps each source and missing score visible. Differences require matching
   methods and conditions. A percentage difference is expressed in percentage points.
@@ -27,9 +29,10 @@ use the unfiltered version.
   or sample sizes. A shared publication with different table labels leaves the comparison open.
   If only one copy supplies the sample size, the comparison identifies which side omitted it.
   A citation consisting of an HTTPS address opens the cited location. Open either report
-  under **Sources** and use **Copy link** to cite a public report. Return to the comparison
-  at the link you followed. Returning to the directory restores the selected report, page
-  and comparison link.
+  under **Sources** and use **Copy link** to cite a public report. **Back to this comparison**
+  restores the original pair at the link you followed. **Start a new comparison with this report**
+  makes the open report A and lists reports for its benchmark. Returning from a comparison to
+  the directory restores the selected report, page and comparison link.
 - **Publish a version** opens an independent form. The Subject is preselected when opened from the
   Subject directory. Choose the scoring method, visibility and tasks. A successful submission opens
   the immutable version. Withdrawal returns to its Subject directory.
@@ -106,7 +109,10 @@ measurements. Review the import in Studio before sharing it. Ballots, reader res
 and private execution settings stay out of the file.
 
 Storybook **Pages / Discover / Benchmarks** uses fictional examples.
-**Reports** includes a second page for comparison. **Compared Reports** shows two sources with
+In **Reports**, select Station Lab’s **Service disruption notices** on page two. Return to
+page one and compare it with the same publisher’s **Timetable extraction**. Both use accuracy
+in percent. Check the conditions, table references and releases before choosing the second report.
+**Compared Reports** shows two sources with
 partial overlap. **Compared Releases** pairs two single-release reports. **Repeated Evidence**
 uses a link and a URL citation from the same paper. Inspect the repeated score, the score and sample
 size conflicts and the zero with one missing sample size. **Missing Conditions** shows incompatible measures.

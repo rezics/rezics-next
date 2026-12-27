@@ -130,7 +130,9 @@ require that exact row in the parent’s current forward list. Changing the pare
 After switching to the ordinary online outline, return to its **Read online** tab. Leave the previous
 catalogue row and search token on the catalogue side.
 
-The list reveals eight rows at a time. **Go to chapter** looks up the printed position. A gap shows the
+The list reveals eight rows at a time. In **Go to chapter**, enter a printed number and press Enter
+or use the arrow in the field. **First page** clears the number and returns focus to the field.
+In **Edit chapters**, this also keeps the entries already checked. A gap in Contents shows the
 surrounding rows without selecting a substitute. Ties stay in native order. Selecting a row stores the
 Chapter ID, statement ID and numeric position (or the unnumbered group) in the parent Contents address.
 A cold return reads at that key and strictly before it, up to 24 placements per direction. Each request

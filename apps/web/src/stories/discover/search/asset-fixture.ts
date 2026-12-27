@@ -94,6 +94,7 @@ export const inspectionReads: string[] = [];
 export function prepareAssetSearch({
   includeBeacon = false,
   indexNotReady = false,
+  firstFacetStatus = 200,
   inspect = false,
   interrupted = false,
   partialSheet = false,
@@ -174,7 +175,13 @@ export function prepareAssetSearch({
         matches(item, filter) &&
         [item.labels.en, item.descriptions.en].some((value) => value?.toLowerCase().includes(term)),
     );
-    if ('facets' in body) return Response.json(facets(rows, body));
+    if ('facets' in body) {
+      const status = firstFacetStatus;
+      firstFacetStatus = 200;
+      if (status !== 200)
+        return Response.json({ code: status === 202 ? 'preparing' : 'service_unavailable' }, { status });
+      return Response.json(facets(rows, body));
+    }
     // Header previews request one or three results. Keep the actual submitted search for the story.
     if (body.limit === 10) {
       submitted = body;

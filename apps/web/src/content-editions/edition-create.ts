@@ -72,6 +72,9 @@ export interface EditionCreateApi {
 export type EditionPublicationState = {
   source: EditionCreateSource | null;
   identity: EditionSourceIdentity | null;
+  /** Null means no replacement in progress. Clearing the text can be part of editing a link. */
+  sourceLink: string | null;
+  previousSource: EditionSourceIdentity | null;
   targetSubjectId: string;
   edition: EditionMetadata | null;
   knownEditionId: string | null;
@@ -86,6 +89,8 @@ export type EditionPublicationState = {
 const emptyPublicationState = (): EditionPublicationState => ({
   source: null,
   identity: null,
+  sourceLink: null,
+  previousSource: null,
   targetSubjectId: '',
   edition: null,
   knownEditionId: null,
@@ -213,6 +218,8 @@ export class EditionPublicationController {
       resumeEditionId: editionId,
       knownEditionId: editionId,
       identity: null,
+      sourceLink: null,
+      previousSource: null,
       source: null,
       targetSubjectId: '',
       failure: null,
@@ -234,10 +241,26 @@ export class EditionPublicationController {
         busy: false,
       });
   }
-  async select(identity: EditionSourceIdentity) {
+  setSourceLink(sourceLink: string | null) {
+    const { busy, intent, edition, resumeEditionId } = this.state;
+    if (this.retired || busy || intent || edition || resumeEditionId !== null) return;
+    this.set({ sourceLink });
+  }
+  async select(identity: EditionSourceIdentity, sourceLink: string | null = null) {
     if (this.retired || this.state.intent || this.state.edition || this.state.resumeEditionId !== null) return;
     const generation = ++this.generation;
-    this.set({ identity, source: null, targetSubjectId: '', failure: null, review: null, busy: true });
+    // A failed replacement can return by exact read only. Never keep the old document or its images.
+    const previousSource = this.state.source ? this.state.identity : this.state.previousSource;
+    this.set({
+      identity,
+      sourceLink,
+      previousSource,
+      source: null,
+      targetSubjectId: '',
+      failure: null,
+      review: null,
+      busy: true,
+    });
     let result: EditionSourceRead;
     try {
       result = await this.api.source(identity);
@@ -250,7 +273,7 @@ export class EditionPublicationController {
       result.source.postId === identity.postId &&
       result.source.revisionId === identity.revisionId
     )
-      this.set({ source: result.source, busy: false });
+      this.set({ source: result.source, previousSource: null, sourceLink: null, busy: false });
     else
       this.set({
         failure: result.kind === 'source' ? { kind: 'unavailable', status: 502, reason: 'binding' } : result,
@@ -278,6 +301,7 @@ export class EditionPublicationController {
       edition ||
       this.state.resumeEditionId !== null ||
       failure ||
+      this.state.sourceLink !== null ||
       !source?.subjectIds.includes(targetSubjectId)
     )
       return;
