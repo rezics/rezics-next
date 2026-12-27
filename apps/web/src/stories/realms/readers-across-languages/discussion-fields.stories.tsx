@@ -122,7 +122,10 @@ export const FindAcrossFields: Story = {
     await userEvent.type(find, 'reading{Enter}');
     const topic = await view.findByRole('link', { name: 'Topic › Group reading' });
     const reading = view.getByRole('link', { name: exact });
-    await expect(reading).toHaveAttribute('href', managedHref('/' + getLocale() + home, { filters: readingSection }));
+    await expect(reading).toHaveAttribute(
+      'href',
+      managedHref('/' + getLocale() + byAddress, { filters: readingSection }),
+    );
     await expect(topic.getAttribute('href')).not.toBe(reading.getAttribute('href'));
     await expect(view.queryByRole('link', { name: 'Status' })).toBeNull();
     await expect(view.queryByRole('link', { name: first.title! })).toBeNull();
