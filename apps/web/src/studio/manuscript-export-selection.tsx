@@ -2,7 +2,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ArrowDownNarrowWide, Download, FileText, Printer } from 'lucide-react';
+import { ArrowDownNarrowWide, BookOpen, Download, FileText, Printer } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -10,6 +10,9 @@ import { ResourceIdentifier } from '../resource-identifier';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { languageName } from '../subject/language';
 import { manuscriptCopy } from './manuscript-editor-copy';
+import type { EpubProof } from './manuscript-epub';
+import { ManuscriptEpubProof } from './manuscript-epub-proof';
+import { epubCopy } from './manuscript-epub-copy';
 import { ManuscriptProof, fitsProof } from './manuscript-proof';
 import { proofCopy } from './manuscript-proof-copy';
 import { exportCopy } from './manuscript-export-copy';
@@ -31,7 +34,7 @@ type Props = {
   busy: boolean;
   onSettings: () => void;
   onReturn: () => void;
-  onDeliver: (file: ManuscriptPreview, print?: () => void) => void;
+  onDeliver: (file: ManuscriptPreview, output?: (() => void) | EpubProof) => void;
   children: ReactNode;
 };
 
@@ -90,7 +93,8 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
   const [query, setQuery] = useState('');
   const [shortest, setShortest] = useState(false);
   const [file, setFile] = useState<ManuscriptPreview>();
-  const [proof, setProof] = useState(false);
+  const [output, setOutput] = useState<'text' | 'paper' | 'epub'>('text');
+  const [epubTitle, setEpubTitle] = useState(title);
   const [previewPage, setPreviewPage] = useState(1);
   const [problem, setProblem] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -121,15 +125,19 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
     heading.current?.scrollIntoView({ block: 'start' });
   }, [file]);
 
-  function preview(paper: boolean) {
+  function preview(kind: typeof output) {
     try {
       const ready = job.preview(excluded);
-      if (paper && !fitsProof(ready, selected)) {
+      if (kind === 'paper' && !fitsProof(ready, selected)) {
         setProblem(proofCopy[locale].limit);
         return;
       }
+      if (kind === 'epub' && ready.blob.size > 4 * 1024 * 1024) {
+        setProblem(epubCopy[locale].failed);
+        return;
+      }
       setProblem(undefined);
-      setProof(paper);
+      setOutput(kind);
       setFile(ready);
       setPreviewPage(1);
     } catch (error) {
@@ -187,7 +195,24 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
               </p>
             )}
           </div>
-          {proof ? (
+          {output === 'epub' ? (
+            <ManuscriptEpubProof
+              locale={locale}
+              format={format}
+              byline={options.byline}
+              rows={selected}
+              title={epubTitle}
+              onTitle={(value) => {
+                setEpubTitle(value);
+                onReturn();
+              }}
+              busy={busy}
+              onEdit={edit}
+              onDownload={(proof) => onDeliver(file, proof)}
+            >
+              {children}
+            </ManuscriptEpubProof>
+          ) : output === 'paper' ? (
             <ManuscriptProof
               locale={locale}
               format={format}
@@ -247,7 +272,12 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
         <>
           <div className="grid gap-2">
             <div className="flex flex-wrap gap-2">
-              <Button type="button" className="ui-control" disabled={!!blocked || empty} onClick={() => preview(false)}>
+              <Button
+                type="button"
+                className="ui-control"
+                disabled={!!blocked || empty}
+                onClick={() => preview('text')}
+              >
                 <FileText aria-hidden />
                 {copy.preview}
               </Button>
@@ -256,11 +286,23 @@ export function ManuscriptSelection({ review, job, locale, busy, onSettings, onR
                 className="ui-control"
                 variant="outline"
                 disabled={!!blocked || empty}
-                onClick={() => preview(true)}
+                onClick={() => preview('paper')}
               >
                 <Printer aria-hidden />
                 {proofCopy[locale].proof}
               </Button>
+              {chapters > 0 && (
+                <Button
+                  type="button"
+                  className="ui-control"
+                  variant="outline"
+                  disabled={!!blocked || empty}
+                  onClick={() => preview('epub')}
+                >
+                  <BookOpen aria-hidden />
+                  {epubCopy[locale].proof}
+                </Button>
+              )}
               <Button type="button" className="ui-control" variant="ghost" onClick={onSettings}>
                 {copy.settings}
               </Button>

@@ -91,6 +91,7 @@ type Scenario =
   | 'placed'
   | 'export'
   | 'export-proof'
+  | 'export-epub'
   | 'export-long'
   | 'export-changed'
   | 'saved'
@@ -123,7 +124,8 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     audit || problems || configuredOpening || scenario === 'trial' || scenario === 'translation' || review;
   const renamed = scenario === 'opening-update' || scenario === 'share-withdrawn' || scenario === 'first-references';
   let shared = false;
-  const exportBook = scenario === 'export' || scenario === 'export-proof' || scenario === 'export-changed';
+  const exportBook =
+    scenario === 'export' || scenario === 'export-proof' || scenario === 'export-epub' || scenario === 'export-changed';
   let changeAfterReview = scenario === 'export-changed';
   let readingExport = false;
   const manyPlaced = scenario === 'placed' || exportBook || scenario === 'export-long';
@@ -287,6 +289,12 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       [20, 'Somewhere behind us a bell began to ring. The deckhand put down his rope and turned to listen.'],
       [21, 'I gave Mara the return ticket. She tucked it under the brass latch and we walked home together.'],
     ]);
+    if (scenario === 'export-epub') {
+      crossings.set(
+        13,
+        'At four the lights returned. I could see Mara in the watch room.\nShe raised a lantern and I raised mine.',
+      );
+    }
     if (scenario === 'export-proof') {
       crossings.set(
         12,

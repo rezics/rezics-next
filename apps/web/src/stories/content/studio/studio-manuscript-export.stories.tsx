@@ -104,6 +104,13 @@ export const PaperProof: Story = {
   render: () => <PageStory path={bookPath + '&chapter=drafts'} {...manuscriptPreview} prepareFixture={proof} />,
 };
 
+const epub = prepareManuscript('export-epub');
+
+export const EpubProof: Story = {
+  name: 'Read both night watches in an EPUB proof',
+  render: () => <PageStory path={bookPath + '&chapter=drafts'} {...manuscriptPreview} prepareFixture={epub} />,
+};
+
 const openingOnly = prepareManuscript('saved');
 
 export const OpeningOnly: Story = {
