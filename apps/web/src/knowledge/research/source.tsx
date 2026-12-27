@@ -12,7 +12,8 @@ import { KnowledgeDetails, knowledgeControl, knowledgeLink } from '../workspace'
 import { KnowledgeReferenceList } from '../reference-view';
 import { knowledgeExactHref, type KnowledgePublicDocument } from '../public-read';
 import { VersionTrail, type VersionProps } from './versions';
-import { exactSource, passages, sourceHref, type Finding } from './evidence';
+import { researchTextLimits, type Finding } from './draft';
+import { exactSource, passages, sourceHref } from './evidence';
 
 export function findingLabels(): Record<Finding, string> {
   return { supports: m.research_supports(), challenges: m.research_challenges(), unclear: m.research_unclear() };
@@ -306,7 +307,7 @@ export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess
                 <Textarea
                   rows={2}
                   className="min-h-16 font-normal"
-                  maxLength={1200}
+                  maxLength={researchTextLimits.comment}
                   value={comment}
                   onChange={(e) => onComment(e.target.value)}
                 />
