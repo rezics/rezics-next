@@ -97,6 +97,14 @@ When the overview remains available, a missing named view can return there with 
 A missing account can reach [Not Found](../../src/features/pages/agent-actions.ts#L26).
 The contribution patterns isolate one list. Use the routed return examples to exercise the address and history.
 
+In Posts, `RecoveringReading` stops with the image withheld. `RestoredReading` retries the same reader’s
+settings and opens the restored image credit beside the original profile identity.
+
+The old Collections links enter the named route with a cursor. The public overview no longer publishes
+Collections, so both readers see the unavailable-view notice on that profile. The redirect drops the cursor
+and retains the unrelated query and fragment. The guest’s Follow link carries that return address.
+The member can follow publicly. Neither example signs in or follows anyone.
+
 | Route | Outcome | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/@{$handle}_.$view.tsx | Return to the exact Post or Thread from Posts | Guest | apps/web/src/stories/account/profile/public-contributions.stories.tsx#RoutedActivityBack |
@@ -104,7 +112,7 @@ The contribution patterns isolate one list. Use the routed return examples to ex
 | apps/web/src/routes/@{$handle}_.$view.tsx | Return after the selected reply was withdrawn | Guest | apps/web/src/stories/account/profile/public-contributions.stories.tsx#RoutedActivityBackAfterWithdrawal |
 | apps/web/src/routes/@{$handle}_.$view.tsx | Read Posts with admitted profile media | Member | apps/web/src/stories/account/profile/public-contributions.stories.tsx#AdmittedReading |
 | apps/web/src/routes/@{$handle}_.$view.tsx | See withheld media after a reading preference failure in Posts | Member | apps/web/src/stories/account/profile/public-contributions.stories.tsx#RecoveringReading |
-| apps/web/src/routes/@{$handle}_.$view.tsx | Restore the media and credit after a failed preference reread | Member | missing |
+| apps/web/src/routes/@{$handle}_.$view.tsx | Restore the media and credit after a failed preference reread | Member | apps/web/src/stories/account/profile/public-contributions.stories.tsx#RestoredReading |
 | apps/web/src/routes/@{$handle}_.$view.tsx | See an empty Posts list without a next page (contribution pattern) | Guest | apps/web/src/stories/account/profile/public-contributions.stories.tsx#DedicatedEmpty |
 | apps/web/src/routes/@{$handle}_.$view.tsx | See Retry on unavailable Posts (contribution pattern) | Guest | apps/web/src/stories/account/profile/public-contributions.stories.tsx#DedicatedUnavailable |
 | apps/web/src/routes/@{$handle}_.$view.tsx | See an access refusal in place of Collections (contribution pattern) | Guest | apps/web/src/stories/account/profile/public-contributions.stories.tsx#DedicatedDenied |
@@ -112,7 +120,8 @@ The contribution patterns isolate one list. Use the routed return examples to ex
 | apps/web/src/routes/@{$handle}_.$view.tsx | Page through Collections and retain position on an access change | Guest | apps/web/src/stories/account/profile/public-contributions.stories.tsx#LargeCollectionsPagination |
 | apps/web/src/routes/@{$handle}_.$view.tsx | Find the restart link for an expired Realms cursor (Realms pattern) | Guest | apps/web/src/stories/account/profile/public-realms.stories.tsx#ExpiredContinuation |
 | apps/web/src/routes/@{$handle}_.$view.tsx | Find the next page when all current rows are hidden (Realms pattern) | Guest | apps/web/src/stories/account/profile/public-realms.stories.tsx#HiddenRows |
-| apps/web/src/routes/@{$handle}_.$view.tsx | Open a withdrawn Collections link and recognize the overview fallback | Guest, member | missing |
+| apps/web/src/routes/@{$handle}_.$view.tsx | Open a withdrawn Collections link and recognize the overview fallback | Guest | apps/web/src/stories/account/profile/public-contributions.stories.tsx#WithdrawnCollections |
+| apps/web/src/routes/@{$handle}_.$view.tsx | Open a withdrawn Collections link and recognize the overview fallback | Member | apps/web/src/stories/account/profile/public-contributions.stories.tsx#WithdrawnCollectionsAsMember |
 
 ## Root shell
 

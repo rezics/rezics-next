@@ -1,4 +1,6 @@
 import { pickText } from '@rezics/composition';
+import type { BulkOperation, BulkOutcomes } from '../../library/bulk-operation-recovery-native';
+import { storyAccountId, storyViewerId } from './identities';
 import type { FakeRoute } from '../fake-modules.ts';
 import type { KernelRecording } from '../fake.ts';
 import recordedSubject from '../recorded/subject.json';
@@ -15,6 +17,7 @@ const outcomes: Record<string, string> = {
   '01a17a3b-6bab-705b-935e-d6dc0cacd82d': 'expired',
 };
 type SubjectUndoVisit = {
+  report?: { operation: BulkOperation; page: BulkOutcomes; restored: string[] };
   outcome: 'ok' | 'occupied' | 'stale' | 'expired';
   status: 'initial' | 'removed' | 'restored' | 'occupied';
 };
@@ -26,6 +29,17 @@ export function prepareSubjectEntryUndo(outcome: SubjectUndoVisit['outcome']) {
   return () => {
     if (selected === visit) selected = undefined;
   };
+}
+
+export function prepareRemovalReport(operation: BulkOperation, page: BulkOutcomes) {
+  const visit: SubjectUndoVisit = { outcome: 'ok', status: 'removed', report: { operation, page, restored: [] } };
+  selected = visit;
+  return () => {
+    if (selected === visit) selected = undefined;
+  };
+}
+export function restoredReportEntries() {
+  return selected?.report?.restored;
 }
 
 function subjectVisit(id: string) {
@@ -107,6 +121,17 @@ const restore: FakeRoute['story'] = async ({ request, match, recordings }) => {
     if (visit && reason === 'occupied') visit.status = 'occupied';
     return { status: 409, code: `library_entry_restore_${reason}`, title: `library_entry_restore_${reason}` };
   }
+  if (visit?.report) {
+    if (storyAccountId() !== storyViewerId) return { status: 403, code: 'forbidden' };
+    const effect = visit.report.page.outcomes.find((row) => row.subjectId === id && row.state === 'applied');
+    if (
+      visit.status !== 'removed' ||
+      effect?.deletion?.deletionId !== deletionId ||
+      effect.deletion.revision !== revision
+    )
+      return { status: 409, code: 'library_entry_restore_stale' };
+    visit.report.restored.push(id);
+  }
   if (visit) visit.status = 'restored';
   return {
     status: 200,
@@ -115,6 +140,19 @@ const restore: FakeRoute['story'] = async ({ request, match, recordings }) => {
 };
 // Auto-discovered by fake-modules.ts; no recorded response or earlier module registration changes.
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: /^\/v1\/libraryOperations\/([^/]+)(\/outcomes)?$/,
+    story: ({ match, request }) => {
+      const report = selected?.report;
+      if (!report || match?.[1] !== report.operation.id) return;
+      if (storyAccountId() !== storyViewerId) return { status: 403, code: 'forbidden' };
+      if (!match[2]) return { status: 200, operation: report.operation };
+      const params = new URL(request.url).searchParams;
+      if (params.get('limit') !== '20' || params.has('cursor')) return { status: 400, code: 'invalid_request' };
+      return { status: 200, ...report.page };
+    },
+  },
   { method: 'DELETE', path: /^\/v1\/libraryEntries\/([^/]+)$/, story: remove, fixture: remove },
   { method: 'GET', path: /^\/v1\/libraryEntries\/([^/]+)$/, story: read, fixture: read },
   { method: 'POST', path: /^\/v1\/libraryEntries\/([^/]+):restore$/, story: restore, fixture: restore },

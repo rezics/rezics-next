@@ -2,7 +2,7 @@ import { IdentifierDetail } from '../../resource-identifier';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { useState } from 'react';
-import { TriangleAlert } from 'lucide-react';
+import { ArrowUp, TriangleAlert } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { sourceAdmissionBlock } from '../rich-private-entry/admission';
 import { ImportSourceChecks, ImportSourceFields, ImportSourceReference } from '../rich-private-entry/source-confirm';
@@ -31,6 +31,7 @@ export function MalConfirmPage({
   question,
   voteReadbacks,
   onBack,
+  onShowRetry,
   onConfirm,
   onConfirmSource,
 }: {
@@ -42,6 +43,7 @@ export function MalConfirmPage({
   question: MalQuestion | null;
   voteReadbacks: Map<string, MalOwnVoteReadback>;
   onBack: () => void;
+  onShowRetry?: (() => void) | undefined;
   onConfirm: (scoreConsents: Set<string>) => void;
   onConfirmSource: (choice: { privacy?: boolean; timestamps?: boolean }) => void;
 }) {
@@ -72,7 +74,9 @@ export function MalConfirmPage({
     });
   return (
     <section className="space-y-4" data-mal-stage="confirm">
-      <h2 className="text-xl font-semibold">{m.library_import_confirm()}</h2>
+      <h2 className="text-xl font-semibold">
+        {onShowRetry ? m.library_mal_submitted_changes() : m.library_import_confirm()}
+      </h2>
       <p>{m.library_mal_confirm_help({ count: ready.length })}</p>
       <ImportBatchList>
         {ready.map((row) => {
@@ -241,14 +245,26 @@ export function MalConfirmPage({
         onPrivacy={(privacy) => onConfirmSource({ privacy })}
         onTimestamps={(timestamps) => onConfirmSource({ timestamps })}
       />
-      <div className="flex flex-wrap gap-3">
-        <ImportAction type="button" variant="outline" disabled={busy} onClick={onBack}>
-          {m.library_mal_return_review()}
+      {onShowRetry ? (
+        <ImportAction type="button" variant="outline" onClick={onShowRetry}>
+          <ArrowUp aria-hidden />
+          {m.library_mal_show_retry()}
         </ImportAction>
-        <ImportAction type="button" disabled={gated} onClick={() => onConfirm(new Set(scoreConsents))} aria-busy={busy}>
-          {busy ? m.library_mal_confirming() : m.library_mal_confirm()}
-        </ImportAction>
-      </div>
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          <ImportAction type="button" variant="outline" disabled={busy} onClick={onBack}>
+            {m.library_mal_return_review()}
+          </ImportAction>
+          <ImportAction
+            type="button"
+            disabled={gated}
+            onClick={() => onConfirm(new Set(scoreConsents))}
+            aria-busy={busy}
+          >
+            {busy ? m.library_mal_confirming() : m.library_mal_confirm()}
+          </ImportAction>
+        </div>
+      )}
     </section>
   );
 }

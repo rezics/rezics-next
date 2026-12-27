@@ -1,6 +1,6 @@
 import { routeOf } from '../route/route.ts';
 import { FACET_PREPARATION_LIFETIME_MS } from './facet-discovery-native.ts';
-import { isTypeFacetCapture } from './public-filter-capture-dependencies.ts';
+import { isPreparedTypeFacet, isTypeFacetCapture } from './public-filter-capture-dependencies.ts';
 import { bookBindingStep, bookCostShare, type BindingStep } from '../request/book-binding-steps.ts';
 import {
   DISCOVERY_BOOK_RANK_CUT_KEYS,
@@ -860,16 +860,8 @@ export async function readPublicFilterRepairSettlement(
     const subjectPublication =
       publicationRepair.getStore()?.job === input.execution && !('representation' in initial.definition.capture);
     const q = input.queried;
-    const typeFacet = isTypeFacetCapture(initial.definition.capture);
-    if (
-      'typeFacet' in initial.definition.capture &&
-      (!typeFacet ||
-        subjectPublication ||
-        q.snapshot.kind !== 'prepared' ||
-        !/subjects-g[1-9][0-9]*$/.test(q.consumer.physicalTarget) ||
-        initial.definition.readDefinition !== q.consumer.readDefinition ||
-        !initial.definition.dependencyKeys.some((key) => key.kind === 'type'))
-    )
+    const typeFacet = isPreparedTypeFacet(initial.definition, q);
+    if ('typeFacet' in initial.definition.capture && (!typeFacet || subjectPublication))
       throw new Failure('binding_mismatch');
     const statementFacet =
       !subjectPublication && q.snapshot.kind === 'prepared' && 'facetPopulation' in initial.definition.capture

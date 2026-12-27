@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { Pencil, Rss } from 'lucide-react';
-import { useContext, useState, type MouseEvent } from 'react';
+import { useContext, useState, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { isGeneralSearchPath } from '../search/search-address';
 import type { SearchLoaderDeps } from '../search/search-params';
@@ -32,12 +32,13 @@ type SaveProps = {
   locale: string;
   state: SearchLoaderDeps;
   title?: string | undefined;
+  criteria?: ReactNode;
   compact?: boolean;
   signInHref?: string | undefined;
   onOpen?: ((target: MouseEvent<HTMLAnchorElement> | string) => void) | undefined;
 };
 
-export function SaveSearchFeed({ locale, state, title, compact, signInHref, onOpen }: SaveProps) {
+export function SaveSearchFeed({ locale, state, title, criteria, compact, signInHref, onOpen }: SaveProps) {
   const { settings, save, pending, failed, feedSession } = useContext(SidebarContext);
   const router = useRouter({ warn: false });
   const query = searchFeedQuery(state);
@@ -72,6 +73,7 @@ export function SaveSearchFeed({ locale, state, title, compact, signInHref, onOp
   return (
     <SearchDialog
       key={query}
+      criteria={criteria}
       onOpen={onOpen}
       locale={locale}
       edit={edit}
@@ -111,7 +113,7 @@ export function ManageSearchFeed({ feed, locale }: { feed: SearchFeed; locale: s
   );
 }
 
-type EditorProps = Pick<SaveProps, 'onOpen'> & {
+type EditorProps = Pick<SaveProps, 'onOpen' | 'criteria'> & {
   locale: string;
   edit?: SearchFeed | undefined;
   query: string;
@@ -129,7 +131,7 @@ function SearchDialog({ trigger, ...props }: EditorProps & { trigger: React.Reac
   );
 }
 
-function SearchForm({ locale, edit, query, name, close, onOpen }: EditorProps & { close(): void }) {
+function SearchForm({ locale, edit, query, name, criteria, close, onOpen }: EditorProps & { close(): void }) {
   const router = useRouter();
   const { settings, busy, save } = useContext(SidebarContext);
   const [id] = useState(() => edit?.id ?? crypto.randomUUID());
@@ -181,6 +183,7 @@ function SearchForm({ locale, edit, query, name, close, onOpen }: EditorProps & 
             ? m.feeds_search_replace({ feed: edit.title, search: name! })
             : m.feeds_search_private()}
       </DialogDescription>
+      {!remove && criteria}
       <form
         className="grid gap-4"
         onSubmit={(event) => {

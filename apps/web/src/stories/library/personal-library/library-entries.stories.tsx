@@ -1,3 +1,4 @@
+import { currentList } from '../current-list';
 import { chooseSelectValue } from '../../support/select-option';
 import { chooseShelfView, openLibraryMenu, phoneLibrary } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -277,6 +278,47 @@ export const SelectedLoadedPage: Story = {
     await userEvent.click(select);
     await expect(await canvas.findByRole('region', { name: m.library_selection_heading() })).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.library_selection_clear() })).toBeEnabled();
+  },
+};
+
+const shelf = currentList('personal-library-current');
+
+export const SelectionRefused: Story = {
+  ...SelectedLoadedPage,
+  tags: ['!dev', 'interaction'],
+  name: 'Interaction · deny a new read while the loaded page is selected',
+  beforeEach: () => {
+    memberShelf('populated');
+    return () => setLibraryEntriesStoryMode('recorded');
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={pagePaths['library-entries']}
+      prepareFixture={prepareLibraryChapter}
+      accountId={chapterReaderId}
+      onReady={shelf.onReady}
+    />
+  ),
+  play: async (context) => {
+    await SelectedLoadedPage.play!(context);
+    const { canvas, canvasElement } = context;
+    const selection = canvas.getByRole('region', { name: m.library_selection_heading() });
+    const list = canvasElement.querySelector('[data-personal-library-shelf-focus]')!;
+    await expect(list).toHaveTextContent(
+      displayLibraryTitle(entries.libraryEntries[0]!.subject.label, getLocale()).text,
+    );
+    setLibraryMemberStoryState('denied');
+    await shelf.reread();
+    await expect(await canvas.findByText(m.library_sort_denied())).toBeVisible();
+    await expect(selection).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('region', { name: m.library_selection_heading() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_selection_clear() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_selection_start() })).toBeNull();
+    await expect(mountedShelfRows(canvasElement)).toHaveLength(0);
+    const chapters = canvas.getByRole('region', { name: m.library_hosted_title() });
+    await expect(await within(chapters).findByRole('link')).toHaveAttribute('hreflang', 'fr');
   },
 };
 
