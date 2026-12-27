@@ -356,7 +356,7 @@ export function recipeCookingExample(fixture: ReturnType<typeof recipeFixture>, 
     ['Parsley', undefined, 'To taste'],
   ] as const;
   fields['wdt:P186'] = ingredients.map(([name, amount, note], index) => {
-    const id = index ? crypto.randomUUID() : ingredientId;
+    const id = index ? '00000000-0000-4000-8000-00000000f01' + index : ingredientId;
     fixture.publicRead.related[id] = { labels: { en: name }, type: 'wd:Q2095' };
     return {
       ...structuredClone(material),
