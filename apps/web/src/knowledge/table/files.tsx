@@ -24,6 +24,7 @@ export function TableFiles({
   replace: (table: ResearchTable) => void;
   confirm: () => void;
 }) {
+  const populated = !!(table.rows.length || table.properties?.length || table.views?.length);
   const picker = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [review, setReview] = useState<Review>();
@@ -61,6 +62,7 @@ export function TableFiles({
       <input
         ref={picker}
         type="file"
+        aria-label={copy.open}
         hidden
         accept=".json,application/json"
         onChange={(event) => {
@@ -81,7 +83,7 @@ export function TableFiles({
         <FolderOpen aria-hidden />
         {copy.open}
       </Button>
-      {(table.rows.length > 0 || dirty) && (
+      {(populated || dirty) && (
         <Button
           className={knowledgeControl}
           variant="outline"
@@ -114,6 +116,16 @@ export function TableFiles({
             <p>
               <bdi>{review.name}</bdi> · {copy.records} {review.table.rows.length}
             </p>
+            {!!review.table.properties?.length && (
+              <p className="text-sm">
+                {copy.properties} · {review.table.properties.map((p) => p.name).join(' · ')}
+              </p>
+            )}
+            {review.table.views?.[0] && (
+              <p className="text-sm">
+                {m.library_view()} · <bdi>{review.table.views[0].name}</bdi>
+              </p>
+            )}
             <ul className="divide-y divide-border text-sm">
               {review.table.rows.slice(0, 3).map((row) => (
                 <li key={row.id} className="py-2">
@@ -139,7 +151,7 @@ export function TableFiles({
                   setReview(undefined);
                 }}
               >
-                {dirty || table.rows.length ? copy.replace : copy.open}
+                {dirty || populated ? copy.replace : copy.open}
               </Button>
             </div>
           </div>
@@ -148,6 +160,7 @@ export function TableFiles({
             <DownloadReview
               json={review.json}
               copy={copy}
+              first={table.views?.[0]?.name}
               confirm={() => {
                 confirm();
                 setReview(undefined);
@@ -160,7 +173,17 @@ export function TableFiles({
   );
 }
 
-function DownloadReview({ json, copy, confirm }: { json: string; copy: TableCopy; confirm: () => void }) {
+function DownloadReview({
+  json,
+  copy,
+  first,
+  confirm,
+}: {
+  first: string | undefined;
+  json: string;
+  copy: TableCopy;
+  confirm: () => void;
+}) {
   const [delivery, setDelivery] = useState<'requested' | 'blocked' | 'copied'>();
   const preview = useRef<HTMLTextAreaElement>(null);
   function select() {
@@ -181,6 +204,11 @@ function DownloadReview({ json, copy, confirm }: { json: string; copy: TableCopy
   return (
     <div className="space-y-3 text-sm">
       <p>{copy.check}</p>
+      {first && (
+        <p className="[overflow-wrap:anywhere]">
+          {copy.reopen} · <bdi>{first}</bdi>
+        </p>
+      )}
       <Button className={knowledgeControl} onClick={download}>
         <Download aria-hidden />
         {m.notes_export_download()} JSON
