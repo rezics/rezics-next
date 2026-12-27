@@ -11,6 +11,11 @@ test('conflict and canceled Save As retain dirty bytes and original visit until 
 
   const files: LocalFilePort = {
     open: async () => ({ handle: openHandle, name: openHandle + '.md', source: disk.get(openHandle)! }),
+    writeProof: async (name, source) => {
+      if (cancel) return null;
+      disk.set(name, source);
+      return name;
+    },
     release: async () => undefined,
     save: async (handle) => ({
       status: 'conflict',
@@ -46,11 +51,19 @@ test('conflict and canceled Save As retain dirty bytes and original visit until 
   expect(session.conflict?.recoveryName).toBe('rezics-recovery-test/previous.markdown');
   expect(disk.get('original')).toBe(externalSource);
 
+  const proof = { source: mine, parts: [mine.slice(0, mine.indexOf('[['))] };
+  expect(await session.saveProof(proof)).toBeNull();
+  cancel = false;
+  expect(await session.saveProof(proof)).toBe('original-proof.md');
+  expect(disk.get('original-proof.md')).toBe('\uFEFF# 章\r\n');
+  expect(session.isCurrent(initial)).toBe(true);
+  expect(session.dirty).toBe(true);
+  expect(session.name).toBe('original.md');
+
   session.keepBuffer();
   expect(session.conflict).toBeNull();
   expect(session.isCurrent(initial)).toBe(false);
   expect(session.source).toBe(mine);
-  cancel = false;
   await session.saveAs();
   expect(session.name).toBe('copy.md');
   expect(session.dirty).toBe(false);
@@ -67,6 +80,7 @@ test('an open chooser fences edits and only a successful open replaces the curre
   let next = Promise.resolve<OpenedManuscript | null>({ name: 'one.md', handle: 'one', source: 'Initial' });
   const session = new LocalSession({
     open: () => next,
+    writeProof: async () => null,
     release: async () => undefined,
     save: async () => {
       throw new Error('unexpected save');
@@ -106,6 +120,7 @@ test('a save result acknowledges only the bytes submitted to the host', async ()
   const file = { handle: 'one', name: 'one.md' };
   const session = new LocalSession({
     open: async () => ({ ...file, source: 'Original' }),
+    writeProof: async () => null,
     release: async () => undefined,
     save: (_, source) => {
       expect(source).toBe('Submitted');
@@ -146,6 +161,7 @@ test('New releases the selected file only after discard and starts a separate un
   const copies: [string, string][] = [];
   const session = new LocalSession({
     open: async () => ({ ...file, source: 'Original' }),
+    writeProof: async () => null,
     release: async (handle) => {
       released.push(handle);
       if (released.length === 1) throw new Error('release failed');

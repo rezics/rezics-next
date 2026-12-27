@@ -135,39 +135,42 @@ export async function openGrantedDraft({ original, copy }: MarkdownGrant) {
     }
   }
 
+  async function publish(source: string) {
+    if (Buffer.byteLength(source) > byteLimit) throw new FileFailure('too-large');
+    await checkDirectory();
+    const stage = join(directory, '.draft-' + crypto.randomUUID());
+    const file = await open(stage, 'wx', 0o600);
+    let identity: Identity;
+    let observed: Snapshot | null;
+    try {
+      try {
+        await file.writeFile(source);
+        await file.sync();
+        identity = await file.stat({ bigint: true });
+      } finally {
+        await file.close();
+      }
+      const { changed, snapshot } = await refresh();
+      if (changed) throw new FileFailure('original-changed');
+      observed = snapshot;
+      // Publish only a complete file. A competing creator wins even after staging.
+      await link(stage, copy);
+    } finally {
+      await unlink(stage).catch(() => undefined);
+    }
+    verification.original = await verify('original', observed);
+    verification.copy = await verify('copy', { source, identity });
+    return { handle: 'copy', name: 'copy.md' };
+  }
+
   const files: LocalFilePort = {
     open: async () => ({ handle: 'original', name: 'original.md', source: (await readGranted('original')).source }),
     release: async () => {},
     save: async () => {
       throw new FileFailure('read-only');
     },
-    async saveAs(_, source) {
-      if (Buffer.byteLength(source) > byteLimit) throw new FileFailure('too-large');
-      await checkDirectory();
-      const stage = join(directory, '.draft-' + crypto.randomUUID());
-      const file = await open(stage, 'wx', 0o600);
-      let identity: Identity;
-      let observed: Snapshot | null;
-      try {
-        try {
-          await file.writeFile(source);
-          await file.sync();
-          identity = await file.stat({ bigint: true });
-        } finally {
-          await file.close();
-        }
-        const { changed, snapshot } = await refresh();
-        if (changed) throw new FileFailure('original-changed');
-        observed = snapshot;
-        // Publish only a complete file. A competing creator wins even after staging.
-        await link(stage, copy);
-      } finally {
-        await unlink(stage).catch(() => undefined);
-      }
-      verification.original = await verify('original', observed);
-      verification.copy = await verify('copy', { source, identity });
-      return { handle: 'copy', name: 'copy.md' };
-    },
+    saveAs: (_, source) => publish(source),
+    writeProof: async (_, source) => (await publish(source)).name,
   };
   await checkDirectory();
   const occupied = await lstat(copy).catch((error: NodeJS.ErrnoException) => {
