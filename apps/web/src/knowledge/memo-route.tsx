@@ -71,12 +71,14 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
     return {
       current,
       can: (action) => store.allowed(`knowledge_memo.${action}`),
-      read: async (request) => {
+      read: async (request, signal) => {
         if (!current()) return { state: 'retired' };
         return check(
-          await readKnowledgeMemoVisit({ data: { expected, request }, headers }).catch(() => ({
-            state: 'unavailable' as const,
-          })),
+          await readKnowledgeMemoVisit({ data: { expected, request }, headers, ...(signal ? { signal } : {}) }).catch(
+            () => ({
+              state: 'unavailable' as const,
+            }),
+          ),
         );
       },
       prepare: async () => {

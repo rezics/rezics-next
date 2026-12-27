@@ -1,0 +1,51 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { knowledgeCreateAccount } from '../../../kernel/fake/knowledge-create-entry';
+import { prepareMemos } from '../../../kernel/fake/knowledge-memos';
+import { PageStory } from '../../page';
+
+const meta = {
+  title: 'Content/Knowledge/Memo search',
+  id: 'pages-knowledge-memo-find',
+  parameters: {
+    layout: 'fullscreen',
+    admitted: [
+      'knowledge_memo.list',
+      'knowledge_memo.search',
+      'knowledge_memo.read',
+      'knowledge_memo.revise',
+      'knowledge_memo.create',
+    ],
+    docs: { description: { component: 'Search 1,154 private field notes in a synthetic account.' } },
+  },
+} satisfies Meta;
+export default meta;
+
+function prepare() {
+  const requests = prepareStoryServerRequests();
+  const memos = prepareMemos('find');
+  return () => {
+    memos();
+    requests();
+  };
+}
+
+export const FieldNotes: StoryObj<typeof meta> = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Filter by Estuary and search for kingfisher. Pause and continue, retry after 256, then continue past 1,024. Compare both passages. Open the second match to edit and save. Opening the first preview reveals a concurrent change. Try an absent phrase to finish without hits.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      credentialMode="session"
+      path="/knowledge"
+      prepareFixture={prepare}
+    />
+  ),
+};
