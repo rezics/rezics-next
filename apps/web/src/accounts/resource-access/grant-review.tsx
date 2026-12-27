@@ -45,9 +45,7 @@ export function PermissionExpansion({ actions, exact = true }: { actions: readon
                 <code className="break-all text-xs text-muted-foreground">{permission.identifier}</code>
               )}
             </div>
-            {permission.label === m.access_permission_unknown() && (
-              <p className="text-sm text-muted-foreground">{permission.effect}</p>
-            )}
+            {permission.showEffect && <p className="text-sm text-muted-foreground">{permission.effect}</p>}
           </li>
         );
       })}

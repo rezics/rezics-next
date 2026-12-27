@@ -1,4 +1,16 @@
-import { inspectedEdition, prepareIsbnCorrection, editionContributor } from '../../../kernel/fake/book-identifiers';
+import {
+  acceptedEditionReply,
+  prepareReplyExample,
+  replyEdition,
+  withdrawEditionReply,
+} from '../../../kernel/fake/book-reply-evidence';
+import { exactRevisionHref } from '../../../threads/exact-revision-href';
+import {
+  inspectedEdition,
+  prepareEditionCorrection,
+  prepareIsbnCorrection,
+  editionContributor,
+} from '../../../kernel/fake/book-identifiers';
 import { pickText } from '@rezics/composition';
 import { catalogueEditor } from '../../../features/catalogue/editor-lifetime';
 import accounts from '../../../kernel/recorded/accounts.json';
@@ -19,7 +31,7 @@ import { statementFixture, type StatementScenario } from '../../../kernel/fake/c
 import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
-import { book, bookSubjectMap } from '../../../kernel/fixtures/book-showcase';
+import { book, bookSubjectMap, bookShowcaseDefinitions } from '../../../kernel/fixtures/book-showcase';
 import { subjectHref } from '../../../subject/subject-href';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, PatternStory } from '../../page';
@@ -140,6 +152,80 @@ function bookCorrection() {
   const href = subjectHref({ id: book.id, label }, getLocale()).href;
   return { property, statement, label, href, path: `${href}/edit?${query}` };
 }
+
+function prepareReplyCorrection() {
+  const closeEdition = prepareEditionCorrection();
+  const closeDiscussion = prepareReplyExample();
+  return () => {
+    closeDiscussion();
+    closeEdition();
+  };
+}
+
+export const FromEditionDiscussion: Story = {
+  name: 'From an edition discussion',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={editionContributor}
+      credentialMode="session"
+      prepareFixture={prepareReplyCorrection}
+      path={subjectHref({ id: replyEdition.id, label: replyEdition.labels.en! }, getLocale()).href + '/discussion'}
+      previewNewTabs
+    />
+  ),
+};
+
+export const ReplyWithdrawnDuringReview: Story = {
+  tags: ['!dev'],
+  render: () => {
+    const href = subjectHref({ id: replyEdition.id, label: replyEdition.labels.en! }, getLocale()).href;
+    return (
+      <PageStory
+        visitor="Signed In"
+        accountId={editionContributor}
+        credentialMode="session"
+        prepareFixture={prepareReplyCorrection}
+        path={href + '/edit?reply=' + acceptedEditionReply.postId + '.' + acceptedEditionReply.revisionId}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const label = pickText(
+      bookShowcaseDefinitions.release.properties['schema:numberOfPages']!.labels,
+      getLocale(),
+    ).text;
+    const field = within(await canvas.findByRole('region', { name: label }));
+    await userEvent.click(field.getByRole('button', { name: m.facts_edit_field() }));
+    const amount = await field.findByRole('textbox', { name: m.correction_amount() });
+    const imprint = 'https://lantern-quay.example/editions/9784991000027/imprint';
+    const source = field.getByRole('textbox', { name: m.correction_url() });
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '+356');
+    await userEvent.clear(source);
+    await userEvent.type(source, imprint);
+    await userEvent.click(await field.findByRole('button', { name: m.reply_evidence_cite() }));
+    await expect(field.getAllByRole('textbox', { name: m.correction_url() })[1]).toHaveValue(
+      window.location.origin + exactRevisionHref(acceptedEditionReply, getLocale()),
+    );
+    const send = canvas.getByRole('button', { name: m.facts_submit() });
+    await expect(send).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
+    withdrawEditionReply();
+    await userEvent.click(send);
+    await canvas.findByText(m.reply_evidence_lost());
+    await expect(canvas.queryByText(m.correction_proposed())).toBeNull();
+    await expect(send).toBeDisabled();
+    await userEvent.click(field.getByRole('button', { name: m.correction_remove_reference() }));
+    await userEvent.click(field.getByRole('button', { name: m.contribution_confirm() }));
+    await expect(amount).toHaveValue('+356');
+    await expect(field.getByRole('textbox', { name: m.correction_url() })).toHaveValue(imprint);
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
+    await canvas.findByText(m.correction_proposed());
+  },
+};
 
 export const CitedEdition: Story = {
   render: () => {

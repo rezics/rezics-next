@@ -3,7 +3,9 @@
 Realm Home, Global and Realm discussion lists, and the managed classification directory use the
 [same private watch](../../../../services/kernel/src/content/watches-contract.md#publication-watches-and-private-management).
 A reader has one publication watch per place and publication kind. In-app notification preferences
-and Thread watches for replies remain independent.
+and Thread watches for replies remain independent. To combine Bugs with a tag and an opening
+Subject, use [Saved views](../community/realm-catalogue-navigation.md#saved-discussion-views).
+Subscribing or unsubscribing there leaves the place watch and account notification settings unchanged.
 
 ## Choose the scope
 
@@ -38,7 +40,9 @@ later status check shows a different list.
 The [watch control and Settings](board-watch/choice-admission.ts) observe the signed-in reader’s
 `realm.discussion_classifications` admission. Losing it clears option names, field names and links,
 including any scope arriving from an earlier read. A public directory opening cannot restore these
-details. Restored access needs a fresh watch read. A reader can still stop the watch or switch to
+details. When a watch shows choices, returning to the tab or reconnecting checks the watch itself.
+The directory can stay open after the reader loses access to one protected Realm.
+Restored access needs a fresh watch read. A reader can still stop the watch or switch to
 the whole place with current watch advice. If the first watch read returns choices while the initial
 access decision is pending, the control or Settings can reread the current page once on admission.
 

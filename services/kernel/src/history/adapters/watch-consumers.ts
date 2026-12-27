@@ -13,6 +13,7 @@ function watchReceipts() {
     ['content.thread.reading_position.set', COMMAND_HISTORY_KINDS['content.thread.reading_position.set']],
     ['content.thread.read_frontier.set', COMMAND_HISTORY_KINDS['content.thread.read_frontier.set']],
     ['content.discussion_list.set', COMMAND_HISTORY_KINDS['content.discussion_list.set']],
+    ['content.discussion_view.change', COMMAND_HISTORY_KINDS['content.discussion_view.change']],
   ] as const;
 }
 
@@ -22,6 +23,7 @@ const WATCH_EVENTS = [
   'com.rezics.content.thread.reading-position.changed.v1',
   'com.rezics.content.thread.read-frontier.changed.v1',
   'com.rezics.content.discussion-list.changed.v1',
+  'com.rezics.content.discussion-view.changed.v1',
 ] as const;
 
 /** These copies have no durable response, projection, or work consumer. The minimizers still

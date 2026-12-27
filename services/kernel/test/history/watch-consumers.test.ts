@@ -105,19 +105,26 @@ test('watch copies minimize only after the real account barrier and effects sett
   expect([
     registry.owner('command-receipt/v1', 'content.board.watch')?.name,
     registry.owner('command-receipt/v1', 'content.watch.remove')?.name,
+    registry.owner('command-receipt/v1', 'content.discussion_view.change')?.name,
     registry.owner('outbox-event/v1', 'com.rezics.content.board.watch.changed.v1')?.name,
     registry.owner('outbox-event/v1', 'com.rezics.content.watch.removed.v1')?.name,
+    registry.owner('outbox-event/v1', 'com.rezics.content.discussion-view.changed.v1')?.name,
   ]).toEqual([
     'content.board.watch',
     'content.watch.remove',
+    'content.discussion_view.change',
     'com.rezics.content.board.watch.changed.v1',
     'com.rezics.content.watch.removed.v1',
+    'com.rezics.content.discussion-view.changed.v1',
   ]);
   expect(RECEIPT_OWNER_DISPOSITIONS['content.board.watch'].commandKindId).toBe(
     COMMAND_HISTORY_KINDS['content.board.watch'],
   );
   expect(RECEIPT_OWNER_DISPOSITIONS['content.watch.remove'].commandKindId).toBe(
     COMMAND_HISTORY_KINDS['content.watch.remove'],
+  );
+  expect(RECEIPT_OWNER_DISPOSITIONS['content.discussion_view.change'].commandKindId).toBe(
+    COMMAND_HISTORY_KINDS['content.discussion_view.change'],
   );
   expect(registry.owner('outbox-event/v1', 'com.rezics.content.post.published.v1')).toBeUndefined();
   await deletePersona({ pool: f.db.pool, auth: f.auth }, owner);

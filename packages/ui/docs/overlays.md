@@ -8,6 +8,10 @@ For a button with both a direct action and additional options, see [secondary ac
 
 ## Dialogs and sheets
 
+In a [BottomSheet](../src/components/bottom-sheet.tsx), the title and close action stay
+above the scroll area. The description scrolls with the controls. This keeps a wrapped
+hint clear of field labels as a reader moves through a long filter form.
+
 `DialogContent` and `AlertDialogContent` keep their centered widths and are bounded by the dynamic viewport with safe-area gutters. Their popup is the vertical scroll container, so long forms, descriptions, the close control and final actions stay in one reachable flow. Long unbroken text wraps within the popup. `SheetContent` keeps its selected edge and width, uses the dynamic viewport between safe insets, and scrolls long content inside the panel; `SheetFooter` does not shrink when the panel is constrained. `AlertDialogAction` remains a plain button: the caller performs the confirmed action and decides whether pending work blocks dismissal.
 
 The shared defaults use `cn`'s caller-last class merging. Explicit `className`, `style`, refs and primitive props remain

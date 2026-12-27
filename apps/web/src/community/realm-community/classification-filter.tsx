@@ -1,6 +1,7 @@
 import { EntityPicker, entityPickerDistinctions, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Label } from '@rezics/ui/shadcn/label';
 import { searchContentSubjects } from '../../threads/content-subject-search';
+import { replyLabel } from '../../threads/discussion-activity';
 import type { CommunityVisitApplication } from '../contract/visit';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -12,7 +13,12 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { choiceIds, managedHref, type ManagedFilters } from './managed-address';
-import { canFilterEmpty, type ClassificationLabel, type ManagedPage } from './classification-labels';
+import {
+  canFilterEmpty,
+  canIncludeDescendants,
+  type ClassificationLabel,
+  type ManagedPage,
+} from './classification-labels';
 
 function Toggle({
   checked,
@@ -137,13 +143,12 @@ function FilterDraft({ page, labels, query, path, coverSrc }: FilterProps) {
   });
   const [questionsOnly, questions] = useState(!!query.questionsOnly);
   const [answerStatus, status] = useState(query.answerStatus);
+  const [replyStatus, replies] = useState(query.replyStatus);
   const [selected, select] = useState(() => choiceIds(query.filters));
   const [descendants, include] = useState(!!query.descendants);
   const [any, matchAny] = useState(!!query.match);
   const [empty, without] = useState(query.emptyFieldId ?? '');
-  const hasChildren = selected.some((key) =>
-    page.fields.some((field) => field.options.some((option) => option.parentId === key && labels.has(option.id))),
-  );
+  const offerDescendants = canIncludeDescendants(query, selected, labels);
   const emptyFields = page.fields.filter((field) => canFilterEmpty(field, labels));
   function toggle(key: string, checked: boolean) {
     if (checked && labels.get(key)?.field.id === empty) without('');
@@ -153,12 +158,13 @@ function FilterDraft({ page, labels, query, path, coverSrc }: FilterProps) {
     ...(query.query ? { query: query.query } : {}),
     ...(selected.length ? { filters: selected.join(',') } : {}),
     ...(selected.length > 1 && any ? { match: 'any' } : {}),
-    ...(hasChildren && descendants ? { descendants: 'yes' } : {}),
+    ...(offerDescendants && descendants ? { descendants: 'yes' } : {}),
     ...(empty ? { emptyFieldId: empty } : {}),
     ...(linked[0] ? { subjectId: linked[0].id } : {}),
     ...(query.sort ? { sort: query.sort } : {}),
     ...(questionsOnly ? { questionsOnly: 'yes' } : {}),
     ...(answerStatus ? { answerStatus } : {}),
+    ...(replyStatus ? { replyStatus } : {}),
   });
   return (
     <div className="min-w-0 space-y-3 [&_input]:scroll-mb-24 [&_button]:scroll-mb-24">
@@ -187,7 +193,7 @@ function FilterDraft({ page, labels, query, path, coverSrc }: FilterProps) {
         );
       })}
       {selected.length >= 32 ? <p className="text-sm text-muted-foreground">{m.rcm_filter_limit()}</p> : null}
-      {hasChildren ? (
+      {offerDescendants ? (
         <Toggle checked={descendants} change={include}>
           {m.rcm_descendants()}
         </Toggle>
@@ -200,19 +206,26 @@ function FilterDraft({ page, labels, query, path, coverSrc }: FilterProps) {
       <Toggle checked={questionsOnly} change={questions}>
         {m.board_discussion_questions_only()}
       </Toggle>
-      {page.supportsAnswerStatus ? (
-        <ChoiceField
-          label={m.rcm_acceptance()}
-          wrap
-          value={answerStatus ?? ''}
-          items={[
-            { value: '', label: m.rcm_no_exclusion() },
-            { value: 'accepted', label: m.rcm_accepted() },
-            { value: 'no-accepted-answer', label: m.rcm_unaccepted() },
-          ]}
-          onValueChange={(value) => status(value === 'accepted' || value === 'no-accepted-answer' ? value : undefined)}
-        />
-      ) : null}
+      <ChoiceField
+        label={page.supportsAnswerStatus ? m.discussion_reply_filter() : m.board_question_filter()}
+        wrap
+        value={replyStatus === 'answered' ? 'accepted' : (replyStatus ?? answerStatus ?? '')}
+        items={[
+          { value: '', label: m.rcm_no_exclusion() },
+          { value: 'no-replies', label: m.discussion_no_replies() },
+          { value: 'unaccepted', label: replyLabel('unaccepted', page.supportsAnswerStatus) },
+          ...(page.supportsAnswerStatus
+            ? [
+                { value: 'accepted', label: m.rcm_accepted() },
+                { value: 'no-accepted-answer', label: m.rcm_unaccepted() },
+              ]
+            : []),
+        ]}
+        onValueChange={(value) => {
+          status(value === 'accepted' || value === 'no-accepted-answer' ? value : undefined);
+          replies(value === 'no-replies' || value === 'unaccepted' ? value : undefined);
+        }}
+      />
       {emptyFields.length ? (
         <ChoiceField
           label={m.rcm_without()}

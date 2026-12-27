@@ -37,15 +37,16 @@ import {
 } from './reads.ts';
 import type { ContentReadDependencies, PostEntry, ThreadView, ViewerReactionKind } from './reads.ts';
 import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
-import type { ContentRuntime } from './runtime.ts';
 import type { ViewerActionResources } from '../access/viewer-actions.ts';
-import { ItemViewSchema, ErasedPlaceholderSchema, ThreadViewSchema } from './schemas.ts';
+import { AcceptedAnswerPreviewSchema, ItemViewSchema, ErasedPlaceholderSchema, ThreadViewSchema } from './schemas.ts';
 import { routeOf } from '../route/route.ts';
 import { createConversationActivityBatch, createDiscussionOpeningActivityBatch } from './conversation-activity.ts';
 import { ReadingPageActivitySchema, selectReadingPageActivity } from './reading-page-activity.ts';
 import { prepareReadingPageReviewContext, ReadingPageReviewContextSchema } from './reading-page-context.ts';
 import { readReadingPageDocumentMedia, ReadingPageDocumentMediaSchema } from './reading-page-documents.ts';
 import { readReadingPageMentions, ReadingPageMentionsSchema } from './reading-page-mentions.ts';
+import { allowsAnswer } from './answer-policy.ts';
+import readAnswerPolicy from './read-answer-policy.sql';
 import { readAcceptedAnswerPreview } from './accepted-answer.ts';
 
 const closed = { additionalProperties: false } as const;
@@ -264,16 +265,7 @@ export function ReadingPageResponseSchema() {
         ),
         answerSelectionEnabled: t.Optional(t.Literal(true)),
         reviewContext: t.Optional(ReadingPageReviewContextSchema()),
-        acceptedAnswer: t.Optional(
-          t.Object(
-            {
-              postId: t.String({ format: 'uuid' }),
-              revisionId: t.String({ format: 'uuid' }),
-              excerpt: t.Union([t.String({ maxLength: 320 }), t.Null()]),
-            },
-            closed,
-          ),
-        ),
+        acceptedAnswer: t.Optional(AcceptedAnswerPreviewSchema),
         authorErasure: t.Optional(t.Object({ authorId: t.String({ format: 'uuid' }), mayErase: t.Boolean() }, closed)),
       },
       closed,
@@ -289,7 +281,6 @@ export type ReadingPageViewerActionRuntime = Readonly<{
   clock: () => Date;
 }>;
 export type ReadingPageDependencies = ContentReadDependencies &
-  Pick<ContentRuntime, 'acceptedAnswerPlaceId'> &
   Readonly<{
     routeKey: Uint8Array;
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
@@ -1423,14 +1414,9 @@ export function readingPageRawLimit(cursor?: string): number {
 /** One disclosed opening plus the next raw native reply interval, with bounded personal state. */
 /** Read the policy revision used by activity and controls after native Thread disclosure. */
 async function observeReadingPolicy(dependencies: ReadingPageDependencies, thread: ThreadView, deadline: number) {
-  return snapshot(dependencies, thread.boardId, { deadline }, async (client) => {
-    const route = routeOf(thread.boardId)!;
-    const result = await client.query<{ security_revision: string; realm_id: string | null; visibility: string }>(
-      'SELECT security_revision::text, realm_id, visibility FROM content.publication_policy WHERE route=$1 AND board_id=$2',
-      [route, thread.boardId],
-    );
-    return result.rows[0] ?? null;
-  });
+  return snapshot(dependencies, thread.boardId, { deadline }, (client) =>
+    nativeSourceQuery(client, readAnswerPolicy, { route: routeOf(thread.boardId)!, board_id: thread.boardId }),
+  );
 }
 
 export async function readContentReadingPage(
@@ -1789,15 +1775,21 @@ export async function readContentReadingPage(
     replyState = 'unavailable';
   }
 
-  const answer = await readAcceptedAnswerPreview(dependencies, finalThread.value, actor, deadline).catch((error) => {
-    if (
-      error instanceof ContentNotFoundError ||
-      (error instanceof ProblemError && (error.code === 'not_found' || error.code === 'forbidden')) ||
-      selectedCardUnavailable(error)
-    )
-      return null;
-    throw error;
-  });
+  const eligible =
+    finalThread.value.kind === 'discussion' &&
+    (finalPolicy.value?.realm_id ?? GLOBAL_CONTEXT) === finalThread.value.placeId &&
+    allowsAnswer(finalPolicy.value?.answer_mode, finalThread.value.question);
+  const answer =
+    eligible &&
+    (await readAcceptedAnswerPreview(dependencies, finalThread.value, actor, deadline).catch((error) => {
+      if (
+        error instanceof ContentNotFoundError ||
+        (error instanceof ProblemError && (error.code === 'not_found' || error.code === 'forbidden')) ||
+        selectedCardUnavailable(error)
+      )
+        return null;
+      throw error;
+    }));
   const candidate = finalThread.value;
   const binding = openingState?.value;
   // Only the current author can distinguish a fixed primary from an ordinary first link.
@@ -1811,9 +1803,8 @@ export async function readContentReadingPage(
       ? { revisionId: binding.revision_id, primarySubjectId: binding.primary_subject_id }
       : undefined;
   const answerSelectionEnabled =
+    eligible &&
     actor.kind === 'account' &&
-    dependencies.acceptedAnswerPlaceId !== undefined &&
-    candidate.placeId === dependencies.acceptedAnswerPlaceId &&
     candidate.kind === 'discussion' &&
     candidate.availability === 'available' &&
     (candidate.visibility === 'published' || candidate.visibility === 'protected') &&

@@ -12,6 +12,7 @@ import {
 } from './preferences';
 import { createServerSettingsAmbient } from './adapters/ambient';
 import { notificationOriginalAllowed } from './notification-recovery';
+import { notificationName } from './notification-target';
 import { m } from '../paraglide/messages.js';
 import { settingsMediaFailure } from './adapters/content';
 
@@ -47,25 +48,11 @@ function recoveryPage(
     fields.notificationPatch = JSON.stringify(change.notifications);
   }
   if (context.confirmedVersion !== undefined) fields.confirmedVersion = String(context.confirmedVersion);
-  const name = (kind: string) =>
-    kind === 'reply'
-      ? m.settings_notification_reply()
-      : kind === 'mention'
-        ? m.settings_notification_mention()
-        : kind === 'thread_watch'
-          ? m.settings_notification_thread_watch()
-          : kind === 'publication_activity'
-            ? m.settings_notification_publication_activity()
-            : kind === 'geo_subscription'
-              ? m.settings_notification_geo_subscription()
-              : kind === 'moderation_decision'
-                ? m.settings_notification_moderation_decision()
-                : kind;
   const values = (preferences: Exclude<NotificationPatch, null>) =>
     `<ul>${Object.entries(preferences)
       .map(
         ([kind, enabled]) =>
-          `<li>${escape(name(kind))}: ${escape(enabled === null ? m.settings_notifications_restore() : enabled ? m.settings_notifications_on() : m.settings_notifications_off())}</li>`,
+          `<li>${escape(notificationName(kind))}: ${escape(enabled === null ? m.settings_notifications_restore() : enabled ? m.settings_notifications_on() : m.settings_notifications_off())}</li>`,
       )
       .join('')}</ul>`;
   const intent =
@@ -114,7 +101,7 @@ export async function submitNotificationForm(request: Request): Promise<Response
   const redirect = (failed: boolean) => {
     const url = new URL(request.url);
     url.search = failed ? '?notificationError=1' : '';
-    url.hash = '';
+    url.hash = 'notifications';
     return new Response(null, {
       status: 303,
       headers: { location: url.href, 'cache-control': 'private, no-store' },

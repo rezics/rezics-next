@@ -1,3 +1,4 @@
+import { useDiscussionRowReturn } from './discussion-row-return';
 import { SortOption } from '@rezics/ui/sort-selector';
 import { DiscussionToolbar, DiscussionSort } from '../../threads/discussion-sort';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,13 +12,18 @@ import { browserObservation, browserSessionOwner, useReaderVisit } from '../../r
 import { useSession } from '../../session/query';
 import { PageHeading } from '../../shell/page-heading';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
-import { discussionFilters, type DiscussionFiltersValue } from '../../threads/discussion-filter-values';
+import {
+  canSearchBoardReplies,
+  discussionFilters,
+  type DiscussionFiltersValue,
+} from '../../threads/discussion-filter-values';
 import { DiscussionFilters } from '../../threads/discussion-filters';
 import { DiscussionActions } from '../../threads/discussion-actions';
 import { DiscussionRows } from '../../threads/discussion-rows';
 import { DiscussionPages } from '../../threads/discussion-pages';
 import { useDiscussionReplyRecovery } from '../../threads/discussion-reply-recovery';
-import { DiscussionReplySearch } from '../../threads/discussion-reply-search';
+import { SelectionSearch } from '../../threads/selection-search';
+import { searchBoard } from '../../threads/board-selection-search';
 import { useDiscussionRestoration, useDiscussionTrail } from '../../threads/discussion-trail';
 import { realmDiscussionsHref, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 import { useDiscoveryNavigation } from './discovery-navigation';
@@ -52,16 +58,16 @@ function RealmWindow({ realmId, search }: RealmList) {
   const identified = viewer
     ? session.state === 'signed-in' && session.subject === viewer.subject
     : session.state === 'signed-out' && reader.state === 'signed-out';
-  const { sort, cursor } = search;
+  const { sort = 'new', cursor } = search;
   const filters = discussionFilters(search);
-  const filtered = !!(filters.query || filters.questionStatus || filters.questionsOnly);
+  const filtered = !!(filters.query || filters.replyStatus || filters.questionsOnly);
   const queryKey = [
     'realm-discussions',
     realmId,
     locale,
     sort,
     filters.query,
-    filters.questionStatus,
+    filters.replyStatus,
     filters.questionsOnly,
     cursor,
     entry,
@@ -124,30 +130,15 @@ function RealmWindow({ realmId, search }: RealmList) {
     resultCurrent,
     page.state !== 'loading',
   );
-  // The return fragment can arrive before the Realm query has mounted its rows.
-  const restored = useRef<string | undefined>(undefined);
-  const hash = location.hash.replace(/^#/, '');
   const { root } = navigation;
-  useEffect(() => {
-    const list = root.current;
-    if (page.state !== 'ready' || !list || !hash.startsWith('discussion-')) return;
-    const key = JSON.stringify([entry, hash]);
-    if (restored.current === key) return;
-    restored.current = key;
-    // History restoration may already have focused another link in this window.
-    if (list.contains(list.ownerDocument.activeElement)) return;
-    const row = list.ownerDocument.getElementById(hash);
-    const target = row && list.contains(row) ? row.querySelector<HTMLAnchorElement>('a[data-content-item-link]') : null;
-    const destination = target ?? list.querySelector<HTMLElement>('[data-history-return-heading]');
-    (target ? row : destination)?.scrollIntoView?.({ block: 'start' });
-    destination?.focus({ preventScroll: true });
-  }, [entry, hash, page.state, root]);
+  useDiscussionRowReturn(root, page.state === 'ready');
   const heading = m.rw_discover_all();
   const home = `/${locale}/realms/${realmId}`;
-  const href = (order = sort, next?: string) => realmDiscussionsHref(locale, realmId, order, next, filters);
-  const returnHref = href(sort, cursor);
-  const filterHref = (next: DiscussionFiltersValue) => realmDiscussionsHref(locale, realmId, sort, undefined, next);
-  const replyOrigin = !viewer || session.csrfToken ? rowOrigin : undefined;
+  const href = (order = search.sort, next?: string) => realmDiscussionsHref(locale, realmId, order, next, filters);
+  const returnHref = href(search.sort, cursor);
+  const filterHref = (next: DiscussionFiltersValue) =>
+    realmDiscussionsHref(locale, realmId, search.sort, undefined, next);
+  const replyOrigin = canSearchBoardReplies(filters) && (!viewer || session.csrfToken) ? rowOrigin : undefined;
   const replies = useDiscussionReplyRecovery({
     filters,
     href: filterHref,
@@ -166,7 +157,7 @@ function RealmWindow({ realmId, search }: RealmList) {
     page.state === 'ready'
       ? {
           trail,
-          href: (next?: string) => href(sort, next),
+          href: (next?: string) => href(search.sort, next),
           count: page.pinnedThreads.length + page.threads.length,
           nextLabel: filtered ? m.board_discussion_search_next() : m.threads_next_page(),
         }
@@ -181,7 +172,7 @@ function RealmWindow({ realmId, search }: RealmList) {
     if (hasNext) return filtered ? m.board_discussion_search_sparse() : m.board_threads_page_empty();
     if (cursor) return m.board_discussion_search_end();
     if (filters.query) return m.board_discussion_search_open_empty();
-    if (filters.questionStatus) return m.board_question_empty();
+    if (filters.replyStatus) return m.board_question_empty();
     return filters.questionsOnly ? m.home_questions_empty() : m.subject_threads_empty();
   }
   return (
@@ -241,7 +232,7 @@ function RealmWindow({ realmId, search }: RealmList) {
                 origin={rowOrigin}
                 locale={locale}
                 value={filters}
-                questionsEnabled={page.questions !== undefined}
+                answersEnabled={page.questions !== undefined}
                 href={filterHref}
               />
             ) : null
@@ -269,12 +260,17 @@ function RealmWindow({ realmId, search }: RealmList) {
             ) : null
           }
         >
-          {replyOrigin && page.state === 'ready' && (page.pinnedThreads.length || page.threads.length) ? (
-            <DiscussionReplySearch
-              label={m.thread_search_replies()}
+          {replyOrigin && page.state === 'ready' ? (
+            <SelectionSearch
+              intent="replies"
               initialText={replies.initialText}
               key={replyOrigin.key}
-              threads={[...page.pinnedThreads, ...page.threads].map(({ id, title }) => ({ id, title }))}
+              read={(request) =>
+                searchBoard({
+                  ...request,
+                  data: { ...request.data, placeId: realmId, selection: { sort, ...filters } },
+                })
+              }
               viewerId={viewer?.subject ?? null}
               locale={locale}
               placeReturn={returnHref}
@@ -316,7 +312,7 @@ function RealmWindow({ realmId, search }: RealmList) {
           )}
           {filtered ? (
             <a
-              href={realmDiscussionsHref(locale, realmId, sort)}
+              href={realmDiscussionsHref(locale, realmId, search.sort)}
               className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
             >
               {m.board_discussion_reset()}
@@ -338,7 +334,7 @@ function RealmWindow({ realmId, search }: RealmList) {
             <DiscussionRows
               key={returnHref}
               realm
-              answeredOnly={filters.questionStatus === 'answered'}
+              answeredOnly={filters.replyStatus === 'answered'}
               page={page}
               returnHref={returnHref}
               actions={rowOrigin ? { reader: viewer?.subject ?? null, origin: rowOrigin } : null}

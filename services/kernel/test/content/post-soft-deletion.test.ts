@@ -552,8 +552,8 @@ test('restoring an opening post re-admits place, subject, author and reaction re
     [route, subject],
   );
   await db.admin.query(
-    `INSERT INTO content.publication_policy_thread(route,board_id,thread_id,created_at,source_epoch,source_position)
-    VALUES ($1,$2,$3,now(),1,1)`,
+    `INSERT INTO content.publication_policy_thread(route,board_id,thread_id,created_at,published_at,source_epoch,source_position)
+    VALUES ($1,$2,$3,now(),now(),1,1)`,
     [routeOf(f.board), f.board, f.thread],
   );
   await db.admin.query(

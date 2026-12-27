@@ -70,22 +70,30 @@ export function policyOf(row: {
 export async function classificationPolicy(client: AccessClient, realm: Resource) {
   const row = await policy.run(client, { route: realm.route, realm_id: realm.id });
   if (!row) throw new ContentNotFoundError();
-  return { boardId: row.board_id, ...policyOf(row) };
+  return {
+    boardId: row.board_id,
+    answerMode: row.answer_mode,
+    answerRevision: row.answer_revision,
+    statusSinceRevision: row.status_since_revision,
+    ...policyOf(row),
+  };
 }
 
-/** Evaluate the real caller and the public floor independently. A Realm need not own a catalogue. */
+/** Only a public endpoint requires a second, anonymous read. The actual visitor always needs current Realm access. */
 export async function prepareClassificationRead(
   deps: ContentCommandDependencies,
   realm: Resource,
   context: ReadContext,
+  audience: 'public' | 'private',
   attempt?: CommandAttempt,
 ) {
+  if (audience === 'private') requireClassificationReadScope(context.actor);
   const scope = { pool: deps.pool, deadline: context.deadline };
   const request = attempt ? commandAccessContext(scope, attempt) : scope;
   const read = (actor: Actor) =>
     accessCheck(deps.access, actor, 'realm:read', { ...realm, eligibility: realmReadEligibility(realm) }, request);
   const viewer = await read(context.actor);
-  const publicly = context.actor.kind === 'anonymous' ? undefined : await read(anonymous);
+  const publicly = audience === 'public' && context.actor.kind !== 'anonymous' ? await read(anonymous) : undefined;
   return async (client: AccessClient) => {
     if (
       !(await allowRealmRead(viewer, client, attempt?.time)) ||
@@ -97,7 +105,8 @@ export async function prepareClassificationRead(
       id: realm.id,
       at: attempt ? authoritativeTimeValue(attempt.time) : deps.clock().toISOString(),
     });
-    if (!row || row.visibility !== 'public') throw new ContentNotFoundError();
+    if (!row || (row.visibility !== 'public' && !(audience === 'private' && row.visibility === 'protected')))
+      throw new ContentNotFoundError();
     return row;
   };
 }
@@ -105,17 +114,25 @@ export async function prepareClassificationRead(
 export async function prepareClassificationRealm(
   deps: ContentCommandDependencies,
   realm: Resource,
-  context: ReadContext,
+  context: ReadContext & { checkDelegation?: boolean },
   attempt?: CommandAttempt,
 ) {
-  const verify = await prepareClassificationRead(deps, realm, context, attempt);
+  const verify = await prepareClassificationRead(deps, realm, context, 'private', attempt);
   const scope = { pool: deps.pool, deadline: context.deadline };
   const request = attempt ? commandAccessContext(scope, attempt) : scope;
   const manage = await accessCheck(deps.access, context.actor, 'realm:manage', realm, request);
+  // The client scope alone cannot authorize filing someone else's discussion.
+  // Only the private Thread editor and a delegated write need this exact Realm grant.
+  const filing =
+    context.checkDelegation && context.actor.kind === 'account' && context.actor.scopes.includes(CLASSIFY_THREAD_ACTION)
+      ? await accessCheck(deps.access, context.actor, CLASSIFY_THREAD_ACTION, realm, request)
+      : undefined;
   return async (client: AccessClient) => {
     const row = await verify(client);
-    const canManage = row.ownership_state === 'owned' && (await manage(client, attempt?.time));
-    return { canManage };
+    const owned = row.ownership_state === 'owned';
+    const canManage = owned && (await manage(client, attempt?.time));
+    const canFileForOthers = owned && !!(await filing?.(client, attempt?.time));
+    return { canManage, canFileForOthers, visibility: row.visibility };
   };
 }
 

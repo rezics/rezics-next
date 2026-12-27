@@ -19,7 +19,7 @@ export const CONTENT_WORK_EVENT_INDEX_MAX = 1_000;
 export const CONTENT_WORK_POSITION_MAX = 9_223_372_036_854_775_807n;
 export const CONTENT_WORK_EPOCH_MAX = 2_147_483_647;
 
-export const CONTENT_BOARD_SORTS = ['newest', 'oldest', 'active', 'hot'] as const;
+export const CONTENT_BOARD_SORTS = ['newest', 'oldest', 'active', 'recent', 'hot'] as const;
 export type ContentBoardSort = (typeof CONTENT_BOARD_SORTS)[number];
 
 export const CONTENT_RANK_SORTS = ['active', 'hot'] as const;

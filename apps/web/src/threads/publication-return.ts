@@ -1,6 +1,6 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { classificationDestination } from '../community/realm-community/managed-address';
-import { boardQuestionStatus } from './board-question-status';
+import { boardReplyStatus } from './board-question-status';
 import { discussionQuery, discussionSort } from './discussion-filter-values';
 import { isPublicationScopeId } from './publication-scope';
 
@@ -30,7 +30,7 @@ export function admittedPublicationReturn(value: unknown): string | undefined {
     if (key === 'sort' && discussionSort(item) === item) continue;
     if (key === 'query' && discussionQuery(item) === item) continue;
     if (key === 'questionsOnly' && item === 'yes') continue;
-    if (key === 'questionStatus' && boardQuestionStatus(item)) continue;
+    if (key === 'replyStatus' && boardReplyStatus(item)) continue;
     if (key === 'cursor' && item.length > 0 && item.length <= 4096 && !/[\u0000-\u001f\u007f]/u.test(item)) continue;
     return undefined;
   }

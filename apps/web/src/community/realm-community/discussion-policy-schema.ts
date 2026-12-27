@@ -11,6 +11,23 @@ export const discussionOpening = {
   ),
   question: v.boolean(),
   hasAcceptedAnswer: v.exactOptional(v.literal(true)),
+  acceptedAnswer: v.exactOptional(v.strictObject({ postId: id, revisionId: id })),
+  activity: v.pipe(
+    v.strictObject({
+      replyStatus: v.picklist(['no-replies', 'unaccepted', 'answered', 'unknown']),
+      latestReply: v.exactOptional(
+        v.strictObject({
+          postId: id,
+          at: v.pipe(
+            v.string(),
+            v.isoTimestamp(),
+            v.check((value) => Number.isFinite(Date.parse(value))),
+          ),
+        }),
+      ),
+    }),
+    v.check((row) => row.replyStatus === 'answered' || !!row.latestReply === (row.replyStatus === 'unaccepted')),
+  ),
 };
 // The Kernel counts Unicode code points after normalization. A supplementary character
 // uses two UTF-16 units in a browser, but still occupies one place in the policy.
@@ -44,19 +61,33 @@ const option = v.strictObject({
   managerOnly: v.boolean(),
   restrictedWith: v.exactOptional(v.pipe(v.array(id), v.minLength(1), v.maxLength(4))),
 });
+const field = v.strictObject({
+  id,
+  name: policyName,
+  source: v.picklist(['assignment', 'approval']),
+  status: v.exactOptional(v.literal(true)),
+  required: v.boolean(),
+  maximum: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)),
+  options: v.pipe(v.array(option), v.minLength(1), v.maxLength(64)),
+});
+
+export function canTrackStatus(item: v.InferOutput<typeof field>) {
+  return (
+    item.source === 'assignment' &&
+    !item.required &&
+    item.maximum === 1 &&
+    item.options.every((value) => value.managerOnly && !!value.label && !value.subjectId)
+  );
+}
+
 export const fields = v.pipe(
-  v.array(
-    v.strictObject({
-      id,
-      name: policyName,
-      source: v.picklist(['assignment', 'approval']),
-      required: v.boolean(),
-      maximum: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)),
-      options: v.pipe(v.array(option), v.minLength(1), v.maxLength(64)),
-    }),
-  ),
+  v.array(field),
   v.maxLength(8),
   v.check((items) => items.reduce((total, item) => total + item.options.length, 0) <= 64),
+  v.check((items) => {
+    const designated = items.filter((item) => item.status);
+    return designated.length <= 1 && designated.every(canTrackStatus);
+  }),
 );
 export const subjects = v.pipe(
   v.array(

@@ -62,22 +62,22 @@ export function postContextPresentation(post: Extract<PostEntry, { availability:
       bytes += width;
     }
   };
-  const visit = (node: DocumentNode, depth: number): boolean => {
+  const visit = (node: DocumentNode, depth: number, includeText: boolean): boolean => {
     if (++nodes > MAX_NODES || depth > MAX_DEPTH) return false;
-    if (!language && typeof node.attrs?.lang === 'string') {
+    if (includeText && !language && typeof node.attrs?.lang === 'string') {
       if (Buffer.byteLength(node.attrs.lang) > 256) return false;
       language = node.attrs.lang;
     }
-    if (node.marks?.some((mark) => mark.type === 'spoiler')) spoiler = true;
-    if (node.type === 'text') append(node.text ?? '');
-    else if (node.type === 'hardBreak') append(' ');
-    else if (containers.has(node.type)) {
-      for (const child of node.content ?? []) if (!visit(child, depth + 1)) return false;
-      if (['paragraph', 'heading', 'codeBlock', 'tableCell'].includes(node.type)) append(' ');
-    }
+    if (node.attrs?.conceal === true || node.marks?.some((mark) => mark.type === 'spoiler')) spoiler = true;
+    if (includeText && node.type === 'text') append(node.text ?? '');
+    else if (includeText && node.type === 'hardBreak') append(' ');
+    // Footnotes and other excluded text can still mark the whole document as a spoiler.
+    const includeChildren = includeText && containers.has(node.type);
+    for (const child of node.content ?? []) if (!visit(child, depth + 1, includeChildren)) return false;
+    if (includeChildren && ['paragraph', 'heading', 'codeBlock', 'tableCell'].includes(node.type)) append(' ');
     return true;
   };
-  if (!visit(post.body.doc, 0)) return null;
+  if (!visit(post.body.doc, 0, true)) return null;
   return { excerpt: excerpt.replace(/\s+/gu, ' ').trim() || null, language, spoiler };
 }
 

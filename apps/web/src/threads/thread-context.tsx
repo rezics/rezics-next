@@ -1,7 +1,7 @@
 import { Link, useRouter } from '@tanstack/react-router';
 import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
 import { realmReference } from '../community/realm-place';
-import { useDiscussionRealmVisit } from '../community/realm-discussion-return';
+import { useDiscussionVisit } from '../community/realm-discussion-return';
 import { m } from '../paraglide/messages.js';
 import { returnToDiscussionBoard } from './discussion-trail';
 import { initials } from '@rezics/ui/avatar-initials';
@@ -19,7 +19,7 @@ export function PublicationContext({
   returnHref?: string | undefined;
 }) {
   const router = useRouter();
-  const visit = useDiscussionRealmVisit();
+  const visit = useDiscussionVisit('realm');
   if (!realm && !global) return null;
   const title = realm?.title ?? m.board_directory_global();
   const link = returnHref

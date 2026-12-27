@@ -35,6 +35,21 @@ beside the scope and the filter beside the results so navigation leaves room for
 The [Community journey](../../stories/account/account-access/resource-access.stories.tsx) exercises
 a read-only group, delayed refresh, owner revocation cancellation and draft-protected return.
 
+## Delegate discussion filing
+
+On an owned Realm, open **Manage Realm → Community → Resource access**. With grant authority
+for `thread:classify`, add a grant, find the account and select **Classify discussions** as the direct
+permission. New Realm grants start without a selected permission or role. Review the recipient,
+Realm, permission and dates before confirming. To withdraw the assignment, revoke that grant.
+Leave other grants for the same recipient intact.
+
+A delegate with current read and participation rights can change ordinary assignments on another
+person's [discussion](../../community/realm-catalogue-navigation.md). This permission alone gives
+no membership, extra readership, manager-only choices, Subject approvals or field configuration.
+Revocation leaves the recipient's independent ability to file their own discussions intact.
+The [grant and revoke story](../../stories/account/account-access/resource-access.stories.tsx)
+returns to Community after confirming that an unrelated grant survives.
+
 ## Recognizable and exact identity
 
 Each admitted Collection window shares one optional [Library choice read](../../library/collections/collection-choice.ts)

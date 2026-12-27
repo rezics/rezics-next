@@ -13,7 +13,7 @@ import { isPublicationScopeId } from './publication-scope';
 type Input = { realmId: string; accountId: string; locale: string };
 export type FormResult =
   | { kind: 'ready'; page: Page; typeLabels: Record<string, string> }
-  | { kind: 'protected' | 'unavailable' };
+  | { kind: 'denied' | 'unavailable' };
 
 export const readDiscussionForm = createServerFn({ method: 'GET' })
   .validator((input: Input) => {
@@ -36,26 +36,14 @@ export const readDiscussionForm = createServerFn({ method: 'GET' })
     try {
       return await readWithin(
         async (signal): Promise<FormResult> => {
-          if (await prepareSession(request, env as Partial<SessionEnv>)) return { kind: 'unavailable' };
+          if (await prepareSession(request, env as Partial<SessionEnv>)) return { kind: 'denied' };
           const credential = viewerCredential(request);
-          if (!credential || sessionSubject(request) !== accountId) return { kind: 'unavailable' };
+          if (!credential || sessionSubject(request) !== accountId) return { kind: 'denied' };
           signal.throwIfAborted();
           const realm = kernelClient(locale, credential).realms({ realmId });
           const options = { fetch: { cache: 'no-store', redirect: 'manual', signal } } as const;
           const result = await realm.discussionForm.get(options);
-          // A draft's board and a Subject-scoped destination do not carry Realm visibility.
-          // A concealed or failed form alone cannot authorize skipping a public Realm's requirements.
-          if (result.status === 404) {
-            const home = await realm.get(options);
-            if (
-              home.status === 200 &&
-              !home.error &&
-              home.data?.realm?.realmId === realmId &&
-              home.data.realm.state === 'active' &&
-              home.data.realm.visibility === 'protected'
-            )
-              return { kind: 'protected' };
-          }
+          if (result.status === 401 || result.status === 403 || result.status === 404) return { kind: 'denied' };
           if (result.status !== 200 || result.error) return { kind: 'unavailable' };
           const page = result.data;
           if (

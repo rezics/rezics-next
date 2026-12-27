@@ -51,21 +51,30 @@ No catalogue selection initializes this choice. The summary contributes no revie
   disclosure, independent of the review count, number of Types and revision history.
 - Focused defect coverage lives in [`test/content/review-summary.test.ts`](../../test/content/review-summary.test.ts). Physical growth remains unmeasured.
 
-### Accepted answers on the configured Board
+### Accepted answers
 
-The Kernel HTTP configuration can name one publication place (Global or a Realm) by its routed UUID in
-`CONTENT_ACCEPTED_ANSWER_PLACE_ID`. With the setting absent, the accepted-answer endpoint returns 404 and the
-ordinary reading page does not look up a selection. The command and both reads bind the exact place on the
-native Thread. The ordinary place, Thread and reply disclosure rules still apply.
+`GET /v1/publication-places/{placeId}/answer-policy` reads the discussion policy of one admitted Realm
+or the explicit Global Context. The private response contains `placeId`, `mode`, `revision` and
+`canManage`. A manager of a writable Realm needs `realm:manage` there. A Global moderator needs
+`moderation:takedown` on the Global Context. Both need current read admission. A `PUT` with an
+idempotency key, `expectedRevision` and `mode` returns 204 or 412 on conflict. Only a change
+advances the revision and emits the place policy event.
 
-An author with current revise authority on the opening Post or a moderator with current takedown authority at
-the configured place can choose one exact current reply revision or clear the observed selection.
+The initial mode is `off`. Choose `questions` for explicit questions or `discussions` for all
+discussions including questions. This setting needs no classification fields. Each place has one
+independent [policy](answer-policy.ts) indexed by route and publication identity. A change touches
+that row and its command record without enumerating Threads. Narrowing eligibility hides prior
+choices outside the new scope and makes their selection endpoint return 404. Restoring eligibility
+reveals only selections that still pass current disclosure. Reviews cannot enable answers.
+
+An author with current revise authority on the opening Post or a moderator with current takedown
+authority at that place can choose one exact current reply revision or clear the observed selection.
 Each change checks the selection ID and a successful withdrawal retains a new selection ID. The reading page
 shows the selected revision only while it remains readable and suppresses excerpts for spoiler content. The
 reader links to the exact revision. Votes and ratings are independent.
 
 The reading page sets `answerSelectionEnabled: true` only for signed-in readers of a visible discussion opening
-at the configured place. This marker lets the client skip a separate private request everywhere else. It says
+eligible under the policy. This marker lets the client skip a separate private request everywhere else. It says
 nothing about the reader's authority or whether a selection exists.
 
 `GET /v1/threads/{id}/accepted-answer` is private and no-store. It includes `canChange: true` only for a signed-in
@@ -80,31 +89,36 @@ writer receives the opaque selection ID after withdrawal or while the reply is c
 selection also carries `canClear: true` for that writer. Other readers see the same null selection ID and null
 answer as an empty discussion, without either capability.
 
-The same setting enables public question states in the Board reading and discussion-search responses. The native
-list and search accept an optional `questionStatus` operand and return `questions` for the configured Board,
-including an empty array when the page contains no classified questions. Other Boards omit `questions` and reject
-the operand. Questions and replies must pass current anonymous disclosure. `answered` means the exact selected
-reply revision remains publicly readable. Otherwise a current public reply yields `unaccepted`, and an exhausted
-native reply range with no such reply yields `no-public-replies`. Protected replies and inaccessible revisions
-contribute no public witness. Clearing or losing public access to a selection reclassifies the thread on the next
-read. Mixed lists carry the thread ID and status. Only an explicit `questionStatus=answered` window
-also carries `answer` with the selected Post and revision IDs from the final anonymous confirmation.
-No answer body, spoiler text, writer advice or selection token travels with that link. The exact revision
-reader checks current access again on arrival.
+Every discussion Board supports `replyStatus` on the Thread list, opening page and private reply search.
+The predicate is independent of `questionsOnly=yes`, which requires an explicit question and a readable
+opening on each ordinary or pinned result. Either filter works alone or with opening text and ordering.
+Review Boards reject both filters.
 
-The predicate runs inside native Board candidate selection, before an admitted row uses a page slot. It uses the
-same candidate order, text predicate, pin cohort, and raw frontier as the existing lists. A filtered search
-examines one bounded candidate round. A sparse page may carry a continuation. Both chronological and ranked
-cursors bind the selected question status. The producer reads
-indexed reply keys in fixed chunks up to a positive witness or exhaustion under the request deadline and confirms
-the selection, the public Post witnesses, and the thread home's position. A changed source or an unavailable read
-requires a retry. Reply pages and reaction or activity projections supply no status authority.
+- `no-replies` requires an exhausted range with no reply visible to this reader.
+- `unaccepted` requires a visible reply and no visible accepted answer. With answer selection off,
+  this includes every discussion with a visible reply.
+- `answered` requires a policy that permits selection and a visible exact selected revision.
+  A Board with answers off rejects this filter.
 
-The mounted publication thread list accepts `questionsOnly=yes` for discussions in any publication place.
-The internal opening-page reader uses the same predicate. Both ordinary and pinned entries must have
-the immutable `question: true` marker and a currently readable opening. The filter
-combines with text search, each supported sort and, where configured, `questionStatus`. Status alone keeps its
-existing classification rules. Chronological and ranked cursors bind both filters independently.
+The row's `activity.replyStatus` describes this reader's view. The response-only value `unknown`
+establishes neither absence nor a match. An enabled Board also supplies `questions`, even when
+empty. Its statuses follow the same vocabulary, including on ordinary discussions. Answered rows
+carry the selected Post and revision IDs. The [selection reader](board-question-status.ts) checks
+the exact version, even if the head changed. The destination rechecks access. Lists omit the answer
+body, writer advice and selection token.
+
+The [activity window](discussion-activity.ts) supplies both the latest visible reply and the evidence for
+presence or absence. Verify eligible published and protected Posts through current Post and ancestor
+disclosure. A public count cannot establish either result. Unfiltered lists use one observation per
+Thread. An answered filter needs only selection evidence for admission. Recent order reuses the
+evidence from ordering.
+
+For other orders, a presence or absence filter seeks up to 24 reply keys and one lookahead per Thread
+on each pass. Stop at the first unresolved candidate and return a continuation even on an empty page.
+The protected position can retain the same Thread and a reply frontier bound to its home epoch and
+source position. Resume after that reply and recheck the filter before release. A changed source
+requires a fresh observation. Cursors bind the reader, policy revision and filters independently.
+See [publication pins](boards-contract.md#publication-pins) for the exception to separate pin placement.
 
 ## Review-backed question witnesses
 

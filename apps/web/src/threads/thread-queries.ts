@@ -4,7 +4,6 @@ import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { readThreadPage, readThreadSlug } from './reads';
 import { readThreadPersonal } from './reads';
 import type { LoadedThreadPage } from './thread-page';
-import type { BoardQuestionStatus } from './board-question-status';
 
 export type CredentialMode = ReadCredentialMode;
 
@@ -28,6 +27,7 @@ export function threadPageQuery(
   post?: string,
   expectedReaderSubject?: string,
   sort?: 'new',
+  feedSubjectId?: string,
 ) {
   return queryOptions({
     ...publicRead,
@@ -40,6 +40,7 @@ export function threadPageQuery(
         ...(sort ? ['sort', sort] : []),
         ...(post === undefined ? [] : [post]),
         ...(expectedReaderSubject === undefined ? [] : ['reader', expectedReaderSubject]),
+        ...(feedSubjectId === undefined ? [] : ['feed', feedSubjectId]),
       ],
       credentialMode,
     ),
@@ -52,6 +53,7 @@ export function threadPageQuery(
           ...(sort ? { sort } : {}),
           ...(post === undefined ? {} : { post }),
           ...(expectedReaderSubject === undefined ? {} : { expectedReaderSubject }),
+          ...(feedSubjectId === undefined ? {} : { feedSubjectId }),
           credentialMode,
         },
       }),

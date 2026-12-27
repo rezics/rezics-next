@@ -1,22 +1,33 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
+import { useQueryClient } from '@tanstack/react-query';
 import { ExternalLinkIcon } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { realmDiscussionsHref } from '../community/realm-community/discussion-address';
+import { hasSubjectAccess } from '../community/realm-community/linked-subject-trail';
+import { managedAddress, managedQuery, type ManagedFilters } from '../community/realm-community/managed-address';
+import { searchManagedDiscussions } from '../community/realm-community/managed-reply-search';
+import { publicDiscussionOpen, useOperationAdmission, usePublicDiscussionAdmission } from '../kernel/exposure';
+import { viewerExposureLifetime } from '../kernel/viewer-exposure';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
+import { searchBoard } from './board-selection-search';
 import { ConversationKind } from './conversation-presentation';
-import { QuestionStatus } from './question-status';
+import { canSearchBoardReplies, discussionFilters, discussionSort } from './discussion-filter-values';
 import { readRelatedDiscussions, type RelatedDiscussion } from './new-thread-related-read';
+import { publicationReturnForPlace } from './publication-return';
+import { QuestionStatus } from './question-status';
+import { SelectionSearch } from './selection-search';
 import { useThreadCreationVisit } from './thread-creation-lifetime';
 import { threadLocation } from './thread-href';
 
 // The composer address can include a Subject, even when the title has yet to be written.
-const publicFetch = ((input, init) =>
+const sampleFetch = ((input, init) =>
   globalThis.fetch(input, {
     ...init,
-    credentials: 'omit',
+    credentials: 'same-origin',
+    redirect: 'error',
     referrerPolicy: 'no-referrer',
     cache: 'no-store',
   })) as typeof fetch;
@@ -77,13 +88,112 @@ type Comparison = {
   focusTitle: () => void;
 };
 
-export function RelatedDiscussions(props: Comparison) {
-  if (props.title.length > threadTitleCodeUnitLimit) return null;
+type Origin = { returnTo: string | undefined; visibility: 'public' | 'protected' | undefined };
+
+export function RelatedDiscussions(props: Comparison & Origin) {
+  const visit = useThreadCreationVisit();
+  if (!visit.lifetime || props.title.length > threadTitleCodeUnitLimit) return null;
   const title = normalize(props.title);
-  if (!title && !props.subjectIds.length) return null;
-  // Editing the comparison inputs retires this read without replacing any part of the draft.
-  const key = JSON.stringify([getLocale(), props.placeId, props.title, props.subjectIds]);
-  return <ComparisonPanel key={key} {...props} title={title} />;
+  const { placeId, visibility } = props;
+  const locale = getLocale();
+  const returnTo = publicationReturnForPlace(props.returnTo, placeId, locale);
+  const placeReturn =
+    returnTo ?? (placeId === PAGE_GLOBAL_CONTEXT ? `/${locale}/discussions` : realmDiscussionsHref(locale, placeId));
+  const params = new URL(placeReturn, 'https://rezics.invalid').searchParams;
+  const search = {
+    locale,
+    placeReturn,
+    viewerId: visit.lifetime.accountId,
+    isCurrent: visit.isEditable,
+    initialText: managedQuery(props.title) ?? '',
+    onResume: props.focusTitle,
+  };
+  // Retire the comparison independently of the editable opening and its command key.
+  const key = JSON.stringify([locale, placeReturn, visibility, props.title, props.subjectIds]);
+  // Only a validated linked directory or managed results page can name an opening Subject.
+  const subjectId = params.get('subject');
+  const address: ManagedFilters | undefined = managedAddress(params) ?? (subjectId ? { subjectId } : undefined);
+  if (address) {
+    const { cursor, ...selection } = address;
+    return (
+      <ManagedComparison
+        comparisonKey={key}
+        realmId={placeId}
+        selection={selection}
+        publicRealm={visibility === 'public'}
+        search={search}
+      />
+    );
+  }
+  const filters = discussionFilters(Object.fromEntries(params));
+  const selection = params.has('sort') ? { ...filters, sort: discussionSort(params.get('sort')) } : filters;
+  const sample =
+    (!!title || !!props.subjectIds.length) &&
+    (placeId === PAGE_GLOBAL_CONTEXT || visibility === 'public') &&
+    !Object.keys(filters).length &&
+    (!props.returnTo || !!returnTo);
+  return (
+    <div key={key} className="min-w-0 space-y-3">
+      <SelectionSearch
+        {...search}
+        intent={canSearchBoardReplies(filters) ? 'all' : 'openings'}
+        scope="place"
+        read={(request) => searchBoard({ ...request, data: { ...request.data, placeId, selection } })}
+      />
+      {sample ? <ComparisonPanel {...props} title={title} /> : null}
+    </div>
+  );
+}
+
+function ManagedComparison({
+  comparisonKey,
+  realmId,
+  selection,
+  publicRealm,
+  search,
+}: {
+  comparisonKey: string;
+  realmId: string;
+  selection: Omit<ManagedFilters, 'cursor'>;
+  publicRealm: boolean;
+  search: Pick<
+    ComponentProps<typeof SelectionSearch>,
+    'locale' | 'placeReturn' | 'viewerId' | 'isCurrent' | 'initialText' | 'onResume'
+  >;
+}) {
+  const client = useQueryClient();
+  const readers = viewerExposureLifetime(client);
+  const operation = 'realm.discussion_search';
+  const admission = useOperationAdmission(operation, undefined, true);
+  // Choose the route up front. A refusal cannot switch to a broader search or an anonymous sample.
+  const publicRead = publicRealm && admission === 'denied';
+  const directory = usePublicDiscussionAdmission(publicRead);
+  const access = publicRead ? directory : admission;
+  const reader = readers.getSnapshot();
+  const current = () =>
+    search.isCurrent() &&
+    reader.state === 'signed-in' &&
+    reader.observation.subject === search.viewerId &&
+    reader === readers.getSnapshot() &&
+    (publicRead
+      ? publicDiscussionOpen(client) && !hasSubjectAccess(client, reader.observation, operation)
+      : hasSubjectAccess(client, reader.observation, operation));
+
+  if (access === 'unknown') return null;
+  if (access !== 'available' || !current())
+    return <p className="text-sm text-muted-foreground">{m.rw_discussion_unavailable()}</p>;
+  return (
+    <SelectionSearch
+      key={JSON.stringify([comparisonKey, publicRead, reader.state === 'signed-in' && reader.observation.id])}
+      {...search}
+      intent={selection.replyStatus === 'no-replies' ? 'openings' : 'all'}
+      scope="selection"
+      isCurrent={current}
+      read={(request) =>
+        searchManagedDiscussions({ ...request, data: { ...request.data, realmId, publicRead, selection } })
+      }
+    />
+  );
 }
 
 function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison) {
@@ -95,12 +205,17 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
   useLayoutEffect(() => () => pending.current?.abort(), []);
 
   async function check() {
-    if (pending.current || !visit.isEditable()) return;
+    if (pending.current || !visit.lifetime || !visit.isEditable()) return;
     const request = new AbortController();
     pending.current = request;
     setResult('loading');
     try {
-      const rows = await readRelatedDiscussions({ data: placeId, signal: request.signal, fetch: publicFetch });
+      const rows = await readRelatedDiscussions({
+        data: placeId,
+        signal: request.signal,
+        headers: { 'x-rezics-reader': visit.lifetime.accountId },
+        fetch: sampleFetch,
+      });
       if (!request.signal.aborted && visit.isEditable()) setResult(rows ? matches(rows, title, subjectIds) : 'failed');
     } catch {
       if (!request.signal.aborted && visit.isEditable()) setResult('failed');
@@ -176,7 +291,11 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
       {Array.isArray(result) || result === 'failed' ? (
         <div>
           <a
-            href={placeId === PAGE_GLOBAL_CONTEXT ? `/${getLocale()}/discussions` : realmDiscussionsHref(getLocale(), placeId)}
+            href={
+              placeId === PAGE_GLOBAL_CONTEXT
+                ? `/${getLocale()}/discussions`
+                : realmDiscussionsHref(getLocale(), placeId)
+            }
             target="_blank"
             rel="noopener noreferrer"
             aria-describedby={newTab}
@@ -188,12 +307,7 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
         </div>
       ) : null}
       {result !== 'idle' ? (
-        <Button
-          type="button"
-          variant="secondary"
-          className="ui-control"
-          onClick={resume}
-        >
+        <Button type="button" variant="secondary" className="ui-control" onClick={resume}>
           {m.thread_related_continue()}
         </Button>
       ) : null}

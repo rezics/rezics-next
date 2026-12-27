@@ -15,6 +15,7 @@ import { InboxVisit } from './inbox-visit';
 import { PageStory, PatternStory } from '../../page';
 import {
   recordedReply,
+  reportTitle,
   withdrawnReplyId,
   inboxReadRecoveryStory,
   inboxSeenAccessStory,
@@ -71,6 +72,23 @@ function InboxStory({ fixture }: { fixture: string }) {
   return <PageStory visitor="Signed In" path={`/inbox?fixture=${fixture}`} />;
 }
 
+export const DiscussionAlerts: Story = {
+  name: 'Discussion alerts',
+  render: () => <InboxVisit fixture="discussion-alerts" />,
+  play: async ({ canvasElement }) => {
+    const list = await inboxNoticeList(canvasElement);
+    const report = (postId: string) =>
+      inboxContent.threadHref(getLocale(), { id: recordedThread.thread.id, title: reportTitle, postId });
+    const discussion = list.querySelector('details[data-inbox-conversation] > summary')!;
+    await userEvent.click(discussion);
+    const answer = within(list).getByText(m.inbox_answer_accepted()).closest('[data-notice-id]')!;
+    await expect(answer.querySelector('a')).toHaveAttribute('href', report(recordedReply.id));
+    const status = list.querySelector<HTMLElement>('[data-kind="status_change"]')!;
+    await expect(within(status).getByText(m.inbox_status_changed({ status: 'Fixed' }))).toBeVisible();
+    await expect(status.querySelector('a')).toHaveAttribute('href', report(recordedThread.thread.firstPost.id));
+    await expect(within(list).getByText(m.inbox_view_match())).toBeVisible();
+  },
+};
 export const Mixed: Story = {
   name: 'Mixed replies and moderation',
   render: () => <InboxVisit fixture="mixed" />,

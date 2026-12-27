@@ -13,7 +13,7 @@ type Conversation = { threadId: string; notices: ResolvedNotice[] };
 
 function admittedThread(notice: ResolvedNotice): string | undefined {
   if (
-    (notice.kind !== 'reply' && notice.kind !== 'mention' && notice.kind !== 'thread_watch') ||
+    !['reply', 'mention', 'thread_watch', 'answer_change', 'status_change', 'discussion_view'].includes(notice.kind) ||
     notice.unavailable ||
     !notice.href ||
     notice.reportId ||

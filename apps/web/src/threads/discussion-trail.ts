@@ -27,7 +27,7 @@ export function useDiscussionOpening(returnHref: string) {
   useEffect(() => () => cancel.current?.(), []);
   return (event: MouseEvent<HTMLLIElement>) => {
     if (!plainClick(event) || !(event.target instanceof Element)) return;
-    const href = event.target.closest('a[data-content-item-link]')?.getAttribute('href');
+    const href = event.target.closest('a[data-content-item-link], a[data-discussion-activity]')?.getAttribute('href');
     const from = router.state.location;
     if (!href || !from.state.__TSR_key || from.publicHref.split('#')[0] !== returnHref) return;
     const target = `${returnHref}#${event.currentTarget.id}`;

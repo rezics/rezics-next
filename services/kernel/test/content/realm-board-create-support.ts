@@ -10,19 +10,20 @@ import { openGrowthDatabase } from '../support/growth.ts';
 import { registerTestClient, testKernel, testRouteKey, type TestKernelOptions } from '../support/test-kernel.ts';
 
 /** One ordinary Auth/Access/Realm world; no semantic projection runner is started. */
-export async function realmBoardWorld(features: { acceptedAnswers?: true } = {}) {
+export async function realmBoardWorld(features: { cursorNow?: () => number } = {}) {
   const db = await openGrowthDatabase();
   db.pool.options.max = 1;
   const auth = await nativeFixture(db.pool);
   const runtime: TestKernelOptions = {
     pool: db.pool,
+    ...(features.cursorNow ? { content: { cursorNow: features.cursorNow } } : {}),
     auth: { ...auth.host.service.verifier, fetch: (url, init) => auth.host.service.handler(new Request(url, init)) },
     writeRate: createWriteRateLimiter({
       secret: 'realm-board-reference-native-write-rate-secret',
       overrides: JSON.stringify({ 'new-account': { write: { maximum: 100000, seconds: 86400 } } }),
     }),
   };
-  let kernel = testKernel(runtime);
+  const kernel = testKernel(runtime);
   const scopes = [...new Set([...actionCatalogue(kernel).keys(), 'gate:any'])].filter(
     (scope) => scope !== 'media:complete',
   );
@@ -31,16 +32,19 @@ export async function realmBoardWorld(features: { acceptedAnswers?: true } = {})
   async function person(withoutScopes: readonly string[] = []) {
     const name = 'board_' + crypto.randomUUID();
     const account = await auth.person(name);
-    const signed = await auth.request('/signin', {
-      email: `${name}@ordinary.test`,
-      password,
-      client_id: clientId,
-      scope: scopes.filter((scope) => !withoutScopes.includes(scope)),
-    });
-    expect(signed.status).toBe(200);
-    const token = await auth.request('/token', {}, cookies(signed));
-    expect(token.status).toBe(200);
-    return { accountId: account.accountId, bearer: ((await token.json()) as { access_token: string }).access_token };
+    async function signIn(omit = withoutScopes) {
+      const signed = await auth.request('/signin', {
+        email: `${name}@ordinary.test`,
+        password,
+        client_id: clientId,
+        scope: scopes.filter((scope) => !omit.includes(scope)),
+      });
+      expect(signed.status).toBe(200);
+      const token = await auth.request('/token', {}, cookies(signed));
+      expect(token.status).toBe(200);
+      return ((await token.json()) as { access_token: string }).access_token;
+    }
+    return { accountId: account.accountId, bearer: await signIn(), signIn };
   }
   const owner = await person();
   await bootstrapGovernance(db.pool, owner.accountId);
@@ -112,7 +116,6 @@ export async function realmBoardWorld(features: { acceptedAnswers?: true } = {})
       contextId: GLOBAL_CONTEXT,
     })
   ).realm;
-  if (features.acceptedAnswers) kernel = testKernel({ ...runtime, content: { acceptedAnswerPlaceId: realm.realmId } });
   db.pool.options.max = 1;
   return {
     person,

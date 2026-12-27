@@ -375,13 +375,15 @@ export async function answerQuestionAndReturn({
       documentStatuses.push(response.status());
   };
   asker.on('response', readQuestionsDocument);
-  const { result, questionsWindow, pagesVisited } = await findQuestionThread(
-    asker,
-    { id: threadId, title },
-    activate,
-    stage,
-    { member: true, recordGap: (gap) => gaps.push(gap) },
-  )
+  const {
+    row: questionRow,
+    result,
+    questionsWindow,
+    pagesVisited,
+  } = await findQuestionThread(asker, { id: threadId, title }, activate, stage, {
+    member: true,
+    recordGap: (gap) => gaps.push(gap),
+  })
     .catch(async (error: unknown) => {
       const window = new URL(asker.url());
       const matchedBoard =
@@ -396,6 +398,13 @@ export async function answerQuestionAndReturn({
       throw error;
     })
     .finally(() => asker.off('response', readQuestionsDocument));
+  stage('question-subject-selected-revision');
+  const preview = questionRow.locator('a[data-slot="subject-accepted-answer"]');
+  await expect(preview).toBeVisible();
+  const previewTarget = new URL((await preview.getAttribute('href')) ?? '/', questionsWindow);
+  if (previewTarget.origin !== originalQuestions.origin || previewTarget.pathname !== exactRevisionPath)
+    throw new Error('The Subject answer preview lost the selected revision after a reply edit');
+  await expect(questionRow).toContainText(original);
   stage('question-subject-return-link');
   const resultTarget = new URL((await result.getAttribute('href')) ?? '/', questionsWindow);
   const subjectReturn = resultTarget.searchParams.get('subjectReturn');

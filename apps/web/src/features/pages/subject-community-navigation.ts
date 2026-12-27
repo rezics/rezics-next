@@ -1,8 +1,10 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
+import { isPublicationScopeId } from '../../threads/publication-scope';
 import type { CommunityRegion, CommunityRequest } from './subject-community';
 import { GLOBAL } from './subject-ratings';
 import { subjectCommunityVisitReturn, subjectVisitReturn } from './subject-visit-navigation';
+import { subjectDiscussionReturn } from './subject-visit-return';
 
 const communityNode = /^[A-Za-z0-9_-]{1,64}$/u;
 
@@ -96,8 +98,28 @@ export function subjectQuestionAnchor(threadId: string) {
   return `subject-question-${threadId}`;
 }
 
+export function subjectOpeningAnchor(threadId: string) {
+  return `subject-opening-${threadId}`;
+}
+
 export function subjectRepliesAnchor(threadId: string) {
   return `subject-replies-${threadId}`;
+}
+
+/** Realm-wide selection applies only to the mixed list, never to a question or another Subject region. */
+export function mixedFeedSubjectId(value: unknown, locale: string, threadId: string) {
+  const accepted = subjectDiscussionReturn(value, locale);
+  if (!accepted) return;
+  const { pathname, hash } = new URL(accepted, 'https://rezics.invalid');
+  if (
+    pathname.endsWith('/discussion') &&
+    (hash === '#subject-community-feed' ||
+      hash === `#${subjectOpeningAnchor(threadId)}` ||
+      hash === `#${subjectRepliesAnchor(threadId)}`)
+  ) {
+    const subjectId = pathname.split('/')[3];
+    if (isPublicationScopeId(subjectId)) return subjectId;
+  }
 }
 
 /** Only a return to the current Thread can name an exact row in the admitted Subject window. */
@@ -111,6 +133,8 @@ export function subjectPublicationReturn(
   if (!accepted) return;
   const url = new URL(accepted, 'https://rezics.invalid');
   if (url.hash.startsWith('#subject-question-') && (!threadId || url.hash !== `#${subjectQuestionAnchor(threadId)}`))
+    return;
+  if (url.hash.startsWith('#subject-opening-') && (!threadId || url.hash !== `#${subjectOpeningAnchor(threadId)}`))
     return;
   if (url.hash.startsWith('#subject-replies-') && (!threadId || url.hash !== `#${subjectRepliesAnchor(threadId)}`))
     return;

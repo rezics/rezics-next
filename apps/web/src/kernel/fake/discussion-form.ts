@@ -1,6 +1,6 @@
 import type { FakeRoute } from '../fake-modules';
 import { managedDiscussionFixture } from './managed-classification';
-import { interfaceRealmId } from './realm-home-interface';
+import { clubAccessDenied, interfaceRealmId } from './realm-home-interface';
 
 let changing: { refused: boolean } | undefined;
 
@@ -23,7 +23,7 @@ export function prepareMissingSection(keepManagerOption: boolean) {
   };
 }
 
-// Writers read the public Realm's publication form without a directory grant.
+// Writers read the Realm's publication form without a directory grant.
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
@@ -32,6 +32,7 @@ export const routes: FakeRoute[] = [
       if (!request.headers.has('authorization')) return { status: 401 };
       const url = new URL(request.url);
       const realmId = url.pathname.split('/')[3]!;
+      if (realmId === interfaceRealmId && clubAccessDenied(request)) return { status: 404 };
       if (url.search) return { status: 400 };
       if (realmId === interfaceRealmId && (!changing || changing.refused)) {
         const page = managedDiscussionFixture(realmId);

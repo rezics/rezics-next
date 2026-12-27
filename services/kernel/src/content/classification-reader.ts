@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto';
+import { discussionCursorReader } from './discussion-cursor.ts';
 import { realmParticipationAnchor } from '../community/participation.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import { accessCheck } from './access-port.ts';
+import { discussionActivity, visibleReplies, type ReplyResume } from './discussion-activity.ts';
+import { orderedDiscussions } from './discussion-order.ts';
 import { readManagedAnswerStatus } from './board-question-status.ts';
-import { discoveryText } from './document.ts';
+import { discoveryText, discussionTitleLabel } from './document.ts';
 import {
   CLASSIFY_THREAD_ACTION,
   READ_CLASSIFICATIONS_ACTION,
@@ -36,6 +39,7 @@ import type {
   PublicDiscussionResponse,
   PublicDiscussionLabels,
 } from './classification-schemas.ts';
+import { searchSourceInput, type SearchSourceInput } from './selection-search-start.ts';
 import type { ReadContext } from './model.ts';
 import {
   ContentNotFoundError,
@@ -62,13 +66,13 @@ function invalid(): never {
   throw new ProblemError('invalid_request');
 }
 
-function openingTerm(value?: string) {
+export function openingTerm(value?: string) {
   if (value === undefined) return '';
   if (value.length > 256 || !value.isWellFormed() || /\p{Cc}/u.test(value)) invalid();
   return discoveryText(value) || invalid();
 }
 
-function selection(
+export function selection(
   fields: ClassificationField[],
   query: DiscussionQuery,
   eligible: ReadonlySet<string>,
@@ -100,7 +104,7 @@ function selection(
     descendants,
     groups,
     available,
-    matches(choices: string[], opening: NativePostMetadata) {
+    matches(choices: string[], opening: Pick<NativePostMetadata, 'subjectIds'>) {
       if (query.subjectId && !opening.subjectIds.includes(query.subjectId)) return false;
       if (emptyField && emptyField.options.some((option) => choices.includes(option.id))) return false;
       if (!filters.length) return true;
@@ -134,8 +138,7 @@ export async function currentOpening(
   if (!first || first.kind !== 'discussion' || first.documentKind !== 'opening' || !retain) return null;
   let row: Source | null = null;
   const current = await retain(async (client) => {
-    // Match only the title carried by this disclosure, including its length limit.
-    const headline = term && first.title ? discoveryText(first.title) : '';
+    const headline = term && first.fullTitle ? discoveryText(first.fullTitle) : '';
     row = (await source.run(client, { route, thread_id: threadId, term, headline })) ?? null;
   });
   const opening = current.value;
@@ -150,7 +153,7 @@ export async function currentOpening(
     assignment.first_post_id !== opening.id ||
     assignment.head_revision_id !== opening.revisionId ||
     opening.revisionId !== first.revisionId ||
-    (term && (opening.title !== first.title || !assignment.text_matches))
+    (term && (opening.fullTitle !== first.fullTitle || !assignment.text_matches))
   )
     return null;
   return { opening, assignment, publishedAt: assignment.published_at, anchor: current.anchor };
@@ -207,10 +210,11 @@ async function readClassificationWindow(
   deps: ClassificationDependencies,
   realmId: string,
   context: ReadContext,
-  query: DiscussionQuery,
+  request: SearchSourceInput<DiscussionQuery>,
   mode: 'private' | 'form' | 'public',
   expectedOpeningRevisionId?: string,
 ) {
+  const { input: query, start } = searchSourceInput(request);
   const { actor, deadline } = context;
   const directory = mode === 'public';
   const form = mode === 'form';
@@ -227,8 +231,8 @@ async function readClassificationWindow(
   const term = openingTerm(query.query);
   const observe = async () => {
     const verify = directory
-      ? await prepareClassificationRead(deps, realm, context)
-      : await prepareClassificationRealm(deps, realm, context);
+      ? await prepareClassificationRead(deps, realm, context, 'public')
+      : await prepareClassificationRealm(deps, realm, { ...context, checkDelegation: !!query.threadId });
     const participate = directory
       ? undefined
       : await accessCheck(deps.access, actor, 'realm:participate', realmParticipationAnchor(realm).resource, {
@@ -248,8 +252,10 @@ async function readClassificationWindow(
       const projection = listing ? await readiness.run(client, { route: realm.route, board_id: policy.boardId }) : null;
       return {
         ...policy,
+        visibility: authority.visibility,
         canManage,
         canParticipate,
+        canFileForOthers: 'canFileForOthers' in authority && authority.canFileForOthers,
         ready: !listing || projection?.ready === true,
         generation: projection?.generation ?? null,
         continuation: projection?.continuation ?? null,
@@ -275,21 +281,23 @@ async function readClassificationWindow(
   const ids = [...new Set([...subjectTargets(fields), ...(query.subjectId ? [query.subjectId] : [])])];
   const labels = await classificationLabels(deps, context, ids, directory ? 'public' : 'private');
   const filter = selection(fields, query, labels.eligible, directory);
-  const hasFields = directory ? filter.available.size > 0 : fields.length > 0;
-  const supportsAnswerStatus = !fieldsOnly && !query.threadId && hasFields && deps.acceptedAnswerPlaceId === realmId;
-  if (query.answerStatus && !supportsAnswerStatus) invalid();
+  const active = query.sort === 'active';
+  if (query.answerStatus && query.replyStatus) invalid();
+  const supportsAnswerStatus = !fieldsOnly && !query.threadId && initial.value.answerMode !== 'off';
+  if ((query.answerStatus || query.replyStatus === 'answered') && !supportsAnswerStatus) invalid();
   const ascending = query.sort === 'oldest';
   const binding: ListCursorBinding = {
     route: directory ? 'realm.public_discussion_classifications' : 'realm.discussion_classifications',
     viewer: actor.kind === 'account' ? actor.accountId : null,
     query: {
+      reader: discussionCursorReader(actor),
       realmId,
       boardId,
       revision,
+      protected: initial.value.visibility === 'protected',
       ready: initial.value.ready,
       generation: initial.value.ready ? initial.value.continuation : initial.value.generation,
-      filters: filter.filters.join(','),
-      // The query binding also carries up to 32 choice IDs and is limited to 2,048 bytes.
+      filters: createHash('sha256').update(filter.filters.join(',')).digest('hex'),
       queryDigest: term ? createHash('sha256').update(term).digest('hex') : null,
       descendants: filter.descendants,
       match: query.match ?? 'all',
@@ -297,7 +305,9 @@ async function readClassificationWindow(
       subjectId: query.subjectId ?? null,
       questionsOnly: query.questionsOnly ?? null,
       answerStatus: query.answerStatus ?? null,
-      ascending,
+      answerRevision: initial.value.answerRevision,
+      replyStatus: query.replyStatus ?? null,
+      sort: query.sort ?? 'newest',
     },
   };
   const now = new Date(deps.cursorNow());
@@ -309,16 +319,17 @@ async function readClassificationWindow(
     through_id: initial.value.ready ? (initial.value.highId ?? START_ID) : START_ID,
   };
   let previousLink: string | undefined;
-  if (query.cursor) {
+  let resume: ReplyResume | undefined;
+  if (!active && query.cursor) {
     const position = await decodeListCursor(deps.tokens, binding, query.cursor, now);
     if (
       !position.ok ||
       position.epoch !== initial.anchor.epoch ||
-      position.after.length !== 5 ||
+      (position.after.length !== 5 && position.after.length !== 8) ||
       typeof position.after[0] !== 'string' ||
-      !TIMESTAMP.test(position.after[0]) ||
+      (!TIMESTAMP.test(position.after[0]) && position.after[0] !== after.published_at) ||
       typeof position.after[1] !== 'string' ||
-      routeOf(position.after[1]) === null ||
+      (position.after[1] !== START_ID && routeOf(position.after[1]) === null) ||
       typeof position.after[2] !== 'string' ||
       typeof position.after[3] !== 'string' ||
       typeof position.after[4] !== 'string' ||
@@ -330,19 +341,40 @@ async function readClassificationWindow(
     after = { published_at: position.after[0], thread_id: position.after[1] };
     through = { through_time: position.after[2], through_id: position.after[3] };
     previousLink = position.after[4];
+    if (position.after.length === 8) {
+      const [, , , , , threadId, postId, marker] = position.after;
+      const [at, source, extra] = typeof marker === 'string' ? marker.split('/') : [];
+      if (
+        typeof threadId !== 'string' ||
+        typeof postId !== 'string' ||
+        !at ||
+        !TIMESTAMP.test(at) ||
+        !source ||
+        !/^\d{1,10}\.\d{1,19}$/.test(source) ||
+        extra !== undefined
+      )
+        throw new ProblemError('invalid_cursor');
+      resume = { threadId, postId, at, source };
+    }
+    if (start) start.renew = () => encodeListCursor(deps.tokens, binding, position, now);
   }
   // Capture native edits on both paths, including a traversal begun without census authority.
   const link =
-    query.subjectId && hasFields
+    query.subjectId && !active && !fieldsOnly
       ? { route: realm.route, realm_id: realmId, board_id: boardId, subject_id: query.subjectId, ...through }
       : null;
   const linkedState = link ? await linkedPopulation(deps, link, initial.anchor.epoch, deadline, previousLink) : null;
   if (previousLink !== undefined && previousLink !== (linkedState?.token ?? ''))
     throw new ProblemError('invalid_cursor');
   const bounded = !link || linkedState !== null;
+  const ordered = active
+    ? await orderedDiscussions(deps, context, { boardId }, binding, initial.anchor.epoch, now, PAGE_SIZE, query.cursor)
+    : null;
   let rows: Candidate[] = [];
   if (query.threadId) rows.push({ thread_id: query.threadId, cursor_time: null });
-  else if (!fieldsOnly && hasFields) {
+  else if (ordered)
+    rows = ordered.candidates.map(({ id, publishedAt }) => ({ thread_id: id, cursor_time: publishedAt }));
+  else if (!fieldsOnly) {
     // During board repair keep the prior partial-read path. In particular, an
     // unpopulated second group cannot displace a source with verifiable rows.
     const groups = initial.value.ready
@@ -365,9 +397,23 @@ async function readClassificationWindow(
     if (candidates.anchor.epoch !== initial.anchor.epoch) throw new ProblemError('dependency_unavailable');
     rows = candidates.value;
   }
+  if (resume && rows[0]?.thread_id !== resume.threadId) throw new ProblemError('invalid_cursor');
+  const replies =
+    ordered?.evidence ??
+    (await visibleReplies(
+      deps,
+      context,
+      query.threadId ? [] : rows.slice(0, resume ? 1 : PAGE_SIZE).map(({ thread_id }) => thread_id),
+      resume,
+    ));
+  const windowSize = resume ? 1 : PAGE_SIZE;
+  let walked = 0;
+  let continuation: ReplyResume | undefined;
+  let incomplete = false;
   const discussions: DiscussionResponse['discussions'] = [];
   let thread: DiscussionResponse['thread'] = null;
-  for (const { thread_id: id, cursor_time } of rows.slice(0, PAGE_SIZE)) {
+  for (const { thread_id: id, cursor_time } of rows.slice(0, windowSize)) {
+    walked++;
     const observed = await currentOpening(deps, context, realmId, boardId, id, term);
     if (!observed) continue;
     const { opening, assignment } = observed;
@@ -383,20 +429,33 @@ async function readClassificationWindow(
     );
     const choices = current.filter((key) => filter.available.has(key));
     if (!filter.matches(choices, opening)) continue;
-    // An unfiltered row needs proof only for a positive mark. The native selection
-    // bit cannot vouch for the selected revision or tell this reader who can see it.
+    // The native selection bit never establishes that this reader can see the selected revision.
     const answer =
       supportsAnswerStatus && (query.answerStatus || assignment.has_selection)
-        ? await readManagedAnswerStatus(deps, boardId, observed, context)
+        ? await readManagedAnswerStatus(deps, boardId, observed, context, initial.value.answerMode)
         : undefined;
     if (query.answerStatus && answer !== query.answerStatus) continue;
-    const item = { id, boardId, title: opening.title, choices };
+    const evidence = replies.get(id) ?? {};
+    const activity = discussionActivity(evidence, answer === 'accepted');
+    if (query.replyStatus) {
+      if (activity.replyStatus === 'unknown') {
+        continuation = evidence.resume;
+        walked--;
+        break;
+      }
+      if (activity.replyStatus !== query.replyStatus) continue;
+    }
+    if (activity.replyStatus === 'unknown') incomplete = true;
+    const item = { id, boardId, title: discussionTitleLabel(opening.fullTitle), choices };
     if (query.threadId && !directory && actor.kind === 'account') {
-      const canClassify =
-        actor.scopes.includes(CLASSIFY_THREAD_ACTION) &&
-        current.length === choices.length &&
-        (initial.value.canManage === true ||
-          (assignment.author_account_id === actor.accountId && initial.value.canParticipate === true));
+      let filingAs: NonNullable<DiscussionResponse['thread']>['filingAs'] = null;
+      if (actor.scopes.includes(CLASSIFY_THREAD_ACTION) && current.length === choices.length) {
+        if (initial.value.canManage) filingAs = 'manager';
+        else if (initial.value.canParticipate) {
+          if (assignment.author_account_id === actor.accountId) filingAs = 'author';
+          else if (initial.value.canFileForOthers) filingAs = 'delegate';
+        }
+      }
       const approvable = fields.flatMap((field) =>
         field.source === 'approval'
           ? field.options.flatMap((value) =>
@@ -408,7 +467,7 @@ async function readClassificationWindow(
       );
       thread = {
         ...item,
-        canClassify,
+        filingAs,
         approvable,
         revision: assignment.classification_revision,
         openingRevisionId: opening.revisionId,
@@ -420,7 +479,16 @@ async function readClassificationWindow(
         ...(opening.publishedByDelegate ? { publishedByDelegate: true } : {}),
         publishedAt: observed.publishedAt,
         question: assignment.question,
-        ...(answer === 'accepted' ? { hasAcceptedAnswer: true as const } : {}),
+        activity,
+        ...(answer === 'accepted'
+          ? {
+              hasAcceptedAnswer: true as const,
+              acceptedAnswer: {
+                postId: assignment.accepted_answer_post_id!,
+                revisionId: assignment.accepted_answer_revision_id!,
+              },
+            }
+          : {}),
       });
     }
   }
@@ -430,21 +498,26 @@ async function readClassificationWindow(
     const final = await linkedPopulation(deps, link, initial.anchor.epoch, deadline, linkedState.token);
     if (final?.token !== linkedState.token) throw new ProblemError('dependency_unavailable');
   }
-  const last = rows[PAGE_SIZE - 1];
+  await ordered?.confirm();
+  const last = rows[walked - 1];
   // Advance the raw frontier even when all twelve candidates are obsolete or no longer match.
-  const nextCursor =
-    bounded && rows.length > PAGE_SIZE && last?.cursor_time
+  const nextCursor = ordered
+    ? ordered.next
+    : bounded && (continuation || (rows.length > walked && last?.cursor_time))
       ? await encodeListCursor(
           deps.tokens,
           binding,
           {
             epoch: initial.anchor.epoch,
             after: [
-              last.cursor_time,
-              last.thread_id,
+              last?.cursor_time ?? after.published_at,
+              last?.thread_id ?? after.thread_id,
               through.through_time,
               through.through_id,
               linkedState?.token ?? '',
+              ...(continuation
+                ? [continuation.threadId, continuation.postId, continuation.at + '/' + continuation.source]
+                : []),
             ],
           },
           now,
@@ -465,11 +538,14 @@ async function readClassificationWindow(
   if (
     end.anchor.epoch !== initial.anchor.epoch ||
     end.value.boardId !== boardId ||
+    end.value.visibility !== initial.value.visibility ||
     end.value.revision !== revision ||
+    end.value.answerRevision !== initial.value.answerRevision ||
     end.value.continuation !== initial.value.continuation ||
     (end.value.generation !== initial.value.generation && !extended) ||
     end.value.ready !== initial.value.ready ||
     end.value.canManage !== initial.value.canManage ||
+    end.value.canFileForOthers !== initial.value.canFileForOthers ||
     end.value.canParticipate !== initial.value.canParticipate
   )
     throw new ProblemError('dependency_unavailable');
@@ -477,7 +553,7 @@ async function readClassificationWindow(
   if (directory) await requireOpenDiscussionDirectory(deps, deadline);
   else if (!form) await classificationGate(deps, actor, deadline, READ_CLASSIFICATIONS_ACTION);
   const coverage: DiscussionResponse['coverage'] =
-    initial.value.ready && end.value.ready && bounded ? 'current' : 'incomplete';
+    initial.value.ready && end.value.ready && bounded && !incomplete ? 'current' : 'incomplete';
   return {
     fields,
     revision,
@@ -497,7 +573,7 @@ export async function readDiscussionClassifications(
   deps: ClassificationDependencies,
   realmId: string,
   context: ReadContext,
-  query: DiscussionQuery,
+  query: SearchSourceInput<DiscussionQuery>,
   form = false,
 ): Promise<DiscussionResponse> {
   const {
@@ -533,7 +609,7 @@ export async function readPublicDiscussionClassifications(
   deps: ClassificationDependencies,
   realmId: string,
   context: ReadContext,
-  query: PublicDiscussionQuery,
+  query: SearchSourceInput<PublicDiscussionQuery>,
 ): Promise<PublicDiscussionResponse> {
   const { fields, coverage, subjects, available, discussions, nextCursor, supportsAnswerStatus } =
     await readClassificationWindow(deps, realmId, context, query, 'public');
@@ -566,7 +642,18 @@ export async function readPublicDiscussionClassifications(
     }),
     subjects: subjects.filter((subject) => retained.has(subject.id)),
     discussions: discussions.map(
-      ({ id, title, choices, authorId, publishedByDelegate, publishedAt, question, hasAcceptedAnswer }) => ({
+      ({
+        id,
+        title,
+        choices,
+        authorId,
+        publishedByDelegate,
+        publishedAt,
+        question,
+        activity,
+        acceptedAnswer,
+        hasAcceptedAnswer,
+      }) => ({
         id,
         title,
         choices,
@@ -574,7 +661,8 @@ export async function readPublicDiscussionClassifications(
         ...(publishedByDelegate ? { publishedByDelegate } : {}),
         publishedAt,
         question,
-        ...(hasAcceptedAnswer ? { hasAcceptedAnswer } : {}),
+        activity,
+        ...(hasAcceptedAnswer && acceptedAnswer ? { hasAcceptedAnswer, acceptedAnswer } : {}),
       }),
     ),
     nextCursor,

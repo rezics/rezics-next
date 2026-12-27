@@ -294,7 +294,7 @@ const linkName = (name: string) => name.includes(m.rfc_link_subject()) && name.i
 
 export const ModelReference = {
   tags: ['interaction'],
-  parameters: { admitted: ['realm.discussion_classifications'] },
+  parameters: { admitted: ['realm.discussion_classifications', 'realm.discussion_search'] },
   render: () => (
     <PageStory
       visitor="Signed In"

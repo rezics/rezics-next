@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import viewCandidates from '../../../src/content/discussion-view-candidates.sql';
 import type { Access } from '../../../src/request/access.ts';
 import { ProblemError } from '../../../src/http/problem.ts';
 
@@ -113,6 +114,23 @@ export function interceptThreadSnapshot(pool: Pool, threadId: string, mode: Inte
 
 /** Interleave a mounted request at its selected publication watch observation. */
 export function interceptPublicationWatchRead(pool: Pool, policyId: string, occurrence: number, mode: InterceptMode) {
+  return interceptWatchRead(pool, policyId, occurrence, mode, (sql) =>
+    /\bFROM\s+content\.publication_watch\b/iu.test(sql),
+  );
+}
+
+/** Stop after the event page has been released and before checking this reader's views. */
+export function pauseDiscussionViewRead(pool: Pool, openingId: string) {
+  return interceptWatchRead(pool, openingId, 1, 'pause', (sql) => sql === viewCandidates.sql);
+}
+
+function interceptWatchRead(
+  pool: Pool,
+  id: string,
+  occurrence: number,
+  mode: InterceptMode,
+  matches: (sql: string) => boolean,
+) {
   const mutable = pool as unknown as { connect: (...args: unknown[]) => unknown };
   const original = mutable.connect;
   const instrumented = new WeakSet<PoolClient>();
@@ -139,7 +157,7 @@ export function interceptPublicationWatchRead(pool: Pool, policyId: string, occu
             (Array.isArray(queryArgs[1]) ? queryArgs[1] : undefined) ??
             (typeof statement === 'string' ? undefined : statement.values) ??
             [];
-          if (!closed && !reached && /\bFROM\s+content\.publication_watch\b/iu.test(sql) && values.includes(policyId)) {
+          if (!closed && !reached && matches(sql) && values.includes(id)) {
             matched++;
             if (matched === occurrence) {
               reached = true;

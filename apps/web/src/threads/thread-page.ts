@@ -1,3 +1,4 @@
+import { receiveAcceptedAnswer, type AcceptedAnswerPreview } from './accepted-answer-preview';
 import { openingReferenceSource, type OpeningReferences } from './opening-references';
 import { checkThreadRead, ThreadPageCursorError } from './thread-page-errors';
 export { isThreadPageCursorError } from './thread-page-errors';
@@ -12,6 +13,7 @@ import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { readBoardRealm, type BoardRealm } from './board-context';
+import { readDedicatedFeed } from './thread-subject-return';
 import { sameThreadSlug, threadTitle } from './thread-href';
 import { receiveThreadDocumentMedia, type ThreadDocumentMedia } from './document-media-read';
 import { receiveThreadDocumentMentions } from './thread-document-mentions';
@@ -33,11 +35,18 @@ export type ThreadPageObservation = Pick<
   'target' | 'viewer' | 'query' | 'actions' | 'watch' | 'slowMode' | 'currentness' | 'reactionsAsOf' | 'reviewContext'
 > & { openingReferences?: OpeningReferences };
 
-type PageInput = { id: string; sort?: 'new'; cursor?: string; post?: string; expectedReaderSubject?: string };
+type PageInput = {
+  id: string;
+  sort?: 'new';
+  cursor?: string;
+  post?: string;
+  expectedReaderSubject?: string;
+  feedSubjectId?: string;
+};
 type CanonicalPageInput = PageInput & { expectedSlug: string };
 
 export type ThreadSlugRedirect = { redirect: { id: string; title: string | null } };
-export type AcceptedAnswerPreview = Readonly<{ postId: string; revisionId: string; excerpt: string | null }>;
+export type { AcceptedAnswerPreview } from './accepted-answer-preview';
 export type AcceptedAnswerSelection = Readonly<{
   selectionId: string | null;
   answer: Pick<AcceptedAnswerPreview, 'postId' | 'revisionId'> | null;
@@ -50,6 +59,7 @@ export type LoadedThreadPage = {
   thread: Thread['thread'];
   realm?: BoardRealm;
   publicationPlace?: ThreadPublicationPlace;
+  dedicatedFeed?: { subjectId: string; realmId: string };
   posts: Omit<PostPage, 'posts'> & { posts: ThreadPost[] };
   /** Present only on the installed composed current-page read. */
   composed?: ThreadPageObservation;
@@ -95,32 +105,6 @@ export async function readThreadPublicationContext(
   );
   signal.throwIfAborted();
   return { publicationPlace, ...(realm ? { realm } : {}) };
-}
-
-/** Admit only the exact answer projection supplied by the native reading page. */
-function receiveAcceptedAnswer(page: ReadingPage): AcceptedAnswerPreview | null {
-  if (
-    page.thread.kind !== 'discussion' ||
-    page.thread.firstPost.availability !== 'available' ||
-    !('acceptedAnswer' in page)
-  )
-    return null;
-  const value = page.acceptedAnswer;
-  if (
-    !value ||
-    typeof value !== 'object' ||
-    !('postId' in value) ||
-    typeof value.postId !== 'string' ||
-    !uuid.test(value.postId) ||
-    value.postId === page.thread.firstPost.id ||
-    !('revisionId' in value) ||
-    typeof value.revisionId !== 'string' ||
-    !uuid.test(value.revisionId) ||
-    !('excerpt' in value) ||
-    (value.excerpt !== null && (typeof value.excerpt !== 'string' || value.excerpt.length > 320))
-  )
-    return null;
-  return { postId: value.postId, revisionId: value.revisionId, excerpt: value.excerpt };
 }
 
 /** Pair the visible answer with a private selection witness and current writer advice. */
@@ -291,7 +275,14 @@ export async function loadThreadPage(
     posts: [thread.firstPost, ...readingPage.replies.items],
     next: readingPage.replies.next,
   };
-  const context = await readThreadPublicationContext(client, thread, authorization, signal);
+  const [context, dedicatedFeed] = await Promise.all([
+    readThreadPublicationContext(client, thread, authorization, signal),
+    readingPage.currentness.source === 'current' &&
+    readingPage.currentness.place === 'current' &&
+    (readingPage.viewer.kind === 'account' || credentialMode === 'anonymous')
+      ? readDedicatedFeed(client, thread, data.feedSubjectId, authorization, signal)
+      : undefined,
+  ]);
   signal.throwIfAborted();
   if (
     data.post !== undefined &&
@@ -314,7 +305,10 @@ export async function loadThreadPage(
           readingPage.authors.items.filter((author) => disclosed.has(author.id)).map((author) => [author.id, author]),
         )
       : null;
-  const acceptedAnswer = receiveAcceptedAnswer(readingPage);
+  const acceptedAnswer =
+    readingPage.thread.kind === 'discussion' && readingPage.thread.firstPost.availability === 'available'
+      ? receiveAcceptedAnswer(readingPage.acceptedAnswer, readingPage.thread.firstPost.id)
+      : null;
   const acceptedAnswerSelection = await readAcceptedAnswerSelection(client, readingPage, acceptedAnswer, {
     authorization,
     viewerId,
@@ -350,6 +344,7 @@ export async function loadThreadPage(
     reviewContext: readingPage.reviewContext,
     thread,
     ...context,
+    ...(dedicatedFeed ? { dedicatedFeed } : {}),
     posts,
     ...(readingPage.viewer.kind === 'account' && readingPage.viewer.id === viewerId ? { viewerId } : {}),
     verification,

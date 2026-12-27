@@ -1,4 +1,5 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import * as start from '../.storybook/react-start';
 import { QueryClient } from '@tanstack/react-query';
 import {
@@ -50,6 +51,40 @@ const { readDiscussionSubjects } = await import('../src/community/realm-communit
 const { publicDiscussionExposureKey, publicDiscussionOpen } = await import('../src/kernel/exposure');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 
+test('private reply search keeps the opening query, reply filter and active order for discussions', async () => {
+  const { searchBoard } = await import('../src/threads/board-selection-search');
+  const calls: Request[] = [];
+  const send = spyOn(globalThis, 'fetch').mockImplementation((async (input, init) => {
+    calls.push(new Request(input, init));
+    return Response.json({ matches: [], coverage: 'current', nextCursor: null });
+  }) as typeof fetch);
+  const previous = request;
+  request = new Request('https://site.test/en/discussions', { method: 'POST' });
+  try {
+    const data = {
+      viewerId: null,
+      locale: 'en',
+      placeId: PAGE_GLOBAL_CONTEXT,
+      phrase: 'private line',
+      includeOpenings: false,
+      selection: { sort: 'active', query: 'Edition', replyStatus: 'unaccepted' },
+    } as const;
+    expect(await searchBoard({ data })).toMatchObject({ state: 'ready' });
+    expect(calls).toHaveLength(1);
+    const call = calls[0]!;
+    expect(call.method).toBe('POST');
+    expect(call.url).toBe(`https://kernel.test/v1/publication-places/${data.placeId}/discussion-search`);
+    expect(await call.json()).toEqual({
+      phrase: data.phrase,
+      includeOpenings: false,
+      selection: { ...data.selection, sort: 'recent' },
+    });
+  } finally {
+    request = previous;
+    send.mockRestore();
+  }
+});
+
 test('one public read retains the actual visitor through denial, account replacement and session expiry', async () => {
   const calls: Request[] = [];
   const send = spyOn(globalThis, 'fetch').mockImplementation((async (input, init) => {
@@ -83,6 +118,7 @@ test('classified listings batch starters and types and survive unavailable displ
   const authorId = crypto.randomUUID();
   const other = crypto.randomUUID();
   const row = {
+    activity: { replyStatus: 'no-replies' },
     id: threadId,
     title: null,
     choices: [],
@@ -204,7 +240,15 @@ test('read-only decoders reject management evidence, broken paths, orphaned Subj
     fields: [field],
     subjects: [],
     discussions: [
-      { id: threadId, title: null, choices: [option.id], authorId: accountId, publishedAt: '2026-09-08T11:04:00.567123Z', question: false },
+      {
+        id: threadId,
+        title: null,
+        choices: [option.id],
+        authorId: accountId,
+        publishedAt: '2026-09-08T11:04:00.567123Z',
+        question: false,
+        activity: { replyStatus: 'no-replies' },
+      },
     ],
     nextCursor: null,
     coverage: 'current',
@@ -218,12 +262,30 @@ test('read-only decoders reject management evidence, broken paths, orphaned Subj
   const accepted = {
     ...page,
     supportsAnswerStatus: true,
-    discussions: [{ ...page.discussions[0]!, hasAcceptedAnswer: true }],
+    discussions: [
+      {
+        ...page.discussions[0]!,
+        hasAcceptedAnswer: true,
+        acceptedAnswer: { postId: crypto.randomUUID(), revisionId: crypto.randomUUID() },
+        activity: { replyStatus: 'answered' },
+      },
+    ],
   };
   expect(matchesPublicDirectory(accepted, realmId, { answerStatus: 'accepted' })).toBe(true);
+  expect(matchesPublicDirectory(accepted, realmId, { replyStatus: 'no-replies' })).toBe(false);
+  expect(matchesPublicDirectory(page, realmId, { replyStatus: 'no-replies' })).toBe(true);
+  expect(
+    matchesPublicDirectory(
+      { ...accepted, discussions: [{ ...accepted.discussions[0], acceptedAnswer: undefined }] },
+      realmId,
+      {},
+    ),
+  ).toBe(false);
   expect(matchesPublicDirectory(accepted, realmId, { answerStatus: 'no-accepted-answer' })).toBe(false);
   expect(matchesPublicDirectory({ ...accepted, supportsAnswerStatus: false }, realmId, {})).toBe(false);
-  expect(matchesPublicDirectory({ ...page, supportsAnswerStatus: true }, realmId, { answerStatus: 'accepted' })).toBe(false);
+  expect(matchesPublicDirectory({ ...page, supportsAnswerStatus: true }, realmId, { answerStatus: 'accepted' })).toBe(
+    false,
+  );
   expect(matchesPublicDirectory(page, realmId, { emptyFieldId: field.id })).toBe(false);
   expect(matchesPublicDirectory({ ...page, canManage: false }, realmId, {})).toBe(false);
   for (const hidden of [{ managerOnly: true }, { parentId: crypto.randomUUID() }, { parentId: option.id }])

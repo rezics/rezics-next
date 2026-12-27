@@ -114,6 +114,27 @@ Check the binding for each operation independently. A reader can [join a Realm](
 without acquiring editorial authority. A Realm can host discussions before choosing a catalogue.
 The [question creator, vote audience and counted population](catalogue/scores.md#which-book-rating-changes) can all differ.
 
+## Trace a change across products
+
+Two readers report a missing chapter in one edition. A manager marks the second report
+as a duplicate. The first writer accepts a workaround. An editor proposes a correction
+in the Wiki. Ask what should happen if the publisher fixes the edition tomorrow.
+
+| Decision or observation | What identifies it? | What can change independently? |
+| --- | --- | --- |
+| [Two reports concern this edition](realm-classification.md#choose-the-source) | The edition's original Subject ID on each opening | A writer can remove an optional reference. Neither report inherits the other's references. |
+| [These reports describe the same problem](../services/kernel/src/content/discussion-links.md) | One directed link from the duplicate Thread to the original in the same Realm | A manager can withdraw that occurrence from either end. Both histories, their citations and their readers stay separate. A related pair has no preferred end. |
+| [This workaround answered the question](../services/kernel/src/content/reviews-contract.md#accepted-answers) | The selection on one Thread names a specific reply revision | The opening author or a moderator can change the selection under the place's policy. An edit to the reply cannot rewrite the selected version. |
+| [The publisher fixed the problem](realm-classification.md#track-a-report) | A direct choice on this Thread in the Realm's designated status field | A manager can change or clear the status without closing replies, removing a link or choosing an answer. |
+| [The edition description needs a correction](products/knowledge/wiki.md#follow-up-on-a-helpful-reply) | A proposal about the exact catalogue fact can cite a public reply revision | An editor weighs the evidence separately. A later change to the accepted answer cannot retarget that citation. |
+| [I want to return to the open reports](../services/kernel/src/content/discussion-views.md) | An account's named selection in that Realm | Saving creates no membership for a Thread. Reopening evaluates the selection with current access. A subscription and Inbox delivery preferences are separate decisions. |
+
+Preserve the distinction on the way back. From the edition, say whether the writer linked
+it or the conversation came from a designated Realm. From a report, open the exact evidence
+or follow the original report. From a proposal, follow its cited version even if a different
+reply now answers the question. Check the destination on every path. Losing the right to
+follow one path cannot grant access through another.
+
 ## Explain a result
 
 A page can combine several admissible reasons. Choose a unit to list or count, preserve the

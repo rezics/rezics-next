@@ -40,6 +40,35 @@ type Story = StoryObj<typeof meta>;
 
 export const Fields: Story = {};
 export const FirstField: Story = { render: render('empty') };
+export const DiscussionStatus: Story = {
+  render: render('status'),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(within(context.canvasElement).getByRole('main'));
+    await userEvent.click(await view.findByRole('button', { name: m.rfm_edit_named({ name: 'Resolution' }) }));
+    await expect(await view.findByRole('checkbox', { name: m.rfm_status() })).toBeChecked();
+  },
+};
+
+export const StopStatusNotifications: Story = {
+  ...DiscussionStatus,
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await DiscussionStatus.play!(context);
+    const view = within(within(context.canvasElement).getByRole('main'));
+    const click = async (name: string) => userEvent.click(await view.findByRole('button', { name }));
+    await userEvent.click(view.getByRole('checkbox', { name: m.rfm_status() }));
+    await click(m.rfm_done());
+    await click(m.rfm_review());
+    await expect(await view.findByText(m.rfm_status_off())).toBeVisible();
+    await click(m.rfm_confirm());
+    await expect(await view.findByText(m.rfm_saved())).toBeVisible();
+    await click(m.rfm_edit_named({ name: 'Resolution' }));
+    await expect(await view.findByRole('checkbox', { name: m.rfm_status() })).not.toBeChecked();
+    await expect(view.getByRole('button', { name: m.rfm_edit_named({ name: 'Fixed' }) })).toBeVisible();
+  },
+};
+
 export const RequiredSubject: Story = {
   render: render('dependent'),
   play: async (context) => {

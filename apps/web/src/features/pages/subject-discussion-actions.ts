@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { notFound } from '@tanstack/react-router';
 import { locales } from '../../paraglide/runtime.js';
+import { subjectReplyStatus } from '../../threads/subject-discussion-selection';
 import { subjectKernelClient, subjectVerification } from './subject-queries';
 import {
   readSubjectDiscussion,
@@ -19,7 +20,8 @@ export const readSubjectDiscussionVisit = createServerFn({ method: 'GET', strict
       typeof data.id !== 'string' ||
       !idPattern.test(data.id) ||
       !locales.some((locale) => locale === data.locale) ||
-      (data.sort !== undefined && data.sort !== 'newest' && data.sort !== 'oldest') ||
+      (data.sort !== undefined && data.sort !== 'newest' && data.sort !== 'oldest' && data.sort !== 'active') ||
+      (data.replyStatus !== undefined && !subjectReplyStatus(data.replyStatus)) ||
       (data.view !== 'discussion' && data.view !== 'questions') ||
       subjectCommunityCursors.some((key) => data[key] !== undefined && !validCommunityCursor(data[key])) ||
       (data.view === 'questions' && data.realmsCursor !== undefined) ||

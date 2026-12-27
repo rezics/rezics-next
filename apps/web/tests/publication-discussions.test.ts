@@ -15,6 +15,7 @@ const row = (n: number) => ({
   placeId: PAGE_GLOBAL_CONTEXT,
   kind: 'discussion',
   title: `Discussion ${n}`,
+  activity: { replyStatus: 'no-replies' },
   createdAt: '2026-01-01T00:00:00.000Z',
   firstPost: { threadId: id(n), availability: 'available', body: fromPlainText(`Excerpt ${n}`) },
 });
@@ -39,6 +40,7 @@ test('Global discussion browsing requests the exact place, keeps native pins and
   const search = discussionSearch({ sort: 'hot', boardId: id(6) });
   expect(await readGlobalDiscussions(client, search)).toMatchObject({
     state: 'ready',
+    answersEnabled: false,
     pinnedThreads: [{ id: id(1), excerpt: 'Excerpt 1' }],
     threads: [{ id: id(2), excerpt: 'Excerpt 2' }],
     next: 'next window',
@@ -92,9 +94,15 @@ test('ordinary Thread context resolves native Realm or Global place without any 
   expect(paths).toEqual([]);
 });
 
-test('Global entry and reply continuation keep only the admitted sort and opaque cursor in the return', () => {
-  const cursor = 'older +/?#=&selection';
-  const search = discussionSearch({ sort: 'hot', cursor, placeReturn: '//elsewhere.test', reader: 'other' });
+test('Global reply continuation preserves the explicit New order, filters and opaque listing cursor', () => {
+  const selection = {
+    sort: 'new',
+    query: 'Édition + notes',
+    questionsOnly: 'yes',
+    replyStatus: 'unaccepted',
+    cursor: 'older +/?#=&selection',
+  };
+  const search = discussionSearch({ ...selection, placeReturn: '//elsewhere.test', reader: 'other' });
   const origin = discussionWindowHref('zh-Hant', search);
   const entry = new URL(
     threadLocation('zh-Hant', row(2), undefined, undefined, undefined, origin),
@@ -106,19 +114,29 @@ test('Global entry and reply continuation keep only the admitted sort and opaque
   expect(publicationReturnForPlace(source, PAGE_GLOBAL_CONTEXT, 'en')).toBeUndefined();
   const continuation = new URL(threadLocation('zh-Hant', row(2), 'more replies', undefined, undefined, source), entry);
   const returned = new URL(continuation.searchParams.get('placeReturn')!, entry);
-  expect(Object.fromEntries(returned.searchParams)).toEqual({ sort: 'hot', cursor });
+  expect(Object.fromEntries(returned.searchParams)).toEqual(selection);
+  expect(publicationReturnForPlace(origin + '&replyStatus=answered', PAGE_GLOBAL_CONTEXT, 'zh-Hant')).toBeUndefined();
+  expect(publicationReturnForPlace('/en/discussions?replyStatus=unknown', PAGE_GLOBAL_CONTEXT, 'en')).toBeUndefined();
   expect(threadLocation('zh-Hant', row(2))).toBe(entry.pathname);
   expect(discussionWindowHref('en', discussionSearch({ sort: 'invented', cursor: '' }))).toBe('/en/discussions');
 });
 
-test('question status belongs only to this window and ranking time only to the hot order', async () => {
+test('an enabled Global list requires consistent activity and exact answers from this window', async () => {
   const rankRefreshedAt = '2026-12-01T15:00:00Z';
   const firstPost = { ...row(2).firstPost, revisionId: id(10) };
-  const questions: { threadId: string; status: string; answer?: unknown }[] = [{ threadId: id(2), status: 'answered' }];
+  const answer = { postId: id(11), revisionId: id(12) };
+  const selected = { threadId: id(2), status: 'answered', answer };
+  const latestReply = { postId: id(13), at: '2026-12-02T14:02:01.000001Z' };
+  const question = { ...row(2), question: true, firstPost, activity: { replyStatus: 'answered', latestReply } };
+  const pin = { ...row(1), activity: { replyStatus: 'unknown' } };
+  const questions: { threadId: string; status: string; answer?: unknown }[] = [
+    { threadId: pin.id, status: 'unknown' },
+    selected,
+  ];
   const payload = {
     placeId: PAGE_GLOBAL_CONTEXT,
-    pinnedThreads: [row(1)],
-    threads: [{ ...row(2), firstPost }],
+    pinnedThreads: [pin],
+    threads: [question],
     questions,
     rankRefreshedAt,
     next: null,
@@ -131,33 +149,98 @@ test('question status belongs only to this window and ranking time only to the h
   });
   expect(await readGlobalDiscussions(client, { sort: 'hot' })).toMatchObject({
     state: 'ready',
-    threads: [{ id: id(2), revisionId: id(10) }],
+    answersEnabled: true,
+    pinnedThreads: [{ id: pin.id, activity: { replyStatus: 'unknown' } }],
+    threads: [{ id: id(2), revisionId: id(10), activity: question.activity }],
     questions,
     rankRefreshedAt,
   });
   expect(await readGlobalDiscussions(client, {})).toMatchObject({ state: 'ready', rankRefreshedAt: null });
-  const answer = { postId: id(11), revisionId: id(12) };
   payload.pinnedThreads = [];
-  payload.questions = [{ ...questions[0]!, answer: { ...answer, excerpt: 'Spoiler' } }];
-  const selected = await readGlobalDiscussions(client, { questionStatus: 'answered' });
-  expect(selected.state === 'ready' && selected.questions).toEqual([{ ...questions[0], answer }]);
-  payload.questions = [{ ...questions[0]!, answer: { postId: id(11), revisionId: 'head' } }];
-  const missing = await readGlobalDiscussions(client, { questionStatus: 'answered' });
-  expect(missing.state === 'ready' && missing.questions).toEqual(questions);
-  payload.questions = [{ threadId: id(9), status: 'answered' }];
-  expect(await readGlobalDiscussions(client, { sort: 'hot' })).toEqual({ state: 'unavailable' });
+  payload.questions = [{ ...selected, answer: { ...answer, excerpt: 'Spoiler' } }];
+  const result = await readGlobalDiscussions(client, { replyStatus: 'answered' });
+  expect(result.state === 'ready' && result.questions).toEqual([selected]);
+  for (const invalid of [
+    { threadId: question.id, status: 'answered' },
+    { ...selected, answer: { postId: id(11), revisionId: 'head' } },
+    { ...selected, threadId: id(9) },
+    { threadId: question.id, status: 'unaccepted' },
+  ]) {
+    payload.questions = [invalid];
+    expect(await readGlobalDiscussions(client, {})).toEqual({ state: 'unavailable' });
+  }
   payload.questions = [];
+  payload.threads = [];
   payload.rankRefreshedAt = 'unknown';
   expect(await readGlobalDiscussions(client, { sort: 'hot' })).toMatchObject({
     state: 'ready',
+    answersEnabled: true,
     questions: [],
     rankRefreshedAt: null,
   });
-  payload.threads[0]!.firstPost.availability = 'withheld';
+  payload.threads = [{ ...question, firstPost: { ...firstPost, availability: 'withheld' } }];
   const withdrawn = await readGlobalDiscussions(client, {});
   if (withdrawn.state !== 'ready') throw new Error('The remaining public list should be readable');
   expect(withdrawn.threads[0]!.excerpt).toBe('');
   expect(withdrawn.threads[0]!.revisionId).toBeUndefined();
+  expect(withdrawn.threads[0]!.activity).toBeUndefined();
   payload.pinnedThreads = Array.from({ length: 6 }, (_, index) => row(index + 20));
   expect(await readGlobalDiscussions(client, {})).toEqual({ state: 'unavailable' });
+});
+
+test('with answers off, Global reply filters use visible activity independently of Questions only', async () => {
+  const requests: Request[] = [];
+  const latestReply = { postId: id(4), at: '2026-12-02T14:02:01.000001Z' };
+  const activity = { replyStatus: 'unaccepted', latestReply };
+  const ordinary = { ...row(1), activity: { ...activity, latestReply: { ...latestReply, excerpt: 'Hidden' } } };
+  let threads: unknown[] = [ordinary];
+  const client = createKernelClient(origin, {
+    headers: { authorization: 'Bearer reading-account' },
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      if (new URL(request.url).pathname === '/v1/accounts') return Response.json({ accounts: [] });
+      requests.push(request);
+      return Response.json({
+        placeId: PAGE_GLOBAL_CONTEXT,
+        pinnedThreads: [],
+        threads,
+        rankRefreshedAt: '2026-12-08T14:00:00.000Z',
+        next: null,
+      });
+    }) as typeof fetch,
+  });
+  const search = discussionSearch({
+    sort: 'active',
+    query: ' Discussion ',
+    replyStatus: 'unaccepted',
+    cursor: 'sparse',
+  });
+  expect(discussionWindowHref('en', search)).not.toContain('questionsOnly=');
+  const page = await readGlobalDiscussions(client, search);
+  if (page.state !== 'ready') throw new Error('Expected a readable ordinary discussion');
+  expect(page.answersEnabled).toBe(false);
+  expect(page.rankRefreshedAt).toBeNull();
+  expect(page.threads[0]!.activity).toEqual(activity);
+  expect(requests[0]!.headers.get('authorization')).toBe('Bearer reading-account');
+  expect(Object.fromEntries(new URL(requests[0]!.url).searchParams)).toEqual({
+    kind: 'discussion',
+    sort: 'recent',
+    query: 'Discussion',
+    limit: '20',
+    replyStatus: 'unaccepted',
+    cursor: 'sparse',
+  });
+  const restricted = { ...search, questionsOnly: 'yes' as const };
+  expect(await readGlobalDiscussions(client, restricted)).toEqual({ state: 'unavailable' });
+  expect(new URL(requests[1]!.url).searchParams.get('questionsOnly')).toBe('yes');
+  threads = [{ ...ordinary, question: true }];
+  expect(await readGlobalDiscussions(client, restricted)).toMatchObject({ state: 'ready', answersEnabled: false });
+
+  // A public count cannot supply this visitor's missing or contradictory evidence.
+  for (const proof of [undefined, { replyStatus: 'unknown' }, { replyStatus: 'no-replies' }]) {
+    threads = [{ ...ordinary, activity: proof, replyCount: 1 }];
+    expect(await readGlobalDiscussions(client, search)).toEqual({ state: 'unavailable' });
+  }
+  threads = [];
+  expect(await readGlobalDiscussions(client, { replyStatus: 'answered' })).toEqual({ state: 'unavailable' });
 });

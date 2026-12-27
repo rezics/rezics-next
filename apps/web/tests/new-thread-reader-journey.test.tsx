@@ -16,7 +16,8 @@ const loadForm = mock(readDiscussionForm);
 mock.module('../src/threads/discussion-form-transport', () => ({ readDiscussionForm: loadForm }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-mock.module('cloudflare:workers', () => ({ env: {} }));
+const serverEnv: Partial<SessionEnv> = {};
+mock.module('cloudflare:workers', () => ({ env: serverEnv }));
 afterAll(() => mock.restore());
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
@@ -24,7 +25,7 @@ const ownerA = { state: 'signed-in' as const, subject: id(40), csrfToken: 'brows
 const ownerB = { state: 'signed-in' as const, subject: id(41), csrfToken: 'browser-csrf-b' };
 const vote = { questionId: '00000000-0000-7000-8000-000000000001', units: 14, revision: 8 };
 
-type PublicationSubject = { kind: 'discussion' | 'review'; id: string; label: string; type?: string };
+type PublicationSubject = { kind: 'discussion' | 'review' | 'question'; id: string; label: string; type?: string };
 type Entry = {
   key: string;
   page: Awaited<ReturnType<typeof preparePage>>['page'];
@@ -45,8 +46,14 @@ function realmHome(placeId: string, title: string) {
   };
 }
 
-function subjectWindow(placeId: string, title: string, subject: PublicationSubject) {
-  const { kind, id: subjectId, label } = subject;
+function subjectWindow(
+  placeId: string,
+  title: string,
+  subject: PublicationSubject,
+  visibility: 'public' | 'protected' = 'public',
+) {
+  const { id: subjectId, label } = subject;
+  const kind = subject.kind === 'question' ? 'discussion' : subject.kind;
   const global = placeId === PAGE_GLOBAL_CONTEXT;
   return {
     threads: [],
@@ -58,7 +65,9 @@ function subjectWindow(placeId: string, title: string, subject: PublicationSubje
         label: { value: label, language: 'en' },
         source: { partition: 0, epoch: 1, position: '1' },
       },
-      place: global ? { kind: 'global', id: placeId } : { kind: 'realm', id: placeId, title, headRevisionId: id(701) },
+      place: global
+        ? { kind: 'global', id: placeId }
+        : { kind: 'realm', id: placeId, title, headRevisionId: id(701), visibility },
       kind,
     },
     entry: {
@@ -101,7 +110,12 @@ function preparedSession(subject: string) {
 
 async function preparePage(
   queryClient: import('@tanstack/react-query').QueryClient,
-  { placeId, subject, preparedSubject }: { placeId: string; subject?: PublicationSubject; preparedSubject: string },
+  {
+    placeId,
+    subject,
+    preparedSubject,
+    visibility,
+  }: { placeId: string; subject?: PublicationSubject; preparedSubject: string; visibility?: 'public' | 'protected' },
 ) {
   const [{ loadAdmittedThreadComposer }, { loadDiscussionPublicationPage, loadSubjectPublicationPage }] =
     await Promise.all([import('../src/threads/new-thread-composition'), import('../src/threads/new-thread-read')]);
@@ -126,8 +140,9 @@ async function preparePage(
       expect(request.headers.get('authorization')).toBe(`Bearer server-access-${preparedSubject}`);
       if (subject) {
         expect(url.pathname).toBe(`/v1/subjects/${subject.id}/threads`);
-        expect(Object.fromEntries(url.searchParams)).toEqual({ place: placeId, kind: subject.kind, limit: '1' });
-        return Response.json(subjectWindow(placeId, title, subject));
+        const kind = subject.kind === 'question' ? 'discussion' : subject.kind;
+        expect(Object.fromEntries(url.searchParams)).toEqual({ place: placeId, kind, limit: '1' });
+        return Response.json(subjectWindow(placeId, title, subject, visibility));
       }
       expect(url.pathname).toBe(`/v1/realms/${placeId}/home`);
       return Response.json(realmHome(placeId, title));
@@ -188,7 +203,7 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
     createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
+  const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch', 'Request', '__rezicsStoryContext'] });
 
   const [{ createRoot }, router, { QueryClientProvider }, { setLocale }, actions, { NewThreadComposition }] =
     await Promise.all([
@@ -339,7 +354,7 @@ async function queryClientWith(
   return client;
 }
 
-test('the public discussion check hides a private same-title thread and keeps the unsent question', async () => {
+test('the local comparison reads public openings as the writer and keeps the unsent question', async () => {
   const [{ m }, { threadLocation }, kernel] = await Promise.all([
     import('../src/paraglide/messages.js'),
     import('../src/threads/thread-href'),
@@ -362,14 +377,23 @@ test('the public discussion check hides a private same-title thread and keeps th
     subject: { id: topic, label: 'Reading order', kind: 'discussion' },
   });
   const browser = await mountCompositions(client, [{ key: 'question', page: original.page }]);
+  const session = preparedSession(ownerA.subject);
+  Object.assign(serverEnv, session.env);
+  start.setStoryRequestContext({ visitor: 'Signed In', accountId: ownerA.subject, url: '/en/compose' });
+  const release = start.prepareStoryServerRequests();
   const requests: { request: Request; credentials: RequestCredentials | undefined }[] = [];
+  let visibility: 'public' | 'protected' = 'public';
   const kernelRead = spyOn(kernel, 'kernelClient').mockImplementation((_locale, authorization) =>
     createKernelClient('https://kernel.test', {
       headers: authorization ? { authorization } : {},
       fetch: (async (input, init) => {
         const request = new Request(input, init);
-        if (new URL(request.url).pathname !== `/v1/publication-places/${placeId}/threads`)
-          return new Response(null, { status: 404 });
+        const { pathname } = new URL(request.url);
+        if (pathname === `/v1/realms/${placeId}`) {
+          expect(request.headers.get('authorization')).toBe(`Bearer server-access-${ownerA.subject}`);
+          return Response.json({ realm: { realmId: placeId, state: 'active', visibility } });
+        }
+        if (pathname !== `/v1/publication-places/${placeId}/threads`) return new Response(null, { status: 404 });
         // Bun's Request constructor reports include even when fetch receives omit.
         requests.push({ request, credentials: init?.credentials });
         return Response.json(page);
@@ -396,11 +420,11 @@ test('the public discussion check hides a private same-title thread and keeps th
     expect(request.method).toBe('GET');
     expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({
       kind: 'discussion',
-      sort: 'active',
+      sort: 'recent',
       limit: '20',
     });
     expect(request.headers.has('cookie')).toBe(false);
-    expect(request.headers.has('authorization')).toBe(false);
+    expect(request.headers.get('authorization')).toBe(`Bearer server-access-${ownerA.subject}`);
     expect(credentials).toBe('omit');
     expect(request.cache).toBe('no-store');
     expect(request.redirect).toBe('manual');
@@ -424,9 +448,28 @@ test('the public discussion check hides a private same-title thread and keeps th
     await act(async () => button(m.thread_related_continue())!.click());
     expect(browser.window.document.activeElement).toBe(browser.title());
     expect(links()).toHaveLength(0);
+
+    // The writer still sees the openings after the Realm becomes protected.
+    visibility = 'protected';
+    await act(async () => button(m.thread_related_check())!.click());
+    await browser.settle(() => !!button(m.board_directory_retry()));
+    expect(links()).toHaveLength(0);
+    expect(requests).toHaveLength(2);
+    await act(async () => button(m.thread_related_continue())!.click());
+
+    // The cookie now identifies someone else, before the browser has observed the switch.
+    const replacement = preparedSession(ownerB.subject);
+    Object.assign(serverEnv, replacement.env);
+    await act(async () => button(m.thread_related_check())!.click());
+    await browser.settle(() => !!button(m.board_directory_retry()));
+    expect(replacement.reads()).toBe(1);
+    expect(requests).toHaveLength(2);
+    expect(links()).toHaveLength(0);
     expect(browser.writes).toHaveLength(0);
     expect(browser.navigation).toHaveLength(0);
   } finally {
+    release();
+    for (const key of Object.keys(serverEnv)) Reflect.deleteProperty(serverEnv, key);
     kernelRead.mockRestore();
     await browser.dispose();
     client.clear();
@@ -1064,7 +1107,7 @@ test('a required Realm assignment gates a direct publication and stays frozen th
       browser.writes[1]!.work.resolve({ ok: false, reason: 'not-found', recheckClassification: true }),
     );
     await browser.settle(() => !!retry() && !retry()!.disabled);
-    expect(loadForm.mock.calls.length).toBe(observed);
+    expect(loadForm.mock.calls.length).toBeGreaterThan(observed);
     expect(browser.host.querySelector('a[target="_blank"][href*="realm-author"]')?.getAttribute('href')).toBe(
       '/en/search/realm-author?realm=' + realmWithForm + '&scope=self',
     );
@@ -1079,10 +1122,16 @@ test('a required Realm assignment gates a direct publication and stays frozen th
   }
 });
 
-test('a new required field and a later protected Realm each require fresh confirmation while keeping the Subject and prose', async () => {
+test('a protected Realm enforces a new requirement and drops old choices on access loss without losing the Subject or prose', async () => {
   const client = await queryClientWith(ownerA);
   const subject = { kind: 'discussion' as const, id: id(30), label: 'Faye Valentine' };
-  const { page } = await preparePage(client, { placeId: realmWithForm, subject, preparedSubject: ownerA.subject });
+  const { page } = await preparePage(client, {
+    placeId: realmWithForm,
+    subject,
+    preparedSubject: ownerA.subject,
+    visibility: 'protected',
+  });
+  expect(page.destination.visibility).toBe('protected');
   const browser = await mountCompositions(client, [{ key: 'new-field', page }]);
   const { m } = await import('../src/paraglide/messages.js');
   const confirm = () =>
@@ -1092,6 +1141,7 @@ test('a new required field and a later protected Realm each require fresh confir
   try {
     await browser.render();
     await browser.fill('Parallel editions', 'An opening about two translations.');
+    expect(browser.host.textContent).not.toContain(m.thread_related_check());
     await browser.submit();
     await browser.settle(() => browser.writes.length === 1);
     const first = browser.writes[0]!;
@@ -1113,17 +1163,27 @@ test('a new required field and a later protected Realm each require fresh confir
       classification: { policyRevision: 7, choices: [optionId] },
     });
     expect(second.data.idempotencyKey).not.toBe(first.data.idempotencyKey);
-    loadForm.mockImplementation(async () => ({ kind: 'protected' }));
+    loadForm.mockImplementation(async () => ({ kind: 'denied' }));
     await act(async () => second.work.resolve({ ok: false, reason: 'not-found', recheckClassification: true }));
-    await browser.settle(() => !!browser.host.textContent?.includes(m.rfc_protected()));
+    await browser.settle(() => !!browser.host.textContent?.includes(m.board_start_unavailable()));
     expect(browser.host.textContent).not.toContain('Compare editions');
+    expect(confirm()).toBeUndefined();
     await browser.submit();
     expect(browser.writes).toHaveLength(2);
+
+    loadForm.mockImplementation(readDiscussionForm);
+    const refresh = Array.from(browser.host.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === m.rfc_refresh(),
+    );
+    await act(async () => browser.user.click(refresh!));
+    await browser.settle(() => !!confirm());
+    const restored = browser.host.querySelector<HTMLElement>('label[for$="' + optionId + '"]')!;
+    await act(async () => browser.user.click(restored));
     await act(async () => browser.user.click(confirm()!));
     await browser.submit();
     await browser.settle(() => browser.writes.length === 3);
     const last = browser.writes[2]!;
-    expect(last.data).not.toHaveProperty('classification');
+    expect(last.data).toMatchObject({ classification: { policyRevision: 7, choices: [optionId] } });
     expect(last.data.idempotencyKey).not.toBe(second.data.idempotencyKey);
     for (const write of [second, last]) {
       expect(write.data).toMatchObject({ subjectId: subject.id, title: first.data.title, body: first.data.body });
@@ -1219,7 +1279,7 @@ async function mountModelFilter() {
   if (viewer.state !== 'signed-in') throw new Error('Missing writer');
   client.setQueryData(viewerExposureQuery(viewer.observation).queryKey, {
     subject: ownerA.subject,
-    admitted: ['realm.discussion_classifications'],
+    admitted: ['realm.discussion_classifications', 'realm.discussion_search'],
   });
   const model = { id: id(115), type: 'rezics:AIModel', name: 'Translation model' };
   const ready = {
@@ -1244,8 +1304,125 @@ async function mountModelFilter() {
     stop();
     client.clear();
   }
-  return { browser, link, draft, directory, ready, model, dispose, m };
+  return { browser, link, draft, directory, ready, model, returnTo, dispose, m };
 }
+
+test('a public Realm question keeps the selection for a writer with only public directory access', async () => {
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { publicDiscussionExposureKey } = await import('../src/kernel/exposure');
+  const { m } = await import('../src/paraglide/messages.js');
+  const client = await queryClientWith(ownerA);
+  const readers = viewerExposureLifetime(client);
+  const stop = readers.subscribe(() => {});
+  const viewer = readers.getSnapshot();
+  if (viewer.state !== 'signed-in') throw new Error('Missing writer');
+  const exposure = { state: 'ready', admitted: ['realm_discussion_directory'] };
+  client.setQueryData(publicDiscussionExposureKey, exposure);
+  client.setQueryData(viewerExposureQuery(viewer.observation).queryKey, { ...exposure, subject: ownerA.subject });
+  const subject = { id: id(115), kind: 'question' as const, label: 'Translation model' };
+  const { page } = await preparePage(client, { placeId: realmWithForm, subject, preparedSubject: ownerA.subject });
+  const returnTo = `/en/realms/${realmWithForm}?view=classification&source=managed&filters=${optionId}&subject=${subject.id}&replyStatus=unaccepted&query=translation`;
+  const browser = await mountCompositions(client, [{ key: 'question', page, returnTo }]);
+  try {
+    await browser.render();
+    await browser.settle(() => !!browser.host.textContent?.includes(m.selection_search_answers()));
+    expect(browser.host.textContent).not.toContain(m.thread_related_check());
+    await act(async () => {
+      client.setQueryData(publicDiscussionExposureKey, { state: 'ready', admitted: [] });
+    });
+    await browser.settle(() => !browser.host.textContent?.includes(m.selection_search_answers()));
+    expect(browser.host.textContent).not.toContain(m.selection_search_place());
+  } finally {
+    await browser.dispose();
+    stop();
+    client.clear();
+  }
+}, 15_000);
+
+test('a writer can inspect a current title or an exact reply without changing the draft', async () => {
+  const transport = await import('../src/community/realm-community/managed-reply-search');
+  const { browser, link, model, returnTo, dispose, m } = await mountModelFilter();
+  const phrase = 'decoder_42%';
+  const title = 'A translation problem';
+  const body = 'Private details about this translation.';
+  const titleHit = {
+    kind: 'title' as const,
+    threadId: id(120),
+    title: 'How do I fix decoder_42%?',
+    excerpt: 'How do I fix decoder_42%?',
+  };
+  const hit = {
+    threadId: id(117),
+    postId: id(118),
+    revisionId: id(119),
+    excerpt: 'Try decoder_42% first.',
+    title: 'Decoding a translation',
+    kind: 'reply' as const,
+  };
+  const search = spyOn(transport, 'searchManagedDiscussions').mockResolvedValue({
+    state: 'ready',
+    page: { coverage: 'current', matches: [titleHit, hit], nextCursor: null },
+  });
+  try {
+    await browser.render();
+    await browser.settle(() => !!link());
+    await browser.fill(title, body);
+    expect(browser.host.textContent).not.toContain(m.thread_related_hint());
+    const summary = [...browser.host.querySelectorAll('summary')].find(
+      (item) => item.textContent?.trim() === m.selection_search_answers(),
+    )!;
+    const panel = summary.closest('details')!;
+    await act(async () => browser.user.click(summary));
+    const input = () => panel.querySelector<HTMLInputElement>('form[role="search"] input[type="search"]');
+    await browser.settle(() => !!input());
+    expect(input()!.value).toBe(title);
+    await act(async () => {
+      await browser.user.clear(input()!);
+      await browser.user.type(input()!, phrase);
+    });
+    expect(search).not.toHaveBeenCalled();
+    const button = (label: string) =>
+      [...panel.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)!;
+    await act(async () => browser.user.click(button(m.search_submit())));
+    const destination = () => panel.querySelector<HTMLAnchorElement>(`a[href*="post=${hit.postId}"]`);
+    await browser.settle(() => !!destination());
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(search.mock.calls[0]![0].data).toEqual({
+      realmId: realmWithForm,
+      selection: { filters: optionId, subjectId: model.id, questionsOnly: 'yes' },
+      publicRead: false,
+      includeOpenings: true,
+      locale: 'en',
+      viewerId: ownerA.subject,
+      phrase,
+    });
+    const current = panel.querySelector<HTMLAnchorElement>(`a[href^="/en/threads/${titleHit.threadId}"]`)!;
+    expect(current.target).toBe('_blank');
+    expect(current.closest('li')!.querySelectorAll('a')).toHaveLength(1);
+    expect(Object.fromEntries(new URL(current.href).searchParams)).toEqual({ placeReturn: returnTo });
+    expect(current.hash).toBe('');
+
+    const reply = destination()!;
+    const result = new URL(reply.href);
+    expect(reply.target).toBe('_blank');
+    expect(result.searchParams.get('post')).toBe(hit.postId);
+    expect(result.searchParams.get('placeReturn')).toBe(returnTo);
+    expect(result.href).not.toContain('decoder_42');
+    const version = reply.closest('li')!.querySelector<HTMLAnchorElement>('a[href*="/revisions/"]')!;
+    expect(version.getAttribute('href')).toBe(`/en/posts/${hit.postId}/revisions/${hit.revisionId}`);
+    expect(version.target).toBe('_blank');
+    await act(async () => browser.user.click(button(m.thread_related_continue())));
+    expect(browser.window.document.activeElement).toBe(browser.title());
+    expect(browser.editor()!.textContent).toBe(body);
+    expect(browser.writes).toHaveLength(0);
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 1);
+    expect(browser.writes[0]!.data).toMatchObject({ title, subjectIds: [], classification: { choices: [optionId] } });
+  } finally {
+    search.mockRestore();
+    await dispose();
+  }
+}, 15_000);
 
 test('only a confirmed opt-in adds the model to the opening, never the primary Subject, question or approval', async () => {
   const { browser, link, draft, directory, ready, model, dispose, m } = await mountModelFilter();

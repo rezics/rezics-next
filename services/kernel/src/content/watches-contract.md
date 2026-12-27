@@ -1,7 +1,7 @@
 # Watch publications and return to a discussion
 
 Separate a [watch](watch-management.ts) from a [saved reading position](thread-reading-position.ts), unread
-state and a private Favorite. Reopening an item must still pass current access.
+state, a [private Realm view](discussion-views.md) and a private Favorite. Reopening an item must still pass current access.
 
 ## Publication watches and private management
 
@@ -18,9 +18,10 @@ and `incomplete`. When some choices are unavailable, return only visible choices
 A null scope means no choice can be disclosed. Keep the watch removable and suppress only its
 unavailable matches. Personal watch state stays out of public discussion lists and notification preferences.
 
-[Resolve an option](board-watch-choice.ts) using the current gated directory, public Realm and published
-discussion policy. The selected option and every Subject-backed ancestor must still be disclosed to
-the reader and publicly. Renames keep the same option ID. Removing and recreating a label creates a
+[Resolve an option](board-watch-choice.ts) using the private directory grant, current Realm read access
+and published discussion policy. This includes a protected Realm while the reader has access. Each
+Subject in the selected path must still be disclosed to the reader and publicly. Local labels follow
+the Realm's audience. Renames keep the same option ID. Removing and recreating a label creates a
 fresh ID. A parent selection only matches a direct assignment to that parent. Approval fields cannot
 be assigned at first publication and cannot be watched for new openings.
 
@@ -136,8 +137,10 @@ publication. Each reclassification intersects that set with the new choices. The
 Moving a discussion from Books to Music creates no Music notification. Moving it back cannot restore
 the old Books delivery. Editing a different field preserves the surviving Books assignment.
 
-[Delivery](board-watch-notices.ts) checks the recipient's exact directory grant, current public Realm and
-options, standing Subject access and current post access. At least one identical option must survive
+[Delivery](board-watch-notices.ts) checks the recipient's exact directory grant and
+[standing Realm read access](reads.ts) before and after resolving the current options. A protected
+Realm ban or loss of read access suppresses the pending notice even when the directory grant survives.
+Delivery also requires standing Subject access and current post access. At least one identical option must survive
 the original publication, the recipient's eligibility checks, the last source observation and the
 [active enrollment check](board-watch-active.sql). An enrollment must predate publication. Matching
 several options yields one recipient decision. Later changes leave finalized Inbox items intact.
@@ -149,12 +152,17 @@ first post, thread and publication revision. Delayed first publication counts. H
 and restores do not emit this original publication. A source refusal commits completed work so restoration cannot
 reopen it. Candidate timestamps retain database precision. Range checkouts end before recipient Access. Current
 source/board/thread/Realm/place eligibility precedes the delivered preference/finalization path, which additionally
-locks the live personal edge and suppresses an already sent reply/mention/thread notice from that source. All optional
-finalizers serialize on the same recipient/source advisory transaction key, and thread finalizers also check for an
-existing board notice; either worker order produces at most one notice. Refusals
+locks the live personal edge and suppresses an already sent reply, mention, thread or subscribed-view notice from that source. All optional
+finalizers serialize on the same recipient/source advisory transaction key, and opening notices check
+for a prior [saved-view or publication delivery](notifications-contract.md#notify-a-participant-about-a-decision). Refusals
 remain final across preference changes. The account-home watch and its inverse enrollment keys
 change atomically. Erasure includes board tombstones and cascades to every enrollment key.
-Retention includes board source progress.
+Retention includes board source progress. [Saved views](discussion-views.md#new-publication-alerts)
+share the opening's work row with an independent cursor. Later reply, approval and answer events
+can qualify a view. They have their own progress and never rerun the Board watch pass.
+A verified later event can reach a withdrawn source before it has any work row. Record
+that refusal under its event identity and the original opening's retention cutoff.
+A replay with a mismatched outbox record cannot create or close work.
 The finalizer's current native account point also fences suspension/authentication fencing committed after the
 released source Access checks. This is independent of the optional preference; required moderation remains on its
 existing mandatory path.
@@ -262,16 +270,16 @@ For each disclosed thread, charge the current Realm read for a non-Global place 
   three original source points, up to two revision restriction probes, three load progress/fence points,
   two advance/fence points and the bounded merge above. Per recipient charge the current source,
   `postReadableByAccount` and the delivered finalizer. Scoped recipients additionally require one
-  scope observation as above. Worker checks use the exact account grant, one public summary read
-  with verification and at most 64 standing Subject decisions, without a synthetic client.
+  scope observation as above. Workers check the exact account grant and standing Realm access twice,
+  with one verified public summary read and at most 64 standing Subject decisions, without a synthetic client.
   Finalization uses BEGIN/COMMIT and at most nine data statements: partition fence, recipient/source advisory lock, previous decision, terminal
   account, account/preferences join, active edge, three-kind notice overlap, decision INSERT and notice INSERT.
   Those statements touch at most eleven original rows plus one enrollment prefix of up to 32 keys.
   Duplicates, unavailable and suppressed recipients retain all
-  dispatched work. Native post disclosure expands to four released snapshots (each BEGIN/COMMIT plus partition),
-  two chains (thread, at most H=33 posts, selected revision), two board points, and at most H+4 native
-  `accountStandingCheck` invocations (board twice, thread, posts, optional Realm). Each post point joins its current
-  revision and optional moderation decision; thread/board/revision points are unique-key reads. Shared Access's
+  dispatched work. Native post disclosure expands to two released snapshots (each BEGIN/COMMIT plus partition),
+  two chains (thread, at most H=33 posts, selected revision) and at most H+3 native
+  `accountStandingCheck` invocations (thread, posts and the Realm twice for a Realm publication). Each post point
+  joins its current revision and optional moderation decision. Thread and revision points are unique-key reads. Shared Access's
   dependencies and query/control statements remain charged through those original callees.
   Thus each step is `Q_fixed + B*(Q_subscription + Q_current_authority + Q_delivery) + D*Q_dependency`, with the
   fixed/load/advance, raw candidate/active point, exact source/native disclosure and remaining finalization expansions
@@ -282,8 +290,8 @@ For each disclosed thread, charge the current Realm read for a non-Global place 
 - Growth check: the same journey executes two native pages per fresh original publication at 256/1024/4096 with
   unchanged B/P/D, an unrelated choice prefix, positive, preference-suppressed, self-suppressed and missing
   recipients. [The mounted Realm journey](../../test/content/publication-place-controls.test.ts) covers
-  overlapping edits, staggered cutoffs across a page boundary, moves, grant loss, retirement and
-  self-removal. Physical costs for 32 overlapping options remain unmeasured. The growth fixture captures physical
+  overlapping edits, staggered cutoffs across a page boundary, moves, protected Realm and directory grant loss,
+  retirement and self-removal. Physical costs for 32 overlapping options remain unmeasured. The growth fixture captures physical
   rows/blocks/statements/bytes and transaction controls, rejects large watch-table sequential scans and checks sparse
   durable progress. Connected tests replay the default registered effect and preserve refusal after preference reset.
 

@@ -211,13 +211,13 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
     const [owner, outsider] = await Promise.all([activePersona('alice'), activePersona('bob')]);
     if (owner.accountId === outsider.accountId) throw new Error('Community fixture actors were not distinct');
     if (questionBoard) {
-      setup = 'one public question Realm and configured publication place';
+      setup = 'public question Realm';
       questionActors = { aliceId: owner.accountId, bobId: outsider.accountId };
       const editor = await stack.authPersona('editor');
       if ([owner.accountId, outsider.accountId].includes(editor.accountId))
         throw new Error('The Realm fixture owner must be separate from both question participants');
       await grantCommunitySetup(editor.accountId, ['realm:create']);
-      const creator = await stack.authPersona('editor', [...questionRealmOwnerScopes]);
+      const creator = await stack.authPersona('editor', [...questionRealmOwnerScopes, 'board:read']);
       if (creator.accountId !== editor.accountId) throw new Error('Native Auth changed the Realm fixture owner');
       questionRealm = await seedQuestionRealm(async (method, path, options) => {
         const observation = observeSetup(`question Realm ${path.split('/')[2]}`, method);
@@ -225,7 +225,16 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
         observeStatus(observation, response.status, response.value);
         return response;
       }, bearer(creator));
-      await stack.configureAcceptedAnswerPlace(questionRealm.realmId);
+      setup = 'owner enables answers on questions in this Realm';
+      const policy = observeSetup(setup, 'PUT');
+      const { status, value } = await communityKernel(
+        origins,
+        'PUT',
+        `/v1/publication-places/${questionRealm.realmId}/answer-policy`,
+        { bearer: bearer(creator), body: { mode: 'questions', expectedRevision: 0 } },
+      );
+      observeStatus(policy, status, value);
+      if (status !== 204) throw new Error('The Realm owner could not enable answers on questions');
     }
     if (selected.includes('W29') || selected.includes('W31')) {
       setup = 'governor grants';

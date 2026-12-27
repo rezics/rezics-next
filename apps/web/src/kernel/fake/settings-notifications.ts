@@ -1,14 +1,25 @@
 import type { FakeRoute } from '../fake-modules.ts';
 import recording from '../recorded/settings-preferences.json';
-import { parseNotificationChange, type NotificationPreferences, type PreferencePage } from '../../settings/preferences';
+import {
+  parseNotificationChange,
+  type NotificationPatch,
+  type NotificationPreferences,
+  type PreferencePage,
+} from '../../settings/preferences';
 
-const optionalDefaults = {
-  reply: true,
-  mention: true,
-  thread_watch: true,
-  publication_activity: true,
-  geo_subscription: true,
-} as const satisfies Record<Exclude<PreferencePage['kinds'][number]['kind'], 'moderation_decision'>, true>;
+export const optionalDefaults = recording.notifications satisfies Record<
+  Exclude<PreferencePage['kinds'][number]['kind'], 'moderation_decision'>,
+  boolean
+>;
+
+export function mergeStoryNotifications(current: NotificationPreferences, patch: NotificationPatch) {
+  if (patch === null) return { ...optionalDefaults };
+  const next = { ...optionalDefaults, ...current };
+  for (const kind of Object.keys(optionalDefaults) as (keyof typeof optionalDefaults)[]) {
+    if (Object.hasOwn(patch, kind)) next[kind] = patch[kind] ?? optionalDefaults[kind];
+  }
+  return next;
+}
 
 /** Recorded Settings page matching the native catalogue projection. */
 export function settingsPreferencePage(notifications: NotificationPreferences, version: number): PreferencePage {
@@ -94,9 +105,7 @@ export function notificationRecoveryTransport(fallback: typeof fetch) {
         { code: 'conflict', page: settingsPreferencePage(current.notifications, current.version) },
         { status: 409 },
       );
-    const notifications: NotificationPreferences =
-      change.notifications === null ? { ...recording.notifications } : { ...current.notifications };
-    for (const [kind, enabled] of Object.entries(change.notifications ?? {})) notifications[kind] = enabled ?? true;
+    const notifications = mergeStoryNotifications(current.notifications, change.notifications);
     current = { ...current, notifications, version: current.version + 1 };
     const original = receipt === null;
     receipt = { key, body, settings: current };
@@ -118,7 +127,11 @@ export function notificationRecoveryTransport(fallback: typeof fetch) {
     },
     releaseRead: () => releaseRead(),
     concurrent: (notifications: NotificationPreferences) => {
-      current = { ...current, notifications: { ...notifications }, version: current.version + 1 };
+      current = {
+        ...current,
+        notifications: { ...current.notifications, ...notifications },
+        version: current.version + 1,
+      };
     },
   };
 }

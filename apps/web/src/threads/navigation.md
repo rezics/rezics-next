@@ -6,20 +6,50 @@ Start with the listing or link the person followed. Keep that selection,
 the active thread window and a [private reading position](actions.md#private-discussion-position)
 separate. A [Board return](board-thread-return/README.md) belongs to the original visit.
 
+## Two reports on a release
+
+From a Realm filtered to a model release and **Open**, open the newer report.
+Use **Link discussion** to find the earlier report by its title or opening, or paste a
+discussion link. A pasted address supplies only a Thread ID. Review the two titles and
+the original before saving a duplicate. **Link as related** works in both directions
+when the reports describe different problems. Neither operation combines the discussions.
+
+[Thread links](thread-links.tsx) puts the original beside the opening. Expand
+**Linked discussions** for duplicate reports and related conversations. Follow a
+title to read the other discussion with its own replies and accepted answer.
+**Back to conversation** returns to the previous history entry in the same tab.
+The Realm link keeps the admitted list selection. Follow a Post's own revision history
+for an exact citation. A relation never rewrites a citation to the other Thread.
+
+[Managers](thread-link-editor.tsx) can remove a link from either discussion.
+Retry an uncertain save with the same reviewed change. If a refresh replaces the
+link or changes the linked opening, the removal dialog closes. Check the updated list
+and open a new review. A change to this discussion's opening also resets the controls.
+The [native contract](../../../../services/kernel/src/content/discussion-links.md)
+checks both ends on each read and change. A continuation may follow an empty page.
+Use **Edit classification** to set a local status and [reply controls](reply-lock.md)
+to close or reopen replies when authorized. Both remain independent of the link.
+The [release stories](../stories/realms/readers-across-languages/discussion-relations.stories.tsx)
+include an Open queue, a locked duplicate, a question with a workaround and a lost save.
+
 ## Publication reading and return
 
 Global discussions open at `/discussions`. Realm discussions open from Realm Home. Both enter the ordinary
 Thread route. Both feeds show the current order in a single shared sort selector. Each menu item keeps its route and filters.
 Keep Start and the notification bell beside the heading. Group secondary actions in More. Show opening
-search and question filters on demand. A filtered address always exposes its form and reset. Reply search
-has a separate scope and remains independently reachable. Show a single question state and a compact byline.
-Global keeps the place visible above title, author and excerpt rows. On a phone the excerpt can wrap to
-two lines. Both listings offer New, Hot, Active and Oldest, opening search and a question status selector
-when Content supplies that projection. Opening searches accept up to 256 UTF-16 code units. Changing the order
-retains the filters. Changing either restarts the native cursor. A sparse page can still have a next page.
-Global keeps the committed rows and selection together while loading. Its anonymous page supplies at most five
-first-page pins and twenty ordinary results with one batched identity read. Ranking time belongs to Active and
-Hot. A supplied answer status identifies a question in the row. A repeated title adds no excerpt.
+search and discussion filters on demand. A filtered address shows the active selections and offers
+a reset. Offer reply search unless the selection excludes replies. Global keeps the place
+visible above title, author and excerpt rows. On a phone the excerpt can wrap to two lines.
+Both listings offer New, Hot, Latest visible activity and Oldest. New and Oldest use the first publication
+date shown in the byline, including when the author saved a draft earlier. Opening searches accept up
+to 256 UTF-16 code units. Changing order keeps the filters. Changing a filter keeps the explicit order.
+Both changes restart the native cursor. A sparse page can still have a next page.
+The first window waits for the current browser session. Global keeps the committed rows and selection together
+while loading a different window. Content can return up to five first-page pins and twenty ordinary results
+with one batched identity read. Only Hot displays the rank refresh time. On these pages, `sort=active`
+requests Content's `sort=recent`, ordered by the latest contribution visible to this reader. Follow the latest
+reply link to its exact post and return to the same window. A private unread lookup starts only on request.
+A repeated title adds no excerpt.
 Thread activity gives the public reply count once, including zero and lower bounds. The count links to the
 first readable reply in the current order and restores focus on return. When activity is withheld, keep
 the jump without a count. The reply bar starts or resumes the single discussion draft.
@@ -98,18 +128,23 @@ The picker also offers Liked for the exact target. Voting and scrolling never lo
 Selecting Liked opens its own audience editor. Cancel returns to the same list choice. Confirm Like, change visibility or Unlike explicitly. Keep failed reads and
 unconfirmed changes in the picker. Refresh reads the owner record before another write is possible.
 
-### Read a question and its status
+### Filter by replies and questions
 
-Both lists and the Thread header identify a readable question from the opening's explicit question flag.
-A question can belong to a place without answer selection. Only the configured place's separate status
-observation supplies the answer badge and filter. Select **Questions only** to restrict results and pins
-to explicit questions at any place, with or without text or an answer status. The native reader applies
-this before paging. Selecting an answer status alone retains all qualifying discussions.
+Every Global and Realm discussion list offers **No visible replies** and **With visible replies**.
+When the place enables answer selection, the second option splits into **Replies, no accepted answer**
+and **Answered**. A protected reply can qualify for one reader while remaining invisible to another.
+An unfinished scan displays an incomplete status. Follow the queue's continuation even across empty
+pages. Both presence and absence queues include pins in ordinary order.
 
-Mixed results keep the status. When the reader selects Answered, offer a separate link from each
-question to its publicly admitted exact answer revision. Keep the title link to the discussion.
-The list never fetches answer bodies. If the reference is absent, retain the question excerpt.
-If access changes before arrival, the exact reader can withhold that version without exposing a replacement.
+Both lists and the Thread header identify questions by the opening's explicit flag. **Questions only**
+restricts results and pins independently of reply status, opening text and whether the place permits
+answers. Reply status alone includes ordinary discussions. An enabled place may allow its author to
+select an answer there too.
+
+Mixed and answered results link to the exact selected revision when it remains visible to this reader.
+Keep the title link to the discussion. The list never fetches answer bodies. If the reference is absent,
+retain the opening excerpt. If access changes before arrival, the exact reader can withhold that version
+without exposing a replacement.
 
 Global and Realm share the same discussion rows and page controls. On narrow screens, only the title
 shares a line with row actions. Give the author, date and excerpt the full width. Show the number of
@@ -133,8 +168,8 @@ focuses the returning thread link or the results if that row disappeared. An exp
 cursor offers a restart with the same criteria. Copy and Share omit return operands. Reply links keep the
 exact post locator. A matching Subject or Realm home return still belongs to its own source.
 
-A current public Realm discussion can carry its [list return](publication-return.ts) through a linked
-Subject’s **Questions**. **Back to discussion list** and **Ask a question** retain the same Realm,
+A published discussion in a public or protected Realm can carry its [list return](publication-return.ts)
+through a linked Subject’s **Questions**. **Back to discussion list** and **Ask a question** retain the same Realm,
 locale, filters and private position for managed results or a selected linked Subject. Realm Home
 and directories without discussion results do not supply a list. Switching to Global drops the Realm
 and its return. The destination checks access again. Asking uses the chosen Subject and current
@@ -216,31 +251,47 @@ and saved positions untouched.
 
 ### Search replies across discussions
 
-Global, Realm, Subject and Questions lists offer a separate search for replies. Choose up to four
-discussions in the current window. Pinned and ordinary copies of one discussion share one selection.
-Quotations have no reply stream. Opening the picker and selecting rows make no requests.
-On a Subject discussion or Questions page, place the picker before the rows and pagination.
-Its label names the current page so readers can choose a discussion before advancing.
+Open **Search replies** on a Global or Realm discussion list, a Realm classification
+selection, a Subject's Discussion page or its Questions page. Search applies to the
+selection across all windows. A sparse first page still offers the search. The Subject
+feed can include reviews from the same reading. Quotations have no replies. Choosing a
+Realm in which to ask a question leaves the Subject-wide search intact.
 
-When a Global or Realm opening search has no rows, the reader can choose discussions to search for
-the same words in replies. This action removes the opening query and starts at the first window with
-the same order, questions-only choice and answer status. The original opening search stays in its own
-history entry. Pass the phrase in memory only to the new window of the same reader. Open the picker
-with no selections and wait for an explicit submission. Closing it drops the phrase. See
-[Find an answer in replies](../stories/community/discussions/global-discussions.stories.tsx).
+On a Subject, use **Any status** beside the order to choose **No visible replies**,
+**Replies, no accepted answer** or **Has a visible accepted answer**. Filtering Discussion
+shows ordinary discussions only. Use Questions for directly linked questions across publication
+places. Clear the filter and use either publication order to restore the mixed Discussion feed.
+The order and status stay with the list when opening a hit. A question can show the accepted
+revision below its opening while the latest reply and a private search lead to different posts.
+[Compare two readers of the same question](../stories/subjects/community/composed-discussion-review.stories.tsx).
 
-Submit once to read one page in each selected discussion concurrently. Each page uses the same private
-read and excerpt rules as a single discussion. Each result group owns its next, previous, retry and
-restart controls. Number each discussion's reply windows independently and offer the same bounded
-selector for previously read pages. Results stay in list order. For one discussion show its match count
-once. For multiple discussions the summary counts matches only on successfully read pages currently
-displayed. A sparse page can continue. An unavailable page can be retried independently.
-The reader can open the current reply or its matched revision in a new tab. A discussion carries the
-originating list address. Subject results return to the specific question or the matching row’s reply link.
+With **No visible replies**, choose [**Search titles and opening posts**](../stories/book/works/dream-of-the-red-chamber.stories.tsx)
+on a Subject. The private search starts at the beginning of the selection. A title match opens
+the current Thread. A match in the opening body also offers **Open matched version**.
+Returning targets the opening or question on the original page when present. Boards and Realm
+classifications keep their existing opening search and omit both reply actions under this filter.
 
-Editing the search or changing the selection cancels outstanding requests and releases all results and
-positions. A refusal can signal a changed session, so it withdraws every group. A new list window,
-changed reader, departure or closed picker cannot inherit a previous search.
+A submitted title or opening phrase narrows the eligible discussions. When the selection allows
+replies, searching them adds a separate condition on those discussions. After an opening search
+misses, **Search replies instead** removes just the opening phrase, starts at the beginning and offers
+the same text privately. Check the filters and submit. The [Global example](../stories/community/discussions/global-discussions.stories.tsx)
+keeps the accepted-answer filter. History retains the original opening query.
+
+The [publication and Subject sources](../../../../services/kernel/src/content/discussion-search-sources.ts)
+use publication order for traversal, even when returning to a changing ranking. The
+[Realm selection](../../../../services/kernel/src/content/managed-search.md) uses its
+own ordered source. Each step can stop inside a long conversation. Follow **Next page**
+after a short or empty window. A reply match offers the current Post and the exact matching
+revision. Open either in another tab. A Subject link returns to the originating window,
+using its specific row when present. A Thread beyond that window returns to the feed.
+If a previously listed discussion disappears, explain the change at the feed and offer
+the first page with the same filters. This also applies when an answer changes while
+the reader is following a reply and the discussion now falls outside the selection.
+
+The private phrase, excerpts and search positions live in the current visit. Closing,
+editing the query or changing the reader drops them and cancels pending reads. Opening
+the result repeats current access checks. Saving or sharing the discussion list carries
+only its own selection.
 
 ## Subject references and community boards
 

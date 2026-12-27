@@ -6,6 +6,7 @@ import { WatchAction, WatchGuidance, WatchRequest } from '../thread-watch-guidan
 import type { BoardOpeningReactionOrigin } from '../board-opening';
 import { watchOptionNames, type BoardWatchNative, type BoardWatchTarget } from './contract';
 import { BoardWatchVisit, type BoardWatchView, type BoardWatchVisitBinding } from './visit';
+import { useClassificationRefresh } from '../../community/realm-community/classification-refresh';
 import { useWatchChoiceAdmission } from './choice-admission';
 
 export type BoardWatchSession = Readonly<{
@@ -89,6 +90,7 @@ function SignedInBoardWatchControl({
       : view.page.actions.watch
     : 'not-applicable';
   const scope = view.page?.viewer.scope;
+  useClassificationRefresh(!!scope, visit.read);
   const canAdd = visit.canAdd();
   const canRemove = visit.canRemove();
   const atLimit = !!(

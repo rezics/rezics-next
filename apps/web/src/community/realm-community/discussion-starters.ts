@@ -34,7 +34,7 @@ export async function displayClassifications<Page extends ManagedPage>(
   signal: AbortSignal,
   openingId?: string,
 ) {
-  const editing = 'thread' in page && page.thread?.canClassify && page.coverage === 'current';
+  const editing = 'thread' in page && page.thread?.filingAs && page.coverage === 'current';
   const [starters, typeLabels] = await Promise.all([
     discussionStarters(client, page.discussions, signal),
     classificationTypeLabels(page, locale, signal, editing ? 'editor' : 'compact', openingId),

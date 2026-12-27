@@ -7,7 +7,8 @@ import type { AccessClient, Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { postContextPresentation } from './author-item-context.ts';
 import type { RequestContext } from './model.ts';
-import type { ContentRuntime } from './runtime.ts';
+import { allowsAnswer, answerPolicyAt } from './answer-policy.ts';
+import { readPartition } from '../partition/partition.ts';
 import {
   ContentNotFoundError,
   prepareDiscussionAnswerChange,
@@ -27,7 +28,6 @@ type Selection = Readonly<{ selectionId: string | null; answer: Answer | null }>
 type Change = Readonly<{ expectedSelectionId: string | null; answer: Answer | null }>;
 type OpeningWitness = Readonly<{ revisionId: string; securityRevision: string }>;
 type Prepared = Awaited<ReturnType<typeof prepareDiscussionAnswerChange>>;
-type AcceptedAnswerConfig = Pick<ContentRuntime, 'acceptedAnswerPlaceId'>;
 
 export const ACCEPTED_ANSWER_ACTION = 'thread:accept_answer';
 
@@ -64,16 +64,40 @@ async function readSelection(
   };
 }
 
+// The Thread and its publication policy can have different homes. Observe the policy
+// before retaining a source, then recheck its home and revision at final disclosure.
+async function prepareEligibility(dependencies: ContentReadDependencies, thread: ThreadView, deadline: number) {
+  const initial = await snapshot(dependencies, thread.boardId, { deadline }, (client) =>
+    answerPolicyAt(client, thread),
+  );
+  if (!allowsAnswer(initial.value.mode, thread.question)) return null;
+  return async (client: AccessClient) => {
+    const home = await readPartition(client, initial.anchor.partition.partitionNo);
+    if (
+      !home ||
+      home.node !== initial.anchor.partition.node ||
+      home.epoch !== initial.anchor.epoch ||
+      home.writeState !== 'active'
+    )
+      throw new ProblemError('partition_unavailable');
+    const policy = await answerPolicyAt(client, thread);
+    if (policy.revision !== initial.value.revision || !allowsAnswer(policy.mode, thread.question))
+      throw new ProblemError('dependency_unavailable');
+  };
+}
+
 /** Attach only an exact, still-selected and currently readable reply to an admitted thread page. */
 export async function readAcceptedAnswerPreview(
-  dependencies: ContentReadDependencies & AcceptedAnswerConfig,
+  dependencies: ContentReadDependencies,
   thread: ThreadView,
   actor: Actor,
   deadline: number,
 ) {
-  const placeId = dependencies.acceptedAnswerPlaceId;
   const opening = thread.firstPost;
-  if (placeId !== thread.placeId || thread.kind !== 'discussion' || opening.availability !== 'available') return null;
+  if (thread.kind !== 'discussion' || opening.availability !== 'available') return null;
+  const { placeId } = thread;
+  const eligible = await prepareEligibility(dependencies, thread, deadline);
+  if (!eligible) return null;
   const context = { actor, deadline };
   const readCurrent = (client: AccessClient) => readSelection(client, thread.route, thread.id, placeId, { opening });
   const { value: selection } = await snapshot(dependencies, thread.id, context, readCurrent);
@@ -88,6 +112,7 @@ export async function readAcceptedAnswerPreview(
 
   let selected = false;
   const final = await retain(async (client) => {
+    await eligible(client);
     selected = (await readCurrent(client)).selectionId === selection.selectionId;
   });
   const post = final.value;
@@ -106,26 +131,24 @@ export async function readAcceptedAnswerPreview(
 }
 
 export async function readAcceptedAnswer(
-  dependencies: ContentReadDependencies & AcceptedAnswerConfig,
+  dependencies: ContentReadDependencies,
   threadId: string,
   actor: Actor,
   deadline: number,
 ) {
   const route = routeOf(threadId);
-  const placeId = dependencies.acceptedAnswerPlaceId;
-  if (route === null || placeId === undefined) throw new ContentNotFoundError();
+  if (route === null) throw new ContentNotFoundError();
   const context = { actor, deadline };
   let retainThread!: Parameters<RetainContentRead<ThreadView>>[0];
   const thread = await readThread(dependencies, threadId, context, (retain) => {
     retainThread = retain;
   });
-  if (
-    thread.value?.kind !== 'discussion' ||
-    thread.value.placeId !== placeId ||
-    thread.value.firstPost.availability !== 'available'
-  )
+  if (thread.value?.kind !== 'discussion' || thread.value.firstPost.availability !== 'available')
     throw new ContentNotFoundError();
 
+  const { placeId } = thread.value;
+  const eligible = await prepareEligibility(dependencies, thread.value, deadline);
+  if (!eligible) throw new ContentNotFoundError();
   const opening = thread.value.firstPost;
   const writerOpening = { revisionId: opening.revisionId, securityRevision: opening.securityRevision };
   const readCurrent = (client: AccessClient) => readSelection(client, route, threadId, placeId, { opening });
@@ -144,6 +167,7 @@ export async function readAcceptedAnswer(
   }
 
   const requireSameSelection = async (client: AccessClient) => {
+    await eligible(client);
     const current = await readCurrent(client);
     if (
       current.selectionId !== selected.selectionId ||
@@ -202,23 +226,23 @@ export async function readAcceptedAnswer(
 }
 
 export async function setAcceptedAnswer(
-  dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'> & AcceptedAnswerConfig,
+  dependencies: ContentReadDependencies,
   threadId: string,
   actor: Actor,
   change: Change,
   context: RequestContext,
 ) {
   if (actor.kind !== 'account') throw new GrantDeniedError();
-  const placeId = dependencies.acceptedAnswerPlaceId;
   const route = routeOf(threadId);
   const { answer, expectedSelectionId } = change;
-  if (
-    placeId === undefined ||
-    route === null ||
-    (answer && (routeOf(answer.postId) !== route || routeOf(answer.revisionId) !== route))
-  )
+  if (route === null || (answer && (routeOf(answer.postId) !== route || routeOf(answer.revisionId) !== route)))
     throw new ContentNotFoundError();
   if (expectedSelectionId !== null && routeOf(expectedSelectionId) !== route) throw new ProblemError('invalid_request');
+  const { value: thread } = await readThread(dependencies, threadId, { actor, deadline: context.deadline });
+  if (thread?.kind !== 'discussion' || thread.firstPost.availability !== 'available') throw new ContentNotFoundError();
+  const { placeId } = thread;
+  const eligible = await prepareEligibility(dependencies, thread, context.deadline);
+  if (!eligible) throw new ContentNotFoundError();
   const identity = principalCommandIdentity(actor);
   const authorization: CommandAuthorization = {
     action: ACCEPTED_ANSWER_ACTION,
@@ -228,6 +252,7 @@ export async function setAcceptedAnswer(
       prepareDiscussionAnswerChange(dependencies, actor, placeId, threadId, answer, context.deadline, attempt),
     async authorize(tx, attempt, evidence) {
       const proof = evidence as Prepared;
+      await eligible(tx);
       if (!(await proof.readCurrent(tx, attempt.time))) throw new ContentNotFoundError();
       if (!(await proof.mayChange(tx, attempt.time))) throw new GrantDeniedError();
       return 'execute';
@@ -261,15 +286,22 @@ export async function setAcceptedAnswer(
       if (current.selectionId !== expectedSelectionId) throw new ProblemError('precondition_failed');
       if (current.answer?.postId === answer?.postId && current.answer?.revisionId === answer?.revisionId)
         return noEffect(null);
+      const selectionId = newId(route);
       const result = await tx.query(
         `UPDATE content.thread SET answer_selection_id=$3, accepted_answer_post_id=$4, accepted_answer_revision_id=$5
          WHERE route=$1 AND thread_id=$2 AND publication_place_id=$6 AND kind='discussion'`,
-        [route, threadId, newId(route), answer?.postId ?? null, answer?.revisionId ?? null, placeId],
+        [route, threadId, selectionId, answer?.postId ?? null, answer?.revisionId ?? null, placeId],
       );
       if (result.rowCount !== 1) throw new ContentNotFoundError();
       return {
         value: null,
-        events: [{ type: 'com.rezics.content.thread.accepted-answer.changed.v1', subject: threadId, data: {} }],
+        events: [
+          {
+            type: 'com.rezics.content.thread.accepted-answer.changed.v1',
+            subject: threadId,
+            data: { actorId: actor.accountId, selectionId },
+          },
+        ],
       };
     },
   );

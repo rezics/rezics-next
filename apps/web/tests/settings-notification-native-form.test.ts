@@ -118,7 +118,9 @@ test('form review retains every choice across missing kinds and denied advice be
   expect(result.form.get('expectedVersion')).toBe('11');
   expect(result.form.get('idempotencyKey')).not.toBe(key);
   result.form.set('notificationStep', 'send');
-  expect((await post(result.form)).status).toBe(303);
+  const saved = await post(result.form);
+  expect(saved.status).toBe(303);
+  expect(saved.headers.get('location')).toBe('https://site.example.test/en/settings#notifications');
   const writes = calls.filter((call) => call.method === 'PATCH');
   expect(writes).toHaveLength(1);
   expect(await writes[0]!.json()).toEqual({ expectedVersion: 11, notifications: patch });

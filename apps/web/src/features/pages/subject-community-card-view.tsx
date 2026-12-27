@@ -43,8 +43,10 @@ export function CommunityPostPreview({
   href,
   now,
   retryHref,
+  hasDiscussionActivity,
 }: {
   thread: CommunityThread;
+  hasDiscussionActivity?: boolean;
   locale: string;
   href: string;
   now: string;
@@ -55,6 +57,7 @@ export function CommunityPostPreview({
       <CommunityNativePresentation
         key={thread.postRevisionId}
         card={thread.nativeCard}
+        hasDiscussionActivity={!!hasDiscussionActivity}
         summary={thread.summary}
         spoilerPreview={thread.spoilerPreview}
         continuation={thread.continuation}
@@ -88,8 +91,10 @@ export function CommunityNativePresentation({
   locale,
   retryHref,
   href,
+  hasDiscussionActivity,
 }: {
   card: CommunityNativeCard;
+  hasDiscussionActivity?: boolean;
   summary: string;
   spoilerPreview?: CommunityThread['spoilerPreview'];
   continuation?: CommunityThread['continuation'];
@@ -141,7 +146,7 @@ export function CommunityNativePresentation({
       ) : (
         content
       )}
-      {activity.state !== 'current' && (
+      {!hasDiscussionActivity && activity.state !== 'current' && (
         <div
           data-slot="conversation-activity"
           role="status"

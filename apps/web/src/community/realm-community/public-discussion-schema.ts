@@ -107,7 +107,7 @@ export function matchesPublicDirectory(
     value.realmId !== realmId ||
     value.nextCursor === query.cursor ||
     (query.fieldsOnly && !fieldsAlone(value)) ||
-    !matchesAcceptance(value, query.answerStatus) ||
+    !matchesAcceptance(value, query.answerStatus, query.replyStatus) ||
     (query.questionsOnly && value.discussions.some((row) => !row.question))
   )
     return false;
