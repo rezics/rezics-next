@@ -99,8 +99,12 @@ publication, subscription or hit window cannot use that path.
 Default public Search composition supplies `facetProvider` from the same Access-bound runtime. Prepared facet
 captures keep the admitted text/filter and add the requested property to `overflowProperties` (name order for
 item labels) so Source coverage includes value membership without a second facet protocol. A preparing capture
-hands its exact native repair locator to the same durable Search worker used by Subject pages. Subsequent
-visits retain that delivery. A host without a preparation worker can attempt one inline repair step.
+hands its exact native repair locator to the same durable Search worker used by Subject pages.
+When a statement needs its own population, one home-zero transaction reserves its original
+Source bootstrap, assigns the registration's initial work and retains the due repair. Enrollment
+starts in the worker. A lost HTTP reply leaves that same revision visible to the regular due sweep.
+Another reader can wake the original delivery without resetting its lease or enrolling the same
+homes. A host without a preparation worker can attempt one inline repair step.
 
 For the public Book catalogue, the worker also builds keyword and genre values after enrollment settles.
 This applies only to the unscoped, text-free Book type filter with the single matching property in

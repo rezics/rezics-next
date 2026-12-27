@@ -178,6 +178,8 @@ export interface PublicFilterConsumerOperations {
       plan: PublicCanonicalCaptureInput;
       snapshot: 'pit' | 'prepared';
       predecessor?: PublicFilterConsumer;
+      /** Host has installed the durable preparation worker for statement facets. */
+      scheduleFacet?: true;
     }>,
     context: PublicFilterConsumerContext,
   ): Promise<PublicFilterConsumerCapture>;

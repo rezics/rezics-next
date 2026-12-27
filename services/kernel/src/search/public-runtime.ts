@@ -420,7 +420,14 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       },
       capture: async (plan, snapshot, context) => {
         const handle = await subjectOperations(physicalTarget, current, context);
-        return handle.capture({ plan: { ...plan, generation }, snapshot }, context);
+        return handle.capture(
+          {
+            plan: { ...plan, generation },
+            snapshot,
+            ...(prepare && plan.facetPopulation && { scheduleFacet: true as const }),
+          },
+          context,
+        );
       },
       async repair(job, context) {
         const digest = job.consumer.meaningDigest;
