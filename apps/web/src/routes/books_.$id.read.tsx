@@ -9,8 +9,9 @@ import { HostedReaderProgress } from '../books/reader/progress';
 import { DownloadedBookChapters } from '../books/reader/downloaded-chapters';
 import { loadOfflineBookVisit, OfflineBookVisitView, useOfflineBookConnectivity } from '../books/reader/native-offline';
 import { QueryClientContext } from '@tanstack/react-query';
-import { useCallback, useContext } from 'react';
+import { useCallback, useContext, useLayoutEffect } from 'react';
 import { savedChapterExit } from '../library/hosted-checkpoint-return';
+import { cancelIncomingPassage, passageExit } from '../library/passage-directory-return';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { pageHead } from '../shell/head';
@@ -89,6 +90,16 @@ function BookReaderRoute() {
   const navigate = (href: string) => void router.navigate({ href });
   useOfflineBookConnectivity({ catalogueId: id, locale, search }, reload);
   const downloads = visit.state === 'opening' ? null : <DownloadedBookChapters locale={locale} navigate={navigate} />;
+  // Only the original account's admitted chapter can keep a pending jump through mount.
+  useLayoutEffect(() => {
+    if (
+      visit.state !== 'ready' ||
+      visit.address.kind !== 'chapter' ||
+      visit.admission.viewer.kind !== 'session' ||
+      !passageExit(router, locale, visit.admission.viewer.subject)
+    )
+      cancelIncomingPassage(router);
+  }, [visit, router, locale]);
   if (visit.state === 'offline-ready' || visit.state === 'offline-unavailable')
     return (
       <>
@@ -118,7 +129,11 @@ function BookReaderRoute() {
         responseVersion={responseVersion}
         navigation={navigation}
         savedExit={
-          viewer && subjectId && client ? savedChapterExit(router, client, locale, viewer, subjectId) : undefined
+          viewer && client
+            ? subjectId
+              ? savedChapterExit(router, client, locale, viewer, subjectId)
+              : passageExit(router, locale, viewer)
+            : undefined
         }
         location={{ catalogueId: id, search }}
         locale={locale}
