@@ -27,7 +27,7 @@ export function selectedTarget(search: PathSearch): PathTarget | undefined {
 
 // Keep unrecognised children of application routes with those routes too. In particular,
 // /settings/anything must never become a visitor-controlled link inside Settings.
-const applicationRoots = new Set([
+const documentRoots = new Set([
   'access',
   'accounts',
   'achievements',
@@ -37,6 +37,7 @@ const applicationRoots = new Set([
   'cards',
   'catalogue',
   'check-in',
+  'cite',
   'collections',
   'contexts',
   'conversations',
@@ -67,6 +68,8 @@ const applicationRoots = new Set([
   'organizations',
   'platform',
   'posts',
+  'products',
+  'rank',
   'realms',
   'review',
   'save',
@@ -77,6 +80,17 @@ const applicationRoots = new Set([
   'templates',
   'threads',
   'zones',
+  'p',
+]);
+
+/** An unprefixed application document can be opened on Main when leaving a product. */
+export function isApplicationDocument(path: string) {
+  const root = path.split('/', 2)[1];
+  return Boolean(root && (documentRoots.has(root) || root.startsWith('@')));
+}
+
+const applicationRoots = new Set([
+  ...documentRoots,
   'agents',
   'api',
   'checkout',
@@ -84,7 +98,6 @@ const applicationRoots = new Set([
   'auth',
   'assets',
   'media',
-  'p',
   'sitemap',
   'v1',
   ...locales.map((locale) => locale.toLowerCase()),

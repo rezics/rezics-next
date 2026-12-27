@@ -1,6 +1,7 @@
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { requestNonce } from './security/nonce.ts';
+import { productLink, requestProductSite, type ProductSite } from './product-entry-navigation';
 import { BuyerHistoryVisit } from './checkout/buyer-history-visit';
 import { checkoutCurrentVisit } from './session/index';
 import { createRouter } from '@tanstack/react-router';
@@ -95,9 +96,14 @@ const nonce = createIsomorphicFn()
   .server(() => requestNonce(getRequest()))
   .client(() => document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.content);
 
+const currentSite = createIsomorphicFn()
+  .server(() => requestProductSite(getRequest()))
+  .client(() => undefined);
+
 export function getRouter() {
   applyDependencyErrorComponents(routeTree as unknown as DependencyRouteNode);
   const cspNonce = nonce();
+  let productSite: ProductSite | undefined = currentSite();
   const queryClient = createDefaultReaderQueryClient();
   const router = createRouter({
     ...(typeof window === 'undefined' ? {} : { history: createReadingHistory(window) }),
@@ -116,7 +122,14 @@ export function getRouter() {
     parseSearch,
     stringifySearch,
     ssr: cspNonce ? { nonce: cspNonce } : {},
-    rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
+    dehydrate: () => (productSite ? { productSite } : {}),
+    hydrate: (data: { productSite?: ProductSite }) => {
+      productSite = data.productSite;
+    },
+    rewrite: {
+      input: ({ url }) => deLocalizeUrl(url).href,
+      output: ({ url }) => productLink(localizeUrl(url), productSite),
+    },
   });
   rememberPrivateReaderDocument(router);
   setupRouterSsrQueryIntegration({ router, queryClient });

@@ -1,107 +1,108 @@
-import * as v from 'valibot';
 import type { kernelClient } from './kernel/client';
-import { baseLocale, locales } from './paraglide/runtime.js';
-import { routedIdPattern } from './paths/address';
+import { baseLocale } from './paraglide/runtime.js';
+import { productAssetResponse, type ProductAssets } from './product-entry-assets';
+import {
+  entryPaths,
+  exactHttpsOrigin,
+  parseProductEntries,
+  productOwnsPath,
+  type ProductEntry,
+  type ProductEntryConfig,
+} from './product-entry-config';
+import { productExit, productRoute, recordProductSite } from './product-entry-navigation';
 import { limitRead, type ReadRateLimitEnv } from './rate-limit/read';
 import { shellZonePath } from './shell/community-navigation';
-import { validatePublicOrigin } from './shell/origin';
 import { anonymousZoneFetch, readPublicZoneHome } from './zones/public-zone-read';
 
-const products = {
-  notes: '/knowledge',
-  studio: '/studio',
-  conversations: '/studio/conversations',
-  library: '/library',
-  discussions: '/discussions',
-  search: '/search',
-  catalogue: '/discover',
-  realms: '/realms/directory',
-  zones: '/zones',
-} as const;
+export type ProductEntryEnv = ProductEntryConfig &
+  ReadRateLimitEnv & {
+    RELEASE_DIGEST?: string;
+    ASSETS?: ProductAssets;
+  };
 
-const product = v.picklist(Object.keys(products) as (keyof typeof products)[]);
-const zoneId = v.pipe(v.string(), v.length(36), v.regex(new RegExp('^' + routedIdPattern + '$')));
-const dnsName = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-const entry = v.union([
-  v.strictObject({ origin: v.string(), product }),
-  v.strictObject({ origin: v.string(), zoneId }),
-]);
-
-export type ProductEntryEnv = ReadRateLimitEnv & {
-  PRODUCT_ENTRIES?: string;
-  PUBLIC_ORIGIN?: string;
-  SITE_ORIGINS?: string;
-  AUTH_ISSUER?: string;
-  NATIVE_SIGN_IN_ORIGIN?: string;
-  KERNEL_ORIGIN?: string;
+type Handlers = {
+  client: typeof kernelClient;
+  manifest(request: Request, url: URL, site: ProductEntry | undefined): Response | undefined;
+  sessionApi(path: string): unknown;
+  serve(request: Request, path: string, zoneReadAdmitted: boolean): Promise<Response>;
 };
 
-function configuredEntry(env: ProductEntryEnv, origin: string) {
-  const raw = env.PRODUCT_ENTRIES;
-  if (!raw || raw.length > 8192) return;
-  try {
-    const website = validatePublicOrigin(env.PUBLIC_ORIGIN);
-    if (origin === website || !website.startsWith('https://')) return;
-    const entries: unknown = JSON.parse(raw);
-    if (!Array.isArray(entries) || entries.length > 32) return;
-    const reserved = new Set([website, ...(env.SITE_ORIGINS ?? '').split(',').map((site) => site.trim())]);
-    for (const site of [env.AUTH_ISSUER, env.NATIVE_SIGN_IN_ORIGIN, env.KERNEL_ORIGIN]) {
-      if (site) reserved.add(new URL(site).origin);
-    }
-    let selected: v.InferOutput<typeof entry> | undefined;
-    for (const item of entries) {
-      const candidate = v.parse(entry, item);
-      const url = new URL(candidate.origin);
-      if (
-        url.protocol !== 'https:' ||
-        url.origin !== candidate.origin ||
-        url.hostname.length > 253 ||
-        !dnsName.test(url.hostname) ||
-        reserved.has(url.origin)
-      )
-        return;
-      reserved.add(url.origin);
-      if (url.origin === origin) selected = candidate;
-    }
-    if (selected) return { website, selected };
-  } catch {
-    // An invalid declaration disables the entire list, including earlier matches.
-    return;
-  }
+const headers = { 'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer' };
+const unavailable = (status = 404) => new Response(null, { status, headers });
+const redirect = (location: string) => new Response(null, { status: 302, headers: { ...headers, location } });
+
+// Only these endpoints are shared with Web. Their existing handlers still own identity, CSRF and disclosure.
+function siteService(request: Request, path: string, site: ProductEntry, sessionApi: Handlers['sessionApi']) {
+  const method = request.method;
+  if (path === '/auth/sign-in' || path === '/auth/callback') return method === 'GET';
+  if (path === '/auth/sign-out') return method === 'POST';
+  if (path === '/auth/privacy-contact') return method === 'GET' || method === 'HEAD';
+  if (/^\/_serverFn\/[^/]+$/.test(path)) return method === 'GET' || method === 'POST';
+  if (path === '/media') return method === 'POST';
+  if (path.startsWith('/media/')) return method === 'GET' || method === 'HEAD' || method === 'PUT';
+  if (path === '/library/entry') return 'product' in site && site.product === 'library' && method === 'POST';
+  return method === 'GET' && Boolean(sessionApi(path));
 }
 
-const headers = { 'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer' };
-
-/** A dedicated address can only start a visit. The primary site owns language choice and sign-in. */
+/** The first Web dispatch. A removed host must stay isolated even after the last configured entry disappears. */
 export async function productEntryResponse(
   request: Request,
-  url: URL,
   env: ProductEntryEnv,
-  client: typeof kernelClient,
-): Promise<Response | undefined> {
-  if (!env.PRODUCT_ENTRIES || (request.method !== 'GET' && request.method !== 'HEAD')) return;
-  const locale = locales.find((language) => url.pathname === '/' + language || url.pathname === '/' + language + '/');
-  if (!locale && url.pathname !== '/') return;
-  const matched = configuredEntry(env, url.origin);
-  if (!matched) return;
-  const { website, selected } = matched;
-  let path: string;
-  if ('product' in selected) {
-    path = products[selected.product];
-  } else {
-    // Page redirects precede ordinary document admission. Charge the anonymous read before disclosing an ID.
+  handlers: Handlers,
+): Promise<Response> {
+  const url = new URL(request.url);
+  const { origin, pathname } = url;
+  const hosted = env.RELEASE_DIGEST !== undefined;
+  const main = origin === env.PUBLIC_ORIGIN && exactHttpsOrigin(env.PUBLIC_ORIGIN);
+  const entry = main ? undefined : parseProductEntries(env)?.find((candidate) => candidate.origin === origin);
+  if (!entry && !main && (hosted || env.PRODUCT_ENTRIES !== undefined)) return unavailable();
+
+  const read = request.method === 'GET' || request.method === 'HEAD';
+  const site = entry?.mode === 'site' ? entry : undefined;
+  if (!entry || site) {
+    const manifest = handlers.manifest(request, url, site);
+    if (manifest) return manifest;
+    if (hosted || site) {
+      const asset = await productAssetResponse(request, url, env.ASSETS, site);
+      if (asset) return asset;
+    }
+    if (!entry) return handlers.serve(request, pathname, false);
+    if (siteService(request, pathname, entry, handlers.sessionApi)) return handlers.serve(request, pathname, false);
+    if (pathname === '/library/entry') return unavailable();
+  }
+  if (!read || !env.PUBLIC_ORIGIN) return unavailable();
+  const { locale, path } = productRoute(pathname);
+  if (path !== '/') {
+    if (!site) return unavailable();
+    if (locale && path === '/auth/sign-in' && request.method === 'GET') return handlers.serve(request, pathname, false);
+    if (!productOwnsPath(site, path)) {
+      // Do not distinguish a concealed Zone from guesses at neighboring Zone addresses.
+      if ('zoneId' in site && path.startsWith('/zones/')) return unavailable();
+      const exit = productExit(url, env.PUBLIC_ORIGIN);
+      return exit ? redirect(exit) : unavailable();
+    }
+  }
+
+  // Check every direct Zone visit, including deep links, before revealing its identity or looking in page cache.
+  if ('zoneId' in entry) {
     const refused = await limitRead(request, env, 'ip:' + (request.headers.get('CF-Connecting-IP') ?? ''));
     if (refused) return refused;
-    if (!env.KERNEL_ORIGIN) return new Response(null, { status: 503, headers });
+    if (!env.KERNEL_ORIGIN) return unavailable(503);
     const zone = await readPublicZoneHome(
-      client(locale ?? baseLocale, undefined, anonymousZoneFetch),
-      selected.zoneId,
+      handlers.client(locale ?? baseLocale, undefined, anonymousZoneFetch),
+      entry.zoneId,
       request.signal,
     );
-    if (!zone) return new Response(null, { status: 404, headers });
-    path = shellZonePath(zone.id);
+    if (!zone) return unavailable();
   }
-  // An explicit empty fragment prevents the browser from inheriting a private fragment from the alias.
-  const location = website + (locale ? '/' + locale : '') + path + '#';
-  return new Response(null, { status: 302, headers: { ...headers, location } });
+  if (path !== '/') {
+    recordProductSite(request, { entry, website: env.PUBLIC_ORIGIN });
+    return handlers.serve(request, pathname, 'zoneId' in entry);
+  }
+
+  const start = 'product' in entry ? entryPaths[entry.product] : shellZonePath(entry.zoneId);
+  const destination = (locale ? '/' + locale : '') + start;
+  // Bare roots select a start, never an action. Passing unrelated query fields breaks strict workspace schemas.
+  // Real workspace URLs keep their query. The empty fragment prevents inheritance across the entry redirect.
+  return redirect((site ? origin : env.PUBLIC_ORIGIN) + destination + '#');
 }
