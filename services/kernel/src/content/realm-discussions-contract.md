@@ -141,7 +141,15 @@ requires an explicit question. `answerStatus=accepted` or `no-accepted-answer` a
 works with an empty field directory. Both lists mark `hasAcceptedAnswer: true` only
 after [checking the selected revision](board-question-status.ts) for this visitor under that policy. Without a filter, the opening query skips that check when there is no selection.
 At most one selected answer per candidate needs verification. A missing mark gives no evidence
-of silence or of a product fix. `sort` accepts `newest` or `oldest` by first publication.
+of silence or of a product fix.
+
+For the distinction between no visible replies and suggestions without a visible answer,
+use [`replyStatus`](discussions-contract.md#visible-discussion-activity) instead of
+`answerStatus`. Either can narrow the question selection. The two **no accepted answer**
+cases qualify together under `answerStatus=no-accepted-answer`. Only the former matches
+`replyStatus=no-replies`. An unfinished reply read cannot establish a negative result.
+Order by `newest` or `oldest` for first publication or `active` for the latest contribution
+visible to this visitor.
 The [literal opening search](managed-search.md) adds one `query` against a visible title or
 current opening. This predicate also applies across a union of choices.
 
@@ -243,7 +251,7 @@ varies pending discussions in unrelated Realms. Production throughput remains un
 
 ## Read a shared discussion link
 
-The `realm_discussion_directory` exposure group starts closed. The three GETs and the read-only search POST under
+The `realm_discussion_directory` exposure group starts closed. The directory GETs and the read-only search POST under
 `/v1/realms/{realmId}` check its current public opening before reading and again before returning.
 A personal grant alone cannot open the directory. The [Web exposure observation](../../../../apps/web/src/kernel/exposure.ts)
 uses the anonymous opening and, for signed-in readers, their own admission. Choose one directory
@@ -254,7 +262,7 @@ Responses carry `private, no-store`.
 - `publicDiscussionClassifications` lists visible fields and discussions. A hidden Subject removes
   the option and its descendants. A field with no remaining options disappears, and a partial
   field cannot answer `emptyFieldId`. Only complete fields have `canFilterEmpty`. The optional
-  `questionsOnly` filter and the place's supported `answerStatus` filter apply independently.
+  `questionsOnly` filter combines with the selected [reply or answer filter](#combine-filters).
   `fieldsOnly=yes` returns the same visible paths and their Subjects, without reading the
   Thread index, fetching starters or supporting list filters. This says nothing about how
   many discussions use a choice.
@@ -263,6 +271,8 @@ Responses carry `private, no-store`.
 - `publicDiscussionLabels/{threadId}?openingRevisionId=…` returns the direct labels for that exact
   current opening. An approval also requires the same opening revision and its direct reference.
   A changed revision requires a new Thread read.
+- [`publicDiscussionLinks/{threadId}`](discussion-links.md#native-contract) reads duplicate
+  and related discussions from the observed opening. Each end must still be readable.
 - `publicDiscussionSubjects` uses the [linked directory](#linked-discussion-subjects) and its two
   continuation streams. A cursor binds the route and visitor. A switch between public and
   grant-only browsing or an account change requires restarting from the selected filters.
