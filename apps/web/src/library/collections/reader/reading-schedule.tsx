@@ -1,3 +1,5 @@
+import { useRouter } from '@tanstack/react-router';
+import { productAnchor } from '../../../product-entry-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CalendarDays } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -8,6 +10,7 @@ import { discussionHref } from '../reading-discussion';
 import { readingDate, type ReadingTarget } from '../reading-schedule';
 
 export function ReadingAssignment({ target }: { target: ReadingTarget }) {
+  const router = useRouter({ warn: false });
   const { chapter, day, prompt, discussion } = target;
   return (
     <div className="min-w-0 max-w-prose text-sm wrap-anywhere" data-reading-assignment>
@@ -20,7 +23,7 @@ export function ReadingAssignment({ target }: { target: ReadingTarget }) {
       {discussion && (
         <a
           className="ui-control inline-flex max-w-full items-center underline underline-offset-4"
-          href={discussionHref(discussion, getLocale())}
+          href={productAnchor(router, discussionHref(discussion, getLocale()))}
         >
           {m.collection_lists_agenda_discussion()}
           <span className="sr-only"> · {chapter}</span>

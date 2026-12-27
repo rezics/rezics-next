@@ -105,7 +105,13 @@ function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: str
           {m.search_apply()}
         </Button>
       </form>
-      <div ref={results} tabIndex={-1} aria-live="polite" className="min-w-0 outline-none">
+      <div
+        hidden={day !== visit.readingFrom}
+        ref={results}
+        tabIndex={-1}
+        aria-live="polite"
+        className="min-w-0 outline-none"
+      >
         {!result && <p role="status">{m.collection_lists_agenda_loading()}</p>}
         {result?.kind === 'gone' && <p>{m.collection_lists_agenda_gone()}</p>}
         {result?.kind === 'failed' && (
@@ -145,7 +151,7 @@ function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: str
             <p>{next ? m.collection_lists_agenda_sparse() : m.collection_lists_agenda_empty()}</p>
           ))}
       </div>
-      {(next || visit.cursor || result?.kind === 'stale') && (
+      {day === visit.readingFrom && (next || visit.cursor || result?.kind === 'stale') && (
         <div className="flex flex-wrap justify-between gap-2">
           {(visit.cursor || result?.kind === 'stale') && (
             <Button type="button" className="ui-control" variant="ghost" onClick={restart}>

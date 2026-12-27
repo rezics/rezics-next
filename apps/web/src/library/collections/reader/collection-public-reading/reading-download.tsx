@@ -5,10 +5,10 @@ import { m } from '../../../../paraglide/messages.js';
 import { downloadLocalBlob } from '../../../../shell/local-download';
 import { foldContentLine, summaryLine } from '../../../calendar-lines';
 
-type Reading = { memberId: string; href: string; title: string; day: string; chapter: string };
+type Reading = { collectionId: string; memberId: string; href: string; title: string; day: string; chapter: string };
 
 /** A private all-day snapshot. Only the occurrence link resolves later changes. */
-export function ReadingDownload({ memberId, href, title, day, chapter }: Reading) {
+export function ReadingDownload({ collectionId, memberId, href, title, day, chapter }: Reading) {
   const [failed, setFailed] = useState(false);
   function download() {
     try {
@@ -23,7 +23,7 @@ export function ReadingDownload({ memberId, href, title, day, chapter }: Reading
         'VERSION:2.0',
         'PRODID:-//REZICS//Collection reading//EN',
         'BEGIN:VEVENT',
-        `UID:collection-reading-${memberId}@rezics.com`,
+        foldContentLine(`UID:collection-reading-${collectionId}-${memberId}@rezics.com`),
         `DTSTAMP:${stamp}`,
         `DTSTART;VALUE=DATE:${day.replaceAll('-', '')}`,
         summaryLine(`${title} · ${chapter}`),

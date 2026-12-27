@@ -2057,6 +2057,7 @@ function CollectionPageLifetime({
                       {m.collection_reading_public_order()}
                     </Button>
                   ) : null}
+                  {!showingPublicOrder && calendar}
                   {page.visibility === null ? (
                     <CollectionFollow
                       id={page.id}
@@ -2683,7 +2684,6 @@ function CollectionPageLifetime({
                   onRetry: () => void retryMembers(),
                 }}
               />
-              {!showingPublicOrder && !editing && calendar}
               {showingPublicOrder ? null : !editing ? (
                 <CollectionReadMembers<CollectionReadMember>
                   members={readMembers}
