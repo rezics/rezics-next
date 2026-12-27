@@ -18,7 +18,7 @@ import {
   type WithdrawalReview,
 } from './hosted-withdrawal';
 import { manuscriptReaderCurrent } from './manuscript-editor-visit';
-import { SupersededRelease, WithdrawalDetails } from './publication';
+import { SupersededRelease, WithdrawalBook, WithdrawalDetails, withdrawalConfirmation } from './publication';
 import { workbenchCopy } from './workbench-copy';
 
 type Props = {
@@ -187,12 +187,21 @@ function Withdrawal({
       {review ? (
         <section className="studio-release-review" aria-label={m.studio_withdraw_heading({}, options)}>
           <h2>{m.studio_withdraw_heading({}, options)}</h2>
-          <p className="studio-break">
-            {owner.item.title || (
-              <ResourceIdentifier value={catalogueId} label={m.studio_book_catalogue({}, options)} locale={locale} />
-            )}
-          </p>
-          <WithdrawalDetails locale={locale} revision={review.expectedPublicationId} />
+          {review.opening ? (
+            <WithdrawalBook
+              opening={review.opening}
+              catalogueId={catalogueId}
+              revision={review.expectedPublicationId}
+              locale={locale}
+            />
+          ) : (
+            <p className="studio-break">
+              {owner.item.title || (
+                <ResourceIdentifier value={catalogueId} label={m.studio_book_catalogue({}, options)} locale={locale} />
+              )}
+            </p>
+          )}
+          <WithdrawalDetails locale={locale} revision={review.opening ? undefined : review.expectedPublicationId} />
           <p className="studio-break">
             <RevisionReference
               message={m.studio_release_structure_revision}
@@ -203,7 +212,7 @@ function Withdrawal({
           <p>{m.studio_release_expires({ expiresAt: new Date(review.expiresAt).toISOString() }, options)}</p>
           <label className="studio-confirm" htmlFor={id}>
             <Checkbox id={id} checked={confirmed} onCheckedChange={(value) => setConfirmed(value)} />
-            {m.studio_withdraw_confirm({}, options)}
+            <span className="min-w-0 wrap-anywhere">{withdrawalConfirmation(review.opening, locale)}</span>
           </label>
           <div className="studio-action-row">
             <Button className="ui-control" type="button" variant="destructive" disabled={!confirmed} onClick={() => void submit()}>

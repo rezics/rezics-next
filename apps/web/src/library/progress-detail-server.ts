@@ -13,13 +13,14 @@ import type { SessionEnv } from '../session/client';
 import { sessionSubject, viewerCredential } from '../session/request';
 import { assertPublicCacheReadAllowed } from '../security/page-cache';
 import { nameSubjectTypes } from '../subject/definitions';
+import { LibraryReadForbiddenError } from './reads';
 import { loadProgressSession, type ProgressSessionPage } from './progress-reads';
 import { loadMyPublishedLogs, type PublishedLogPage } from './logs-read';
 import { progressSubjects } from './progress-subjects';
 
 export type ProgressDetailAddress = { id: string; changes?: string; units?: string; logs?: string };
 export type ProgressDetail = { address: ProgressDetailAddress } & (
-  | { state: 'refused'; viewer: null }
+  | { state: 'refused' | 'forbidden'; viewer: null }
   | { state: 'invalid'; viewer: null; issue: ProgressAddressField }
   | {
       state: 'ready';
@@ -46,7 +47,10 @@ export const readProgressDetail = createServerFn({ method: 'GET' })
     let results;
     try {
       results = await Promise.all([
-        loadProgressSession(client, progressRequest, sessionEnv, data),
+        loadProgressSession(client, progressRequest, sessionEnv, data).catch((error: unknown) => {
+          if (error instanceof LibraryReadForbiddenError) return null;
+          throw error;
+        }),
         loadMyPublishedLogs(client, logsRequest, sessionEnv, data.logs ? { cursor: data.logs } : {}),
       ]);
     } catch (error) {
@@ -55,6 +59,7 @@ export const readProgressDetail = createServerFn({ method: 'GET' })
       throw error;
     }
     const [progress, logs] = results;
+    if (!progress) return { state: 'forbidden', viewer: null, address: data };
     const viewer = sessionSubject(progressRequest);
     const logsViewer = sessionSubject(logsRequest);
     // Header credentials without an actual session preparation have no owner provenance.

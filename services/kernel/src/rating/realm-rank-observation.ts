@@ -13,9 +13,9 @@ import type { RealmRankOrderObservation, RealmRankOrderSource } from './realm-ra
 
 type Selection = Pick<RealmRankScoredOpening, 'realmId' | 'questionId'>;
 type Inventories = Pick<RealmRankOrderObservation, 'scoredHomes' | 'publicationGeneration' | 'canonicalPopulation'>;
-type SelectionEvidence = Omit<RealmRankOrderObservation, keyof Inventories>;
+export type SelectionEvidence = Omit<RealmRankOrderObservation, keyof Inventories>;
 
-function checkSelection(current: SelectionEvidence, expected: SelectionEvidence) {
+export function checkSelection(current: SelectionEvidence, expected: SelectionEvidence) {
   if (
     current.populationId !== expected.populationId ||
     current.questionIdentity !== expected.questionIdentity ||
@@ -144,5 +144,5 @@ export function createRankObservations(io: {
     return page;
   };
 
-  return { observe, reobserve, readScoredCanonicalHeads, readScoredCanonicalPartition };
+  return { observe, reobserve, readScoredCanonicalHeads, readScoredCanonicalPartition, selection: io.selection };
 }

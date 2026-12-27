@@ -1,4 +1,6 @@
 import type { Locale } from '../paraglide/runtime.js';
+import type { WithdrawalOpening } from './contract';
+import { withdrawalOpening } from './hosted-withdrawal-opening';
 import { hostedPublicationPointNative as native, publishHostedBook } from './hosted-actions';
 import {
   hostedOpeningRevisionId,
@@ -15,6 +17,7 @@ export type WithdrawalReview = Readonly<{
   expectedPublicationId: string;
   expectedViewer: HostedOwnerViewer;
   expiresAt: number;
+  opening?: WithdrawalOpening;
 }>;
 
 export type WithdrawalIntent = Readonly<{
@@ -63,7 +66,10 @@ export async function reviewWithdrawal(
     current.publicationId !== item.publicationId
   )
     return 'stale';
+  const opening = await withdrawalOpening(current, signal);
+  if (signal.aborted || opening === 'stale') return 'stale';
   return {
+    ...(opening ? { opening } : {}),
     catalogueId: current.catalogueId,
     expectedRevisionId: current.headRevisionId,
     expectedPublicationId: current.publicationId,

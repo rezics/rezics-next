@@ -8,7 +8,11 @@ import {
   publicFilterBudgetExceeded,
 } from './public-filter-budget.ts';
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
-import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
+import {
+  isPreparedTypeFacet,
+  publicFilterCaptureDependencies,
+  validateCatalogueCoverage,
+} from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { assetCoveragePlan } from './asset-population.ts';
 import { isBookViewRequest } from './discovery-request.ts';
@@ -6314,6 +6318,24 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         previous = encodeNative(state);
       }
       const subjectPublication = publication !== undefined && !('representation' in retained.definition.capture);
+      const typeFacet =
+        !publication &&
+        !config.discoveryTarget &&
+        work.adopted &&
+        work.facetPopulation === undefined &&
+        work.bootstrap.snapshot === 'prepared' &&
+        work.bootstrap.coveragePublication === undefined &&
+        q.snapshot.kind === 'prepared' &&
+        q.snapshot.build === work.bootstrap.id &&
+        isPreparedTypeFacet(retained.definition, q) &&
+        retained.execution.id === work.execution &&
+        retained.execution.facetPopulation === undefined &&
+        retained.definition.meaning.digest === q.consumer.meaningDigest &&
+        retained.covered.observation === work.bootstrap.id &&
+        state.frontier === work.frontier &&
+        isDeepStrictEqual(retained.covered, work.bootstrap.covered) &&
+        isDeepStrictEqual(retained.queried, q) &&
+        isDeepStrictEqual(q.consumer, work.bootstrap.consumer);
       const statementFacet =
         !publication &&
         q.snapshot.kind === 'prepared' &&
@@ -6463,7 +6485,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             }
           }
           const hasRepairs = intent.repairs.length > 0 || intent.account !== undefined || intent.subject !== undefined;
-          if ((subjectPublication || mixedPreparation) && !intent.complete && !hasRepairs && !work.repairPage) {
+          // Coupling charges one extra key. Leave the ordinary reserve for final custody and release.
+          const coupleTypePage =
+            typeFacet && m.inputLimit - m.cost.inputKeys > PUBLIC_FILTER_PREPARATION_INPUT_RESERVE;
+          if (
+            (subjectPublication || mixedPreparation || coupleTypePage) &&
+            !intent.complete &&
+            !hasRepairs &&
+            !work.repairPage
+          ) {
             emptyPage = { ordinal: keys.ordinal, intent: body };
           } else {
             const saved = await repairPageSave.run(m.pool, {
@@ -6605,7 +6635,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           closed: complete,
         };
         encoded = await saveRepair(work, encoded, state, previous, m, emptyPage);
-        if (!subjectPublication && !complete && config.discoveryPreparation !== 'repair') return progress();
+        if (!subjectPublication && !complete && config.discoveryPreparation !== 'repair')
+          return typeFacet ? { ...progress(), typeFacetPage: true as const } : progress();
         previous = encodeNative(state);
         advanced++;
       }

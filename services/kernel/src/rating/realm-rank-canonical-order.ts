@@ -32,8 +32,8 @@ export type RealmRankScoredCanonicalPage = Readonly<{
     }>)[];
 }>;
 
-const storedScore = /^(?:[0-9](?:\.[0-9]{1,4})?|10(?:\.0{1,4})?)$/;
-function validName(name: unknown): name is string | null {
+export const storedScore = /^(?:[0-9](?:\.[0-9]{1,4})?|10(?:\.0{1,4})?)$/;
+export function validName(name: unknown): name is string | null {
   return name === null || (typeof name === 'string' && name.length <= 512 && name.isWellFormed());
 }
 
