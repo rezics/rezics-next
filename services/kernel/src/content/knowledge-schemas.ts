@@ -123,12 +123,14 @@ export const KnowledgeOwnedNotebookPageQuerySchema = t.Object(
   { ...KnowledgePageQuerySchema.properties, subjectId: t.Optional(UUID) },
   { additionalProperties: false },
 );
+export const KnowledgeTitlePrefix = t.String({ minLength: 1, maxLength: 512 });
 export const KnowledgeOutlinePageQuerySchema = t.Object(
   {
     ...KnowledgePageQuerySchema.properties,
     parentPlacementId: t.Optional(UUID),
     revisionId: t.Optional(UUID),
     appliedSubjectId: t.Optional(UUID),
+    titlePrefix: t.Optional(KnowledgeTitlePrefix),
   },
   { additionalProperties: false },
 );
@@ -311,6 +313,8 @@ export const KnowledgeOwnedNotebooksSchema = t.Object(
 );
 export const KnowledgeOutlineSchema = t.Object(
   {
+    titlePrefix: t.Optional(KnowledgeTitlePrefix),
+    titleRevisionId: t.Optional(UUID),
     notebookId: UUID,
     structureRevisionId: UUID,
     parentPlacementId: t.Union([UUID, t.Null()]),
@@ -321,6 +325,7 @@ export const KnowledgeOutlineSchema = t.Object(
           documentId: UUID,
           parentPlacementId: t.Union([UUID, t.Null()]),
           position: knowledgePosition,
+          ancestors: t.Optional(t.Array(t.String({ minLength: 1, maxLength: 512 }), { maxItems: 31 })),
           title: t.String({ minLength: 1, maxLength: 512 }),
         },
         { additionalProperties: false },

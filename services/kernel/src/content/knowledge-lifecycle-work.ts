@@ -1,3 +1,4 @@
+import invalidateTitles from './knowledge-title-invalidate.sql';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Pool } from 'pg';
 import {
@@ -425,6 +426,7 @@ export async function advanceKnowledgeLifecycleRestorePage(
         );
         const generation = reopened.rows[0]?.lifecycle_generation;
         if (generation !== undefined) {
+          await invalidateTitles.run(tx, { route: current.route, notebook_id: current.notebook_id });
           await tx.query(
             `UPDATE content.knowledge_lifecycle_restore
              SET state='complete',completed_at=$2::timestamptz,pending_placements=0,

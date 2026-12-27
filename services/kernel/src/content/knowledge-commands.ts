@@ -52,6 +52,8 @@ import { collectKnowledgeMediaIds } from './knowledge-media-membership.ts';
 import { claimKnowledgeMedia, publishKnowledgeMedia } from './knowledge-media.ts';
 import { MediaUnavailableError } from './media.ts';
 import { readKnowledgePublicationPreview } from './knowledge-publication-preview.ts';
+import { knowledgeTitleKey } from './knowledge-title-key.ts';
+import invalidateTitles from './knowledge-title-invalidate.sql';
 import siblings from './knowledge-siblings.sql';
 
 const PUBLICATION_EVENT = 'com.rezics.content.knowledge.publication.changed.v1';
@@ -756,9 +758,17 @@ async function appendKnowledgeDocument(
   const added = changes.find((change) => change.placementId === placementId);
   if (!added) throw new Error('Knowledge insertion did not produce its placement');
   await tx.query(
-    `INSERT INTO content.knowledge_document(route,document_id,notebook_id,head_revision_id,created_transaction_id,created_at)
-     VALUES ($1,$2,$3,$4,$5,$6)`,
-    [route, documentId, notebookId, revisionId, transactionId, authoritativeTimeValue(time)],
+    `INSERT INTO content.knowledge_document(route,document_id,notebook_id,head_revision_id,created_transaction_id,created_at,title_key)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      route,
+      documentId,
+      notebookId,
+      revisionId,
+      transactionId,
+      authoritativeTimeValue(time),
+      knowledgeTitleKey(document.title),
+    ],
   );
   await tx.query(
     `INSERT INTO content.knowledge_revision
@@ -1226,9 +1236,10 @@ export async function reviseKnowledgeDocument(
     deps.pool,
     commandOptions(actor, owner.route, context, kind, documentId, input, authorization),
     async (tx, { transactionId, time }) => {
-      const current = await tx.query<{ head_revision_id: string; notebook_id: string }>(
-        `SELECT head_revision_id,notebook_id FROM content.knowledge_document
-         WHERE route=$1 AND document_id=$2 FOR UPDATE`,
+      const current = await tx.query<{ head_revision_id: string; notebook_id: string; title: string }>(
+        `SELECT d.head_revision_id,d.notebook_id,r.title FROM content.knowledge_document d
+         JOIN content.knowledge_revision r ON r.route=d.route AND r.document_id=d.document_id AND r.revision_id=d.head_revision_id
+         WHERE d.route=$1 AND d.document_id=$2 FOR UPDATE OF d`,
         [owner.route, documentId],
       );
       const row = current.rows[0];
@@ -1268,11 +1279,12 @@ export async function reviseKnowledgeDocument(
           document.mediaIds,
         ],
       );
-      await tx.query(`UPDATE content.knowledge_document SET head_revision_id=$3 WHERE route=$1 AND document_id=$2`, [
-        owner.route,
-        documentId,
-        revisionId,
-      ]);
+      await tx.query(
+        `UPDATE content.knowledge_document SET head_revision_id=$3,title_key=$4 WHERE route=$1 AND document_id=$2`,
+        [owner.route, documentId, revisionId, knowledgeTitleKey(document.title)],
+      );
+      if (document.title !== row.title)
+        await invalidateTitles.run(tx, { route: owner.route, notebook_id: owner.notebook_id });
       if (!isCollaborator) {
         await claimKnowledgeMedia(tx, { mediaIds: document.mediaIds, documentId, revisionId, author: actor });
       }

@@ -2,7 +2,7 @@ WITH input AS MATERIALIZED (
   SELECT :route::integer AS route,:notebook_id::uuid AS notebook_id,:document_id::uuid AS document_id
 )
 UPDATE content.knowledge_document document
-SET retained_public_generation=document.lifecycle_generation,account_erased=true
+SET retained_public_generation=document.lifecycle_generation,account_erased=true,title_key=NULL
 FROM input i
 WHERE document.route=i.route AND document.notebook_id=i.notebook_id AND document.document_id=i.document_id
   AND content.knowledge_document_eligible(document.route,document.document_id)

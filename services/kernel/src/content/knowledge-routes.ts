@@ -220,10 +220,12 @@ function knowledgeOutlinePageInput(
     parentPlacementId?: string;
     revisionId?: string;
     appliedSubjectId?: string;
+    titlePrefix?: string;
   }>,
 ) {
   return {
     ...knowledgePageInput(query),
+    ...(query.titlePrefix === undefined ? {} : { titlePrefix: query.titlePrefix }),
     ...(query.parentPlacementId === undefined ? {} : { parentPlacementId: query.parentPlacementId }),
     ...(query.revisionId === undefined ? {} : { revisionId: query.revisionId }),
     ...(query.appliedSubjectId === undefined ? {} : { appliedSubjectId: query.appliedSubjectId }),
@@ -468,7 +470,8 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
         },
       },
       async ({ params: { accountId, notebookId }, query, actor, admission, job, session, set }) => {
-        if (query.revisionId && query.appliedSubjectId) throw new ProblemError('invalid_request');
+        if (query.revisionId && (query.appliedSubjectId || query.titlePrefix !== undefined))
+          throw new ProblemError('invalid_request');
         const result = await operation(() =>
           admission.run('normal', job, () =>
             query.revisionId

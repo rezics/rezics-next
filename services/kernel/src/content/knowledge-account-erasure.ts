@@ -395,7 +395,7 @@ export async function advanceKnowledgeAccountErasure(
       ).rows;
       for (const row of rows)
         await tx.query(
-          `UPDATE content.knowledge_document SET notebook_id=NULL,head_revision_id=NULL,created_transaction_id=NULL,created_at=NULL,
+          `UPDATE content.knowledge_document SET notebook_id=NULL,head_revision_id=NULL,title_key=NULL,created_transaction_id=NULL,created_at=NULL,
            current_publication_id=CASE WHEN retained_public_generation=lifecycle_generation THEN current_publication_id ELSE NULL END,
            purge_started_at=CASE WHEN retained_public_generation=lifecycle_generation THEN NULL ELSE COALESCE(purge_started_at,$3::timestamptz) END,
            purge_completed=NOT COALESCE(retained_public_generation=lifecycle_generation,false),

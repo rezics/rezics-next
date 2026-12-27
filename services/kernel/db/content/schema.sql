@@ -4615,7 +4615,8 @@ CREATE TABLE content.knowledge_document (
     legal_hold boolean DEFAULT false NOT NULL,
     account_erased boolean DEFAULT false NOT NULL,
     retained_public_generation bigint,
-    CONSTRAINT knowledge_document_active_identity CHECK ((account_erased OR ((notebook_id IS NOT NULL) AND (head_revision_id IS NOT NULL) AND (created_transaction_id IS NOT NULL) AND (created_at IS NOT NULL)))),
+    title_key bytea,
+    CONSTRAINT knowledge_document_active_identity CHECK ((account_erased OR ((title_key IS NOT NULL) AND (notebook_id IS NOT NULL) AND (head_revision_id IS NOT NULL) AND (created_transaction_id IS NOT NULL) AND (created_at IS NOT NULL)))),
     CONSTRAINT knowledge_document_check CHECK ((route = ((get_byte(uuid_send(document_id), 10) * 256) + get_byte(uuid_send(document_id), 11)))),
     CONSTRAINT knowledge_document_created_at_check CHECK (isfinite(created_at)),
     CONSTRAINT knowledge_document_deleted_at_check CHECK (((deleted_at IS NULL) OR isfinite(deleted_at))),
@@ -4768,6 +4769,7 @@ CREATE TABLE content.knowledge_notebook (
     structure_revision_number bigint DEFAULT 1 NOT NULL,
     account_erased boolean DEFAULT false NOT NULL,
     metadata_revision_id uuid DEFAULT gen_random_uuid() NOT NULL,
+    title_revision_id uuid DEFAULT gen_random_uuid() NOT NULL,
     CONSTRAINT knowledge_notebook_check CHECK ((route = ((get_byte(uuid_send(notebook_id), 10) * 256) + get_byte(uuid_send(notebook_id), 11)))),
     CONSTRAINT knowledge_notebook_check1 CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
     CONSTRAINT knowledge_notebook_created_at_check CHECK (isfinite(created_at)),
@@ -9584,6 +9586,13 @@ CREATE INDEX hosted_version_revision_generation_kind ON content.hosted_version_r
 --
 
 CREATE INDEX knowledge_document_hold ON content.knowledge_document USING btree (route, notebook_id, document_id) WHERE legal_hold;
+
+
+--
+-- Name: knowledge_document_title; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_document_title ON content.knowledge_document USING btree (route, notebook_id, title_key, document_id) WHERE ((deleted_at IS NULL) AND (purge_started_at IS NULL) AND (NOT purge_completed) AND (NOT account_erased));
 
 
 --

@@ -87,6 +87,7 @@ export type KnowledgeOwnedNotebookRow = Readonly<{
   created_at_key: string;
 }>;
 export type KnowledgeNotebookSelection = Readonly<{
+  title_revision_id: string;
   owner_account_id: string;
   structure_revision_id: string;
 }>;
