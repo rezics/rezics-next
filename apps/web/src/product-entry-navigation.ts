@@ -146,7 +146,7 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
       target.searchParams.set('q', q);
     }
   } else if (path === '/catalogue/compare') {
-    const comparison = comparisonSearch(select(url, 'left', 'right', 'view'));
+    const comparison = comparisonSearch(select(url, 'left', 'right', 'view', 'needs'));
     if (!comparison) return;
     target.search = new URLSearchParams(comparison).toString();
   } else if (path === '/cite') {

@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -97,7 +98,7 @@ export function ComparisonTable(props: Props) {
       </span>
     );
   }
-  function cell(record: ComparisonRecord, facts: Fact[], headers: string, label: boolean) {
+  function cell(record: ComparisonRecord, facts: Fact[], headers: string, label: boolean, wanted?: string) {
     const first = facts[0]?.value;
     const target =
       first?.target && facts.every(({ value }) => value.target === first.target && value.text === first.text)
@@ -105,7 +106,7 @@ export function ComparisonTable(props: Props) {
         : undefined;
     return (
       <td headers={table + '-' + record.id + ' ' + headers} className="align-top pb-2 odd:pe-3 even:ps-3">
-        {!facts.length && <span className="text-sm text-muted-foreground">{m.subject_compare_missing({}, o)}</span>}
+        {!facts.length && <span className="text-sm text-muted-foreground">{presentation.missing}</span>}
         {first && target && entry(target, first.text, first.lang)}
         {facts.map((fact) => {
           const { value, property, statement } = fact;
@@ -125,6 +126,12 @@ export function ComparisonTable(props: Props) {
                     {value.text}
                   </bdi>
                 ))}
+              {value.key === wanted && (
+                <span className="inline-flex items-center gap-1 text-sm font-medium text-foreground">
+                  <Check className="size-4" aria-hidden />
+                  {presentation.matched}
+                </span>
+              )}
               {value.language && <span className="text-sm text-muted-foreground">{value.language}</span>}
               {fact.notes.map((note, i) => (
                 <p key={i} className="text-sm text-muted-foreground">
@@ -165,7 +172,7 @@ export function ComparisonTable(props: Props) {
         <tr>
           <th
             id={section}
-            className={view === 'all' ? 'pt-4 pb-2 font-semibold' : 'sr-only'}
+            className={view === 'all' && !presentation.needs ? 'pt-4 pb-2 font-semibold' : 'sr-only'}
             colSpan={2}
             scope="rowgroup"
           >
@@ -173,8 +180,10 @@ export function ComparisonTable(props: Props) {
           </th>
         </tr>
         {rows.map((row) => {
-          const first = row.left[0] ?? row.right[0]!;
-          const field = section + '-' + (row.left.length ? 'l' : 'r') + first.statement;
+          const field =
+            section +
+            '-' +
+            (row.requirement ? row.key : row.left[0] ? 'l' + row.left[0].statement : 'r' + row.right[0]!.statement);
           const common = commonField(row);
           const headers = common ? section + ' ' + field : section;
           return (
@@ -188,12 +197,15 @@ export function ComparisonTable(props: Props) {
                     className="pt-2 text-sm font-normal text-muted-foreground"
                   >
                     {common.text}
+                    {row.requirement?.wanted && (
+                      <bdi className="ms-2 font-semibold text-foreground">{row.requirement.wanted}</bdi>
+                    )}
                   </th>
                 </tr>
               )}
               <tr className={common ? '' : 'border-t border-border [&_td]:pt-2'}>
-                {cell(records[0], row.left, headers, !common)}
-                {cell(records[1], row.right, headers, !common)}
+                {cell(records[0], row.left, headers, !common, row.requirement?.key)}
+                {cell(records[1], row.right, headers, !common, row.requirement?.key)}
               </tr>
             </Fragment>
           );
@@ -207,12 +219,19 @@ export function ComparisonTable(props: Props) {
         {change ? (
           <div className="basis-full text-sm">
             <p className="text-muted-foreground">{m.subject_compare_scope({}, o)}</p>
-            <details>
-              <NativeDisclosureSummary className="cursor-pointer font-medium">
-                {m.subject_compare_basis({}, o)}
-              </NativeDisclosureSummary>
-              <p className="max-w-prose py-2 text-muted-foreground">{m.subject_compare_method({}, o)}</p>
-            </details>
+            {presentation.softwareHint && (
+              <p className="max-w-prose text-muted-foreground">{presentation.softwareHint}</p>
+            )}
+            {presentation.needs ? (
+              presentation.method && <p className="max-w-prose">{presentation.method}</p>
+            ) : (
+              <details>
+                <NativeDisclosureSummary className="cursor-pointer font-medium">
+                  {m.subject_compare_basis({}, o)}
+                </NativeDisclosureSummary>
+                <p className="max-w-prose py-2 text-muted-foreground">{presentation.method}</p>
+              </details>
+            )}
           </div>
         ) : (
           <p className="min-w-48 flex-1 text-sm text-muted-foreground">{m.subject_compare_scope({}, o)}</p>
@@ -249,6 +268,9 @@ export function ComparisonTable(props: Props) {
                 className="py-2 align-top font-semibold odd:pe-3 even:ps-3"
               >
                 {entry(record.id, title(record), record.title.lang, record.type, change?.(index ? 'right' : 'left'))}
+                {presentation.summary[index] && (
+                  <p className="mt-1 text-sm font-medium">{presentation.summary[index]}</p>
+                )}
               </th>
             ))}
           </tr>

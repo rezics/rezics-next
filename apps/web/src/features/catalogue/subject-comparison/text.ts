@@ -21,23 +21,24 @@ export function comparisonText(reading: Presentation, origin: string, prepared: 
   const links: string[] = [];
   const sides = ['A', 'B'] as const;
   for (const [i, record] of records.entries())
-    output.push(join(sides[i], title(record), record.type.text, identity(record.id)));
+    output.push(join(sides[i], title(record), record.type.text, identity(record.id), reading.summary[i]));
   if (!sections.length) output.push('', reading.empty);
   for (const { heading, rows } of sections) {
-    if (view === 'all') output.push('', heading);
+    if (view === 'all' && !reading.needs) output.push('', heading);
     for (const row of rows) {
       const common = commonField(row);
       output.push('');
-      if (common) output.push(line(common.text));
+      if (common) output.push(join(common.text, row.requirement?.wanted));
       for (const [i, facts] of [row.left, row.right].entries()) {
         const side = sides[i];
-        if (!facts.length) output.push(join(side, m.subject_compare_missing({}, o)));
+        if (!facts.length) output.push(join(side, reading.missing));
         for (const fact of facts) {
           const { value } = fact;
           const display = join(
             side,
             common ? undefined : fact.label.text,
             value.text,
+            value.key === row.requirement?.key ? reading.matched : undefined,
             identity(value.target),
             value.language,
             ...fact.notes,
@@ -53,11 +54,19 @@ export function comparisonText(reading: Presentation, origin: string, prepared: 
     '',
     m.subject_compare_export_time({ time: prepared.toISOString() }, o),
     m.subject_compare_scope({}, o),
-    m.subject_compare_method({}, o),
+    ...(reading.method ? [reading.method] : []),
+    ...(reading.softwareHint ? [reading.softwareHint] : []),
     m.subject_compare_export_scope({}, o),
     '',
     m.subject_compare_link({}, o),
-    url(comparisonHref(locale, { left: records[0].id, right: records[1].id, view })),
+    url(
+      comparisonHref(locale, {
+        left: records[0].id,
+        right: records[1].id,
+        view,
+        ...(reading.needs && { needs: reading.needs }),
+      }),
+    ),
   );
   for (const [i, entry] of reading.entries.entries()) output.push(join(sides[i], url(entry.href)));
   if (links.length) output.push('', m.value_why({}, o), links.join('\n\n'));
