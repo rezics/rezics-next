@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, ChevronsLeft, Link2, Search } from 'lucide-react
 import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { type DirectoryFilter, useSubjectLookup } from './linked-subject-lookup';
+import { managedHref } from './managed-address';
 import { selectSubject, classificationHref, type LinkedSubjectAddress } from './linked-subject-address';
 
 export const directoryPaging = cn(buttonVariants({ variant: 'outline' }), 'ui-control scroll-my-28');
@@ -66,21 +67,33 @@ function DirectoryWindow({ page, typeLabels, path, address, locale, previous, cu
             {m.library_subject_chooser_all_types()}
           </a>
         ) : null}
-        <h2
-          id={heading}
-          tabIndex={-1}
-          data-history-return-heading
-          data-discovery-heading="classification"
-          className="scroll-my-28 rounded-sm font-heading text-2xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {page.selection ? m.realm_linked_switch() : m.realm_linked_subjects()}
-          {!page.selection && selectedType ? (
-            <span className="ms-2 text-base font-normal wrap-anywhere text-muted-foreground">
-              {' '}
-              <bdi>{typeLabel(selectedType)}</bdi>
-            </span>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4">
+          <h2
+            id={heading}
+            tabIndex={-1}
+            data-history-return-heading
+            data-discovery-heading="classification"
+            className="scroll-my-28 rounded-sm font-heading text-2xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {page.selection ? m.realm_linked_switch() : m.realm_linked_subjects()}
+            {!page.selection && selectedType ? (
+              <span className="ms-2 text-base font-normal wrap-anywhere text-muted-foreground">
+                {' '}
+                <bdi>{typeLabel(selectedType)}</bdi>
+              </span>
+            ) : null}
+          </h2>
+          {!page.selection ? (
+            <a
+              data-history-return-key="managed"
+              data-discovery-focus="results"
+              href={managedHref(path)}
+              className="inline-flex ui-control items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
+            >
+              {m.rcm_managed()} <ArrowRight aria-hidden className="size-4 rtl:rotate-180" />
+            </a>
           ) : null}
-        </h2>
+        </div>
         {page.selection ? (
           <p id={switchHint} className="max-w-prose text-sm leading-5 wrap-anywhere text-muted-foreground">
             {m.realm_linked_switch_hint({ name: page.selection.name })}

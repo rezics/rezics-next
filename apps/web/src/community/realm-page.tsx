@@ -13,7 +13,7 @@ import { RealmCategories } from './realm-community/categories';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { RealmDiscussionWatch } from './realm-community/publication-controls';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../features/feed/community-feed-layout';
-import { RealmDiscussionSubjects } from './realm-community/discussion-subjects';
+import { RealmClassification } from './realm-community/managed-discussions';
 import { RealmCommunityPolls } from './realm-community/polls';
 import { usePollDirectoryAdmission } from './realm-community/polls-admission';
 import { RealmApps } from './realm-apps';
@@ -1011,7 +1011,9 @@ function RealmHome({
             ) : null}
           </section>
         ) : null}
-        {page.realm && showViews && currentView === 'classification' ? <RealmDiscussionSubjects realm={page.realm} /> : null}
+        {page.realm && showViews && currentView === 'classification' ? (
+          <RealmClassification realm={page.realm} coverSrc={coverSrc} />
+        ) : null}
         {page.realm && showViews && currentView === 'polls' ? (
           <RealmCommunityPolls
             realmId={page.realm.id}

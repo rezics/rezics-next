@@ -3,6 +3,7 @@ import { postAuthorName, savedPostSource } from '../favorites/post';
 import { FollowSignIn } from '../library/follow-sign-in';
 import { WatchPopover } from './discussion-watch-entry';
 import { publicationReturnForPlace } from './publication-return';
+import { ThreadClassification } from './thread-classification';
 import { ThreadPublicationPin } from '../community/realm-community/publication-controls';
 import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
 import { FavoriteButton, ThreadFavoriteProvider } from '../favorites/entry';
@@ -284,6 +285,20 @@ export function ThreadReadingHeader(
           locale={getLocale()}
         />
       </div>
+      {publicationReturnCurrent &&
+      isCurrent &&
+      publication?.kind === 'realm' &&
+      page.thread.kind === 'discussion' &&
+      page.thread.availability === 'available' &&
+      page.thread.firstPost.availability === 'available' &&
+      page.thread.firstPost.visibility === 'published' ? (
+        <ThreadClassification
+          realmId={publication.id}
+          threadId={page.thread.id}
+          openingRevisionId={page.thread.firstPost.revisionId}
+          isCurrent={isCurrent}
+        />
+      ) : null}
       {publicationReturnCurrent && page.thread.firstPost.availability === 'available' ? (
         <DiscussionPositionEntry
           heading

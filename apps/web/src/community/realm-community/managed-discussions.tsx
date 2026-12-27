@@ -1,0 +1,404 @@
+import type { DiscussionClassificationsPage } from '@rezics/client';
+import { ContentItem } from '@rezics/ui/content-item';
+import { Button } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
+import { useLocation } from '@tanstack/react-router';
+import { ArrowLeft, X } from 'lucide-react';
+import { useId } from 'react';
+import { FeedRows } from '../../features/feed/feed-results';
+import { m } from '../../paraglide/messages.js';
+import { websiteSignInHref } from '../../session/return-target';
+import { ClassificationWatchEntry } from '../../threads/discussion-watch-entry';
+import { threadLocation } from '../../threads/thread-href';
+import type { CommunityVisitApplication } from '../contract/visit';
+import type { RealmHome } from '../realm-page-model';
+import { ClassificationFilter } from './classification-filter';
+import { classificationLabels, fullLabel, type ClassificationLabel } from './classification-labels';
+import { useClassificationVisit } from './classification-visit';
+import { useDiscoveryNavigation } from './discovery-navigation';
+import { CopyRealmLink } from './discovery-reference';
+import { RealmDiscussionSubjects } from './discussion-subjects';
+import { classificationHref } from './linked-subject-address';
+import { directoryPaging } from './linked-subject-directory';
+import { useSubjectTrail } from './linked-subject-trail';
+import { managedAddress, managedHref, sharedManagedHref, choiceIds, type ManagedFilters } from './managed-address';
+import { readManagedClassifications } from './managed-transport';
+
+type Props = { realm: RealmHome; coverSrc: CommunityVisitApplication['coverSrc'] };
+
+export function RealmClassification(props: Props) {
+  const params = new URL(useLocation().publicHref, 'https://rezics.invalid').searchParams;
+  if (!params.has('source')) return <RealmDiscussionSubjects realm={props.realm} />;
+  return <ManagedDiscussions {...props} query={managedAddress(params)} />;
+}
+
+const textLink =
+  'inline-flex ui-control max-w-full items-center gap-2 rounded-sm text-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
+
+function Conditions({
+  path,
+  query,
+  labels,
+  page,
+}: {
+  path: string;
+  query: ManagedFilters;
+  labels: Map<string, ClassificationLabel>;
+  page: DiscussionClassificationsPage;
+}) {
+  const { cursor, filters, subjectId, emptyFieldId, ...rest } = query;
+  const selected = choiceIds(filters);
+  const subject = page.subjects.find((item) => item.id === subjectId);
+  const empty = page.fields.find((field) => field.id === emptyFieldId);
+  const list: { key: string; title: string; href: string }[] = [];
+  if (subject)
+    list.push({
+      key: 'linked',
+      title: m.rcm_opening({ name: subject.name }),
+      href: managedHref(path, { ...rest, ...(filters ? { filters } : {}), ...(emptyFieldId ? { emptyFieldId } : {}) }),
+    });
+  if (empty)
+    list.push({
+      key: 'without',
+      title: m.rcm_empty_field({ name: empty.name }),
+      href: managedHref(path, { ...rest, ...(filters ? { filters } : {}), ...(subjectId ? { subjectId } : {}) }),
+    });
+  for (const key of selected) {
+    const option = labels.get(key);
+    if (!option) continue;
+    const keep = selected.filter((id) => id !== key);
+    const next: ManagedFilters = { ...query };
+    delete next.cursor;
+    if (keep.length) next.filters = keep.join(',');
+    else delete next.filters;
+    if (keep.length < 2) delete next.match;
+    if (!keep.some((id) => page.fields.some((field) => field.options.some((option) => option.parentId === id))))
+      delete next.descendants;
+    list.push({ key, title: fullLabel(option), href: managedHref(path, next) });
+  }
+  if (!list.length) return null;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex min-w-0 flex-wrap gap-2">
+        {list.map(({ key, title, href }) => (
+          <a
+            key={key}
+            href={href}
+            data-history-return-key={'remove-' + key}
+            data-discovery-focus="results"
+            aria-label={m.rw_collections_remove_filter({ property: title })}
+            className="inline-flex ui-control max-w-full items-center gap-2 rounded-full bg-accent px-3 py-1.5 text-sm wrap-anywhere text-accent-foreground underline-offset-4 hover:underline"
+          >
+            <bdi className="min-w-0">{title}</bdi>
+            <X className="size-3.5 shrink-0" aria-hidden />
+          </a>
+        ))}
+      </div>
+      {query.descendants || selected.length > 1 ? (
+        <p className="text-sm text-muted-foreground">
+          {[
+            selected.length > 1 ? (query.match ? m.rcm_any() : m.rcm_all()) : '',
+            query.descendants ? m.rcm_descendants() : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Results({
+  page,
+  labels,
+  path,
+  current,
+  query,
+  previous,
+  locale,
+  reload,
+}: {
+  page: DiscussionClassificationsPage;
+  labels: Map<string, ClassificationLabel>;
+  path: string;
+  current: () => boolean;
+  query: ManagedFilters;
+  previous: string | undefined;
+  locale: string;
+  reload: () => void;
+}) {
+  const heading = useId();
+  const { cursor, sort, ...selection } = query;
+  const { realmId, policyRevision } = page;
+  const first = { ...selection, ...(sort ? { sort } : {}) };
+  const selected = choiceIds(query.filters);
+  const only =
+    selected.length === 1 && !query.descendants && !query.match && !query.emptyFieldId && !query.subjectId
+      ? labels.get(selected[0]!)
+      : undefined;
+  const place = `/${locale}/realms/${realmId}`;
+  const origin = managedHref(place, query);
+  const linked = page.subjects.find((item) => item.id === query.subjectId);
+  const directory = classificationHref(path, linked ? { subjectType: linked.type, subjectId: linked.id } : {});
+  return (
+    <section
+      aria-labelledby={heading}
+      className="min-w-0 space-y-3 @3xl/discovery:col-start-1 @3xl/discovery:row-start-1"
+    >
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
+        <h2
+          id={heading}
+          data-discovery-heading="results"
+          data-history-return-heading
+          tabIndex={-1}
+          className="scroll-my-28 rounded-sm font-heading text-2xl font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {m.rcm_managed()}
+        </h2>
+        <a
+          data-history-return-key="linked"
+          data-discovery-focus={linked ? 'results' : 'classification'}
+          href={directory}
+          className={textLink}
+        >
+          <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+          {m.realm_linked_subjects()}
+        </a>
+      </div>
+      {page.fields.length ? <Conditions path={path} page={page} query={query} labels={labels} /> : null}
+      {page.coverage === 'incomplete' ? (
+        <p role="status" className="max-w-prose text-sm text-muted-foreground">
+          {m.rcm_incomplete()}{' '}
+          <button type="button" className="underline underline-offset-4" onClick={reload}>
+            {m.realm_shelf_retry()}
+          </button>
+        </p>
+      ) : null}
+      {page.fields.length ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border pb-2">
+          <nav aria-label={m.board_sort_label()} className="me-auto flex flex-wrap items-center gap-3">
+            {(['newest', 'oldest'] as const).map((value) => (
+              <a
+                key={value}
+                className={cn(
+                  textLink,
+                  (sort ?? 'newest') === value ? 'underline decoration-2' : 'text-muted-foreground',
+                )}
+                aria-current={(sort ?? 'newest') === value ? 'true' : undefined}
+                data-history-return-key={value}
+                data-discovery-focus="results"
+                href={managedHref(path, value === 'oldest' ? { ...selection, sort: value } : selection)}
+              >
+                {value === 'oldest' ? m.library_sort_oldest() : m.library_sort_newest()}
+              </a>
+            ))}
+          </nav>
+          {only?.field.source === 'assignment' ? (
+            <ClassificationWatchEntry
+              realmId={realmId}
+              policyRevision={policyRevision}
+              choiceId={only.id}
+              displayName={fullLabel(only)}
+              returnTo={origin}
+            />
+          ) : null}
+          <CopyRealmLink current={current} label={m.realm_linked_copy_label()} href={sharedManagedHref(path, query)} />
+        </div>
+      ) : null}
+      {!page.fields.length ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.rcm_no_fields()}
+        </p>
+      ) : page.discussions.length ? (
+        <FeedRows aria-label={m.board_threads_heading()}>
+          {page.discussions.map((row) => {
+            const values = row.choices.flatMap((key) => labels.get(key) ?? []);
+            return (
+              <ContentItem
+                key={row.id}
+                headingLevel={3}
+                primaryLinkDataSlot={row.id}
+                title={row.title ?? m.threads_untitled()}
+                href={threadLocation(locale, row, undefined, undefined, undefined, origin)}
+                metadata={
+                  values.length ? (
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                      {values.map((value) => (
+                        <bdi key={value.id} className="min-w-0 wrap-anywhere">
+                          {value.field.name} · {value.value}
+                        </bdi>
+                      ))}
+                    </span>
+                  ) : null
+                }
+              />
+            );
+          })}
+        </FeedRows>
+      ) : page.nextCursor || page.coverage === 'current' ? (
+        <p role="status" className="max-w-prose py-4 text-sm text-muted-foreground">
+          {page.nextCursor
+            ? m.board_threads_page_empty()
+            : cursor
+              ? m.board_discussion_search_end()
+              : m.realm_linked_no_discussions()}
+        </p>
+      ) : null}
+      {cursor || page.nextCursor ? (
+        <nav className="flex flex-wrap gap-2" aria-label={m.board_threads_heading()}>
+          {cursor ? (
+            <a
+              className={directoryPaging}
+              href={managedHref(path, first)}
+              data-history-return-key="results-start"
+              data-discovery-focus="results"
+            >
+              {m.subject_discussion_first_page()}
+            </a>
+          ) : null}
+          {cursor && previous ? (
+            <a
+              className={directoryPaging}
+              href={managedHref(path, { ...first, cursor: previous })}
+              data-history-return-key="results-previous"
+              data-discovery-focus="results"
+            >
+              {m.realm_linked_previous_results()}
+            </a>
+          ) : null}
+          {page.nextCursor ? (
+            <a
+              className={cn(directoryPaging, 'ms-auto')}
+              href={managedHref(path, { ...first, cursor: page.nextCursor })}
+              data-history-return-key="results-next"
+              data-discovery-focus="results"
+            >
+              {m.threads_next_page()}
+            </a>
+          ) : null}
+        </nav>
+      ) : null}
+      {page.canManage ? (
+        <a
+          className={cn(textLink, 'text-muted-foreground')}
+          data-history-return-key="manage"
+          href={`${place}/manage?` + new URLSearchParams({ section: 'classification', from: managedHref(path, query) })}
+        >
+          {m.rcm_configure()}
+        </a>
+      ) : null}
+    </section>
+  );
+}
+
+function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: ManagedFilters | undefined }) {
+  const { id: realmId } = realm;
+  const {
+    admitted,
+    admission,
+    client,
+    closed,
+    enabled,
+    loaded,
+    locale,
+    origin,
+    owner,
+    path,
+    result,
+    resultCurrent,
+    router,
+    session,
+    settled,
+    state,
+    viewer,
+  } = useClassificationVisit(realmId, {
+    operation: 'realm.discussion_classifications',
+    expired: !query,
+    read: ({ subject, locale, signal }) =>
+      readManagedClassifications({ data: { realmId, subject, locale, ...query }, signal }),
+  });
+  const page = enabled && loaded.isSuccess && !loaded.isFetching && result?.kind === 'ready' ? result.page : null;
+  const navigation = useDiscoveryNavigation(owner, resultCurrent, settled, 'classification');
+  const trail = useSubjectTrail({
+    client,
+    router,
+    reader: viewer,
+    owner,
+    path,
+    address: {},
+    page: null,
+    managed: page && query ? { query, nextCursor: page.nextCursor } : undefined,
+    retired: closed || result?.kind === 'stale' || result?.kind === 'denied',
+    current: resultCurrent,
+    visit: navigation.visit,
+  });
+  const reload = () => {
+    if (resultCurrent()) void loaded.refetch();
+  };
+  if (page && query) {
+    const labels = classificationLabels(page);
+    return (
+      <div
+        ref={navigation.root}
+        key={state.__TSR_key}
+        className="@container/discovery min-w-0"
+        onClick={trail.follow}
+        onContextMenu={navigation.guard}
+        onAuxClick={navigation.guard}
+      >
+        <div
+          className={cn(
+            'grid min-w-0 items-start gap-4 @3xl/discovery:gap-8',
+            page.fields.length > 0 && '@3xl/discovery:grid-cols-[minmax(0,1.5fr)_minmax(17rem,0.8fr)]',
+          )}
+        >
+          {page.fields.length ? (
+            <ClassificationFilter page={page} labels={labels} path={path} query={query} coverSrc={coverSrc} />
+          ) : null}
+          <Results
+            path={path}
+            page={page}
+            query={query}
+            locale={locale}
+            previous={trail.previousResults}
+            labels={labels}
+            current={resultCurrent}
+            reload={reload}
+          />
+        </div>
+      </div>
+    );
+  }
+  const stale = admitted && (!query || result?.kind === 'stale');
+  return (
+    <section aria-label={m.rcm_managed()} className="space-y-3 text-sm text-muted-foreground">
+      <h2 className="font-heading text-2xl font-semibold text-foreground">{m.rcm_managed()}</h2>
+      {session.state === 'signed-out' ? (
+        <a href={websiteSignInHref(origin)} className={directoryPaging}>
+          {m.rcm_sign_in()}
+        </a>
+      ) : admission === 'unknown' || (enabled && (loaded.isPending || loaded.isFetching)) ? (
+        <p role="status">{m.realm_shelf_loading()}</p>
+      ) : stale ? (
+        <>
+          <p role="status">{m.realm_shelf_stale()}</p>
+          <a href={query?.cursor ? sharedManagedHref(path, query) : managedHref(path)} className={directoryPaging}>
+            {m.realm_shelf_restart()}
+          </a>
+        </>
+      ) : (
+        <>
+          <p role="status">{m.rcm_denied()}</p>
+          {enabled && (loaded.isError || result?.kind === 'unavailable') ? (
+            <Button variant="outline" onClick={reload}>
+              {m.realm_shelf_retry()}
+            </Button>
+          ) : null}
+        </>
+      )}
+      <a className={textLink} href={classificationHref(path)}>
+        {m.realm_linked_subjects()}
+      </a>
+    </section>
+  );
+}

@@ -9,6 +9,7 @@ import {
   type ViewerExposure,
   type ViewerObservation,
 } from '../../kernel/viewer-exposure';
+import { managedAddress, managedHref, sharedManagedHref, type ManagedFilters } from './managed-address';
 import { linkedSubjectAddress, classificationHref, type LinkedSubjectAddress } from './linked-subject-address';
 
 const depth = 8;
@@ -27,7 +28,11 @@ const histories = new WeakMap<QueryClient, History>();
 const idle = () => () => {};
 const empty = () => undefined;
 
-export function hasSubjectAccess(client: QueryClient, reader: ViewerObservation) {
+export function hasSubjectAccess(
+  client: QueryClient,
+  reader: ViewerObservation,
+  operation: 'realm.discussion_subjects' | 'realm.discussion_classifications' = 'realm.discussion_subjects',
+) {
   const exposure = client.getQueryState<ViewerExposure>(viewerExposureQuery(reader).queryKey);
   return (
     exposure?.status === 'success' &&
@@ -35,7 +40,7 @@ export function hasSubjectAccess(client: QueryClient, reader: ViewerObservation)
     exposure.data?.subject === reader.subject &&
     exposure.data.state !== 'denied' &&
     exposure.data.state !== 'unavailable' &&
-    operationIsAdmitted('realm.discussion_subjects', exposure.data.admitted)
+    operationIsAdmitted(operation, exposure.data.admitted)
   );
 }
 
@@ -90,11 +95,12 @@ export function useSubjectTrail(options: {
   path: string;
   address: LinkedSubjectAddress;
   page: RealmDiscussionSubjectsPage | null;
+  managed?: { query: ManagedFilters; nextCursor: string | null } | undefined;
   retired: boolean;
   current: () => boolean;
   visit: (event: MouseEvent<HTMLElement>) => void;
 }) {
-  const { client, router, reader, owner, path, address, page, retired, current, visit } = options;
+  const { client, router, reader, owner, path, address, page, managed, retired, current, visit } = options;
   const location = router.state.location;
   const key = location.state.__TSR_key;
   const cancellation = useRef<(() => void) | undefined>(undefined);
@@ -126,28 +132,39 @@ export function useSubjectTrail(options: {
     if (trail && histories.get(client) !== history) return event.preventDefault();
     const link = event.target instanceof Element ? event.target.closest('a[data-discovery-focus]') : null;
     const href = link?.getAttribute('href');
-    if (!href || !page || !reader || !key || event.defaultPrevented || !current()) return visit(event);
-    const target = linkedSubjectAddress(new URL(href, 'https://rezics.invalid').searchParams);
-    if (target.expired || target.subjectType !== address.subjectType || href !== classificationHref(path, target))
-      return visit(event);
-    const windows = move(
-      trail?.windows ?? [],
-      address.directoryCursor,
-      target.directoryCursor,
-      page.nextDirectoryCursor,
-    );
-    const results =
-      address.subjectId && address.subjectId === target.subjectId
-        ? move(trail?.results ?? [], address.threadCursor, target.threadCursor, page.nextThreadCursor)
-        : [];
-    const view = address.subjectId && address.subjectId === target.subjectId ? trail?.view : undefined;
-    // Carry a local filter back to its matching directory row. A global suggestion can be absent here.
-    const sameDirectory = address.directoryCursor === target.directoryCursor;
-    const localSelection = !address.subjectId && link?.hasAttribute('data-discovery-heading');
-    const directory =
-      sameDirectory && (!target.subjectId || target.subjectId === address.subjectId || localSelection)
-        ? trail?.directory
-        : undefined;
+    if (!href || (!page && !managed) || !reader || !key || event.defaultPrevented || !current()) return visit(event);
+    const params = new URL(href, 'https://rezics.invalid').searchParams;
+    const target = linkedSubjectAddress(params);
+    let windows: readonly string[] = [];
+    let results: readonly string[] = [];
+    let view: SubjectView | undefined;
+    let directory: string | undefined;
+    if (managed) {
+      const next = managedAddress(params);
+      if (
+        !next ||
+        href !== managedHref(path, next) ||
+        sharedManagedHref(path, next) !== sharedManagedHref(path, managed.query)
+      )
+        return visit(event);
+      results = move(trail?.results ?? [], managed.query.cursor, next.cursor, managed.nextCursor);
+    } else if (page) {
+      if (target.expired || target.subjectType !== address.subjectType || href !== classificationHref(path, target))
+        return visit(event);
+      windows = move(trail?.windows ?? [], address.directoryCursor, target.directoryCursor, page.nextDirectoryCursor);
+      results =
+        address.subjectId && address.subjectId === target.subjectId
+          ? move(trail?.results ?? [], address.threadCursor, target.threadCursor, page.nextThreadCursor)
+          : [];
+      view = address.subjectId && address.subjectId === target.subjectId ? trail?.view : undefined;
+      // Carry a local filter back to its matching directory row. A global suggestion can be absent here.
+      const sameDirectory = address.directoryCursor === target.directoryCursor;
+      const localSelection = !address.subjectId && link?.hasAttribute('data-discovery-heading');
+      directory =
+        sameDirectory && (!target.subjectId || target.subjectId === address.subjectId || localSelection)
+          ? trail?.directory
+          : undefined;
+    }
     if (!windows.length && !results.length && !view && !directory) return visit(event);
 
     // Transfer operands only to the exact new entry. A direct visit to its URL has no predecessor.
@@ -190,7 +207,7 @@ export function useSubjectTrail(options: {
     directory: trail?.directory ?? '',
     rememberDirectory: (directory: string) => remember({ directory }),
     previousDirectory: page ? trail?.windows.at(-1) : undefined,
-    previousResults: page && address.subjectId ? trail?.results.at(-1) : undefined,
+    previousResults: managed || (page && address.subjectId) ? trail?.results.at(-1) : undefined,
     follow,
   };
 }

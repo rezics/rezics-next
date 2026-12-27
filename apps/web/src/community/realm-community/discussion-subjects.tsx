@@ -1,36 +1,29 @@
+import { useLocation } from '@tanstack/react-router';
+import { managedHref } from './managed-address';
+import { useClassificationVisit } from './classification-visit';
 import type { RealmDiscussionSubjectsPage } from '@rezics/client';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useRouter } from '@tanstack/react-router';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
-import { useEffect, useId, useSyncExternalStore } from 'react';
+import { useId } from 'react';
 import { pagePositions } from '../../features/page-order';
 import { PageOrderSelect } from '../../features/page-order-select';
 import { FeedRows } from '../../features/feed/feed-results';
-import { useOperationAdmission } from '../../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
 import { FollowTargetControl } from '../../library/follow-target-control';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { useSession } from '../../session/query';
 import { websiteSignInHref } from '../../session/return-target';
 import { subjectHref } from '../../subject/subject-href';
 import { threadLocation } from '../../threads/thread-href';
 import type { RealmHome } from '../realm-page-model';
-import { useRealmPageLifetime } from '../realm-page-lifetime';
 import { useDiscoveryNavigation } from './discovery-navigation';
 import { readDiscussionSubjects } from './linked-subject-transport';
 import { useSubjectFilter } from './linked-subject-filter';
 import { LinkedSubjectReference } from './discovery-reference';
 import { LinkedSubjectDirectory, directoryPaging } from './linked-subject-directory';
 import { linkedSubjectAddress, classificationHref, type LinkedSubjectAddress } from './linked-subject-address';
-import { type SubjectView, hasSubjectAccess, useSubjectTrail } from './linked-subject-trail';
-
-const standaloneSubscribe = () => () => {};
-const standaloneCurrent = () => true;
-const serverCurrent = () => false;
+import { type SubjectView, useSubjectTrail } from './linked-subject-trail';
 
 function LinkedDiscussions({
   page,
@@ -98,6 +91,14 @@ function LinkedDiscussions({
               >
                 <bdi>{typeLabel}</bdi>
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />
+              </a>
+              <a
+                className="inline-flex ui-control items-center text-sm underline underline-offset-4"
+                data-history-return-key="combined"
+                data-discovery-focus="results"
+                href={managedHref(path, { subjectId: selected.id })}
+              >
+                {m.rcm_combine()}
               </a>
               <LinkedSubjectReference id={selected.id} type={selected.type} path={path} current={current} />
               {page.discussions.length > 1 && (
@@ -192,94 +193,34 @@ function LinkedDiscussions({
 
 export function RealmDiscussionSubjects({ realm }: { realm: RealmHome }) {
   const { id: realmId } = realm;
-  const { publicHref: origin, state } = useLocation();
-  const url = new URL(origin, 'https://rezics.invalid');
-  const path = url.pathname;
-  const address = linkedSubjectAddress(url.searchParams);
-  const router = useRouter();
-  const client = useQueryClient();
-  const session = useSession();
-  const admission = useOperationAdmission('realm.discussion_subjects', undefined, true);
-  const lifetime = useRealmPageLifetime();
-  const pageCurrent = useSyncExternalStore(
-    lifetime?.subscribe ?? standaloneSubscribe,
-    lifetime?.current ?? standaloneCurrent,
-    serverCurrent,
-  );
-  const readers = viewerExposureLifetime(client);
-  const reader = useSyncExternalStore(readers.subscribe, readers.getSnapshot, readers.getServerSnapshot);
-  const viewer =
-    reader.state === 'signed-in' && session.state === 'signed-in' && session.subject === reader.observation.subject
-      ? reader.observation
-      : undefined;
-  const locale = getLocale();
-  const queryKey = [
-    'realm-discussion-subjects',
-    realmId,
+  const address = linkedSubjectAddress(new URL(useLocation().publicHref, 'https://rezics.invalid').searchParams);
+  const {
+    admitted,
+    admission,
+    client,
+    closed,
+    current,
+    enabled,
+    loaded,
     locale,
     origin,
-    state.__TSR_key,
-    lifetime?.admission.readId,
-    viewer?.subject,
-    viewer?.id,
-  ];
-
-  function current() {
-    const observed = readers.getSnapshot();
-    if (
-      !viewer ||
-      observed.state !== 'signed-in' ||
-      observed.observation !== viewer ||
-      getLocale() !== locale ||
-      router.latestLocation.publicHref !== origin ||
-      router.latestLocation.state.__TSR_key !== state.__TSR_key ||
-      (lifetime && (!lifetime.current() || lifetime.admission.realmId !== realmId))
-    )
-      return false;
-    return hasSubjectAccess(client, viewer);
-  }
-
-  const admitted = admission === 'available' && pageCurrent && current();
-  const enabled = admitted && !address.expired;
-  const loaded = useQuery({
-    queryKey,
-    queryFn: async ({ signal }) => {
-      if (!viewer || !current()) return { kind: 'denied' as const };
-      const result = await readDiscussionSubjects({
-        data: { realmId, subject: viewer.subject, locale, ...address },
-        signal,
-      });
-      signal.throwIfAborted();
-      return current() ? result : { kind: 'denied' as const };
-    },
-    enabled,
-    staleTime: 0,
-    gcTime: 0,
-    retry: false,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: 'always',
-    refetchOnReconnect: 'always',
-  });
-  const result = loaded.data;
-  useEffect(() => {
-    if (result?.kind === 'denied' && 'refreshExposure' in result && result.refreshExposure && viewer)
-      void client.invalidateQueries({ queryKey: viewerExposureQuery(viewer).queryKey, exact: true });
-  }, [client, result, viewer]);
-
-  function resultCurrent() {
-    const active = client.getQueryState(queryKey);
-    return current() && active?.data === result && active?.fetchStatus === 'idle' && !active.isInvalidated;
-  }
-
-  const page = enabled && loaded.isSuccess && !loaded.isFetching && result?.kind === 'ready' ? result.page : null;
-  const owner = JSON.stringify([realmId, path, locale, viewer?.subject, viewer?.id]);
-  const closed = admission === 'denied' || admission === 'unavailable' || !!address.expired;
-  const navigation = useDiscoveryNavigation(
     owner,
+    path,
+    result,
     resultCurrent,
-    closed || (enabled && !loaded.isPending && !loaded.isFetching),
-    'classification',
-  );
+    router,
+    session,
+    settled,
+    state,
+    viewer,
+  } = useClassificationVisit(realmId, {
+    operation: 'realm.discussion_subjects',
+    expired: !!address.expired,
+    read: ({ subject, locale, signal }) =>
+      readDiscussionSubjects({ data: { realmId, subject, locale, ...address }, signal }),
+  });
+  const page = enabled && loaded.isSuccess && !loaded.isFetching && result?.kind === 'ready' ? result.page : null;
+  const navigation = useDiscoveryNavigation(owner, resultCurrent, settled, 'classification');
   const trail = useSubjectTrail({
     client,
     router,

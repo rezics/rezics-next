@@ -1,0 +1,184 @@
+import type { DiscussionAssignmentInput, DiscussionClassificationsPage } from '@rezics/client';
+import { fakeAdmitted } from '../fake-admissions';
+import type { FakeRoute } from '../fake-modules';
+import { storyAccountId } from './identities';
+import { linkedModel, translationConcept } from './realm-discovery';
+import { interfaceRealmDiscussionThreads, interfaceRealmId, newestRealmDiscussions } from './realm-home-interface';
+import { realmSettingsOwnerId } from './realm-home-interface-settings';
+
+const key = (n: number) => '01a1a800-0000-7000-8000-' + String(3000 + n).padStart(12, '0');
+export const readingSection = key(2);
+export const comparingEditions = key(3);
+export const featured = key(6);
+const other = key(4);
+const assigned = [
+  [comparingEditions],
+  [other, featured],
+  [other],
+  [readingSection],
+  [comparingEditions, featured, key(8), key(10)],
+];
+
+export function managedDiscussionFixture(realmId: string): DiscussionClassificationsPage {
+  const { id, type, name } = linkedModel;
+  return {
+    realmId,
+    canManage: storyAccountId() === realmSettingsOwnerId,
+    policyRevision: 3,
+    coverage: 'current',
+    fields: [
+      {
+        id: key(1),
+        name: 'Section',
+        source: 'assignment',
+        required: true,
+        maximum: 1,
+        options: [
+          { id: readingSection, label: 'Reading notes', managerOnly: false },
+          { id: comparingEditions, label: 'Comparing editions', managerOnly: false, parentId: readingSection },
+          { id: other, label: 'Book club', managerOnly: false, parentId: readingSection },
+        ],
+      },
+      {
+        id: key(5),
+        name: 'Status',
+        source: 'assignment',
+        required: false,
+        maximum: 2,
+        options: [
+          { id: featured, label: 'Featured', managerOnly: true },
+          { id: key(7), label: 'Open for suggestions', managerOnly: false },
+        ],
+      },
+      {
+        id: key(9),
+        name: 'Topic',
+        source: 'assignment',
+        required: false,
+        maximum: 2,
+        options: [
+          { id: key(8), subjectId: translationConcept.id, managerOnly: false },
+          { id: key(11), label: 'Group reading', managerOnly: false, restrictedWith: [comparingEditions] },
+        ],
+      },
+      {
+        id: key(12),
+        name: 'Verified model',
+        source: 'approval',
+        required: false,
+        maximum: 1,
+        options: [{ id: key(10), subjectId: id, managerOnly: true }],
+      },
+    ],
+    subjects: [
+      { id, type, name },
+      { id: translationConcept.id, type: translationConcept.type, name: translationConcept.name },
+    ],
+    thread: null,
+    discussions: [],
+    nextCursor: null,
+  };
+}
+
+type Scenario = 'current' | 'lost' | 'conflict' | 'sparse' | 'none' | 'incomplete';
+type Visit = { scenario: Scenario; changed: Map<string, string[]>; receipt?: string };
+let active: Visit | undefined;
+export function prepareManagedDiscussions(scenario: Scenario) {
+  const visit: Visit = { scenario, changed: new Map() };
+  active = visit;
+  return () => {
+    if (active === visit) active = undefined;
+  };
+}
+function allowed(request: Request) {
+  return request.headers.has('authorization') && fakeAdmitted.includes('realm_thread_tags');
+}
+
+export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/realms/${interfaceRealmId}/discussionClassifications`,
+    story: ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      if (params.has('fieldsOnly')) return;
+      if (!allowed(request)) return { status: 403 };
+      const page = managedDiscussionFixture(interfaceRealmId);
+      if (active?.scenario === 'none') return { status: 200, ...page, fields: [], subjects: [] };
+      if (active?.scenario === 'incomplete') page.coverage = 'incomplete';
+      const threadId = params.get('threadId');
+      const filters = params.get('filters')?.split(',') ?? [];
+      const subjectId = params.get('subjectId');
+      const field = page.fields.find((row) => row.id === params.get('emptyFieldId'));
+      const cursor = params.get('cursor');
+      if (cursor && !['more_discussions', 'past_hidden_rows'].includes(cursor))
+        return { status: 400, code: 'invalid_cursor' };
+      for (const item of newestRealmDiscussions) {
+        const index = interfaceRealmDiscussionThreads.findIndex((row) => row.id === item.id);
+        const choices = active?.changed.get(item.id) ?? assigned[index] ?? [];
+        const linked = linkedModel.discussions.some((row) => row.id === item.id);
+        const { id, boardId, title } = item;
+        const row = { id, boardId, title, choices };
+        if (threadId) {
+          if (threadId === id)
+            page.thread = {
+              ...row,
+              revision: active?.changed.has(id) ? 2 : 1,
+              openingRevisionId: item.firstPost.revisionId,
+              canClassify: page.canManage || storyAccountId() === item.authorId,
+              approvable: linked ? [key(10)] : [],
+            };
+          continue;
+        }
+        if (subjectId && (!linked || ![linkedModel.id, translationConcept.id].includes(subjectId))) continue;
+        if (field?.options.some((value) => choices.includes(value.id))) continue;
+        const matches = (filter: string) =>
+          choices.includes(filter) ||
+          (filter === readingSection &&
+            params.get('descendants') === 'yes' &&
+            choices.some((id) => [comparingEditions, other].includes(id)));
+        if (filters.length && !(params.get('match') === 'any' ? filters.some(matches) : filters.every(matches)))
+          continue;
+        page.discussions.push(row);
+      }
+      if (threadId && !page.thread) return { status: 404 };
+      if (params.get('sort') === 'oldest') page.discussions.reverse();
+      if (!threadId) {
+        if (active?.scenario === 'sparse' && !cursor) {
+          page.discussions = [];
+          page.nextCursor = 'past_hidden_rows';
+        } else if (cursor === 'more_discussions') {
+          page.discussions = page.discussions.slice(3);
+        } else if (page.discussions.length > 3) {
+          page.discussions = page.discussions.slice(0, 3);
+          page.nextCursor = 'more_discussions';
+        }
+      }
+      return { status: 200, ...page };
+    },
+  },
+  {
+    method: 'PUT',
+    path: new RegExp(`^/v1/realms/${interfaceRealmId}/discussionClassifications/([^/]+)$`),
+    story: async ({ request, match }) => {
+      const visit = active;
+      if (!visit || !match?.[1]) return;
+      if (!allowed(request)) return { status: 403 };
+      const key = request.headers.get('idempotency-key');
+      if (!key) return { status: 400 };
+      const body = (await request.json()) as DiscussionAssignmentInput;
+      const receipt = JSON.stringify([key, match[1], body]);
+      if (visit.receipt === receipt) return { status: 200, revision: body.revision + 1 };
+      if (visit.scenario === 'conflict') {
+        visit.scenario = 'current';
+        return { status: 409 };
+      }
+      visit.changed.set(match[1], body.choices);
+      visit.receipt = receipt;
+      if (visit.scenario === 'lost') {
+        visit.scenario = 'current';
+        return { status: 503 };
+      }
+      return { status: 200, revision: body.revision + 1 };
+    },
+  },
+];

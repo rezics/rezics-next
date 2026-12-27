@@ -47,7 +47,7 @@ export function CategoryReference({
   return href ? <CopyRealmLink key={href} href={href} current={current} label={m.guide_url()} /> : null;
 }
 
-function CopyRealmLink({ href, current, label }: { href: string; current: () => boolean; label: string }) {
+export function CopyRealmLink({ href, current, label }: { href: string; current: () => boolean; label: string }) {
   const status = useId();
   const [result, setResult] = useState<'pending' | 'copied' | { manual: string } | null>(null);
   const busy = result === 'pending';
