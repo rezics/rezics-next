@@ -103,7 +103,9 @@ The third subscription can contain the oldest post. Recheck the directory on eac
 16 writers, two writers at a time. One move reads at most three pages of five per writer
 (48 requests and 240 read lookups). Compare creation times at millisecond precision,
 preserving each native sequence and breaking cross-author ties by subscription order.
-Check stars for up to 15 output rows. Pause when a writer needs another page before comparison.
+Check stars for up to 15 output rows. When a writer still needs another page to find
+a match, the last admitted creation time in this move bounds the rest of that list.
+Release strictly earlier rows from other writers. Wait on a tie or an unknown bound.
 A sparse move can advance without showing a result. For one author with 100 readable
 openings in full pages, the first visit takes seven moves to see every title. If only the
 last is unread, finding it again still costs 20 native reads over seven moves.
@@ -138,6 +140,37 @@ reference outside that window read its exact discussion. Each move needs at most
 five list reads and five exact reads irrespective of the age of the post.
 Recheck the opening, writer and read mark on return. Suppress inaccessible
 titles, disclose partial results and keep retry and continuation available.
+
+### Search subscribed posts
+
+[Reading queue](../apps/web/src/feeds/reading-queue.tsx) starts a submitted phrase at
+the beginning of the selected list. **All** includes both read states. **Starred** keeps
+save order. The other lists keep oldest first. Changing filters reruns the applied
+phrase. A draft never selects rows. [Why search here?](research/product-visits/feedsearch.md)
+
+The [Web read](../apps/web/src/feeds/social.ts) accepts up to 96 UTF-16 units in the
+existing private POST. No phrase reaches the author service. Match a literal substring
+in the original title or [visible opening prose](../apps/web/src/features/pages/document-excerpt.ts)
+after the ordinary account, discussion and first post checks. Use NFC, collapsed
+whitespace and Unicode case-insensitive comparison. Omit concealed text, footnotes,
+replies and attachment metadata. Retain the thread identity through cursor checks
+and star resolution even for a miss. A nonmatching saved post is still accessible.
+
+The first miss in a 160-unit preview can be the next word of the same opening.
+Search the admitted documents already fetched for each move. The queue examines
+up to 240 openings, Starred up to 25 recent openings plus five exact reads.
+For a fixed phrase limit, work grows with the returned document text. Send only
+the first matching passage with at most 48 units before and 64 after. A title
+match can use the ordinary preview. No global count or index is implied.
+A sparse search of 300 posts by one author still requires 60 full native page
+reads across 20 explicit steps. Starred checks five references per step.
+
+Keep the submitted phrase, selection and one prior queue position in the same
+in-memory return as the result page. Each position has its own bounded trail.
+Back rechecks the selected page. A missing author leaves a gap. A changed
+subscription list invalidates the position. **Back to queue** leaves search and
+reopens the original position. Refresh restarts the selected list. Never persist
+the phrase, matches or excerpts with the marks.
 
 ### Cost of catching up
 

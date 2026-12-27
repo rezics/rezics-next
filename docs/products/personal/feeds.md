@@ -36,6 +36,18 @@ Choose **Starred** in the queue to find the most recently saved first, including
 posts you’ve already read. Choose the star again to remove it. A missing source
 can leave gaps. Try again or refresh to recheck your subscriptions.
 
+To find a passage, choose **All** if you’re unsure whether you’ve read it. Or start
+in **Read**, **Unread** or **Starred**. Enter a phrase in **Title or post text** and
+choose **Search**. The queue checks titles and visible text in your subscribed
+authors’ original posts. Try a short phrase with the same punctuation. You can
+change filters without typing it again.
+
+A page can have no matches while more posts remain. Choose the next page to keep
+looking. Compare the handle, date and passage when titles repeat. Open the title,
+then use Back to return to those results. **Back to queue** restores the list and
+page where you started the search. Refresh starts over. Opening a result leaves
+your marks and saved places alone.
+
 To catch up on several posts, open **Unread** and choose **Select page**. Check the titles and handles.
 Unread posts start checked unless starred. Clear anything you want to leave unread.
 Confirm the count at the bottom or cancel. The next page needs its own selection.
