@@ -124,6 +124,12 @@ same place and about the same Subject. Inspect a newer version beside the record
 citation or reconsider the claim if readers can no longer check it. A failed read offers retry and establishes
 nothing about withdrawal. These results never change the article, its history or permission to publish.
 
+**Find in draft** closes the check and places the caret at the cited link. When a version appears more
+than once, choose a use in draft order by its wording. The [source check](review-source-citations.ts)
+counts a link across formatting changes once and excludes hidden uses. Positions and short excerpts stay
+in the current draft visit. An edit retires them immediately, including while the editor prepares the
+next snapshot. Dismissing the check without a choice returns focus to **Check review sources**.
+
 The same action reads one anonymous Newest page of up to five reviews. **Add citation** appends the exact link
 to the active editor as an undoable edit. Check the wording, coverage date and credit before saving. A sample
 cannot establish consensus. The editor sends only the scope and citation IDs for these checks. It never visits

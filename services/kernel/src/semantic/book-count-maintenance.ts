@@ -72,7 +72,8 @@ export async function requireMaintenanceOwner(
   const { actor, subject, routeKey } = options;
   const tuple = sourceTuple(routeKey, source);
   const actorRoute = routeOf(actor.accountId);
-  if (actorRoute === null || actor.requestedBy !== null || tuple.route !== routeOf(subject)) throw new GrantDeniedError();
+  if (actorRoute === null || actor.requestedBy !== null || tuple.route !== routeOf(subject))
+    throw new GrantDeniedError();
   const claim = await owner.run(tx, {
     route: tuple.route,
     subject_id: subject,
@@ -103,19 +104,18 @@ export async function requireManagedSelection(
   const { subject, actor } = options;
   const { source, expected } = input;
   const target = { route: routeOf(subject)!, subject_id: subject, slot_id: slot, context_id: GLOBAL };
-  const decision = await latest.run(tx, target);
-  if (!decision) throw new StaleEditorialHeadError();
   if (!expected) {
-    if (adoption || decision.decision !== null || (decision.first_operation && decision.first_operation !== 'expand'))
+    const decision = await latest.run(tx, target);
+    if (
+      !decision ||
+      adoption ||
+      decision.decision !== null ||
+      (decision.first_operation && decision.first_operation !== 'expand')
+    )
       throw new StaleEditorialHeadError();
     return;
   }
-  if (
-    !adoption ||
-    adoption.head !== expected.head ||
-    adoption.selection[0]?.candidate !== expected.candidate ||
-    adoption.revision !== decision.decision
-  )
+  if (!adoption || adoption.head !== expected.head || adoption.selection[0]?.candidate !== expected.candidate)
     throw new StaleEditorialHeadError();
   const row = await current.run(tx, {
     ...target,
@@ -126,6 +126,7 @@ export async function requireManagedSelection(
   });
   const prior = row?.source as Source | undefined;
   if (
+    !row?.caller_matches ||
     prior?.source !== source.source ||
     prior.external_id !== source.external_id ||
     prior.field_group !== 'facts' ||

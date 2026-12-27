@@ -11,6 +11,8 @@ export type FacetPopulationRequest = Readonly<{
   frontier: string | null;
   /** 1..1000 examined keys, including rejects, rereads and lookahead; lower native caps still apply. */
   inputLimit: number;
+  /** Smaller caller output width does not reduce the independent proof reservation. */
+  subjectLimit?: number;
   capture: Extract<PrivacyReductionObservationRequest, { kind: 'population' }>;
 }>;
 

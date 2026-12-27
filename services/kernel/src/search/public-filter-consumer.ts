@@ -110,6 +110,8 @@ import {
   PUBLIC_FILTER_PREPARATION_BATCH_SIZE,
   PUBLIC_FILTER_PREPARATION_RAW_LIMIT,
   type PublicFilterConsumerCaptureInput,
+  type PublicFacetPopulationExecution,
+  type PublicFacetPopulationSupport,
 } from './public-filter-consumer-contract.ts';
 import { compileFilter } from './filter.ts';
 import { hasPublicBookSearchShape, isBasicSearchText } from './request.ts';
@@ -135,6 +137,7 @@ import { bulkLines, type IndexAction, type SubjectDocument } from './document.ts
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { BookAnchorSelectionPending, subjectPartition } from './source.ts';
 import { writeIndexActions } from './write-actions.ts';
+import { FACET_PREPARATION_LIFETIME_MS } from './facet-discovery-native.ts';
 import { preparedBookPositions, preparedCataloguePlan } from './prepared-catalogue.ts';
 import { createPreparedDiscoveryOutputSegment } from './prepared-discovery-output.ts';
 import type { PublicFilterConsumerContext, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
@@ -330,6 +333,7 @@ export function compilePublicFilterConsumerCapture(
     size: copied.size,
     ...(copied.pageSize === undefined ? {} : { pageSize: copied.pageSize }),
     ...(copied.bookTypeList === true ? { bookTypeList: true } : {}),
+    ...(copied.facetPopulation === undefined ? {} : { facetPopulation: copied.facetPopulation }),
     ...(copied.catalogueNameSort === true ? { catalogueNameSort: true } : {}),
     ...(copied.catalogueProperties && { catalogueProperties: copied.catalogueProperties }),
     ...(copied.catalogueCoverage === true ? { catalogueCoverage: true } : {}),
@@ -507,7 +511,8 @@ export async function queryPublicFilterConsumerPit(
 ): Promise<Readonly<{ result: SearchResult; successorPit: string; engineIteratorSteps: number | undefined }>> {
   const queried = structuredClone(retainedQueried);
   const plan = structuredClone(retainedPlan);
-  if (queried.snapshot.kind !== 'pit') throw new TypeError('PIT execution requires a retained PIT');
+  if (queried.snapshot.kind !== 'pit' || 'facetPopulation' in plan)
+    throw new TypeError('PIT execution requires a retained hit PIT');
   const { generation } = targetParts(queried.consumer.physicalTarget);
   if (plan.generation !== undefined && plan.generation !== generation)
     throw new TypeError('Retained plan generation does not match its physical target');
@@ -1020,6 +1025,8 @@ function stockRankRoster(members: readonly StockBookRankMember[]) {
 }
 
 type ConsumerWork = {
+  /** Identifies a Source-only build without any ordered Search hit projection. */
+  facetPopulation?: string;
   independentPit?: true;
   /** The single-primary lease keeps the exact same native locator through every continuation. */
   fixedDiscoveryPit?: true;
@@ -2657,6 +2664,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     );
     if (found.status !== 'found') throw new ConsumerFailure('observation_lost');
     const frontier = found.frontier;
+    if (frontier.state === 'facet' || work.facetPopulation !== undefined) {
+      if (frontier.state !== 'facet' || !work.facetPopulation || publication)
+        throw new ConsumerFailure('observation_lost');
+      return 'complete';
+    }
     // In-flight observations from the array-backed generation remain readable
     // under their original custody reader and erasure contract.
     if (frontier.state === 'legacy') return 'complete';
@@ -3394,6 +3406,38 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       work.adopted = true;
       encoded = await save(work, encoded, true, m);
     }
+    const input = recovery.bootstrap.definition.capture;
+    const facet = 'facetPopulation' in input ? input.facetPopulation : undefined;
+    if (facet !== undefined) {
+      if (
+        publication ||
+        config.discoveryTarget ||
+        work.bootstrap.snapshot !== 'prepared' ||
+        work.materializing ||
+        (work.facetPopulation !== undefined && work.facetPopulation !== facet)
+      )
+        return m.unavailable('registration_missing');
+      if (!work.queried) {
+        const retained = m.take(
+          await custody.retainFacetPopulation(
+            {
+              registration: work.registration,
+              covered: work.bootstrap.covered,
+              build: work.bootstrap.id,
+              property: facet,
+              expiresAt: Date.now() + FACET_PREPARATION_LIFETIME_MS,
+            },
+            context,
+          ),
+        );
+        if (retained.status !== 'retained') return m.unavailable('observation_lost');
+        work.queried = retained.queried;
+        work.facetPopulation = facet;
+        encoded = await save(work, encoded, true, m);
+      }
+      if (work.facetPopulation !== facet || work.queried.snapshot.kind !== 'prepared')
+        return m.unavailable('observation_lost');
+    } else if (work.facetPopulation !== undefined) return m.unavailable('observation_lost');
     let openedRankedBookPit = false;
     if (work.queried === null && work.materializing === null) {
       // The original claim may have opened a physical PIT before losing its response.
@@ -3908,7 +3952,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       isTextBookCapture(plan);
     const relevancePage =
       page && inlinePublishedPreparation && work.bootstrap.coveragePublication && isTextBookCapture(plan, 'relevance');
-    const servingSubject = !publication && !config.discoveryTarget && work.bootstrap.coveragePublication !== undefined;
+    const servingSubject =
+      facet === undefined &&
+      !publication &&
+      !config.discoveryTarget &&
+      work.bootstrap.coveragePublication !== undefined;
     const servingDiscovery =
       page &&
       config.discoveryTarget &&
@@ -4245,12 +4293,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       q.snapshot.observation !== saved.observation ||
       (q.snapshot.kind === 'prepared' && q.snapshot.build !== saved.bootstrap) ||
       work.bootstrap.id !== saved.bootstrap ||
-      work.bootstrap.coveragePublication ||
+      (work.bootstrap.coveragePublication && !work.facetPopulation) ||
       !work.adopted ||
       !isDeepStrictEqual(work.registration, registration)
     )
       return m.unavailable('observation_lost');
-    const repaired = { consumer: q.consumer, job: q.snapshot.observation };
+    // Keep the same wake-up key from the first pending delivery through
+    // adoption. A facet can be retried by many readers while the scan runs.
+    const repaired = {
+      consumer: q.consumer,
+      job:
+        work.facetPopulation === undefined
+          ? q.snapshot.observation
+          : `${registration.partition}:bootstrap:${encodeURIComponent(work.bootstrap.id)}`,
+    };
     if (q.snapshot.kind !== snapshot) return { status: 'preparing', repair: repaired, cost: m.cost };
     const recovered = m.takePreparation(await binding.recover({ bootstrap: saved.bootstrap }, context));
     if (
@@ -4259,12 +4315,34 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       !isDeepStrictEqual(retainedBootstrap(recovered.bootstrap), work.bootstrap)
     )
       return m.unavailable('source_pending');
-    await physical(q, m, context);
-    const joined = await join(q, undefined, m, context);
-    if (!isDeepStrictEqual(joined.covered, work.bootstrap.covered)) return m.unavailable('observation_lost');
     try {
-      const current = await observe(q, null, undefined, m, context);
+      await physical(q, m, context);
+      const joined = await join(q, undefined, m, context);
+      if (!isDeepStrictEqual(joined.covered, work.bootstrap.covered)) return m.unavailable('observation_lost');
+      if (work.facetPopulation !== undefined) {
+        const capture = joined.definition.capture;
+        if (!('facetPopulation' in capture) || capture.facetPopulation !== work.facetPopulation)
+          return m.unavailable('observation_lost');
+      }
+      const current =
+        work.facetPopulation === undefined
+          ? await observe(q, null, undefined, m, context)
+          : m.take(
+              await config.source.readPrivacyReductionHeads({ kind: 'population', queried: q, start: null, context }),
+            );
       if (
+        work.facetPopulation &&
+        current.status === 'unready' &&
+        current.changedFacet?.observation === q.snapshot.observation &&
+        current.changedFacet.property === work.facetPopulation
+      ) {
+        await closeExact(q, context, true, undefined, m);
+        return m.unavailable('observation_lost');
+      }
+      if (
+        current.status !== 'observed' ||
+        current.coverage !== 'all_native_homes' ||
+        !current.routingComplete ||
         !observationIsDisclosableFromUnknown(current) ||
         (await finishPreparationBuild(work, q, m, context)) !== 'complete'
       )
@@ -4274,8 +4352,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         return { status: 'preparing', repair: repaired, cost: m.cost };
       throw error;
     }
-    if ((await release()).rowCount !== 1) return m.unavailable('source_pending');
-    own(q, context, m);
+    // Retain the population descriptor until retirement. It owns every
+    // finite facet step, including continuations after process loss.
+    if (work.facetPopulation === undefined) {
+      if ((await release()).rowCount !== 1) return m.unavailable('source_pending');
+      own(q, context, m);
+    }
     return { status: 'captured', queried: q, repair: repaired, cost: m.cost };
   }
 
@@ -4306,6 +4388,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       validatePublicSuggestionInput(plan);
       canonical = freeze(structuredClone(plan));
     } else canonical = compilePublicFilterConsumerCapture(plan, meaning).capture;
+    if ('facetPopulation' in canonical && (snapshot !== 'prepared' || publication || config.discoveryTarget))
+      return m.unavailable('registration_missing');
     const mixedPage = 'representation' in canonical ? page : undefined;
     try {
       m.check();
@@ -4953,6 +5037,87 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
     }
   }
+  async function executeFacetPopulation(
+    q: PublicFilterQueriedObservation,
+    property: string,
+    context: PublicFilterConsumerContext,
+    support?: PublicFacetPopulationSupport,
+  ): Promise<PublicFacetPopulationExecution> {
+    // A facet has no hit result. This execution binds the original reduction
+    // START to its actual prepared Source cut. Only the facet owner can turn
+    // a complete, independently enumerated generation into a value page.
+    const m = meter(context, true);
+    if (q.snapshot.kind !== 'prepared' || config.discoveryTarget) return m.unavailable('registration_missing');
+    try {
+      const acquired = await custody.acquire(q, context, true);
+      if (acquired.status !== 'acquired') {
+        m.take(acquired);
+        return m.unavailable('observation_lost');
+      }
+      try {
+        m.take(acquired);
+        if (!acquired.consumerWork) return m.unavailable('observation_lost');
+        const work = decodeWork(acquired.consumerWork);
+        if (!work.adopted || work.facetPopulation !== property || !isDeepStrictEqual(work.queried, q))
+          return m.unavailable('observation_lost');
+        // Support extends an execution whose START already verified the complete
+        // native cut. The append grants no disclosure. FINAL must join the new
+        // execution and all of its rows before the page can be returned.
+        const prior = support
+          ? m.take(await custody.read({ queried: q, execution: support.execution }, context))
+          : undefined;
+        if (prior && prior.status !== 'found') return m.unavailable('observation_lost');
+        if (!support) await physical(q, m, context);
+        const joined = prior ?? (await join(q, undefined, m, context));
+        const capture = joined.definition.capture;
+        if (
+          !('facetPopulation' in capture) ||
+          capture.facetPopulation !== property ||
+          !isDeepStrictEqual(joined.queried, q) ||
+          joined.definition.meaning.digest !== meaning.digest ||
+          !isDeepStrictEqual(joined.covered, work.bootstrap.covered) ||
+          (!support && (await finishPreparationBuild(work, q, m, context)) !== 'complete')
+        )
+          return m.unavailable('observation_lost');
+        let start: PrivacyReductionStart;
+        if (support) {
+          const original = joined.execution;
+          if (
+            !original ||
+            original.id !== support.execution ||
+            original.facetPopulation !== property ||
+            original.ownRows.length ||
+            support.rows.length < 1 ||
+            (capture.sort === 'name'
+              ? support.rows.length > 42 || support.rows.length % 2 !== 0
+              : support.rows.length > 21) ||
+            support.rows.some(
+              (row, index) => (capture.sort !== 'name' || index % 2 === 0) && row.original !== row.terminal,
+            )
+          )
+            return m.unavailable('observation_lost');
+          start = original.start;
+        } else {
+          const observed = await observe(q, null, undefined, m, context);
+          if (!observationIsDisclosableFromUnknown(observed)) return { status: 'preparing', queried: q, cost: m.cost };
+          start = observed.start;
+        }
+        const execution = { id: randomUUID(), start, facetPopulation: property, ownRows: support?.rows ?? [] };
+        const stored = m.take(await custody.appendExecution({ use: acquired.use, execution }, context));
+        if (stored.status !== 'appended') return m.unavailable('observation_lost');
+        if (!support) {
+          const current = await join(q, execution.id, m, context);
+          if (!isDeepStrictEqual(current.execution, execution) || !isDeepStrictEqual(current.covered, joined.covered))
+            return m.unavailable('observation_lost');
+        }
+        return { status: 'queried', queried: q, execution: execution.id, start, cost: m.cost };
+      } finally {
+        await releaseUse(acquired.use, context, m);
+      }
+    } catch (error) {
+      return failure(error, m);
+    }
+  }
   async function queryPlan(
     input: PublicFilterQueriedObservation,
     context: PublicFilterConsumerContext,
@@ -5031,7 +5196,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         // Each refill uses that plan and FINAL verifies every durable execution.
         page.bookCut = { definition: cut.definition, covered: cut.covered, bookPopulation: cut.bookPopulation };
       }
-      if ('representation' in plan !== mixed || ('purpose' in plan && mixed))
+      if ('facetPopulation' in plan || 'representation' in plan !== mixed || ('purpose' in plan && mixed))
         return m.unavailable('registration_missing');
       if (page && cut.bookPopulation) page.bookPopulation = cut.bookPopulation;
       const loaded = localRefill
@@ -5964,6 +6129,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         previous = encodeNative(state);
       }
       const subjectPublication = publication !== undefined && !('representation' in retained.definition.capture);
+      const statementFacet =
+        !publication &&
+        q.snapshot.kind === 'prepared' &&
+        work.facetPopulation !== undefined &&
+        'facetPopulation' in retained.definition.capture &&
+        retained.definition.capture.facetPopulation === work.facetPopulation &&
+        retained.definition.dependencyKeys.some(
+          (key) => key.kind === 'property' && key.property === work.facetPopulation,
+        );
       const repairCoverage = { capture: retained.definition.capture, subjectPublication, mixedPreparation };
       // Only maintenance with the real original Source can prove that a
       // first-generation writer has already installed this entire page.
@@ -6060,7 +6234,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 frontier: state.frontier,
                 inputLimit: PUBLIC_FILTER_REPAIR_INPUT_LIMIT,
                 ...(scanOnly && { scanOnly: true as const }),
-                ...((subjectPublication || mixedPreparation) && { homeLimit: PUBLIC_FILTER_REPAIR_HOME_LIMIT }),
+                ...((subjectPublication || mixedPreparation || statementFacet) && {
+                  homeLimit: PUBLIC_FILTER_REPAIR_HOME_LIMIT,
+                }),
                 ...(subjectPublication && { compactSubjectCuts: true as const }),
               },
               context,
@@ -6593,6 +6769,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         return page.m.unavailable('incarnation_changed');
       page.predecessor = predecessor;
     }
+    // Population-only preparations have their own bounded input allowance.
+    // They cannot be resumed through the ordered hit-page capability.
+    if ('facetPopulation' in plan)
+      return capturePlan(plan, snapshot, context, undefined, undefined, meter(context, true));
     const result = await capturePlan(plan, snapshot, context, page);
     // The public report must not alias the private meter that will fund query,
     // own rows, all refills and finalization. Recognition is one-shot and native.
@@ -6618,6 +6798,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     },
     query(q, context, refill) {
       return standalone(q, context, refill, false) as Promise<PublicFilterConsumerQuery>;
+    },
+    executeFacetPopulation(q, property, context, support) {
+      const input = structuredClone({ q, support });
+      return track(context, () =>
+        executeFacetPopulation(input.q, property, { deadline: context.deadline }, input.support),
+      );
     },
     queryDiscovery(q, context, refill) {
       return standalone(q, context, refill, true) as Promise<DiscoveryConsumerQuery>;

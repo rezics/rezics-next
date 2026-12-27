@@ -481,6 +481,38 @@ function validBindings(
     q.consumer.readDefinition !== row.read_definition
   )
     return false;
+  if ('facetPopulation' in capture) {
+    // Count-free statement facets have no hit window. Their own rows are the
+    // checked contributors and item targets, including the extra value.
+    if (
+      publication ||
+      discovery ||
+      q.snapshot.kind !== 'prepared' ||
+      row.page_id !== null ||
+      !capture.facetPopulation ||
+      !row.dependency_keys.some((key) => key.kind === 'property' && key.property === capture.facetPopulation)
+    )
+      return false;
+    if (request.start === null) return true;
+    if (!completed || completed.execution === null || completed.consumer_window !== null) return false;
+    const execution = search.decodeState<CustodyExecution>(completed.execution);
+    return (
+      execution.id === request.execution &&
+      execution.facetPopulation === capture.facetPopulation &&
+      isDeepStrictEqual(execution.start, request.start) &&
+      Array.isArray(execution.ownRows) &&
+      (capture.sort === 'name'
+        ? execution.ownRows.length <= 42 && execution.ownRows.length % 2 === 0
+        : execution.ownRows.length <= 21) &&
+      execution.ownRows.every(
+        (row, index) =>
+          !row.metadataKind &&
+          uuid.test(row.original) &&
+          uuid.test(row.terminal) &&
+          ((capture.sort === 'name' && index % 2 === 1) || row.terminal === row.original),
+      )
+    );
+  }
   if (publication && request.start?.observation === `0:${publication.bootstrap}`) {
     if (!completed || completed.execution === null || completed.consumer_window !== null || row.page_id !== null)
       return false;
@@ -671,7 +703,7 @@ function populationResult(
   cost.dependencyPoints += 2 * headsRead + ownerPoints;
   cost.rows += 2 * headsRead + ownerPoints;
   const final = request.start !== null;
-  const admissible =
+  const valid =
     cost.bytes <= 4 * 1024 * 1024 &&
     validBindings(row, request, search, row, publication) &&
     (!handedOff || row.book_withdrawals === null || row.withdrawal_verified) &&
@@ -684,7 +716,29 @@ function populationResult(
         head.position === null ||
         head.population_fenced ||
         head.current_epoch !== head.source_epoch,
-    ) &&
+    );
+  // A START cannot be created over an invalidated cut. Tell the owning
+  // statement builder when this particular observation must be retired.
+  // Pending coverage, missing authority or a failed read remains retryable.
+  if (
+    valid &&
+    !final &&
+    !publication &&
+    request.queried.snapshot.kind === 'prepared' &&
+    cost.inputKeys <= 1000 &&
+    row.heads.some((head) => head.phase === 'changed')
+  ) {
+    const capture = search.decodeState<PublicCanonicalCaptureInput>(row.capture);
+    if ('facetPopulation' in capture && capture.facetPopulation)
+      return {
+        status: 'unready',
+        reason: 'dependency_pending',
+        cost,
+        changedFacet: { observation: request.queried.snapshot.observation, property: capture.facetPopulation },
+      };
+  }
+  const admissible =
+    valid &&
     (row.heads.length > 0
       ? final
       : row.admitted && (final || (row.inserted_start === start && (pageId === null || row.started_page === pageId))));

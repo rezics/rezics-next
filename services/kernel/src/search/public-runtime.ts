@@ -511,6 +511,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       captureDiscovery: operations.captureDiscovery.bind(operations),
       queryDiscovery: operations.queryDiscovery.bind(operations),
       query: operations.query.bind(operations),
+      ...(operations.executeFacetPopulation && {
+        executeFacetPopulation: operations.executeFacetPopulation.bind(operations),
+      }),
       repairStep: operations.repairStep.bind(operations),
       readStatus: operations.readStatus.bind(operations),
       closeObservation: operations.closeObservation.bind(operations),
@@ -526,6 +529,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       captureDiscovery: operations.captureDiscovery.bind(operations),
       queryDiscovery: operations.queryDiscovery.bind(operations),
       query: operations.query.bind(operations),
+      ...(operations.executeFacetPopulation && {
+        executeFacetPopulation: operations.executeFacetPopulation.bind(operations),
+      }),
       repairStep: operations.repairStep.bind(operations),
       readStatus: operations.readStatus.bind(operations),
       closeObservation: operations.closeObservation.bind(operations),
@@ -1306,8 +1312,16 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             binding,
             subjects: nativeSource,
             scopedFacets,
-            query: async (queried, context) =>
-              (await subjectOperations(physicalTarget, current, context)).query(queried, context),
+            retireFacet: async (queried, context) => {
+              const handle = await subjectOperations(physicalTarget, current, context);
+              await handle.closeObservation(queried, context);
+            },
+            query: async (queried, context, property, support) => {
+              const handle = await subjectOperations(physicalTarget, current, context);
+              if (property === undefined) return handle.query(queried, context);
+              if (!handle.executeFacetPopulation) notReady();
+              return handle.executeFacetPopulation(queried, property, context, support);
+            },
             capture: async (plan, snapshot, context) => {
               const handle = await subjectOperations(physicalTarget, current, context);
               return handle.capture({ plan: { ...plan, generation }, snapshot }, context);
