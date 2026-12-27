@@ -34,9 +34,45 @@ Choose **Compare passages** to pause Study and check the selected pair again. Re
   site data loses them. Questions are local writing, so avoid shared browser profiles for
   sensitive work. Deleting the account bookmark leaves a removable question with no answer.
 
+## Choose cards
+
+Open **Choose cards** in Study to build a temporary selection across the local deck.
+Search questions or paste a publication ID. **Select matches** adds every match across
+pages. **Select publication** adds every card in that catalogue and release, including
+questions outside the search. Check individual cards to mix publications or leave out
+a chapter. Use **Show selected** to inspect the whole selection before starting.
+
+When two translations look alike, **Check bookmark** requests the chapter, language
+and current book title where available. You can check again during recall. Each check
+describes one bookmark. It cannot establish that the answer is still readable.
+The publication reference stays visible even when the description is missing.
+
+- **Grade due** starts with the selected questions due now, earliest first. Each grade
+  changes the original card. A miss stays scheduled for ten minutes later. Cards
+  coming due during the round wait for the next one.
+- **Practice all** includes early cards in schedule order. **Practice missed cards**
+  uses only selected cards with misses, most misses first. Neither action records
+  grades. The counts describe questions, including any with unavailable sources.
+- **Revisit later** sets a card aside without moving its due time. At the end, repeat
+  just those cards in the same mode. A missing answer offers retry or repair as in
+  scheduled review. Changing the source explicitly replaces the selection entry
+  and resets that card. Removing it also removes it from the selection.
+- Collapse Study to pause or return from Reader with the same round and a hidden
+  answer. **Choose cards** reopens the selection. Cancel to resume or start a new
+  round with fresh counts. **Back to schedule** ends the selection. Grades already
+  recorded stay in effect. The same interruption limits as missed practice apply.
+
+[Selection](study-selection.tsx) groups keys by catalogue and publication revision.
+Opening compares references with up to 255 peers per card. Searching scans up to
+256 local questions and references, renders eight rows per page and sorts the
+selected misses in O(n log n). Even the last page needs no directory reads.
+One explicit check uses one body-free inspection. Only keys, mode and progress
+travel with the [round](study-practice.tsx) on Reader return. No study file changes.
+[Why separate selection and grading?](../../../../../docs/research/product-visits/studyscope.md)
+
 ## Practice missed cards
 
-Choose **Practice missed cards** to rehearse every card you have marked **Again** at least
+From the full schedule, choose **Practice missed cards** to rehearse every card you have marked **Again** at least
 once in its current history. The most misses come first, with earlier due times breaking ties.
 Check the publication when questions look alike. **Show passage** checks the original answer.
 **Done for now** advances after reveal. **Revisit later** sets the card aside even when the
