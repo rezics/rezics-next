@@ -2,7 +2,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { sessionQuery } from '../../session/query';
 import {
-  hasExposureGroup,
+  canChangeExposure,
   type Action,
   type ExposureQuery,
   type ExposureReaderEnvelope,
@@ -238,15 +238,8 @@ export class ExposureVisit {
   }
 
   get canSend() {
-    const page = this.currentPage;
     const intent = this.operation.intent;
-    return (
-      this.mutationCurrent() &&
-      !!intent &&
-      page.status === 'ready' &&
-      hasExposureGroup(page, intent.group) &&
-      page.current.actions[intent.action]
-    );
+    return this.mutationCurrent() && !!intent && canChangeExposure(this.currentPage, intent.group, intent.action);
   }
 
   get canReview() {
@@ -315,7 +308,7 @@ export class ExposureVisit {
   }
 
   review(group: string, action: Action) {
-    if (!this.canReview) return false;
+    if (!this.canReview || !canChangeExposure(this.currentPage, group, action)) return false;
     const reviewed = this.operation.review({ group, action, key: crypto.randomUUID(), body: {} });
     if (reviewed) {
       this.commandIntent = null;

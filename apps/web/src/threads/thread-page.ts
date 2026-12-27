@@ -1,3 +1,4 @@
+import { openingReferenceSource, type OpeningReferences } from './opening-references';
 import { checkThreadRead, ThreadPageCursorError } from './thread-page-errors';
 export { isThreadPageCursorError } from './thread-page-errors';
 import type { KernelClient, ReadingPageResponse } from '@rezics/client';
@@ -30,7 +31,7 @@ export type ThreadPageAuthor = ReadingPage['authors']['items'][number];
 export type ThreadPageObservation = Pick<
   ReadingPage,
   'target' | 'viewer' | 'query' | 'actions' | 'watch' | 'slowMode' | 'currentness' | 'reactionsAsOf' | 'reviewContext'
->;
+> & { openingReferences?: OpeningReferences };
 
 type PageInput = { id: string; sort?: 'new'; cursor?: string; post?: string; expectedReaderSubject?: string };
 type CanonicalPageInput = PageInput & { expectedSlug: string };
@@ -303,6 +304,7 @@ export async function loadThreadPage(
   const documentMentions = readingPageDocumentMentions(readingPage);
   const documentMedia = receiveThreadDocumentMedia(documentMediaProjection, posts.posts);
   const reviewContext = readingPageReviewContext(readingPage);
+  const openingReferences = openingReferenceSource(readingPage);
   signal.throwIfAborted();
   // Only identities named by readable posts can enter this page's byline map.
   const disclosed = new Set(posts.posts.flatMap((post) => (post.availability === 'available' ? [post.authorId] : [])));
@@ -332,6 +334,7 @@ export async function loadThreadPage(
       currentness,
       reactionsAsOf,
       ...(reviewContext ? { reviewContext } : {}),
+      ...(openingReferences ? { openingReferences } : {}),
     },
     conversationActivity: readingConversationActivity(readingPage),
     ...(acceptedAnswer ? { acceptedAnswer } : {}),

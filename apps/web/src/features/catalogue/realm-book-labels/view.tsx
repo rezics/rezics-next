@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import type { RealmBookLabelChange, RealmBookLabelPage, RealmBookLabelQuery } from '@rezics/client';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -17,6 +17,7 @@ import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { advanceTrail, startTrail, type PageTrail } from '../../../search/visited-pages';
 import { subjectHref } from '../../../subject/subject-href';
 import { RealmPicker, type RealmChoice } from '../../../community/realm-picker';
+import { realmReference } from '../../../community/realm-place';
 
 export type RealmLabelTransport = {
   canWrite: boolean;
@@ -40,6 +41,7 @@ type Destination = {
   };
 };
 type Request = { realm: string; change: RealmBookLabelChange; key: string };
+type Operation = { writing: true } | { writing: false; destination: Destination; retry: Request | undefined };
 type Failure = 'denied' | 'unavailable' | 'conflict' | 'restart';
 
 function first(): Position {
@@ -94,41 +96,91 @@ export function RealmBookLabelView({ book, title, transport }: Props) {
 }
 
 function LabelVisit({ book, title, transport }: Props) {
+  const [property, setProperty] = useState<Destination['property']>('schema:genre');
   const [where, setWhere] = useState<Destination>();
   const [page, setPage] = useState<RealmBookLabelPage>();
   const [failure, setFailure] = useState<Failure>();
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState<Request>();
-  const pending = useRef<AbortController | null>(null);
+  const pending = useRef<(Operation & { controller: AbortController }) | null>(null);
   const area = useRef<HTMLDivElement>(null);
   const restore = useRef<string | undefined>(undefined);
-  useEffect(() => () => pending.current?.abort(), []);
+  const leave = useEffectEvent((hidden: boolean) => {
+    if ((!where && !pending.current) || pending.current?.writing) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && area.current?.contains(active))
+      restore.current ??= active.dataset.return ?? (active.matches('input[role="combobox"]') ? 'search' : undefined);
+    if (hidden) {
+      pending.current?.controller.abort();
+      setPage(undefined);
+    }
+  });
+  const resume = useEffectEvent(() => {
+    const operation = pending.current;
+    if (operation?.writing) return;
+    // A command may have settled while hidden, before React rendered its follow-up read.
+    if (operation) void visit(operation.destination, restore.current, operation.retry);
+    else if (where && !failure) void visit(where, restore.current, uncertain);
+  });
   useLayoutEffect(() => {
-    if (busy) return;
+    // Browsers can report one return through visibility, focus and the page cache.
+    let away = false;
+    const blur = () => {
+      away = true;
+      leave(false);
+    };
+    const hide = () => {
+      away = true;
+      leave(true);
+    };
+    const focus = () => {
+      if (!away || document.visibilityState === 'hidden') return;
+      away = false;
+      resume();
+    };
+    const visibility = () => (document.visibilityState === 'hidden' ? hide() : focus());
+    window.addEventListener('blur', blur);
+    window.addEventListener('focus', focus);
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', focus);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      pending.current?.controller.abort();
+      window.removeEventListener('blur', blur);
+      window.removeEventListener('focus', focus);
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', focus);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (busy || (!page && !failure)) return;
     const element =
       restore.current &&
       area.current?.querySelector<HTMLElement>(
         restore.current === 'search' ? 'input[role="combobox"]' : '[data-return="' + restore.current + '"]',
       );
-    if (page || failure) (element || area.current)?.focus();
+    (element || area.current)?.focus();
     restore.current = undefined;
   }, [page, failure, busy]);
 
-  function start() {
-    pending.current?.abort();
+  function start(operation: Operation) {
+    pending.current?.controller.abort();
     const controller = new AbortController();
-    pending.current = controller;
+    pending.current = { ...operation, controller };
     setBusy(true);
-    setUncertain(undefined);
+    setPage(undefined);
     setFailure(undefined);
     return controller.signal;
   }
 
-  async function visit(destination: Destination, focus?: string) {
-    const signal = start();
-    setPage(undefined);
+  async function visit(destination: Destination, focus?: string, retry?: Request) {
+    if (pending.current?.writing) return;
+    const signal = start({ writing: false, destination, retry });
+    setUncertain(retry);
     setWhere(destination);
     restore.current = focus;
+    if (document.visibilityState === 'hidden') return;
     try {
       const result = await transport.read(destination.realmId, subjectQuery(book, destination), signal);
       if (signal.aborted) return;
@@ -137,34 +189,39 @@ function LabelVisit({ book, title, transport }: Props) {
     } catch {
       if (!signal.aborted) setFailure('unavailable');
     } finally {
-      if (!signal.aborted) setBusy(false);
+      if (!signal.aborted) {
+        pending.current = null;
+        setBusy(false);
+      }
     }
   }
 
   async function submit(request: Request) {
-    if (busy || !where) return;
-    const signal = start();
+    if (pending.current || !where || document.visibilityState === 'hidden') return;
+    const signal = start({ writing: true });
+    setUncertain(undefined);
+    let outcome: RealmLabelWrite;
     try {
-      const outcome = await transport.change(request.realm, request.change, request.key);
-      if (signal.aborted) return;
-      if (outcome.kind === 'saved') {
-        // A replay proves only the old decision. Show the current pair after every acknowledgement.
-        await visit(where);
-      } else if (outcome.kind === 'unavailable') {
-        setUncertain(request);
-      } else {
-        setPage(undefined);
-        setFailure(outcome.kind);
-      }
+      outcome = await transport.change(request.realm, request.change, request.key);
     } catch {
-      if (!signal.aborted) setUncertain(request);
-    } finally {
-      if (!signal.aborted) setBusy(false);
+      outcome = { kind: 'unavailable' };
+    }
+    if (signal.aborted) return;
+    pending.current = null;
+    if (outcome.kind === 'saved' || outcome.kind === 'unavailable') {
+      // A fresh read can restore the pair and its permissions. Only an explicit retry may replay a command.
+      await visit(where, undefined, outcome.kind === 'unavailable' ? request : undefined);
+    } else {
+      setFailure(outcome.kind);
+      setBusy(false);
     }
   }
 
   function reset() {
-    pending.current?.abort();
+    if (pending.current?.writing) return;
+    pending.current?.controller.abort();
+    pending.current = null;
+    if (where) setProperty(where.property);
     setPage(undefined);
     setWhere(undefined);
     setFailure(undefined);
@@ -210,7 +267,7 @@ function LabelVisit({ book, title, transport }: Props) {
                 void visit({
                   realmId: choice.realmId,
                   realmPreview: choice.preview,
-                  property: 'schema:genre',
+                  property,
                   labels: first(),
                 });
             }}
@@ -227,10 +284,11 @@ function LabelVisit({ book, title, transport }: Props) {
                 ? m.realm_book_label_changed()
                 : m.realm_book_label_unavailable()}
           </p>
+          {uncertain && <p role="alert">{m.realm_book_label_uncertain()}</p>}
           {where && (
             <div className="flex flex-wrap gap-2">
               {failure !== 'denied' && (
-                <Button onClick={() => void visit(failure === 'restart' ? firstPage(where) : where)}>
+                <Button onClick={() => void visit(failure === 'restart' ? firstPage(where) : where, undefined, uncertain)}>
                   {m.exposure_reload()}
                 </Button>
               )}
@@ -254,14 +312,14 @@ function LabelVisit({ book, title, transport }: Props) {
                 <strong className="basis-full text-base">
                   <bdi>{page.realm.title}</bdi>
                 </strong>
-                {page.realm.address && <bdi dir="ltr">@{page.realm.address}</bdi>}
+                {page.realm.address && <bdi dir="ltr">{realmReference(page.realm.id, page.realm.address)}</bdi>}
                 <ResourceIdentifier label={m.realm_resource_label()} value={page.realm.id} preview={where.realmPreview} />
                 <span className="text-muted-foreground">
                   {page.realm.visibility === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}
                 </span>
               </div>
               {!link && (
-                <Button variant="ghost" size="sm" className="ui-control-sm" onClick={reset}>
+                <Button variant="ghost" size="sm" className="ui-control-sm" data-return="change" onClick={reset}>
                   {m.realm_publication_change()}
                 </Button>
               )}
@@ -280,12 +338,15 @@ function LabelVisit({ book, title, transport }: Props) {
                   </dd>
                 </div>
               </dl>
-              <p role="status">{review.endorsed ? m.realm_book_label_active() : m.realm_book_label_inactive()}</p>
+              {!uncertain && (
+                <p role="status">{review.endorsed ? m.realm_book_label_active() : m.realm_book_label_inactive()}</p>
+              )}
               <p className="text-muted-foreground">{m.realm_book_label_scope()}</p>
               {uncertain && <p role="alert">{m.realm_book_label_uncertain()}</p>}
               <div className="flex flex-wrap gap-2">
                 {canWrite && (
                   <Button
+                    data-return="decision"
                     disabled={busy}
                     onClick={() =>
                       void submit(
@@ -316,7 +377,7 @@ function LabelVisit({ book, title, transport }: Props) {
                     {m.exposure_reload()}
                   </Button>
                 )}
-                <Button variant="outline" disabled={busy} onClick={back}>
+                <Button variant="outline" data-return="back" disabled={busy} onClick={back}>
                   {m.subject_connections_return()}
                 </Button>
               </div>
@@ -349,6 +410,7 @@ function BookDiscussions({ realmId, bookId }: { realmId: string; bookId: string 
   return (
     <a
       href={href}
+      data-return="discussions"
       target="_blank"
       rel="noopener noreferrer"
       className="ui-touch-target inline-flex items-center justify-self-start gap-1 text-destination hover:underline"
@@ -385,7 +447,7 @@ function LabelList({
     <>
       {books ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" className="ui-control-sm" onClick={back}>
+          <Button variant="outline" size="sm" className="ui-control-sm" data-return="back" onClick={back}>
             {m.subject_connections_return()}
           </Button>
           <span>
@@ -448,6 +510,7 @@ function LabelList({
                     className="ui-touch-target inline-flex items-center text-destination hover:underline"
                     target="_blank"
                     rel="noopener noreferrer"
+                    data-return={'book-' + target.id}
                     href={subjectHref({ id: target.id, label: name }, getLocale()).href}
                   >
                     <bdi>{name}</bdi>

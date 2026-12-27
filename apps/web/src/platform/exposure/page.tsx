@@ -8,7 +8,15 @@ import { exposureGroupName } from './groups';
 import { ExposureReview, actionLabel, controlClass } from './review';
 import { PageHeading } from '../../shell/page-heading';
 import { m } from '../../paraglide/messages.js';
-import type { Action, ExposureQuery, ExposureReaderEnvelope, Intent, Outcome, Page } from './data';
+import {
+  canChangeExposure,
+  type Action,
+  type ExposureQuery,
+  type ExposureReaderEnvelope,
+  type Intent,
+  type Outcome,
+  type Page,
+} from './data';
 import { ExposureOperation } from './operation';
 import { useExposureVisit, type ExposureBoundIO } from './lifetime';
 
@@ -18,6 +26,7 @@ type StandaloneIO = {
 };
 type ViewProps = {
   page: Page;
+  adminHref?: string | undefined;
   selection: ExposureQuery;
   intent: Intent | null;
   outcome: Outcome | null;
@@ -34,6 +43,7 @@ type ViewProps = {
 
 function ExposureView({
   page,
+  adminHref,
   selection,
   intent,
   outcome,
@@ -47,9 +57,8 @@ function ExposureView({
   onConfirm,
   onCancel,
 }: ViewProps) {
-  const offered =
-    page.status === 'ready' ? (['open', 'close'] as const).filter((action) => page.current.actions[action]) : [];
   const current = page.status === 'ready' ? page.current : null;
+  const offered = (['open', 'close'] as const).filter((action) => current?.actions[action] === true);
   const discovery = page.discovery.status === 'available' ? page.discovery.groups.slice(0, 20) : null;
   const names = !current && discovery ? matchingExposureNames(discovery) : null;
   const groups = useRef<HTMLHeadingElement>(null);
@@ -66,15 +75,17 @@ function ExposureView({
           ? opener.current
           : groups.current;
     (target ?? groups.current)?.focus();
+    if (focusAfter.current === 'review') target?.scrollIntoView?.({ block: 'nearest' });
     focusAfter.current = null;
   }, [busy, page, intent, outcome]);
 
-  const selected = current && intent && current.exposureGroups.some((row) => row.group === intent.group);
+  const selected = intent && current?.exposureGroups.find((row) => row.group === intent.group);
   const change =
     intent && current ? (
       <ExposureReview
         ref={review}
         intent={intent}
+        grantOnly={selected?.grantOnly === true}
         outcome={outcome}
         busy={busy}
         canSend={canSend}
@@ -170,6 +181,7 @@ function ExposureView({
           <>
             <Availability
               rows={current.exposureGroups}
+              adminHref={adminHref}
               paged={!!(current.next || selection.cursor)}
               busy={busy}
               readOnly={!offered.length}
@@ -242,14 +254,11 @@ export function PlatformExposurePage({ initial, io }: { initial: Page; io: Stand
   const intent = operation.intent;
   const outcome = operation.outcome;
   const busy = operation.busy || reading;
-  const offered =
-    page.status === 'ready' ? (['open', 'close'] as const).filter((action) => page.current.actions[action]) : [];
   const canReview =
     page.status === 'ready' &&
     Object.values(page.current.actions).some(Boolean) &&
     (!intent || outcome?.status === 'recorded');
-  const canSend =
-    intent && page.status === 'ready' && hasGroup(page, intent.group) && offered.includes(intent.action) ? true : false;
+  const canSend = !!intent && canChangeExposure(page, intent.group, intent.action);
   const update = () => render((value) => value + 1);
 
   async function read(query: ExposureQuery = selection) {
@@ -298,7 +307,7 @@ export function PlatformExposurePage({ initial, io }: { initial: Page; io: Stand
       outcome={outcome}
       busy={busy}
       canReview={canReview}
-      canSend={!!canSend}
+      canSend={canSend}
       onReload={() => void read()}
       onFirstPage={() => void read({ limit: selection.limit ?? 20 })}
       onNextPage={() => {
@@ -306,6 +315,7 @@ export function PlatformExposurePage({ initial, io }: { initial: Page; io: Stand
           void read({ cursor: page.current.next, limit: selection.limit ?? 20 });
       }}
       onReview={(group, action) => {
+        if (!canReview || inFlight.current || !canChangeExposure(page, group, action)) return;
         operation.review({ group, action, key: crypto.randomUUID(), body: {} });
         update();
       }}
@@ -325,6 +335,7 @@ export function PlatformExposureBoundPage({ initial, io }: { initial: ExposureRe
   return (
     <ExposureView
       page={page}
+      adminHref={initial.adminHref}
       selection={visit.selection}
       intent={visit.intent}
       outcome={visit.outcome}
@@ -342,10 +353,6 @@ export function PlatformExposureBoundPage({ initial, io }: { initial: ExposureRe
       onCancel={() => visit.cancel()}
     />
   );
-}
-
-function hasGroup(page: Extract<Page, { status: 'ready' }>, group: string) {
-  return page.current.exposureGroups.some((row) => row.group === group);
 }
 
 function unavailablePage(): Page {

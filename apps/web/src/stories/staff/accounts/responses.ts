@@ -51,7 +51,7 @@ function grant(id: string, action: string, valid = '(,)'): Grant {
 }
 
 /** Keep the real routed session and grant editor. Only the Kernel replies are illustrative. */
-export function createAccountResponses(staffViewer: string) {
+export function createAccountResponses(staffViewer: string, extraActions: string[] = []) {
   let reinstated = false;
   const receiptId = '0192f3a0-6c1e-7b2a-9d4e-000000000416';
   let archiveReads = 0;
@@ -67,6 +67,7 @@ export function createAccountResponses(staffViewer: string) {
       'account:verify_agent',
       'account:read_erasure',
       'gate:agent_verification',
+      ...extraActions,
       'context:accept',
       'realm:approve_claim',
       'moderation:read_reports',

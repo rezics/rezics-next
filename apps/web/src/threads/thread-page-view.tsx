@@ -1,3 +1,7 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { serializeDocument } from '@rezics/document';
+import { OpeningLinks } from './opening-links';
+import { matchesOpening, sameSubjectOrder, type OpeningReferences } from './opening-references';
 import { pathMenuEntry } from '../paths/menu';
 import { postAuthorName, savedPostSource } from '../favorites/post';
 import { FollowSignIn } from '../library/follow-sign-in';
@@ -1117,6 +1121,7 @@ export function ThreadReadingPost({
   const [editing, setEditing] = useState(false);
   const [translating, setTranslating] = useState<PostCommandLifetime>();
   const [editSelectionLocked, setEditSelectionLocked] = useState(false);
+  const [editSubjectIds, setEditSubjectIds] = useState<string[]>();
   const [editTags, setEditTags] = useState<ThemeChoice[] | undefined>();
   const [editCitations, setEditCitations] = useState<VoteCitation[] | undefined>();
   const [editKey, setEditKey] = useState('');
@@ -1128,7 +1133,10 @@ export function ThreadReadingPost({
   const localMenu = useRef<HTMLButtonElement>(null);
   const menuButton = openingActions?.menuButton ?? localMenu;
   const itemElement = useRef<HTMLLIElement>(null);
-  const editOwner = useRef<{ lifetime: PostCommandLifetime; ticket: number; key: string } | undefined>(undefined);
+  const editOwner = useRef<
+    | { lifetime: PostCommandLifetime; ticket: number; key: string; references: OpeningReferences | undefined }
+    | undefined
+  >(undefined);
   const queryClient = useContext(QueryClientContext);
   const sessionSource = useMemo(() => postCommandSessionSource(queryClient), [queryClient]);
   const sessionRevision = useSyncExternalStore(
@@ -1151,6 +1159,18 @@ export function ThreadReadingPost({
     composed.reviewContext.source.revisionId === postRevisionId
       ? composed.reviewContext.themes
       : undefined;
+  const references =
+    target.kind === 'thread' &&
+    !review &&
+    signedIn &&
+    personalReady &&
+    composedViewerCurrent &&
+    composed?.openingReferences?.threadId === target.id &&
+    matchesOpening(composed.openingReferences, post, viewerId)
+      ? composed.openingReferences
+      : undefined;
+  const admittedReferences = useRef(references);
+  admittedReferences.current = references;
   const binding: PostCommandBinding = {
     client: queryClient,
     source: sessionSource,
@@ -1233,6 +1253,23 @@ export function ThreadReadingPost({
   }, [post]);
   const current = (owner = lifetime, ownerTicket = ticket) => owner.isCurrent(ownerTicket);
   const commandReady = (owner = lifetime, ownerTicket = ticket) => owner.isCommandReady(ownerTicket);
+  function canEditLinks() {
+    const owner = editOwner.current;
+    return (
+      !!owner?.references &&
+      owner.key === editKey &&
+      owner.references === admittedReferences.current &&
+      owner.lifetime.isCommandReady(owner.ticket)
+    );
+  }
+  const realmOpening =
+    target.kind === 'thread' &&
+    !review &&
+    post.availability === 'available' &&
+    post.visibility === 'published' &&
+    placeId !== PAGE_GLOBAL_CONTEXT;
+  const openingLinks =
+    editSubjectIds !== undefined ? (canEditLinks() ? 'changed' : 'retired') : realmOpening ? 'unchanged' : undefined;
   const titleReadbackCurrent = titleReadback?.owner === lifetime;
   const feedbackLifetime = useRef(lifetime);
   useEffect(() => {
@@ -1303,6 +1340,7 @@ export function ThreadReadingPost({
   function cancelEdit() {
     if (current()) restoreMenuFocus.current = true;
     editOwner.current = undefined;
+    setEditSubjectIds(undefined);
     setEditing(false);
   }
 
@@ -1714,7 +1752,8 @@ export function ThreadReadingPost({
                   onEdit={() => {
                     if (!commandReady() || !ownsPost) return;
                     const key = crypto.randomUUID();
-                    editOwner.current = { lifetime, ticket, key };
+                    editOwner.current = { lifetime, ticket, key, references };
+                    setEditSubjectIds(undefined);
                     setEditSelectionLocked(false);
                     setEditCitations(undefined);
                     setEditTags(undefined);
@@ -1848,12 +1887,32 @@ export function ThreadReadingPost({
               }}
             />
           )}
+          {realmOpening && <p className="mb-1 text-sm text-muted-foreground">{m.thread_opening_links_approval()}</p>}
+          {openingLinks === 'retired' ? (
+            <p role="alert" className="text-sm text-destructive">
+              {m.thread_opening_links_retired()}
+            </p>
+          ) : references && canEditLinks() ? (
+            <OpeningLinks
+              key={editKey}
+              source={references}
+              selected={editSubjectIds ?? references.subjectIds}
+              disabled={editSelectionLocked}
+              current={canEditLinks}
+              onChange={(ids) => {
+                if (editSelectionLocked || !canEditLinks()) return;
+                setEditSubjectIds(sameSubjectOrder(ids, references.subjectIds) ? undefined : ids);
+              }}
+            />
+          ) : null}
           <InlinePostEditor
             destination={threadTitle ?? undefined}
-            reviewScope={reviewScope}
+            reviewScope={editSubjectIds === undefined ? reviewScope : undefined}
+            openingLinks={openingLinks}
+            {...(editOwner.current?.references ? { bodyLabel: m.thread_new_body_label() } : {})}
             reviewOpening={review && target.kind === 'thread'}
             onRevisionReplacement={
-              review && target.kind === 'thread'
+              (review || editOwner.current?.references) && target.kind === 'thread'
                 ? () => {
                     const owner = editOwner.current;
                     cancelEdit();
@@ -1862,12 +1921,12 @@ export function ThreadReadingPost({
                   }
                 : undefined
             }
-            reviewSelectionKey={
-              editCitations === undefined && editTags === undefined
+            selectionKey={
+              editCitations === undefined && editTags === undefined && editSubjectIds === undefined
                 ? undefined
-                : JSON.stringify([editCitations, editTags?.map((tag) => tag.id)])
+                : JSON.stringify([editCitations, editTags?.map((tag) => tag.id), editSubjectIds])
             }
-            onReviewSelectionLock={setEditSelectionLocked}
+            onSelectionLock={setEditSelectionLocked}
             initialBody={post.body}
             initialTitle={openingTitle}
             initialMediaIds={post.mediaIds}
@@ -1888,7 +1947,9 @@ export function ThreadReadingPost({
                 !owner ||
                 !owner.lifetime.isCommandReady(owner.ticket) ||
                 owner.lifetime.binding.postId !== post.id ||
-                owner.lifetime.binding.threadId !== post.threadId
+                owner.lifetime.binding.threadId !== post.threadId ||
+                owner.key !== editKey ||
+                (editSubjectIds !== undefined && (!canEditLinks() || revisionId !== owner.references?.revisionId))
               )
                 return { ok: false, reason: 'unavailable' };
               const command = {
@@ -1896,9 +1957,13 @@ export function ThreadReadingPost({
                 body,
                 revisionId,
                 idempotencyKey,
-                mediaIds: [...mediaIds],
+                mediaIds:
+                  editSubjectIds !== undefined && serializeDocument(body) === serializeDocument(post.body)
+                    ? [...post.mediaIds]
+                    : [...mediaIds],
+                ...(editSubjectIds === undefined ? {} : { subjectIds: [...editSubjectIds] }),
                 ...(title === undefined ? {} : { title }),
-                ...(openingTitle === undefined
+                ...(openingTitle === undefined && editSubjectIds === undefined
                   ? {}
                   : { readCurrentOpeningTitle: review ? ('review' as const) : ('discussion' as const) }),
                 ...(editTags && ownThemes ? { reviewTagIds: editTags.map((tag) => tag.id) } : {}),
@@ -1912,17 +1977,32 @@ export function ThreadReadingPost({
                 fetch: draftFetch(body),
               });
               if (!owner.lifetime.isCurrent(owner.ticket)) return { ok: false, reason: 'unavailable' };
+              if (result.ok && editSubjectIds !== undefined) {
+                const revised = result.post;
+                if (
+                  revised.availability !== 'available' ||
+                  revised.id !== post.id ||
+                  revised.threadId !== post.threadId ||
+                  revised.authorId !== viewerId ||
+                  !revised.revisionId ||
+                  revised.revisionId === revisionId ||
+                  !Array.isArray(revised.subjectIds) ||
+                  !sameSubjectOrder(revised.subjectIds, editSubjectIds)
+                )
+                  return { ok: false, reason: 'unavailable' };
+              }
               return result;
             }}
-            onSuccess={(updated, title) => {
+            onSuccess={(updated) => {
               const owner = editOwner.current;
               if (!owner || !owner.lifetime.isCurrent(owner.ticket)) return;
               editOwner.current = undefined;
+              setEditSubjectIds(undefined);
               setEditing(false);
               if (!owner.lifetime.isCurrent(owner.ticket)) return;
               invalidateReview(post);
               // The response carries the revised Post, not the admission for its new opening.
-              if (title !== undefined || review) {
+              if (target.kind === 'thread') {
                 void refreshRevisedOpening(owner.lifetime, owner.ticket);
                 return;
               }

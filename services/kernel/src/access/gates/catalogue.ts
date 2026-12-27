@@ -1,6 +1,5 @@
-import { DEVICE_AUTHORIZATION_GATE } from '../action-declarations.ts';
+import { PLATFORM_PRODUCT_GATES } from '../action-declarations.ts';
 export { DEVICE_AUTHORIZATION_GATE, DEVICE_AUTHORIZATION_GATE_ACTION } from '../action-declarations.ts';
-import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
 import { accessNativeWork, accessCheckout, accessTransaction, type AccessWorkAccounting } from '../work.ts';
 import { AccessUnavailableError, CommandUnavailableError, throwAccessUnavailable } from '../unavailable.ts';
 import canonicalize from 'canonicalize';
@@ -21,7 +20,7 @@ import { hasQueryAccounting, withBoundedReadConnection } from '../../database/po
 import { remaining } from '../deadline.ts';
 import type { AccessClient, AccountActor, AccessContext, Resource } from '../../request/access.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
-import { exposureAuthorityActions, isExposureGroup, VAULT_GATE } from '@rezics/access';
+import { exposureAuthorityActions, isExposureGroup } from '@rezics/access';
 import { withManagementReadConnection, withManagementReadSnapshot } from '../management-read-connection.ts';
 import openGroupsAtPartition from './open-groups-at-partition.sql';
 import openingAdmission from './opening-admission.sql';
@@ -62,8 +61,7 @@ export function isGeoExposureGroup(group: string): boolean {
 /** Grant-only groups require the account's exact platform grant. */
 export function requiresExplicitExposureGrant(group: string): boolean {
   return (
-    group === ACCOUNT_AUTHENTICATOR_GATE ||
-    group === VAULT_GATE ||
+    Object.hasOwn(PLATFORM_PRODUCT_GATES, group) ||
     studioFeatureGates.has(group) ||
     group === PAYMENT_METHODS_GATE ||
     group === 'application_data' ||
@@ -72,12 +70,9 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === 'messaging' ||
     group === 'contribution_progress' ||
     group === 'profile_search' ||
-    group === DEVICE_AUTHORIZATION_GATE ||
     group === 'content_favorites' ||
     group === KNOWLEDGE_COLLABORATION_GATE ||
     group === 'community_poll_directory' ||
-    group === 'realm_discussion_classification' ||
-    group === 'realm_book_labels' ||
     group === LAUNCHER_RELEASE_HANDOFF_GATE ||
     group === 'private_files' ||
     group === CHECKIN_GLOBAL_XP_GATE ||
@@ -335,11 +330,7 @@ export function createExposureCommands(config: { pool: Pool; clock: () => Date }
     if (
       context.pool !== config.pool ||
       !isExposureGroup(group) ||
-      (operation === 'open' &&
-        (isGeoExposureGroup(group) ||
-          group === ACCOUNT_AUTHENTICATOR_GATE ||
-          group === PAYMENT_METHODS_GATE ||
-          group === VAULT_GATE)) ||
+      (operation === 'open' && requiresExplicitExposureGrant(group)) ||
       typeof key !== 'string' ||
       key.length < 1 ||
       key.length > 255 ||

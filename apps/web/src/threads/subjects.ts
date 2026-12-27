@@ -29,9 +29,9 @@ export async function readThreadSubjects(
   const reads = await Promise.all(
     subjectIds.slice(0, THREAD_SUBJECT_LIMIT).map(async (id): Promise<ThreadSubject | null> => {
       try {
-        const result = await client.subjects({ id }).get();
+        const result = await client.subjects({ id }).get({ fetch: { redirect: 'manual' } });
         const read: SubjectRead | null | undefined = result.error ? null : result.data;
-        if (!read?.subject) return null;
+        if (read?.subject?.id !== id || (read.summary && read.summary.id !== id)) return null;
         const { subject, summary } = read;
         return {
           id: subject.id,

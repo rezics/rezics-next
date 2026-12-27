@@ -59,7 +59,7 @@ async function previewClient({ locale, expectedReader }: Reader) {
 }
 
 const readPreviews = createServerFn({ method: 'GET', strict: false })
-  .validator((input: Reader & { ids: string[]; artworkStatement?: string }) => {
+  .validator((input: Reader & { ids: string[]; artworkStatement?: string; originalsOnly?: true }) => {
     if (
       !validReader(input) ||
       !Array.isArray(input.ids) ||
@@ -79,7 +79,10 @@ const readPreviews = createServerFn({ method: 'GET', strict: false })
       fetch: { cache: 'no-store' },
     });
     if (page.status !== 200 || !page.data) throw new Error('Subject previews unavailable');
-    return page.data.previews.map(({ original, summary, artwork, typeLabel }) => ({
+    const previews = data.originalsOnly
+      ? page.data.previews.filter(({ original, summary }) => data.ids.includes(original) && original === summary.id)
+      : page.data.previews;
+    return previews.map(({ original, summary, artwork, typeLabel }) => ({
       original,
       record: {
         id: summary.id,
@@ -133,6 +136,20 @@ const readCharacters = createServerFn({ method: 'GET', strict: false })
     });
     return { ids: [...new Set(ids)], next: page.data.next, caughtUp: page.data.freshness.caught_up };
   });
+
+/** One editor window, bound to the author. A redirect never supplies the label of a saved link. */
+export async function readOriginalSubjectWindow(ids: string[], expectedReader: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const locale = getLocale();
+  const page = await readPreviews({ data: { ids, expectedReader, locale, originalsOnly: true }, signal });
+  signal.throwIfAborted();
+  if (locale !== getLocale()) throw new Error('Preview locale changed');
+  const originals = new Map<string, SubjectPreviewRecord>();
+  for (const { original, record } of page) {
+    if (record.id === original && !record.unlabelled && record.title.trim()) originals.set(original, record);
+  }
+  return originals;
+}
 
 /** Keyed by the saved identity. A visible redirect can supply a different destination in record.id. */
 export async function lookupSubjectPreviews(

@@ -5,6 +5,7 @@ import { command, loadPolicy, savePolicy } from '../src/community/realm-manageme
 import {
   fieldIssue,
   parentOptions,
+  recoverFields,
   removedOptions,
   type Field,
 } from '../src/community/realm-management/discussion-fields/policy';
@@ -78,6 +79,30 @@ test('an unavailable Subject is removable, but cannot become an empty field writ
   expect(await read()).toEqual({ kind: 'unavailable' });
   page.canManage = false;
   expect(await read()).toEqual({ kind: 'denied' });
+});
+
+test('repair keeps same-revision edits, removals and links but clears unconfirmed Subjects and notes', () => {
+  const removed = { id: crypto.randomUUID(), managerOnly: true };
+  const hidden = { id: crypto.randomUUID(), managerOnly: false };
+  const retained = { id: crypto.randomUUID(), managerOnly: false, subjectId: crypto.randomUUID() };
+  const current = {
+    policyRevision: target.policyRevision,
+    fields: [{ ...section, options: [removed, hidden, retained] }],
+    subjects: [{ id: retained.subjectId, name: 'First edition', type: 'bf:Instance' }],
+  };
+  const added = { id: crypto.randomUUID(), managerOnly: true, parentId: hidden.id };
+  const options = [
+    { ...hidden, subjectId: crypto.randomUUID(), description: 'Old edition' },
+    { ...retained, description: 'Updated note' },
+    { ...added, subjectId: crypto.randomUUID(), description: 'Unconfirmed edition' },
+    { ...child, parentId: added.id },
+  ];
+  const draft = [{ ...section, name: 'Renamed', options }];
+  expect(recoverFields(draft, target.policyRevision - 1, current)).toBeNull();
+  const repaired = recoverFields(draft, target.policyRevision, current)!;
+  expect(repaired).toEqual([{ ...draft[0], options: [hidden, options[1], added, options[3]] }]);
+  expect(removedOptions(current.fields, repaired)).toEqual([{ field: current.fields[0], value: removed }]);
+  expect(v.is(command, { ...target, fields: repaired })).toBe(false);
 });
 
 test('a field write carries only its revision and policy, and a stale revision requires a fresh read', async () => {

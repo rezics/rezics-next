@@ -18,7 +18,7 @@ const document = {
 const management = (open: boolean) => ({
   viewer: { accountId: 'viewer', clientId: 'exposure-management' },
   actions: { open, close: false },
-  exposureGroups: [{ group: 'collections', open: false, at: '2026-10-31T00:00:00.123456Z' }],
+  exposureGroups: [{ group: 'collections', open: false, grantOnly: false, at: '2026-10-31T00:00:00.123456Z' }],
   next: null,
 });
 

@@ -59,7 +59,16 @@ const base: DiscussionFieldsInput['fields'] = [
   },
 ];
 
-type Scenario = 'current' | 'dependent' | 'missing' | 'conflict' | 'lost' | 'full' | 'empty';
+type Scenario =
+  | 'current'
+  | 'dependent'
+  | 'missing'
+  | 'conflict'
+  | 'lost'
+  | 'withdrawn'
+  | 'unconfirmed'
+  | 'full'
+  | 'empty';
 type Visit = DiscussionFieldsInput & { scenario: Scenario; receipt?: string };
 let visit: Visit | undefined;
 
@@ -137,7 +146,18 @@ export const routes: FakeRoute[] = [
       if (!key) return { status: 400 };
       const body = (await request.json()) as DiscussionFieldsInput;
       const receipt = JSON.stringify([key, body]);
-      if (receipt === active.receipt) return { status: 200, revision: active.policyRevision };
+      const retry = receipt === active.receipt;
+      if (active.scenario === 'withdrawn' || (active.scenario === 'unconfirmed' && retry)) {
+        active.scenario = 'current';
+        const verified = active.fields.find((field) => field.id === id(10));
+        const edition = verified?.options.find((value) => value.id === id(11));
+        if (edition) {
+          delete edition.subjectId;
+          delete edition.description;
+        }
+        return { status: 404 };
+      }
+      if (retry) return { status: 200, revision: active.policyRevision };
       if (active.scenario === 'conflict') {
         active.scenario = 'current';
         active.fields[0]!.name = 'Reading section';
@@ -153,6 +173,7 @@ export const routes: FakeRoute[] = [
       active.fields = body.fields;
       active.policyRevision++;
       active.receipt = receipt;
+      if (active.scenario === 'unconfirmed') return { status: 503 };
       if (active.scenario === 'lost') {
         active.scenario = 'current';
         return { status: 503 };

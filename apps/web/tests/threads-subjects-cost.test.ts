@@ -31,7 +31,7 @@ function subjectRead(subjectId: string, cover: unknown) {
   };
 }
 
-function recordingClient(missing: ReadonlySet<string> = new Set()) {
+function recordingClient(missing: ReadonlySet<string> = new Set(), redirected?: string) {
   const calls: { method: string; path: string }[] = [];
   let inFlight = 0;
   let peak = 0;
@@ -46,7 +46,7 @@ function recordingClient(missing: ReadonlySet<string> = new Set()) {
       inFlight -= 1;
       const subject = /^\/v1\/subjects\/([^/]+)$/.exec(url.pathname)?.[1];
       if (!subject || missing.has(subject)) return new Response(null, { status: 404 });
-      return Response.json(subjectRead(subject, null));
+      return Response.json(subjectRead(subject === redirected ? id(999) : subject, null));
     },
   });
   return { client, calls, peak: () => peak };
@@ -65,9 +65,9 @@ test('a thread page reads at most four of its subjects, together, whatever the n
   }
 });
 
-test('a subject that cannot be read is left out and the others stay', async () => {
-  const ids = [id(100), id(101), id(102)];
-  const recorded = recordingClient(new Set([ids[1]!]));
+test('a missing or redirected subject never replaces an original after an opening edit', async () => {
+  const ids = [id(100), id(101), id(102), id(103)];
+  const recorded = recordingClient(new Set([ids[1]!]), ids[3]);
   const subjects = await readThreadSubjects(recorded.client, ids);
   expect(subjects.map((subject) => subject.id)).toEqual([ids[0]!, ids[2]!]);
 });

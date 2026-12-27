@@ -133,6 +133,8 @@ beforeAll(async () => {
     [groups[2], earlier, null],
     [groups[1], new Date(instant.getTime() + 1).toISOString(), null],
     [groups[3], earlier, instant.toISOString()],
+    // A historical opening cannot turn a grant-only product into an eligible public action.
+    ['realm_discussion_classification', earlier, null],
     ['management_unmounted', earlier, null],
     ['management_hidden', earlier, null],
   ]) {
@@ -266,10 +268,10 @@ describe('Exact current direct Global exposure management authority reads bounde
     const configured = [...new Set([...installed, ...studioGroups])].sort();
     expect(page.exposureGroups.map((item: { group: string }) => item.group)).toEqual(configured);
     for (const group of studioGroups)
-      expect(page.exposureGroups).toContainEqual({ group, open: false, at: expect.any(String) });
+      expect(page.exposureGroups).toContainEqual({ group, grantOnly: true, open: false, at: expect.any(String) });
     expect(page.next).toBeNull();
     for (const item of page.exposureGroups) {
-      expect(Object.keys(item).sort()).toEqual(['at', 'group', 'open']);
+      expect(Object.keys(item).sort()).toEqual(['at', 'grantOnly', 'group', 'open']);
       expect(new Date(item.at).toISOString()).toBe(instant.toISOString());
     }
     expect(
@@ -309,7 +311,17 @@ describe('Exact current direct Global exposure management authority reads bounde
     await grant(openOnly);
     await grant(openOnly, 'exposure:open');
     const openActor = await identity(openOnly, [action, 'exposure:open']);
-    expect((await nativeRead(openActor)).actions).toEqual({ open: true, close: false });
+    const management = await nativeRead(openActor, { limit: 100 });
+    expect(management.actions).toEqual({ open: true, close: false });
+    for (const group of ['realm_discussion_classification', 'realm_book_labels']) {
+      expect(management.exposureGroups).toContainEqual({ group, grantOnly: true, open: false, at: expect.any(String) });
+    }
+    expect(management.exposureGroups).toContainEqual({
+      group: 'realm_discussion_directory',
+      grantOnly: false,
+      open: false,
+      at: expect.any(String),
+    });
 
     const closeOnly = newId(0x1234);
     await fixture.account(closeOnly);

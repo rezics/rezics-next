@@ -74,6 +74,13 @@ Content stores the field definition on the Realm's discussion publication policy
 decision on the Thread. Resolve the Realm from that Thread and its board. A link, a filter
 and the actor's membership in another Realm cannot change the scope.
 
+For a pilot, a platform governor opens [Account Home → Platform administration](../apps/auth/home.md#platform-administration),
+verifies with a passkey and looks up the tester. Under **Direct product access** grant Realm
+discussion classification (`gate:realm_discussion_classification`) and Realm book labels
+(`gate:realm_book_labels`) independently. Neither grants a Realm role.
+Opening `realm_discussion_directory` allows public discovery of eligible discussions. It grants
+neither private capability and cannot make a private Realm public.
+
 1. Read the [posting form or management view](../services/kernel/src/content/realm-discussions-contract.md#file-and-change-a-discussion).
    Required fields need a path an ordinary author can take. An approval always waits for a
    published opening. Recheck Subjects and both sides of any protected change when saving.

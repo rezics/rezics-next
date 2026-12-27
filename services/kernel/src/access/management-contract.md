@@ -201,7 +201,7 @@ supplies the bearer only inside its live proof callback. Account Home may ask wh
 human holds the role. This private navigation hint opens no privileged operation. The
 [bootstrap command](../../scripts/bootstrap-governance.ts) remains deployment-only.
 
-Lookup checks authority before and after one optional exact handle claim, one account and three direct
+Lookup checks authority before and after one optional exact handle claim, one account and five direct
 temporal grant predecessors. Every home must be active. Review revisions bind the account and current
 grant transactions. Native commands independently revalidate the role and their action on the Global
 anchor before receipt lookup, including retries. Suspension rejects a governor target. Suspension and
@@ -209,9 +209,11 @@ reinstatement recheck the reviewed account transaction on the subject transactio
 current grant transaction and removes only its exact interval. Each command keeps its ordinary receipt,
 private reason semantics, event, authentication floor and any operator continuation.
 
-The management profile allows only direct Global Vault and device authorization grants or revocations
-and direct authenticator grants to active, unfenced individuals. New grants use `(,)`. There is no
-authenticator withdrawal, arbitrary scope selector, role administration or platform opening here.
+Grant or revoke direct Global access to Vault, device authorization, Realm discussion classification
+or Realm book labels. The two Realm grants are independent. Neither grants a Realm role, changes
+who can view discussions or opens the public directory. Authenticator access can only be granted
+here. New grants require active, unfenced individuals and use `(,)`. There is no arbitrary scope
+selector, role administration or platform opening here.
 The activity view narrows [staff activity](#staff-activity) to the operator, target, command, disposition,
 time and bounded permission summary. It requires complete `core.partition_coverage` and the native staff
 receipt indexes. Missing dependencies fail closed. [Native passkey journey](../../test/access/platform-admin.test.ts)

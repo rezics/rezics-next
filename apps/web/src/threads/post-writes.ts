@@ -1,6 +1,6 @@
 import { classifiedOpeningFailure, type OpeningClassification } from './opening-classification';
 import type { KernelClient, PublishingAs } from '@rezics/client';
-import { serializeDocument, type DocumentSnapshot } from '@rezics/document';
+import { hasDocumentContent, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
 import type { SessionEnv } from '../session/client.ts';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request.ts';
@@ -172,8 +172,21 @@ export async function revisePostRequest(
 ): Promise<{ ok: true; post: RevisedPost } | EditFailure> {
   const authorization = await sessionAuthorization(request, sessionEnv);
   try {
-    if (input.visibility === 'draft' && input.body.profile === 'text') {
-      if (input.subjectIds === undefined || input.title !== undefined || input.voteCitation || input.voteCitations)
+    const openingLinks =
+      input.visibility === undefined &&
+      input.subjectIds !== undefined &&
+      input.readCurrentOpeningTitle === 'discussion' &&
+      !input.translation;
+    if (
+      (input.visibility === 'draft' && input.body.profile === 'text') ||
+      (openingLinks && (input.body.profile === 'text' || !hasDocumentContent(input.body)))
+    ) {
+      if (
+        input.subjectIds === undefined ||
+        (!openingLinks && input.title !== undefined) ||
+        input.voteCitation ||
+        input.voteCitations
+      )
         return { ok: false, reason: 'invalid' };
       // Read the pinned base so an exact retry can still dispatch after its first revision commits.
       const base = await client
@@ -185,7 +198,8 @@ export async function revisePostRequest(
       if (
         original?.availability !== 'available' ||
         original.id !== input.postId ||
-        original.revisionId !== input.revisionId
+        original.revisionId !== input.revisionId ||
+        (openingLinks && (original.visibility !== 'published' || original.parentId !== null))
       )
         return { ok: false, reason: 'not-found' };
       if (

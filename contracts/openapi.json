@@ -268750,6 +268750,9 @@
                           "at": {
                             "type": "string"
                           },
+                          "grantOnly": {
+                            "type": "boolean"
+                          },
                           "group": {
                             "type": "string"
                           },
@@ -268759,6 +268762,7 @@
                         },
                         "required": [
                           "group",
+                          "grantOnly",
                           "open",
                           "at"
                         ],

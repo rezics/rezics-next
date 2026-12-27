@@ -56,14 +56,25 @@ or a required preference write.
 2. Choose **Platform administration** in the signed-in panel on Account Home or open `/admin` on the
    same origin. Verify with the governor's passkey and complete any configured authenticator challenge.
    Check the governor ID and expiry shown above the controls. Verification lasts five minutes.
-3. Choose **My account** or enter the complete account ID or current `@handle`. Check the account ID and state before selecting
-   an action. Each change requires separate confirmation. Suspension and restoration require a private
+3. Choose **My account** or enter the complete account ID or current `@handle`. Check the account ID
+   and state in the review. Each change requires separate confirmation. Suspension and restoration require a private
    reason or case reference. Suspension blocks sign-in and invalidates existing sessions. Restoration
    allows a new sign-in without reactivating old sessions. Governors cannot suspend themselves or other
    governors here.
-4. **Direct product access** shows individual grants. Vault and Device authorization can be granted or
-   revoked. **Allow Authenticator app** enables setup at `/security#authenticator`. It leaves enrollment to
-   the account holder. This page cannot withdraw that grant and strand an enrolled account.
+4. Under **Direct product access**, choose **Allow** or **Remove** on one product. Check the target,
+   product and action before confirming. New grants have no end date. The receipt names the change.
+   Check the refreshed list for current access. Cancel returns to the same control.
+   - **Realm discussion classification** covers the private discussion directory and classification
+     tools for [public Realms](../../docs/realm-classification.md#change-a-classification).
+     Authors and managers still need permission to edit. Public browsing and the posting form
+     have separate access rules.
+   - **Realm book labels** lets the account see the [genres and topics](../web/src/features/catalogue/work-tag-reading/README.md#realm-labels-on-books)
+     chosen by Realms it can read. Only a Realm manager can add or withdraw a label for that Realm.
+   - These grants are independent. Neither changes membership or management rights. Removing one
+     leaves the other and the Realm’s existing decisions in place.
+   - Vault and Device authorization also support both actions. **Allow** for **Authenticator app**
+     enables setup at `/security#authenticator`. Enrollment stays with the account holder.
+     This page cannot withdraw that grant and strand an enrolled account.
 5. Choose **Account activity** for the selected target or **Latest activity across all accounts** for the
    staff feed. Compare the acting account and target beside the action, reported result and local time.
    A matching handle comes from the selected lookup. A target can also be a group or a resource.
