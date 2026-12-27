@@ -6,6 +6,7 @@ Preview runs on this device. Expand a row to inspect the text, date and warnings
 | Local source | What to choose |
 | --- | --- |
 | [Memos export](https://usememos.com/docs/usage/export-import) | One account ZIP up to 32 MiB and 4,096 names, including attachments. If the archive is too large or unsupported, select smaller groups of matching `.md` and `.json` files from its extracted `memos` directory. |
+| [flomo](https://help.flomoapp.com/basic/storage.html) | Extract your export and choose its single UTF-8 `.html` file (up to 4 MiB and 2,048 entries). Keep the ZIP and media folder separately. For smaller sets export by tag or search. |
 | Markdown or text | Each UTF-8 `.md`, `.markdown` or `.txt` file makes one memo. A combined reading export is also one memo. |
 | [Visitor file](memo-portability.md#keep-a-visitors-note) | One REZICS Text JSON file up to 1 MiB. Review its addresses before choosing **Include link destinations**. |
 | [Notes JSON](memo-portability.md) | One file up to 8 MiB with up to ten separate saved bodies. |
@@ -21,12 +22,29 @@ explicitly to see the choice. A destination can contain private information.
 Nothing follows a URL during review. Selecting the note and saving it are
 separate decisions. Comparing the words cannot verify the destinations.
 
+## Bring flomo entries across
+
+Review one row per capture in file order. Open a row to check the paragraphs,
+line breaks and link labels. Media, destinations, styling and list markers stay
+behind. A media-only entry cannot be saved. Compare [two sightings](../../../../docs/research/product-visits/flomo.md)
+before excluding repeated text.
+
+A valid clock appears as written. There is no time zone, so every copy uses
+the import date. **Append filename and original date if known** includes the
+clock as plain text. The filename may reveal an account name. Invalid clocks
+leave the writing available without a source time.
+
+Hashtags remain in the writing. **Keep tags and pins** can add each proposed path
+as one editable label. For example, `#Trips/Rail` gives `Trips/Rail`. The reader
+takes whitespace-separated paths of letters, marks, numbers, underscores and
+hyphens. Other spellings remain text only. No source pin is inferred.
+
 ## Choose what to keep
 
 The choices apply to unsaved entries across pages. You can save one group, then change the
 choices for the next group. Saved entries show what went into each copy.
 
-- **Keep tags and pins** uses the reviewed labels and pin from Notes JSON or Memos metadata.
+- **Keep tags and pins** uses the reviewed labels and pin from the preview.
   Expand a row to pin or unpin the copy. Open **Tags** to remove or replace labels. Save includes
   a valid tag still in the field. If the field has an error, correct it or turn the option off.
   The editor accepts 12 distinct tags of up to 48 characters each. It normalizes spacing and
@@ -102,6 +120,20 @@ survive with its label. Other link attributes revert to document defaults.
 The reader retains a non-navigable body and, only when applicable, one linked
 alternative for the explicit save choice. Both respect the 2 MiB memo limit.
 This exception applies only to one standalone document.
+
+The [flomo reader](memo-flomo.ts) accepts an observed subset of the export.
+It parses a detached template and takes only text from direct content sections
+of memo divs. No imported nodes enter the page. It ignores scripts, styles,
+media and file paths. Explicitly hidden or withdrawn entries stay unavailable.
+Nested memos reject the file. A malformed individual section remains an issue
+in its original position. The review cannot authenticate ownership or detect
+records absent from the file.
+
+Parsing stops before tree construction above 80,000 combined opening angle
+brackets and equals signs. Inspection allows 100,000 nodes and depth 64.
+Entry 2,049 rejects the whole file. Otherwise the reader yields every eight
+entries and applies the same text and retained document limits as loose files.
+Only the current review holds the extracted writing. No archive is persisted.
 
 The [local reader](memo-import-preview.ts) follows the
 [Memos 1.x format](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/docs/design/memos-export-format.md)
