@@ -11,6 +11,7 @@ import { profileSession, profileSessionId } from './progress-profiles';
 export type LibraryProgressStoryMode =
   | 'recorded'
   | 'owner-index'
+  | 'owner-empty'
   | 'owner-discovery'
   | 'owner-discovery-refused'
   | 'none'
@@ -165,6 +166,7 @@ const discoveryActions = {
 };
 
 function ownerDiscovery(request: Request): KernelRecording | undefined {
+  if (mode === 'owner-empty') return { status: 200, viewerState: 'signed_in', progressSessions: [], next: null };
   if (mode === 'owner-discovery-refused') return { status: 403, code: 'forbidden' };
   if (mode !== 'owner-discovery') return;
 

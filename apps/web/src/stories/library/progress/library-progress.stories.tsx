@@ -145,6 +145,17 @@ export const Empty: Story = {
   },
 };
 
+export const NoSessions: Story = {
+  name: 'Member has never recorded a session',
+  beforeEach: () => () => setLibraryProgressStoryMode('recorded'),
+  render: () => ProgressStory('owner-empty', '/library/progress'),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText(m.library_progress_discovery_empty_owner())).toBeVisible();
+    await expect(canvas.queryByText(m.library_progress_discovery_empty_filtered())).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.library_progress_discovery_reset() })).toBeNull();
+  },
+};
+
 export const EmptyStateFilter: Story = {
   name: 'Empty status filter with return to all sessions',
   render: () => ProgressStory('owner-discovery', '/library/progress?state=completed'),

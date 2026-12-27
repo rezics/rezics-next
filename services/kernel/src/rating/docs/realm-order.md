@@ -16,9 +16,9 @@ Unavailable authority, data or moved homes fail closed.
 ## Search order and evidence
 
 [Search](../../search/realm-rating-native.md) composes `createRealmRatingNativeSource` with Rating's
-`createRealmRankOrderSource`. Rating supplies selected-question observations, canonical scored seeks
-(`readScoredCanonicalPartition`) and name/ID candidates with complete figure proofs
-(`readCanonicalPartition`). Semantic's `subjectSource.canonicalNames` supplies current population
+`createRealmRankOrderSource`. Rating supplies selected-question observations, the complete scored opening
+(`readScoredCanonicalHeads`), single-home refills (`readScoredCanonicalPartition`) and name/ID candidates with complete figure proofs
+(`readCanonicalPartition` and `readUnscoredCanonicalPartition`). Semantic's `subjectSource.canonicalNames` supplies current population
 observations and bounded name/ID seeks independently of background ID-key inventory. Missing or stale
 canonical coverage yields `index_not_ready`, even on an empty page. Search owns the finite cross-partition
 merge, predicate evaluation, text/analyzer/Boolean semantics, current disclosure, admission,
@@ -28,9 +28,13 @@ the unscored phase uses that same name/ID order. The compatibility `page` retain
 
 The native observation binds the selected population, question measurement identity, revision, publication digest
 and explicit provenance (Global or the owning Realm), current Realm authority/revision, prior eligibility and
-publication generation, the population home's epoch/position and the canonical population observation. Every native partition inventory, scored read
-and figure proof reobserves this evidence before and after its read, including empty requests. A changed caption,
-lifecycle, prior, publication or source home restarts the read; denied Realm or question provenance fails closed.
+publication generation, the population home's epoch/position and the canonical population observation.
+Rating reobserves all this evidence before and after a complete opening, single-home refill, partition
+inventory or single-home figure proof, including empty requests. Within the opening, each seek checks current Realm and
+question authority and prior state on both sides of its own bounded transaction. That transaction validates
+local ownership, position, generation and coverage. Rating releases the pages together only after comparing
+both full inventories again. A changed caption, lifecycle, prior, publication or source home restarts the read.
+Denied Realm or question provenance fails closed.
 Retired questions cannot supply new observations. Pending population work cannot prove eligibility, including an
 empty scored set or an inactive prior. Exact figure proofs preserve score zero and withhold below-threshold figures.
 Canonical observation homes include each occupied native Subject partition's committed generation and source-home
@@ -40,8 +44,10 @@ Term head changes and privileged fact minimization/removal refresh this key in t
 population counts and generations extend `semantic.partition_subjects`; they do not introduce another catalogue.
 The partition frontier includes internal hidden/redirected candidates: it never grants Subject read access.
 `readCanonicalPartition` reobserves the selected Realm/question and complete native figure evidence even for empty
-reads and inactive priors. Scored candidates stay explicit and must be charged when walking the complement.
-These primitives do not replace current Subject disclosure or prove the complete Search predicate.
+reads and inactive priors. It returns raw rows including any scores. After scored exhaustion, the
+standard-question [unscored seek](../cost-realm-order.md#unscored-canonical-seek) uses certified adjacency
+within a home to omit scored runs under the same active prior. Both paths require Search’s current Subject
+disclosure and complete predicate. No rank boundary grants access or extends a public continuation.
 
 Native reads restart on any population-home position change.
 
@@ -58,6 +64,22 @@ invalid as a Realm selection. Question revision, grain and exact scale are froze
 its same-question, same-Realm prior, included in the ordered index prefix and cursor binding. Changing a
 measurement requires a new question ID: mutating an existing definition with retained votes withholds its old
 ranking rather than reinterpreting those votes or borrowing another scale's prior.
+
+## Exact Subject sets
+
+For a finite, separately authorized set, call `observeFigureScope` before enumeration with the selected Realm
+and standard question. Pass that scope and up to 256 distinct routed Subject IDs to
+[`proveFigureBatch`](../realm-rank-figures.ts). Both sides of the batch check live selection authority, even
+when the set is empty. The [keyed read](../realm-rank-figures.sql) observes only the requested homes together.
+It returns a proof per input ID in input order. Search must compare the opaque `basis` on recheck of the
+complete set, bind the same Subject names and security revisions, and enforce current disclosure itself.
+A different query order or join order preserves the basis. Keep the rows and their evidence private.
+
+Single-home and batch proofs check the stored score and canonical name against the exact figure and Subject.
+Count, mean, prior epoch and generation, revision, publication instant and question identity must agree
+within the publication. Deactivation advances generation without advancing the epoch. An intact earlier
+generation supplies no current score. A missing rank for an eligible figure, pending work or contradictory
+publication evidence withholds the result. Zero is a score. Four votes supply no figure.
 
 ## Scored-only results
 

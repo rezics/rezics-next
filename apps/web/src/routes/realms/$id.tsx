@@ -1,4 +1,5 @@
-import { CommunityRouteNotFound, readCommunityRoute } from '../../community/protected-route';
+import { readCommunityRoute } from '../../community/protected-route';
+import { RealmLinkNotFound } from '../../community/realm-link-recovery';
 import { realmReadingSearch } from '../../community/realm-reading-return';
 import { realmCataloguePageSearch } from '../../community/realm-catalogue-entry';
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
@@ -41,7 +42,7 @@ export const Route = createFileRoute('/realms/$id')({
       `/realms/${encodeURIComponent(params.id)}`,
     ),
   errorComponent: ClosedErrorPage,
-  notFoundComponent: CommunityRouteNotFound,
+  notFoundComponent: RealmLinkNotFound,
   component: RealmRoute,
 });
 

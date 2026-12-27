@@ -13,10 +13,13 @@ generation and current release digest/head. These observations and the admitted 
 text and filter bind the continuation. Internal before/after observations retain the original
 request and do not renew its work allowance or grant authority.
 
-The native `readScoredCanonicalPartition` supplies score descending, canonical name ascending
-(missing last, C collation), Subject ID ascending seeks. Search opens the union of canonical
-and scored homes under the complete observation, including `scoredHomes` and
-`canonicalPopulation`. Canonical-only homes must pass the native coverage gate; retained
+The scored order uses score descending, canonical name ascending (missing last, C collation)
+and Subject ID ascending. Search reserves one seek and one row per home in the union of
+`canonicalPopulation` and `scoredHomes` before calling `readScoredCanonicalHeads`. Rating
+brackets the whole opening with complete observations and checks live authority around
+each local seek. Search requires exactly one page per home in observation order, canonical
+homes first and remaining scored homes next. It uses `readScoredCanonicalPartition` for
+single-home refills. Canonical-only homes must pass the native coverage gate. Retained
 scored-only homes must prove their scored set empty. Missing or stale canonical publication
 remains `index_not_ready`, even on an empty continuation.
 
@@ -29,26 +32,19 @@ same raw allowance before the next head is read. Accepted rows return as partiti
 to the existing outer merge and three-round useful-page collector. A short scored window
 permits the unscored complement only after complete empty seeks retire every scored frontier.
 
-The native `readCanonicalPartition` supplies bounded name/ID seeks across the complete
-canonical Subject population, independent of Realm membership, threads and Spaces. Each raw
-row carries native figure eligibility, including proven absence. Search validates the complete
-figure before suppressing a scored row from the unscored complement; zero remains scored.
-Canonical Subject and figure evidence retain their native snapshots. Indexed absence and a
-fetched scored prefix prove neither membership nor exhaustion. Only complete empty native
-seeks retire homes. A short page alone cannot establish exhaustion.
+With an active prior, [Rating’s disjoint seek](../rating/cost-realm-order.md#unscored-canonical-seek)
+skips entire runs of already scored Subjects before admitting a canonical candidate. A zero score
+belongs to the scored phase. A four-vote Subject remains a candidate with no disclosed figure.
+An inactive prior uses the complete raw `readCanonicalPartition` and exact figure proofs.
+The underlying catalogue includes every occupied Semantic home, independent of Realm membership,
+threads and Spaces. The same name/ID merge applies to both paths.
 
-After scored exhaustion, a filled page that consumed its entire uninterrupted canonical
-window may spend each remaining collector round on one raw head. A probe advances the
-existing unscored cursor only over a current scored repeat that also passes live Subject
-disclosure and the predicate. It stops before any other head without refilling. Unused
-lookahead, a disclosure gap or insufficient raw, seek or row allowance prevents further
-advance. A complete empty seek across all homes can close a filled last page, including
-when the final canonical window also returned rows.
-
-At limit one, the last of eleven scored works can consume two canonical repeats and probe
-two more. Seven repeats and the first unscored work then fit in the next three rounds.
-Fourteen scored works in that same order can still block Next. No progress survives a
-failed request and previously issued cursors keep their original positions.
+A private run boundary never becomes a Search cursor. A full page followed by a useful
+unconsumed head retains the last selected key, even across the phase boundary. Only an
+empty seek on every home proves exhaustion. A remaining round may probe for exhaustion
+without advancing past a head. Gaps in disclosure or insufficient allowance block that probe.
+Long runs of rejected predicates or Subject denials can still exhaust a request. No reader
+progress survives an interruption.
 
 [realm-rating-native-read.ts](realm-rating-native-read.ts) evaluates the full admitted predicate
 on current facts through `checkHits`, with the original filter expression and `currentText`.
@@ -103,13 +99,15 @@ with the existing Content owner. The callable alone does not establish publicati
 
 For P homes in the canonical/scored union and R selected raw scored rows, the scored merge
 retains one head per home plus the requested window and reserves at most P+R seeks and rows.
-It keeps these frontiers through predicate refills. The unscored merge retains at most 16 rows
+It keeps these frontiers through predicate refills. [Rating's inventory work](../rating/cost-realm-order.md#scored-canonical-call-and-update-protocol)
+is O(P) for the entire opening and O(P) per single-home refill. Scanning heads adds O(PR)
+comparisons. The unscored merge retains at most 16 rows
 per canonical home plus raw window B, reserving at most P+B seeks and 16P+16B rows per raw
-window. P <= 4096 and B <= 200; native reobservations add O(P) metadata work per seek. The
+window. P <= 4096 and B <= 200. Each unscored seek adds O(P) observation work. The
 unchanged request caps permit at most three outer calls per phase, 6*4096+600 seeks,
 51*4096+9600 reserved rows, and
 min(600, 3*B0) selected raw candidates, where B0 is its first requested window. Empty seeks,
-unused buffered candidates, suppressed rows and predicate rejects do not refund work. A cap
+unused buffered candidates and predicate rejects do not refund work. A cap
 hit is unavailable, never successful exhaustion. Current source, relation and analyzer work
 retain their existing bounded batches and share the request deadline.
 

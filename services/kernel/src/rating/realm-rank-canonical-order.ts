@@ -10,13 +10,16 @@ export type RealmRankScoredCanonicalKey = Readonly<{
   name: string | null;
   subjectId: string;
 }>;
-export type RealmRankScoredCanonicalRequest = Readonly<{
+export type RealmRankScoredOpening = Readonly<{
   realmId: string;
   questionId: string;
-  partition: number;
   after: RealmRankScoredCanonicalKey | null;
-  limit: number;
 }>;
+export type RealmRankScoredCanonicalRequest = RealmRankScoredOpening &
+  Readonly<{
+    partition: number;
+    limit: number;
+  }>;
 export type RealmRankScoredCanonicalPage = Readonly<{
   partition: number;
   epoch: number;
@@ -29,23 +32,18 @@ export type RealmRankScoredCanonicalPage = Readonly<{
     }>)[];
 }>;
 
-const storedScore = /^(?:[0-9](?:\.[0-9]{1,4})?|10(?:\.0{1,4})?)$/;
-function validName(name: unknown): name is string | null {
+export const storedScore = /^(?:[0-9](?:\.[0-9]{1,4})?|10(?:\.0{1,4})?)$/;
+export function validName(name: unknown): name is string | null {
   return name === null || (typeof name === 'string' && name.length <= 512 && name.isWellFormed());
 }
 
-export function copyScoredCanonicalRequest(input: RealmRankScoredCanonicalRequest): RealmRankScoredCanonicalRequest {
-  const request = { ...input, after: input.after === null ? null : { ...input.after } };
-  if (
-    routeOf(request.realmId) === null ||
-    routeOf(request.questionId) === null ||
-    !Number.isInteger(request.partition) ||
-    request.partition < 0 ||
-    request.partition > 4095 ||
-    !Number.isInteger(request.limit) ||
-    request.limit < 1 ||
-    request.limit > 200
-  )
+export function copyScoredOpening(input: RealmRankScoredOpening): RealmRankScoredOpening {
+  const request = {
+    realmId: input.realmId,
+    questionId: input.questionId,
+    after: input.after === null ? null : { ...input.after },
+  };
+  if (routeOf(request.realmId) === null || routeOf(request.questionId) === null)
     throw new ProblemError('invalid_request');
   const after = request.after;
   // The merged boundary can come from any home. Only returned rows must belong to this partition.
@@ -60,17 +58,36 @@ export function copyScoredCanonicalRequest(input: RealmRankScoredCanonicalReques
   return request;
 }
 
+export function copyScoredCanonicalRequest(input: RealmRankScoredCanonicalRequest): RealmRankScoredCanonicalRequest {
+  const { partition, limit } = input;
+  if (
+    !Number.isInteger(partition) ||
+    partition < 0 ||
+    partition > 4095 ||
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > 200
+  )
+    throw new ProblemError('invalid_request');
+  return { ...copyScoredOpening(input), partition, limit };
+}
+
 /** Called only between the factory's complete before/after authority and publication observations. */
 export async function readScoredCanonicalPartition(
   client: PoolClient,
   input: RealmRankScoredCanonicalRequest,
-  observation: RealmRankOrderObservation,
+  observation: Pick<RealmRankOrderObservation, 'questionIdentity' | 'priorGeneration' | 'priorEpoch'>,
+  canonicalHome: RealmRankOrderObservation['canonicalPopulation']['homes'][number] | undefined,
+  publicationHome: RealmRankOrderObservation['scoredHomes'][number] | undefined,
   home: Readonly<{ epoch: number; position: bigint }>,
 ): Promise<RealmRankScoredCanonicalPage> {
-  const canonicalHome = observation.canonicalPopulation.homes.find(({ partition }) => partition === input.partition);
-  const publicationHome = observation.scoredHomes.find(({ partition }) => partition === input.partition);
   for (const expected of [canonicalHome, publicationHome]) {
-    if (expected && (home.epoch !== expected.epoch || home.position.toString() !== expected.position))
+    if (
+      expected &&
+      (input.partition !== expected.partition ||
+        home.epoch !== expected.epoch ||
+        home.position.toString() !== expected.position)
+    )
       throw new ProblemError('search_restart_required');
   }
   if (!canonicalHome && !publicationHome) throw new ProblemError('search_restart_required');
@@ -169,6 +186,8 @@ export async function readScoredCanonicalPartition(
      ORDER BY (-rank.score),(rank.canonical_name IS NULL),COALESCE(rank.canonical_name,'') COLLATE "C",rank.subject_id`,
     parameters,
   );
+  if (result.rows.length > input.limit || (result.rows.length > 0 && !publicationHome))
+    throw new ProblemError('index_not_ready');
   const multiplier = input.questionId === STANDARD_QUESTION_ID ? 1 : 2;
   return {
     ...base,

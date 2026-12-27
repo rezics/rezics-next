@@ -6,7 +6,7 @@ not a proxy for complete Search ordering.
 
 ## Native order primitives and complete Search readiness
 
-`createRealmRankOrderSource.readScoredCanonicalPartition` supplies the additional scored canonical-name seek.
+`createRealmRankOrderSource` supplies scored canonical-name heads and single-home refills.
 Search owns its binding into `realm-rating-native.ts`, complete predicate execution, merge and disclosure. The
 Semantic fixed-cut ID-key rebuild inventory is separate. The bounds below cover delivered Rating source, not
 integration, release, successful complete Search pages or native acceptance. The rebuild scheduling binding
@@ -33,7 +33,7 @@ three from the question snapshot and two from the prior snapshot. Global/standar
 `definitions:read`; admitted custom questions use current owning-Realm readability. Their authority terms must
 remain distinct in growth evidence. Publication digest changes do not change measurement identity.
 
-Each primitive now performs two complete captures, before and after its native read, including an empty figure
+Each inventory-based primitive performs two complete captures, before and after its native read, including an empty figure
 proof. The captures bind selected population, question identity/revision/publication/provenance, prior
 identity/generation/eligibility, Realm authority/revision, rank-publication generation, and the population home's
 epoch/position, plus the canonical population's committed per-home generation and epoch/position. Pending population work refuses observation even if the scored set is empty. Retired questions
@@ -47,7 +47,7 @@ The remaining per-primitive work is bounded as follows, independently of unrelat
 | Scored partition inventory | 4                                 | One home point and at most 4,097 generation rows; the 4,097th fails closed                                                   | At most 4,096 partitions |
 | Scored partition seek      | 5                                 | One home, one generation, at most B rank rows with exact figure and subject point joins (at most 3B physical candidate rows) | B, with B <= 200         |
 | Scored canonical seek      | 5                                 | One home, one generation, one canonical coverage row, at most B rank rows and 2B exact figure/Subject point joins            | B, with B <= 200         |
-| Exact figure proof         | 4 (3 when empty)                  | One home and at most two physical figure/rank rows per requested ID, at most 256 IDs                                         | At most 256 proofs       |
+| Exact figure proof         | 4 (3 when empty)                  | One anchor, then four home points and up to three Subject/figure/rank points per ID for nonempty input                                         | At most 256 proofs       |
 
 The scored seek's exact B-tree equality prefix is
 `(partition_no, question_id, population_id, question_identity, prior_generation)`, followed by the strict
@@ -55,18 +55,28 @@ The scored seek's exact B-tree equality prefix is
 `(question_id, population_id, partition_no)`. A point-joined figure supplies publication-pending state. Ordered
 index work is `O(log N + B)` for one partition's selected prefix, with O(B) retained candidates. The compatibility
 order is not the required canonical score/name/ID order. The existing `public_figure_realm_rank` trigger remains
-the score projection writer; the additional native capture and bounded rebuild below maintain only its name key.
+the score projection writer; native capture and bounded rebuild also maintain its name key and successor bit.
 
 ## Scored canonical call and update protocol
 
-Search calls `source.readScoredCanonicalPartition(actor, { realmId, questionId, partition, after, limit },
-observation, { deadline })` on the existing `createRealmRankOrderSource({ pool, access, tokens })` factory.
-`observation` is the complete result of `source.observe` for the same actor, Realm and question.
-Search opens the union of canonical and scored homes. The method copies the actor, request, continuation and
-observation before suspension and retains the original deadline through the existing bounded read/cleanup path.
-Before and after captures compare the complete canonical homes and committed `scoredHomes`, as well as all
-existing question/prior/publication/provenance/Realm bindings. The native read must match the observed home epoch
-and position. This applies to first, continuation, withheld and empty pages.
+Search opens with `source.readScoredCanonicalHeads(actor, { realmId, questionId, after }, observation, { deadline })`.
+[Rating](realm-rank-observation.ts) indexes both inventories once and seeks one row in every canonical home,
+then every remaining scored home. A successful batch includes an explicit page even for each empty seek.
+The complete capture before and after the batch compares both inventories and all selection evidence, even
+for a union of size zero. The first and last captures also cover the first and last authority checks. Before
+and after every intervening home read, Rating checks the Realm, selected question, prior and population
+home again. Each home transaction independently verifies ownership, epoch, position and publication.
+
+Let U be the size of the union of the P canonical and S scored homes, and D = 2 × max(1, U).
+The opening performs D selection checks, four inventory statements and U serial one-row seeks.
+This costs at most `D(10 + A_R + A_Q) + 4 + 5U` statements including controls and
+`D(7 + R_R + R_Q) + 4P + 6S + 6U` physical relation rows. The two inventory captures return
+`2(P+S)` entries. The indexed expectations and pages use O(P+S) memory.
+
+Search refills with `source.readScoredCanonicalPartition(actor, { realmId, questionId, partition, after, limit },
+observation, { deadline })`. Each refill has its own two complete captures, adding `2F(P+S)` inventory entries
+for F refills. Both calls copy the actor, request, continuation and complete observation from `source.observe`
+before suspension. All reads and cleanup retain the original deadline.
 
 `after` is null or `{ score: string, name: string | null, subjectId: string }`. The merged continuation
 compares against every home, including those with no remaining rows. Only returned subjects must belong
@@ -89,7 +99,7 @@ figure value fail the whole read; joins never discard or refill a candidate. Any
 rows, not a complete score tie. Index positioning is `O(log N+B)`; joined points add `O(B log F+B log T)` for figure
 and Subject relations. Retained memory is `O(P+S+B)`.
 
-A successful scored canonical read costs at most `29 + 2A_R + 2A_Q` statements/control statements and
+A successful single-home scored canonical read costs at most `29 + 2A_R + 2A_Q` statements/control statements and
 `17 + 4P + 6S + 3B + 2R_R + 2R_Q` physical relation rows, B <= 200. These include both complete captures,
 the native home point, generation/coverage points, rank seek and both candidate joins. If Semantic's whole
 population has no Subjects in a retained inventory home, a cursor-independent exact-prefix `LIMIT 1` probe
@@ -112,25 +122,27 @@ of a whole home avoids that omission. Current Subject security and subsequent Se
 `rebuildRealmRankCanonicalOrder(tx, { partition, limit: 200 })` in `realm-rank-convergence.ts` invokes the installed
 native `rating.rebuild_realm_rank_canonical_order` function inside the owning Subject-home command. One invocation
 locks the current active home, Semantic generation and Rating coverage state, then seeks at most 200 rank primary
-keys in `(question_id,population_id,subject_id)` order. It updates only those name keys via the same capture trigger
+keys in `(question_id,population_id,subject_id)` order. It refreshes each name and successor bit via the same capture trigger
 and retains its continuation transactionally. `complete: false` requires another durable command page. An exactly
 full batch requires an empty terminal page. `restart: true` is for the first page of an explicit forced rebuild;
 ordinary continuation omits it. Receipt/replay remains owned by the caller's native command, never by a request.
 
 A changed Semantic generation resets the next bounded pass. Score publications behind its cursor are safe
-because every new/updated score already captures the current name; score deletions need no repair. A missing
+because the same publication also repairs affected edges, including after rank deletion. A missing
 Subject, moved/frozen home, serialization failure or interrupted command cannot advance coverage. The cursor,
 updated keys and completed coverage commit together. Coverage revision is included in the whole publication
 digest, so rebuilding also invalidates in-flight observations. A ready no-op performs no key walk. Total repair
 work is linear in the home's rank population per stable generation, independently bounded per page; persistent
 Subject changes may postpone readiness and never permit stale ordering.
 
-For R consumed rebuild keys, R <= 200, the native function has at most `11 + 4R` statements/cursor controls,
-including its outer call, fetch/close/return and nested trigger SQL, and at most `6 + 4R` physical relation visits.
+For R consumed rebuild keys, R <= 200, the native function has at most `11 + 5R` statements/cursor controls,
+including its outer call, fetch/close/return and nested trigger SQL, and at most `6 + 6R` physical relation visits.
 Charge the owning command's authority, receipt, transaction controls and effects separately. Retained key/cursor
-memory is O(R); indexed update work is O(R log N). Ordinary figure upsert adds at most two capture executions
-(BEFORE INSERT and conflict UPDATE), each with two point reads; deletes add none. Index construction is migration
-DDL work over retained rank rows, not request work. There is no migration data backfill or request-time repair.
+memory is O(R). Indexed update work is O(R log N). Each capture adds a Semantic generation point, the current
+Subject, one strict successor seek and at most one rank PK point, in three statements. Ordinary upsert can invoke
+capture twice (insert and conflict update). Membership repair adds at most four statements (generation lock,
+Subject point, strict predecessor seek, two-key update), five relation visits and two more captures. A deletion
+can find only the surviving predecessor. Indexes and the required bit belong to the initial baseline.
 
 The default worker binds this Rating command to Content's canonical-work effect. Semantic's startup inventory
 and mutation wakes seek the partial index on outstanding homes. Migration records an empty generation-1 seed
@@ -197,12 +209,62 @@ refresh the Subject key transactionally. Those write costs are separate from the
 one canonical name read, and one complete figure proof. There are six canonical frontier observations and four
 scored publication frontier observations in total.
 For a nonempty B-row page the source bound is `58 + 4A_R + 4A_Q` statements/control statements, with 24 transaction
-controls, at most `30 + 12P + 12S + 3B + 4R_R + 4R_Q` physical table rows, and O(P+S+B)
+controls, at most `34 + 12P + 12S + 4B + 4R_R + 4R_Q` physical table rows, and O(P+S+B)
 retained memory. An empty page omits the figure SQL, reducing that statement bound by one. Figure and canonical
 home observations must agree. An inactive prior still requires the complete successful figure read; zero remains
 scored, pending evidence fails closed, and below-threshold figures remain withheld. Raw scored candidates in this
 canonical walk are explicit proofs, not an unscored result or an exhaustion assertion. Current Subject disclosure
 and admitted predicate work remain required before any complete Search page can be released.
+
+## Unscored canonical seek
+
+[The standard-question tail](realm-rank-tail.ts) uses the same observed home, question, population,
+identity, prior generation and epoch as the scored seek. Within that prefix `run_continues` means the
+**immediate next Semantic Subject in the home** has a rank in the prefix. The successor may be hidden or
+redirected. Its identity comes from `subject_canonical_name_seek` and its membership from the exact rank PK.
+No copied neighbor, reader state or per-Realm catalogue exists. The partial `realm_rank_run_end_idx` contains
+only false edges, in ascending canonical name/ID order. Storage is bounded by the number of ranks.
+
+The figure publisher and canonical rebuild are the writers. Membership insertion, prefix change, withdrawal
+and erasure refresh the target and its sole possible incoming edge in the publication transaction after
+writing the home’s question/population generation. This serializes competing publishers. Conflicting fixed
+snapshots abort. The Semantic generation share lock excludes conflicting name changes. A removed Subject
+already invalidated home coverage. Rebuild key order is immaterial because the successor check reads current
+Semantic order and rank PKs, independent of partially rebuilt names. Interrupted coverage cannot authorize a
+jump. The same erasure receipt and revision fence cover the repair.
+
+A home seek checks current completed coverage and publication even on an empty continuation.
+Pending published scores can keep the old generation. An exact prefix probe on
+`public_figure_rank_pending_idx` refuses them. A single recursive statement seeks a strict Semantic head
+after the incoming global key. A current rank jumps to the first end at or after that head. Every jump
+checks both canonical names, local IDs and advancing order. A batch of exact figure proofs confirms both
+ends and every survivor at the same home position. Four votes do not publish a rank. Zero remains ranked.
+
+At b <= 16, consecutive runs have at least one intervening survivor. Hence at most b jumps, b survivors
+and 2b steps including any terminal empty seek. Each step uses one Semantic seek and at most one rank
+point. Each jump adds one end seek and one Subject point. At most 3b distinct IDs require Subject, figure
+and rank points. The figure proof adds four home points and up to 9b key visits. Together with at most
+6b seek and endpoint visits, this costs at most 15b variable visits, independent of the length of a scored prefix. With four
+complete captures, two bounded transactions, two home points and four coverage/publication/pending points,
+budget `57 + 4A_R + 4A_Q` statements including controls and
+`38 + 8P + 12S + 15b + 4R_R + 4R_Q` table rows. Retained memory is O(P+S+b). Search reserves b candidates
+before each seek and charges the actual merged rows, including rejects and unused lookahead. Physical
+acceptance still requires index plans for both opening and continuation under the normal deadline.
+
+## Exact standard Realm batch
+
+For [a finite set](docs/realm-order.md#exact-subject-sets), let B be the number of distinct requested IDs
+(0–256) and H the number of touched Subject homes (H ≤ B). One `observeFigureScope` admission costs a
+selection without either inventory, or `10 + A_R + A_Q` statements including controls and at most
+`7 + R_R + R_Q` table points. Each `proveFigureBatch` repeats that selection twice, including on empty input.
+Nonempty input adds one statement with H exact home, Semantic generation, rank publication and coverage
+joins each, and B exact Subject, figure and rank joins each. The result has B rows. Keyed work uses O(B)
+space and O(B log B) local comparison work for an order-independent digest.
+
+Admission, one nonempty proof and its nonempty closing recheck together require
+`52 + 5(A_R + A_Q)` statements including controls and up to `35 + 5(R_R + R_Q) + 8H + 6B` table points.
+These source counts exclude Search and Subject access and exceed the direct-page statement budget.
+Physical plans, page-wide budgets and release qualification remain unproven.
 
 ## Scored-only compatibility page
 
