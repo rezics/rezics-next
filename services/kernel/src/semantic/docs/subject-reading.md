@@ -74,6 +74,15 @@ Links avoids two, one in preflight and one in the body. The final check for a ma
 a third. Keep the fresh snapshots, historical term support, current Access and Link evidence, redirect and
 source fences. The retained anonymous body has its own proof and saves no point here.
 
+[Display states](../subject-summary-states.sql) keep the same visibility, security and redirect observations.
+Each numbered Subject on a reader without an assigned transaction ID saves one latest-history point.
+Reserve the full fallback for every key. [Current summaries](../current-subject-summaries.ts) first read
+up to 100 distinct originals and then their distinct visible redirect destinations. The authorization
+check and each final verification reread the union. With one verification, 100 covered originals save
+300 points without redirects, 303 with one shared external destination or 600 with 100 distinct external
+destinations. The [single-home display helper](../public-subject-facts.ts) separately accepts up to 256
+IDs per call. Statement counts, response fields and snapshot lifetimes stay unchanged.
+
 ## Item identity metadata
 
 `readItemIdentityVersion` is an internal validation helper for callers that already read the full type through
