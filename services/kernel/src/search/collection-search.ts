@@ -22,6 +22,7 @@ import {
   collectionPredicate,
   collectionWindow,
   openCollectionPage,
+  orderedSelectionInputs,
   type CollectionOrderInput,
   type CollectionSelection,
 } from './collection-order.ts';
@@ -339,6 +340,7 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
     });
     attempt.turn = turn;
     if (turn.kind === 'ready') work = orderedWork(2 * limit + 2, reservation, work.receipt());
+    const prepared = orderedSelectionInputs(predicate, release, !!text);
     const { close, requireLive } = await openCollectionCoverage({
       ...deps,
       actor,
@@ -346,8 +348,7 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
       source: members,
       previous: turn.watermark,
       work,
-      ...(residual && { filter: residual }),
-      text: !!text,
+      prepared,
       ...(selected ? { rating: { realm: selected.realmId } } : global ? { rating: 'global' as const } : {}),
     });
 
@@ -355,6 +356,7 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
       captureCollection(
         {
           ...common,
+          prepared,
           order,
           ...(turn.kind === 'building' && { termsDeadline: deadline }),
         },

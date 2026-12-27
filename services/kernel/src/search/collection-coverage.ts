@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import type { FilterDocument } from '@rezics/filter';
 import type { Pool } from 'pg';
 import { readCollectionReaderCut } from '../access/collection-reader-cut.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
@@ -10,6 +9,7 @@ import { readCollectionRatingChanges } from '../rating/collection-changes.ts';
 import type { Access, AccountActor } from '../request/access.ts';
 import { openCollectionBarrier, readCollectionChanges } from '../semantic/collection-changes.ts';
 import { COLLECTION_CHANGE_LOOKAHEAD, changeStamp, collectionChangePrefix } from './collection-change-prefix.ts';
+import type { orderedSelectionInputs } from './collection-order.ts';
 import type { ScopeWork } from './scope-work.ts';
 
 type Options = Readonly<{
@@ -21,8 +21,7 @@ type Options = Readonly<{
   source: OrderedCollectionSource;
   previous: string | null;
   work: ScopeWork;
-  filter?: FilterDocument;
-  text?: boolean;
+  prepared: ReturnType<typeof orderedSelectionInputs>;
   rating?: 'global' | Readonly<{ realm: string }>;
 }>;
 
@@ -52,7 +51,7 @@ function unavailable(): never {
 function checkpoint(lineage: string, reader: string) {
   if (!lineage || !reader) unavailable();
   const key = createHash('sha256')
-    .update(JSON.stringify([1, lineage, reader]))
+    .update(JSON.stringify([2, lineage, reader]))
     .digest('hex');
   return {
     encode: (n: bigint) => key + '.' + n,
@@ -61,25 +60,6 @@ function checkpoint(lineage: string, reader: string) {
       return changeStamp(value.slice(key.length + 1));
     },
   };
-}
-
-function dependencies(filter?: FilterDocument) {
-  let statements = false;
-  let foreign = false;
-  function visit(doc: FilterDocument) {
-    if ('and' in doc) doc.and.forEach(visit);
-    else if ('or' in doc) doc.or.forEach(visit);
-    else if ('not' in doc) visit(doc.not);
-    else if ('statement' in doc) {
-      statements = true;
-      // A canonical alias or a relation target can change outside the member set.
-      // Without a retained list of those dependencies require a quiet Semantic cut.
-      const s = doc.statement;
-      if ('in' in s || s.qualifiers?.some((qualifier) => 'in' in qualifier)) foreign = true;
-    }
-  }
-  if (filter) visit(filter);
-  return { statements, foreign };
 }
 
 async function intersects(source: OrderedCollectionSource, work: ScopeWork, ids: string[]) {
@@ -98,7 +78,7 @@ async function intersects(source: OrderedCollectionSource, work: ScopeWork, ids:
 export async function openCollectionCoverage(options: Options) {
   const { pool, actor, access, clock = systemClock, deadline, work, source, previous, rating } = options;
   const context = { pool, deadline, charge: work.consume.bind(work) };
-  const { statements, foreign } = dependencies(options.filter);
+  const { statements, foreign } = options.prepared;
   requireAccessDeadline(deadline);
   const reader = (await readCollectionReaderCut(access, actor, context, clock)) ?? unavailable();
   const barrier = await openCollectionBarrier(context);
@@ -118,7 +98,7 @@ export async function openCollectionCoverage(options: Options) {
 
   async function check(from: bigint, opening: boolean) {
     const range = { ...context, after: String(from), limit: COLLECTION_CHANGE_LOOKAHEAD };
-    const semantic = await readCollectionChanges({ ...range, statements: statements || !!options.text });
+    const semantic = await readCollectionChanges({ ...range, statements });
     if (semantic.lineage !== barrier.lineage) restart();
     const scores = rating ? await readCollectionRatingChanges({ ...range, rating }) : undefined;
     const { ids, through } = collectionChangePrefix(semantic, scores, from, start, foreign);

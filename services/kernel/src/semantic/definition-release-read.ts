@@ -82,11 +82,29 @@ function validated(value: unknown): Release {
   return value as Release;
 }
 
+/**
+ * Gather every disclosed digest that can affect the ordered predicate, before
+ * historical normalization can discard a value and decide a negative.
+ */
+export function orderedStatementDigests(
+  rows: readonly { property: string; release: string }[],
+  properties?: ReadonlySet<string>,
+) {
+  if (!properties) return;
+  const required = new Set<string>();
+  for (const row of rows) {
+    if (!properties.has(row.property)) continue;
+    if (!row.release) throw new Error('Missing selected statement definition');
+    required.add(row.release);
+  }
+  return required;
+}
+
 /** A cache hit reads the digest only. The cache stores validated, digest-checked bodies, and a release is immutable. */
 export async function readRelease(
   pool: Pool | CommandTransaction,
   digest: string,
-  options: { composed?: boolean } = {},
+  options: { composed?: boolean | 'global' } = {},
 ): Promise<Release | null> {
   return (await readReleaseLayer(pool, digest, options))?.release ?? null;
 }
@@ -95,7 +113,7 @@ export async function readRelease(
 export async function readReleaseLayer(
   db: Db,
   digest: string,
-  options: { composed?: boolean } = {},
+  options: { composed?: boolean | 'global' } = {},
 ): Promise<Layer | null> {
   if (DIGEST.exec(digest)?.[0] !== digest) return null;
   const cached = releases.get(digest);
@@ -104,11 +122,12 @@ export async function readReleaseLayer(
       nativeSourceQuery(client, releaseExists, { route: 0, digest }, { name: 'semantic_release_exists_v1' });
     const found = await (db instanceof Pool ? withReadStatement(db, exists) : exists(db));
     if (found) return baseLayer(digest, cached);
-    return options.composed === false ? null : readComposedLayer(db, digest);
+    return options.composed === false ? null : readComposedLayer(db, digest, options.composed === 'global');
   }
   return definitionRead(db, async (client) => {
     const row = await nativeSourceQuery(client, releaseRead, { route: 0, digest });
-    if (!row) return options.composed === false ? null : readComposedLayer(client, digest);
+    if (!row)
+      return options.composed === false ? null : readComposedLayer(client, digest, options.composed === 'global');
     const release = validated(row.body);
     if (releaseDigest(release) !== digest) throw new Error('Stored definition release digest mismatch');
     verifyBody(release, digest);
@@ -624,11 +643,11 @@ function readComposite(db: Db, digest: string) {
 }
 
 /** Resolve a native composed row and every parent under the same visibility and lineage observation. */
-async function readComposedLayer(db: Db, digest: string): Promise<Layer | null> {
+async function readComposedLayer(db: Db, digest: string, globalOnly: boolean): Promise<Layer | null> {
   return definitionRead(db, async (client) => {
     const row = await readComposite(client, digest);
     if (!row) return null;
-    const parent = await readReleaseLayer(client, row.parent_digest);
+    const parent = await readReleaseLayer(client, row.parent_digest, globalOnly ? { composed: 'global' } : {});
     if (!parent) return null;
     const context = row.extension_context_id;
     if (context !== GLOBAL_CONTEXT) {
@@ -645,6 +664,9 @@ async function readComposedLayer(db: Db, digest: string): Promise<Layer | null> 
         [row.extension_route, context, row.extension_digest],
       );
       if (!eligible.rowCount) return null;
+      // A Global writer can reuse a digest first registered by a community. Its owner
+      // can expire without a write, even when the derived body is already warm.
+      if (globalOnly) throw new ProblemError('unsupported_query');
     }
     const key = compositionKey(row.parent_digest, row.extension_digest);
     let body = composed.get(key);

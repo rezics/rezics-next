@@ -1448,21 +1448,42 @@ DECLARE
   new_route integer;
   old_key uuid;
   new_key uuid;
+  old_context uuid;
+  new_context uuid;
+  global_context constant uuid := '00000000-0000-8000-8000-000000000000';
   local_key boolean := TG_ARGV[0] IN ('base','statement');
-  statements_only boolean := TG_ARGV[0] IN ('statement','source','composite');
+  statements_only boolean := TG_ARGV[0] IN ('statement','source','context','composite');
 BEGIN
   IF TG_ARGV[0]='reset' THEN
     RAISE EXCEPTION 'Collection change floors cannot be removed' USING ERRCODE='23514';
   END IF;
   IF TG_OP<>'INSERT' THEN
-    IF TG_ARGV[0]='composite' THEN old_route := OLD.extension_route;
-    ELSE old_route := OLD.route; END IF;
+    IF TG_ARGV[0]='composite' THEN
+      old_route := OLD.extension_route;
+      old_context := OLD.extension_context_id;
+    ELSE
+      old_route := OLD.route;
+      IF TG_ARGV[0]='context' THEN old_context := OLD.context_id; END IF;
+    END IF;
     IF local_key THEN old_key := OLD.subject_id; END IF;
   END IF;
   IF TG_OP<>'DELETE' THEN
-    IF TG_ARGV[0]='composite' THEN new_route := NEW.extension_route;
-    ELSE new_route := NEW.route; END IF;
+    IF TG_ARGV[0]='composite' THEN
+      new_route := NEW.extension_route;
+      new_context := NEW.extension_context_id;
+    ELSE
+      new_route := NEW.route;
+      IF TG_ARGV[0]='context' THEN new_context := NEW.context_id; END IF;
+    END IF;
     IF local_key THEN new_key := NEW.subject_id; END IF;
+  END IF;
+  -- Ordered predicates admit only published roots and registered Global
+  -- ancestors. A mixed move still fences both sides. Holder changes,
+  -- imported fences, erasure and truncation keep their independent cuts.
+  IF TG_ARGV[0] IN ('context','composite') AND
+     (TG_OP='INSERT' OR old_context<>global_context) AND
+     (TG_OP='DELETE' OR new_context<>global_context) THEN
+    RETURN NULL;
   END IF;
   -- Lock a moved pair in key order. A same-key change needs one allocation.
   IF old_route IS NOT NULL AND (new_route IS NULL OR old_route<new_route OR
@@ -20652,7 +20673,7 @@ ALTER TABLE semantic.collection_change ENABLE ALWAYS TRIGGER collection_change_c
 -- Name: context collection_change_context; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER collection_change_context AFTER INSERT OR DELETE OR UPDATE ON semantic.context FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('source');
+CREATE TRIGGER collection_change_context AFTER INSERT OR DELETE OR UPDATE ON semantic.context FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('context');
 
 ALTER TABLE semantic.context ENABLE ALWAYS TRIGGER collection_change_context;
 
@@ -20661,7 +20682,7 @@ ALTER TABLE semantic.context ENABLE ALWAYS TRIGGER collection_change_context;
 -- Name: context_extension collection_change_context_extension; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER collection_change_context_extension AFTER INSERT OR DELETE OR UPDATE ON semantic.context_extension FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('source');
+CREATE TRIGGER collection_change_context_extension AFTER INSERT OR DELETE OR UPDATE ON semantic.context_extension FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('context');
 
 ALTER TABLE semantic.context_extension ENABLE ALWAYS TRIGGER collection_change_context_extension;
 
@@ -20670,7 +20691,7 @@ ALTER TABLE semantic.context_extension ENABLE ALWAYS TRIGGER collection_change_c
 -- Name: context_extension_activation collection_change_context_extension_activation; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER collection_change_context_extension_activation AFTER INSERT OR DELETE OR UPDATE ON semantic.context_extension_activation FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('source');
+CREATE TRIGGER collection_change_context_extension_activation AFTER INSERT OR DELETE OR UPDATE ON semantic.context_extension_activation FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('context');
 
 ALTER TABLE semantic.context_extension_activation ENABLE ALWAYS TRIGGER collection_change_context_extension_activation;
 

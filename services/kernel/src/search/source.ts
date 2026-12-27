@@ -238,6 +238,9 @@ export interface SubjectSource {
   ): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
   /** Complete native text and language fallback for simple catalogue pages. Null requests the full Source. */
   readCandidateTerms?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
+  /** Require published or Global ancestry for the named selection inputs, even
+   * when a current value would be discarded. The bounded packet already proves roots. */
+  forOrderedSelection?(properties: ReadonlySet<string>): Pick<SubjectSource, 'read' | 'readCandidateTerms'> | null;
   /** One routed cut including every requested scalar. Null requires the complete ordinary reader. */
   readCollectionCandidates?(
     ids: readonly string[],

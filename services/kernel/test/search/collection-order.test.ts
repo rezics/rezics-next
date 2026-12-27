@@ -8,6 +8,7 @@ import {
   collectionPredicate,
   collectionWindow,
   openCollectionPage,
+  orderedSelectionInputs,
   type CollectionOrderInput,
 } from '../../src/search/collection-order.ts';
 import {
@@ -149,6 +150,74 @@ function fixture() {
   }
   return { input, subjects, population, read };
 }
+
+test('prepared text and a scalar veto require the original source at both captures, even for an empty page', async () => {
+  const { input, population } = fixture();
+  population.subjectIds = [a];
+  const veto: FilterDocument = {
+    not: { statement: { property: 'schema:wordCount', range: { type: 'quantity', unit: '1', gte: '100' } } },
+  };
+  const predicate = collectionPredicate(veto, release);
+  const prepared = orderedSelectionInputs(predicate, release, true);
+  expect(prepared.foreign).toBeFalse();
+  expect(prepared.statements).toBeTrue();
+  const selection = { ...input, prepared, filter: veto };
+  await expect(captureCollection(selection, predicate, population)).rejects.toMatchObject({ code: 'index_not_ready' });
+  const opened: string[][] = [];
+  let expired = false;
+  input.source.forOrderedSelection = (properties) => ({
+    async read(home, ids) {
+      opened.push([...properties]);
+      if (expired) throw new Error('expired origin');
+      return input.source.read(home, ids);
+    },
+  });
+  const cut = await captureCollection(selection, predicate, population);
+  expect(cut.rows).toEqual([]);
+  expired = true;
+  await expect(cut.finalize()).rejects.toThrow('expired origin');
+  expect(opened).toEqual(Array(2).fill(['schema:name', 'schema:alternateName', 'schema:wordCount']));
+  expect((await captureCollection({ ...input, filter: veto }, predicate, population)).rows).toEqual([]);
+});
+
+test('simple prepared text uses guarded terms while only a bare local code can ignore unrelated changes', async () => {
+  const { input, population } = fixture();
+  population.subjectIds = [b];
+  delete input.filter;
+  input.order = { kind: 'name' };
+  input.termsDeadline = options.now + 1;
+  const predicate = collectionPredicate(undefined, release);
+  input.prepared = orderedSelectionInputs(predicate, release, true);
+  const home = subjectPartition(b);
+  let calls = 0;
+  input.source.forOrderedSelection = (properties) => ({
+    async readCandidateTerms(ids) {
+      expect([...properties]).toEqual(['schema:name', 'schema:alternateName']);
+      calls++;
+      return new Map([[home, await input.source.read(home, ids)]]);
+    },
+    async read() {
+      throw new Error('unexpected full read');
+    },
+  });
+  const cut = await captureCollection(input, predicate, population);
+  expect(cut.rows.map((row) => row.point.subject.id)).toEqual([b]);
+  await cut.finalize();
+  expect(calls).toBe(2);
+  const activation = {
+    ...release,
+    release: {
+      ...release.release,
+      properties: { ...release.release.properties, 'schema:inLanguage': { datatype: 'string' } },
+    },
+  };
+  const local: FilterDocument = { not: { statement: { property: 'schema:inLanguage', in: ['en'] } } };
+  const dependencies = (doc?: FilterDocument) =>
+    orderedSelectionInputs(collectionPredicate(doc, activation), activation, false);
+  expect(dependencies()).toEqual({ properties: new Set(), statements: false, foreign: false });
+  expect(dependencies(local)).toEqual({ properties: new Set(['schema:inLanguage']), statements: true, foreign: false });
+  expect(dependencies({ or: [local, filter] }).foreign).toBeTrue();
+});
 
 test('sealed order preserves zero, missing names and equal scores across an exact page boundary', async () => {
   const { input, population, subjects } = fixture();
