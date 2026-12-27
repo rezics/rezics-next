@@ -2,6 +2,23 @@
 
 Check overview, individual sources, alternate views and relations. [Coverage map](README.md)
 
+## Creative assets and software
+
+| Decision | Viewer | Story |
+| --- | --- | --- |
+| Choose 3D models. Limit glTF results to 35,000 triangles and CC-BY-4.0. Follow the matching lantern version in apps/web/src/stories/discover/search/creative-assets.stories.tsx#LanternVersion. | anonymous | apps/web/src/stories/discover/search/creative-assets.stories.tsx#Browse |
+| Compare North Quay lantern 1.2 with 1.1. Distinguish the GLB file record from the published glTF location. | signed in | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#ReusableLantern |
+| Check the sprite sheet’s 4 × 2 grid and 32 px cells before applying local PNG details to the draft. | contributor | apps/web/src/stories/catalogue/changes-and-corrections/catalogue-create.stories.tsx#AssetFileDetails |
+| Pick the Linux build from same-name ZIP files in one Fieldnotes release. Check the selected file’s requirements. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#BuildChoices |
+
+## Ratings and classification
+
+| Decision | Viewer | Story |
+| --- | --- | --- |
+| Rate how distinct the two narrators sound on a 0–4 scale alongside the overall book rating. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#NarrationRating |
+| Find the cited writing style score on a five-point scale when the overall question has the same label. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#CitedWritingStyle |
+| Check what “Time loop” means without leaving a tag assessment in progress. | signed in | apps/web/src/stories/subjects/work-profiles/work-tag-reading.stories.tsx#AssessTags |
+
 ## Subject Sources visit
 
 The Upstream updates region on the Global Subject Sources route is covered by the illustrative
@@ -52,11 +69,21 @@ links the installed Web and native checks.
 | apps/web/src/routes/subjects/$id_.$slug.tsx | spoilers shown | member or visitor as applicable | missing | missing |
 | apps/web/src/routes/subjects/$id_.$slug.tsx | view tab | member or visitor as applicable | missing | missing |
 | apps/web/src/routes/subjects/$id_.$slug.tsx | Library Collection menu open | member | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#CollectionMenuOpen | apps/web/src/stories/subjects/subject-page/subject.stories.tsx#CollectionMenuOpen |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | Realm context | member or visitor as applicable | missing | missing |
 | apps/web/src/routes/subjects/$id_.$slug.tsx | merged subject | member or visitor as applicable | missing | missing |
 | apps/web/src/routes/subjects/$id_.$slug.tsx | redirected subject | member or visitor as applicable | missing | missing |
 | apps/web/src/routes/subjects/$id_.$slug.tsx | agent subject | member or visitor as applicable | missing | missing |
 | apps/web/src/routes/subjects/$id_.$slug.tsx | cover viewer | member or visitor as applicable | missing | missing |
+
+### Realm readings
+
+Start in [Realm Works](realms.md#realm-by-address) or open the novel by ID and slug. Follow Sources from that reading.
+
+| Decision | Viewer | Story |
+| --- | --- | --- |
+| Check the east club’s selected synopsis and citation. | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#SelectedNovel |
+| Compare the west club’s inherited reading of the same novel. | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#Inherited |
+| Decide where to go when access changes on the way to Sources. | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#AccessLostAtSources |
+| Identify the selected Realm and compare the global fallback. | signed in | apps/web/src/stories/subjects/subject-page/subject-context.stories.tsx#SelectedRealm, apps/web/src/stories/subjects/subject-page/subject-context.stories.tsx#GlobalFallback |
 
 ## Named Subject view
 

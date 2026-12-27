@@ -2,6 +2,13 @@
 
 Check private copies, loans, follows, import, progress and undo. [Coverage map](README.md)
 
+## My ratings
+
+| Decision | Viewer | Story |
+| --- | --- | --- |
+| Edit the final-chapter answer on Kokoro. Two other questions share its title, including one on a different scale. | member | apps/web/src/stories/library/reading-activity/own-votes.stories.tsx#SimilarQuestions |
+| Inspect those answers when editing is unavailable. | read-only member | apps/web/src/stories/library/reading-activity/own-votes.stories.tsx#ReadOnlyMatchingAnswers |
+
 ## Library Collections
 
 | Route | State | Viewer | Story |
