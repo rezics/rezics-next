@@ -379,6 +379,12 @@ test('Questions restores only the originating link in a continued Realm window',
       const replyReturn = new URL(activity.href).searchParams.get('subjectReturn');
       expect(subjectPublicationReturn(replyReturn, [subject.id], 'en', question.id)).toBe(visitHref + replies);
       expect(subjectPublicationReturn(replyReturn, [subject.id], 'en', direct.id)).toBeUndefined();
+      // Accepting an answer in the Thread can remove a formerly visible reply target.
+      await render(`#subject-replies-${quoteId}`);
+      expect(document.activeElement?.id).toBe('subject-community-feed');
+      const missing = host.querySelector('#subject-community-feed [role="status"] a');
+      expect(missing?.getAttribute('href')).toBe(`${address}/questions?realm=${realm.id}#subject-community-feed`);
+      expect(missing?.parentElement?.textContent).toContain('This question isn’t on this page.');
       await render(`#subject-question-${quoteId}`);
       expect(document.activeElement?.id).toBe('subject-community-feed');
     } finally {

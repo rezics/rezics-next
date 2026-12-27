@@ -273,6 +273,9 @@ own ordered source. Each step can stop inside a long conversation. Follow **Next
 after a short or empty window. A result offers the current Post and the exact matching
 revision. Open either in another tab. A Subject link returns to the originating window,
 using its specific row when present. A Thread beyond that window returns to the feed.
+If a previously listed discussion disappears, explain the change at the feed and offer
+the first page with the same filters. This also applies when an answer changes while
+the reader is following a reply and the discussion now falls outside the selection.
 
 The reply phrase, excerpts and search positions live in the current visit. Closing,
 editing the query or changing the reader drops them and cancels pending reads. Opening

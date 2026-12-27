@@ -656,7 +656,9 @@ export function SubjectDiscussionView({
                 ':scope > a[data-content-item-link="subject-question"], :scope > a[data-content-item-link="subject-opening"], a[data-book-review-return=""]',
               )
           : null;
-      setMissingFrom(!reply && !link && feed.state === 'ready' ? { visit: visitHref, question } : undefined);
+      setMissingFrom(
+        !link && feed.state === 'ready' ? { visit: visitHref, question: question || (reply && questions) } : undefined,
+      );
       const active = document.activeElement;
       if (
         active &&
@@ -691,7 +693,7 @@ export function SubjectDiscussionView({
       region.removeEventListener('focusin', reveal);
       view?.removeEventListener('hashchange', restore);
     };
-  }, [feed, visitHref, routeHash, locale, read.now, router, rowActions?.reader]);
+  }, [feed, visitHref, routeHash, locale, read.now, router, rowActions?.reader, questions]);
   const publishHref = authoring
     ? subjectPublicationHref({
         locale,
