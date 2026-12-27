@@ -43,7 +43,7 @@ export function AuthorFields({
   }
   return (
     <div data-author-fields ref={region} className="grid min-w-0 gap-2 text-sm">
-      {entries.length > 0 && <p className="text-muted-foreground">{m.cite_author_scope({}, o)}</p>}
+      {!conflict && entries.length > 0 && <p className="text-muted-foreground">{m.cite_author_scope({}, o)}</p>}
       {conflict && <p role="alert">{m.cite_author_conflict({}, o)}</p>}
       {entries.map((author, index) => {
         const label = m.cite_author_number({ number: index + 1 }, o);
