@@ -15,18 +15,23 @@ function enter(context: PageStoryContext) {
   };
 }
 
-const meta = {
-  title: 'Discover/Search/Creative assets',
-  parameters: { layout: 'fullscreen' },
-  render: () => (
+const prepareBeaconSearch = () => prepareAssetSearch(true);
+function browse(prepareFixture: typeof prepareAssetSearch) {
+  return (
     <PageStory
       prepareSessionOnEntry
       visitor="Signed Out"
       path="/discover"
-      prepareFixture={prepareAssetSearch}
+      prepareFixture={prepareFixture}
       onReady={enter}
     />
-  ),
+  );
+}
+
+const meta = {
+  title: 'Discover/Search/Creative assets',
+  parameters: { layout: 'fullscreen' },
+  render: () => browse(prepareAssetSearch),
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -83,6 +88,36 @@ export const LanternVersion: Story = {
     router.history.back();
     await waitFor(() => expect(router.state.location.publicHref).toBe(search));
     await waitFor(() => expect(canvas.getByRole('link', { name: version })).toHaveFocus());
+  },
+};
+
+export const MimeFormat: Story = {
+  name: 'Find a GLB model by its exact MIME type',
+  tags: ['!dev', 'interaction'],
+  render: () => browse(prepareBeaconSearch),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const format = 'GLB (glTF) · model/gltf-binary';
+    const other = 'North Quay lantern · 1.2';
+    await userEvent.click(await canvas.findByRole('link', { name: m.rw_catalogue_code_model() }));
+    await canvas.findByRole('link', { name: other });
+    await expect(
+      await canvas.findByText(format, { selector: '[data-property="schema:encodingFormat"]' }),
+    ).toBeVisible();
+    await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_models() }));
+    await userEvent.click(await page.findByRole('checkbox', { name: format }));
+    await userEvent.click(page.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
+    await waitFor(() =>
+      expect(assetSearchRequest()?.filter).toEqual({
+        and: [types, code('rezics:assetKind', 'model'), code('schema:encodingFormat', 'model/gltf-binary')],
+      }),
+    );
+    await waitFor(() => expect(canvas.queryByRole('link', { name: other })).toBeNull());
+    await expect(await canvas.findByRole('link', { name: (name) => name.includes(format) })).toBeVisible();
+    const target = await canvas.findByRole('link', { name: 'Beacon housing · 1.0' });
+    await expect(target.getAttribute('href')).toContain(gameId(435));
+    const search = new URL(visit!.router.state.location.publicHref, location.origin).searchParams;
+    await expect(search.getAll('f.schema:encodingFormat')).toEqual(['model/gltf-binary']);
   },
 };
 

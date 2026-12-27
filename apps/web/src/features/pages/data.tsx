@@ -94,8 +94,8 @@ import {
 } from './shared';
 import { DocumentValue } from './document-value';
 import { LanguageTag, SPOILER_PROPERTY, SpoilerBlur, type ValueLabels } from './values';
-import { publicPublicationStatements, type PublicationOverlayReading } from './subject-metadata';
-import { BookLength, bookLengthLabels } from '../../subject/book-length';
+import type { PublicationOverlayReading } from './subject-metadata';
+import { RecordedBookLength } from './recorded-book-length';
 
 type CoreMessages = {
   unknown: string;
@@ -631,17 +631,6 @@ function subjectHeader(
     />
   );
   if (literary && options.bookLead) {
-    const lengths = bookLengthLabels(subject.type, options.locale, (property) => {
-      const candidates = (subject.statements[property] ?? []).filter((entry) => entry.rank !== 'deprecated');
-      if (candidates.length !== 1) return;
-      const [statement] = publicPublicationStatements(subject, property, options.reader, options.locale);
-      if (
-        statement?.property.id === property &&
-        statement.property.data_type === 'quantity' &&
-        statement.value.type === 'value'
-      )
-        return statement.value.content;
-    });
     return (
       <SubjectDetailLead
         family="book"
@@ -679,7 +668,7 @@ function subjectHeader(
             {creators.length > 0 && (
               <CreatorByline creators={creators} locale={options.locale} creditsHref={options.bookLead.creditsHref} />
             )}
-            <BookLength lengths={lengths} />
+            <RecordedBookLength subject={subject} reader={options.reader} locale={options.locale} />
             {options.bookLead.edition && publication}
             {options.bookLead.parentWork}
             <WorkRatingHeadline

@@ -2,15 +2,16 @@ import { withDocumentIds, type DocumentNode, type DocumentSnapshot } from '@rezi
 import type { EditorEditPosition, EditorEditPositionRestorer } from '@rezics/editor';
 import { BottomSheet } from '@rezics/ui/bottom-sheet';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
+import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { BookOpenCheck, Download } from 'lucide-react';
+import { BookOpenCheck, ChevronDown, Download } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { exactRevisionHref, isExactRevisionCitation } from './exact-revision-href';
-import { projectPostReading } from './post-reference-list';
+import { exactRevisionHref } from './exact-revision-href';
 import { isPublicationScopeId, type SubjectPublicationScope } from './publication-scope';
+import { citationsFor, type Citation } from './review-source-citations';
 import { checkReviewSources, sourceWindow, type SourceReport } from './review-sources-read';
 
 type Props = {
@@ -30,22 +31,40 @@ const anonymousFetch = ((input, init) =>
     cache: 'no-store',
   })) as typeof fetch;
 
-function citationsFor(body: DocumentSnapshot) {
-  const items: Citation[] = [];
-  const seen = new Set<string>();
-  projectPostReading(body, undefined, undefined, ({ href, label, ordinal }) => {
-    if (!isExactRevisionCitation(href, location.origin)) return;
-    const [, , , postId, , revisionId] = new URL(href).pathname.split('/');
-    if (!isPublicationScopeId(postId) || !isPublicationScopeId(revisionId)) return;
-    const key = postId + '/' + revisionId;
-    if (seen.has(key)) return;
-    seen.add(key);
-    items.push({ postId, revisionId, label, href, ordinal });
-  });
-  return { items };
+function FindCitation({ citation, find }: { citation: Citation; find: (position: EditorEditPosition) => void }) {
+  const { uses, ordinal, label } = citation;
+  const count = uses.length;
+  if (!count) return null;
+  const title = m.review_sources_find();
+  const source = ordinal + '. ' + (label || m.exact_revision_heading());
+  const name = title + (count > 1 ? ' (' + count + ')' : '');
+  const trigger = (
+    <Button
+      type="button"
+      className="ui-control max-w-full whitespace-normal text-start"
+      variant="outline"
+      aria-label={name + ' · ' + source}
+      onClick={count === 1 ? () => find(uses[0]!.position) : undefined}
+    >
+      {name}
+      {count > 1 && <ChevronDown aria-hidden="true" />}
+    </Button>
+  );
+  if (count === 1) return trigger;
+  return (
+    <Menu
+      title={title}
+      sheetDescription={source}
+      trigger={trigger}
+      entries={uses.map((use, index) => ({
+        type: 'item',
+        label: m.review_sources_use({ index: index + 1, count }) + ' · ' + (use.excerpt || m.exact_revision_heading()),
+        onSelect: () => find(use.position),
+      }))}
+    />
+  );
 }
 
-type Citation = { postId: string; revisionId: string; label: string; href: string; ordinal: number };
 function brief(scope: SubjectPublicationScope, report: SourceReport, citations: Citation[]) {
   // Never export local link labels, private identities, unresolved targets or review prose.
   const payload = {
@@ -90,11 +109,11 @@ export function ReviewSources(props: Props) {
 function SourceVisit({ body, scope, current, append, disabled, reveal }: Props) {
   const mobile = useIsMobile();
   const launcher = useRef<HTMLButtonElement>(null);
-  const inserted = useRef<EditorEditPosition | null>(null);
+  const destination = useRef<{ position: EditorEditPosition; stillReviewed?: () => boolean } | null>(null);
   const pending = useRef<AbortController | null>(null);
   const [visit, setVisit] = useState<{
     body: DocumentSnapshot;
-    sources: ReturnType<typeof citationsFor>;
+    sources: Citation[];
     offset: number;
     report?: SourceReport | null;
   }>();
@@ -107,16 +126,25 @@ function SourceVisit({ body, scope, current, append, disabled, reveal }: Props) 
     (report.page.reviews.length > 0 || report.checks.some((check) => check === 'current' || typeof check === 'object'));
   const offset = visit?.offset ?? 0;
   const sources = visit?.sources;
-  const citations = sources?.items.slice(offset, offset + sourceWindow) ?? [];
+  const citations = sources?.slice(offset, offset + sourceWindow) ?? [];
   const date = (iso: string) => new Date(iso).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   useLayoutEffect(() => {
     setVisit(undefined);
-    return () => pending.current?.abort();
-  }, [body]);
+    return () => {
+      pending.current?.abort();
+      // An insertion targets its new block. Only a lookup belongs to the snapshot being retired.
+      if (destination.current?.stillReviewed) destination.current = null;
+    };
+  }, [body, disabled]);
 
   function close() {
     pending.current?.abort();
     setVisit(undefined);
+  }
+
+  function find(position: EditorEditPosition) {
+    if (current() && visit?.body === body) destination.current = { position, stillReviewed: current };
+    close();
   }
 
   async function check(start: number) {
@@ -132,7 +160,7 @@ function SourceVisit({ body, scope, current, append, disabled, reveal }: Props) 
         data: {
           subjectId: scope.subjectId,
           placeId: scope.placeId,
-          citations: snapshot.sources.items
+          citations: snapshot.sources
             .slice(start, start + sourceWindow)
             .map(({ postId, revisionId }) => ({ postId, revisionId })),
         },
@@ -154,7 +182,7 @@ function SourceVisit({ body, scope, current, append, disabled, reveal }: Props) 
     }).content!;
     const blockId = blocks[0]?.attrs?.id;
     if (typeof blockId === 'string' && current() && body === visit?.body && append(blocks)) {
-      inserted.current = { blockId, offset: label.length };
+      destination.current = { position: { blockId, offset: label.length } };
       close();
     } else setInsertFailed(true);
   }
@@ -180,38 +208,45 @@ function SourceVisit({ body, scope, current, append, disabled, reveal }: Props) 
             <section>
               <h3 className="font-semibold">{m.review_sources_cited()}</h3>
               <ul className="divide-y">
-                {citations.map(({ ordinal, label, href }, index) => {
+                {citations.map((citation, index) => {
+                  const { ordinal, label, href } = citation;
                   const check = report?.checks[index] ?? 'failed';
                   return (
-                    <li key={href} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2">
-                      <a className={linkClass} href={href} target="_blank" rel="noreferrer">
-                        {ordinal}. <bdi>{label || m.exact_revision_heading()}</bdi>
-                      </a>
-                      {typeof check === 'object' ? (
-                        <a
-                          className={linkClass}
-                          href={exactRevisionHref(check.newer, locale)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {m.review_sources_newer()}
+                    <li
+                      key={href}
+                      className="flex flex-col items-start gap-x-3 gap-y-1.5 py-3 sm:flex-row sm:items-center"
+                    >
+                      <div className="min-w-0 space-y-1 sm:flex-1">
+                        <a className={linkClass} href={href} target="_blank" rel="noreferrer">
+                          {ordinal}. <bdi>{label || m.exact_revision_heading()}</bdi>
                         </a>
-                      ) : (
-                        <span className={check === 'current' ? 'text-muted-foreground' : 'font-medium'}>
-                          {check === 'current'
-                            ? m.review_sources_current()
-                            : check === 'outside'
-                              ? m.review_sources_outside()
-                              : check === 'unavailable'
-                                ? m.review_sources_unavailable()
-                                : m.review_sources_failed()}
-                        </span>
-                      )}
+                        {typeof check === 'object' ? (
+                          <a
+                            className={linkClass + ' block w-fit'}
+                            href={exactRevisionHref(check.newer, locale)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {m.review_sources_newer()}
+                          </a>
+                        ) : (
+                          <p className={check === 'current' ? 'text-muted-foreground' : ''}>
+                            {check === 'current'
+                              ? m.review_sources_current()
+                              : check === 'outside'
+                                ? m.review_sources_outside()
+                                : check === 'unavailable'
+                                  ? m.review_sources_unavailable()
+                                  : m.review_sources_failed()}
+                          </p>
+                        )}
+                      </div>
+                      <FindCitation citation={citation} find={find} />
                     </li>
                   );
                 })}
               </ul>
-              {sources && sources.items.length > sourceWindow && (
+              {sources && sources.length > sourceWindow && (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
@@ -221,11 +256,11 @@ function SourceVisit({ body, scope, current, append, disabled, reveal }: Props) 
                   >
                     {m.board_directory_previous()}
                   </Button>
-                  {offset + 1}–{offset + citations.length} / {sources.items.length}
+                  {offset + 1}–{offset + citations.length} / {sources.length}
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={offset + sourceWindow >= sources.items.length}
+                    disabled={offset + sourceWindow >= sources.length}
                     onClick={() => void check(offset + sourceWindow)}
                   >
                     {m.board_directory_next()}
@@ -246,7 +281,7 @@ function SourceVisit({ body, scope, current, append, disabled, reveal }: Props) 
                   {report.page.reviews.map((row) => {
                     const href = location.origin + exactRevisionHref(row, locale);
                     const label = row.title?.trim() || m.exact_revision_heading();
-                    const cited = sources?.items.some(
+                    const cited = sources?.some(
                       (item) => item.postId === row.postId && item.revisionId === row.revisionId,
                     );
                     return (
@@ -308,9 +343,9 @@ function SourceVisit({ body, scope, current, append, disabled, reveal }: Props) 
     if (!next) close();
   };
   const finalFocus = () => {
-    const position = inserted.current;
-    inserted.current = null;
-    if (position && reveal(position)) return false;
+    const target = destination.current;
+    destination.current = null;
+    if (target && (target.stillReviewed?.() ?? true) && reveal(target.position)) return false;
     return launcher.current ?? false;
   };
   return (

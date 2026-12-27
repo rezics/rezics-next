@@ -25,6 +25,20 @@ Use the other unit when only that count is available. Keep zero visible and show
 lengths are missing. Leave the note out on earlier releases, a selected language, nested lists, offline
 copies and chapters. A missing estimate requires no fallback requests.
 
+## Estimate an edition before opening it
+
+Only [Reading options](../../features/catalogue/literary-reader/edition-reading.tsx) on the expanded Edition
+requests estimates during [action resolution](subject-contents-model.ts). Keep checkpoint priority.
+After an exhaustive first discovery page identifies one original, use the existing first-root description
+request for the current publication with `includeEstimates=1`. Keep children pinned to discovery. Match the
+catalogue, publication and source revision across all three observations before offering a start or estimate.
+If the description changes or cannot be confirmed, offer Online contents for a new choice. A confirmed
+description without figures still supports the usual reading action.
+
+The [current original estimate](../../../../../services/kernel/src/content/hosted-reading.md#current-original-estimates)
+counts each eligible default document once and may include extras. It cannot establish completeness.
+Keep the number out of saved addresses, historical resumes, translation choices and other Edition rows.
+
 ## Compare an original with a catalogue entry
 
 The [public opening](opening-contents-read.ts) requests the same figures on its existing current

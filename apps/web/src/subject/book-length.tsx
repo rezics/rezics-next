@@ -42,13 +42,14 @@ export function bookLengthLabels(type: string, locale: string, read: (property: 
   });
 }
 
-export function BookLength({ lengths }: { lengths: readonly string[] }) {
+export function BookLength({ lengths, label }: { lengths: readonly string[]; label?: string }) {
   if (!lengths.length) return null;
   return (
     <p
       data-slot="book-length"
       className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground tabular-nums wrap-anywhere"
     >
+      {label && <span>{label}</span>}
       {lengths.map((text) => (
         <bdi key={text}>{text}</bdi>
       ))}

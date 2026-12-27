@@ -47,7 +47,19 @@ export function assetCodeLabel(code: string, locale: string): string {
   return labels.get(code)?.({}, { locale: locale as never }) ?? code;
 }
 
-export function assetKindLabel(property: string, value: string, locale: string) {
+const formats = new Map([
+  ['model/gltf-binary', 'GLB (glTF)'],
+  ['model/gltf+json', 'glTF'],
+  ['image/png', 'PNG'],
+]);
+
+export function assetFormatLabel(value: string): string {
+  const name = formats.get(value);
+  return name ? name + ' · ' + value : value;
+}
+
+export function assetValueLabel(property: string, value: string, locale: string) {
+  if (property === 'schema:encodingFormat' && formats.has(value)) return assetFormatLabel(value);
   if (['rezics:assetKind', 'rezics:elementKind', 'rezics:packageKind'].includes(property)) {
     return assetCodeLabel(value, locale);
   }
