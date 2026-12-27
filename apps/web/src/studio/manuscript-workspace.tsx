@@ -1,5 +1,5 @@
 import { ShareOpening } from './manuscript-opening-share';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { ShellPathLink } from '../shell/path-link';
 import { WorkspaceSectionButton } from '../shell/workspace-section';
@@ -10,6 +10,8 @@ import { bookTocRows, chapterNumbers, manuscriptBookLink } from './book-toc';
 import type { BookStructure } from './contract';
 import { sameHostedTarget, type HostedOwnedBook } from './hosted-contract';
 import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draft-points';
+import { readSourceHash } from './narrata-source-address';
+import { readHostedDraftLanguages } from './hosted-actions';
 import { useManuscriptSubjectReturn } from './manuscript-subject-return';
 import { ManuscriptEditor, ManuscriptEnded, type OpeningObservation } from './manuscript-editor';
 import { manuscriptCopy } from './manuscript-editor-copy';
@@ -57,7 +59,9 @@ export function ManuscriptOutlineEditor({
 }) {
   const router = useRouter({ warn: false });
   const { catalogueId } = owner.item;
-  const selection = useMemo<ManuscriptSelection | null>(() => {
+  // Read the initial focus hint once. A fragment change must never replace an in-progress editor.
+  const [sourceJump] = useState(() => readSourceHash(router?.state.location.hash ?? '', occurrenceId));
+  const canonical = useMemo<ManuscriptSelection | null>(() => {
     if (
       owner.item.threadId !== null ||
       owner.item.headRevisionId !== revision ||
@@ -76,6 +80,7 @@ export function ManuscriptOutlineEditor({
       documentId: target.documentId,
       placement: {
         occurrenceId,
+        sourceJump,
         title: row.title,
         language: row.defaultLanguage,
         target,
@@ -83,8 +88,58 @@ export function ManuscriptOutlineEditor({
         chapterNumber: chapterNumbers(bookTocRows(structure)).get(occurrenceId),
       },
     };
-  }, [catalogueId, owner.item, structure, occurrenceId, revision]);
+  }, [catalogueId, owner.item, sourceJump, structure, occurrenceId, revision]);
+  const base = canonical?.kind === 'chapter' ? canonical.placement : undefined;
+  const language = base?.sourceJump?.language;
+  const translated = !!language && language !== base?.language;
+  const [resolved, setResolved] = useState<{
+    revision: string;
+    occurrenceId: string;
+    selection: ManuscriptSelection | null;
+  }>();
+  const locale = binding.locale;
+  useEffect(() => {
+    if (!translated || !language || !base || !current()) return;
+    const request = new AbortController();
+    const { signal } = request;
+    const data = {
+      catalogueId,
+      revisionId: revision,
+      occurrenceId,
+      expectedViewer: owner.viewer,
+      query: { language },
+      locale,
+    };
+    void readHostedDraftLanguages({ data, signal })
+      .catch(() => null)
+      .then((result) => {
+        if (signal.aborted || !current()) return;
+        const row = result?.ok && 'occurrence' in result.value ? result.value.occurrence : null;
+        const target = row?.target;
+        const selection: ManuscriptSelection | null =
+          row &&
+          row.selectedLanguage === language &&
+          target &&
+          'documentId' in target &&
+          target.catalogueId === catalogueId
+            ? {
+                kind: 'chapter',
+                catalogueId,
+                documentId: target.documentId,
+                placement: { ...base, language, title: row.title, target, translation: true },
+              }
+            : null;
+        setResolved({ revision, occurrenceId, selection });
+      });
+    return () => request.abort();
+  }, [base, catalogueId, current, language, locale, occurrenceId, owner.viewer, revision, translated]);
+  const selection = !translated
+    ? canonical
+    : resolved?.revision === revision && resolved.occurrenceId === occurrenceId
+      ? resolved.selection
+      : undefined;
   if (!current()) return <ManuscriptEnded locale={binding.locale} />;
+  if (selection === undefined) return <p role="status">{m.studio_draft_point_loading({}, { locale })}</p>;
   if (!selection)
     return (
       <div className="studio-stack" role="alert">
@@ -102,6 +157,7 @@ export function ManuscriptOutlineEditor({
       bookHref={bookHref}
       point={{
         selection,
+        structure,
         current,
         back: () => {
           if (!router) window.location.assign(bookHref);
@@ -183,10 +239,16 @@ export function ManuscriptChapterEditor({ owner, chapter, outline, onBack, ...pr
   );
 }
 
-type WorkspaceProps = ManuscriptBinding & BookEntry & {
-  owner?: HostedOwnedBook;
-  point?: { selection: ManuscriptSelection; current: () => boolean; back: (refresh: boolean) => void };
-};
+type WorkspaceProps = ManuscriptBinding &
+  BookEntry & {
+    owner?: HostedOwnedBook;
+    point?: {
+      selection: ManuscriptSelection;
+      structure?: BookStructure | null;
+      current: () => boolean;
+      back: (refresh: boolean) => void;
+    };
+  };
 
 function ManuscriptWorkspace(props: WorkspaceProps) {
   const { owner, viewer, source, locale, point } = props;
@@ -256,6 +318,7 @@ function ManuscriptTools({
           binding={binding}
           owner={owner}
           selection={active}
+          structure={point?.structure}
           creation={active.kind === 'opening' ? creation : undefined}
           fromChapterList={Boolean(!point && (initial || listing?.returnTo))}
           bookHref={bookHref}

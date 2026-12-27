@@ -98,6 +98,8 @@ admitted visit's addresses and independent receipts. Stay preserves the page and
 Leave still retires the entire visit. Sending/uncertain commands exclude all browse controls. Read generation
 retires selected inspection, confirmation and old callbacks even for equal successful replacements. Keyboard
 Previous/Next/Refresh/Restart/Retry use the existing read-focus intent; pointer or moved focus never steals focus.
+When the list read is forbidden, signed out or closed, the explanation receives that handoff.
+These states offer no pagination recovery. The enclosing member visit keeps its own Back to roster action.
 Revocation and source/Realm/session/locale/management retirement clear private navigation with the visit.
 
 ## Cost and verification boundary
@@ -161,10 +163,15 @@ account offers one explicit current check when the exact reader is available. It
 account ID and the current page frontier without moving the list. The receipt keeps its own identity
 evidence even if another observation discloses a name.
 
+An unban may repeat the label and handle shown at confirmation for that exact Realm, account and episode.
+This visit retains them separately from the request, as plain text alongside the key. Retry uses the same
+evidence. A concealed, missing or mismatched review leaves only the key. A subsequent list or exact observation
+that conceals or changes the identity removes the label and handle permanently from that receipt. A missing
+row alone says nothing about identity disclosure.
+
 Rows and receipts use shared short identifiers with disclosure and exact copy. Compare the supplied
 account and moderator IDs across the window and receipts so that collisions show the full key.
-A confirmation always shows the full target key. An uncertain unban can repeat a disclosed name from
-the list only for the same account and episode.
+A confirmation always shows the full target key.
 
 Each retained receipt keeps its original immutable command and idempotency key and a copied native result.
 Starting another command, an uncertain retry, exact absence or a replacement current episode does not erase

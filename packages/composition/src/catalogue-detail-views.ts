@@ -71,8 +71,8 @@ function detailDocuments(release: CatalogueDetailRelease | undefined, type: stri
   return documents;
 }
 
-/** Shared Contents templates also serve works outside an inverse membership's released target types. */
-function baseContents(document: CompositionDocument, release: CatalogueDetailRelease, subjectType: string) {
+/** Inherited previews and their full lists must agree on the targets of an inverse membership. */
+function baseMembershipLists(document: CompositionDocument, release: CatalogueDetailRelease, subjectType: string) {
   const ancestry = new Set([subjectType]);
   for (const id of ancestry) for (const base of release.types[id]?.bases ?? []) ancestry.add(base);
   const content = document.content.filter(({ type, props }) => {
@@ -98,8 +98,8 @@ export function resolveCatalogueSubjectView(
   const document = documents[view as CatalogueDetailView];
   const resolved = resolveView(profile, target, view) ?? (document ? { scope: 'type', key: type, document } : null);
   if (!resolved) return null;
-  if (view === 'contents' && resolved.scope === 'base' && definition && release?.properties)
-    resolved.document = baseContents(resolved.document, release, type);
+  if (resolved.scope === 'base' && (view === 'overview' || view === 'contents') && definition && release?.properties)
+    resolved.document = baseMembershipLists(resolved.document, release, type);
   const configured = definedViews(profile, target);
   return { resolved, views: VIEWS.filter((name) => configured.includes(name) || Object.hasOwn(documents, name)) };
 }

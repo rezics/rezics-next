@@ -246,7 +246,7 @@ test('1/10/20 installed composition retains every row, exact retry/frontier and 
   let lastBytes = 0;
   for (const count of [1, 10, 20]) {
     rows = Array.from({ length: count }, (_, n) => episode(id(n + 1), n));
-    current = episode(selectedId);
+    current = { ...episode(selectedId), account: identity(selectedId, 'river-east') };
     selectionStatus = 503;
     ambiguous = true;
     const bytes = new TextEncoder().encode(JSON.stringify(rows)).byteLength;
@@ -302,8 +302,15 @@ test('1/10/20 installed composition retains every row, exact retry/frontier and 
     expect(deletes.length).toBe(2);
     expect(deletes[1]!.headers.get('idempotency-key')).toBe(originalKey);
     expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]').length).toBe(1);
+    const lifted = host.querySelector('[data-slot="realm-ban-outcome"]')!;
+    expect(lifted.textContent).toContain(m.realm_bans_receipt_reviewed());
+    expect(lifted.textContent).toContain('@river-east');
+    expect(lifted.querySelector('a')).toBeNull();
     await select();
     expect(host.textContent).toContain(m.realm_bans_inspect_absent());
+    // A later public handle for the same key can retire the reviewed name, never replace it.
+    expect(lifted.textContent).not.toContain('@river');
+    expect(lifted.textContent).not.toContain(m.realm_bans_receipt_reviewed());
     expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]').length).toBe(1);
     await edit(host.querySelector('input')!, '@river');
     await click(m.realm_bans_target_lookup());

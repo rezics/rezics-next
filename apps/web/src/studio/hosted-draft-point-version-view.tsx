@@ -3,7 +3,7 @@ import { RevisionReference } from './version-reference';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { fullDateTime } from '../threads/byline-time';
-import { previewBookAtlas } from '../books/reader/atlas';
+import { previewStudioExtension } from './draft-preview';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -112,7 +112,7 @@ function ManuscriptBody({ version, locale, current }: Props & { version: PointMa
   const renderImage = useManuscriptImages({ viewer, locale }, view, current);
   return (
     <DocumentBody
-      renderExtension={previewBookAtlas}
+      renderExtension={previewStudioExtension}
       document={view.body}
       visitKey={JSON.stringify([version.exact, locale])}
       renderImage={renderImage}
@@ -158,7 +158,7 @@ export function HostedPointVersion({ version, locale, current, comparison }: Pro
         <ManuscriptBody version={version} locale={locale} current={current} />
       ) : (
         <DocumentBody
-          renderExtension={previewBookAtlas}
+          renderExtension={previewStudioExtension}
           document={version.body}
           visitKey={JSON.stringify([exact, locale])}
         />

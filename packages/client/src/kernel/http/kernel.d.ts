@@ -574,6 +574,23 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           };
         };
         "gamebooks": {
+          "get": { // gamebook_progress.list
+            body: unknown;
+            headers: unknown;
+            params: { accountId: string; };
+            query: { before?: string; };
+            response: {
+              200: { items: { catalogueId: string; releaseId: string; revision: number; generation: number; cursor: number; count: number; language: string | null; bookmarks: number; endings: number; updatedAt: string; }[]; before: string | null; writable: boolean; usedRecords: number; maxRecords: number; usedBytes: number; maxBytes: number; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'platform_closed'> | ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'>;
+              409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'>;
+              413: ProblemDocument<'content_too_large'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+            };
+            error: never;
+          };
           ":catalogueId": {
             "saves": {
               ":releaseId": {
@@ -583,7 +600,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                   params: { accountId: string; catalogueId: string; releaseId: string; };
                   query: { step?: number; };
                   response: {
-                    200: { count: number; cursor: number; generation: number; revision: number; writable: boolean; lastRelease: string | null; first: number; visits: { parent: number; selected: string[]; position: { occurrenceId: string; point: number; }; returns: { occurrenceId: string; point: number; }[]; counters: { key: string; value: number; }[]; ended: boolean; }[]; };
+                    200: { markers?: { step: number; name: string; }[]; endings?: number[]; language?: string; count: number; cursor: number; epoch?: number; generation: number; revision: number; writable: boolean; lastRelease: string | null; first: number; visits: { parent: number; chosenAt?: string; selected: string[]; position: { occurrenceId: string; point: number; }; returns: { occurrenceId: string; point: number; step?: number; }[]; transition?: 'call' | 'continue' | 'end' | 'goto' | 'return'; lastFork?: number; resumeStep?: number; counters: { key: string; value: number; }[]; ended: boolean; }[]; };
                     400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                     401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                     403: ProblemDocument<'platform_closed'> | ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'>;
@@ -595,7 +612,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                   error: never;
                 };
                 "put": { // gamebook_progress.write
-                  body: { generation: number; expectedRevision: number; change: { kind: 'visit'; visit: { parent: number; selected: string[]; position: { occurrenceId: string; point: number; }; returns: { occurrenceId: string; point: number; }[]; counters: { key: string; value: number; }[]; ended: boolean; }; } | { kind: 'revisit'; step: number; }; };
+                  body: { generation: number; expectedRevision: number; language?: string; change: { kind: 'visit'; visit: { parent: number; chosenAt?: string; selected: string[]; position: { occurrenceId: string; point: number; }; returns: { occurrenceId: string; point: number; step?: number; }[]; transition?: 'call' | 'continue' | 'end' | 'goto' | 'return'; lastFork?: number; resumeStep?: number; counters: { key: string; value: number; }[]; ended: boolean; }; ending?: boolean; } | { kind: 'marker'; step: number; name: string | null; } | { kind: 'import'; trial: { markers?: { step: number; name: string; }[]; endings?: number[]; language?: string; cursor: number; visits: { parent: number; chosenAt?: string; selected: string[]; position: { occurrenceId: string; point: number; }; returns: { occurrenceId: string; point: number; step?: number; }[]; transition?: 'call' | 'continue' | 'end' | 'goto' | 'return'; lastFork?: number; resumeStep?: number; counters: { key: string; value: number; }[]; ended: boolean; }[]; }; } | { kind: 'erase'; } | { kind: 'revisit'; step: number; }; };
                   headers: { 'idempotency-key': string; };
                   params: { accountId: string; catalogueId: string; releaseId: string; };
                   query: unknown;
@@ -613,6 +630,25 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                     503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
                   };
                   error: never;
+                };
+                "hints": {
+                  "get": { // gamebook_progress.hints
+                    body: unknown;
+                    headers: unknown;
+                    params: { accountId: string; catalogueId: string; releaseId: string; };
+                    query: { generation: number; revision: number; keys: string; };
+                    response: {
+                      200: { chosen: string[]; writable: boolean; };
+                      400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                      401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                      403: ProblemDocument<'platform_closed'> | ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'>;
+                      409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'>;
+                      413: ProblemDocument<'content_too_large'>;
+                      500: ProblemDocument<'internal_error'>;
+                      503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+                    };
+                    error: never;
+                  };
                 };
               };
             };
@@ -6454,7 +6490,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 query: unknown;
                 response: {
                   200: { catalogueId: string; stageId: string; stage: { locator: { catalogueId: string; stageId: string; }; state: 'building' | 'cancelled' | 'closing' | 'collecting' | 'expired' | 'failed' | 'ready' | 'sealed'; mode: 'selection' | 'whole'; gamebookEntryId?: string; sourceRevisionId?: string; expectedHeadRevisionId?: string; expectedPublicationId?: string | null; inputVersion: string; inputCount: string; settledInputCount: string; candidateCount: string; sourceFrontier: string; sourceExhausted: boolean; closureFrontier: string; closureCheckedCount: string; closureMissingCount: string; failure: string | null; }; batch?: { replayed: boolean; inputVersion: string; firstInputPosition: string; itemCount: number; }; candidate: { candidateId: string; generationId: string; afterSourceOrder: string | null; placementCount: string; rootCount: string; chapterCount: string; coverageComplete: boolean; sealed: boolean; } | null; candidateReady: boolean; };
-                  400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; language?: string; }; });
+                  400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; alternativeId?: string; ruleGroup?: 'effects' | 'enabledIf' | 'visibleIf' | 'when'; ruleRow?: number; rulePart?: 'key' | 'op' | 'value'; language?: string; }; });
                   401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                   403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
                   404: ProblemDocument<'not_found'>;
@@ -6698,7 +6734,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             query: unknown;
             response: {
               202: { catalogueId: string; stageId: string; stage: { locator: { catalogueId: string; stageId: string; }; state: 'building' | 'cancelled' | 'closing' | 'collecting' | 'expired' | 'failed' | 'ready' | 'sealed'; mode: 'selection' | 'whole'; gamebookEntryId?: string; sourceRevisionId?: string; expectedHeadRevisionId?: string; expectedPublicationId?: string | null; inputVersion: string; inputCount: string; settledInputCount: string; candidateCount: string; sourceFrontier: string; sourceExhausted: boolean; closureFrontier: string; closureCheckedCount: string; closureMissingCount: string; failure: string | null; }; batch?: { replayed: boolean; inputVersion: string; firstInputPosition: string; itemCount: number; }; candidate: { candidateId: string; generationId: string; afterSourceOrder: string | null; placementCount: string; rootCount: string; chapterCount: string; coverageComplete: boolean; sealed: boolean; } | null; candidateReady: boolean; };
-              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; language?: string; }; });
+              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; alternativeId?: string; ruleGroup?: 'effects' | 'enabledIf' | 'visibleIf' | 'when'; ruleRow?: number; rulePart?: 'key' | 'op' | 'value'; language?: string; }; });
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
               404: ProblemDocument<'not_found'>;
@@ -6714,13 +6750,13 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         };
         "$publish": {
           "post": { // hosted_catalogue.publish
-            body: { gamebookEntryId?: string; expectedRevisionId: string; expectedPublicationId: string | null; occurrenceIds: string[]; };
+            body: { expectedRevisionId: string; expectedPublicationId: string | null; occurrenceIds: string[]; gamebookEntryId?: string; };
             headers: { "idempotency-key": string; };
             params: { id: string; };
             query: unknown;
             response: {
               200: { catalogueId: string; revisionId: string; };
-              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; language?: string; }; });
+              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; alternativeId?: string; ruleGroup?: 'effects' | 'enabledIf' | 'visibleIf' | 'when'; ruleRow?: number; rulePart?: 'key' | 'op' | 'value'; language?: string; }; });
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
               404: ProblemDocument<'not_found'>;
@@ -6742,7 +6778,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             query: unknown;
             response: {
               200: { catalogueId: string; revisionId: string; };
-              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; language?: string; }; });
+              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; alternativeId?: string; ruleGroup?: 'effects' | 'enabledIf' | 'visibleIf' | 'when'; ruleRow?: number; rulePart?: 'key' | 'op' | 'value'; language?: string; }; });
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
               404: ProblemDocument<'not_found'>;
@@ -6786,7 +6822,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             query: unknown;
             response: {
               200: { catalogueId: string; revisionId: string; };
-              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; language?: string; }; });
+              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; alternativeId?: string; ruleGroup?: 'effects' | 'enabledIf' | 'visibleIf' | 'when'; ruleRow?: number; rulePart?: 'key' | 'op' | 'value'; language?: string; }; });
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
               404: ProblemDocument<'not_found'>;
@@ -6796,6 +6832,26 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               429: ProblemDocument<'rate_limited'>;
               500: ProblemDocument<'internal_error'>;
               503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
+          };
+        };
+        "$reviewGamebook": {
+          "post": { // hosted_catalogue.review_gamebook
+            body: { expectedRevisionId: string; expectedPublicationId: string | null; occurrenceIds: string[]; gamebookEntryId: string; };
+            headers: unknown;
+            params: { id: string; };
+            query: unknown;
+            response: {
+              200: { catalogueId: string; revisionId: string; };
+              400: (ProblemDocument<'invalid_request'> & { "gamebook"?: { reason: 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'missing_entry' | 'translation_mismatch'; occurrenceId: string; destinationId?: string; markerId?: string; choicePointId?: string; optionId?: string; variantId?: string; alternativeId?: string; ruleGroup?: 'effects' | 'enabledIf' | 'visibleIf' | 'when'; ruleRow?: number; rulePart?: 'key' | 'op' | 'value'; language?: string; }; });
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              412: ProblemDocument<'precondition_failed'>;
+              413: ProblemDocument<'content_too_large'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
             };
             error: never;
           };

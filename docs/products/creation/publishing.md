@@ -68,11 +68,15 @@ Review the work and edition before adding a reference in **Book opening** → **
    while chapter one is private. Reopen the book from **Works**.
 2. In **Prepare and publish**, select **every chapter** readers should have. Selecting only
    chapter 201 here leaves chapters 1–200 out of the new release. **All chapters** includes
-   chapter 42's correction if you selected it in the outline. **Inspect version** and
-   **Compare versions** let you check the saved text.
-3. Choose **Review publication…**. Check for omissions, changed versions, order and
-   languages. For an original manuscript, choose **Publish reviewed chapters** and open
-   the reader link to check the result.
+   chapter 42's correction if you selected it in the outline. Use **Inspect version** to check
+   the saved text. If two chapters share a title, check the note by the later chapter.
+   **Compare chapters** lets you read both versions when the texts differ.
+3. For a [Gamebook](#release-a-gamebook), choose the starting chapter. Choose
+   **Review publication…**. Check omissions, changed versions, order and languages.
+   The review shows how the new selection affects the current edition.
+4. For an original manuscript, choose **Publish reviewed chapters** and open the
+   [Reader](../applications/reader.md) link to check the result. If confirmation is
+   interrupted, keep the review open to retry the same operation.
 
 For a long book, use **Prepare the whole Book** and confirm the draft and release versions.
 Choose **Start whole-draft preparation** or **Choose chapters across draft pages**. For a
@@ -80,6 +84,30 @@ selection, include every parent part and choose **Freeze stored selection**. Whe
 choose **Seal private candidate**. The current release stays public. Choose **Check this
 sealed candidate** and finish the checks before choosing **Activate this exact release**.
 If you publish a chapter in the meantime, review the new release before preparing again.
+
+## Release a Gamebook
+
+After [trying the story in Studio](studio.md#write-and-try-a-gamebook), include every chapter
+a choice can reach. Under **Gamebook starting chapter**, choose where play begins. If a chapter
+appears twice, check **Play starts here** beside the intended one. In a partial release the
+chapter numbers can change. Studio also shows the original number from the table of contents.
+Readers must be able to make the first choice before they have earned any clues or points.
+
+Use **Inspect version** to check that the outline includes the edits you tried. If Studio flags a
+missing destination, include that chapter or correct the choice. For a translation with different
+rules, use **Go to source** where available. [Update the translation](studio.md#translate-a-scene)
+and attach the saved version before reviewing again.
+
+For a long book, turn on **Let readers play this book** in **Prepare the whole Book** and pick
+the starting chapter before preparing. To change it later, start a new preparation.
+
+Confirm the release, then open **Contents** in [Reader](../applications/reader.md#play-an-interactive-book)
+to check the story route. Readers can also browse the chapters freely. Each release keeps its own
+starting chapter and story progress.
+
+To publish a reading-only edition, choose **This release will offer reading only** instead
+of a starting chapter. Review the current starting chapter beside the confirmation. Readers
+keep their saved progress in earlier editions.
 
 ## Correct the opening
 

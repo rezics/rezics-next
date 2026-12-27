@@ -20,6 +20,42 @@ For a same-tab reading intent, retain a return only across the immediate history
 the same work’s reader. Check the reader, locale and original shelf entry again when going back.
 Preserve filters and focus the activating book if it remains available.
 
+## Interactive reading
+
+On the unfiltered shelf, **Interactive reading** shows up to three recently changed Gamebook
+saves. Its heading opens [Continue](../routes/library/continue.tsx) at
+`/{locale}/library/continue#interactive-reading`. Continue shows up to eight saved editions per page.
+This list, the saved chapter list and active Progress sessions each have their own destinations
+and paging. The same book can appear in all three.
+
+Open the saved title to resume that edition at its exact visit in the last saved language.
+Each row shows the visit, language when recorded and time of the last change. The full list
+also shows counts of saved bookmarks and reached endings when present.
+**Earlier edition** distinguishes a previous release. If a title is missing or two visible
+rows otherwise match, a short release reference distinguishes the save.
+
+The [Website](../narrata/saved-editions.server.ts) checks the current publication once per
+catalogue and verifies the exact saved release before offering a link. A temporarily unavailable
+edition offers a retry in Continue. Each current interactive edition has at most one destination
+on that page, either its own saved row or **Open latest edition** from an earlier save.
+If the latest release supports ordinary reading only, keep **Earlier edition** on the saved
+row and omit **Open latest edition**. Starting a new edition keeps the older history.
+A guest trial appears in the account only after the reader explicitly
+[saves the trial](../narrata/README.md#trial-and-library).
+
+The [private section](interactive-reading.tsx) follows the current Library reader. Replacing
+the account or credentials retires outstanding reads and actions. **Manage story saves** in
+Continue shows record and byte usage and opens automatically at 90 percent of either limit.
+A reader with write access can choose **Delete progress** even for an edition they can no longer
+open. Confirm the exact release, visit and saved language. Deletion removes all paths, story
+bookmarks and reached endings for that edition on every device. Other editions and ordinary
+chapter bookmarks stay in place. To replay without deleting anything, choose **Start again**
+at an ending.
+
+An unconfirmed deletion offers **Retry and verify save** with the same operation key and
+revision. A conflict requires a fresh read before another decision. A confirmed deletion
+returns to the newest saves.
+
 ## Account bookmarks
 
 Offer **Account bookmarks** on the landing shelf even when empty. The shortcut opens the same
@@ -104,8 +140,12 @@ or account data from the list. The Book loader reopens the chapter and the check
 position for that visit. The [reader](../books/reader/README.md) uses that release's chapter metadata to open
 Contents at the parent part. A first checkpoint can populate Saved chapters while tracked entries remain empty.
 Opening the Library or continuing a chapter never starts a Progress session.
-For Back from a chapter, keep one return page in router memory. Reuse the cursor and predecessors only
-for the original history entry, locale, client and reader observation. Reread the page under current
+
+For Back from a chapter, keep [one return page](hosted-checkpoint-return.ts) in router memory.
+A same-tab detour through interactive reading on the same Book and Subject preserves that return
+when the reader opens a chapter or Contents again. Another Book, a separate tab or a document
+reload breaks the chain. Reuse the cursor and predecessors only for the original history entry,
+locale, client and reader observation. Reread the page under current
 admission on every return. Keep its latest successful window across repeat traversal. The shell can then
 restore focus and viewport position to the same work's freshly admitted checkpoint if still present and the
 reader has not moved focus elsewhere. A replacement can change the address and order. Never reuse the old

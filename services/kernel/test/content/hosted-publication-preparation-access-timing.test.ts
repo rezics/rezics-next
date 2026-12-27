@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
 import type { Access } from '../../src/request/access.ts';
+import { selectHostedCatalogue } from '../../src/content/hosted-chapters-reads.ts';
 import {
   advanceHostedPublicationPreparation,
   type HostedPublicationPreparationDependencies,
@@ -24,7 +25,7 @@ function dependencies(access: Access): HostedPublicationPreparationDependencies 
   return { ...f.commandDependencies(), access };
 }
 
-function delayFirstTargetRead(targetIds: ReadonlySet<string>, entered: () => void, wait: Promise<void>): Access {
+function delayFirstTargetRead(threadIds: ReadonlySet<string>, entered: () => void, wait: Promise<void>): Access {
   const native = f.native.system.access;
   const prepare = native.prepare;
   if (!prepare) throw new Error('The native Access fixture has no preparation function');
@@ -34,7 +35,9 @@ function delayFirstTargetRead(targetIds: ReadonlySet<string>, entered: () => voi
       if (property !== 'prepare') return Reflect.get(target, property, receiver);
       return async (...args: Parameters<NonNullable<Access['prepare']>>) => {
         const [, action, resource] = args;
-        if (!delayed && action === 'post:read' && targetIds.has(resource.id)) {
+        // Wait before the target's whole Thread and Post permission round. Waiting between
+        // them would expire the target's own Thread evidence before the catalogue can close.
+        if (!delayed && action === 'thread:read' && threadIds.has(resource.id)) {
           delayed = true;
           entered();
           await wait;
@@ -77,13 +80,20 @@ test('21-target staged advance prepares final authority after slow foreign attac
   let resume!: () => void;
   const foreignRead = new Promise<void>((resolve) => (enter = resolve));
   const wait = new Promise<void>((resolve) => (resume = resolve));
-  const access = delayFirstTargetRead(new Set(targets.map(({ postId }) => postId)), enter, wait);
+  const access = delayFirstTargetRead(new Set(targets.map(({ threadId }) => threadId)), enter, wait);
   const context = {
     idempotencyKey: crypto.randomUUID(),
     deadline: Date.now() + 120_000,
     requestId: crypto.randomUUID(),
   };
   const actor = await f.native.authenticate('author', context.deadline);
+  const review = await selectHostedCatalogue(
+    f.readDependencies(),
+    catalogueId,
+    { kind: 'structure' },
+    { actor, deadline: context.deadline },
+    true,
+  );
   const advancing = advanceHostedPublicationPreparation(
     dependencies(access),
     actor,
@@ -98,4 +108,6 @@ test('21-target staged advance prepares final authority after slow foreign attac
 
   const advanced = await advancing;
   expect(advanced.value.stage).toMatchObject({ state: 'building', sourceFrontier: '19', candidateCount: '20' });
+  // Closing the author's concurrent review needs fresh Post revision permission on the original opening.
+  expect((await review.finish()).opening.revisionId).toBe(catalogue.firstPost.revisionId);
 });

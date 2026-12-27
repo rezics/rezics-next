@@ -75,25 +75,33 @@ function correction(flow: 'facts' | 'identifiers'): Story {
       const label = pickText(release.properties[property]!.labels, getLocale()).text;
       const region = await canvas.findByRole('region', { name: label });
       const field = within(region);
-      const select = field.getByRole('combobox', { name: m.facts_choose_value() });
       const edit = field.getByRole('button', { name: m.facts_edit_field() });
       const add = field.getByRole('button', { name: m.facts_add_value() });
-      await contained(select, region);
-      await expect(select.getBoundingClientRect().width).toBeGreaterThanOrEqual(160);
-      await expect(select.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      const touch = window.matchMedia('(width < 48rem), (pointer: coarse)').matches;
       for (const action of [edit, add]) {
         await contained(action, region);
-        await expect(action.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-        await separated(select, action);
+        await expect(action.getBoundingClientRect().height).toBeGreaterThanOrEqual(touch ? 44 : 36);
       }
       await separated(edit, add);
-      await contained(canvas.getByRole('button', { name: m.facts_submit() }), canvasElement);
-      await chooseSelectOptionByName(select, m.facts_selected_value({ number: 1 }));
-      select.focus();
-      await userEvent.tab();
+      if (flow === 'facts') {
+        const select = field.getByRole('combobox', { name: m.facts_choose_value() });
+        await contained(select, region);
+        await expect(select.getBoundingClientRect().width).toBeGreaterThanOrEqual(160);
+        await expect(select.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        await separated(select, edit);
+        await separated(select, add);
+        await chooseSelectOptionByName(select, /\(en\)/);
+        select.focus();
+        await userEvent.tab();
+      } else {
+        await expect(field.queryByRole('combobox', { name: m.facts_choose_value() })).toBeNull();
+        edit.focus();
+      }
       await expect(edit).toHaveFocus();
       await userEvent.keyboard('{Enter}');
-      await expect(field.getAllByRole('textbox', { name: m.correction_value() })[0]!).toHaveValue(
+      await contained(canvas.getByRole('button', { name: m.facts_submit() }), canvasElement);
+      const name = flow === 'facts' ? m.correction_value() : m.correction_url();
+      await expect(field.getAllByRole('textbox', { name })[0]!).toHaveValue(
         flow === 'facts' ? 'en' : identifiersCitation,
       );
     },
