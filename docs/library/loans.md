@@ -165,13 +165,32 @@ after the cutoff before submitting. Earlier due dates cannot be negotiated here.
 beyond the cutoff stays beside its receipt until the next read. Reopen **Loan details** for the current
 record, including when it no longer matches the plan. [Personal lending comparison](../research/product-visits/loanbook.md)
 
+## Taking due dates to a personal calendar
+
+Open **Loans → Calendar**. Select dated loans across pages, then **Review events**. Check each
+binding, date and proposed event title. An undated agreement needs a due day first. Closing discards
+the selection. **Download .ics** requests one local file for the checked events. Import it into the
+intended calendar and manage alerts there. [Calendar comparison](../research/product-visits/loanreturn.md)
+
+A default title identifies direction and a short loan reference. Compare full IDs for ambiguous
+references. A title you type goes into the file, so avoid names on shared calendars. Borrower fields,
+holding details, filters and credentials stay out. Each private, transparent event carries a stable
+UID based on the full Loan ID. Its sequence starts at zero and follows the native revision minus one.
+The event covers the exact agreed day, including when overdue. Calendar dates have no time zone.
+The exclusive end is the following day, with a duration of one day at 9999-12-31.
+
+Check the receipt after extending a due date. Find the previous day and reference and move the
+imported event. Alternatively download the new date and check how the calendar handles a matching
+UID before importing again. A return or void leaves the original due day and removal reminder in
+History. A later loan of the same copy has its own UID. Files remain independent snapshots. REZICS
+cannot tell whether an import succeeded or change events in someone’s calendar.
+
 ## Installed web journey
 
-The exact active loan's private controls can download an all-day calendar event with its stored due date, a stable
-loan UID, and the owner's chosen title. Returned and voided loans stay in private history. The copy inventory and
+Reviewing one dated open loan also offers a single event with an editable title. The copy inventory and
 its loan panel show the exact copy ID. The panel's local label download uses that ID and the admitted Subject title.
 
-The download offers an unchecked option to include the localized `/library/loans/$id` address. The calendar
+Only the single event offers an unchecked option to include the localized `/library/loans/$id` address. The calendar
 URL carries the same site's origin and the exact Loan ID. Credentials, private names, draft fields and page
 filters stay out of the URL. The event keeps its original due day and UID. A visit follows the current Loan,
 so the same reminder opens a renewed due day or a returned or voided record in a fresh session.

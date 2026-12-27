@@ -1,11 +1,12 @@
 import { foldContentLine, summaryLine } from './calendar-lines';
-import { downloadLocalBlob } from '../shell/local-download';
 import type { Loan } from '@rezics/client';
 import type { Locale } from '../paraglide/runtime.js';
-import { exactLoanHref, loanCalendarDay } from './loans-query';
+import { exactLoanHref, loanAddressId, loanCalendarDay } from './loans-query';
+import { shiftLoanDay } from './loan-days';
 
-type CalendarLoan = Pick<Loan, 'id' | 'dueOn' | 'returnedOn' | 'state'>;
+type CalendarLoan = Pick<Loan, 'id' | 'dueOn' | 'returnedOn' | 'state' | 'revision'>;
 type CalendarLink = { origin: string; locale: Locale };
+export const calendarLimit = 100;
 
 function calendarLoanUrl(id: string, link: CalendarLink) {
   const path = exactLoanHref(id, link.locale);
@@ -25,39 +26,44 @@ export function loanCalendarDate(loan: CalendarLoan): string | null {
   return loanCalendarDay(loan.dueOn)?.replaceAll('-', '') ?? null;
 }
 
-export function loanCalendarEvent(
-  loan: CalendarLoan,
-  title: string,
+export function loanCalendarFile(
+  events: readonly { loan: CalendarLoan; title: string }[],
   createdAt = new Date(),
   link?: CalendarLink,
 ): string | null {
-  const date = loanCalendarDate(loan);
-  if (!date || !title.trim()) return null;
-  const url = link && calendarLoanUrl(loan.id, link);
+  if (!events.length || events.length > calendarLimit) return null;
   const stamp = createdAt
     .toISOString()
     .replace(/[-:]/g, '')
     .replace(/\.\d{3}Z$/, 'Z');
-  return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//REZICS//Library Loans//EN',
-    'BEGIN:VEVENT',
-    `UID:loan-${encodeURIComponent(loan.id)}@rezics.com`,
-    `DTSTAMP:${stamp}`,
-    `DTSTART;VALUE=DATE:${date}`,
-    summaryLine(title.trim()),
-    ...(url ? [foldContentLine(`URL:${url}`)] : []),
-    'CLASS:PRIVATE',
-    'TRANSP:TRANSPARENT',
-    'END:VEVENT',
-    'END:VCALENDAR',
-    '',
-  ].join('\r\n');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//REZICS//Library Loans//EN'];
+  const seen = new Set<string>();
+  for (const { loan, title } of events) {
+    const date = loanCalendarDate(loan);
+    const id = loanAddressId(loan.id);
+    if (!date || !loan.dueOn || !id || seen.has(id) || !title.trim()) return null;
+    if (!Number.isSafeInteger(loan.revision) || loan.revision < 1 || loan.revision > 2147483647) return null;
+    seen.add(id);
+    const url = link && calendarLoanUrl(id, link);
+    const end = shiftLoanDay(loan.dueOn, 1);
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:loan-${id}@rezics.com`,
+      `SEQUENCE:${loan.revision - 1}`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${date}`,
+      // An exclusive year 10000 is not an iCalendar DATE.
+      end ? `DTEND;VALUE=DATE:${end.replaceAll('-', '')}` : 'DURATION:P1D',
+      summaryLine(title.trim()),
+      ...(url ? [foldContentLine(`URL:${url}`)] : []),
+      'CLASS:PRIVATE',
+      'TRANSP:TRANSPARENT',
+      'END:VEVENT',
+    );
+  }
+  return [...lines, 'END:VCALENDAR', ''].join('\r\n');
 }
 
-export function downloadLoanCalendar(loan: CalendarLoan, title: string, link?: CalendarLink) {
-  const text = loanCalendarEvent(loan, title, new Date(), link);
-  if (!text) return;
-  downloadLocalBlob(new Blob([text], { type: 'text/calendar;charset=utf-8' }), 'loan-due.ics');
+export function loanCalendarEvent(loan: CalendarLoan, title: string, createdAt = new Date(), link?: CalendarLink) {
+  return loanCalendarFile([{ loan, title }], createdAt, link);
 }
