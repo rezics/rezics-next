@@ -26,6 +26,8 @@ also lists this catalogue under **REZICS Browser**. Standalone links use local s
   Choose 320, 390 or 480 pixels for the side panel and 1280 or 1440 pixels for the workspace.
   In the [clip library](http://127.0.0.1:6011/?path=/story/connect-web-clipper--library-tab),
   open Harbor clocks and compare its two sources. In
+  [Read later](http://127.0.0.1:6011/?path=/story/connect-web-clipper--read-later),
+  switch to Read later, resume the sound walk and open a passage file from another device. In
   [Interrupted review](http://127.0.0.1:6011/?path=/story/connect-web-clipper--interrupted-review),
   choose Sets and open Pier survey. Retry, remove the missing clip and copy without clipboard access.
 - **Scripts** opens the [manager](http://127.0.0.1:6011/?path=/story/scripts-manager--catalogue).
@@ -93,6 +95,76 @@ positions until the reader resolves them. Reopening reads current copies and res
 export choices. Use the shared clip writer for each entry, then copy, share or save
 the exact preview. Only an explicit link shared by all entries can supply a Subject
 ID to the [Notes destination](../../docs/products/applications/connect.md#use-clips-in-notes).
+
+## Read later
+
+In **Web clipper → New clip**, preview a passage, article or site template.
+Check **Add to Read later** before saving. You can also open an existing
+clip under **Saved → All clips** and add it there. A citation alone has no
+reading copy.
+
+- Choose **Saved → Read later** in the panel or **Read later** in the library
+  tab. Search and filters still apply. Check the address and captured words.
+  The newest additions come first. Opening a row reads the saved text without
+  contacting the site. Article and template text retains its Markdown, including links as text.
+- **Next** and **Previous** remember the displayed part in this profile.
+  **Clip details** opens the same clip for annotation, export and, in the
+  panel, **Find passage**. The source link opens the live page, which can
+  change or disappear. A missing or ambiguous match leaves the copy intact.
+- **Remove from Read later** forgets the reading position and keeps the clip,
+  annotation and set references. Add it again to start over. **Delete local
+  clip** requires confirmation and removes the clip and its position. Sets
+  will show a missing entry. No automatic expiry or server sync applies.
+  Anyone using this profile can read the material. Clearing extension storage
+  or removing Connect can erase it.
+
+For a selected passage, choose **Read on another device** in the reader.
+Review the file, approve including the full address and save it. The file
+is plain JSON. Anyone holding it can read the citation, including title
+edits and any query or fragment, the exact passage and its position.
+No annotation, surrounding text, tags, Subject link or set membership is
+included. Move the file privately. On the receiving device choose **Read
+later → Open passage file** (**Open file** in a narrow panel). Check the source
+and text before **Save on device**. A file cannot prove where the words
+came from. Without surrounding text, repeated matches on a page can be
+ambiguous. Delete the file and any other copies separately.
+
+### Queue storage
+
+A clip captured months ago can be first in Read later. Filtering the capture
+timeline would examine every newer unqueued record to find it. The sparse
+IndexedDB index on `[reading.added, id]` only includes queued records. Seek from
+the last displayed key in descending order with the same 20-row page, lookahead
+and cancellable 64-record reads as the library. A sparse search visits at most
+the queued records in a stable traversal. Turning a part leaves the key intact.
+Reading position, membership, edits and deletion use the same clip revision
+check. A stale view must reopen before writing.
+
+Split one bounded capture into parts of at most 1,200 UTF-16 units, preferring
+paragraphs, sentence endings and words. The same part survives a change of
+width. A turn rewrites one clip. The file reader limits input to 300,000 bytes
+before parsing, checks the 32,768-unit selection bound and part range, then
+rebuilds a new draft through the ordinary source checks and Markdown writer.
+It trusts no supplied record ID or markup.
+
+### Design references
+
+- Raindrop documents [returning to highlights](https://help.raindrop.io/highlights)
+  with site access and [archived copies](https://help.raindrop.io/web-archive)
+  with a lifetime tied to the bookmark. Keep the source beside the saved
+  words. Connect avoids automatic site checks and background archiving.
+- Readwise Reader [splits views by location](https://docs.readwise.io/reader/docs/faqs/filtered-views)
+  and [distinguishes reading progress from the last location](https://docs.readwise.io/reader/docs/faqs).
+  Use a searchable queue with a return point. Avoid inferring completion
+  from scrolling or measuring reading speed.
+- [wallabag's guide](https://doc.wallabag.org/user/articles/) describes the
+  move from unread to archive. Its [2.6.12 controller](https://github.com/wallabag/wallabag/blob/2.6.12/src/Wallabag/CoreBundle/Controller/EntryController.php)
+  toggles archive state separately from deleting the record. Keep queue
+  removal separate from deletion here. A second archive would duplicate
+  the existing All clips view.
+
+These are documented operations and source observations. The local queue
+and explicit passage transfer are Connect design choices.
 
 ## Release acceptance
 

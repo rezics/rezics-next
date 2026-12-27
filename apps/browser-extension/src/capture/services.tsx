@@ -17,6 +17,7 @@ const browser = {
   search,
   choices,
   listDiscussions,
+  selectPassage: (file?: File) => file,
   selectTemplate: (file?: File) => file,
   listTemplates: (): Promise<Record<string, unknown>> => chrome.storage.local.get(null),
   saveTemplate: (key: string, template: ClipTemplate) => chrome.storage.local.set({ [key]: template }),

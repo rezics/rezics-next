@@ -112,6 +112,7 @@ import {
   normalizeKnowledgeCollaboratorHandle,
   type KnowledgeCollaborationRead,
   type KnowledgeCollaboratorChangeResult,
+  type KnowledgeCollaboratorTarget,
   type KnowledgeCollaboratorLookup,
   type KnowledgeCollaboratorsRead,
 } from './notebook-collaboration';
@@ -1278,32 +1279,42 @@ export const changeKnowledgeCollaborator = createServerFn({ method: 'POST' })
   .validator((value: unknown) => {
     if (!record(value) || !(value.role === null || isKnowledgeCollaboratorRole(value.role)))
       throw new Error('Invalid collaborator role change');
-    return {
-      notebookId: boundedId(value.notebookId, 'notebook'),
-      accountId: boundedId(value.accountId, 'collaborator'),
-      role: value.role,
-      binding: commandBinding(value),
-    };
+    let target: KnowledgeCollaboratorTarget;
+    if ('realmId' in value) {
+      if ('accountId' in value || value.role !== null) throw new Error('Invalid Realm removal');
+      target = { realmId: boundedId(value.realmId, 'Realm'), role: null };
+    } else {
+      target = { accountId: boundedId(value.accountId, 'collaborator'), role: value.role };
+    }
+    return { notebookId: boundedId(value.notebookId, 'notebook'), target, binding: commandBinding(value) };
   })
   .handler(async ({ data }): Promise<KnowledgeCollaboratorChangeResult> => {
     setResponseHeader('cache-control', 'private, no-store');
     const identity = await commandIdentity(data.binding);
     if ('state' in identity) return { state: identity.state };
-    const client = kernelClient();
-    const member = client
+    const { target } = data;
+    const collaborators = kernelClient()
       .accounts({ accountId: identity.viewer })
-      .knowledge.notebooks({ notebookId: data.notebookId })
-      .collaborators({ collaboratorId: data.accountId });
+      .knowledge.notebooks({ notebookId: data.notebookId }).collaborators;
     const options = notebookCommandOptions(identity, data.binding.idempotencyKey);
     try {
       const result =
-        data.role === null ? await member.delete(undefined, options) : await member.put({ role: data.role }, options);
+        'realmId' in target
+          ? await collaborators.realms({ realmId: target.realmId }).delete(undefined, options)
+          : target.role === null
+            ? await collaborators({ collaboratorId: target.accountId }).delete(undefined, options)
+            : await collaborators({ collaboratorId: target.accountId }).put({ role: target.role }, options);
       if (!result.response || result.status >= 500 || result.status === 409) return { state: 'uncertain' };
       if (result.status === 401 || result.status === 403 || result.status === 404)
         return collaborationReadFailure(result.status);
       if (result.status !== 200) return { state: 'rejected' };
-      if (result.error || result.data?.accountId !== data.accountId || result.data.role !== data.role)
-        return { state: 'uncertain' };
+      const receipt = result.data;
+      if (result.error || !receipt || receipt.role !== target.role) return { state: 'uncertain' };
+      const matches =
+        'realmId' in target
+          ? 'realmId' in receipt && receipt.realmId === target.realmId
+          : 'accountId' in receipt && receipt.accountId === target.accountId;
+      if (!matches) return { state: 'uncertain' };
       return { state: 'acknowledged' };
     } catch (error) {
       return isPlatformClosedError(error) ? { state: 'unavailable' } : { state: 'uncertain' };

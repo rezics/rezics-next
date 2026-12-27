@@ -190,7 +190,8 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
     const selection = exactChapter(book.search)?.search ?? book.search;
     return new URL(hostedBookHref(book.catalogueId, book.locale, selection), localOrigin);
   } else if (path === '/knowledge') {
-    if (select(url, 'view').view === 'notebooks') target.searchParams.set('view', 'notebooks');
+    const { view } = select(url, 'view');
+    if (view === 'notebooks' || view === 'table') target.searchParams.set('view', view);
   } else if (path === '/knowledge/new') {
     const start = publicNoteStart(select(url, 'subjectId', 'citation', 'chapter', 'destination'));
     if (!start) return;

@@ -395,6 +395,11 @@ function ManuscriptTools({
           binding={binding}
           owner={owner}
           selection={active}
+          hit={
+            active.kind === 'chapter' && active.documentId === listing?.returnTo?.documentId
+              ? listing?.returnTo?.find?.selection?.hit
+              : undefined
+          }
           structure={point?.structure}
           onNavigationChange={bookHref && point?.structure ? setNavigation : undefined}
           creation={active.kind === 'opening' ? creation : undefined}
@@ -438,6 +443,7 @@ function ManuscriptTools({
                   returnTo: {
                     documentId: row.documentId,
                     revisionId: revisionId ?? row.revisionId,
+                    ...(row.find && { find: { query: row.find.query } }),
                     navigation: initialVersionNavigation(),
                   },
                 });

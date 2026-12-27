@@ -191,7 +191,8 @@ test('selected inspection retains only one result and retires late results on lo
       resolve = yes;
     });
     const ops = operations(() => saved, {
-      inspectReference: async () => {
+      inspectReference: async (input) => {
+        expect(input.notebookId).toBe(notebookId);
         calls++;
         return promise;
       },
@@ -200,7 +201,7 @@ test('selected inspection retains only one result and retires late results on lo
       const view = await page.mount(address, ops);
       await view.findText('Original exact theorem');
       expect(calls).toBe(0);
-      await view.click(view.button('Inspect target'));
+      await view.click(view.button(m.knowledge_outline_read()));
       expect(calls).toBe(1);
       const nextAccess =
         change === 'session'
@@ -258,7 +259,7 @@ test('editing a private inspection address retires the read even when the same a
       }),
     );
     await view.findText('Original exact theorem');
-    await view.click(view.button('Inspect target'));
+    await view.click(view.button(m.knowledge_reference_publicMode()));
     const field = await view.findInput('Private document link or notebook ID');
     field.closest('details')!.open = true;
     await view.setInput(field, `/en/knowledge/notebooks/${notebookId}/documents/${theoremDocumentId}`);

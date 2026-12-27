@@ -1,0 +1,221 @@
+import { useRef, useState } from 'react';
+import { Download, FolderOpen } from 'lucide-react';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { downloadLocalBlob } from '../../shell/local-download';
+import { m } from '../../paraglide/messages.js';
+import { knowledgeControl } from '../workspace';
+import { fileLimit, readTable, type ResearchTable } from './records';
+import type { TableCopy } from './copy';
+
+type Review = { kind: 'open'; name: string; table: ResearchTable } | { kind: 'download'; json: string };
+
+export function TableFiles({
+  copy,
+  table,
+  dirty,
+  replace,
+  confirm,
+}: {
+  copy: TableCopy;
+  table: ResearchTable;
+  dirty: boolean;
+  replace: (table: ResearchTable) => void;
+  confirm: () => void;
+}) {
+  const picker = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [review, setReview] = useState<Review>();
+  const [reading, setReading] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function open(file: File) {
+    setReading(true);
+    setFailed(false);
+    try {
+      if (file.size > fileLimit) throw new Error('File too large');
+      const candidate = readTable(new Uint8Array(await file.arrayBuffer()));
+      setReview({ kind: 'open', name: file.name, table: candidate });
+    } catch {
+      setFailed(true);
+    } finally {
+      setReading(false);
+    }
+  }
+
+  function prepare() {
+    setFailed(false);
+    try {
+      const json = JSON.stringify(table, null, 2);
+      // Verify the entire copy, including records outside the active filter and page.
+      readTable(new TextEncoder().encode(json));
+      setReview({ kind: 'download', json });
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <>
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        accept=".json,application/json"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (file) void open(file);
+        }}
+      />
+      <Button
+        className={knowledgeControl}
+        variant="outline"
+        disabled={reading}
+        onClick={(event) => {
+          trigger.current = event.currentTarget;
+          picker.current?.click();
+        }}
+      >
+        <FolderOpen aria-hidden />
+        {copy.open}
+      </Button>
+      {(table.rows.length > 0 || dirty) && (
+        <Button
+          className={knowledgeControl}
+          variant="outline"
+          disabled={reading}
+          onClick={(event) => {
+            trigger.current = event.currentTarget;
+            prepare();
+          }}
+        >
+          <Download aria-hidden />
+          {m.notes_visitor_keep()}
+        </Button>
+      )}
+      {failed && (
+        <p role="alert" className="basis-full text-sm text-destructive">
+          {copy.invalid}
+        </p>
+      )}
+      <ResponsiveDialog
+        open={!!review}
+        onOpenChange={(next) => {
+          if (!next) setReview(undefined);
+        }}
+        title={review?.kind === 'open' ? copy.open : m.notes_visitor_keep()}
+        closeLabel={m.editor_workbench_close()}
+        finalFocus={() => trigger.current ?? false}
+      >
+        {review?.kind === 'open' ? (
+          <div className="space-y-3 [overflow-wrap:anywhere]">
+            <p>
+              <bdi>{review.name}</bdi> · {copy.records} {review.table.rows.length}
+            </p>
+            <ul className="divide-y divide-border text-sm">
+              {review.table.rows.slice(0, 3).map((row) => (
+                <li key={row.id} className="py-2">
+                  #{row.id} · <bdi>{row.title}</bdi> · {copy[row.status]}
+                  {row.source && (
+                    <p className="text-muted-foreground line-clamp-2" dir="auto">
+                      {row.source}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {dirty && <p role="alert">{copy.lose}</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button className={knowledgeControl} variant="outline" onClick={() => setReview(undefined)}>
+                {m.editor_cancel()}
+              </Button>
+              <Button
+                className={knowledgeControl}
+                variant={dirty ? 'destructive' : 'default'}
+                onClick={() => {
+                  replace(review.table);
+                  setReview(undefined);
+                }}
+              >
+                {dirty || table.rows.length ? copy.replace : copy.open}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          review && (
+            <DownloadReview
+              json={review.json}
+              copy={copy}
+              confirm={() => {
+                confirm();
+                setReview(undefined);
+              }}
+            />
+          )
+        )}
+      </ResponsiveDialog>
+    </>
+  );
+}
+
+function DownloadReview({ json, copy, confirm }: { json: string; copy: TableCopy; confirm: () => void }) {
+  const [delivery, setDelivery] = useState<'requested' | 'blocked' | 'copied'>();
+  const preview = useRef<HTMLTextAreaElement>(null);
+  function select() {
+    preview.current?.focus();
+    preview.current?.select();
+  }
+  function download() {
+    try {
+      if (!('download' in HTMLAnchorElement.prototype)) throw new Error('No browser download');
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      downloadLocalBlob(new Blob([json], { type: 'application/json' }), `research-table-${stamp}.json`);
+      setDelivery('requested');
+    } catch {
+      setDelivery('blocked');
+      select();
+    }
+  }
+  return (
+    <div className="space-y-3 text-sm">
+      <p>{copy.check}</p>
+      <Button className={knowledgeControl} onClick={download}>
+        <Download aria-hidden />
+        {m.notes_export_download()} JSON
+      </Button>
+      <Textarea
+        ref={preview}
+        readOnly
+        autoComplete="off"
+        spellCheck={false}
+        aria-label={m.thread_portable_export_preview()}
+        className="h-44 max-h-64 [field-sizing:fixed] font-mono text-sm"
+        value={json}
+        onCopy={({ currentTarget }) => {
+          if (currentTarget.selectionStart === 0 && currentTarget.selectionEnd === json.length) setDelivery('copied');
+        }}
+      />
+      {delivery && (
+        <p role="status">
+          {delivery === 'blocked'
+            ? m.knowledge_transfer_save_failed()
+            : delivery === 'copied'
+              ? m.notes_visitor_paste()
+              : m.knowledge_transfer_download_requested()}
+        </p>
+      )}
+      <div className="flex flex-wrap justify-between gap-2">
+        <Button className={knowledgeControl} variant="ghost" onClick={select}>
+          {m.notes_visitor_select()}
+        </Button>
+        {(delivery === 'requested' || delivery === 'copied') && (
+          <Button className={knowledgeControl} variant="outline" onClick={confirm}>
+            {m.notes_visitor_confirm()}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

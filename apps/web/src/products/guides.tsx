@@ -96,7 +96,13 @@ export function TopicGuides({ locale }: { locale: Locale }) {
   return (
     <section ref={section} aria-label={copy.guides} className="min-w-0 space-y-3 border-t pt-6">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h2 className="text-xl font-semibold tracking-tight">{copy.guides}</h2>
+        <h2
+          id="guides"
+          tabIndex={-1}
+          className="scroll-mt-[calc(var(--shell-header-height)+1rem)] text-xl font-semibold tracking-tight"
+        >
+          {copy.guides}
+        </h2>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Link
             to="/zones"

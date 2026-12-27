@@ -160,10 +160,12 @@ test('returning from a notebook cannot recall a private filter after the same vi
   const session = { state: 'signed-in' as const, subject: viewer, csrfToken: 'first' };
   client.setQueryData(sessionQuery.queryKey, session);
   const visit = memoReturn(client, viewer, () => true);
-  const active = firstMemos({ tag: 'Outline', q: 'ending' });
+  const { journalDay } = await import('../src/knowledge/memo-days');
+  const archive = firstMemos({ tag: 'Outline', q: 'ending' });
+  const active = journalDay(journalDay(archive, '2026-11-01'), '2025-10-16');
   try {
     visit.remember({ active, trashed: firstMemos(), list: 'active', memoId: crypto.randomUUID() });
-    expect(visit.previous()?.active).toEqual(active);
+    expect(visit.previous()?.active.beforeJournal).toEqual(archive);
     client.setQueryData(sessionQuery.queryKey, { ...session, csrfToken: 'second' });
     expect(visit.previous()).toBeUndefined();
   } finally {
