@@ -1,4 +1,4 @@
-import { workspaceAt } from './workspace-menu';
+import { workspaceAt, workspaceLocale } from './workspace-menu';
 
 type ExportDownload = {
   initiatorOrigin: string;
@@ -83,6 +83,16 @@ export function admittedExportFilename(webOrigin: string, download: ExportDownlo
   }
 }
 
+function readingReportPage(webOrigin: string, url: URL) {
+  const locale = workspaceLocale(webOrigin, url.href);
+  const path = (locale ? '/' + locale : '') + '/library/continue';
+  if (url.pathname.replace(/\/$/u, '') !== path || (url.hash && url.hash !== '#account-bookmarks')) return false;
+  // Continue pagination preserves the Account bookmarks entry on the same page.
+  const query = new URLSearchParams(url.search);
+  if (query.get('cursor') && query.getAll('cursor').length === 1) query.delete('cursor');
+  return !query.size || (query.size === 1 && query.get('section') === 'bookmarks');
+}
+
 /** Only offer recovery for a known Web action on its own product page. */
 export function browserExportHelp(webOrigin: string, page: string, download: ExportDownload) {
   if (!isWebBlob(webOrigin, download)) return;
@@ -90,6 +100,12 @@ export function browserExportHelp(webOrigin: string, page: string, download: Exp
   if (!url || url.origin !== webOrigin) return;
   const workspace = workspaceAt(webOrigin, url.origin + url.pathname.replace(/\/$/u, ''))?.key;
   const { filename, mediaType } = download;
+  if (mediaType === 'text/plain' && filename === 'rezics-reading-report.txt' && readingReportPage(webOrigin, url)) {
+    return {
+      message: 'Desktop can’t download this reading report.',
+      detail: 'Choose Select full report here, then copy the text to a private note before leaving Library.',
+    };
+  }
   if (
     workspace === 'cite' &&
     mediaType === 'text/plain' &&
@@ -101,7 +117,11 @@ export function browserExportHelp(webOrigin: string, page: string, download: Exp
     };
   }
   if (workspace !== 'knowledge') return;
-  if (!url.search && mediaType === 'text/plain' && filename === 'memo-template.txt') {
+  if (
+    (!url.search || url.search === '?view=templates' || url.search === '?view=journal') &&
+    mediaType === 'text/plain' &&
+    filename === 'memo-template.txt'
+  ) {
     return {
       message: 'Desktop can’t download memo templates.',
       detail: 'Open Notes in a browser. Choose Templates, select the same source and download the labels there.',

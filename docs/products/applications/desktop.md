@@ -116,6 +116,11 @@ leaving the page. If you cancel, request the file again.
   For a plain text or BibLaTeX bibliography, copy the preview or open the project in Cite
   in a browser.
 
+For a reading report in **Library → Continue → Account bookmarks**, choose **Preview report**.
+Desktop cannot download the text file. Choose **Select full report**, copy the selection and
+paste it into a private note in another window before leaving Library. Check that the selected
+comments and numbered references arrived together. The report can contain private reading history.
+
 For a research CSV, use **Keep a copy** first. The JSON includes the whole table, even rows
 outside the filter. Open it in a browser and choose **Export CSV**. For memo templates,
 open **Notes → Templates** in a browser and download the labels there.
