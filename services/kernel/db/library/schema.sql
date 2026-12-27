@@ -969,6 +969,30 @@ END $$;
 
 
 --
+-- Name: continue_alias_activity(); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.continue_alias_activity() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE owner uuid;
+BEGIN
+  SELECT COALESCE(g.logical_owner_id,(g.basis->'authority'->>'curatorAccountId')::uuid)
+    INTO owner FROM library.canonical_source_generation g
+    WHERE (g.route,g.collection_id,g.generation)=(NEW.route,NEW.collection_id,NEW.generation)
+      AND g.basis->'authority'->>'kind'='private_builtin';
+  IF owner IS NOT NULL AND NEW.collection_id=library.everything_source_id(owner) THEN
+    SELECT v.activity_at INTO NEW.continue_original_at
+      FROM library.owner_original_activity(NEW.route,owner,NEW.stored_subject_id) v;
+    SELECT v.activity_at INTO NEW.continue_terminal_at
+      FROM library.owner_original_activity(NEW.route,owner,NEW.canonical_subject_id) v;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: copy_condition_observation_valid(jsonb); Type: FUNCTION; Schema: library; Owner: -
 --
 
@@ -1879,6 +1903,7 @@ CREATE FUNCTION library.initialize_owner_activity() RETURNS trigger
 BEGIN
   SELECT a.activity_at,a.activity_unknown INTO NEW.activity_at,NEW.activity_unknown
     FROM library.owner_original_activity(NEW.route,NEW.account_id,NEW.subject_id) a;
+  NEW.continue_candidate := library.owner_continue_support(NEW.route,NEW.account_id,NEW.subject_id);
   RETURN NEW;
 END;
 $$;
@@ -2039,6 +2064,27 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
+$$;
+
+
+--
+-- Name: owner_continue_support(integer, uuid, uuid); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.owner_continue_support(r integer, a uuid, s uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT CASE
+    WHEN EXISTS (SELECT 1 FROM library.progress_session
+      WHERE route=r AND account_id=a AND subject_id=s AND state='active') THEN true
+    WHEN e.state IS NULL THEN false
+    WHEN e.library_profile_pin IS NULL OR e.owner_write_seq IS NULL THEN true
+    WHEN p.continue_roles IS NULL THEN NULL
+    ELSE COALESCE((p.continue_roles->>e.state)::boolean,true)
+  END
+  FROM (VALUES (1)) AS seed(n)
+  LEFT JOIN library.entry e ON (e.route,e.account_id,e.subject_id)=(r,a,s)
+  LEFT JOIN library.owner_index_pin p ON (p.route,p.account_id,p.pin)=(r,a,e.library_profile_pin);
 $$;
 
 
@@ -2831,10 +2877,15 @@ $$;
 CREATE FUNCTION library.refresh_owner_activity(r integer, a uuid, s uuid) RETURNS void
     LANGUAGE sql
     AS $$
-  UPDATE library.owner_member_index i SET activity_at=v.activity_at,activity_unknown=v.activity_unknown
-    FROM library.owner_original_activity(r,a,s) v
+  WITH v AS MATERIALIZED (
+    SELECT x.*,library.owner_continue_support(r,a,s) AS candidate
+    FROM library.owner_original_activity(r,a,s) x
+  )
+  UPDATE library.owner_member_index i SET activity_at=v.activity_at,activity_unknown=v.activity_unknown,
+    continue_candidate=v.candidate FROM v
     WHERE i.route=r AND i.account_id=a AND i.subject_id=s
-      AND (i.activity_at,i.activity_unknown) IS DISTINCT FROM (v.activity_at,v.activity_unknown);
+      AND (i.activity_at,i.activity_unknown,i.continue_candidate)
+        IS DISTINCT FROM (v.activity_at,v.activity_unknown,v.candidate);
 $$;
 
 
@@ -3441,6 +3492,8 @@ CREATE TABLE library.canonical_source_reference (
     stored_subject_id uuid NOT NULL,
     driver smallint NOT NULL,
     fact_id uuid NOT NULL,
+    continue_original_at timestamp with time zone,
+    continue_terminal_at timestamp with time zone,
     CONSTRAINT canonical_source_reference_driver_check CHECK (((driver >= 0) AND (driver <= 5)))
 );
 
@@ -6747,7 +6800,8 @@ CREATE TABLE library.owner_index_pin (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     pin jsonb NOT NULL,
-    meaning_ready boolean DEFAULT false NOT NULL
+    meaning_ready boolean DEFAULT false NOT NULL,
+    continue_roles jsonb
 );
 
 
@@ -6774,6 +6828,7 @@ CREATE TABLE library.owner_member_index (
     subject_id uuid NOT NULL,
     activity_at timestamp with time zone,
     activity_unknown boolean DEFAULT true NOT NULL,
+    continue_candidate boolean,
     CONSTRAINT owner_member_index_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT owner_member_index_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
@@ -10704,6 +10759,20 @@ CREATE INDEX collection_title_owner ON library.collection_title_index USING btre
 
 
 --
+-- Name: continue_original_activity; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX continue_original_activity ON library.canonical_source_reference USING btree (route, collection_id, generation, continue_original_at DESC, canonical_subject_id) WHERE (continue_original_at IS NOT NULL);
+
+
+--
+-- Name: continue_terminal_activity; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX continue_terminal_activity ON library.canonical_source_reference USING btree (route, collection_id, generation, continue_terminal_at DESC, canonical_subject_id) WHERE (continue_terminal_at IS NOT NULL);
+
+
+--
 -- Name: copy_account_created; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -11635,6 +11704,27 @@ CREATE INDEX native_source_output_raw ON library.published_log USING btree (rout
 
 
 --
+-- Name: owner_continue_activity; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX owner_continue_activity ON library.owner_member_index USING btree (route, account_id, activity_at DESC, subject_id) WHERE (continue_candidate AND (activity_at IS NOT NULL));
+
+
+--
+-- Name: owner_continue_pending; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX owner_continue_pending ON library.owner_member_index USING btree (route, account_id, subject_id) WHERE (continue_candidate IS NULL);
+
+
+--
+-- Name: owner_continue_pin; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX owner_continue_pin ON library.owner_index_pin USING btree (route, account_id, pin) WHERE ((NOT meaning_ready) OR (continue_roles IS NULL));
+
+
+--
 -- Name: owner_identity_candidate_order; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -11653,13 +11743,6 @@ CREATE INDEX owner_identity_candidate_support_original ON library.owner_identity
 --
 
 CREATE INDEX owner_identity_scope_owner ON library.owner_identity_scope USING btree (partition_no, owner_id, original, source_id, incarnation, role);
-
-
---
--- Name: owner_index_activity; Type: INDEX; Schema: library; Owner: -
---
-
-CREATE INDEX owner_index_activity ON library.owner_member_index USING btree (route, account_id, activity_at DESC, subject_id) WHERE (activity_at IS NOT NULL);
 
 
 --
@@ -12360,6 +12443,13 @@ CREATE TRIGGER consumption_statistics_receive AFTER INSERT OR DELETE OR UPDATE O
 --
 
 CREATE TRIGGER consumption_statistics_truncate AFTER TRUNCATE ON library.progress_session FOR EACH STATEMENT EXECUTE FUNCTION library.consumption_statistics_truncate();
+
+
+--
+-- Name: canonical_source_reference continue_alias_activity; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER continue_alias_activity BEFORE INSERT ON library.canonical_source_reference FOR EACH ROW WHEN (((new.driver >= 1) AND (new.driver <= 4) AND (new.stored_subject_id <> new.canonical_subject_id))) EXECUTE FUNCTION library.continue_alias_activity();
 
 
 --
@@ -13178,7 +13268,7 @@ CREATE TRIGGER zzz_owner_activity_entry_rows AFTER INSERT OR DELETE ON library.e
 -- Name: entry zzz_owner_activity_entry_update; Type: TRIGGER; Schema: library; Owner: -
 --
 
-CREATE TRIGGER zzz_owner_activity_entry_update AFTER UPDATE OF activity_at, subject_id ON library.entry FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.maintain_owner_activity();
+CREATE TRIGGER zzz_owner_activity_entry_update AFTER UPDATE OF activity_at, subject_id, state, library_profile_pin, owner_write_seq ON library.entry FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.maintain_owner_activity();
 
 
 --
@@ -13193,6 +13283,20 @@ CREATE TRIGGER zzz_owner_activity_progress_rows AFTER INSERT OR DELETE ON librar
 --
 
 CREATE TRIGGER zzz_owner_activity_progress_update AFTER UPDATE OF last_changed_at, subject_id ON library.progress_head FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.maintain_owner_activity();
+
+
+--
+-- Name: progress_session zzz_owner_activity_session_rows; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER zzz_owner_activity_session_rows AFTER INSERT OR DELETE ON library.progress_session FOR EACH ROW EXECUTE FUNCTION library.maintain_owner_activity();
+
+
+--
+-- Name: progress_session zzz_owner_activity_session_update; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER zzz_owner_activity_session_update AFTER UPDATE OF state, subject_id ON library.progress_session FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.maintain_owner_activity();
 
 
 --

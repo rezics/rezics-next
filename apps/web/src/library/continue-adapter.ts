@@ -13,7 +13,10 @@ import {
   type ContinueSource,
 } from './continue-source';
 
-export type NativeContinuePage = NonNullable<Awaited<ReturnType<KernelClient['libraryContinue']['get']>>['data']>;
+export type NativeContinuePage = Extract<
+  NonNullable<Awaited<ReturnType<KernelClient['libraryContinue']['get']>>['data']>,
+  { subjects: readonly unknown[] }
+>;
 export type NativeContinueQuery = NonNullable<
   NonNullable<Parameters<KernelClient['libraryContinue']['get']>[0]>['query']
 >;
@@ -126,8 +129,15 @@ export const nativeContinueSource: ContinueSource = async (client, authorization
       headers: { authorization },
       fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
     });
-    if (result.status !== 200 || result.error)
-      return continueFailure(result.status, new Headers(result.headers).get('retry-after'), result.error?.value);
+    if (result.status !== 200 || result.error) {
+      const headers = new Headers(result.headers);
+      const failure = continueFailure(result.status, headers.get('retry-after'), result.error?.value);
+      if (failure.state === 'preparing') {
+        const position = continueAddress({ cursor: headers.get('x-rezics-continue-cursor') });
+        if (position.cursor) return { ...failure, position: position.cursor };
+      }
+      return failure;
+    }
     return presentContinuePage(result.data);
   } catch (error) {
     if (isPlatformClosedError(error)) return { state: 'closed' };

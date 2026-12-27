@@ -25,6 +25,31 @@ Price the private session independently of its hosted reader, current presentati
   [point currentness](../../test/library/hosted-reading-point-currentness.test.ts) cover cursor binding,
   concurrent changes, and withheld Content. The selector bounds exclude Content hydration.
 
+## Signed Continue
+
+- For limit `k` and `q = min(100, 2k + 1)`, each of at most three rounds reads readiness and six
+  ordered ranges of at most `q` keys. This costs at most six selector statements plus owner snapshots,
+  `18q` physical keys and `O(q log q)` merge work per request, including exhaustion. The three indexes
+  cover supported originals and the two possible activities on mapped references. A short unmerged
+  page with one active session behind 39 newer Planned entries at `k = 6` takes one round and one
+  candidate, then one final disclosure. Planned entries contribute zero keys.
+- Charge up to `3q` new candidate groups plus `k` reloaded addresses on retry and `k` final disclosures.
+  Membership and the complete group each seek up to 100 distinct originals with one successor probe,
+  skipping repeated facts by key. Charge native resolution, accepted meanings, current owner facts,
+  selection and FULL presentation separately. The request ledger and deadline still apply. A group
+  exceeding the original bound or an unready authority cannot prove an empty page.
+- On stable input, `h` distinct withheld candidates alone with no aliases need at most
+  `floor(h / (3q)) + 1` admitted requests including EOF. Duplicated keys can reduce progress to one
+  distinct pair per nonempty round. A sealed retry carries one frontier and at most `16k` bytes of IDs
+  before encoding. It creates no server rows. Changed source or authority requires a fresh read.
+- Entry, head and session mutations use a constant number of indexed point probes per affected original,
+  `O(L(N))` blocks, and retain one nullable flag per member plus up to 64 role entries per pin.
+  After pin resolution the worker seeks only pending members, up to 100 per transaction. For `p` fixed
+  pending members that is `ceil(p / 100)` productive turns. At `t` full turns per second capacity is
+  `100t` members per second. A fresh mapped reference adds a generation probe, two original activity
+  probes and up to two index keys reclaimed with the generation. Existing Everything capture, owner
+  bootstrap and release loading remain separate costs. These bounds assume matching index access.
+
 ## Session start
 
 - Touches: Per-attempt trusted preparation calls `readLibraryProfileSource` for the original and optional version

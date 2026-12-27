@@ -2,16 +2,15 @@ import { isDeepStrictEqual } from 'node:util';
 import { resolveSubject } from './subject-anchor.ts';
 import type { AccountActor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
+import { encodeListCursor } from '../tokens/list-cursor.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { systemClock } from '../clock.ts';
-import { routeOf } from '../route/route.ts';
-import { readIdentityMappings } from '../semantic/identity-adapters/read.ts';
+import { ContinuePreparing, continuePosition, pendingAddresses } from './continue-position.ts';
 import { zeroScopeWork } from '../search/scope-execution.ts';
 import type { PoolClient } from 'pg';
 import { builtinCollectionId } from './builtin-identity.ts';
 import { openOwnerQuery, continueOwnerQueryWork, type OwnerQueryDependencies } from './builtin-runtime-query.ts';
-import { readOwnerOriginalActivityPrefix, type OwnerActivitySeek } from './owner-index-continue.ts';
+import { readContinueCandidatePrefix, activityOrder, type OwnerActivitySeek } from './owner-index-continue.ts';
 import { evaluateContinueGroup, readContinueOriginalFacts } from './continue-source.ts';
 import type { ContinuePage, ContinueSubject } from './continue-reads.ts';
 import { readSubjectSummaries, type SubjectSummary } from '../semantic/summaries.ts';
@@ -19,20 +18,7 @@ import type { RealmSubjectPopulation } from '../content/feed-subject-scope.ts';
 
 type Snapshot = <T>(read: (client: Pick<PoolClient, 'query'>) => Promise<T>) => Promise<T>;
 const unavailable = () => new ProblemError('dependency_unavailable');
-const compare = (a: OwnerActivitySeek, b: OwnerActivitySeek) =>
-  a.lastActivityAt === b.lastActivityAt
-    ? a.subjectId < b.subjectId
-      ? -1
-      : a.subjectId > b.subjectId
-        ? 1
-        : 0
-    : a.lastActivityAt > b.lastActivityAt
-      ? -1
-      : 1;
-
-/** Native chronological input plus the SAME complete canonical Source used by Collection members.
- * Equal-time original keys are completed before canonical ordering; a raw window is never a useful page.
- */
+/** Seek potential canonical order keys. Only the complete current group can prove a row. */
 export async function readContinueOwnerPage(
   deps: OwnerQueryDependencies & { tokens: KeyRing },
   input: {
@@ -65,16 +51,8 @@ export async function readContinueOwnerPage(
     },
   };
   const cursor =
-    input.cursor === undefined ? null : await decodeListCursor(deps.tokens, binding, input.cursor, clock());
-  if (
-    cursor &&
-    (!cursor.ok ||
-      cursor.after.length !== 4 ||
-      cursor.after.some((value) => typeof value !== 'string') ||
-      routeOf(String(cursor.after[3])) === null)
-  )
-    throw new ProblemError('invalid_cursor');
-  const work = continueOwnerQueryWork(input.limit, input.deadline);
+    input.cursor === undefined ? null : await continuePosition(deps.tokens, binding, input.cursor, clock(), input.limit);
+  const work = continueOwnerQueryWork(input.limit, input.deadline, cursor?.held.length ?? 0);
   const collectionId = builtinCollectionId(input.actor.accountId, {
     kind: 'everything',
   });
@@ -96,20 +74,16 @@ export async function readContinueOwnerPage(
         cursor.after[1] !== version
       )
         throw new ProblemError('stale_cursor');
-      if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/.test(String(cursor.after[2])))
-        throw new ProblemError('invalid_cursor');
       floor = {
         lastActivityAt: String(cursor.after[2]),
         subjectId: String(cursor.after[3]),
       };
     }
-    const rows = new Map<string, ContinueSubject>();
+    const groups = new Map<string, ContinueSubject | null>();
     const selectionSummaries = new Map<string, SubjectSummary | null>();
-    const zero = '00000000-0000-0000-0000-000000000000';
-    // Resume at the timestamp boundary: original order cannot substitute for canonical tie order.
-    let after: OwnerActivitySeek | null = floor ? { lastActivityAt: floor.lastActivityAt, subjectId: zero } : null;
+    const { generation } = query.native.canonicalFrontier(query.source);
+    let after: OwnerActivitySeek | null = floor;
     let exhausted = false;
-    let completed: ContinueSubject[] = [];
     async function selectPopulation(values: readonly ContinueSubject[]) {
       let selected = [...values];
       if (input.realmPopulation && selected.length) {
@@ -140,6 +114,7 @@ export async function readContinueOwnerPage(
     async function readGroup(runtime: typeof query, subjectId: string) {
       const membership = await runtime.native.containsSubject({
         ...runtime.context,
+        forContinue: true,
         source: runtime.source,
         subjectId,
         allowance: work.remaining(),
@@ -195,60 +170,56 @@ export async function readContinueOwnerPage(
         input.view === 'FULL' ? (input.languages ?? []) : undefined,
       );
     }
+    // The cursor records progress through rejected keys. Re-read any partial page from scratch,
+    // including independent session support and all current original and terminal permissions.
+    const retained: ContinueSubject[] = [];
+    for (const id of cursor?.held ?? []) {
+      const value = await readGroup(query, id);
+      groups.set(id, value);
+      if (!value) continue;
+      if (!floor || activityOrder(value, floor) > 0) throw new ProblemError('stale_cursor');
+      retained.push(value);
+    }
+    const completed = await selectPopulation(retained);
+    // A nearly full page can still face a long withheld suffix before its lookahead.
+    const quota = Math.min(100, 2 * input.limit + 1);
     for (let round = 0; round < 3; round++) {
-      const quota = Math.min(100, 2 * (input.limit - completed.length) + 1, work.remaining().remaining.candidateKeys);
-      if (quota < 1) throw unavailable();
       work.consume({
         ...zeroScopeWork(),
-        candidateKeys: quota,
+        candidateKeys: 6 * quota,
         nativeRows: 8 * quota + 16,
-        nativePoints: 3,
-        statements: 3,
-        bytes: 256 * quota + 4096,
+        nativePoints: 9,
+        statements: 2,
+        bytes: 768 * quota + 4096,
       });
-      const raw = await input.snapshot((client) =>
-        readOwnerOriginalActivityPrefix(client, input.actor.accountId, after, quota),
+      const prefix = await input.snapshot((client) =>
+        readContinueCandidatePrefix(client, input.actor.accountId, collectionId, generation, after, quota),
       );
-      exhausted = raw.length < quota;
-      if (raw.length) {
-        // Known-ID mapping locates a candidate only. Source membership and the complete group above establish coverage.
-        work.consume({
-          ...zeroScopeWork(),
-          identityMetadataRows: 16 * raw.length,
-          nativePoints: 8 * raw.length,
-          statements: 32 * raw.length,
-          bytes: 8192 * raw.length,
-        });
-        const mappings = await readIdentityMappings(
-          deps.pool,
-          raw.map((row) => row.subjectId),
-        );
-        for (let i = 0; i < raw.length; i++) {
-          const mapping = mappings[i];
-          if (!mapping || mapping.state === 'pending' || mapping.state === 'unavailable') throw unavailable();
-          if (mapping.state === 'absent') continue;
-          const subjectId = mapping.terminal;
-          if (rows.has(subjectId)) continue;
-          const value = await readGroup(query, subjectId);
-          if (!value || (floor && compare(value, floor) <= 0)) continue;
-          // Older alias activity does not create another canonical occurrence.
-          if (value.lastActivityAt !== raw[i]!.lastActivityAt) continue;
-          rows.set(subjectId, value);
+      exhausted = prefix.exhausted;
+      // Apply optional selection once per new group, keeping even a resumed Realm batch at 100 or fewer.
+      const additions: ContinueSubject[] = [];
+      for (const candidate of prefix.candidates) {
+        after = candidate;
+        // Many mapped timestamps can address the same terminal. Fold that group once in this
+        // observation, including negative results. The final observation always reads it afresh.
+        let value = groups.get(candidate.subjectId);
+        if (value === undefined) {
+          value = await readGroup(query, candidate.subjectId);
+          groups.set(candidate.subjectId, value);
         }
-        after = raw.at(-1)!;
+        // An original that became an alias cannot supply a second occurrence. Its terminal has
+        // its own seek key at the exact maximum activity among the currently disclosed originals.
+        if (value && activityOrder(value, candidate) === 0) additions.push(value);
+        if (!input.realmPopulation && input.kind === undefined && completed.length + additions.length > input.limit) break;
       }
-      completed = await selectPopulation(
-        [...rows.values()].filter(
-          (value) => exhausted || (after !== null && value.lastActivityAt > after.lastActivityAt),
-        ),
-      );
-      completed.sort(compare);
+      completed.push(...(await selectPopulation(additions)));
+      completed.sort(activityOrder);
       if (exhausted || completed.length > input.limit) break;
     }
-    if (!exhausted && completed.length <= input.limit) throw unavailable();
-    const shown = completed.slice(0, input.limit);
+    const preparing = !exhausted && completed.length <= input.limit;
+    const shown = preparing ? [] : completed.slice(0, input.limit);
     let summaries: Awaited<ReturnType<typeof readSubjectSummaries>> | null = null;
-    if (input.view === 'FULL') {
+    if (!preparing && input.view === 'FULL') {
       if (!deps.routeKey || deps.routeKey.byteLength < 32) throw unavailable();
       summaries = await readSubjectSummaries(
         {
@@ -270,7 +241,11 @@ export async function readContinueOwnerPage(
       logical: true,
     });
     try {
-      if (!isDeepStrictEqual(final.source.observation, observation)) throw new ProblemError('semantic_not_ready');
+      if (
+        !isDeepStrictEqual(final.source.observation, observation) ||
+        final.native.canonicalFrontier(final.source).generation !== generation
+      )
+        throw new ProblemError('semantic_not_ready');
       for (const row of shown) {
         const current = await readGroup(final, row.subjectId);
         if (JSON.stringify(current) !== JSON.stringify(row)) throw new ProblemError('semantic_not_ready');
@@ -300,6 +275,20 @@ export async function readContinueOwnerPage(
       if (input.view === 'FULL') summaries = finalSummaries;
     }
     await input.realmPopulation?.finish();
+    if (preparing) {
+      if (!after || (floor && activityOrder(after, floor) <= 0)) throw unavailable();
+      const position = await encodeListCursor(
+        deps.tokens,
+        binding,
+        {
+          epoch: observation.stamp.epoch,
+          after: [observation.basis.digest, version, after.lastActivityAt, after.subjectId, pendingAddresses(completed)],
+        },
+        clock(),
+        { profile: 'search' },
+      );
+      throw new ContinuePreparing(position);
+    }
     return {
       subjects:
         summaries === null ? shown : shown.map((row) => ({ ...row, subject: summaries.get(row.subjectId) ?? null })),

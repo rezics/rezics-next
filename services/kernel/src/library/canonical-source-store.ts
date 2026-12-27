@@ -752,7 +752,7 @@ export async function seekCanonicalSourceGroup(
 }
 export async function readCanonicalSourceGroup(
   pool: Pool,
-  input: CanonicalBoundCall & { progress: CanonicalGroupProgress },
+  input: CanonicalBoundCall & { progress: CanonicalGroupProgress; forContinue?: true },
 ): Promise<CanonicalGroupWindow> {
   input = bindSemanticObservations(input);
   const l = ledger(input);
@@ -765,15 +765,17 @@ export async function readCanonicalSourceGroup(
       return notReady(l, 'unbuilt');
     const limit = Math.min(CANONICAL_SOURCE_RAW_KEY_LIMIT, l.allowance().remaining.candidateKeys);
     if (!limit) return notReady(l, 'allowance');
+    if (input.forContinue && (p.after || input.basis.authority.kind !== 'private_builtin'))
+      throw new ProblemError('invalid_cursor');
+    const keys = [input.route, input.collectionId, p.generation, p.pendingSubjectId];
+    const continuation = input.forContinue
+      ? []
+      : [p.after?.storedSubjectId ?? null, p.after ? drivers.indexOf(p.after.driver) : null, p.after?.factId ?? null];
+    const statement = canonicalSourceGroupStatement(limit, input.forContinue);
     const rows = await withBoundedReadConnection(pool, l.deadline, (client) =>
-      query<{ original: string; driver: number; fact: string }>(client, l, canonicalSourceGroupStatement(limit), [
-        input.route,
-        input.collectionId,
-        p.generation,
-        p.pendingSubjectId,
-        p.after?.storedSubjectId ?? null,
-        p.after ? drivers.indexOf(p.after.driver) : null,
-        p.after?.factId ?? null,
+      query<{ original: string; driver: number; fact: string; more?: boolean }>(client, l, statement, [
+        ...keys,
+        ...continuation,
         limit,
       ]),
     );
@@ -790,7 +792,7 @@ export async function readCanonicalSourceGroup(
       state: 'ready',
       rows: derived,
       examinedThrough: after,
-      exhausted: rows.length < limit,
+      exhausted: rows.length < limit || (input.forContinue === true && rows.at(-1)?.more === false),
       progress: { ...p, after },
       work: work(
         l,

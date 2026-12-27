@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
-import { stepOwnerChronology } from './owner-index-continue.ts';
+import { settleContinueCandidates, stepOwnerChronology } from './owner-index-continue.ts';
 import { hasLiveOperationalTransaction, type OperationalTransaction } from '../command/operational.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeLibraryProfilePin } from './profile-pin.ts';
@@ -132,7 +132,7 @@ export async function readOwnerIndexFrontier(client: Client, accountId: string):
 }
 
 export type OwnerIndexWorkFrontier = Readonly<{
-  phase: OwnerIndexPhase | 'personal' | 'label-repair';
+  phase: OwnerIndexPhase | 'personal' | 'label-repair' | 'continue';
   subject: string | null;
   fact: string | null;
 }>;
@@ -159,15 +159,24 @@ export async function readOwnerIndexWorkFrontier(
 ): Promise<OwnerIndexWorkFrontier | null> {
   const { rows } = await client.query<OwnerIndexWorkFrontier>(
     `SELECT CASE WHEN repair.label_id IS NOT NULL THEN 'label-repair'
-            WHEN phase='ready' AND NOT personal_coverage_ready THEN 'personal' ELSE phase END AS phase,
+            WHEN phase='ready' AND NOT personal_coverage_ready THEN 'personal'
+            WHEN pending.subject_id IS NOT NULL THEN 'continue' ELSE phase END AS phase,
        CASE WHEN repair.label_id IS NOT NULL THEN repair.after_subject
+            WHEN pending.subject_id IS NOT NULL THEN pending.subject_id
             WHEN phase='ready' THEN personal_coverage_after ELSE control.after_subject END AS subject,
        CASE WHEN repair.label_id IS NOT NULL THEN repair.label_id
             WHEN phase='ready' THEN personal_coverage_after ELSE after_fact END AS fact
      FROM library.owner_index_control control LEFT JOIN LATERAL (
        SELECT label_id,after_subject FROM library.owner_index_label_repair
        WHERE route=control.route AND account_id=control.account_id ORDER BY label_id LIMIT 1
-     ) repair ON true WHERE control.route=$1 AND control.account_id=$2`,
+     ) repair ON true LEFT JOIN LATERAL (
+       SELECT subject_id FROM library.owner_member_index i
+       WHERE control.phase='ready' AND control.personal_coverage_ready
+         AND i.route=control.route AND i.account_id=control.account_id AND i.continue_candidate IS NULL
+         AND NOT EXISTS (SELECT 1 FROM library.owner_index_pin p WHERE p.route=control.route
+           AND p.account_id=control.account_id AND (NOT p.meaning_ready OR p.continue_roles IS NULL))
+       ORDER BY subject_id LIMIT 1
+     ) pending ON true WHERE control.route=$1 AND control.account_id=$2`,
     key(accountId),
   );
   return rows[0] ?? null;
@@ -188,6 +197,10 @@ export async function stepOwnerIndex(tx: OperationalTransaction, accountId: stri
     args,
   );
   const current = (await readOwnerIndexWorkFrontier(tx, accountId))!;
+  if (current.phase === 'continue') {
+    await settleContinueCandidates(tx, accountId);
+    return (await readOwnerIndexWorkFrontier(tx, accountId))!;
+  }
   if (current.phase === 'personal') {
     // The same locked fact head serializes this page with behind-frontier annotation and observation writes.
     const { rows } = await tx.query<{ subject_id: string }>(

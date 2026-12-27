@@ -48,7 +48,7 @@ function owner(input: Locator): string {
   if (routeOf(account) === null) throw new TypeError('Invalid owner index account');
   if (
     input.frontier &&
-    (!['entry', 'session', 'copy', 'label', 'personal', 'label-repair', 'ready'].includes(input.frontier.phase) ||
+    (!['entry', 'session', 'copy', 'label', 'personal', 'label-repair', 'continue', 'ready'].includes(input.frontier.phase) ||
       (input.frontier.subject !== null && routeOf(input.frontier.subject) === null) ||
       (input.frontier.fact !== null && routeOf(input.frontier.fact) === null))
   )
@@ -76,7 +76,7 @@ async function enqueue(tx: OperationalTransaction, input: Locator) {
   // A parent can be deleted and restored repeatedly at the same child frontier. Each committed
   // repair page owns its intent. The row under the writer lock remains the replay check.
   let suffix = '';
-  if (f?.phase === 'label-repair') {
+  if (f?.phase === 'label-repair' || f?.phase === 'continue') {
     const { rows } = await tx.query<{ generation: string }>(
       'SELECT generation::text FROM library.fact_source_head WHERE route=$1 AND account_id=$2',
       [routeOf(account), account],
@@ -124,7 +124,10 @@ async function page(context: WorkContext, input: Locator) {
     const meaning = await loadOwnerPinMeaning(context.pool, accountId, pin);
     await pinCaptures.get(context.pool)?.({ workflowId: DBOS.workflowID!, accountId, meaning });
     await transaction(context, accountId, async (tx) => {
-      if (await applyOwnerPinMeaning(tx, accountId, meaning)) await prepareLogicalEverything(tx, accountId);
+      if (!(await applyOwnerPinMeaning(tx, accountId, meaning))) return;
+      const frontier = await readOwnerIndexWorkFrontier(tx, accountId);
+      if (frontier?.phase === 'continue') await enqueue(tx, { accounts: [accountId], frontier, metadata: false });
+      await prepareLogicalEverything(tx, accountId);
     });
     // Metadata is swept in bounded pages. No user read schedules or pretends metadata completion.
     return;

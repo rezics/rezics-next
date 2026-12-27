@@ -281,10 +281,13 @@ export function useContinuePreparation(
 /** A loader result stays current across navigation; retry discards old personal data immediately. */
 export function useContinueRefresh(
   initial: ContinueView | undefined,
-  read: () => Promise<ContinueResult>,
+  read: (position?: string) => Promise<ContinueResult>,
   scope: unknown,
 ) {
-  const lifetime = useMemo(() => ({ active: false, latestRequest: 0 }), [initial, scope]);
+  const lifetime = useMemo(
+    () => ({ active: false, latestRequest: 0, position: initial?.state === 'preparing' ? initial.position : undefined }),
+    [initial, scope],
+  );
   useLayoutEffect(() => {
     lifetime.active = true;
     return () => {
@@ -302,11 +305,13 @@ export function useContinueRefresh(
     setSnapshot({ lifetime, result: { state: 'unknown' }, busy: true });
     let result: ContinueResult;
     try {
-      result = await read();
+      result = await read(lifetime.position);
     } catch {
       result = { state: 'unavailable' };
     }
     if (lifetime.active && lifetime.latestRequest === request) {
+      if (result.state === 'preparing') lifetime.position = result.position ?? lifetime.position;
+      else if (result.state !== 'unavailable' || result.reason) lifetime.position = undefined;
       setSnapshot((previous) =>
         previous.lifetime === lifetime && lifetime.latestRequest === request
           ? { lifetime, result, busy: false }

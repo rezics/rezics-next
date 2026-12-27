@@ -389,9 +389,13 @@ test('preparing remains honest after two bounded retries and busy recovery canno
   const clear = spyOn(globalThis, 'clearTimeout').mockImplementation(((id) => {
     if (!timers.delete(Number(id))) originalClear(id);
   }) as typeof clearTimeout);
-  const read = mock(async (): Promise<ContinueResult> => ({ state: 'preparing', retryAfter: 600 }));
+  const read = mock(async (position?: string): Promise<ContinueResult> => ({
+    state: 'preparing',
+    retryAfter: 600,
+    position: position === 'first' ? 'second' : 'third',
+  }));
   try {
-    const initial: ContinueView = { state: 'preparing', retryAfter: 600 };
+    const initial: ContinueView = { state: 'preparing', retryAfter: 600, position: 'first' };
     const ui = await mount({ initial, read, scope: 'bounded', busy: true });
     const button = retry(ui.host);
     expect(button.disabled).toBe(true);
@@ -403,6 +407,7 @@ test('preparing remains honest after two bounded retries and busy recovery canno
       timers.delete(id);
       await act(async () => run());
       expect(read).toHaveBeenCalledTimes(attempt);
+      expect(read.mock.calls[attempt - 1]).toEqual([attempt === 1 ? 'first' : 'second']);
     }
     expect(timers.size).toBe(0);
     expect(ui.host.querySelector('[role="status"]')?.textContent).toBe(m.library_continue_preparing());

@@ -129,10 +129,13 @@ cursor expiration/key retirement retain their native invalid/stale outcomes. Pag
 moving activity can require refresh, and no historical account snapshot is promised.
 
 An empty success means genuinely exhausted eligible input. A successful nonfinal page is filled. Relevant pending
-identity work, missing meaning, unready candidates or incomplete disclosure return explicit shared preparing/readiness,
-never a chain of short or empty successes. Use the owning shared preparation transport; this document invents no
-new progress token/status protocol. Retain settled progress and finish on fixed finite input under fair durable
-work and eventually successful I/O. GET never starts that work. Unavailable dependencies retain their real errors.
+identity work, missing meaning, unready candidates or incomplete disclosure return explicit readiness errors.
+When a bounded scan advances through withheld candidates but still needs a row or lookahead, return
+`202 { "preparing": true }`, `Retry-After` and a private `x-rezics-continue-cursor`. Retry the same query
+with that value as `cursor`. The shared opaque list cursor binds the exact scan position and at most one
+page of subject addresses to the viewer, query, owner version and source basis. Recheck membership, facts
+and disclosure for those addresses before showing a page. Only a successful page supplies `next`.
+GET never starts durable work. Unavailable dependencies retain their real errors.
 
 ## Native authorization boundary
 

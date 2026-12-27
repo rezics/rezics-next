@@ -13,6 +13,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { continuePageSchema, createContinuePageAdapter, type DisclosedContinuePage } from './adapters/continue-page.ts';
 import type { SearchService } from '../search/service-scope.ts';
 import { languageRanges } from '../semantic/language.ts';
+import { ContinuePreparing } from './continue-position.ts';
 
 const closed = { additionalProperties: false } as const;
 
@@ -52,6 +53,7 @@ export function continueRoutes(
         reference: 'library.continue.page',
         schema: {
           200: t.Unsafe<DisclosedContinuePage>(continuePageSchema()),
+          202: t.Object({ preparing: t.Literal(true) }, closed),
           400: problemSchema('invalid_request', 'invalid_cursor'),
           401: problemSchema('authentication_required', 'invalid_credentials'),
           403: problemSchema('forbidden', 'platform_closed'),
@@ -70,7 +72,24 @@ export function continueRoutes(
     (schemas, detail) => ({
       query: schemas.query.schema,
       response: schemas.response.schema,
-      detail,
+      detail: {
+        ...detail,
+        responses: {
+          202: {
+            description: 'Continue needs another bounded pass before it can return a page.',
+            headers: {
+              'X-Rezics-Continue-Cursor': {
+                description: 'Repeat the same private read with this opaque position as cursor.',
+                schema: { type: 'string' as const, minLength: 1, maxLength: 4096 },
+              },
+              'Retry-After': {
+                description: 'Wait at least this many seconds before continuing.',
+                schema: { type: 'integer' as const, minimum: 1 },
+              },
+            },
+          },
+        },
+      },
     }),
   );
   const requiredActions = operation.options.detail['x-required-actions'];
@@ -94,7 +113,7 @@ export function continueRoutes(
         if (new URL(request.url).searchParams.getAll('realmId').length > 1) throw new ProblemError('invalid_request');
       },
     },
-    async ({ actor, query, admission, job, request }) => {
+    async ({ actor, query, admission, job, request, set }) => {
       if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
       if (!requiredActions.every((action) => actor.scopes.includes(action)))
         throw new ProblemError('forbidden', {
@@ -108,12 +127,20 @@ export function continueRoutes(
           deadline: job.deadline,
         });
         reads ??= createContinuePageAdapter({ ...runtimeDependencies, access: runtimeDependencies.access() });
-        return reads.list(
-          actor,
-          query,
-          job.deadline,
-          query.view === 'FULL' ? languageRanges(request.headers.get('accept-language')) : [],
-        );
+        try {
+          return await reads.list(
+            actor,
+            query,
+            job.deadline,
+            query.view === 'FULL' ? languageRanges(request.headers.get('accept-language')) : [],
+          );
+        } catch (error) {
+          if (!(error instanceof ContinuePreparing)) throw error;
+          set.status = 202;
+          set.headers['retry-after'] = '1';
+          set.headers['x-rezics-continue-cursor'] = error.position;
+          return { preparing: true as const };
+        }
       });
     },
   );

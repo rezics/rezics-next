@@ -238,7 +238,7 @@ export function PersonalLibraryPage({
   csrfToken?: string | null;
   acceptedNavigation?: LibraryNavigationRead;
   originatingLease?: ShelfMutationLease;
-  continueRead?: () => Promise<Exclude<ContinueView, { state: 'unknown' }>>;
+  continueRead?: (position?: string) => Promise<Exclude<ContinueView, { state: 'unknown' }>>;
   continueCurrent?: () => boolean;
   continueScope?: string;
   titlePreparation?: {
@@ -264,7 +264,7 @@ export function PersonalLibraryPage({
     acceptedNavigation === undefined,
   );
   const currentNavigation = acceptedNavigation ?? navigation.data;
-  const readContinue = useCallback(() => readContinueEntries({ data: {} }), []);
+  const readContinue = useCallback((position?: string) => readContinueEntries({ data: { cursor: position } }), []);
   const resume = useContinueRefresh(continueState, continueRead ?? readContinue, continueScope ?? locale);
   const currentContinue = continueState ? resume.result : undefined;
   // An unavailable read only recovers on request. Keep its empty answer and keyboard focus in place.
