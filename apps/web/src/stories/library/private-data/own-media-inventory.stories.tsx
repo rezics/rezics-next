@@ -320,7 +320,7 @@ export const MixedLifecycle: Story = {
     await expect(rows[1]).toHaveTextContent(m.editor_retry_upload());
     await expect(processing.queryByRole('button', { name: m.editor_retry_upload() })).toBeNull();
     await expect(
-      processing.getByText(m.own_media_knowledge_reopen({ knowledge: m.knowledge_navigation_heading() })),
+      processing.getByText(m.own_media_knowledge_reopen({ knowledge: m.rw_knowledge_notebooks() })),
     ).toBeVisible();
   },
 };

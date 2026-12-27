@@ -284,7 +284,7 @@ function KnowledgeUploadGuidance({ canRetry }: { canRetry: boolean }) {
       )}
       <div>
         <dt className="font-medium">{m.own_media_knowledge_editor_closed()}</dt>
-        <dd>{m.own_media_knowledge_reopen({ knowledge: m.knowledge_navigation_heading() })}</dd>
+        <dd>{m.own_media_knowledge_reopen({ knowledge: m.rw_knowledge_notebooks() })}</dd>
       </div>
     </dl>
   );
