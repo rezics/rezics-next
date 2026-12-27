@@ -19,14 +19,18 @@ if (component === 'account-web' || component === 'main-web') {
   execFileSync('node', ['node_modules/vite/bin/vite.js', 'build', '--config', 'vite.config.ts'], {
     cwd: app,
     stdio: 'inherit',
-    env: { ...process.env, BUILD_ID: GITHUB_SHA, ...(component === 'account-web' ? { PUBLIC_ORIGIN: '' } : {}) },
+    env: {
+      ...process.env,
+      BUILD_ID: GITHUB_SHA,
+      ...(component === 'account-web' ? { PUBLIC_ORIGIN: '' } : { REZICS_HOSTED_WEB_BUILD: '1' }),
+    },
   });
   const archive = output + '/worker.tar';
   const files = ['.cloudflare/output/v1'];
   if (component === 'main-web') {
     // Keep support for optional settings with the archived code, including on rollback.
     const contract = '.cloudflare/site-zones.json';
-    writeFileSync(app + '/' + contract, JSON.stringify({ version: 1 }));
+    writeFileSync(app + '/' + contract, JSON.stringify({ version: 1, productHosts: 1 }));
     files.push(contract);
   }
   run('tar', '-cf', archive, '-C', app, ...files);
