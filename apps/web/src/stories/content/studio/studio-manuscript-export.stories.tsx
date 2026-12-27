@@ -26,21 +26,28 @@ function start() {
   };
 }
 
-function interrupted() {
-  const release = book();
-  const read = manuscriptNative.readDocument;
-  let remaining = 21;
-  manuscriptNative.readDocument = async (data, signal) => {
-    if (data.revisionId && data.documentId !== data.catalogueId && --remaining === 0)
-      return { ok: false, error: { kind: 'unavailable', message: '' } };
-    return read(data, signal);
-  };
+function stopAtChapter(number: number, missingVersion = false) {
   return () => {
-    manuscriptNative.readDocument = read;
-    release();
+    const release = book();
+    const read = manuscriptNative.readDocument;
+    let remaining = number;
+    manuscriptNative.readDocument = async (data, signal) => {
+      if (data.revisionId && data.documentId !== data.catalogueId && --remaining === 0)
+        return {
+          ok: false,
+          error: { kind: 'unavailable', message: '', ...(missingVersion ? { notFound: true as const } : {}) },
+        };
+      return read(data, signal);
+    };
+    return () => {
+      manuscriptNative.readDocument = read;
+      release();
+    };
   };
 }
 
+const interrupted = stopAtChapter(21);
+const missingVersion = stopAtChapter(2, true);
 const changed = prepareManuscript('export-changed');
 
 function missing() {
@@ -107,6 +114,13 @@ export const OpeningOnly: Story = {
 export const Interrupted: Story = {
   name: 'Resume at the last chapter',
   render: () => <PageStory path={bookPath} {...manuscriptPreview} prepareFixture={interrupted} />,
+};
+
+export const MissingVersion: Story = {
+  name: 'Missing pinned version at chapter two',
+  render: () => (
+    <PageStory path={bookPath + '&chapter=drafts'} {...manuscriptPreview} prepareFixture={missingVersion} />
+  ),
 };
 
 export const Withheld: Story = {

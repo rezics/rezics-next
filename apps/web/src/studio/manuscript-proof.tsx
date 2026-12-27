@@ -6,6 +6,7 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import type { Locale } from '../paraglide/runtime.js';
 import { useShellStyleNonce } from '../shell/csp-rendering/style-nonce';
+import { languageName } from '../subject/language';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { exportCopy } from './manuscript-export-copy';
 import type { ManuscriptPreview } from './manuscript-export-job';
@@ -61,7 +62,12 @@ const stylesheet = `
   margin: 1.25em auto .4em;
   border-bottom: 1px solid currentColor;
 }
-.studio-proof p { margin: 0; white-space: pre-wrap; unicode-bidi: plaintext; orphans: 3; widows: 3; }
+.studio-proof p { margin: 0; white-space: break-spaces; min-height: 1lh; unicode-bidi: plaintext; orphans: 3; widows: 3; }
+.studio-proof p + p { text-indent: 1.25em; }
+@media screen and (max-width: 640px) {
+  .studio-proof header { padding: .75em 0 .45em; }
+  .studio-proof header::after { margin-top: .65em; }
+}
 .studio-proof aside { margin: 1em 0; font-size: 10pt; break-inside: avoid; }
 [data-studio-print] { display: none; }
 @media print {
@@ -167,33 +173,35 @@ export function ManuscriptProof({
                   {label}
                 </h2>
               )}
-              {body.language && <small>{body.language}</small>}
+              {body.language && <small>{languageName(body.language, locale) ?? body.language}</small>}
             </>
           )}
           {!body && !parts.length && <h2>{label}</h2>}
         </header>
-        {body ? (
-          <p lang={body.language ?? ''} dir="auto">
-            {body.text}
-          </p>
-        ) : (
-          !parts.length && (
-            <>
-              <small>
-                {format.structure} · <bdi>{outline}</bdi>
-              </small>
-              {rows.map((row) =>
-                'part' in row ? null : (
-                  <aside key={row.number}>
-                    <bdi>{sectionName(row, format)}</bdi> · {row.language ?? format.unknownLanguage}
-                    <br />
-                    <bdi>{row.licence}</bdi> · <bdi>{row.revision}</bdi>
-                  </aside>
-                ),
-              )}
-            </>
-          )
-        )}
+        {body
+          ? body.text.split(/\r\n?|\n/u).map((line, index) => (
+              <p key={index} lang={body.language ?? ''} dir="auto">
+                {line}
+              </p>
+            ))
+          : !parts.length && (
+              <>
+                <small>
+                  {format.structure} · <bdi>{outline}</bdi>
+                </small>
+                {rows.map((row) =>
+                  'part' in row ? null : (
+                    <aside key={row.number}>
+                      <bdi>{sectionName(row, format)}</bdi> · {row.language ?? format.unknownLanguage}
+                      {' · '}
+                      <bdi>{row.licence}</bdi>
+                      <br />
+                      <bdi>{row.revision}</bdi>
+                    </aside>
+                  ),
+                )}
+              </>
+            )}
       </article>
     );
   }
@@ -212,7 +220,6 @@ export function ManuscriptProof({
           </Button>
         </div>
         {children}
-        <p className="text-sm text-muted-foreground">{copy.driver}</p>
         <div className="flex flex-wrap items-center justify-between gap-x-3">
           <span className="tabular-nums">A5 · 20 mm · {large ? 14 : 12} pt</span>
           <label className="ui-touch-target flex items-center gap-2">
@@ -254,6 +261,7 @@ export function ManuscriptProof({
         >
           {section(current)}
         </div>
+        <p className="text-sm text-muted-foreground">{copy.driver}</p>
       </div>
       {printing &&
         createPortal(
