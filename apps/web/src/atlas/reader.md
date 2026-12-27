@@ -41,9 +41,24 @@ authored. Neither the timeline nor search loads other sheets to find Post text.
 
 ## Sharing and progress
 
-**Open this view** and its copy action address the current atlas revision, sheet, calendar position, branch,
-ordinary layers and selected marker. A linked marker can request a reveal. A link cannot enable a spoiler
-layer or carry a reader's chapter, choices, private notes, search, zoom or checks.
+Set the date and branch before selecting a marker. Changing either clears the selection.
+Choose **Share this view** below the drawing to review the version, audience, place and date before copying.
+The preview starts without your reveals, chapter or choices. A hidden place keeps its name closed, but the
+address contains the branch and place identifiers. Use neutral keys. Readers still need access to the
+original Post. **Open this view** uses your own browser session in another tab. **Copy version link** in
+the header opens the version at its default starting point.
+
+A pinned sheet link with a date opens with events up to and including that date. The same
+limit applies to **Events here**, search, reveal prompts, previous and next. Earlier dates and portals
+keep it. Choose **Show full timeline** to include later and undated events and use the full calendar.
+**Return to shared view** restores the opening sheet, date, branch, ordinary layers and marker with manual
+reveals cleared. The link selects a place and time, even when several events coincide there. Opening
+from the gallery, resuming a playthrough and reading an embedded map keep their usual timeline.
+
+The limit controls presentation. Readers with access can inspect [released text and locators](../../../../docs/atlas.md#what-is-shared).
+An editor’s preview checks the exact revision as published, even for an earlier release. Withdrawal
+closes access to the release history. A link cannot enable a spoiler layer or carry a reader's
+chapter, choices, private notes, search, zoom or checks.
 
 Visits and notes belong to the selected playthrough. An explicitly shared target ties appearances together
 across sheets. Otherwise the sheet and marker key identify the target. Counts cover distinct targets in
@@ -51,6 +66,11 @@ enabled layers before search or hiding visited items. Filtering and travel leave
 mode has no playthrough, note editor or sharing action.
 
 ## Acceptance
+
+Open [Steps to the ferry](../stories/community/authoring/world-atlas.stories.tsx) at −5. Check the
+selection, copy the link with a private note saved and reopen it as another reader. The +2 ferry event
+appears only after choosing the full timeline. Visit it and return to the shared view. Repeat with the
+clipboard blocked, a newer draft, a withdrawn release and a missing drawing.
 
 Open a link to a closed marker inside a gated floor. Reveal the floor, binding and layer one at a time.
 Follow its portal, change dates, open an event, then retrace the route and compare the drawing position and

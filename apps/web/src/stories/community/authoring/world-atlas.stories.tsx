@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { atlasHref } from '../../../atlas/address';
 import { AtlasReader } from '../../../atlas/reader';
 import { AtlasSourcePreview } from '../../../atlas/sources';
 import { m } from '../../../paraglide/messages.js';
@@ -67,6 +68,24 @@ export const Explore: Story = {
   render: ({ unavailable }) => (
     <PatternStory visitor="Signed In" path="/atlases?scope=mine&cursor=more">
       <AtlasJourney unavailable={unavailable} atlas={atlas} drawings={drawings} />
+    </PatternStory>
+  ),
+};
+
+export const SharedPlace: Story = {
+  render: ({ unavailable }) => (
+    <PatternStory
+      visitor="Signed Out"
+      path={atlasHref({
+        id: atlas.id,
+        revision: atlas.revision,
+        sheet: 'old-town',
+        at: -5,
+        branch: 'Ferry',
+        marker: 'east',
+      }).replace(/^\/[^/]+/, '')}
+    >
+      <AtlasJourney unavailable={unavailable} atlas={atlas} drawings={drawings} guest />
     </PatternStory>
   ),
 };
