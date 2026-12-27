@@ -1,4 +1,4 @@
-import { DiscussionActivitySchema } from './discussion-activity-schema.ts';
+import { DiscussionActivitySchema, ReplyStatus } from './discussion-activity-schema.ts';
 import { InitialClassification } from './discussion-classification.ts';
 import { ReportTriageSchema, TriageNotesSchema } from './report-triage-schemas.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -1866,6 +1866,7 @@ const subjectCommunityThreadKind = t.Union([t.Literal('discussion'), t.Literal('
 
 export const SubjectCommunityQuerySchema = t.Object(
   {
+    replyStatus: t.Optional(ReplyStatus),
     sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active')])),
     kind: t.Optional(t.Union([t.Literal('all'), subjectCommunityThreadKind, t.Literal('quotation')])),
     cursor: ContentPageQuerySchema.properties.cursor,

@@ -4,6 +4,7 @@ import { boardQuestionStatuses } from './board-question-status';
 import { boardRequestSort, discussionQuery, type DiscussionFiltersValue } from './discussion-filter-values';
 import type { DiscussionOrder } from './discussion-sort';
 import { isPublicationScopeId } from './publication-scope';
+import { subjectReplyStatuses, type subjectDiscussionSelection } from './subject-discussion-selection';
 import {
   readSelectionSearch,
   selectionSearchInput,
@@ -15,7 +16,7 @@ type Input = Parameters<SelectionSearchReader>[0]['data'];
 type PlaceInput = Input & { placeId: string; selection: DiscussionFiltersValue & { sort?: DiscussionOrder } };
 type SubjectInput = Input & {
   subjectId: string;
-  selection: { kind: 'all' | 'discussion' | 'question'; sort: 'newest' | 'oldest' | 'active' };
+  selection: ReturnType<typeof subjectDiscussionSelection>;
 };
 
 const id = v.custom<string>(isPublicationScopeId);
@@ -42,8 +43,9 @@ const subjectInput = v.strictObject({
     v.strictObject({
       kind: v.picklist(['all', 'discussion', 'question']),
       sort: v.picklist(['newest', 'oldest', 'active']),
+      replyStatus: v.exactOptional(v.picklist(subjectReplyStatuses)),
     }),
-    v.check(({ kind, sort }) => kind !== 'all' || sort !== 'active'),
+    v.check(({ kind, sort, replyStatus }) => kind !== 'all' || (sort !== 'active' && !replyStatus)),
   ),
 });
 

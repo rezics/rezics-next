@@ -2361,6 +2361,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
               {
                 kind: query.kind ?? 'all',
                 sort: query.sort ?? 'newest',
+                ...(query.replyStatus ? { replyStatus: query.replyStatus } : {}),
                 limit: query.limit === undefined ? 20 : Number(query.limit),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
               },

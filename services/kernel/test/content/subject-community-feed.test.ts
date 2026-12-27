@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
 import { fromMarkdown, fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
+import type { Static } from 'typebox';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createBoardEffect } from '../../src/content/board-projection.ts';
+import type { BoardSearchInput, SubjectSearchInput } from '../../src/content/discussion-search-sources.ts';
 import type { SelectionSearchPage } from '../../src/content/selection-search-schema.ts';
 import type { listSubjectCommunity } from '../../src/content/subject-community-feed.ts';
 import { createSubjectThreadEffect } from '../../src/content/subject-thread-index.ts';
@@ -45,6 +47,48 @@ async function project(pool: Pool, postId: string, type = openingEvent) {
   await createBoardEffect(pool).run(envelope);
 }
 
+type World = Awaited<ReturnType<typeof realmBoardWorld>>;
+type Entries = Awaited<ReturnType<typeof listSubjectCommunity>>['entries'];
+type SubjectSearch = Static<typeof SubjectSearchInput>;
+const ids = (entries: Entries) => entries.map((entry) => (entry.kind === 'quotation' ? entry.id : entry.thread.id));
+
+async function walk(world: World, path: string, bearer = world.owner.bearer, start?: string) {
+  const entries: Entries = [];
+  const cursors = new Set<string>();
+  let cursor = start;
+  for (;;) {
+    const suffix = cursor ? '&cursor=' + encodeURIComponent(cursor) : '';
+    const page = await world.checked('GET', path + suffix, undefined, 200, { bearer });
+    entries.push(...page.entries);
+    if (!page.next) return { entries, firstCursor: cursors.values().next().value };
+    expect(cursors.has(page.next)).toBe(false);
+    cursors.add(page.next);
+    expect(cursors.size).toBeLessThan(20);
+    cursor = page.next;
+  }
+}
+
+async function searchReplies(
+  world: World,
+  path: string,
+  input: SubjectSearch | Static<typeof BoardSearchInput>,
+  bearer = world.owner.bearer,
+) {
+  const matches: SelectionSearchPage['matches'] = [];
+  const cursors = new Set<string>();
+  let cursor = input.cursor;
+  for (;;) {
+    const page = await world.checked('POST', path, { ...input, ...(cursor ? { cursor } : {}) }, 200, { bearer });
+    expect(page.coverage).toBe('current');
+    matches.push(...page.matches);
+    if (!page.nextCursor) return matches;
+    expect(cursors.has(page.nextCursor)).toBe(false);
+    cursors.add(page.nextCursor);
+    expect(cursors.size).toBeLessThan(20);
+    cursor = page.nextCursor;
+  }
+}
+
 test('Subject community merges direct and Realm activity and keeps each reading club’s answers separate', async () => {
   const world = await realmBoardWorld();
   try {
@@ -57,6 +101,7 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     const realmId = world.realm.realmId as string;
     const feed = `/v1/subjects/${subjectId}/community`;
     const config = `${feed}-realms/config`;
+    const search = (input: SubjectSearch, bearer?: string) => searchReplies(world, `${feed}-search`, input, bearer);
     await world.checked('POST', `/v1/realms/${realmId}/publications`, { subjectId });
     const { revision } = await world.checked(
       'PUT',
@@ -125,8 +170,6 @@ test('Subject community merges direct and Realm activity and keeps each reading 
 
     // Both older contributions now have newer replies. The mixed feed still uses first publication.
     const expected = [inherited, newer, question, review, discussion].map((item) => item.thread.id);
-    type Entries = Awaited<ReturnType<typeof listSubjectCommunity>>['entries'];
-    const ids = (entries: Entries) => entries.map((entry) => (entry.kind === 'quotation' ? entry.id : entry.thread.id));
     const first = await world.checked('GET', `${feed}?limit=3`, undefined, 200);
     expect(ids(first.entries)).toEqual(expected.slice(0, 3));
     expect(first.entries[0]).toMatchObject({
@@ -155,31 +198,34 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     expect(Date.parse(second.entries[1].activity.latestReply.at)).toBe(Date.parse(reply.createdAt));
     expect(second.next).toBeNull();
     await world.checked('GET', `${feed}?limit=3&kind=question&cursor=${cursor}`, undefined, 400);
-    for (const kind of ['', '&kind=all', '&kind=quotation', '&kind=review'])
-      await world.checked('GET', `${feed}?sort=active${kind}`, undefined, 400);
+    for (const kind of ['', 'all', 'quotation', 'review']) {
+      const filter = kind ? '&kind=' + kind : '';
+      await world.checked('GET', `${feed}?sort=active${filter}`, undefined, 400);
+      await world.checked('GET', `${feed}?replyStatus=answered${filter}`, undefined, 400);
+      if (kind)
+        await world.checked(
+          'POST',
+          `${feed}-search`,
+          { selection: { kind, replyStatus: 'answered' }, phrase: 'map' },
+          400,
+        );
+    }
+    await world.checked('GET', `${feed}?kind=discussion&replyStatus=unknown`, undefined, 400);
+    await world.checked(
+      'POST',
+      `${feed}-search`,
+      { selection: { kind: 'discussion', replyStatus: 'unknown' }, phrase: 'map' },
+      400,
+    );
 
     const active = `${feed}?kind=discussion&limit=1&sort=active`;
-    async function walk(path: string, bearer = world.owner.bearer) {
-      const entries: Entries = [];
-      const cursors = new Set<string>();
-      let suffix = '';
-      for (;;) {
-        const page = await world.checked('GET', path + suffix, undefined, 200, { bearer });
-        entries.push(...page.entries);
-        if (!page.next) return { entries, firstCursor: cursors.values().next().value };
-        expect(cursors.has(page.next)).toBe(false);
-        cursors.add(page.next);
-        expect(cursors.size).toBeLessThan(2 * expected.length);
-        suffix = '&cursor=' + encodeURIComponent(page.next);
-      }
-    }
-    const visible = await walk(active);
+    const visible = await walk(world, active);
     expect(ids(visible.entries)).toEqual([discussion.thread.id, inherited.thread.id]);
     expect(visible.entries[0]).toMatchObject({
       publishedAt: second.entries[1].publishedAt,
       activity: second.entries[1].activity,
     });
-    const activeQuestions = await walk(active.replace('discussion', 'question'));
+    const activeQuestions = await walk(world, active.replace('discussion', 'question'));
     expect(ids(activeQuestions.entries)).toEqual([question.thread.id, newer.thread.id]);
     expect(activeQuestions.entries[0]).toMatchObject({
       kind: 'question',
@@ -204,7 +250,7 @@ test('Subject community merges direct and Realm activity and keeps each reading 
       return answer;
     };
     const selected = await accept(question.thread, 'questions', clarification);
-    await world.checked(
+    const { post: edited } = await world.checked(
       'POST',
       `/v1/posts/${selected.postId}/revisions`,
       { body: fromPlainText('A different edition has no map.') },
@@ -231,6 +277,44 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     const questions = await world.checked('GET', `${feed}?kind=question`, undefined, 200);
     expect(ids(questions.entries)).toEqual([newer.thread.id, question.thread.id]);
     expect(questions.entries[1].thread.card.acceptedAnswer).toEqual(answer);
+
+    // The card links the exact selected version. Reply search admits the same discussion
+    // but searches only the text of the currently readable head.
+    const questionFilter = { kind: 'question', sort: 'newest', replyStatus: 'answered' } as const;
+    const answerPath = feed + '?' + new URLSearchParams(questionFilter) + '&limit=1';
+    const answeredQuestions = await walk(world, answerPath);
+    expect(ids(answeredQuestions.entries)).toEqual([question.thread.id]);
+    expect(answeredQuestions.entries[0]).toMatchObject({
+      activity: { replyStatus: 'answered' },
+      thread: { card: { acceptedAnswer: answer } },
+    });
+    const currentText = { selection: questionFilter, phrase: 'different edition' };
+    const currentHit = { threadId: question.thread.id, postId: selected.postId, revisionId: edited.revisionId };
+    expect(await search(currentText)).toMatchObject([currentHit]);
+    expect(await search({ selection: questionFilter, phrase: excerpt })).toEqual([]);
+
+    const reader = await world.person();
+    await seedResourceDenial(world.db.admin, routeOf(selected.postId)!, selected.postId, reader.accountId, [
+      'post:read',
+    ]);
+    expect((await walk(world, answerPath, reader.bearer)).entries).toEqual([]);
+    const unanswered = await walk(
+      world,
+      `${feed}?kind=question&sort=oldest&replyStatus=no-replies&limit=1`,
+      reader.bearer,
+    );
+    expect(ids(unanswered.entries)).toEqual([question.thread.id, newer.thread.id]);
+    expect(unanswered.entries[0]).toMatchObject({ activity: { replyStatus: 'no-replies' } });
+    expect(JSON.stringify(unanswered.entries)).not.toContain(selected.postId);
+    const noReplies = {
+      selection: { kind: 'question', sort: 'oldest', replyStatus: 'no-replies' },
+      includeOpenings: true,
+      phrase: 'Direct question',
+    } as const;
+    expect(await search(noReplies)).toEqual([]);
+    expect(await search(noReplies, reader.bearer)).toMatchObject([{ kind: 'opening', threadId: question.thread.id }]);
+    expect(await search(currentText, reader.bearer)).toEqual([]);
+
     const scopedCard = async (place: string, threadId: string) => {
       const path = `/v1/subjects/${subjectId}/threads?place=${place}&kind=discussion`;
       const { threads } = await world.checked('GET', path, undefined, 200);
@@ -249,15 +333,17 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     await world.checked('PUT', selection, { expectedSelectionId: current.selectionId, answer: null }, 204);
     expect((await world.checked('GET', selection, undefined, 200)).answer).toBeNull();
     expect(await scopedCard(club.realmId, question.thread.id)).not.toHaveProperty('acceptedAnswer');
+    expect(await search(currentText)).toEqual([]);
+    const unaccepted = { ...currentText, selection: { ...questionFilter, replyStatus: 'unaccepted' } } as const;
+    expect(await search(unaccepted)).toMatchObject([currentHit]);
     const filtered = `/v1/realms/${realmId}/discussionClassifications?filters=${editions}&answerStatus=accepted`;
     expect((await world.checked('GET', filtered, undefined, 200)).discussions).toEqual([
       expect.objectContaining({ id: discussion.thread.id, hasAcceptedAnswer: true, acceptedAnswer: concealed }),
     ]);
 
     // With only the older reply still readable, this candidate has to wait behind the Realm opening.
-    const reader = await world.person();
     await seedResourceDenial(world.db.admin, routeOf(reply.id)!, reply.id, reader.accountId, ['post:read']);
-    const denied = await walk(active, reader.bearer);
+    const denied = await walk(world, active, reader.bearer);
     expect(ids(denied.entries)).toEqual([inherited.thread.id, discussion.thread.id]);
     expect(denied.entries[1]).toMatchObject({
       activity: { replyStatus: 'unaccepted', latestReply: { postId: prior.id } },
@@ -265,40 +351,43 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     const disclosed = JSON.stringify(denied.entries);
     expect(disclosed).not.toContain(reply.id);
     expect(disclosed).not.toContain(second.entries[1].activity.latestReply.at);
+    const pending = await walk(world, active + '&replyStatus=unaccepted', reader.bearer);
+    expect(ids(pending.entries)).toEqual([discussion.thread.id]);
+    expect(pending.entries[0]).toMatchObject({ activity: { latestReply: { postId: prior.id } } });
+    const answeredDiscussions = active + '&replyStatus=answered';
+    expect(ids((await walk(world, answeredDiscussions)).entries)).toEqual([discussion.thread.id]);
+    expect((await walk(world, answeredDiscussions, reader.bearer)).entries).toEqual([]);
+    const previousText = {
+      selection: { kind: 'discussion', sort: 'active', replyStatus: 'answered' },
+      phrase: 'follow-up',
+    } as const;
+    const priorHit = { threadId: discussion.thread.id, postId: prior.id, revisionId: prior.revisionId };
+    expect(await search(previousText)).toMatchObject([priorHit]);
+    expect(await search(previousText, reader.bearer)).toEqual([]);
+    const pendingText = {
+      ...previousText,
+      selection: { ...previousText.selection, replyStatus: 'unaccepted' },
+    } as const;
+    expect(await search(pendingText, reader.bearer)).toMatchObject([priorHit]);
     expect(visible.firstCursor).toBeString();
     const resume = active + '&cursor=' + encodeURIComponent(visible.firstCursor!);
     await world.checked('GET', resume, undefined, 400, { bearer: reader.bearer });
     await world.checked('GET', resume.replace('sort=active', 'sort=newest'), undefined, 400);
+    await world.checked('GET', resume + '&replyStatus=answered', undefined, 400);
 
     // A discussion supplied by the community can match without an opening link. Questions still need one.
     const phrase = 'missing chapter in this printing';
     const post = await replyTo(inherited.thread.id, fromPlainText(phrase));
-    async function searchReplies(path: string, selection: { kind: 'all' | 'question' } | { query: string }) {
-      const matches: SelectionSearchPage['matches'] = [];
-      const cursors = new Set<string>();
-      let cursor: string | undefined;
-      for (;;) {
-        const input = { selection, phrase, ...(cursor ? { cursor } : {}) };
-        const page = await world.checked('POST', path, input, 200);
-        expect(page.coverage).toBe('current');
-        matches.push(...page.matches);
-        if (!page.nextCursor) return matches;
-        expect(cursors.has(page.nextCursor)).toBe(false);
-        cursors.add(page.nextCursor);
-        expect(cursors.size).toBeLessThan(2 * expected.length);
-        cursor = page.nextCursor;
-      }
-    }
-    const search = (kind: 'all' | 'question') => searchReplies(`${feed}-search`, { kind });
-    const board = (query: string) => searchReplies(`/v1/publication-places/${realmId}/discussion-search`, { query });
+    const board = (query: string) =>
+      searchReplies(world, `/v1/publication-places/${realmId}/discussion-search`, { selection: { query }, phrase });
     const expectedReply = {
       threadId: inherited.thread.id,
       postId: post.id,
       revisionId: post.revisionId,
       kind: 'reply',
     };
-    expect(await search('all')).toMatchObject([expectedReply]);
-    expect(await search('question')).toEqual([]);
+    expect(await search({ selection: { kind: 'all' }, phrase })).toMatchObject([expectedReply]);
+    expect(await search({ selection: { kind: 'question' }, phrase })).toEqual([]);
     expect(await board('General Realm')).toMatchObject([expectedReply]);
     expect(await board('Direct')).toEqual([]);
 
@@ -308,8 +397,8 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     const direct = await world.checked('GET', feed, undefined, 200);
     expect(ids(direct.entries)).toEqual(expected.slice(1));
     expect(direct.entries.at(-1)).toMatchObject({ source: 'direct' });
-    expect(ids((await walk(active)).entries)).toEqual([discussion.thread.id]);
-    expect(await search('all')).toEqual([]);
+    expect(ids((await walk(world, active)).entries)).toEqual([discussion.thread.id]);
+    expect(await search({ selection: { kind: 'all' }, phrase })).toEqual([]);
     expect(await board('General Realm')).toMatchObject([expectedReply]);
     expect(direct.entries[1].thread.id).toBe(question.thread.id);
     expect(direct.entries[1].thread.card).not.toHaveProperty('acceptedAnswer');
@@ -322,7 +411,7 @@ test('Subject community merges direct and Realm activity and keeps each reading 
   }
 }, 120_000);
 
-test('active Board and direct Subject pages keep an unseen discussion through a draft and a denied publication', async () => {
+test('Board and Subject pages resume past denied replies in activity order and filtered search', async () => {
   const world = await realmBoardWorld();
   try {
     const reader = await world.person();
@@ -345,9 +434,10 @@ test('active Board and direct Subject pages keep an unseen discussion through a 
     const { post: prior } = await world.checked('POST', replyPath, content);
     await project(world.db.pool, prior.id, replyEvent);
     const newer = await publish('Second edition');
+    const feed = `/v1/subjects/${subjectId}/community`;
     const paths = [
       '/v1/publication-places/' + placeId + '/threads?kind=discussion&sort=recent&limit=1',
-      '/v1/subjects/' + subjectId + '/community?kind=discussion&sort=active&limit=1',
+      feed + '?kind=discussion&sort=active&limit=1',
     ];
     const get = async (path: string, bearer = reader.bearer) => {
       const page = await world.checked('GET', path, undefined, 200, { bearer });
@@ -404,6 +494,50 @@ test('active Board and direct Subject pages keep an unseen discussion through a 
       expect(JSON.stringify(last.rows)).not.toContain(draft.id);
       expect(last.next).toBeNull();
     }
+
+    // The list and search each see eight openings. Twelve denied replies, including the
+    // former draft, fill the first probe. Neither can infer that the older reply is absent.
+    const empty = [newer];
+    for (let index = 3; index <= 8; index++) empty.push(await publish('Edition ' + index));
+    async function append() {
+      const { post } = await world.checked('POST', replyPath, content);
+      await project(world.db.pool, post.id, replyEvent);
+      return post.id as string;
+    }
+    for (let index = 1; index < 12; index++) {
+      const id = await append();
+      await seedResourceDenial(world.db.admin, routeOf(id)!, id, reader.accountId, ['post:read']);
+    }
+    const selection = { kind: 'discussion', sort: 'oldest', replyStatus: 'unaccepted' } as const;
+    const filtered = feed + '?' + new URLSearchParams(selection) + '&limit=8';
+    const sparse = await get(filtered);
+    expect(sparse.rows).toEqual([]);
+    expect(sparse.next).toBeString();
+    const remaining = await walk(world, filtered, reader.bearer, sparse.next!);
+    expect(ids(remaining.entries)).toEqual([older]);
+    expect(remaining.entries).toMatchObject(expected);
+    const noReplies = filtered.replace('unaccepted', 'no-replies');
+    expect(ids((await walk(world, noReplies, reader.bearer)).entries)).toEqual(empty);
+
+    const viewer = { bearer: reader.bearer };
+    const search = feed + '-search';
+    const input = { selection, phrase: 'Reading notes' };
+    const page = await world.checked('POST', search, input, 200, viewer);
+    expect(page.matches).toEqual([]);
+    expect(page.nextCursor).toBeString();
+    const continuation = { ...input, cursor: page.nextCursor };
+    expect(await searchReplies(world, search, continuation, reader.bearer)).toMatchObject([
+      { threadId: older, postId: prior.id, revisionId: prior.revisionId },
+    ]);
+
+    const suffix = '&cursor=' + encodeURIComponent(sparse.next!);
+    const changed = { ...continuation, selection: { ...selection, replyStatus: 'no-replies' } };
+    expect((await world.checked('GET', noReplies + suffix, undefined, 400, viewer)).code).toBe('invalid_cursor');
+    expect((await world.checked('POST', search, changed, 400, viewer)).code).toBe('invalid_cursor');
+    // A new readable reply invalidates the proof of the previously skipped prefix.
+    await append();
+    expect((await world.checked('GET', filtered + suffix, undefined, 400, viewer)).code).toBe('invalid_cursor');
+    expect((await world.checked('POST', search, continuation, 400, viewer)).code).toBe('invalid_cursor');
   } finally {
     await world.close();
   }

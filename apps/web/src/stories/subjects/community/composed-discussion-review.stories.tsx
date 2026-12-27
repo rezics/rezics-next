@@ -90,6 +90,28 @@ export const Withheld: Story = {
   render: () => activeDiscussion(limitedFoxReader),
 };
 
+function questionList(accountId: string, status: 'answered' | 'unaccepted') {
+  return (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={accountId}
+      prepareSessionOnEntry
+      path={`${pagePaths.subject}/questions?sort=oldest&replyStatus=${status}`}
+    />
+  );
+}
+
+export const AnsweredQuestions: Story = {
+  name: 'Oldest questions · the accepted answer precedes a later reply',
+  render: () => questionList(discussionReaderId, 'answered'),
+};
+
+export const RepliesWithoutAnswer: Story = {
+  name: 'Oldest questions · a second reader sees only the later reply',
+  render: () => questionList(limitedFoxReader, 'unaccepted'),
+};
+
 export const ReadAndReply: Story = {
   render: () => (
     <PageStory

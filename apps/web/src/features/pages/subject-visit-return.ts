@@ -9,6 +9,7 @@ import { stepAt } from '../../subject/step-locator';
 import { arcReturn } from '../catalogue/story-arc-reader/navigation';
 import { encyclopediaFieldForFragment } from '../catalogue/encyclopedia-sections';
 import { questionListReturn } from '../../threads/publication-return';
+import { subjectReplyStatus } from '../../threads/subject-discussion-selection';
 import { realmReadingReturn } from '../../community/realm-reading-return';
 import { subjectHref } from '../../subject/subject-href';
 import { CAST_PROPERTIES } from '../../subject/cast';
@@ -1177,6 +1178,7 @@ export function subjectDiscussionReturn(value: unknown, locale?: string): string
     new Set(keys).size !== keys.length ||
     keys.some((key) => {
       if (key === 'sort') return !['newest', 'oldest', 'active'].includes(url.searchParams.get(key) ?? '');
+      if (key === 'replyStatus') return !subjectReplyStatus(url.searchParams.get(key));
       if (key === 'placeReturn')
         return (
           match[2] !== 'questions' ||

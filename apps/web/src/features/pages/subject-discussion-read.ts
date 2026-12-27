@@ -2,6 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { readPageAuthors, type PageAuthors } from '../../identity/read';
 import { receiveBoardActivity } from '../../threads/board-question-status';
+import { subjectDiscussionSelection, type SubjectReplyStatus } from '../../threads/subject-discussion-selection';
 import {
   COMMUNITY_CURSOR_LIMIT,
   COMMUNITY_PAGE_LIMIT,
@@ -21,6 +22,7 @@ export type SubjectDiscussionVisit = {
   locale: string;
   view: SubjectDiscussionView;
   sort?: 'newest' | 'oldest' | 'active' | undefined;
+  replyStatus?: SubjectReplyStatus | undefined;
   realm?: string | undefined;
   communityCursor?: string | undefined;
   realmsCursor?: string | undefined;
@@ -81,7 +83,7 @@ function validNext(next: unknown): next is string | null {
 
 export async function readSubjectDiscussion(
   client: KernelClient,
-  { id, view, realm, sort, communityCursor, realmsCursor }: SubjectDiscussionVisit,
+  { id, view, realm, sort, replyStatus, communityCursor, realmsCursor }: SubjectDiscussionVisit,
   authorization?: string,
   signal?: AbortSignal,
 ): Promise<SubjectDiscussionRead> {
@@ -92,13 +94,12 @@ export async function readSubjectDiscussion(
   };
   const feed = async (): Promise<Window<DiscussionItem> & { authoring?: boolean }> => {
     try {
-      const kind = view === 'questions' ? 'question' : sort === 'active' ? 'discussion' : 'all';
+      const selection = subjectDiscussionSelection(view, sort, replyStatus);
       const response = await endpoint.community.get({
         ...options,
         query: {
-          kind,
+          ...selection,
           limit: String(COMMUNITY_PAGE_LIMIT),
-          ...(sort ? { sort } : {}),
           ...(communityCursor ? { cursor: communityCursor } : {}),
         },
       });
@@ -110,14 +111,13 @@ export async function readSubjectDiscussion(
       const observed = new Set<string>();
       const items: DiscussionItem[] = [];
       for (const row of entries) {
-        if (kind !== 'all' && kind !== row.kind) continue;
+        if (selection.kind !== 'all' && selection.kind !== row.kind) continue;
         if (row.kind === 'quotation') {
           if (!idPattern.test(row.id) || observed.has(`quotation:${row.id}`)) continue;
           observed.add(`quotation:${row.id}`);
           items.push({ kind: 'quotation', id: row.id, label: row.label });
           continue;
         }
-        if (view === 'questions' && row.kind !== 'question') continue;
         const projected = projectCommunityFeedThread(
           row.thread,
           row.context,
@@ -136,6 +136,12 @@ export async function readSubjectDiscussion(
         if (projected.thread.nativeCard) projected.thread.nativeCard.comments = null;
         if (projected.thread.card) projected.thread.card.activity = null;
         const activity = row.activity ? receiveBoardActivity(row.activity) : { replyStatus: 'unknown' as const };
+        if (
+          replyStatus &&
+          (activity.replyStatus !== replyStatus ||
+            !!projected.thread.nativeCard?.acceptedAnswer !== (replyStatus === 'answered'))
+        )
+          return { state: 'unavailable' };
         items.push({ kind: row.kind, ...projected, activity });
       }
       return { state: 'ready', items, next, authoring: subjectFeedCanPublish(entry, id) };

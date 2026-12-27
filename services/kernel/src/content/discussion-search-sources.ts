@@ -35,6 +35,7 @@ export const SubjectSearchInput = t.Object(
       {
         kind: t.Union([t.Literal('all'), t.Literal('discussion'), t.Literal('question')]),
         sort: SubjectCommunityQuerySchema.properties.sort,
+        replyStatus: SubjectCommunityQuerySchema.properties.replyStatus,
       },
       closed,
     ),
@@ -98,9 +99,9 @@ export function searchSubjectReplies(
   input: Static<typeof SubjectSearchInput>,
   observe: Observe,
 ) {
-  const { kind, sort = 'newest' } = input.selection;
-  if (sort === 'active' && kind === 'all') throw new ProblemError('invalid_request');
-  const selection = { subjectId, kind, sort };
+  const { kind, sort = 'newest', replyStatus } = input.selection;
+  if ((sort === 'active' || replyStatus) && kind === 'all') throw new ProblemError('invalid_request');
+  const selection = { subjectId, kind, sort, replyStatus };
   return searchDiscussionSelection(
     deps,
     context,
@@ -112,6 +113,7 @@ export function searchSubjectReplies(
         context,
         {
           kind,
+          ...(replyStatus ? { replyStatus } : {}),
           sort: sort === 'oldest' ? 'oldest' : 'newest',
           limit: 8,
           ...(cursor ? { cursor } : {}),

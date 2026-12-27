@@ -23,6 +23,7 @@ import { labelStoryBookRead } from './library-label-assignments';
 import { subjectSourcesPage } from './subject-sources';
 import { authoredReadingPage, discussionReaderId } from './thread-reading-page';
 import { storyAccountId } from './identities';
+import { searchExampleDiscussions } from './discussion-selection';
 
 export const communitySubject = { id: '01a17a3b-0884-721b-91ef-d7ffd7bb58e4', label: 'The Little Prince' };
 export const communityCharacter = { id: '01a17a3b-0884-721b-91ef-d7ffd7bb58e5', label: 'The fox' };
@@ -86,20 +87,44 @@ const foxReplies = [
 
 export const limitedFoxReader = id('66');
 
-function visibleFoxReplies(request?: Request) {
-  return request?.headers.has('authorization') && storyAccountId() === limitedFoxReader
-    ? foxReplies.slice(0, 1)
-    : foxReplies;
-}
+const roseReplies = [
+  {
+    id: id('13'),
+    revisionId: id('14'),
+    route: 2,
+    parentId: null,
+    authorId: visitor.id,
+    text: 'The rose wants shelter from the wind at night.',
+    createdAt: '2026-10-20T16:30:00.000Z',
+  },
+  {
+    id: id('15'),
+    revisionId: id('16'),
+    route: 3,
+    parentId: null,
+    authorId: communityAuthor.id,
+    text: 'The glass globe also shows how carefully the prince listens to her.',
+    createdAt: '2026-10-22T12:00:00.000Z',
+  },
+];
 
-const foxAnswer = {
-  postId: foxReplies[0]!.id,
-  revisionId: foxReplies[0]!.revisionId,
-  excerpt: foxReplies[0]!.text,
-};
-
-function isFoxAnswer(reply: { id: string; revisionId: string | null }) {
-  return reply.id === foxAnswer.postId && reply.revisionId === foxAnswer.revisionId;
+// The limited reader loses the fox's newest reply and the rose's accepted reply independently.
+function discussionEvidence(thread: Pick<NativeCommunityThread, 'id' | 'subjectIds'>, request?: Request) {
+  const supplied = !thread.subjectIds.includes(communitySubject.id)
+    ? []
+    : thread.id === id('91')
+      ? foxReplies
+      : thread.id === roseQuestion.id
+        ? roseReplies
+        : [];
+  const limited = request?.headers.has('authorization') && storyAccountId() === limitedFoxReader;
+  const replies = limited ? supplied.filter((reply) => reply !== foxReplies[1] && reply !== roseReplies[0]) : supplied;
+  const answer = replies.find((reply) => reply === foxReplies[0] || reply === roseReplies[0]);
+  return {
+    replies,
+    withheld: replies.length < supplied.length,
+    acceptedAnswer: answer && { postId: answer.id, revisionId: answer.revisionId, excerpt: answer.text },
+  };
 }
 
 export function communityThread(
@@ -204,6 +229,64 @@ export function communityThread(
   };
 }
 
+function directQuestion(prefix: string, title: string, text: string, createdAt: string) {
+  const thread = communityThread('discussion', true);
+  const threadId = id(prefix + '0');
+  return {
+    ...thread,
+    id: threadId,
+    question: true as const,
+    title,
+    createdAt,
+    firstPost: {
+      ...thread.firstPost,
+      id: id(prefix + '1'),
+      threadId,
+      createdAt,
+      revisionId: id(prefix + '2'),
+      body: fromPlainText(text, 'blocks'),
+    },
+  };
+}
+
+export const roseQuestion = directQuestion(
+  '1',
+  'Why does the rose need a glass globe?',
+  'What is the prince protecting the flower from?',
+  '2026-10-20T08:00:00.000Z',
+);
+export const railwayQuestion = directQuestion(
+  '2',
+  'What does the railway switchman mean by speed?',
+  'Why are the passengers in such a hurry?',
+  '2026-10-21T10:00:00.000Z',
+);
+
+function withDiscussionEvidence(thread: ReturnType<typeof communityThread>, request?: Request) {
+  const { replies, withheld, acceptedAnswer } = discussionEvidence(thread, request);
+  return {
+    ...thread,
+    card: {
+      ...thread.card,
+      ...(acceptedAnswer ? { acceptedAnswer } : {}),
+      ...(withheld
+        ? {
+            comments: { state: 'withheld' as const },
+            currentness: { ...thread.card.currentness, comments: 'not_applicable' as const },
+          }
+        : {
+            comments: {
+              state: 'current' as const,
+              cohort: 'public' as const,
+              count: { kind: 'exact' as const, value: replies.length },
+              lastActivityAt: replies.at(-1)?.createdAt ?? null,
+              source: { epoch: 1, position: '1' },
+            },
+          }),
+    },
+  };
+}
+
 export function withShowcaseReviewReport(
   row: ReturnType<typeof communityThread>,
   member: boolean,
@@ -296,34 +379,34 @@ export function communityWindow<
   const oldest = sort === 'oldest';
   const time = (item: T) => (sort === 'active' && item.activity?.latestReply?.at) || item.publishedAt;
   const key = (item: T) => ('thread' in item ? item.thread.id : item.id);
+  const replyStatus = params.get('replyStatus');
+  if (replyStatus) entries = entries.filter((item) => item.activity?.replyStatus === replyStatus);
   entries.sort(
     (a, b) =>
       (oldest ? -1 : 1) *
       (time(b).localeCompare(time(a)) || key(b).localeCompare(key(a)) || Number('thread' in a) - Number('thread' in b)),
   );
-  return { entries, prefix: `${id}:${kind}:${limit}:${sort}:` };
+  const prefix = `${id}:${kind}:${limit}:${sort}:`;
+  return { entries, prefix: replyStatus ? prefix + replyStatus + ':' : prefix };
 }
 
-export function communityFeedRecording(
+function communityRows<T extends NativeCommunityThread>(
   request: Request,
   subject: { id: string; label: string },
-  threads: readonly NativeCommunityThread[],
+  threads: readonly T[],
+  kind: string,
   dedicated?: { id: string; title: string },
 ) {
-  const search = new URL(request.url).searchParams;
-  const kind = search.get('kind') ?? 'all';
-  const limit = Math.max(1, Math.min(20, Number(search.get('limit')) || 20));
-  const matching = threads.flatMap((thread) => {
+  return threads.flatMap((thread) => {
     const direct = thread.subjectIds.includes(subject.id);
     const realm = !thread.question && thread.placeId === dedicated?.id;
     const rowKind = thread.question ? 'question' : thread.kind;
     if ((!direct && !realm) || (kind !== 'all' && rowKind !== kind)) return [];
-    const shared = thread.id === id('91') && thread.subjectIds.includes(communitySubject.id);
-    const replies = shared ? visibleFoxReplies(request) : [];
+    const { replies, acceptedAnswer } = discussionEvidence(thread, request);
     const latest = replies.at(-1);
     const activity = latest
       ? {
-          replyStatus: replies.some(isFoxAnswer) ? 'answered' : 'unaccepted',
+          replyStatus: acceptedAnswer ? 'answered' : 'unaccepted',
           latestReply: { postId: latest.id, at: latest.createdAt },
         }
       : { replyStatus: 'no-replies' };
@@ -339,7 +422,24 @@ export function communityFeedRecording(
       },
     ];
   });
-  const { prefix: scope } = communityWindow(search, subject.id, kind, limit, matching);
+}
+
+export function communityFeedRecording(
+  request: Request,
+  subject: { id: string; label: string },
+  threads: readonly NativeCommunityThread[],
+  dedicated?: { id: string; title: string },
+) {
+  const search = new URL(request.url).searchParams;
+  const kind = search.get('kind') ?? 'all';
+  const limit = Math.max(1, Math.min(20, Number(search.get('limit')) || 20));
+  const { entries: matching, prefix: scope } = communityWindow(
+    search,
+    subject.id,
+    kind,
+    limit,
+    communityRows(request, subject, threads, kind, dedicated),
+  );
   const cursor = search.get('cursor');
   const start = cursor?.startsWith(scope) ? Number(cursor.slice(scope.length)) : cursor ? NaN : 0;
   if (!Number.isSafeInteger(start) || start < 0 || start > matching.length)
@@ -357,19 +457,34 @@ export function communityFeedRecording(
   };
 }
 
+function subjectExamples(request: Request, subject: typeof communitySubject) {
+  const fox = communityPageThread('discussion', false, request);
+  if (subject !== communitySubject) return [fox];
+  return [
+    fox,
+    communityPageThread('review', false),
+    communityPageThread('discussion', true),
+    communityPageThread('review', true),
+    withDiscussionEvidence(roseQuestion, request),
+    railwayQuestion,
+  ];
+}
+
 const subjectFeed: FakeRoute['story'] = ({ request, match }) => {
   const subject = [communitySubject, communityCharacter].find(({ id }) => id === match?.[1]);
   if (!subject) return;
-  return communityFeedRecording(request, subject, [
-    communityPageThread('discussion', false, request),
-    ...(subject === communitySubject
-      ? [
-          communityPageThread('review', false),
-          communityPageThread('discussion', true),
-          communityPageThread('review', true),
-        ]
-      : []),
-  ]);
+  return communityFeedRecording(request, subject, subjectExamples(request, subject));
+};
+
+const subjectSearch: FakeRoute['story'] = ({ request, match }) => {
+  const subject = [communitySubject, communityCharacter].find(({ id }) => id === match?.[1]);
+  if (!subject) return;
+  const threads = subjectExamples(request, subject);
+  return searchExampleDiscussions(
+    request,
+    (params, kind) => communityWindow(params, subject.id, kind, 20, communityRows(request, subject, threads, kind)),
+    (thread) => discussionPosts(request, thread),
+  );
 };
 
 const subjectRealms: FakeRoute['story'] = ({ match }) => {
@@ -489,20 +604,7 @@ const subjectThreads: FakeRoute['story'] = async ({ request, match }) => {
 function communityPageThread(kind: CommunityKind, later: boolean, request?: Request, subject = communitySubject) {
   const thread = communityThread(kind, later, subject);
   if (kind === 'discussion') {
-    if (!later) {
-      const replies = visibleFoxReplies(request);
-      return {
-        ...thread,
-        card: {
-          ...thread.card,
-          ...(replies.some(isFoxAnswer) ? { acceptedAnswer: foxAnswer } : {}),
-          ...(replies.length < foxReplies.length && {
-            comments: { state: 'withheld' as const },
-            currentness: { ...thread.card.currentness, comments: 'not_applicable' as const },
-          }),
-        },
-      };
-    }
+    if (!later) return withDiscussionEvidence(thread, request);
     // The second opening lands between the two replies to the first discussion.
     const createdAt = '2026-10-24T10:30:00.000Z';
     return { ...thread, createdAt, firstPost: { ...thread.firstPost, createdAt } };
@@ -631,8 +733,8 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
   } as KernelRecording;
 };
 
-function foxPosts(request: Request, thread = communityPageThread('discussion', false, request)) {
-  return visibleFoxReplies(request).map(({ text, ...reply }) => ({
+function discussionPosts(request: Request, thread: ReturnType<typeof communityThread>) {
+  return discussionEvidence(thread, request).replies.map(({ text, ...reply }) => ({
     ...thread.firstPost,
     ...reply,
     subjectIds: [],
@@ -640,54 +742,82 @@ function foxPosts(request: Request, thread = communityPageThread('discussion', f
   }));
 }
 
+const discussions = [
+  communityThread('discussion'),
+  communityPageThread('discussion', true),
+  roseQuestion,
+  railwayQuestion,
+];
+
 export const routes: FakeRoute[] = [
-  ...foxReplies.map((reply): FakeRoute => ({
-    method: 'GET',
-    path: `/v1/threads/${id('91')}/posts/${reply.id}/location`,
-    story: ({ request }) =>
-      visibleFoxReplies(request).includes(reply) ? { status: 200, cursor: null } : { status: 404, code: 'not_found' },
-  })),
-  ...[false, true].map((later): FakeRoute => ({
-    method: 'GET',
-    path: `/v1/threads/${communityPageThread('discussion', later).id}/read-frontier`,
-    story: ({ request }) => {
-      if (!request.headers.has('authorization')) return { status: 401 };
-      if (later || storyAccountId() !== discussionReaderId) return { status: 200, state: 'none' };
-      return {
-        status: 200,
-        state: 'marked',
-        version: id('65'),
-        mark: { postId: foxReplies[0]!.id, edge: 'through' },
-        next: { state: 'unread', postId: foxReplies[1]!.id },
-      };
-    },
-  })),
   {
     method: 'GET',
-    path: `/v1/posts/${foxAnswer.postId}/revisions/${foxAnswer.revisionId}`,
+    path: '/v1/accounts',
     story: ({ request }) => {
-      const post = foxPosts(request).find(isFoxAnswer);
-      return post ? { status: 200, post } : { status: 404, code: 'not_found' };
+      // Opening the selected revision loads its byline outside the Thread page.
+      if (new URL(request.url).searchParams.get('ids') === visitor.id)
+        return { status: 200, accounts: [{ ...communityAuthor, ...visitor }], next: null };
     },
   },
-  {
-    method: 'GET',
-    path: `/v1/threads/${communityPageThread('discussion', false).id}`,
-    story: ({ request }) => ({ status: 200, thread: communityPageThread('discussion', false, request) }),
-  },
-  ...[false, true].map((later): FakeRoute => ({
-    method: 'GET',
-    path: `/v1/threads/${communityPageThread('discussion', later).id}/reply-lock`,
-    story: () => ({ status: 200, __responseBody: { version: null, reason: null, canManage: false } }),
-  })),
-  ...(['discussion', 'review'] as const).flatMap((kind) =>
-    (kind === 'review' ? [false, true, 'club' as const] : [false, true]).map((later): FakeRoute => ({
+  ...discussions.flatMap((thread): FakeRoute[] => [
+    ...discussionEvidence(thread).replies.flatMap((reply): FakeRoute[] => [
+      {
+        method: 'GET',
+        path: `/v1/threads/${thread.id}/posts/${reply.id}/location`,
+        story: ({ request }) =>
+          discussionEvidence(thread, request).replies.includes(reply)
+            ? { status: 200, cursor: null }
+            : { status: 404, code: 'not_found' },
+      },
+      {
+        method: 'GET',
+        path: `/v1/posts/${reply.id}/revisions/${reply.revisionId}`,
+        story: ({ request }) => {
+          const post = discussionPosts(request, thread).find((post) => post.id === reply.id);
+          return post ? { status: 200, post } : { status: 404, code: 'not_found' };
+        },
+      },
+    ]),
+    {
       method: 'GET',
-      path: `/v1/threads/${later === 'club' ? id('71') : communityPageThread(kind, later).id}/reading-page`,
+      path: `/v1/threads/${thread.id}/read-frontier`,
+      story: ({ request }) => {
+        if (!request.headers.has('authorization')) return { status: 401 };
+        if (thread.id !== id('91') || storyAccountId() !== discussionReaderId) return { status: 200, state: 'none' };
+        return {
+          status: 200,
+          state: 'marked',
+          version: id('65'),
+          mark: { postId: foxReplies[0]!.id, edge: 'through' },
+          next: { state: 'unread', postId: foxReplies[1]!.id },
+        };
+      },
+    },
+    {
+      method: 'GET',
+      path: `/v1/threads/${thread.id}`,
+      story: ({ request }) => ({ status: 200, thread: withDiscussionEvidence(thread, request) }),
+    },
+    {
+      method: 'GET',
+      path: `/v1/threads/${thread.id}/reply-lock`,
+      story: () => ({ status: 200, __responseBody: { version: null, reason: null, canManage: false } }),
+    },
+  ]),
+  ...[...discussions, communityPageThread('review', false), communityPageThread('review', true), 'club' as const].map(
+    (example): FakeRoute => ({
+      method: 'GET',
+      path: `/v1/threads/${example === 'club' ? id('71') : example.id}/reading-page`,
       story: async ({ request }) => {
-        if (later === 'club' && !clubVisit) return;
-        const thread = later === 'club' ? await clubReview() : communityPageThread(kind, later, request);
-        const replies = kind === 'discussion' && !later ? foxPosts(request, thread) : [];
+        if (example === 'club' && !clubVisit) return;
+        const thread =
+          example === 'club'
+            ? await clubReview()
+            : example.kind === 'discussion'
+              ? withDiscussionEvidence(example, request)
+              : example;
+        const kind = thread.kind;
+        const replies = kind === 'discussion' ? discussionPosts(request, thread) : [];
         const page =
           kind === 'review'
             ? (await import('./book-review-fixtures')).workThreadReadingPage(thread, {
@@ -706,8 +836,9 @@ export const routes: FakeRoute[] = [
               ]);
         const signedIn = request.headers.has('authorization');
         if (kind === 'discussion') {
-          if (!later && replies.length < foxReplies.length) page.conversationActivity = { state: 'withheld' };
-          if (replies.some(isFoxAnswer)) page.acceptedAnswer = foxAnswer;
+          const { withheld, acceptedAnswer } = discussionEvidence(thread, request);
+          if (withheld) page.conversationActivity = { state: 'withheld' };
+          if (acceptedAnswer) page.acceptedAnswer = acceptedAnswer;
           page.currentness.actions = 'current';
           page.currentness.slowMode = 'current';
           page.slowMode = {
@@ -734,8 +865,9 @@ export const routes: FakeRoute[] = [
         }
         return { status: 200, __responseBody: page };
       },
-    })),
+    }),
   ),
+  { method: 'POST', path: /^\/v1\/subjects\/([^/]+)\/community-search$/, story: subjectSearch, fixture: subjectSearch },
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/community$/, story: subjectFeed, fixture: subjectFeed },
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/community-realms$/, story: subjectRealms, fixture: subjectRealms },
   { method: 'POST', path: '/v1/pages:read', story: composedPage, fixture: composedPage },

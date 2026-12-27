@@ -46,6 +46,18 @@ An author publishes a question through the normal discussion policy with `questi
 media, reactions and any available accepted-answer capability. The optional list filters are `discussion`,
 `review`, `question` and `quotation`. The dedicated question list consumes the exact question filter.
 
+Choose `kind=discussion` or `kind=question` to filter by `replyStatus` under any order.
+`no-replies` requires no readable reply, `unaccepted` requires a readable reply without a readable
+accepted revision, and `answered` requires that revision. Choosing a reply filter on the general
+Discussion page narrows the mixed feed to ordinary discussions. Clearing it restores the mixed feed
+under either publication order. Questions retain their direct reference requirement. Choosing where to
+ask a question does not limit where to read.
+
+`POST /v1/subjects/{id}/community-search` applies the same kind, order selection and reply filter to
+its private search. It checks current membership again before returning hits and traverses publication
+keys even when the list displays activity order. A hit in the current text and the revision quoted
+as the accepted answer can differ. The private phrase and search cursor stay out of the list URL.
+
 Both this feed and the place-specific Subject threads page can include `thread.card.acceptedAnswer`
 on a current discussion or question. [Answer disclosure](accepted-answer.ts) checks the publication
 place's policy, the opening and the reader's access to the exact selected reply revision. A later edit
@@ -60,6 +72,12 @@ four merged candidates per requested slot and returns at most 20 cards. An opaqu
 viewer, filter, order, limit, selected Realm sources and involved partition epochs. Each page rechecks current
 opening, place and Subject authority. Index entries convey candidate identity only. Source discovery and card
 hydration release their reads before opening the next owner phase.
+
+A publication window can end inside a reply scan before a status is known. The sealed continuation
+retains the exact opening publication key and the pending reply seek. Resume checks that opening
+inclusively with one lookahead and the same Thread home epoch and position. It then advances past
+the opening or continues the pending seek. A changed source invalidates the pending proof. Both the
+list and private search can therefore offer another page after an empty window.
 
 ## Visible discussion activity
 
