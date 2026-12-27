@@ -395,24 +395,42 @@ test('Realm claim review prioritizes the human request and preserves visible app
     expect(window.document.activeElement?.textContent).toContain(m.realm_review_denied());
     noIdentity();
 
-    let receiptReads = 0;
-    const approved = reviewExample('success');
+    const firstReadback = deferred<RealmClaimReviewRead>();
+    const approved = observed('success');
+    const exact = { realmId: reviewRequest.realmId, inspectRequestId: reviewRequest.requestId };
     await mount({
       initial: pendingReview,
       adapter: {
-        read: async () => (++receiptReads === 1 ? inspection : receiptReads === 2 ? { kind: 'unavailable' } : empty),
+        read: async (input) => {
+          if (approved.reads.length !== 1) return approved.adapter.read(input);
+          approved.reads.push(input);
+          return firstReadback.promise;
+        },
         approve: approved.adapter.approve,
       },
     });
     await click(m.realm_review_review());
     await click(m.realm_review_confirm());
+    const accepted = host.querySelector('article[aria-labelledby$="-receipt"]')!;
+    expect(accepted.textContent).toContain(m.realm_review_refreshing_queue());
+    expect(accepted.textContent).not.toContain(m.realm_review_refresh_after_approval());
+    expect(approved.reads).toEqual([exact, exact]);
+    await act(async () => {
+      firstReadback.resolve({ kind: 'unavailable' });
+      await tick();
+    });
     expect(host.textContent).toContain(m.realm_review_refresh_after_approval());
     expect(host.querySelector('[role="status"][aria-labelledby$="-receipt"]') === window.document.activeElement).toBe(
       true,
     );
-    identity(host.querySelector('article[aria-labelledby$="-receipt"]')!);
+    identity(accepted);
+    for (const value of [reviewRequest.realmId, reviewRequest.requestId]) {
+      expect(accepted.textContent).toContain(shortenIdentifier(value));
+      expect(accepted.textContent).not.toContain(value);
+    }
     await click(m.realm_review_refresh());
-    expect(receiptReads).toBe(3);
+    expect(approved.reads).toEqual([exact, exact, exact]);
+    expect(approved.approvals).toHaveLength(1);
     expect(window.document.activeElement?.getAttribute('role')).toBe('status');
     expect(host.textContent).toContain(m.realm_review_success());
     identity(host.querySelector('article[aria-labelledby$="-receipt"]')!);

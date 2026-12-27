@@ -45,7 +45,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function downloadFixture(): Partial<DesktopApi> {
+function downloadFixture(initial?: MinecraftPreparation, onRepaired?: () => void): Partial<DesktopApi> {
   let source: MinecraftDownloadSource = 'bmclapi';
   const listeners = new Set<(attempt: MinecraftPreparation) => void>();
   const repaired: MinecraftPreparation = {
@@ -67,7 +67,7 @@ function downloadFixture(): Partial<DesktopApi> {
     updatedAt: Date.UTC(2026, 4, 12),
     cancellable: false,
   };
-  let attempt = repaired;
+  let attempt = initial ?? repaired;
   function publish(next: MinecraftPreparation) {
     attempt = next;
     for (const update of listeners) update(next);
@@ -82,6 +82,8 @@ function downloadFixture(): Partial<DesktopApi> {
       return () => listeners.delete(update);
     },
     startMinecraftPreparation: async (instanceId, mode) => {
+      if (instanceId !== repaired.instanceId || mode !== 'repair')
+        throw Error('This example only repairs River valley.');
       const downloads =
         source === 'bmclapi'
           ? { ...repaired.downloads, cached: 3158 }
@@ -99,6 +101,7 @@ function downloadFixture(): Partial<DesktopApi> {
       });
       window.setTimeout(() => {
         if (attempt !== job || !listeners.size) return;
+        onRepaired?.();
         publish({
           ...repaired,
           id: job.id,
@@ -123,12 +126,13 @@ export const DownloadSources: Story = {
     docs: {
       description: {
         story:
-          'Inspect a repair with a rejected mirror file and verified fallback downloads. Change the profile source or start another simulated repair and cancel it.',
+          'Open the completed repair’s download details for mirror rejections and retry counts. Change the profile source or start another simulated repair and cancel it.',
       },
     },
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
+    await expect(await canvas.findByText('Last repair · Ready')).toBeVisible();
   },
 };
 
@@ -575,32 +579,40 @@ function profileFixture(available: boolean): Partial<DesktopApi> {
     action: 'repair',
   } as const;
   return {
-    readMinecraftPreparation: async (id) => ({
-      id: 'installed',
-      instanceId: id,
-      mode: 'install',
-      state: 'ready',
-      phase: 'verify',
-      downloads: { ...minecraftDownloadSummary('official'), cached: 5610 },
-      updatedAt: last.finishedAt - 80000,
-      cancellable: false,
-    }),
-    readLastLaunchFailure: async (id) => (id === 'game-river' ? last : null),
-    readLaunchReport: async () => ({
-      state: 'failed',
-      exitCode: null,
-      signal: null,
-      output: '',
-      truncated: false,
-      issue: {
-        kind: 'installation',
-        action: 'repair',
-        summary: 'The Minecraft version or loader profile is missing or damaged.',
+    ...downloadFixture(
+      {
+        id: 'installed',
+        instanceId: 'game-river',
+        mode: 'install',
+        state: 'ready',
+        phase: 'verify',
+        downloads: { ...minecraftDownloadSummary('official'), cached: 5610 },
+        updatedAt: last.finishedAt - 80000,
+        cancellable: false,
       },
-      terminalSummaries: [last],
-    }),
-    readMinecraftLaunchProfiles: async () =>
-      restored
+      () => {
+        restored = true;
+      },
+    ),
+    readLastLaunchFailure: async (id) => (id === 'game-river' ? last : null),
+    readLaunchReport: async (id) =>
+      id !== 'game-river'
+        ? null
+        : {
+            state: 'failed',
+            exitCode: null,
+            signal: null,
+            output: '',
+            truncated: false,
+            issue: {
+              kind: 'installation',
+              action: 'repair',
+              summary: 'The Minecraft version or loader profile is missing or damaged.',
+            },
+            terminalSummaries: [last],
+          },
+    readMinecraftLaunchProfiles: async (id) =>
+      id !== 'game-river' || restored
         ? { state: 'ready' }
         : available
           ? {
@@ -614,9 +626,6 @@ function profileFixture(available: boolean): Partial<DesktopApi> {
       if (id !== 'game-river' || revision !== 'f'.repeat(64) || !available) throw Error('Check the profiles again.');
       restored = true;
     },
-    startMinecraftPreparation: async () => {
-      throw Error('This offline example cannot download game files.');
-    },
   };
 }
 
@@ -628,10 +637,37 @@ export const OfflineProfileRepair: Story = {
     await expect(await canvas.findByRole('heading', { name: 'Installation' })).toHaveFocus();
   },
 };
+
+const missingProfile = withDesktop('returning', () => profileFixture(false));
+
 export const MissingProfileSource: Story = {
-  beforeEach: withDesktop('returning', () => profileFixture(false)),
+  beforeEach: missingProfile,
   play: async (context) => {
     await VersionAndLoader.play!(context);
-    await expect(await context.canvas.findByRole('button', { name: 'Review full repair' })).toBeVisible();
+    await expect(await context.canvas.findByRole('button', { name: 'Open Installation for repair' })).toBeVisible();
+    await expect(context.canvas.queryByRole('button', { name: 'Verify and repair' })).toBeNull();
+  },
+};
+
+export const OpenRepair: Story = {
+  tags: ['!dev'],
+  beforeEach: missingProfile,
+  play: async (context) => {
+    await MissingProfileSource.play!(context);
+    const { canvas, userEvent } = context;
+    await userEvent.click(canvas.getByRole('button', { name: 'Open Installation for repair' }));
+    await expect(await canvas.findByRole('heading', { name: 'Installation' })).toHaveFocus();
+    await expect(await canvas.findByText(/No matching local copy/)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Verify and repair' })).toBeVisible();
+    await expect(await canvas.findByText('Last install · Ready')).toBeVisible();
+    if (!window.navigator.onLine) {
+      await expect(canvas.getByRole('button', { name: 'Verify and repair' })).toBeDisabled();
+      return;
+    }
+    await userEvent.click(canvas.getByRole('button', { name: 'Verify and repair' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Cancel' }));
+    const result = await canvas.findByText('Last repair · Cancelled');
+    await expect(result.closest('[role="status"]')).toHaveFocus();
+    await expect(canvas.getByRole('button', { name: 'Retry repair' })).toBeEnabled();
   },
 };

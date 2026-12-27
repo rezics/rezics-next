@@ -1,11 +1,12 @@
 import { CorrectionSubject } from '../correction-subject';
 import { CorrectionContext } from '../correction-context';
-import { ChevronRight } from 'lucide-react';
+import { ArrowRight, ChevronRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
 import { useMemo, useId, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -135,8 +136,11 @@ function ReleaseFidelityLive({
   const headingId = useId();
   const lifetime = useEditorLifetime();
   const o = { locale: locale as never };
+  const router = useRouter({ warn: false });
   const [returning] = useState(() => {
-    const visit = typeof window === 'undefined' ? undefined : releaseVisitFromHash(window.location.hash);
+    // A routed return can carry the locator in its own history. Independent visits use the document.
+    const hash = router?.history.location.hash || (typeof window === 'undefined' ? '' : window.location.hash);
+    const visit = releaseVisitFromHash(hash);
     return visit?.id === id && visit.context === context ? visit : undefined;
   });
   const [returnNotice, setReturnNotice] = useState(false);
@@ -617,6 +621,12 @@ function ReleaseFidelityLive({
   const changesHref = read ? destination(`${href}/changes`, 'changes', 'related') : undefined;
   const returnToRelease = visitDescriptor('related');
   const originHref = returnTo ? subjectVisitReturn(returnTo, locale) : undefined;
+  const originVisit =
+    originHref && context === candidateContext
+      ? releaseVisitFromHash(new URL(originHref, 'https://rezics.invalid').hash)
+      : undefined;
+  const missingDate =
+    context === candidateContext ? m.release_fidelity_date_absent({}, o) : m.release_fidelity_date_context({}, o);
   const [factsAttempt, setFactsAttempt] = useState(0);
   const [factsRequested, requestFacts] = useState(!!initialReview);
   const source = read?.public.subject;
@@ -742,7 +752,9 @@ function ReleaseFidelityLive({
           </div>
           {originHref && (
             <a className={linkClass} href={originHref}>
-              {m.release_fidelity_origin({}, o)}
+              {originVisit?.id === id && originVisit.context !== context
+                ? m.release_fidelity_global_return({}, o)
+                : m.release_fidelity_origin({}, o)}
             </a>
           )}
         </div>
@@ -952,7 +964,7 @@ function ReleaseFidelityLive({
                     {read.date.kind === 'tba' ? (
                       m.release_fidelity_date_tba({}, o)
                     ) : read.date.kind === 'absent' ? (
-                      m.release_fidelity_date_absent({}, o)
+                      missingDate
                     ) : dateStatement ? (
                       <ReadingDate value={dateStatement.value} locale={locale} />
                     ) : read.date.kind === 'none' ? (
@@ -962,7 +974,7 @@ function ReleaseFidelityLive({
                     ) : read.date.kind === 'unsupported' ? (
                       m.release_fidelity_date_unsupported({}, o)
                     ) : (
-                      (read.date.text ?? m.release_fidelity_date_absent({}, o))
+                      (read.date.text ?? missingDate)
                     )}
                   </p>
                   {read.date.historical && (
@@ -1093,10 +1105,10 @@ function ReleaseFidelityLive({
                 </details>
               ) : (
                 context !== candidateContext && (
-                  <div className="flex min-w-0 flex-wrap items-center gap-3 border-y border-border py-3 text-sm">
-                    <p className="max-w-prose flex-[1_1_20rem] text-muted-foreground">
-                      {m.release_fidelity_global_facts({}, o)}
-                    </p>
+                  <div
+                    className="min-w-0 space-y-1 border-y border-border py-3 text-sm"
+                    data-slot="release-global-facts"
+                  >
                     <a
                       href={releaseEntryHref({
                         id,
@@ -1105,13 +1117,19 @@ function ReleaseFidelityLive({
                         context: candidateContext,
                         via: returnToRelease ? releaseReturnHref(title.text, locale, returnToRelease) : originHref,
                       })}
-                      className={buttonVariants({
-                        variant: 'outline',
-                        className: 'ui-control max-w-full whitespace-normal',
-                      })}
+                      className="ui-touch-target group inline-flex max-w-full flex-col items-start gap-1 rounded-sm py-1 text-start wrap-anywhere"
                     >
-                      {m.music_context_fresh_global({}, o)}
+                      <span className="flex max-w-full items-center gap-2 font-medium text-destination underline decoration-destination/50 underline-offset-4 group-hover:decoration-current">
+                        <span className="min-w-0 text-balance">{m.release_fidelity_global_facts({}, o)}</span>
+                        <ArrowRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden />
+                      </span>
+                      <bdi lang={title.lang ?? undefined} className="max-w-full font-semibold">
+                        {title.text || id}
+                      </bdi>
                     </a>
+                    <p className="text-muted-foreground">
+                      {m.release_fidelity_global_review({ action: m.release_fidelity_current_edit({}, o) }, o)}
+                    </p>
                   </div>
                 )
               )}
