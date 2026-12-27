@@ -21,6 +21,7 @@ import {
   type KnowledgeHistoryRevision,
   type KnowledgeHistoryRow,
 } from './history';
+import { saver, type ParagraphRecovery } from './history-paragraph';
 import { KnowledgeHistoryComparisonView } from './history-comparison';
 import {
   firstKnowledgeHistoryPage,
@@ -31,7 +32,7 @@ import {
 } from './history-navigation';
 
 const control = knowledgeControl;
-type Selection = Pick<KnowledgeHistoryRow, 'revisionId' | 'title' | 'createdAt'>;
+type Selection = KnowledgeHistoryRow;
 type Admission = 'unknown' | 'available' | 'denied' | 'unavailable';
 
 /** Editor-owned lifetime: no router navigation, query cache, persistence or automatic reads. */
@@ -51,6 +52,7 @@ export function KnowledgeHistoryPanel({
   isCurrent,
   onRetire,
   onRestore,
+  recovery,
   onTransfer,
   workingRevisionId,
 }: {
@@ -68,6 +70,7 @@ export function KnowledgeHistoryPanel({
   locale: string;
   isCurrent: () => boolean;
   onRetire: (state: 'retired' | 'denied' | 'signed-out') => void;
+  recovery?: ParagraphRecovery | undefined;
   onRestore?: ((revision: KnowledgeHistoryRevision) => boolean) | undefined;
   onTransfer?: ((revision: Pick<KnowledgeHistoryRevision, 'revisionId' | 'title'>) => void) | undefined;
   workingRevisionId?: string;
@@ -94,6 +97,7 @@ export function KnowledgeHistoryPanel({
   const [pageState, setPageState] = useState('idle');
   const [navigation, setNavigation] = useState(firstKnowledgeHistoryPage);
   const [attempt, setAttempt] = useState<KnowledgeHistoryNavigation | null>(null);
+  const [workingRow, setWorkingRow] = useState<Selection | null>(null);
   const [left, setLeft] = useState<Selection | null>(null);
   const [right, setRight] = useState<Selection | null>(null);
   const leftRevisionId = left?.revisionId ?? '';
@@ -157,6 +161,7 @@ export function KnowledgeHistoryPanel({
     setPage(null);
     setNavigation(firstKnowledgeHistoryPage());
     setAttempt(null);
+    setWorkingRow(null);
     setLeft(null);
     setRight(null);
     setPair(null);
@@ -193,6 +198,8 @@ export function KnowledgeHistoryPanel({
       const result = await operations.read(address, request.cursor, expected);
       if (!current(ticket)) return;
       if (result.state === 'ready') {
+        const base = result.page.revisions.find((row) => row.revisionId === workingRevisionId);
+        if (base || !request.cursor) setWorkingRow(base ?? null);
         setPage(result.page);
         setNavigation(retainKnowledgeHistoryNavigation(request, result.page.next));
         setAttempt(null);
@@ -216,6 +223,7 @@ export function KnowledgeHistoryPanel({
     exactPair: KnowledgeHistoryPair,
     initiator: HTMLElement | null,
     event: MouseEvent<HTMLElement>,
+    choices = selected,
   ) {
     if (!operations || busy.current || !live.current || !isCurrent() || compareAdmission !== 'available') return;
     const ticket = ++sequence.current;
@@ -234,6 +242,20 @@ export function KnowledgeHistoryPanel({
       const result = await operations.compare(address, exactPair, expected);
       if (!current(ticket)) return;
       if (result.state === 'ready') {
+        const { documentId, left, right } = result.comparison;
+        if (
+          documentId !== address.documentId ||
+          left.documentId !== documentId ||
+          right.documentId !== documentId ||
+          left.revisionId !== exactPair.leftRevisionId ||
+          right.revisionId !== exactPair.rightRevisionId ||
+          [left, right].some((side) =>
+            choices.some((choice) => choice.revisionId === side.revisionId && choice.sha256 !== side.sha256),
+          )
+        ) {
+          setCompareState('unavailable');
+          return;
+        }
         setComparison(result.comparison);
         setCompareState('ready');
       } else {
@@ -334,7 +356,7 @@ export function KnowledgeHistoryPanel({
         ? compareHelpId
         : undefined;
   const rows = page?.revisions ?? [];
-  // Keep only these two labels between successful page reads, never a prior page or body.
+  // Retain the two choices and the editing base label across replacing pages, never a prior page or body.
   const selected = page ? [left, right].filter((row): row is Selection => !!row) : [];
   const references = identityPeers(
     [...rows, ...selected.filter((choice) => !rows.some((row) => row.revisionId === choice.revisionId))],
@@ -347,7 +369,7 @@ export function KnowledgeHistoryPanel({
       <span className="block min-w-0 whitespace-normal [overflow-wrap:anywhere]">
         <bdi className="block font-medium leading-snug">{row.title}</bdi>
         <time dateTime={row.createdAt} className="text-xs text-muted-foreground">
-          {formatHistoryDate(row.createdAt)}
+          {formatHistoryDate(row.createdAt)} · {saver(row, locale)}
         </time>
         {peers && (
           <bdi dir="ltr" className="ms-2 font-mono text-xs">
@@ -522,9 +544,8 @@ export function KnowledgeHistoryPanel({
                           if (!row || !live.current || !isCurrent() || busy.current || row.revisionId === otherValue)
                             return;
                           focus.cancel();
-                          const { revisionId, title, createdAt } = row;
                           const change = side === 'left' ? setLeft : setRight;
-                          change({ revisionId, title, createdAt });
+                          change(row);
                         }}
                       >
                         <SelectTrigger
@@ -603,6 +624,12 @@ export function KnowledgeHistoryPanel({
             comparison ? (
               <KnowledgeHistoryComparisonView
                 comparison={comparison}
+                selected={selected}
+                recovery={!conflictPair && !comparisonOnly ? recovery : undefined}
+                onRecovered={() => {
+                  invalidate();
+                  clearHistory();
+                }}
                 draft={draft}
                 locale={locale}
                 {...(workingRevisionId ? { workingRevisionId } : {})}
@@ -626,7 +653,7 @@ export function KnowledgeHistoryPanel({
                         <div id={`${id}-revision-title-${row.revisionId}`} className="min-w-0">
                           <h3 className="font-semibold leading-snug [overflow-wrap:anywhere]">{row.title}</h3>
                           <time dateTime={row.createdAt} className="text-sm tabular-nums text-muted-foreground">
-                            {formatHistoryDate(row.createdAt)}
+                            {formatHistoryDate(row.createdAt)} · {saver(row, locale)}
                           </time>
                           {references.has(row.revisionId) && (
                             <bdi className="ms-2 font-mono text-xs text-muted-foreground" dir="ltr">
@@ -668,7 +695,40 @@ export function KnowledgeHistoryPanel({
                           </dl>
                         </ResourceDetails>
                       </div>
-                      {!showComparison && transferAction(row, `${id}-revision-title-${row.revisionId}`)}
+                      {!showComparison && (
+                        <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                          {row.revisionId === workingRevisionId && !conflictPair ? (
+                            <span className="text-sm font-medium">{m.revisiondesk_current({}, options)}</span>
+                          ) : (
+                            workingRevisionId &&
+                            !conflictPair &&
+                            compareAdmission === 'available' && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                className={control}
+                                disabled={pending}
+                                aria-describedby={`${id}-revision-title-${row.revisionId}`}
+                                onClick={(event) => {
+                                  if (!live.current || !isCurrent() || busy.current) return;
+                                  const base = workingRow?.revisionId === workingRevisionId ? workingRow : null;
+                                  setLeft(row);
+                                  setRight(base);
+                                  void compare(
+                                    { leftRevisionId: row.revisionId, rightRevisionId: workingRevisionId },
+                                    event.currentTarget,
+                                    event,
+                                    base ? [row, base] : [row],
+                                  );
+                                }}
+                              >
+                                {m.revisiondesk_compare({}, options)}
+                              </Button>
+                            )
+                          )}
+                          {transferAction(row, `${id}-revision-title-${row.revisionId}`)}
+                        </div>
+                      )}
                       {!showComparison && backlinks?.admission === 'available' && (
                         <>
                           <Button

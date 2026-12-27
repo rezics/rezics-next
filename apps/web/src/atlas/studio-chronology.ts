@@ -22,14 +22,15 @@ export function subjectChronology(definition: AtlasDefinition, subjectId: string
   const dates = Map.groupBy(rows, (row) => row.event.at);
   return rows.map((row) => {
     const { event, place, branch } = row;
-    const peer =
+    const peers = () =>
       event.at !== null && place
         ? dates
-            .get(event.at)
-            ?.find(
+            .get(event.at)!
+            .filter(
               (other) => other.place && other.place !== place && (!branch || !other.branch || branch === other.branch),
             )
-        : undefined;
-    return { ...row, peer };
+        : [];
+    // Keep only the count. Expand a comparison on demand even when it crosses a page boundary.
+    return { ...row, matches: peers().length, peers };
   });
 }

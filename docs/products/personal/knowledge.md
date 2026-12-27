@@ -157,10 +157,36 @@ Choose **Insert into draft**, edit the note, then **Confirm location** and **Sav
 If someone shared the notebook, choose **Change location** to keep writing in
 another unshared notebook. Anyone granted access later can read the saved note.
 
+### Bring a Markdown folder into a notebook
+
+Open your unshared notebook and choose **Import folder**. Choose a folder or
+a ZIP of the folder. Open **Skipped** and keep any attachments separately.
+Check the full paths and original text before selecting notes. Paths and
+addresses in your Markdown remain visible in the saved text.
+
+Choose **Review selection**. Each folder listed becomes a parent page.
+An arrow shows a live reference to another selected note. A return link in
+a cycle can appear on a **Links** child page. Ambiguous links stay as text.
+Check the notebook, then choose **Create private pages**. Each import creates
+new pages. Anyone granted access later can read them.
+
+Stay on this screen to **Resume import** after a pause. If a save has no
+confirmation, retry the same action here. Leaving loses that retry. Check
+the outline before importing again. Open a saved page and choose **Read in
+this notebook** on a reference to follow it.
+
 ## Follow the evidence
 
 Open **Research** at `/knowledge/research` or choose **Compare sources** in a published
-note. Add up to four public documents or passages. For example, check an edition’s
+note. Paste a public REZICS link or document ID. If you know the revision ID, enter
+it too. Choose **Inspect source**, compare versions and choose **Add source** under
+the reading you want. Closing inspection keeps your draft and place in the results.
+
+For a DOI or arXiv ID, check the external link and verify the title and version.
+Use **Find published notes by subject** to look for a REZICS publication separately.
+Matching titles alone cannot identify the paper.
+
+Compare up to four public documents or passages. For example, check an edition’s
 translator credit against a later correction. Choose **Check versions and review**.
 If another version is current, compare the text at the same passage. **Add current passage**
 keeps both versions. If the passage has disappeared, choose **Add whole version** and find

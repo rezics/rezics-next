@@ -131,6 +131,7 @@ export function KnowledgeNavigationEntry({
   operations,
   returning,
   retryAccess,
+  outlineVisit = 0,
   embedded = false,
   selectedDocumentId,
   ...presentation
@@ -142,6 +143,7 @@ export function KnowledgeNavigationEntry({
   operations: KnowledgeNavigationOperations;
   returning?: KnowledgeNavigationReturn | undefined;
   retryAccess?: () => void;
+  outlineVisit?: number;
   embedded?: boolean;
   selectedDocumentId?: string | undefined;
 }) {
@@ -160,7 +162,7 @@ export function KnowledgeNavigationEntry({
   const content =
     access === 'available' ? (
       <KnowledgeNavigationOwner
-        key={owner}
+        key={JSON.stringify([owner, outlineVisit])}
         conceal={conceal}
         address={address}
         locale={locale}

@@ -210,6 +210,10 @@ Caller key handling runs first; only a handled shortcut is consumed, while compo
 visits cannot dispatch history commands. History commands keep editor focus. Hiding the mounted editor for preview
 or version history retains its history; controlled echoes and editability toggles retain it too. An external document
 replacement clears both history stacks in the existing editor, and a replaced editor starts with its own history.
+For one reviewed change, `replaceBlockRef` checks the exact published snapshot, current editable visit,
+mounted block identity, type and content before dispatch. It validates the resulting document, isolates
+one undo step and synchronously publishes the snapshot to the caller. The [Notes recovery visit](../../apps/web/src/knowledge/history-recovery.md#recover-one-paragraph)
+keeps its own revision and reference checks.
 Keyboard, native input and visit acceptance extend the existing touch-bar `UndoRedo` story; the focused
 inline-lifetime regression runs it alongside `InlineLifetimeJourney`, keeping the existing story inventory.
 Its authored `InputEvent`s illustrate one-step history, empty stacks, cancellation, composition, replacement and

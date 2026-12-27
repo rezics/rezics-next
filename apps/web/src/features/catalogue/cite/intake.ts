@@ -30,7 +30,8 @@ function issued(value: unknown) {
   const parts = date['date-parts'];
   if (Array.isArray(parts) && parts.length === 1 && Array.isArray(parts[0]) && parts[0].length <= 3) {
     const fields = parts[0].map((part) => field(part, 4));
-    if (fields.every((part) => /^\d{1,4}$/.test(part))) return fields.join('-');
+    if (fields.every((part) => /^\d{1,4}$/.test(part)))
+      return fields.map((part, index) => part.padStart(index ? 2 : 4, '0')).join('-');
   }
   return field(date.literal) || field(date.raw);
 }

@@ -1,0 +1,52 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { knowledgeCreateAccount } from '../../../kernel/fake/knowledge-create-entry';
+import { folderNotebook, prepareFolderExample } from '../../../kernel/fake/knowledge-folder';
+import { PageStory } from '../../page';
+
+const meta = {
+  title: 'Content/Knowledge/Markdown folder',
+  parameters: {
+    layout: 'fullscreen',
+    admitted: [
+      'knowledge_notebook.outline',
+      'knowledge_notebook.metadata',
+      'knowledge_document.create',
+      'knowledge_document.private_read',
+      'knowledge_document.lifecycle',
+      'knowledge_document.revise',
+    ],
+    docs: {
+      description: {
+        component:
+          'Synthetic owner notebook. Choose a local example folder or ZIP. Include North/Index.md, South/Index.md and Start.md linking to both. In Lost reply the second creation succeeds but returns an error. Retry and open Start, then inspect a reference in this notebook.',
+      },
+    },
+  },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+function example(scenario: Parameters<typeof prepareFolderExample>[0]): Story {
+  function prepare() {
+    const release = prepareStoryServerRequests();
+    const clear = prepareFolderExample(scenario);
+    return () => {
+      clear();
+      release();
+    };
+  }
+  return {
+    render: () => (
+      <PageStory
+        visitor="Signed In"
+        accountId={knowledgeCreateAccount}
+        credentialMode="session"
+        path={`/knowledge/notebooks/${folderNotebook}`}
+        prepareFixture={prepare}
+      />
+    ),
+  };
+}
+export const LocalFolder = example('normal');
+export const LostReply = example('lost');
+export const AlreadyShared = example('shared');

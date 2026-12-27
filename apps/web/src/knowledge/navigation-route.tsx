@@ -33,6 +33,7 @@ import type { KnowledgeNavigationAddress } from './navigation-read';
 import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { useKnowledgeNavigationReturn } from './navigation-return-link';
 import { KnowledgeDetails, knowledgeControl } from './workspace';
+import { ImportFolder } from './folder-import';
 import { KnowledgeRestorePanel } from './restore-panel';
 import type { KnowledgeRestoreAddress } from './restore-transfer';
 import type { KnowledgeRestoreOperations } from './restore-visit';
@@ -52,6 +53,7 @@ export function KnowledgeNavigationRoute({
   notebookTitle?: string | undefined;
 }) {
   const client = useQueryClient();
+  const [outlineVisit, refreshOutline] = useState(0);
   const [renamed, setRenamed] = useState<{ source: KnowledgeNavigationOperations; title: string }>();
   const returning = useKnowledgeNavigationReturn();
   const session = useSession();
@@ -284,6 +286,7 @@ export function KnowledgeNavigationRoute({
   ) : null;
   const navigation = (
     <KnowledgeNavigationEntry
+      outlineVisit={outlineVisit}
       address={address}
       locale={locale}
       binding={binding}
@@ -304,6 +307,24 @@ export function KnowledgeNavigationRoute({
               {m.knowledge_private_create_kind({}, { locale })}
             </Link>
           )}
+          {canStartDocument &&
+            documentLifecycle === 'available' &&
+            notebookId &&
+            viewer &&
+            csrfToken &&
+            operations.current &&
+            operations.subscribeRetirement && (
+              <ImportFolder
+                key={JSON.stringify([binding, notebookId])}
+                notebookId={notebookId}
+                locale={locale}
+                viewer={viewer}
+                csrfToken={csrfToken}
+                current={operations.current}
+                subscribeRetirement={operations.subscribeRetirement}
+                refresh={() => refreshOutline((visit) => visit + 1)}
+              />
+            )}
           {collaborationActions}
         </div>
       }

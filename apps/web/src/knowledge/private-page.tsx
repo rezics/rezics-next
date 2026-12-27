@@ -40,7 +40,13 @@ import type { PrivateTransferState } from './transfer-panel';
 import { useKnowledgeLifecycle } from './lifecycle-controller';
 import { KnowledgeLifecyclePanel } from './lifecycle-panel';
 import type { KnowledgeLifecycleOperations } from './lifecycle';
-import { fromPlainText, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
+import {
+  fromPlainText,
+  hasDocumentContent,
+  normalizeDocument,
+  type DocumentNode,
+  type DocumentSnapshot,
+} from '@rezics/document';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
 import type { EditorEditPosition, EditorEditPositionRestorer } from '@rezics/editor';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -140,6 +146,8 @@ import type { KnowledgeNavigationFailure } from './navigation.ts';
 import { KnowledgePublicationPanel, type KnowledgePublicationOperations } from './publication-panel';
 import { KnowledgeNavigationReturnLink } from './navigation-return-link';
 import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
+import { focusPassage } from './scroll-to-passage';
+import type { ParagraphRecovery } from './history-paragraph';
 import { KnowledgeHistoryPanel } from './history-panel';
 import type { KnowledgeHistoryBacklinks } from './backlinks-panel';
 import { referenceRepairNavigationContext } from './reference-repair-selection';
@@ -708,7 +716,8 @@ function admitVisitRead(
   if (!binding || head.accountId !== binding.viewer) return { state: 'retired' };
   if (head.notebookId !== address.notebookId || head.documentId !== address.documentId)
     return { state: 'unavailable', status: 502 };
-  return { state: 'ready', head, binding };
+  // Compare drafts in the editor's key and mark order, including after Undo to the saved version.
+  return { state: 'ready', head: { ...head, body: normalizeDocument(head.body) }, binding };
 }
 
 function PrivateKnowledgeEditor({
@@ -857,10 +866,23 @@ function PrivateKnowledgeEditor({
   const [acknowledgedDraft, setAcknowledgedDraft] = useState<DocumentDraft | null>(null);
   const [readbackState, setReadbackState] = useState('idle');
   const [conflictReadFailure, setConflictReadFailure] = useState<string | null>(null);
-  const [versionRestored, setVersionRestored] = useState(false);
+  const [versionRestored, setVersionRestored] = useState<boolean | 'paragraph'>(false);
   const [reviewFocus] = useState(createAuthoringNavigationFocus);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const [reviewHead, setReviewHead] = useState<KnowledgePrivateHead | null>(null);
+  const replaceBlock = useRef<((reviewed: DocumentSnapshot, block: DocumentNode) => boolean) | null>(null);
+  const recoveredBlock = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = recoveredBlock.current;
+    recoveredBlock.current = null;
+    if (!id || !active.current) return;
+    if (reviewHeading.current) {
+      reviewHeading.current.focus();
+      reviewHeading.current.scrollIntoView({ block: 'center' });
+    } else if (previewArticle.current && !focusPassage(previewArticle.current, id)) {
+      previewArticle.current.querySelector('h1')?.focus();
+    }
+  }, [draft, reviewHead]);
   useLayoutEffect(() => reviewFocus.cancel, [reviewFocus]);
   useLayoutEffect(() => {
     if (reviewHead) reviewFocus.arrive(reviewHeading.current);
@@ -2689,6 +2711,7 @@ function PrivateKnowledgeEditor({
     if (revisionIntent || requiresHeadReview) return null;
     if (editingReference) return m.knowledge_reference_edit({}, options);
     if (editorPending) return m.studio_workspace_snapshot_pending({}, options);
+    if (dirty && versionRestored === 'paragraph') return m.revisiondesk_applied({}, options);
     if (dirty && versionRestored) return m.studio_workspace_restored({}, options);
     if (dirty && revisionReceipt) return m.knowledge_private_new_edits({}, options);
     if (dirty) return m.knowledge_workspace_unsaved({}, options);
@@ -2782,14 +2805,64 @@ function PrivateKnowledgeEditor({
       {m.rwkbactions_return({}, options)}
     </Button>
   );
-  const canRestoreVersion =
-    !dirty &&
+  const canRestoreDraft =
     !editorPending &&
     !formLocked &&
     !readBusy &&
     !publicationBusy &&
     !requiresHeadReview &&
     (!revisionReceipt || readbackState === 'ready');
+  const canRestoreVersion = !dirty && canRestoreDraft;
+  const recovery: ParagraphRecovery | undefined =
+    canRestoreDraft && !pending && !access.collaborationRole && head.sha256 && !referenceIssues(draft).length
+      ? {
+          digest: head.sha256,
+          references: draft.references,
+          async apply(body, id, current, finish) {
+            const address = resumeAddress();
+            const valid = () =>
+              active.current &&
+              current() &&
+              draftRef.current === draft &&
+              !editorPendingRef.current &&
+              !commandInFlight.current &&
+              !revisionIntentRef.current &&
+              !readBusyRef.current;
+            if (!address || !valid() || !admitReferenceManifest(body, draft.references)) return false;
+            let read;
+            try {
+              read = await operations.read(address, { viewer: access.viewer, csrfToken: access.csrfToken });
+            } catch {
+              return false;
+            }
+            if (!valid()) return false;
+            const result = admitVisitRead(read, access, address);
+            if (result.state !== 'ready') {
+              if (result.state === 'denied' || result.state === 'retired' || result.state === 'signed-out')
+                retire(result.state);
+              else if (result.state === 'not-found') setReadState('not-found');
+              return false;
+            }
+            if (result.head.revisionId !== head.revisionId) {
+              finish();
+              recoveredBlock.current = id;
+              setJump(null);
+              setReviewHead(result.head);
+              setRequiresHeadReview(true);
+              return true;
+            }
+            if (result.head.sha256 !== head.sha256) return false;
+            const block = body.doc.content!.find((node) => node.attrs?.id === id);
+            if (!block || !replaceBlock.current?.(draft.body, block)) return false;
+            finish();
+            recoveredBlock.current = id;
+            setJump(null);
+            setVersionRestored('paragraph');
+            setPreview(true);
+            return true;
+          },
+        }
+      : undefined;
   function restoreVersion(revision: KnowledgeHistoryRevision): boolean {
     if (
       !head ||
@@ -2928,7 +3001,9 @@ function PrivateKnowledgeEditor({
             label={m.library_entry_actions({ title: head.title }, options)}
             className="sticky top-[var(--shell-header-height,0px)] z-10 justify-between gap-1 border-b border-border bg-background py-1"
           >
-            <div className="flex min-w-0 flex-1 basis-24 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
+            <div
+              className={`flex min-w-0 flex-1 basis-24 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden ${versionRestored === 'paragraph' ? 'max-sm:basis-full' : ''}`}
+            >
               {((!reviewHead && (requiresHeadReview || showRevisionFailure)) || readbackIssue) && (
                 <Button
                   type="button"
@@ -3126,7 +3201,7 @@ function PrivateKnowledgeEditor({
             <article
               ref={previewArticle}
               aria-label={readOnly ? head.title : m.authored_draft_preview({}, options)}
-              className="mx-auto min-w-0 max-w-prose space-y-6 py-3 text-lg leading-relaxed"
+              className={`mx-auto min-w-0 max-w-prose space-y-6 py-3 text-lg leading-relaxed ${versionRestored === 'paragraph' ? '[&_[data-block-id]:focus]:bg-muted [&_[data-block-id]:focus]:ring-2 [&_[data-block-id]:focus]:ring-ring' : ''}`}
               lang={draft.language ?? undefined}
             >
               <PageHeading tabIndex={-1}>
@@ -3149,6 +3224,7 @@ function PrivateKnowledgeEditor({
                 personal={!access.collaborationRole}
                 preview={preview}
                 previewArticle={previewArticle}
+                replaceBlock={replaceBlock}
                 key={editorGeneration}
                 ids={ids}
                 locale={locale}
@@ -3156,7 +3232,10 @@ function PrivateKnowledgeEditor({
                 localSource={localSource}
                 referenceReturn={jump?.panel === 'knowledge-references' && returnControl}
                 disabled={formLocked}
-                onChange={setDraft}
+                onChange={(next) => {
+                  if (versionRestored === 'paragraph') setVersionRestored(false);
+                  setDraft(next);
+                }}
                 onPendingChange={setEditorPending}
                 onSave={() => void submitRevision()}
                 glossaryPaste={
@@ -3241,6 +3320,7 @@ function PrivateKnowledgeEditor({
             locale={locale}
             isCurrent={() => active.current}
             onRetire={retire}
+            recovery={recovery}
             onRestore={canRestoreVersion && !access.collaborationRole ? restoreVersion : undefined}
             onTransfer={
               !access.collaborationRole && !transferBlocked && transferState === 'ready' ? selectTransfer : undefined
@@ -3340,6 +3420,7 @@ function DocumentDraftFields({
   personal,
   referenceReturn,
   previewArticle,
+  replaceBlock,
   preview,
   ids,
   locale,
@@ -3359,6 +3440,7 @@ function DocumentDraftFields({
   personal: boolean;
   referenceReturn?: React.ReactNode;
   previewArticle?: React.RefObject<HTMLElement | null>;
+  replaceBlock?: React.RefObject<((reviewed: DocumentSnapshot, block: DocumentNode) => boolean) | null>;
   citation?: string | undefined;
   preview?: boolean;
   uploadBinding?: KnowledgeImageUploadBinding | null;
@@ -3460,6 +3542,7 @@ function DocumentDraftFields({
           preset="knowledge"
           {...(personal ? { outlineSections: knowledgeSectionLabels() } : {})}
           key={editorVersion}
+          {...(replaceBlock ? { replaceBlockRef: replaceBlock } : {})}
           value={draft.body}
           {...(preview === undefined
             ? {}

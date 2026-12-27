@@ -264,6 +264,28 @@ explicitly downloaded file. Its strict 32 KiB input limit applies before reading
 one ID and extraneous fields. Opening reads only those IDs from the network. Keep the list out
 of browser storage, query strings and session handoffs. A new reader starts a separate visit.
 
+#### Return from a citation manager
+
+The [Zotero and JabRef comparison](../research/product-visits/citeintake.md) explains
+why a file supplies candidates. The [Web import](../../apps/web/src/features/catalogue/cite/intake.ts)
+accepts a UTF-8 CSL item array of 1–500 rows and at most 1 MiB before decoding.
+Keep the original positions. Filter across the local projection and show eight rows
+per page. Reject larger files before any lookup. Export a smaller selection instead.
+Reading the file costs one pass over its bytes. Filtering visits at most 500 items.
+
+Only an explicit check of a titled book with one valid ISBN sends its normalized
+number to the existing finder. Require a complete response. Reuse the public reader
+for up to [eight matches](../../services/kernel/src/semantic/isbn-editions.ts), two
+concurrent. Withhold the choice on a missing record, changed ID, wrong type,
+missing details or changed ISBN. Do not turn fewer successful reads into a unique
+match. Keep the result order. The reader chooses the printing even for one result.
+No requests for other file rows, file links, manager IDs or title fallbacks.
+
+Start a blank location. Offer an entire compatible author list only if both public
+and reader authors are absent. Translators keep their role. The ordinary editor
+and list own every addition and recheck. Never turn a file position, publication
+page count or item page range into a passage. No external item enters a project.
+
 #### Missing book authors
 
 A [comparison of book editors](../research/product-visits/bibliography.md) motivates one

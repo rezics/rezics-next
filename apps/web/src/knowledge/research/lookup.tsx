@@ -38,6 +38,7 @@ export function SourceLookup({
   const [error, setError] = useState('');
   const errorId = useId();
   const input = useRef<HTMLInputElement>(null);
+  const revisionInput = useRef<HTMLInputElement>(null);
   const [subjects, setSubjects] = useState<ProgressPickerSubject[]>([]);
   const subjectId = subjects[0]?.id;
   const source = readerSessionSource(useQueryClient());
@@ -54,6 +55,7 @@ export function SourceLookup({
     if (comparison) {
       if (text.length > referenceAddressLimit) {
         setError(m.research_lookup_invalid());
+        input.current?.focus();
         return;
       }
       const link = externalPaper(raw);
@@ -66,6 +68,7 @@ export function SourceLookup({
         : publicSource(raw, publicPasteOrigin(raw), locale);
       if (!request || (revision.trim() && !request.revisionId)) {
         setError(m.research_lookup_invalid());
+        (documentId ? revisionInput : input).current?.focus();
         return;
       }
       opener.current = input.current;
@@ -113,6 +116,7 @@ export function SourceLookup({
           <label className="grid min-w-0 grow basis-64 gap-1.5 text-sm font-medium">
             {m.research_lookup_revision()}
             <Input
+              ref={revisionInput}
               dir="ltr"
               spellCheck={false}
               autoComplete="off"

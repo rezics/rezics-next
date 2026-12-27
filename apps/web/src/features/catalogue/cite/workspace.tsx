@@ -20,7 +20,7 @@ import type { Source } from './source';
 
 type Removed = { row: Row; index: number };
 type Task = 'checking' | 'reading' | 'opening';
-type Focus = 'search' | 'location' | 'list' | 'output' | 'authors';
+type Focus = 'search' | 'location' | 'list' | 'listStart' | 'output' | 'authors';
 
 export function CiteWorkspace({
   locale,
@@ -75,17 +75,17 @@ export function CiteWorkspace({
   );
   useLayoutEffect(() => {
     if (!focus || task) return;
-    const target =
-      focus === 'list'
-        ? list.current
-        : focus === 'search'
-          ? main.current?.querySelector<HTMLInputElement>('input[role="combobox"],input')
-          : focus === 'authors'
-            ? main.current?.querySelector<HTMLElement>('[data-author-fields] input,[data-author-fields] button:enabled')
-            : focus === 'location'
-              ? main.current?.querySelector<HTMLInputElement>('input')
-              : main.current;
-    const region = focus === 'list' ? list.current : main.current;
+    const bibliography = focus === 'list' || focus === 'listStart';
+    const target = bibliography
+      ? list.current
+      : focus === 'search'
+        ? main.current?.querySelector<HTMLInputElement>('input[role="combobox"],input')
+        : focus === 'authors'
+          ? main.current?.querySelector<HTMLElement>('[data-author-fields] input,[data-author-fields] button:enabled')
+          : focus === 'location'
+            ? main.current?.querySelector<HTMLInputElement>('input')
+            : main.current;
+    const region = bibliography ? list.current : main.current;
     (target ?? region)?.focus({ preventScroll: true });
     region?.scrollIntoView({ block: focus === 'list' ? 'nearest' : 'start' });
     setFocus(undefined);
@@ -165,7 +165,7 @@ export function CiteWorkspace({
       setDraft(undefined);
       if (corrected.length === maxCitations) {
         setPanel(undefined);
-        setFocus('list');
+        setFocus('listStart');
       }
     } else reset('list');
     if (draft.fromCsl) void recheck('csl', undefined, corrected);
@@ -252,7 +252,7 @@ export function CiteWorkspace({
           }}
           close={() => {
             setPanel(undefined);
-            if (rows.length) setFocus('list');
+            if (rows.length) setFocus('listStart');
             else requestAnimationFrame(() => intake.current?.focus());
           }}
         />
@@ -397,7 +397,11 @@ export function CiteWorkspace({
                   type="button"
                   className="ui-control"
                   variant="outline"
-                  onClick={() => setPanel('import')}
+                  onClick={() => {
+                    setOutput(false);
+                    setNotice('');
+                    setPanel('import');
+                  }}
                 >
                   <FileInput aria-hidden />
                   {m.cite_intake_open({}, o)}
