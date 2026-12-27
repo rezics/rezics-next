@@ -1,0 +1,161 @@
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
+import * as start from '../.storybook/react-start';
+import { QueryClient } from '@tanstack/react-query';
+import {
+  matchesPublicDirectory,
+  matchesPublicLabels,
+  matchesPublicSubjects,
+} from '../src/community/realm-community/public-discussion-schema';
+
+const realmId = crypto.randomUUID();
+const threadId = crypto.randomUUID();
+const openingRevisionId = crypto.randomUUID();
+const accountId = crypto.randomUUID();
+const target = { realmId, threadId, openingRevisionId };
+const response = { ...target, labels: [] };
+let request = new Request('https://site.test');
+let active = true;
+const headers = new Headers();
+const env = {
+  KERNEL_ORIGIN: 'https://kernel.test',
+  AUTH_ISSUER: 'https://auth.test',
+  API_RESOURCE: 'https://kernel.test',
+  WEBSITE_SCOPES: 'openid',
+  WEBSITE_CLIENT_ID: 'web',
+  WEBSITE_CLIENT_KEY: '{}',
+  SESSIONS: {
+    idFromName: (id: string) => id,
+    get: () => ({
+      credential: async () =>
+        active ? { status: 'active', subject: accountId, accessToken: 'fixture' } : { status: 'absent' },
+    }),
+  },
+};
+mock.module('cloudflare:workers', () => ({ env }));
+mock.module('@tanstack/react-start', () => ({
+  ...start,
+  createIsomorphicFn: () => ({ server: (handler: unknown) => ({ client: () => handler }) }),
+}));
+mock.module('@tanstack/react-start/server', () => ({
+  getRequest: () => request,
+  setResponseHeader: (name: string, value: string) => headers.set(name, value),
+}));
+afterAll(() => mock.restore());
+const { readPublicDiscussionLabels } = await import('../src/community/realm-community/public-discussion-transport');
+const { readDiscussionSubjects } = await import('../src/community/realm-community/linked-subject-transport');
+const { publicDiscussionOpen } = await import('../src/kernel/exposure');
+const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+
+test('one public read retains the actual visitor through denial, account replacement and session expiry', async () => {
+  const calls: Request[] = [];
+  const send = spyOn(globalThis, 'fetch').mockImplementation((async (input, init) => {
+    const call = new Request(input, init);
+    calls.push(call);
+    return call.headers.has('authorization')
+      ? Response.json({ code: 'forbidden' }, { status: 403 })
+      : Response.json(response);
+  }) as typeof fetch);
+  const read = (subject: string | null) => readPublicDiscussionLabels({ data: { ...target, subject, locale: 'en' } });
+  try {
+    expect((await read(null)).kind).toBe('ready');
+    expect(calls[0]?.headers.has('authorization')).toBe(false);
+    expect(headers.get('cache-control')).toBe('private, no-store');
+    request = new Request('https://site.test', { headers: { cookie: '__Host-rezics_session=' + 'a'.repeat(43) } });
+    expect((await read(accountId)).kind).toBe('denied');
+    expect(calls[1]?.headers.get('authorization')).toBe('Bearer fixture');
+    expect((await read(null)).kind).toBe('denied');
+    expect((await read(crypto.randomUUID())).kind).toBe('denied');
+    // The same Request still carries its earlier prepared credential when a session is lost.
+    active = false;
+    expect((await read(accountId)).kind).toBe('denied');
+    expect((await readDiscussionSubjects({ data: { realmId, subject: accountId, locale: 'en' } })).kind).toBe('denied');
+    expect(calls).toHaveLength(2);
+  } finally {
+    send.mockRestore();
+  }
+});
+
+test('an account grant alone cannot open public browsing or survive an audience change', () => {
+  const client = new QueryClient();
+  const readers = viewerExposureLifetime(client);
+  const stop = readers.subscribe(() => {});
+  try {
+    const exposure = { state: 'ready', admitted: ['realm_discussion_directory'] };
+    client.setQueryData(['session'], { state: 'signed-in', subject: accountId, csrfToken: null });
+    const reader = readers.getSnapshot();
+    if (reader.state !== 'signed-in') throw new Error('Missing current reader');
+    client.setQueryData(viewerExposureQuery(reader.observation).queryKey, {
+      ...exposure,
+      state: 'ready',
+      subject: accountId,
+    });
+    expect(publicDiscussionOpen(client)).toBe(false);
+    client.setQueryData(['exposure', 'anonymous'], exposure);
+    expect(publicDiscussionOpen(client)).toBe(true);
+    client.setQueryData(['session'], { state: 'signed-in', subject: crypto.randomUUID(), csrfToken: null });
+    expect(publicDiscussionOpen(client)).toBe(false);
+    client.setQueryData(['session'], { state: 'signed-out', csrfToken: null });
+    expect(publicDiscussionOpen(client)).toBe(true);
+    client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: [] });
+    expect(publicDiscussionOpen(client)).toBe(false);
+  } finally {
+    stop();
+    client.clear();
+  }
+});
+
+test('read-only decoders reject management evidence, broken paths, orphaned Subjects and mismatched chips', () => {
+  const option = { id: crypto.randomUUID(), label: 'Reading' };
+  const field = {
+    id: crypto.randomUUID(),
+    name: 'Section',
+    source: 'assignment',
+    canFilterEmpty: false,
+    options: [option],
+  };
+  const page = {
+    realmId,
+    fields: [field],
+    subjects: [],
+    discussions: [{ id: threadId, title: null, choices: [option.id] }],
+    nextCursor: null,
+    coverage: 'current',
+    supportsAnswerStatus: false,
+  };
+  expect(matchesPublicDirectory(page, realmId, { filters: option.id })).toBe(true);
+  expect(matchesPublicDirectory(page, realmId, { answerStatus: 'accepted' })).toBe(false);
+  expect(matchesPublicDirectory({ ...page, supportsAnswerStatus: true }, realmId, { answerStatus: 'accepted' })).toBe(
+    true,
+  );
+  expect(matchesPublicDirectory(page, realmId, { emptyFieldId: field.id })).toBe(false);
+  expect(matchesPublicDirectory({ ...page, canManage: false }, realmId, {})).toBe(false);
+  for (const hidden of [{ managerOnly: true }, { parentId: crypto.randomUUID() }, { parentId: option.id }])
+    expect(
+      matchesPublicDirectory({ ...page, fields: [{ ...field, options: [{ ...option, ...hidden }] }] }, realmId, {}),
+    ).toBe(false);
+  expect(
+    matchesPublicDirectory(
+      { ...page, subjects: [{ id: crypto.randomUUID(), name: 'Hidden', type: 'schema:Book' }] },
+      realmId,
+      {},
+    ),
+  ).toBe(false);
+  expect(matchesPublicLabels(response, realmId, threadId, crypto.randomUUID())).toBe(false);
+  expect(matchesPublicLabels({ ...response, approvable: [] }, realmId, threadId, openingRevisionId)).toBe(false);
+  const selection = { id: crypto.randomUUID(), type: 'schema:Book', name: 'Book' };
+  const query = { subjectType: selection.type, subjectId: selection.id };
+  const linked = {
+    realmId,
+    coverage: 'current',
+    selection,
+    types: [],
+    subjects: [],
+    nextDirectoryCursor: null,
+    nextThreadCursor: null,
+  };
+  const row = { id: threadId, title: null };
+  expect(matchesPublicSubjects({ ...linked, discussions: [row] }, realmId, query)).toBe(true);
+  expect(
+    matchesPublicSubjects({ ...linked, discussions: [{ ...row, boardId: crypto.randomUUID() }] }, realmId, query),
+  ).toBe(false);
+});

@@ -38,18 +38,31 @@ import { listOwnDrafts, resumeOwnDraft } from './own-drafts.ts';
 import { InvalidPublicationCursorError, listBoardThreads, type ContentBoardDependencies } from './boards.ts';
 import { BoardPinLimitError } from './board-pin.ts';
 import { classifyDiscussion, setDiscussionFields } from './classification-commands.ts';
-import { readDiscussionClassifications } from './classification-reader.ts';
+import {
+  readDiscussionClassifications,
+  readPublicDiscussionClassifications,
+  readPublicDiscussionLabels,
+} from './classification-reader.ts';
+import { DISCUSSION_DIRECTORY_GROUP } from './classification-evidence.ts';
 import {
   ClassificationChanged,
   DiscussionAssignmentInput,
   DiscussionClassificationsQuery,
   DiscussionClassificationsResponse,
+  PublicDiscussionClassificationsQuery,
+  PublicDiscussionClassificationsResponse,
+  PublicDiscussionLabelsQuery,
+  PublicDiscussionLabelsResponse,
   DiscussionFieldsInput,
 } from './classification-schemas.ts';
 import { publicationPlaceControlRoutes } from './publication-place-controls.ts';
 import { readPublicationPolicy } from './publication-policy.ts';
-import { readRealmDiscussionSubjects } from './realm-discussion-subjects.ts';
-import { RealmDiscussionSubjectsQuerySchema, RealmDiscussionSubjectsResponseSchema } from './realm-discussion-subject-schemas.ts';
+import { readPublicDiscussionSubjects, readRealmDiscussionSubjects } from './realm-discussion-subjects.ts';
+import {
+  PublicDiscussionSubjectsResponseSchema,
+  RealmDiscussionSubjectsQuerySchema,
+  RealmDiscussionSubjectsResponseSchema,
+} from './realm-discussion-subject-schemas.ts';
 import { listSubjectThreads, type SubjectThreadDependencies } from './subject-threads.ts';
 import { listSubjectCommunity } from './subject-community-feed.ts';
 import { InvalidSitemapCursorError, listSitemapThreads } from './sitemap.ts';
@@ -274,6 +287,19 @@ function reviseHeaders() {
   );
 }
 const readSecurity = [{ bearerAuth: [] }, {}];
+const directoryRead = {
+  'x-exposure': `gate:${DISCUSSION_DIRECTORY_GROUP}`,
+  'x-action': 'realm:read',
+  'x-private-response': true,
+  'x-resource-types': ['community.realm'],
+  security: readSecurity,
+};
+function directoryFailures() {
+  return {
+    ...readFailures(),
+    403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+  };
+}
 const writeSecurity = [{ bearerAuth: [] }];
 function writeRate() {
   return memoizedValue(writeRate, () => defineRateLimit({ family: 'write', units: 1 }));
@@ -655,6 +681,87 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
             },
             dependencies,
             { deadline: job.deadline, credential: request.headers.get('authorization') ?? '' },
+          ),
+        );
+      },
+    )
+    .get(
+      '/v1/realms/:realmId/publicDiscussionSubjects',
+      {
+        params: t.Object({ realmId: ContentIdSchema }, { additionalProperties: false }),
+        query: strictContentSchema(RealmDiscussionSubjectsQuerySchema),
+        response: {
+          ...directoryFailures(),
+          200: strictContentSchema(PublicDiscussionSubjectsResponseSchema),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+        },
+        detail: {
+          ...directoryRead,
+          operationId: 'realm.public_discussion_subjects',
+          description: 'Browse current opening references while the public discussion directory is open.',
+        },
+      },
+      async ({ params: { realmId }, query, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            readPublicDiscussionSubjects(dependencies, realmId, { actor, deadline: job.deadline }, query),
+          ),
+        );
+      },
+    )
+    .get(
+      '/v1/realms/:realmId/publicDiscussionClassifications',
+      {
+        params: t.Object({ realmId: ContentIdSchema }, { additionalProperties: false }),
+        query: strictContentSchema(PublicDiscussionClassificationsQuery),
+        response: {
+          ...directoryFailures(),
+          200: strictContentSchema(PublicDiscussionClassificationsResponse),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+        },
+        detail: {
+          ...directoryRead,
+          operationId: 'realm.public_discussion_classifications',
+          description: 'Browse eligible fields and current discussions while the public discussion directory is open.',
+        },
+      },
+      async ({ params: { realmId }, query, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            readPublicDiscussionClassifications(dependencies, realmId, { actor, deadline: job.deadline }, query),
+          ),
+        );
+      },
+    )
+    .get(
+      '/v1/realms/:realmId/publicDiscussionLabels/:threadId',
+      {
+        params: t.Object({ realmId: ContentIdSchema, threadId: ContentIdSchema }, { additionalProperties: false }),
+        query: strictContentSchema(PublicDiscussionLabelsQuery),
+        response: {
+          ...directoryFailures(),
+          200: strictContentSchema(PublicDiscussionLabelsResponse),
+        },
+        detail: {
+          ...directoryRead,
+          operationId: 'realm.public_discussion_labels',
+          description:
+            'Read current labels for the displayed opening revision while the public discussion directory is open.',
+        },
+      },
+      async ({ params: { realmId, threadId }, query, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            readPublicDiscussionLabels(
+              dependencies,
+              realmId,
+              { actor, deadline: job.deadline },
+              threadId,
+              query.openingRevisionId,
+            ),
           ),
         );
       },

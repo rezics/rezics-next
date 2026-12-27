@@ -6,11 +6,11 @@ const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
 const cursor = t.String({ minLength: 1, maxLength: 4096 });
 const yes = t.Optional(t.Literal('yes'));
-export const DiscussionClassificationsQuery = t.Object(
+export const PublicDiscussionClassificationsQuery = t.Object(
   {
-    fieldsOnly: yes,
-    threadId: t.Optional(id),
     filters: t.Optional(t.String({ minLength: 36, maxLength: 1183 })),
+    questionsOnly: yes,
+    answerStatus: t.Optional(t.Union([t.Literal('accepted'), t.Literal('no-accepted-answer')])),
     descendants: yes,
     match: t.Optional(t.Literal('any')),
     emptyFieldId: t.Optional(id),
@@ -20,35 +20,81 @@ export const DiscussionClassificationsQuery = t.Object(
   },
   closed,
 );
+export const DiscussionClassificationsQuery = t.Object(
+  { fieldsOnly: yes, threadId: t.Optional(id), ...PublicDiscussionClassificationsQuery.properties },
+  closed,
+);
 const entry = {
   id,
-  boardId: id,
   title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
   choices: DiscussionChoices,
 };
+const directoryEntry = t.Object(entry, closed);
+const privateEntry = { ...entry, boardId: id };
+const coverage = t.Union([t.Literal('current'), t.Literal('incomplete')]);
+const name = t.String({ minLength: 1, maxLength: 512 });
+const fieldName = t.String({ minLength: 1, maxLength: 80 });
+const fieldSource = t.Union([t.Literal('assignment'), t.Literal('approval')]);
+const subjects = t.Array(t.Object({ id, type: t.String({ minLength: 1, maxLength: 256 }), name }, closed), {
+  maxItems: 65,
+});
+const directoryOption = t.Object(
+  {
+    id,
+    parentId: t.Optional(id),
+    label: t.Optional(fieldName),
+    subjectId: t.Optional(id),
+  },
+  closed,
+);
+const directoryField = t.Object(
+  {
+    id,
+    name: fieldName,
+    source: fieldSource,
+    canFilterEmpty: t.Boolean(),
+    options: t.Array(directoryOption, { minItems: 1, maxItems: 64 }),
+  },
+  closed,
+);
+export const PublicDiscussionClassificationsResponse = t.Object(
+  {
+    realmId: id,
+    coverage,
+    supportsAnswerStatus: t.Boolean(),
+    fields: t.Array(directoryField, { maxItems: 8 }),
+    subjects,
+    discussions: t.Array(directoryEntry, { maxItems: 12 }),
+    nextCursor: t.Union([cursor, t.Null()]),
+  },
+  closed,
+);
+export const PublicDiscussionLabelsQuery = t.Object({ openingRevisionId: id }, closed);
+export const PublicDiscussionLabelsResponse = t.Object(
+  {
+    realmId: id,
+    threadId: id,
+    openingRevisionId: id,
+    labels: t.Array(t.Object({ choiceId: id, fieldName, source: fieldSource, name }, closed), { maxItems: 32 }),
+  },
+  closed,
+);
+export type PublicDiscussionQuery = Static<typeof PublicDiscussionClassificationsQuery>;
+export type PublicDiscussionResponse = Static<typeof PublicDiscussionClassificationsResponse>;
+export type PublicDiscussionLabels = Static<typeof PublicDiscussionLabelsResponse>;
 export const DiscussionClassificationsResponse = t.Object(
   {
     realmId: id,
     canManage: t.Boolean(),
-    coverage: t.Union([t.Literal('current'), t.Literal('incomplete')]),
+    coverage,
     policyRevision: ClassificationRevision,
     fields: ClassificationFields,
-    subjects: t.Array(
-      t.Object(
-        {
-          id,
-          type: t.String({ minLength: 1, maxLength: 256 }),
-          name: t.String({ minLength: 1, maxLength: 512 }),
-        },
-        closed,
-      ),
-      { maxItems: 65 },
-    ),
+    subjects,
     thread: t.Union([
       t.Null(),
       t.Object(
         {
-          ...entry,
+          ...privateEntry,
           revision: ClassificationRevision,
           openingRevisionId: id,
           canClassify: t.Boolean(),
@@ -57,7 +103,7 @@ export const DiscussionClassificationsResponse = t.Object(
         closed,
       ),
     ]),
-    discussions: t.Array(t.Object(entry, closed), { maxItems: 12 }),
+    discussions: t.Array(t.Object(privateEntry, closed), { maxItems: 12 }),
     nextCursor: t.Union([cursor, t.Null()]),
   },
   closed,

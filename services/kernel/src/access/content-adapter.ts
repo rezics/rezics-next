@@ -76,8 +76,8 @@ export type {
   resolveLateErasureItem,
   resolveRetention,
 } from './erasure.ts';
-import { admitGroup } from './gates/admission.ts';
-export type { admitGroup } from './gates/admission.ts';
+import { admitAnonymousGroups, admitGroup } from './gates/admission.ts';
+export type { admitAnonymousGroups, admitGroup } from './gates/admission.ts';
 import { createAccess } from './index.ts';
 export type { createAccess } from './index.ts';
 import { creationDeclares, parentCreationAuthorization } from './parent-creation.ts';
@@ -158,6 +158,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     accountStandingCheck,
     classificationWatchAdmission,
     acknowledgeErasure,
+    admitAnonymousGroups,
     admitGroup,
     captureDurableInitiator,
     commandAccessContext,

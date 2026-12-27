@@ -5,6 +5,41 @@ selects a publication place. [Subject threads](discussions-contract.md#subject-t
 require a direct opening reference. The [mixed Subject feed](discussions-contract.md#subject-community-feed)
 can include a dedicated Realm's other discussions. Each list has its own query and continuation.
 
+## Read a shared discussion link
+
+The `realm_discussion_directory` exposure group starts closed. The three read-only GETs under
+`/v1/realms/{realmId}` check its current public opening before reading and again before returning.
+A personal grant alone cannot open the directory. The [Web exposure observation](../../../../apps/web/src/kernel/exposure.ts)
+uses the anonymous opening and, for signed-in readers, their own admission. Choose one directory
+read for that visitor. The [Web transport](../../../../apps/web/src/community/realm-community/public-discussion-transport.ts)
+preserves the actual credential, refuses account changes or expiry and never retries a refusal as a guest.
+Responses carry `private, no-store`.
+
+- `publicDiscussionClassifications` lists visible fields and discussions. A hidden Subject removes
+  the option and its descendants. A field with no remaining options disappears, and a partial
+  field cannot answer `emptyFieldId`. Only complete fields have `canFilterEmpty`. The optional
+  `questionsOnly` filter and the place's supported `answerStatus` filter apply independently.
+- `publicDiscussionLabels/{threadId}?openingRevisionId=…` returns the direct labels for that exact
+  current opening. An approval also requires the same opening revision and its direct reference.
+  A changed revision requires a new Thread read.
+- `publicDiscussionSubjects` uses the [linked directory](#linked-discussion-subjects) and its two
+  continuation streams. A cursor binds the route and visitor. A switch between public and
+  grant-only browsing or an account change requires restarting from the selected filters.
+
+The [reader](classification-reader.ts) checks the public Realm and the actual reader's
+authority, Board, published opening and Subject visibility. It returns public labels only.
+The read-only contracts omit Board IDs, repair slots, restriction rules, manager decisions
+and watch state. `realm_thread_tags` still gates the private directory, management operations
+and classification watches. Authoring retains its separate `discussionForm` checks.
+
+For a managed page, at most eight fields and 64 options require at most 65 distinct Subject
+observations including an explicit Subject filter. A guest reuses one observation. A signed-in
+reader requires both personal and guest observations. The [ordered seeks](classification-page.sql)
+take up to thirteen keys per selected option or one thirteen-key Board window, retain twelve
+candidates for disclosure and advance over rejected rows. A label read touches one opening
+and skips the page query. See the [mounted cases](../../test/content/public-discussions-http.test.ts)
+and [Web session cases](../../../../apps/web/tests/public-discussion-transport.test.ts).
+
 ## Linked discussion Subjects
 
 `GET /v1/realms/{realmId}/discussionSubjects` requires a signed-in reader with the

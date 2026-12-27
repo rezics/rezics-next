@@ -15,6 +15,7 @@ export interface ContentAccessPort {
   readonly accountStandingCheck: typeof NativeAccess.accountStandingCheck;
   readonly classificationWatchAdmission: typeof NativeAccess.classificationWatchAdmission;
   readonly acknowledgeErasure: typeof NativeAccess.acknowledgeErasure;
+  readonly admitAnonymousGroups: typeof NativeAccess.admitAnonymousGroups;
   readonly admitGroup: typeof NativeAccess.admitGroup;
   readonly captureDurableInitiator: typeof NativeAccess.captureDurableInitiator;
   readonly commandAccessContext: typeof NativeAccess.commandAccessContext;
@@ -96,6 +97,7 @@ export const accessCommandAttempt = forward('accessCommandAttempt');
 export const accountStandingCheck = forward('accountStandingCheck');
 export const classificationWatchAdmission = forward('classificationWatchAdmission');
 export const acknowledgeErasure = forward('acknowledgeErasure');
+export const admitAnonymousGroups = forward('admitAnonymousGroups');
 export const admitGroup = forward('admitGroup');
 export const captureDurableInitiator = forward('captureDurableInitiator');
 export const commandAccessContext = forward('commandAccessContext');
