@@ -255,7 +255,7 @@ test('a processing Knowledge image can lose editor retry advice independently of
     file.actions.resume = null;
     await h.render();
     expect(h.host.textContent).not.toContain(m.editor_retry_upload());
-    expect(h.host.textContent).toContain(m.own_media_knowledge_reopen({ knowledge: m.knowledge_navigation_heading() }));
+    expect(h.host.textContent).toContain(m.own_media_knowledge_reopen({ knowledge: m.rw_knowledge_notebooks() }));
     const confirm = h.button(m.own_media_confirm_remove());
     const description = document.getElementById(confirm.getAttribute('aria-describedby')!)!;
     expect(description.textContent).toContain(m.own_media_knowledge_remove());

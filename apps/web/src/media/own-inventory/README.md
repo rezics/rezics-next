@@ -14,8 +14,8 @@ upload or reservation is inferred from an entry.
 
 For a processing Knowledge image, the inventory has no document address. When current advice permits
 checking the upload, explain how to retry a failure in the [original editor](../../knowledge/public-reading.md#managed-image-bindings)
-or dismiss the attachment. After closing the editor, find the document in Knowledge and check for the
-image before starting a new upload. The inventory cannot recover the editor's file or insert an image.
+or dismiss the attachment. After closing the editor, open **Your notebooks** in Notes and check the
+document for the image before starting a new upload. The inventory cannot recover the editor's file or insert an image.
 
 ## Removal
 

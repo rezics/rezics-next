@@ -342,7 +342,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
           <ProductHeading product="research" />
           {session.state === 'signed-in' && (
             <a className={knowledgeActionLink + ' text-sm'} href={'/' + locale + '/knowledge?view=notebooks'}>
-              {m.research_notes()}
+              {m.rw_knowledge_notebooks()}
             </a>
           )}
         </div>

@@ -192,7 +192,7 @@ Only the researcher’s writing, the selected judgments and the managed citation
 Public text previews, resolved titles and the comparison link stay out of it. Choose an unshared
 notebook and confirm its location before saving. The first save checks the notebook again under
 the same lock as access changes. Its normal review, command and readback rules apply. Unsaved writing stays in this
-visit. Use **Saved notes** to reopen the notebook, revise an interpretation or review publication.
+visit. Use **Your notebooks** to reopen the notebook, revise an interpretation or review publication.
 
 [Installed examples](../stories/content/knowledge/research.stories.tsx) cover direct entry, a signed-in
 comparison, a corrected paper, a removed passage and failed current and exact reads. Before version
