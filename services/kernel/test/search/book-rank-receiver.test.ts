@@ -8,7 +8,13 @@ import {
   createBookRankReceiver,
   type BookRankGrant,
 } from '../../src/search/book-rank-receiver.ts';
-import { createOpenSearch, OpenSearchError, SearchUnavailableError } from '../../src/search/opensearch.ts';
+import {
+  createOpenSearch,
+  type OpenSearch,
+  OpenSearchError,
+  SearchUnavailableError,
+} from '../../src/search/opensearch.ts';
+import { SUBJECT_LITERAL_STEP_BYTES, SUBJECT_LITERAL_STEP_ITERATORS } from '../../src/search/subject-literal-step.ts';
 
 const keys = { request: Buffer.alloc(32, 1), receipt: Buffer.alloc(32, 2) };
 const target = { index: 'books-discovery-g1', indexUuid: 'physical-1' };
@@ -51,6 +57,89 @@ async function requestClaims(request: Request, verb: string) {
   );
   return { fields: JSON.parse(outer.claims) as Record<string, unknown>, claims: outer.claims };
 }
+
+test('Subject literal receipts bind the attempted prefix but retries settle the same physical work', async () => {
+  const input = {
+    index: 'books-subjects-g1',
+    indexUuid: 'a'.repeat(22),
+    pit: 'aW5wdXQ=',
+    build: '0:' + randomUUID(),
+    generation: 1,
+    planDigest: 'b'.repeat(64),
+    literal: '世界',
+    type: 'schema:Book',
+    next: -1,
+    quota: 2,
+    expires: Date.now() + 30_000,
+  };
+  const hit = {
+    doc: 8,
+    id: '018f0000-0000-7000-8000-000000000001',
+    partition: 0,
+    securityRevision: 9,
+    score: 0.9,
+  };
+  const requests: string[] = [];
+  let mode = 'step';
+  let charged = 0;
+  const engine: Pick<OpenSearch, 'request'> = {
+    async request<T>(...args: Parameters<OpenSearch['request']>) {
+      const [method, path, body, options] = args;
+      expect(path).toBe('/_rezics_book_rank/subject_literal_step');
+      const send = (payload: unknown) => {
+        const cost = Buffer.byteLength(JSON.stringify(body) ?? '') + Buffer.byteLength(JSON.stringify(payload));
+        options!.work!.settle(cost);
+        charged += cost;
+        return { status: 200, body: payload as T };
+      };
+      if (method === 'GET') {
+        if (mode === 'absent') throw new OpenSearchError(404, {});
+        return send({ boot });
+      }
+      const { claims } = body as { claims: string };
+      const asked = JSON.parse(claims);
+      expect(body).toEqual(signed('subject_literal_step', asked, keys.request));
+      expect(asked).toMatchObject({ boot, literal: '世界', pit_id: input.pit, after: mode === 'end' ? 8 : -1, limit: 2 });
+      const request = createHash('sha256').update(claims).digest('hex');
+      requests.push(request);
+      if (mode === 'unsupported') throw new OpenSearchError(409, signed('subject_literal_unsupported', { request }));
+      if (mode === 'lost') throw new OpenSearchError(404, {});
+      return send(
+        signed('subject_literal_receipt', {
+          request: mode === 'stale' ? requests[0] : request,
+          next: 8,
+          examined: mode === 'end' ? 0 : 2,
+          eof: mode === 'end' || mode === 'premature',
+          leaves: 1,
+          steps: mode === 'underpaid' ? 135 : mode === 'end' ? 88 : 136,
+          hits: mode === 'empty' || mode === 'end' ? [] : [mode === 'foreign' ? { ...hit, partition: 1 } : hit],
+        }),
+      );
+    },
+  };
+  const step = createBookRankReceiver(engine, keys).subjectLiteralStep;
+  const first = await step(input, context());
+  expect(first).toMatchObject({
+    status: 'advanced',
+    bytes: charged,
+    hits: [expect.objectContaining({ sort: [0.9, hit.id] })],
+  });
+  expect(await step(input, context())).toEqual(first);
+  expect(requests[0]).not.toBe(requests[1]);
+  mode = 'empty';
+  expect(await step(input, context())).toMatchObject({ status: 'advanced', next: 8, hits: [], eof: false });
+  mode = 'end';
+  expect(await step({ ...input, next: 8 }, context())).toMatchObject({ next: 8, examined: 0, hits: [], eof: true });
+  for (mode of ['stale', 'lost', 'foreign', 'premature', 'underpaid'])
+    await expect(step(input, context())).rejects.toThrow(SearchUnavailableError);
+  for (mode of ['absent', 'unsupported']) {
+    expect(await step(input, context())).toEqual({
+      status: mode,
+      bytes: SUBJECT_LITERAL_STEP_BYTES,
+      iteratorSteps: SUBJECT_LITERAL_STEP_ITERATORS,
+    });
+  }
+});
 
 test('capture binds the fresh challenge, native boot and physical target', async () => {
   const challenges: string[] = [];

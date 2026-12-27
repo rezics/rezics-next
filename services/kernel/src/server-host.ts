@@ -300,15 +300,9 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
           boundBookPit: true,
           ...((searchConfig.primaryShards ?? 1) === 1 && { discoveryReaderLease: true as const }),
         });
+  const rankReceiver = openSearch && config.bookRank && createBookRankReceiver(openSearch, config.bookRank.keys);
   const bookRankWindowReader =
-    openSearch &&
-    createBookRankWindowReader(
-      pool,
-      config.routeKey,
-      config.bookRank && createBookRankReceiver(openSearch, config.bookRank.keys),
-      openSearch,
-      config.bookRank?.lifetime,
-    );
+    openSearch && createBookRankWindowReader(pool, config.routeKey, rankReceiver, openSearch, config.bookRank?.lifetime);
   let app: Pick<Kernel, 'fetch'> | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
   let discovery: DefaultDiscoverySearch | undefined;
@@ -505,6 +499,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
             prefix: searchConfig.prefix,
             clock: defaults.clock,
             facetAccess: defaults.facetAccess,
+            ...(rankReceiver && { subjectLiteralStep: rankReceiver.subjectLiteralStep }),
             ...(searchConfig.subjectSubscriptionProtocol === 1 ? { subjectSubscriptionProtocol: 1 } : {}),
             ...(creditSearch === undefined ? {} : { creditSearch }),
           });

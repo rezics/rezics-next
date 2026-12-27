@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { type OpenSearch, OpenSearchError, SearchUnavailableError } from './opensearch.ts';
+import { type OpenSearch, OpenSearchError, SearchUnavailableError, type SearchRequestWork } from './opensearch.ts';
+import { createSubjectLiteralStep, type SubjectLiteralStep } from './subject-literal-step.ts';
 
 export type BookRankReceiverKeys = Readonly<{ request: Uint8Array; receipt: Uint8Array }>;
 export type BookRankReceiverContext = Readonly<{ deadline: number; signal?: AbortSignal | undefined }>;
@@ -199,7 +200,7 @@ function receiptMode(value: unknown, { active: limit, ...identity }: BookRankGra
 export function createBookRankReceiver(
   engine: Pick<OpenSearch, 'request'>,
   keys: BookRankReceiverKeys,
-): BookRankReceiver {
+): BookRankReceiver & Readonly<{ subjectLiteralStep: SubjectLiteralStep }> {
   if (
     !(keys.request instanceof Uint8Array) ||
     keys.request.byteLength !== 32 ||
@@ -233,10 +234,11 @@ export function createBookRankReceiver(
     return { claims, mac: signature, parsed: JSON.parse(claims) as unknown };
   }
 
-  async function receiverBoot(context: BookRankReceiverContext) {
-    const response = await engine.request('GET', prefix + 'boot', undefined, {
+  async function receiverBoot(context: BookRankReceiverContext, path = prefix + 'boot', work?: SearchRequestWork) {
+    const response = await engine.request('GET', path, undefined, {
       timeoutMs: timeLeft(context),
       ...(context.signal && { signal: context.signal }),
+      ...(work && { work }),
       maxResponseBytes: maxControlBytes,
     });
     if (response.status !== 200 || !fields(response.body, ['boot'])) return;
@@ -255,6 +257,13 @@ export function createBookRankReceiver(
   }
 
   return {
+    subjectLiteralStep: createSubjectLiteralStep(engine, {
+      path: prefix + 'subject_literal_step',
+      receiverBoot,
+      sign,
+      verifyEnvelope,
+      timeLeft,
+    }),
     async capture({ index, indexUuid }, context) {
       if (!indexName.test(index) || !label(indexUuid)) return;
       try {
