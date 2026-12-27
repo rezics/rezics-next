@@ -4817,10 +4817,7 @@ function publishedRulesBody(
   if (!body || body.profile !== 'text' || !isSpdxLicense(row.licence)) return null;
   const canonical = serializeDocument(body);
   const digest = createHash('sha256').update(canonical).digest('hex');
-  if (
-    Buffer.byteLength(canonical) > realmRulesDocumentByteLimit ||
-    digest !== Buffer.from(row.body_sha256).toString('hex')
-  )
+  if (Buffer.byteLength(canonical) > realmRulesDocumentByteLimit || digest !== Buffer.from(row.body_sha256).toString('hex'))
     return null;
   return { postId: row.post_id, revisionId: row.revision_id, body, licence: row.licence, sha256: digest };
 }

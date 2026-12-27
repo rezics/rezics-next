@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../../../threads/authoring-departure';
+import { useClassificationRefresh } from '../../realm-community/classification-refresh';
 import type { CommunityVisitApplication } from '../../contract/visit';
 import { readDiscussionFields, writeDiscussionFields } from './actions';
 import { FieldEditor, FieldList, PolicyReview } from './fields';
@@ -19,6 +20,7 @@ import type { Command, Policy, ReadResult, WriteResult } from './transport';
 
 type Props = {
   active: boolean;
+  protectedRealm: boolean;
   isCurrent: () => boolean;
   realmId: string;
   subject: string;
@@ -47,14 +49,32 @@ function usePolicyRead(
 export function DiscussionFieldsEditor(props: Props) {
   const { active } = props;
   const [read, setRead] = useState<ReadResult>();
+  const [renewal, setRenewal] = useState<'checking' | 'unavailable'>();
+  const checking = renewal === 'checking';
+  const [generation, replaceDraft] = useState(0);
+  const protectedPolicy = props.protectedRealm && read?.kind === 'ready';
+  // Retain a manager's draft only across a renewed disclosure of the same policy.
+  useClassificationRefresh(protectedPolicy && active, () => setRenewal('checking'));
+  useLayoutEffect(() => {
+    if (protectedPolicy && !active) setRenewal('checking');
+  }, [active, protectedPolicy]);
   const [accepted, setAccepted] = useState<number>();
   const status = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     if (active && accepted !== undefined) status.current?.focus();
   }, [accepted, active]);
-  usePolicyRead({ ...props, active: active && !read }, (result) => {
+  usePolicyRead({ ...props, active: active && (!read || checking) }, (result) => {
+    if (checking && read?.kind === 'ready' && result.kind === 'unavailable') return setRenewal('unavailable');
+    setRenewal(undefined);
     if (result.kind === 'ready' && accepted !== undefined && result.policy.policyRevision < accepted)
       return setRead({ kind: 'unavailable' });
+    if (
+      checking &&
+      read?.kind === 'ready' &&
+      result.kind === 'ready' &&
+      JSON.stringify(read.policy) !== JSON.stringify(result.policy)
+    )
+      replaceDraft((value) => value + 1);
     setRead(result);
   });
 
@@ -71,23 +91,36 @@ export function DiscussionFieldsEditor(props: Props) {
           {m.rfm_saved()}
         </p>
       )}
-      {read?.kind === 'ready' ? (
-        <Draft
-          {...props}
-          policy={read.policy}
-          reload={reload}
-          clearReceipt={() => setAccepted(undefined)}
-          observe={setRead}
-        />
-      ) : read ? (
+      {!read || checking ? (
+        <p role="status">{m.rw_realm_checking()}</p>
+      ) : renewal === 'unavailable' || read.kind !== 'ready' ? (
         <div className="space-y-3">
           <p role="status">{read.kind === 'denied' ? m.access_denied() : m.rfm_unavailable()}</p>
-          <Button type="button" variant="outline" className="ui-control" onClick={() => setRead(undefined)}>
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            onClick={() => (read.kind === 'ready' ? setRenewal('checking') : setRead(undefined))}
+          >
             {m.status_retry()}
           </Button>
         </div>
-      ) : (
-        <p role="status">{m.rw_realm_checking()}</p>
+      ) : null}
+      {read?.kind === 'ready' && (
+        <div hidden={!!renewal} inert={!!renewal}>
+          {props.protectedRealm && (
+            <p className="mb-3 text-sm text-muted-foreground">{m.realm_setup_protected_create_hint()}</p>
+          )}
+          <Draft
+            key={generation}
+            {...props}
+            active={active && !renewal}
+            policy={read.policy}
+            reload={reload}
+            clearReceipt={() => setAccepted(undefined)}
+            observe={setRead}
+          />
+        </div>
       )}
     </>
   );

@@ -23,14 +23,21 @@ import { useOperationAdmission } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { useAuthoringDeparture } from './authoring-departure';
 
-type Context = { realmId: string; threadId: string; openingRevisionId: string; isCurrent: () => boolean };
+type Context = {
+  realmId: string;
+  publicRealm: boolean;
+  threadId: string;
+  openingRevisionId: string;
+  isCurrent: () => boolean;
+};
 type Page = DiscussionClassificationsPage & {
   thread: NonNullable<DiscussionClassificationsPage['thread']>;
   typeLabels: Record<string, string>;
 };
 
-export function ThreadClassification({ realmId, threadId, openingRevisionId, isCurrent }: Context) {
+export function ThreadClassification({ realmId, publicRealm, threadId, openingRevisionId, isCurrent }: Context) {
   const visit = useClassificationVisit(realmId, {
+    publicRealm,
     operation: 'realm.discussion_classifications',
     target: threadId + '/' + openingRevisionId,
     isCurrent,

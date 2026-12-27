@@ -4,7 +4,13 @@ import { fakeAdmitted } from '../fake-admissions';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
 import { linkedModel, translationConcept } from './realm-discovery';
-import { interfaceRealmDiscussionThreads, interfaceRealmId, newestRealmDiscussions } from './realm-home-interface';
+import {
+  clubAccessDenied,
+  interfaceRealmDiscussionThreads,
+  interfaceRealmId,
+  isProtectedClub,
+  newestRealmDiscussions,
+} from './realm-home-interface';
 import { realmSettingsOwnerId } from './realm-home-interface-settings';
 
 const key = (n: number) => '01a1a800-0000-7000-8000-' + String(3000 + n).padStart(12, '0');
@@ -236,6 +242,7 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       const params = new URL(request.url).searchParams;
       if (params.has('fieldsOnly') && !active) return;
+      if (clubAccessDenied(request)) return { status: 404 };
       if (!allowed(request)) return { status: 403 };
       return discussionPage(params);
     },
@@ -244,6 +251,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/publicDiscussionClassifications`,
     story: ({ request }) => {
+      if (isProtectedClub()) return { status: 404 };
       if (!fakeAdmitted.includes('realm_discussion_directory')) return { status: 403 };
       const page = discussionPage(new URL(request.url).searchParams);
       if (!('fields' in page)) return page;
@@ -270,6 +278,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: new RegExp(`^/v1/realms/${interfaceRealmId}/publicDiscussionLabels/([^/]+)$`),
     story: ({ request, match }) => {
+      if (isProtectedClub()) return { status: 404 };
       if (!fakeAdmitted.includes('realm_discussion_directory')) return { status: 403 };
       const threadId = match?.[1];
       if (!threadId) return;
@@ -302,6 +311,7 @@ export const routes: FakeRoute[] = [
     story: async ({ request, match }) => {
       const visit = active;
       if (!visit || !match?.[1]) return;
+      if (clubAccessDenied(request)) return { status: 404 };
       if (!allowed(request)) return { status: 403 };
       const key = request.headers.get('idempotency-key');
       if (!key) return { status: 400 };

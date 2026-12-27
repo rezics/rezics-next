@@ -5,6 +5,7 @@ import { CoverCard, CoverGrid } from '@rezics/ui/cover-card';
 import { subjectTitle as disclosedTitle } from './realm-community/category-presentation';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ArrowLeftIcon, CalendarCheckIcon, ChevronRightIcon } from 'lucide-react';
+import { useOperationAdmission } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { RealmDiscussionReturn } from './realm-discussion-return';
 import { RealmMembership, useRealmMembershipCheck, type RealmMembershipCheck } from './realm-membership';
@@ -606,10 +607,23 @@ function RealmHome({
   visit: ReturnType<typeof realmVisit> | undefined;
 }) {
   const publicRealm = page.realm.visibility === 'public';
-  const protectedClassification = !publicRealm && visit?.view === 'classification';
+  const managed =
+    visit?.view === 'classification' && new URL(visit.sourceHref, 'https://rezics.invalid').searchParams.has('source');
+  const privateFilters = useOperationAdmission(
+    managed ? 'realm.discussion_classifications' : 'realm.discussion_subjects',
+    undefined,
+    !publicRealm,
+  );
+  const classification =
+    publicRealm ||
+    (currentReader && page.realm.credentialMode === 'session' && viewer !== null && privateFilters === 'available');
+  const closedClassification = !classification && visit?.view === 'classification';
+  const [privateRead, setPrivateRead] = useState<string>();
+  const omitSelection =
+    !publicRealm && visit?.view === 'classification' && (!classification || privateRead !== application.href);
   const { localizedHref, initialReturn, readingReturn, readingReturnRef, updateReadingReturn } = useRealmReadingReturn(
     page,
-    protectedClassification ? visit.path : (visit?.sourceHref ?? application.href),
+    omitSelection ? visit.path : (visit?.sourceHref ?? application.href),
     application.locale,
   );
   const readingHeading = useRef<HTMLHeadingElement>(null);
@@ -733,7 +747,7 @@ function RealmHome({
   const { Follow: FollowTargetControl } = application;
   const coverSrc = application.coverSrc;
   const participationReturn = showViews
-    ? localizedRealmHref(protectedClassification ? visit.path : application.href, locale)
+    ? localizedRealmHref(omitSelection ? visit.path : application.href, locale)
     : readingReturn;
   // Membership refresh resets the shelf while keeping the completion and focus owners mounted.
   const shelfVisit = useMemo(() => Symbol(), [page, lifetime, currentView, initialReturn, shelfGeneration]);
@@ -761,7 +775,7 @@ function RealmHome({
     showViews && visit
       ? {
           view: visit.view,
-          publicRealm,
+          classification,
           hasCatalogue,
           path: localizedRealmHref(visit.path, locale),
           polls: currentReader && pollAdmission === 'available',
@@ -937,10 +951,14 @@ function RealmHome({
       </div>
       {navigation && navigation.view !== 'home' ? <RealmViewNavigation navigation={navigation} /> : null}
       <div data-slot="community-public-discovery" className="min-w-0 space-y-6">
-        {unconfiguredView || (showViews && protectedClassification) ? (
+        {unconfiguredView || (showViews && closedClassification) ? (
           <div className="flex min-w-0 flex-wrap items-center gap-x-4">
             <p role="status">
-              {protectedClassification ? m.realm_classification_public_only() : m.realm_catalogue_not_configured()}
+              {closedClassification
+                ? privateFilters === 'unknown'
+                  ? m.rw_realm_checking()
+                  : m.rcm_denied()
+                : m.realm_catalogue_not_configured()}
             </p>
             {navigation && (
               <RealmPageLink
@@ -1016,8 +1034,8 @@ function RealmHome({
             ) : null}
           </section>
         ) : null}
-        {publicRealm && showViews && currentView === 'classification' ? (
-          <RealmClassification realm={page.realm} coverSrc={coverSrc} />
+        {classification && showViews && currentView === 'classification' ? (
+          <RealmClassification realm={page.realm} coverSrc={coverSrc} onPrivateRead={setPrivateRead} />
         ) : null}
         {page.realm && showViews && currentView === 'polls' ? (
           <RealmCommunityPolls

@@ -133,8 +133,8 @@ focuses the returning thread link or the results if that row disappeared. An exp
 cursor offers a restart with the same criteria. Copy and Share omit return operands. Reply links keep the
 exact post locator. A matching Subject or Realm home return still belongs to its own source.
 
-A current public Realm discussion can carry its [list return](publication-return.ts) through a linked
-Subject’s **Questions**. **Back to discussion list** and **Ask a question** retain the same Realm,
+A published discussion in a public or protected Realm can carry its [list return](publication-return.ts)
+through a linked Subject’s **Questions**. **Back to discussion list** and **Ask a question** retain the same Realm,
 locale, filters and private position for managed results or a selected linked Subject. Realm Home
 and directories without discussion results do not supply a list. Switching to Global drops the Realm
 and its return. The destination checks access again. Asking uses the chosen Subject and current

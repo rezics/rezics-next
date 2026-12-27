@@ -1,13 +1,13 @@
 # Set discussion fields
 
-Open **Manage Realm → Discussion classification** in an existing public Realm. The editor requires
+Open **Manage Realm → Discussion classification** in a public or protected Realm. The editor requires
 Realm management, a writable Realm and both the `realm.discussion_classifications` and
 `realm.discussion_fields_set` [operation markers](../../../../../../services/kernel/src/access/gates/README.md#admission).
 A session with only the read marker can browse the fields without opening the editor.
 Being a discussion author, a moderator or a manager of another Realm is insufficient.
 The server checks management of this Realm again on every retry. A catalogue is optional.
-Making the Realm protected suspends these fields and their publication requirements.
-Returning to public restores the policy and any decisions that still apply.
+Making the Realm protected preserves its fields, decisions and publication requirements.
+A choice can help readers find a discussion only when they already have access to it.
 
 1. Choose **Add field**. Give the field a unique name, choose its source and set the maximum
    number of choices from one to eight. Lowering the maximum preserves existing choices.
@@ -22,12 +22,12 @@ Returning to public restores the policy and any decisions that still apply.
 3. For **Manager approval**, add only exact Subjects. A manager can approve a reference on a
    published discussion whose opening post links that Subject. Editing the opening ends approval.
    Setting up the field leaves existing discussions unchanged.
-4. Add a **Public description** when writers need help choosing. For example, “Book club” can say
+4. Add a **Description for readers** when writers need help choosing. For example, “Book club” can say
    “Plan the next meeting” while “Comparing editions” says “Discuss differences between translations.”
    The description belongs to this Realm’s option. You can edit or clear it on a local label or
    exact Subject without replacing the option or losing its assignments and approvals.
 5. Choose **Done** after each option and field. Check **Review changes**, then **Confirm and save**.
-   Review shows the new public text and marks descriptions that will be removed.
+   Review shows the new text and marks descriptions that will be removed.
    Removing a saved field or option retires its existing decisions. Adding it again starts fresh.
    To replace a saved Subject or change a saved field’s source, remove the old entry and add a new one.
 
@@ -64,7 +64,7 @@ Review distinguishes editions with the same name and shows the choices being rem
 
 If a save fails and the editor rechecks your access, **Try again** repeats only the read.
 When you still manage the same policy, the editor keeps local edits and removals. For each
-**Unconfirmed Subject**, choose **Edit** to select the Subject and reenter its public description,
+**Unconfirmed Subject**, choose **Edit** to select the Subject and reenter its description,
 or remove that new option. An **Unavailable Subject** already belongs to the saved policy.
 Review the affected rules and choices before saving again.
 
@@ -77,7 +77,10 @@ choices in the composer without retyping their discussion.
 
 The management visit mounts the [editor](editor.tsx) on first entry. The account, Realm visit and
 operation admission own the draft. Changing sections keeps it and cancels unfinished reads.
-A replacement account or lost admission retires it. Both [server functions](actions.ts) check
+In a protected Realm, hide a returning draft until a fresh read confirms the same fields
+and visible Subjects. Check again on focus and reconnect. A temporary read failure keeps
+the draft hidden while you retry. A replacement account or lost
+admission retires the draft. Both [server functions](actions.ts) check
 the supplied account against the prepared session. The write also uses the session CSRF header.
 
 One private `discussionClassifications?fieldsOnly=yes` read supplies the policy and visible Subject
@@ -94,6 +97,7 @@ and rules. If a retry after an uncertain save returns 404, the first write may h
 Reload the current fields to check. The editor never starts a replacement write from that draft.
 
 [Classification contract](../../../../../../docs/realm-classification.md) ·
+[Protected book club](../../../stories/realms/readers-across-languages/protected-classification.stories.tsx) ·
 [Management examples](../../../stories/realms/readers-across-languages/discussion-field-settings.stories.tsx) ·
 [Replacing one choice](../../../stories/realms/readers-across-languages/discussion-choice-picker.stories.tsx) ·
 [Repair and transport cases](../../../../tests/realm-discussion-fields.test.ts)

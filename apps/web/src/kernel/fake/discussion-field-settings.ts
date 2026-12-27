@@ -3,7 +3,7 @@ import { fakeAdmitted } from '../fake-admissions';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
 import search from '../recorded/search.json';
-import { interfaceRealmId } from './realm-home-interface';
+import { clubAccessDenied, interfaceRealmId } from './realm-home-interface';
 import { realmSettingsOwnerId } from './realm-home-interface-settings';
 
 const id = (number: number) => '01a1a800-0000-7000-8000-' + String(2000 + number).padStart(12, '0');
@@ -117,6 +117,7 @@ export const routes: FakeRoute[] = [
     path: `/v1/realms/${interfaceRealmId}/discussionClassifications`,
     story: ({ request }) => {
       if (!visit || new URL(request.url).searchParams.get('fieldsOnly') !== 'yes') return;
+      if (clubAccessDenied(request)) return { status: 404 };
       if (!owner(request)) return { status: 403 };
       return {
         status: 200,
@@ -141,6 +142,7 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const active = visit;
       if (!active) return;
+      if (clubAccessDenied(request)) return { status: 404 };
       if (!owner(request)) return { status: 403 };
       const key = request.headers.get('idempotency-key');
       if (!key) return { status: 400 };

@@ -18,6 +18,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { getLocale } from '../paraglide/runtime.js';
 import { AccountConfirmationDialog } from '../accounts/confirmation-dialog';
 import { useWatchSelection } from './watch-selection';
+import { useClassificationRefresh } from '../community/realm-community/classification-refresh';
 import { useWatchChoiceAdmission } from '../threads/board-watch/choice-admission';
 import {
   ContentSection,
@@ -130,6 +131,7 @@ function OwnedWatches({
   useWatchChoiceAdmission(accountId, controller.observeChoices);
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
 
+  useClassificationRefresh(state.rows.some((row) => !!row.target?.scope), controller.refresh);
   const rows = useRef<HTMLUListElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
   const progress = useRef<HTMLParagraphElement>(null);

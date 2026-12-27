@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import {
   publicDiscussionExposureKey,
   publicDiscussionOpen,
@@ -18,13 +18,16 @@ const standaloneSubscribe = () => () => {};
 const standaloneCurrent = () => true;
 const serverCurrent = () => false;
 
+export type PrivateSelection = { onPrivateRead?: ((href: string | undefined) => void) | undefined };
+
 type Operation = 'realm.discussion_subjects' | 'realm.discussion_classifications';
 
 // Direct Thread reads and both directory sources must retire together with their audience.
 export function useClassificationVisit<Private extends { kind: string }, Public extends { kind: string }>(
   realmId: string,
-  options: {
+  options: PrivateSelection & {
     operation: Operation;
+    publicRealm: boolean;
     target?: string;
     isCurrent?(): boolean;
     expired?: boolean;
@@ -53,7 +56,8 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
       : undefined;
   // Select an endpoint once from current admission. A refused request never switches credentials or routes.
   const publicRead =
-    (reader.state === 'signed-out' && session.state === 'signed-out') || (!!viewer && privateAdmission === 'denied');
+    options.publicRealm &&
+    ((reader.state === 'signed-out' && session.state === 'signed-out') || (!!viewer && privateAdmission === 'denied'));
   const publicAdmission = usePublicDiscussionAdmission(publicRead);
   const admission = publicRead ? publicAdmission : privateAdmission;
   const ownerState = useSyncExternalStore(
@@ -72,6 +76,7 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     state.__TSR_key,
     lifetime?.admission.readId,
     viewer?.subject,
+    options.publicRealm,
     publicRead,
     incarnation,
   ];
@@ -114,7 +119,7 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     refetchOnReconnect: 'always',
   });
   const result = loaded.data;
-  const owner = JSON.stringify([realmId, path, locale, viewer?.subject, publicRead, incarnation]);
+  const owner = JSON.stringify([realmId, path, locale, viewer?.subject, options.publicRealm, publicRead, incarnation]);
   const refreshed = useRef<string | null>(null);
   useEffect(() => {
     if (
@@ -139,6 +144,15 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
       !active.isInvalidated
     );
   }
+
+  // Keep protected filters out of the header's composer and management links until the list confirms them.
+  const { onPrivateRead } = options;
+  const confirmed = !options.publicRealm && enabled && loaded.isSuccess && result?.kind === 'ready' && resultCurrent();
+  useLayoutEffect(() => {
+    if (!onPrivateRead || !confirmed) return;
+    onPrivateRead(origin);
+    return () => onPrivateRead(undefined);
+  }, [confirmed, onPrivateRead, origin]);
 
   const closed = admission === 'denied' || admission === 'unavailable' || !!options.expired;
   const settled = closed || (enabled && !loaded.isPending && !loaded.isFetching);

@@ -126,11 +126,11 @@ export function RealmManagement({
     { manage, bans, reports, discussions },
     Boolean(head && schedule),
     hasRealmCatalogue(realm),
-    realm.visibility === 'public' && classification === 'available' && Boolean(session.csrfToken),
+    classification === 'available' && Boolean(session.csrfToken),
   );
   const requested = search.section ?? 'overview';
   const selected = allowed.find((section) => section === requested);
-  const needsClassification = manage && requested === 'classification' && realm.visibility === 'public';
+  const needsClassification = manage && requested === 'classification';
   const checkingClassification = needsClassification && classification === 'unknown';
   const needsCatalogue = manage && requested === 'publishing' && realm.continuity?.contextId === null;
   const from = managementOrigin(search.from, realm, locale);
@@ -547,8 +547,9 @@ export function RealmManagement({
         {allowed.includes('classification') && session.subject && session.csrfToken && (
           <RetainedPanel active={selected === 'classification'}>
             <DiscussionFieldsEditor
-              key={JSON.stringify([lifetime?.scopeKey, realm.id, session.subject])}
+              key={JSON.stringify([lifetime?.scopeKey, realm.id, realm.visibility, session.subject])}
               active={selected === 'classification'}
+              protectedRealm={realm.visibility === 'protected'}
               isCurrent={authority.isCurrent}
               subject={session.subject}
               csrfToken={session.csrfToken}

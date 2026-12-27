@@ -171,12 +171,12 @@ function readingDestinations({
     publicationReturnCurrent && publication
       ? publicationReturnForPlace(placeReturn, publication.id, getLocale())
       : undefined;
-  // A protected discussion can still return to its Board. Only a public opening can supply a classified list.
+  // A published opening can return to its own Realm. The list must authorize this visitor again.
   const classified =
     destination && new URL(destination, 'https://rezics.invalid').searchParams.get('view') === 'classification';
   const origin =
     !classified ||
-    (page.realm?.visibility === 'public' &&
+    (page.realm &&
       page.realm.id === publication?.id &&
       page.thread.kind === 'discussion' &&
       page.thread.visibility === 'published' &&
@@ -307,12 +307,15 @@ export function ThreadReadingHeader(
       {publicationReturnCurrent &&
       isCurrent &&
       publication?.kind === 'realm' &&
+      page.realm?.id === publication.id &&
       page.thread.kind === 'discussion' &&
+      page.thread.visibility === 'published' &&
       page.thread.availability === 'available' &&
       page.thread.firstPost.availability === 'available' &&
       page.thread.firstPost.visibility === 'published' ? (
         <ThreadClassification
           realmId={publication.id}
+          publicRealm={page.realm.visibility === 'public'}
           threadId={page.thread.id}
           openingRevisionId={page.thread.firstPost.revisionId}
           isCurrent={isCurrent}

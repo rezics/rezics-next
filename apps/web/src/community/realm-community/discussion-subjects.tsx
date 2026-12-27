@@ -1,6 +1,6 @@
 import { useLocation } from '@tanstack/react-router';
 import { classificationDestination } from './managed-address';
-import { useClassificationVisit } from './classification-visit';
+import { useClassificationVisit, type PrivateSelection } from './classification-visit';
 import type { LinkedDiscussionPage } from './linked-subject-address';
 import { ContentItem } from '@rezics/ui/content-item';
 import { ListToolbar } from '@rezics/ui/toolbar';
@@ -197,7 +197,7 @@ function LinkedDiscussions({
   );
 }
 
-export function RealmDiscussionSubjects({ realm }: { realm: RealmHome }) {
+export function RealmDiscussionSubjects({ realm, onPrivateRead }: PrivateSelection & { realm: RealmHome }) {
   const { id: realmId } = realm;
   const url = new URL(useLocation().publicHref, 'https://rezics.invalid');
   const parsed = linkedSubjectAddress(url.searchParams);
@@ -223,6 +223,8 @@ export function RealmDiscussionSubjects({ realm }: { realm: RealmHome }) {
     reader,
     publicRead,
   } = useClassificationVisit(realmId, {
+    onPrivateRead,
+    publicRealm: realm.visibility === 'public',
     operation: 'realm.discussion_subjects',
     expired: !!address.expired,
     readPublic: ({ subject, locale, signal }) =>
@@ -230,7 +232,7 @@ export function RealmDiscussionSubjects({ realm }: { realm: RealmHome }) {
     read: ({ subject, locale, signal }) =>
       readDiscussionSubjects({ data: { realmId, subject, locale, ...address }, signal }),
   });
-  const page = enabled && loaded.isSuccess && !loaded.isFetching && result?.kind === 'ready' ? result.page : null;
+  const page = enabled && loaded.isSuccess && resultCurrent() && result?.kind === 'ready' ? result.page : null;
   const navigation = useDiscoveryNavigation(
     owner,
     address.expired ? current : resultCurrent,

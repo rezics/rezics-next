@@ -15,6 +15,7 @@ let activeSubject = subject;
 let cacheControl: string | undefined;
 let preparation: Request | undefined;
 let discoveryStatus = 200;
+let formStatus = 200;
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
@@ -45,7 +46,10 @@ mock.module('../src/kernel/client', () => ({
           return Response.json({ realm: { realmId, title: 'Readers', state: 'active' } });
         if (url.pathname === `/v1/publication-places/${realmId}/threads`)
           return Response.json({ placeId: realmId, pinnedThreads: [], threads: [], next: null });
-        if (url.pathname === `/v1/realms/${realmId}/discussionForm`) return Response.json(discussionForm(realmId));
+        if (url.pathname === `/v1/realms/${realmId}/discussionForm`)
+          return formStatus === 200
+            ? Response.json(discussionForm(realmId))
+            : Response.json({ code: 'not_found' }, { status: formStatus });
         if (url.pathname === `/v1/realms/${realmId}/discussionSubjects`) {
           if (discoveryStatus === 403) return Response.json({ code: 'denied' }, { status: discoveryStatus });
           if (discoveryStatus === 400) return Response.json({ code: 'invalid_cursor' }, { status: discoveryStatus });
@@ -128,7 +132,7 @@ test('the posting form requires the exact prepared account without reading the m
   const data = { realmId, accountId: subject, locale };
   reads.length = 0;
   activeSubject = 'replacement';
-  expect(await readDiscussionForm({ data })).toEqual({ kind: 'unavailable' });
+  expect(await readDiscussionForm({ data })).toEqual({ kind: 'denied' });
   expect(reads).toHaveLength(0);
   activeSubject = subject;
   expect(await readDiscussionForm({ data })).toEqual({ kind: 'ready', page: discussionForm(realmId), typeLabels: {} });
@@ -138,4 +142,7 @@ test('the posting form requires the exact prepared account without reading the m
   expect(new URL(request.url).search).toBe('');
   expect(request.headers.get('authorization')).toBe('Bearer prepared-reader');
   expect(cacheControl).toBe('private, no-store');
+  formStatus = 404;
+  expect(await readDiscussionForm({ data })).toEqual({ kind: 'denied' });
+  expect(reads.map((call) => call.url)).toEqual([request.url, request.url]);
 });
