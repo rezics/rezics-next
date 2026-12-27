@@ -10797,6 +10797,8 @@
   "study_undo": "Deshacer último cambio",
   "study_use": "Usar este pasaje",
   "study_view": "Ver tarjeta",
+  "library_report_select": "Seleccionar todo el informe",
+  "library_report_manual": "Copia el texto seleccionado con las referencias y pégalo en una nota privada.",
   "library_report_title": "Informe de lectura",
   "library_report_add": "Añadir al informe",
   "library_report_pair": "Añadir el par al informe",

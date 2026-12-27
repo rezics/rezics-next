@@ -35,6 +35,8 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
   const [rows, setRows] = useState<ReportEntry[]>(resume ?? []);
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<ReportPreview>();
+  const [manual, setManual] = useState(false);
+  const output = useRef<HTMLTextAreaElement>(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const operation = useRef<AbortController | null>(null);
@@ -51,6 +53,14 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
   useLayoutEffect(() => {
     if (!open) return;
     const frame = requestAnimationFrame(() => {
+      if (manual && output.current) {
+        const field = output.current;
+        field.focus({ preventScroll: true });
+        field.select();
+        field.scrollTop = 0;
+        field.scrollIntoView({ block: 'nearest' });
+        return;
+      }
       const target = focus.current
         ? body.current?.querySelector<HTMLElement>('[data-entry="' + focus.current + '"]')
         : body.current;
@@ -60,12 +70,13 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
       focus.current = undefined;
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, preview, rows.length]);
+  }, [open, preview, rows.length, manual]);
 
   function close() {
     operation.current?.abort();
     operation.current = null;
     setOpen(false);
+    setManual(false);
     setBusy(false);
     setPreview(undefined);
     setNotice('');
@@ -90,11 +101,12 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
     update(next);
   }
 
-  async function review() {
+  async function review(action: 'preview' | 'download' | 'select') {
     if (operation.current || !rows.length) return;
     const controller = new AbortController();
     operation.current = controller;
     setNotice('');
+    setManual(false);
     setBusy(true);
     try {
       const next = await reviewReport(rows, locale, request, controller.signal);
@@ -110,10 +122,13 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
         setPreview(next.preview);
         return;
       }
+      if (action === 'select') return setManual(true);
+      if (action !== 'download') return;
       downloadLocalBlob(new Blob([preview.text], { type: 'text/plain;charset=utf-8' }), 'rezics-reading-report.txt');
       setNotice(m.library_export_downloaded());
     } catch {
-      if (!controller.signal.aborted) setNotice(preview ? m.library_export_save_failed() : m.library_passage_error());
+      if (!controller.signal.aborted)
+        setNotice(action === 'download' ? m.library_export_save_failed() : m.library_passage_error());
     } finally {
       if (operation.current === controller) {
         operation.current = null;
@@ -168,7 +183,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
         if (!value) close();
       }}
       title={title + ' · ' + rows.length + ' / ' + reportLimit}
-      description={preview ? m.library_report_intake() : m.library_report_scope()}
+      description={manual ? m.library_report_manual() : preview ? m.library_report_intake() : m.library_report_scope()}
       closeLabel={m.library_destination_close()}
       finalFocus={() => opener.current ?? false}
       className="sm:max-w-2xl"
@@ -178,17 +193,32 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
           {preview ? (
             <div className="space-y-2">
               <p className="font-medium">{m.library_export_privacy()}</p>
-              <div dir="auto" className="rounded-lg bg-muted/50 p-3 leading-relaxed whitespace-pre-wrap">
-                {preview.summary}
-              </div>
-              <details>
-                <LibraryDisclosureSummary>
-                  {m.sources_references()} · {peers.length}
-                </LibraryDisclosureSummary>
-                <div className="py-2 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
-                  {preview.references}
-                </div>
-              </details>
+              {manual ? (
+                <Textarea
+                  ref={output}
+                  readOnly
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-label={title}
+                  dir="auto"
+                  className="h-[38dvh] select-text field-sizing-fixed"
+                  value={preview.text}
+                />
+              ) : (
+                <>
+                  <div dir="auto" className="rounded-lg bg-muted/50 p-3 leading-relaxed whitespace-pre-wrap">
+                    {preview.summary}
+                  </div>
+                  <details>
+                    <LibraryDisclosureSummary>
+                      {m.sources_references()} · {peers.length}
+                    </LibraryDisclosureSummary>
+                    <div className="py-2 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
+                      {preview.references}
+                    </div>
+                  </details>
+                </>
+              )}
             </div>
           ) : (
             <ol className="divide-y">
@@ -294,13 +324,28 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
                 disabled={busy}
                 onClick={() => {
                   if (!preview) return close();
+                  setManual(false);
                   setPreview(undefined);
                   setNotice('');
                 }}
               >
                 {preview ? m.library_collection_edit() : m.library_report_more()}
               </Button>
-              <Button className="ui-control" disabled={busy} onClick={() => void review()}>
+              {preview && (
+                <Button
+                  variant="outline"
+                  className="ui-control ms-auto"
+                  disabled={busy}
+                  onClick={() => void review('select')}
+                >
+                  {m.library_report_select()}
+                </Button>
+              )}
+              <Button
+                className="ui-control"
+                disabled={busy}
+                onClick={() => void review(preview ? 'download' : 'preview')}
+              >
                 {preview ? (
                   <>
                     <DownloadIcon aria-hidden />
