@@ -4735,6 +4735,7 @@
   "editor_workbench_source_input": "区块 Markdown 源码",
   "editor_workbench_source_invalid": "请保留区块类型，并使用支持的格式。更改尚未应用。",
   "editor_workbench_source_scripts": "编辑前启用 ^上标^ 和 ~下标~",
+  "editor_workbench_source_scripts_required": "编辑这个区块时，需要启用上下标语法才能保留原有格式。",
   "editor_workbench_source_stale": "文档已更改。请先复制编辑内容，再重新打开区块。",
   "editor_workbench_source_unavailable": "请选择一个能完整保留格式的顶层段落、标题或代码块。",
   "editor_workbench_too_many_matches": "匹配项过多。请缩小搜索范围后再全部替换。",

@@ -4735,6 +4735,7 @@
   "editor_workbench_source_input": "Source Markdown du bloc",
   "editor_workbench_source_invalid": "Gardez le même type de bloc et utilisez les formats pris en charge. Aucune modification appliquée.",
   "editor_workbench_source_scripts": "Activer ^exposant^ et ~indice~ avant de modifier",
+  "editor_workbench_source_scripts_required": "La syntaxe des exposants et des indices est nécessaire pour conserver la mise en forme de ce bloc.",
   "editor_workbench_source_stale": "Le document a changé. Copiez vos modifications avant de rouvrir le bloc.",
   "editor_workbench_source_unavailable": "Sélectionnez un paragraphe, un titre ou un bloc de code de premier niveau dont le format peut être conservé en Markdown.",
   "editor_workbench_too_many_matches": "Trop de résultats. Précisez la recherche avant de tout remplacer.",

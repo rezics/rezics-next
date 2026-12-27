@@ -4735,6 +4735,7 @@
   "editor_workbench_source_input": "Markdown-Quelltext des Blocks",
   "editor_workbench_source_invalid": "Behalte den Blocktyp bei und verwende unterstützte Formatierungen. Es wurde nichts geändert.",
   "editor_workbench_source_scripts": "Vor dem Bearbeiten ^hochgestellt^ und ~tiefgestellt~ aktivieren",
+  "editor_workbench_source_scripts_required": "Damit die Formatierung erhalten bleibt, muss die Syntax für hoch- und tiefgestellten Text aktiviert sein.",
   "editor_workbench_source_stale": "Das Dokument wurde geändert. Kopiere deine Änderungen, bevor du den Block erneut öffnest.",
   "editor_workbench_source_unavailable": "Wähle auf oberster Ebene einen Absatz, eine Überschrift oder einen Codeblock, dessen Formatierung in Markdown erhalten bleibt.",
   "editor_workbench_too_many_matches": "Zu viele Treffer. Grenze die Suche vor dem Ersetzen aller Treffer ein.",

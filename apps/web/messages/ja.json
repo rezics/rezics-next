@@ -4735,6 +4735,7 @@
   "editor_workbench_source_input": "ブロックの Markdown ソース",
   "editor_workbench_source_invalid": "ブロックの種類を変えずに、対応する書式を使ってください。変更は適用されていません。",
   "editor_workbench_source_scripts": "編集前に ^上付き^ と ~下付き~ を有効にする",
+  "editor_workbench_source_scripts_required": "このブロックの書式を保つには、上付き文字と下付き文字の構文を有効にする必要があります。",
   "editor_workbench_source_stale": "文書が変更されました。ブロックを開き直す前に編集内容をコピーしてください。",
   "editor_workbench_source_unavailable": "書式を保ったまま Markdown で編集できる最上位の段落、見出し、コードブロックのいずれかを選んでください。",
   "editor_workbench_too_many_matches": "一致が多すぎます。条件を絞ってからすべて置換してください。",

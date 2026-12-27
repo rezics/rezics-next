@@ -4735,6 +4735,7 @@
   "editor_workbench_source_input": "Código Markdown del bloque",
   "editor_workbench_source_invalid": "Conserva el tipo de bloque y usa formatos compatibles. No se aplicaron cambios.",
   "editor_workbench_source_scripts": "Activar ^superíndice^ y ~subíndice~ antes de editar",
+  "editor_workbench_source_scripts_required": "Este bloque necesita la sintaxis de superíndices y subíndices para conservar su formato.",
   "editor_workbench_source_stale": "El documento ha cambiado. Copia tus cambios antes de volver a abrir el bloque.",
   "editor_workbench_source_unavailable": "Selecciona un párrafo, título o bloque de código de primer nivel que conserve su formato en Markdown.",
   "editor_workbench_too_many_matches": "Demasiadas coincidencias. Concreta la búsqueda antes de reemplazar todo.",

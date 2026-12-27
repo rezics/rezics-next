@@ -17,11 +17,8 @@ projection or invalid apply keeps both the original document and the user's unsa
 save, publish or change access just because a source projection was opened or edited. A retired edit visit may
 not apply to a different block or draft.
 
-The single-block dialog starts in its CommonMark mode. For a supported paragraph or heading, writers can enable
-superscript and subscript before editing the source. The selection lasts for that dialog and reprojects the original
-block with literal carets and tildes escaped where needed. Reopen a block with native script marks and enable the
-option to see its source. The [editor package](../packages/editor/README.md#edit-one-block-as-markdown) defines the
-accepted spelling and round-trip boundary.
+The [editor package](../packages/editor/README.md#edit-one-block-as-markdown) defines how the dialog chooses
+a syntax that preserves the selected block, including superscript, subscript and literal delimiters.
 
 Whole-document editing needs a versioned dialect and a strategy for block identity before it can be called
 lossless. Preserve language/direction, ruby, table spans and widths, media, references and opaque extension
@@ -50,7 +47,7 @@ For each spelling, prove parser → model → editor → static reader → sourc
 | Headings, links, lists, fenced code                      | CommonMark import and supported rich structures                                               | Preserve nesting, attributes, links, fences and language; reject a destructive round trip.                                       |
 | Footnotes and spoilers                                   | Document import and native structures                                                         | Preserve case-sensitive reference labels, definitions, nesting allowed by the active profile and delimiters inside literal code. |
 | Ruby, language, direction, rich tables and opaque blocks | Native structure; no complete Markdown projection                                             | Preserve full value and identity or explicitly refuse source editing of that selection.                                          |
-| Superscript and subscript                                | Native marks in rich text and static reading, with an opt-in single-block Markdown projection | Test escaped delimiters, malformed input, emphasis, CJK/RTL, exact round-trip and undo.                                          |
+| Superscript and subscript                                | Native marks in rich text and static reading, with lossless single-block Markdown support     | Test escaped delimiters, malformed input, emphasis, CJK/RTL, exact round-trip and undo.                                          |
 | Inline and display LaTeX                                 | Literal text and language-labeled code fences                                                 | A future math feature needs a validated representation and safe typesetting.                                                     |
 | Wiki links and other wiki conveniences                   | Existing link and entity operations are host-specific; no general wiki-link source contract   | Resolve an explicit stable identity through a host port. Test ambiguous and missing targets without changing the typed source.   |
 
