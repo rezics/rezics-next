@@ -30,6 +30,14 @@ number, date and format with your copy. **Find this track on the edition** opens
 track list. A recording can play twice, so check the selected position. Use **Next page**
 if your occurrence is later in the list.
 
+## Find another scene
+
+On the recording, look under **Where this recording is used**. Open **Citations**
+to check the scene and cut. Follow the work title and look for **Selected cue**.
+If the same take plays twice, you may need **Next page** to find the second use.
+**Return to the source page** brings you back to the recording. Expand the list
+to compare more uses. A matching track title alone cannot identify the take.
+
 ## Keep or share the connection
 
 Save the recording to a [Collection](../personal/collections.md) or
