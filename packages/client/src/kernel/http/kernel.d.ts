@@ -1214,9 +1214,9 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                   body: unknown;
                   headers: unknown;
                   params: { accountId: string; notebookId: string; };
-                  query: { limit?: string | number; cursor?: string; parentPlacementId?: string; revisionId?: string; appliedSubjectId?: string; };
+                  query: { limit?: string | number; cursor?: string; parentPlacementId?: string; revisionId?: string; appliedSubjectId?: string; titlePrefix?: string; };
                   response: {
-                    200: { notebookId: string; structureRevisionId: string; parentPlacementId: string | null; placements: { placementId: string; documentId: string; parentPlacementId: string | null; position: string; title: string; }[]; next: string | null; } | { notebookId: string; structureRevisionId: string; revisionNumber: string; parentPlacementId: string | null; placements: { placementId: string; documentId: string; parentPlacementId: string | null; position: string; title: string; }[]; next: string | null; };
+                    200: { titlePrefix?: string; titleRevisionId?: string; notebookId: string; structureRevisionId: string; parentPlacementId: string | null; placements: { placementId: string; documentId: string; parentPlacementId: string | null; position: string; ancestors?: string[]; title: string; }[]; next: string | null; } | { notebookId: string; structureRevisionId: string; revisionNumber: string; parentPlacementId: string | null; placements: { placementId: string; documentId: string; parentPlacementId: string | null; position: string; title: string; }[]; next: string | null; };
                     400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                     401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                     403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -7328,9 +7328,9 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 body: unknown;
                 headers: unknown;
                 params: { id: string; };
-                query: { limit?: string | number; cursor?: string; parentPlacementId?: string; };
+                query: { limit?: string | number; cursor?: string; parentPlacementId?: string; titlePrefix?: string; };
                 response: {
-                  200: { notebookId: string; structureRevisionId: string; parentPlacementId: string | null; placements: { placementId: string; documentId: string; parentPlacementId: string | null; position: string; title: string; }[]; next: string | null; };
+                  200: { titlePrefix?: string; titleRevisionId?: string; notebookId: string; structureRevisionId: string; parentPlacementId: string | null; placements: { placementId: string; documentId: string; parentPlacementId: string | null; position: string; ancestors?: string[]; title: string; }[]; next: string | null; };
                   400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                   401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                   403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
