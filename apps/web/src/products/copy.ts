@@ -1,0 +1,203 @@
+import type { Locale } from '../paraglide/runtime.js';
+import type { ProductId } from '../shell/product-navigation';
+
+type DirectoryCopy = {
+  help: string;
+  access: string;
+  returning: string;
+  directLink: string;
+  signIn: string;
+  guides: string;
+  example: string;
+  unavailable: string;
+  tasks: Record<ProductId, string>;
+};
+
+export const directoryCopy: Record<Locale, DirectoryCopy> = {
+  en: {
+    help: 'Help & direct links',
+    access:
+      'Use your REZICS account for private work. If a tool is unavailable, check which account you’re using. Some tools need extra permissions.',
+    returning:
+      'Bookmark a product or copy its start link in the current language. The link opens the product without sharing your work.',
+    directLink: 'Product link',
+    signIn: 'Sign-in required',
+    guides: 'Topic guides',
+    example:
+      'A book club can publish chapter notes and a games group can explain its house rules. Each Zone has its own pages and menu.',
+    unavailable: 'Public guides are unavailable right now.',
+    tasks: {
+      notes: 'Save a private thought and find it again by date.',
+      studio: 'Draft a chapter and preview what readers will see.',
+      dialogue: 'Import a conversation and choose which replies to share.',
+      research: 'Check a claim against passages from several sources.',
+      compare: 'See how two editions differ in language, date or publisher.',
+      cite: 'Cite a page or timestamp and build a bibliography.',
+      lists: 'Follow a reading order or make a list with your own notes.',
+      rank: 'Reorder a board and compare your picks with the original.',
+      worlds: 'Explore a story map at a chosen point in time.',
+    },
+  },
+  'zh-Hant': {
+    help: '說明與直接連結',
+    access: '登入 REZICS 帳號即可處理私人內容。如果某項工具無法使用，請確認目前登入的帳號。有些工具需要額外權限。',
+    returning: '將產品加入書籤，或複製目前語言的首頁連結。連結只會開啟產品，不會分享你的內容。',
+    directLink: '產品連結',
+    signIn: '需登入',
+    guides: '主題指南',
+    example: '讀書會可以發布各章筆記，遊戲社團也能介紹自訂規則。每個 Zone 都有自己的頁面和選單。',
+    unavailable: '目前無法載入公開指南。',
+    tasks: {
+      notes: '隨手記下私人想法，日後依日期找回。',
+      studio: '撰寫章節草稿，預覽讀者看到的內容。',
+      dialogue: '匯入對話，挑選要分享的回覆。',
+      research: '比對多個來源的段落，查證一項說法。',
+      compare: '比較兩個版本的語言、日期或出版社。',
+      cite: '標註引用的頁碼或時間點，整理參考書目。',
+      lists: '依照清單閱讀，或自訂順序並加上筆記。',
+      rank: '重排看板項目，再與原本的排名比較。',
+      worlds: '選擇故事中的時間點，探索當時的地圖。',
+    },
+  },
+  'zh-Hans': {
+    help: '帮助与直达链接',
+    access: '登录 REZICS 账号即可处理私人内容。如果某项工具无法使用，请确认当前登录的账号。有些工具需要额外权限。',
+    returning: '将产品加入书签，或复制当前语言的首页链接。链接只会打开产品，不会分享你的内容。',
+    directLink: '产品链接',
+    signIn: '需登录',
+    guides: '主题指南',
+    example: '读书会可以发布章节笔记，游戏社团也能介绍自定规则。每个 Zone 都有自己的页面和菜单。',
+    unavailable: '暂时无法加载公开指南。',
+    tasks: {
+      notes: '随手记下私人想法，日后按日期找回。',
+      studio: '撰写章节草稿，预览读者看到的内容。',
+      dialogue: '导入对话，挑选要分享的回复。',
+      research: '对照多个来源的段落，核实一项说法。',
+      compare: '比较两个版本的语言、日期或出版社。',
+      cite: '标注引用的页码或时间点，整理参考文献。',
+      lists: '按清单顺序阅读，或自建清单并添加笔记。',
+      rank: '重新排列看板上的条目，与原排名比较。',
+      worlds: '选择故事中的时间点，探索当时的地图。',
+    },
+  },
+  ja: {
+    help: 'ヘルプと直接リンク',
+    access:
+      '非公開の作業には REZICS アカウントを使います。ツールが使えないときは、ログイン中のアカウントをご確認ください。追加の権限が必要な場合もあります。',
+    returning:
+      'ブックマークに追加するか、現在の言語で開くリンクをコピーできます。リンクを共有しても作業内容は公開されません。',
+    directLink: 'プロダクトへのリンク',
+    signIn: 'ログインが必要',
+    guides: 'テーマ別ガイド',
+    example:
+      '読書会なら章ごとのメモ、ゲーム仲間なら独自のルールを掲載できます。ゾーンごとにページとメニューを設定できます。',
+    unavailable: '現在、公開ガイドを読み込めません。',
+    tasks: {
+      notes: '思いついたことを非公開で記録し、日付で探す。',
+      studio: '章の下書きを書き、読者にどう見えるか確認する。',
+      dialogue: '会話を取り込み、共有する返信を選ぶ。',
+      research: '複数の資料の記述を照らし合わせて主張を検証する。',
+      compare: '二つの版の言語、刊行日、出版社を比較する。',
+      cite: '引用箇所のページや時刻を指定して参考文献をまとめる。',
+      lists: 'おすすめの順番で読むか、自分のメモ付きリストを作る。',
+      rank: 'ボードの項目を並べ替え、元の順位と比較する。',
+      worlds: '物語の時点を選んで、そのときの地図を探索する。',
+    },
+  },
+  ko: {
+    help: '도움말 및 바로가기',
+    access:
+      '비공개 작업에는 REZICS 계정이 필요합니다. 도구를 사용할 수 없다면 로그인한 계정을 확인하세요. 별도 권한이 필요한 도구도 있습니다.',
+    returning:
+      '제품을 북마크하거나 현재 언어로 열리는 시작 링크를 복사하세요. 링크를 공유해도 작업 내용은 공개되지 않습니다.',
+    directLink: '제품 링크',
+    signIn: '로그인 필요',
+    guides: '주제별 가이드',
+    example:
+      '독서 모임은 장별 메모를 게시하고 게임 모임은 자체 규칙을 소개할 수 있어요. 각 존은 고유한 페이지와 메뉴를 갖습니다.',
+    unavailable: '지금은 공개 가이드를 불러올 수 없습니다.',
+    tasks: {
+      notes: '생각을 비공개로 기록하고 날짜로 다시 찾으세요.',
+      studio: '한 장을 쓰고 독자에게 어떻게 보일지 미리 보세요.',
+      dialogue: '대화를 가져와 공유할 답글을 고르세요.',
+      research: '여러 출처의 구절을 대조해 주장을 검증하세요.',
+      compare: '두 판본의 언어, 발행일, 출판사를 비교하세요.',
+      cite: '쪽수나 시각을 표시하고 참고 문헌을 정리하세요.',
+      lists: '추천 순서로 읽거나 메모가 담긴 목록을 만드세요.',
+      rank: '보드를 재정렬하고 원래 순위와 비교하세요.',
+      worlds: '이야기 속 한 시점을 골라 지도를 탐색하세요.',
+    },
+  },
+  de: {
+    help: 'Hilfe und Direktlinks',
+    access:
+      'Für private Inhalte brauchst du dein REZICS-Konto. Prüfe bei Problemen, mit welchem Konto du angemeldet bist. Einige Werkzeuge erfordern zusätzliche Rechte.',
+    returning:
+      'Setze ein Lesezeichen oder kopiere den Startlink in der aktuellen Sprache. Der Link öffnet das Produkt, ohne deine Inhalte zu teilen.',
+    directLink: 'Produktlink',
+    signIn: 'Anmeldung nötig',
+    guides: 'Themenführer',
+    example:
+      'Ein Lesekreis kann Kapitelnotizen veröffentlichen, eine Spielrunde ihre Hausregeln. Jede Zone hat eigene Seiten und ein eigenes Menü.',
+    unavailable: 'Öffentliche Themenführer sind gerade nicht verfügbar.',
+    tasks: {
+      notes: 'Halte einen Gedanken privat fest und finde ihn nach Datum wieder.',
+      studio: 'Schreibe ein Kapitel und prüfe es in der Leseansicht.',
+      dialogue: 'Importiere ein Gespräch und wähle die Antworten zum Teilen aus.',
+      research: 'Prüfe eine Behauptung anhand von Passagen aus mehreren Quellen.',
+      compare: 'Vergleiche Sprache, Datum oder Verlag zweier Ausgaben.',
+      cite: 'Gib eine Seite oder Zeitmarke an und erstelle ein Quellenverzeichnis.',
+      lists: 'Folge einer Leseliste oder erstelle eine eigene mit Notizen.',
+      rank: 'Ordne ein Board neu und vergleiche deine Rangfolge mit dem Original.',
+      worlds: 'Erkunde eine Karte zu einem bestimmten Zeitpunkt der Geschichte.',
+    },
+  },
+  fr: {
+    help: 'Aide et liens directs',
+    access:
+      'Utilisez votre compte REZICS pour vos travaux privés. Si un outil est indisponible, vérifiez le compte utilisé. Certains outils exigent des droits supplémentaires.',
+    returning:
+      'Ajoutez un produit à vos favoris ou copiez son lien dans la langue actuelle. Le lien ouvre le produit sans partager votre travail.',
+    directLink: 'Lien du produit',
+    signIn: 'Connexion requise',
+    guides: 'Guides thématiques',
+    example:
+      'Un cercle de lecture peut publier des notes par chapitre et un club de jeux ses règles maison. Chaque zone a ses propres pages et son menu.',
+    unavailable: 'Les guides publics sont indisponibles pour le moment.',
+    tasks: {
+      notes: 'Notez une idée en privé et retrouvez-la par date.',
+      studio: 'Rédigez un chapitre et voyez ce que liront vos lecteurs.',
+      dialogue: 'Importez une conversation et choisissez les réponses à partager.',
+      research: 'Vérifiez une affirmation à partir de passages de plusieurs sources.',
+      compare: 'Comparez la langue, la date ou la maison d’édition de deux éditions.',
+      cite: 'Citez une page ou un instant précis et créez une bibliographie.',
+      lists: 'Suivez un parcours de lecture ou créez votre liste annotée.',
+      rank: 'Réorganisez un tableau et comparez votre classement à l’original.',
+      worlds: 'Explorez une carte à un moment précis du récit.',
+    },
+  },
+  es: {
+    help: 'Ayuda y enlaces directos',
+    access:
+      'Usa tu cuenta de REZICS para trabajar en privado. Si una herramienta no está disponible, comprueba qué cuenta usas. Algunas requieren permisos adicionales.',
+    returning:
+      'Guarda el producto en favoritos o copia el enlace de inicio en el idioma actual. El enlace abre el producto sin compartir tu trabajo.',
+    directLink: 'Enlace del producto',
+    signIn: 'Requiere iniciar sesión',
+    guides: 'Guías temáticas',
+    example:
+      'Un club de lectura puede publicar notas por capítulo y un grupo de juegos sus propias reglas. Cada zona tiene sus páginas y su menú.',
+    unavailable: 'Las guías públicas no están disponibles en este momento.',
+    tasks: {
+      notes: 'Guarda una idea en privado y recupérala por fecha.',
+      studio: 'Escribe un capítulo y revisa cómo lo verán tus lectores.',
+      dialogue: 'Importa una conversación y elige qué respuestas compartir.',
+      research: 'Contrasta una afirmación con pasajes de varias fuentes.',
+      compare: 'Compara el idioma, la fecha o la editorial de dos ediciones.',
+      cite: 'Cita una página o un momento preciso y crea una bibliografía.',
+      lists: 'Sigue un orden de lectura o crea una lista con tus notas.',
+      rank: 'Reordena un tablero y compara tu clasificación con la original.',
+      worlds: 'Explora un mapa en un momento concreto de la historia.',
+    },
+  },
+};
