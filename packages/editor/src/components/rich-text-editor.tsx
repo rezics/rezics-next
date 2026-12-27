@@ -138,6 +138,7 @@ export interface RichTextEditorProps {
   /** Switch the tools around the same editor without replacing the document or its selection. */
   replyControls?: {
     docked?: boolean;
+    deliveryContext?: ReactNode;
     mode: ReplyEditorMode;
     onModeChange: (mode: ReplyEditorMode) => void;
     fullEditor: string;
@@ -1603,6 +1604,7 @@ export function RichTextEditor({
               reply.docked && 'sticky bottom-0 z-10 rounded-b-2xl bg-background',
             )}
           >
+            {reply.deliveryContext ? <div className="min-w-0 basis-full">{reply.deliveryContext}</div> : null}
             {imageControl}
             {simpleReply ? (
               <TooltipProvider delay={400}>

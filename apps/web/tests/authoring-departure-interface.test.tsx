@@ -199,7 +199,8 @@ test('real authoring departure preserves drafts and focus, confirms only the cho
                   pending={false}
                   focusRequest={0}
                   onPendingChange={() => undefined}
-                  onCancel={() => undefined}
+                  credentialMode="session"
+                  onReplyToThread={() => undefined}
                   onSubmit={submit}
                   onSuccess={() => {
                     successes++;

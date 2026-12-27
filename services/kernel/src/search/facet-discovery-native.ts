@@ -1,6 +1,9 @@
 import type { FilterDocument } from '@rezics/filter';
+import { isDeepStrictEqual } from 'node:util';
+import { PUBLIC_FILTER_PREPARATION_INPUT_LIMIT } from './public-filter-budget.ts';
 import type { PublicFilterCost, PublicFilterProjectionMeaning } from '../semantic/index.ts';
 import type {
+  PublicCanonicalCaptureInput,
   PublicFilterConsumerCapture,
   PublicFilterConsumerContext,
   PublicFilterConsumerOperations,
@@ -14,6 +17,53 @@ import type { CreditQualifierOperand } from './credit-search-query.ts';
 
 /** Durable value preparation and its Source-only descriptor share the same bounded lifetime. */
 export const FACET_PREPARATION_LIFETIME_MS = 24 * 60 * 60 * 1000;
+export const FACET_PREPARATION_STEPS = 256;
+
+export function boundedFacetPreparation(step: PublicFilterCost) {
+  return (
+    step.inputKeys <= PUBLIC_FILTER_PREPARATION_INPUT_LIMIT &&
+    step.accessPoints + step.dependencyPoints <= 8 * step.inputKeys &&
+    step.candidates <= PUBLIC_FILTER_PREPARATION_INPUT_LIMIT &&
+    step.resultWrites <= 1000 &&
+    step.frontierWrites <= 1 &&
+    step.engineSearches <= 4
+  );
+}
+
+export type BookFacetProperty = 'schema:genre' | 'schema:keywords';
+
+export function bookFacetProperty(property?: string): BookFacetProperty | undefined {
+  return property === 'schema:keywords' || property === 'schema:genre' ? property : undefined;
+}
+
+/** This public definition contains no viewer, arbitrary predicate, text or private scope. */
+export function bookFacetPlan(property: BookFacetProperty, meaning: PublicFilterProjectionMeaning): FacetNativePlan {
+  return { filterDocument: { type: { in: ['schema:Book'] } }, text: undefined, property, valueKind: 'item', meaning };
+}
+
+export function preparedBookFacet(plan: FacetNativePlan) {
+  const property = bookFacetProperty(plan.property);
+  return property && isDeepStrictEqual(plan, bookFacetPlan(property, plan.meaning)) ? property : undefined;
+}
+
+/** Reconstruct just the fixed operand. Capture does not carry the visitor's plan or cursor. */
+export function bookFacetOperand(capture: PublicCanonicalCaptureInput) {
+  if (!('facetPopulation' in capture)) return;
+  const property = bookFacetProperty(capture.facetPopulation);
+  const generation = capture.generation;
+  if (!property || !generation || generation < 1 || !Number.isSafeInteger(generation)) return;
+  return isDeepStrictEqual(capture, {
+    generation,
+    filterDocument: { type: { in: ['schema:Book'] } },
+    text: undefined,
+    sort: 'name',
+    size: 1,
+    overflowProperties: [property],
+    facetPopulation: property,
+  })
+    ? property
+    : undefined;
+}
 
 /** Native facet plan after ordinary facet admission. A scoped request is supplied internally by its owner
  * through `createScopedFacetApplication`; its source identity, meaning, population observation and current

@@ -585,6 +585,17 @@ export function PersonalLibraryPage({
       </header>
       {undo ? <EntryUndoForm undo={undo} locale={locale} csrfToken={csrfToken ?? null} returnTo={currentHref} /> : null}
       {restore ? <EntryRestoreFeedback restore={restore} locale={locale} /> : null}
+      {landing && (
+        <Exposure operation="progress_session.list">
+          <a
+            href={`/${locale}/library/continue#account-bookmarks`}
+            className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
+          >
+            <BookMarkedIcon aria-hidden />
+            {m.book_reader_bookmarks()}
+          </a>
+        </Exposure>
+      )}
       {landing ? (
         <div
           data-shelf-resume

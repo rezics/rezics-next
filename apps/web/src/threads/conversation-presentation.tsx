@@ -28,16 +28,19 @@ export function ConversationInspection({
   label,
   children,
   className,
+  open,
   onOpenChange,
 }: {
   label: string;
   children: ReactNode;
   className?: string;
+  open?: boolean;
   onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
   return (
     <details
       data-slot="conversation-inspection"
+      open={open}
       className={cn('min-w-0 text-sm', className)}
       onToggle={onOpenChange ? (event) => onOpenChange(event.currentTarget.open) : undefined}
     >

@@ -187,7 +187,9 @@ function createBookVisit(scenario: BookScenario) {
     failed: false,
     follows: new Set<string>(),
     votes,
+    ratingTrace: null as { pair: string; writes: { key: string | null; revision: number | null | undefined }[] } | null,
     narration: scenario === 'narration' || scenario === 'narration-uncertain',
+    narrationScale: { ...narrationQuestion.scale } as { min: number; max: number; displayStep: number },
     interrupted: null as { key: string; body: string } | null,
     libraryEntries,
     history,
@@ -211,6 +213,21 @@ export function prepareBookShowcase(next: BookScenario = 'rich'): () => void {
 }
 export function bookStoryEntry(id: string) {
   return selected.libraryEntries.get(id);
+}
+
+/** A second tab advances only this answer after the first tab has opened its editor. */
+export function changeBookRatingElsewhere(questionId: string, units: number) {
+  const visit = selected;
+  const pair = votePairKey({ targetId: book.id, questionId });
+  const revision = (visit.votes.get(pair)?.revision ?? 0) + 1;
+  visit.votes.set(pair, { units, audience: 'public', revision });
+  visit.ratingTrace = { pair, writes: [] };
+  return { current: () => visit.votes.get(pair), writes: visit.ratingTrace.writes };
+}
+
+/** Malformed upstream data can disagree on the scale even with the same title, ID and revision. */
+export function replaceNarrationScale() {
+  selected.narrationScale = { min: 0, max: 5, displayStep: 1 };
 }
 
 export const bookStorySubject = (state: BookScenario) =>
@@ -833,6 +850,7 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
     };
     const previous = votes.get(pair);
     const key = request.headers.get('idempotency-key');
+    if (visit.ratingTrace?.pair === pair) visit.ratingTrace.writes.push({ key, revision: expectedRevision });
     if (questionId === narrationQuestion.id) {
       if (
         !visit.narration ||
@@ -848,8 +866,12 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
         return visit.interrupted.body === body
           ? { status: 200, ...previous, at: '2026-11-10T12:00:00.000Z' }
           : { status: 422, code: 'invalid_request' };
-      if (expectedRevision !== (previous?.revision ?? null)) return { status: 409, code: 'vote_review_stale' };
     }
+    if (
+      (questionId === narrationQuestion.id || expectedRevision !== undefined) &&
+      expectedRevision !== (previous?.revision ?? null)
+    )
+      return { status: 409, code: 'vote_review_stale' };
     votes.set(pair, {
       units,
       audience: audience ?? previous?.audience ?? 'private',
@@ -861,6 +883,12 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
     }
   }
   if (request.method === 'DELETE') {
+    const observation = request.headers.get('x-rating-observation');
+    const revision = observation ? JSON.parse(observation).ownVoteRevision : undefined;
+    if (visit.ratingTrace?.pair === pair)
+      visit.ratingTrace.writes.push({ key: request.headers.get('idempotency-key'), revision });
+    if (revision !== undefined && revision !== (votes.get(pair)?.revision ?? null))
+      return { status: 409, code: 'vote_review_stale' };
     votes.delete(pair);
     return { status: 204 };
   }
@@ -987,7 +1015,8 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/rating-questions/' + narrationQuestion.id,
-    story: () => (selected.narration ? { status: 200, ...narrationQuestion } : undefined),
+    story: () =>
+      selected.narration ? { status: 200, ...narrationQuestion, scale: selected.narrationScale } : undefined,
   },
   {
     method: 'GET',

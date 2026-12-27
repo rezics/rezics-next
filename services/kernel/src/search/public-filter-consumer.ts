@@ -137,7 +137,7 @@ import { bulkLines, type IndexAction, type SubjectDocument } from './document.ts
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { BookAnchorSelectionPending, subjectPartition } from './source.ts';
 import { writeIndexActions } from './write-actions.ts';
-import { FACET_PREPARATION_LIFETIME_MS } from './facet-discovery-native.ts';
+import { bookFacetOperand, type BookFacetProperty, FACET_PREPARATION_LIFETIME_MS } from './facet-discovery-native.ts';
 import { preparedBookPositions, preparedCataloguePlan } from './prepared-catalogue.ts';
 import { createPreparedDiscoveryOutputSegment } from './prepared-discovery-output.ts';
 import type { PublicFilterConsumerContext, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
@@ -3286,7 +3286,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       admitRankedOpen?: () => Promise<CustodyRankedPitGrant | undefined>;
       sealStockRank?: () => Promise<readonly StockBookRankMember[]>;
     },
-  ): Promise<PublicFilterConsumerCapture> {
+  ): Promise<PublicFilterConsumerCapture & { bookFacet?: BookFacetProperty }> {
     if (!bootstrapBinding(binding)) return m.unavailable('source_pending');
     const consumer = work.bootstrap.consumer;
     const job: PublicFilterConsumerJob = {
@@ -4233,7 +4233,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if ((await finishPreparationBuild(work, q, m, context)) !== 'complete')
           return { status: 'preparing', repair: job, cost: m.cost };
       }
-      return { status: 'captured', queried: q, repair: job, cost: m.cost };
+      const bookFacet = m.maintenance && work.facetPopulation ? bookFacetOperand(joined.definition.capture) : undefined;
+      return { status: 'captured', queried: q, repair: job, cost: m.cost, ...(bookFacet && { bookFacet }) };
     } catch (error) {
       if (error instanceof ConsumerFailure && ['source_pending', 'routing_incomplete'].includes(error.reason))
         return { status: 'preparing', repair: job, cost: m.cost };
@@ -6014,8 +6015,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           if (result.status === 'preparing' && !m.enrollmentAdvanced && m.cost.frontierWrites === 0)
             return m.unavailable('source_pending');
         }
+        const { bookFacet } = result;
         return result.status === 'captured'
-          ? { status: 'settled' as const, job: result.repair, cost: m.cost }
+          ? { status: 'settled' as const, job: result.repair, cost: m.cost, ...(bookFacet && { bookFacet }) }
           : result.status === 'preparing'
             ? {
                 status: 'progress' as const,
@@ -6529,7 +6531,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (final.blocking.length || final.unacknowledged.length) return m.unavailable('source_pending');
       // Changed-since-start remains a disclosure barrier for the old execution in query/readStatus.
       // It does not undo genuinely completed repair; settled is only a maintenance diagnostic.
-      return { status: 'settled' as const, job, cost: m.cost };
+      const bookFacet = statementFacet ? bookFacetOperand(retained.definition.capture) : undefined;
+      return { status: 'settled' as const, job, cost: m.cost, ...(bookFacet && { bookFacet }) };
     };
     try {
       const loaded = await load(job, m).catch(async (error: unknown) => {

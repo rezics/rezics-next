@@ -1,0 +1,177 @@
+import { documentVersion, type DocumentSnapshot } from '@rezics/document';
+import { createIllustrativeBookDocument } from '../../books/reader/illustrative-source';
+import type { FakeRoute } from '../fake-modules';
+import { catalogueStressId as id } from '../fixtures/book-catalogue-stress';
+import { storyAccountId } from './identities';
+import { chapterReaderId } from './library-checkpoint-story';
+
+export const markedParagraph = 'Under the third step she found the brass key, still warm from somebody else’s pocket.';
+const lines = [
+  'When the last boat left, Mara stayed behind to count the windows. Seven were dark and the eighth was the colour of tea.',
+  'A boy in a red coat had told her to wait under the clock. But the tide was already up to the station steps.',
+  markedParagraph,
+  'On the ring was a little paper tag. The address had almost washed away, leaving only the name of a street that had gone into the sea.',
+  'She tried it on the blue door. Inside was a long, dry room full of people in wet shoes. Nobody looked up.',
+  'A woman at a desk handed her a timetable. There were no numbers on it, just a row of small drawings of the moon.',
+  '“Which one is mine?” Mara asked. The woman pointed to the crescent with the torn edge.',
+  'Mara took the last empty chair. The gentleman beside her was sketching a lighthouse in the margin of his ticket.',
+  'His watch had stopped at the hour of her departure. It began to tick as soon as he closed the cover.',
+  'From the end of the platform came the high, improbable sound of a train passing through water.',
+  'The windows rattled. The water on the steps withdrew by an inch, and the tea-coloured light went out.',
+  'One by one the passengers rose. The boy in the red coat held the door open and waited for her.',
+];
+const cursor = 'passage-page-two';
+const books = ['Low Water', 'The Ferry', 'Midnight', 'The Jetty', 'A Key to the Station', 'A Key to the Station'];
+const names = ['The clock', 'Departure', 'The night train', 'Lamp in the window', 'The key', 'The key'];
+const groups = books.map((book, i) => {
+  const base = 980_100 + i * 10;
+  const catalogueId = id(base);
+  const publicationRevisionId = id(base + 1);
+  const occurrenceId = id(base + 2);
+  const revisionId = id(base + 3);
+  const entry = { catalogueId, publicationRevisionId, rows: [{ id: id(base + 4), name: names[i]! }] };
+  const title = i === 4 ? 'The locksmith' : i === 5 ? 'The last boat' : book;
+  const text = i === 5 ? lines : [book, title, 'He slipped the key into his sleeve before answering.'];
+  const snapshot: DocumentSnapshot = {
+    version: documentVersion,
+    profile: 'text',
+    doc: {
+      type: 'doc',
+      content: text.map((value) => ({
+        type: 'paragraph',
+        attrs: { id: 'paragraph' },
+        content: [{ type: 'text', text: value }],
+      })),
+    },
+  };
+  const resolve = async () => {
+    const document = await createIllustrativeBookDocument(snapshot, revisionId);
+    const target = { catalogueId, documentId: id(base + 5), revisionId, sha256: document.sha256 };
+    const occurrence = {
+      occurrenceId,
+      parentId: null,
+      position: 0,
+      kind: 'chapter',
+      availability: 'available',
+      title,
+      selectedLanguage: 'en',
+      target,
+    };
+    const address = {
+      catalogueId,
+      publicationRevisionId,
+      occurrenceId,
+      bodyLanguage: 'en',
+      targetDocumentId: target.documentId,
+      targetRevisionId: revisionId,
+      targetSha256: target.sha256,
+      documentPosition: { blockId: revisionId + '-3', offset: 0 },
+    };
+    return { document, occurrence, address };
+  };
+  return { entry, book, resolve, occurrenceId, base };
+});
+type Scenario = {
+  savedRelease: string;
+  withdrawn?: boolean;
+  removed?: boolean;
+  failure?: boolean;
+  denied?: boolean;
+  reads: number;
+  bodies: string[];
+};
+let active: Scenario | undefined;
+export function preparePassageDirectory() {
+  const fixture: Scenario = { savedRelease: groups[5]!.entry.publicationRevisionId, reads: 0, bodies: [] };
+  active = fixture;
+  return () => {
+    if (active === fixture) active = undefined;
+  };
+}
+export function passageScenario() {
+  if (!active) throw new Error('Missing passage directory fixture');
+  return active;
+}
+const admitted = (request: Request) =>
+  !active?.denied &&
+  request.headers.get('authorization') === 'Bearer recorded-story-token' &&
+  storyAccountId() === chapterReaderId;
+
+function catalogue({ entry, book, resolve, occurrenceId, base }: (typeof groups)[number]): FakeRoute {
+  const { catalogueId, publicationRevisionId } = entry;
+  return {
+    method: 'GET',
+    path: new RegExp(
+      `^/v1/hostedCatalogues/${catalogueId}(/children|/outline|/occurrences/${occurrenceId}(?:/(metadata|body|languages|navigation))?)?$`,
+    ),
+    story: async ({ request, match }) => {
+      if (!active) return;
+      const query = new URL(request.url).searchParams;
+      const revisionId = query.get('revisionId') ?? id(base + 6);
+      const earlier = revisionId === publicationRevisionId;
+      if (active.withdrawn || (!earlier && revisionId !== id(base + 6))) return { status: 404, code: 'not_found' };
+      const identity = { kind: 'publication', catalogueId, revisionId, sourceRevisionId: id(base + (earlier ? 7 : 8)) };
+      if (!match?.[1]) return { status: 200, ...identity, title: book };
+      const { document, occurrence } = await resolve();
+      if (match[1] === '/children' || match[1] === '/outline') {
+        const added = { ...occurrence, occurrenceId: id(base + 9), position: 1, title: 'The return ticket' };
+        return { status: 200, ...identity, items: earlier ? [occurrence] : [occurrence, added], nextCursor: null };
+      }
+      if (match[2] === 'navigation') return { status: 200, ...identity, items: [], nextCursor: null };
+      if (match[2] === 'metadata') return { status: 200, ...identity, occurrence };
+      if (match[2] === 'languages')
+        return {
+          status: 200,
+          ...identity,
+          occurrenceId,
+          items: [{ language: 'en', title: occurrence.title, target: occurrence.target, isDefault: true }],
+          nextCursor: null,
+        };
+      active.bodies.push(revisionId);
+      return { status: 200, ...identity, occurrence, document, selectedLanguage: 'en' };
+    },
+  };
+}
+
+export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/libraryPassageBookmarks/directory',
+    story: ({ request }) => {
+      if (!active) return;
+      if (!admitted(request)) return { status: 403, code: 'denied' };
+      const continuation = new URL(request.url).searchParams.get('cursor');
+      if (continuation && continuation !== cursor) return { status: 400, code: 'invalid_cursor' };
+      if (active.failure) return { status: 503, code: 'unavailable' };
+      const available = active.removed ? groups.slice(0, -1) : groups;
+      return {
+        status: 200,
+        items: available.slice(continuation ? 4 : 0, continuation ? 8 : 4).map((group) => group.entry),
+        nextCursor: continuation ? null : cursor,
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/libraryPassageBookmarks',
+    story: async ({ request }) => {
+      if (!active) return;
+      if (!admitted(request)) return { status: 403, code: 'denied' };
+      const query = new URL(request.url).searchParams;
+      const group = groups.find(
+        ({ entry }) =>
+          entry.catalogueId === query.get('catalogueId') &&
+          entry.publicationRevisionId === query.get('publicationRevisionId'),
+      );
+      if (!group) return { status: 404, code: 'not_found' };
+      active.reads++;
+      const { address } = await group.resolve();
+      return {
+        status: 200,
+        state: 'ready',
+        rows: active?.removed && group === groups[5] ? [] : [{ ...group.entry.rows[0], address }],
+      };
+    },
+  },
+  ...groups.map(catalogue),
+];

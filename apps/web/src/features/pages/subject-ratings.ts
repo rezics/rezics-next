@@ -431,6 +431,7 @@ export async function writeRatingVote(
     expectedRevision?: number | null;
     observation?: {
       subjectId: string;
+      ownVoteRevision?: number | null;
       question: {
         id: string;
         revision: number;

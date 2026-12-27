@@ -42,7 +42,10 @@ export function samePassageChapter(left: PassageBookmarkChapter, right: PassageB
   );
 }
 
-export function readEditionPassageBookmarks(input: unknown, chapter: PassageBookmarkChapter): PassageBookmark[] | null {
+export function readEditionPassageBookmarks(
+  input: unknown,
+  chapter: Pick<PassageBookmarkChapter, 'catalogueId' | 'publicationRevisionId'>,
+): PassageBookmark[] | null {
   const parsed = v.safeParse(list, input);
   if (!parsed.success) return null;
   const { rows } = parsed.output;

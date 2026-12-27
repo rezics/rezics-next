@@ -62,6 +62,18 @@ Available hosted-reading occurrence positions use Content's nonnegative safe-int
 
 Hosted-reading write revisions use one durable opaque fence per owner and Subject. The migration seeds each fence from any existing checkpoint revision; every successful save, update or clear advances it while holding the fence row lock. Clear deletes the saved address, and account erasure removes both checkpoint and fence rows. A later save therefore gets a revision beyond every cleared incarnation, so delayed updates and clears from an older revision conflict while exact command receipt retries replay unchanged.
 
+## Account bookmark directory
+
+`GET /v1/libraryPassageBookmarks/directory` uses the same owner, active home, reading gate and
+`progress_session:list` permission as the exact publication read. The optional sealed cursor
+binds to this operation, account credentials, page limit and home epoch. Seek the existing
+owner key in catalogue and publication UUID order. This order carries no recency information.
+Read four complete sets with one lookahead and validate the stored addresses before returning
+only the publication pairs and up to 32 private ID and name pairs per set. No Content lookups
+or exported notebook are involved. A name conveys no chapter access. The
+[Library caller](../../../../apps/web/src/library/reading.md#account-bookmarks) rereads the selected
+set and checks current admission on use.
+
 ## Continue and statistics
 
 Continue page and session schemas live in `contract/continue-schema.ts`, parameterized by the caller's

@@ -1,11 +1,16 @@
 import type { Access } from '../request/access.ts';
 import type { KernelClock } from '../clock.ts';
 import type { Pool } from 'pg';
-import type { PublicFilterCost, PublicFilterSource } from '../semantic/public-filter-source-contract.ts';
+import type {
+  PublicFilterCost,
+  PublicFilterProjectionMeaning,
+  PublicFilterSource,
+} from '../semantic/public-filter-source-contract.ts';
 import { createFacetPopulationSource } from '../semantic/copy-work-application.ts';
 import type {
   PublicFilterSourceBinding,
   PublicFilterSourceDefinition,
+  PublicSourceBootstrapRecovery,
 } from '../semantic/public-filter-source-binding.ts';
 import type { PrivacyReductionStart } from '../semantic/public-filter-source-contract.ts';
 import { subjectPartition, type SubjectSource } from './source.ts';
@@ -25,6 +30,12 @@ import type {
 import type { OpenSearch } from './opensearch.ts';
 import {
   type FacetNativeOperations,
+  type BookFacetProperty,
+  bookFacetPlan,
+  bookFacetProperty,
+  preparedBookFacet,
+  boundedFacetPreparation,
+  FACET_PREPARATION_STEPS,
   type FacetNativePlan,
   type FacetNativePageResult,
   type FacetNativeRead,
@@ -122,7 +133,16 @@ export function createFacetNativeOperations(
     retireFacet?: (queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext) => Promise<void>;
     repair: (job: PublicFilterConsumerJob, context: PublicFilterConsumerContext) => Promise<PublicFilterConsumerRepair>;
   }>,
-): FacetNativeOperations {
+): FacetNativeOperations & {
+  prepareBookFacet(
+    job: PublicFilterConsumerJob,
+    property: BookFacetProperty,
+    recovery: Extract<PublicSourceBootstrapRecovery, { status: 'adopted' }>,
+    generation: number,
+    meaning: PublicFilterProjectionMeaning,
+    context: PublicFilterConsumerContext,
+  ): Promise<PublicFilterConsumerRepair | { status: 'retired' }>;
+} {
   const storage = createFacetDiscoveryStorage({
     pool: config.pool,
     source: config.source,
@@ -214,6 +234,81 @@ export function createFacetNativeOperations(
   const executions = new Map<string, RetainedExecution>();
 
   return {
+    async prepareBookFacet(job, property, { queried, bootstrap, cost: recovery }, generation, meaning, context) {
+      // A delivery may reopen only its own adopted descriptor. In particular a
+      // stale delivery cannot enroll the current catalogue under its old key.
+      const plan = bookFacetPlan(property, meaning);
+      const expected = { ...captureInput(plan), facetPopulation: property, generation };
+      if (
+        !bookFacetProperty(property) ||
+        job.job !== `0:bootstrap:${encodeURIComponent(bootstrap.id)}` ||
+        bootstrap.coveragePublication !== undefined ||
+        bootstrap.snapshot !== 'prepared' ||
+        queried.snapshot.kind !== 'prepared' ||
+        queried.snapshot.build !== bootstrap.id ||
+        !isDeepStrictEqual(job.consumer, bootstrap.consumer) ||
+        !isDeepStrictEqual(queried.consumer, job.consumer) ||
+        job.consumer.meaningDigest !== meaning.digest ||
+        bootstrap.definition.readDefinition !== job.consumer.readDefinition ||
+        bootstrap.definition.meaning.digest !== meaning.digest ||
+        !isDeepStrictEqual(bootstrap.definition.capture, expected)
+      )
+        return { status: 'retired' };
+      const cost = empty();
+      const record = (step: PublicFilterCost) => {
+        if (
+          !boundedFacetPreparation(step) ||
+          (Object.keys(cost) as (keyof PublicFilterCost)[]).some((k) => !Number.isSafeInteger(step[k]) || step[k] < 0)
+        )
+          throw new Error('Book facet preparation exceeded its native step budget');
+        add(cost, step);
+      };
+      const pending = () => ({ status: 'unready' as const, reason: 'source_pending' as const, cost });
+      record(recovery);
+      const query = await config.query(queried, context, property);
+      record(query.cost);
+      if (query.status !== 'queried') return 'reason' in query ? { ...query, cost } : pending();
+      if (
+        !query.execution ||
+        !query.start?.observation ||
+        !query.preparedDefinition ||
+        !isDeepStrictEqual(queried, query.queried) ||
+        !isDeepStrictEqual(query.preparedDefinition.capture, expected)
+      )
+        return pending();
+      const retained = { start: query.start, execution: query.execution };
+      const start = await observe(queried, retained, context);
+      record(start.cost);
+      if (start.status !== 'observed' || !cleanForExecution(start, retained)) return pending();
+      // The active revision owns this finite batch. Each step claims its own
+      // lease and atomically commits its native generation and frontier.
+      let longest = 0;
+      for (let step = 0; step < FACET_PREPARATION_STEPS; step++) {
+        const began = Date.now();
+        if (began + 2 * longest >= context.deadline)
+          return step > 0 ? { status: 'progress', job, cost } : { status: 'unready', reason: 'deadline', cost };
+        const charged = empty();
+        const published = await storage.prepareFacetStep(
+          plan,
+          queried,
+          context,
+          charged,
+          undefined,
+          retained,
+          record,
+          step === 0 ? query.preparedDefinition : undefined,
+        );
+        record(charged);
+        if (published === 'changed') {
+          await config.retireFacet?.(queried, context);
+          return { status: 'retired' };
+        }
+        if (published) return { status: 'settled', job, cost };
+        if (!charged.frontierWrites) return pending();
+        longest = Math.max(longest, Date.now() - began);
+      }
+      return { status: 'progress', job, cost };
+    },
     async captureFacet({ plan }, context) {
       const input = captureInput(plan);
       // A statement facet derives membership from every current Semantic
@@ -293,7 +388,7 @@ export function createFacetNativeOperations(
         return { status: 'preparing' as const, repair: prepared.repair, ...breakdown, cost: meter };
       }
       try {
-        for (let step = 0; step < 256 && Date.now() < context.deadline; step++) {
+        for (let step = 0; step < FACET_PREPARATION_STEPS && Date.now() < context.deadline; step++) {
           const charged = empty();
           const published = await storage.prepareFacetStep(
             plan,
@@ -304,6 +399,7 @@ export function createFacetNativeOperations(
             retained,
             preparation ? record : undefined,
             step === 0 ? preparedDefinition : undefined,
+            config.prepare && preparedBookFacet(plan) ? () => config.prepare!(prepared.repair) : undefined,
           );
           if (charged.frontierWrites) record(charged);
           else add(meter, charged);
