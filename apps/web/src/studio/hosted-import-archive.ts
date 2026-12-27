@@ -145,6 +145,7 @@ export function openHostedEpubArchive(buffer: ArrayBuffer) {
 
   let expanded = 0;
   return {
+    names: () => entries.keys(),
     has: (name: string) => entries.has(name),
     async read(name: string, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
       signal?.throwIfAborted();
