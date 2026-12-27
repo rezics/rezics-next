@@ -4,6 +4,7 @@ import {
   type MinecraftPreparation,
 } from '@rezics/launcher-contract';
 import { MetaLine } from '@rezics/ui/meta-line';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   Dialog,
@@ -132,7 +133,6 @@ function SaveSource({ disabled, save }: { disabled: boolean; save: () => Promise
   );
 }
 
-const operation = { install: 'install', repair: 'repair', upgrade: 'version change' };
 const number = new Intl.NumberFormat();
 const files = (count: number) => number.format(count) + (count === 1 ? ' file' : ' files');
 
@@ -145,15 +145,19 @@ export function VerifiedDownloads({ attempt }: { attempt: MinecraftPreparation }
   const transferred = official + bmclapi + mavenCentral;
   const total = cached + transferred;
   const count = transferred ? files(total) : number.format(cached) + (cached === 1 ? ' cached file' : ' cached files');
+  const summary = (
+    <MetaLine
+      className="text-sm tabular-nums"
+      items={[
+        active && 'Total so far',
+        sources[preferred],
+        total ? count + ' verified' : !active && 'No files verified',
+      ]}
+    />
+  );
+  if (!transferred && preferred === 'official') return summary;
   return (
-    <div className="grid gap-1 text-sm tabular-nums">
-      <MetaLine
-        items={[
-          (active ? 'This ' : 'Last ') + operation[attempt.mode],
-          sources[preferred],
-          total ? count + ' verified' : !active && 'No files verified',
-        ]}
-      />
+    <NativeDisclosure label={summary} className="tabular-nums">
       {transferred > 0 && (
         <MetaLine
           className="text-muted-foreground"
@@ -167,6 +171,7 @@ export function VerifiedDownloads({ attempt }: { attempt: MinecraftPreparation }
       )}
       {preferred === 'bmclapi' && (
         <p className="text-muted-foreground">
+          {mirrorMismatches > 0 && 'Rejected ' + files(mirrorMismatches) + ' from the mirror during verification. '}
           {mirrorAttempts === 0
             ? active
               ? 'No mirror requests yet.'
@@ -176,12 +181,13 @@ export function VerifiedDownloads({ attempt }: { attempt: MinecraftPreparation }
                 number.format(mirrorFallbacks) +
                 ' of ' +
                 files(mirrorAttempts) +
-                ' at the original source after BMCLAPI failed. '
+                ' at the original source. '
               : 'Tried BMCLAPI for ' + files(mirrorAttempts) + '. '}
-          {mirrorMismatches > 0 &&
-            'Rejected ' + files(mirrorMismatches) + ' from the mirror after verification failed.'}
+          {attempt.state === 'ready' &&
+            (mirrorFallbacks > 0 || mirrorMismatches > 0) &&
+            'No retry needed for these downloads.'}
         </p>
       )}
-    </div>
+    </NativeDisclosure>
   );
 }
