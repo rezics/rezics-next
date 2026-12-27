@@ -15,15 +15,20 @@ import { m } from '../../../paraglide/messages.js';
 import { deLocalizeHref } from '../../../paraglide/runtime.js';
 import { PatternStory } from '../../page';
 import { WorldsSite } from './worlds-site';
+import { chronology, prepareParticipants } from './lantern-chronology';
 import { crossings, routes } from './lantern-transfer';
 import { atlas as originalAtlas, drawings as originals } from './lantern-atlas';
 
 const prepareBooks = prepareManuscript('trial');
 
-function Editor({ mode }: { mode: 'copy' | 'edit' | 'new' | 'conflict' | 'empty' | 'transfer' }) {
+function Editor({ mode }: { mode: 'copy' | 'edit' | 'new' | 'conflict' | 'empty' | 'transfer' | 'timeline' }) {
   useEffect(prepareBooks, []);
-  const transfer = mode === 'transfer';
-  const atlas = { ...(transfer ? crossings : originalAtlas), ownerId: author.accountId };
+  useEffect(() => (mode === 'timeline' ? prepareParticipants() : undefined), [mode]);
+  const transfer = mode === 'transfer' || mode === 'timeline';
+  const atlas = {
+    ...(mode === 'timeline' ? chronology : transfer ? crossings : originalAtlas),
+    ownerId: author.accountId,
+  };
   const drawings = transfer ? routes : originals;
   const [error, report] = useState<string | null>(null);
   const [saved, save] = useState<AtlasDetail | null>(null);
@@ -182,3 +187,4 @@ export const Copy: Story = { args: { mode: 'copy' } };
 export const FromPost: Story = { args: { mode: 'new' } };
 export const MissingMapAndConflict: Story = { args: { mode: 'conflict' } };
 export const TransferPreview: Story = { args: { mode: 'transfer' } };
+export const SubjectTimeline: Story = { args: { mode: 'timeline' } };
