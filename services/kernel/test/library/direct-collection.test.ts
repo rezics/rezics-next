@@ -142,3 +142,13 @@ test('even a proved empty Collection reauthorizes and conceals a revoked read gr
   allowed = false;
   await expect(result.revalidate(allowance)).rejects.toMatchObject({ code: 'not_found' });
 });
+
+test('owner overflow is explicit and does not convert unrelated admission failures', () => {
+  const full = { ...admission, memberCount: 100 };
+  expect(admitPopulation(manual, full, 100, true)).toEqual({ manual: true, count: 100, overflow: true });
+  expect(admitPopulation(manual, { ...full, memberCount: 99 }, 100, true)).toEqual({ manual: true, count: 99 });
+  fails(() => admitPopulation(manual, full, 100), 'unsupported_query');
+  fails(() => admitPopulation(manual, full, 101, true), 'unsupported_query');
+  fails(() => admitPopulation({ ...manual, membershipKind: 'dynamic' }, full, 100, true), 'unsupported_query');
+  fails(() => admitPopulation(manual, { ...full, lostCurator: true }, 100, true), 'not_found');
+});

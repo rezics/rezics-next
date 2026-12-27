@@ -13,6 +13,29 @@ the original visit deadline; uncertain transaction clients are discarded without
 - Bound: The Collection point is `R` `O(1)`, `B` `O(L(N))`, `S` 1, plus the account read when the viewer is an account, the Access check, and begin and commit.
 - Growth check: `test/library/growth-collections.test.ts`: `Collection read has constant rows and statements as collections and its members grow`. Whole-operation rows and statements are constant and blocks logarithmic at scales 1, 4 and 16, including authorization. Other accounts' and the curator's own other Collections and members, Access rows, receipts, outbox and write-basis rows grow by 500 x scale per partition; each probe Collection has 250 x scale members (250, 1000 and 4000). Every run uses a fresh probe.
 
+## Ordered Collection Search
+
+[Population admission](direct-collection.ts) uses the authorized count plus one key for direct exhaustion.
+Only a live, same-route curator with a verified request can use the [ordered path](direct-collection-ordered.ts)
+when a curated count exceeds that window. Other readers and published selections retain the direct limit.
+The canonical producer indexes live Subject placements independently of Everything. Non-Subject items count
+toward admission and have no Subject reference.
+
+- Each visit borrows fresh Core time and checks Collection access. The [cut](direct-collection-cut.sql) costs
+  one statement, nine keyed points and 12 KiB. Match the complete serving basis against the current scoped
+  capture and revision. A live owner command locks the same cut at claim and commit.
+- One [range](direct-collection-range.sql) consumes up to 100 strict successors in canonical, original,
+  driver and occurrence order. Charge each raw key including repeats and denials, with one live membership
+  point per key. The first readable pair settles the group. Keep only its emitted flag and the last raw key
+  in the private frontier. A full range always needs another seek. A short range under a valid cut proves EOF.
+- One [proof](direct-collection-points.sql) checks both primary keys for each of up to 100 supports.
+  Range and proof both pay fresh disclosure of original and terminal. The ordinary empty-inverse profile
+  pays one additional candidate per pair and six points per distinct Subject plus viewer and checkout.
+  Other profiles pay the batch Access formula and identity points. Never infer a grant from a saved support.
+- [Change detection](direct-collection-affected.sql) uses two indexed prefix probes per distinct changed ID
+  (up to 100), covering denied and excluded supports too. Search owns complete change coverage, reader
+  validity and order. Current page proofs alone cannot certify an unchanged result.
+
 ## Public Collection discovery summaries
 
 Both public-discovery snapshots carry the original request deadline through checkout, BEGIN, queries,
