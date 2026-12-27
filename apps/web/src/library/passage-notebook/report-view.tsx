@@ -15,10 +15,11 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { downloadLocalBlob } from '../../shell/local-download';
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { observationLimit } from '../continue/comparison-notes';
 import { ComparisonReference } from '../continue/comparison-reference';
 import type { Comparison } from '../continue/passage-directory-return';
-import { reportLimit, reviewReport, type Place, type ReportEntry, type ReportRead } from './report';
+import { reportLimit, reviewReport, type Place, type ReportEntry, type ReportPreview, type ReportRead } from './report';
 
 type Props = {
   locale: Locale;
@@ -33,7 +34,7 @@ type Props = {
 export function useReadingReport({ locale, resume, disabled, revoked, request, denied, change }: Props) {
   const [rows, setRows] = useState<ReportEntry[]>(resume ?? []);
   const [open, setOpen] = useState(false);
-  const [preview, setPreview] = useState<string>();
+  const [preview, setPreview] = useState<ReportPreview>();
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const operation = useRef<AbortController | null>(null);
@@ -54,7 +55,8 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
         ? body.current?.querySelector<HTMLElement>('[data-entry="' + focus.current + '"]')
         : body.current;
       target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: 'nearest' });
+      if (target === body.current) target?.closest('[role="dialog"]')?.scrollTo(0, 0);
+      else target?.scrollIntoView({ block: 'center' });
       focus.current = undefined;
     });
     return () => cancelAnimationFrame(frame);
@@ -103,12 +105,12 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
         return setNotice(m.library_passage_error());
       }
       setRows(next.entries);
-      if (next.text !== preview) {
+      if (next.preview.text !== preview?.text) {
         if (preview) setNotice(m.library_report_recheck());
-        setPreview(next.text);
+        setPreview(next.preview);
         return;
       }
-      downloadLocalBlob(new Blob([preview], { type: 'text/plain;charset=utf-8' }), 'rezics-reading-report.txt');
+      downloadLocalBlob(new Blob([preview.text], { type: 'text/plain;charset=utf-8' }), 'rezics-reading-report.txt');
       setNotice(m.library_export_downloaded());
     } catch {
       if (!controller.signal.aborted) setNotice(preview ? m.library_export_save_failed() : m.library_passage_error());
@@ -175,8 +177,16 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
             <div className="space-y-2">
               <p className="font-medium">{m.library_export_privacy()}</p>
               <div dir="auto" className="rounded-lg bg-muted/50 p-3 leading-relaxed whitespace-pre-wrap">
-                {preview}
+                {preview.summary}
               </div>
+              <details>
+                <LibraryDisclosureSummary>
+                  {m.sources_references()} · {peers.length}
+                </LibraryDisclosureSummary>
+                <div className="py-2 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
+                  {preview.references}
+                </div>
+              </details>
             </div>
           ) : (
             <ol className="divide-y">
@@ -188,7 +198,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    className="max-sm:min-w-11"
+                    className="aria-disabled:opacity-35 max-sm:min-w-11"
                     title={label}
                     aria-label={label + ' · ' + ordinal}
                     focusableWhenDisabled
@@ -302,5 +312,5 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
       )}
     </ResponsiveDialog>
   );
-  return { rows, add, control, dialog, reset };
+  return { rows, add, control, dialog };
 }
