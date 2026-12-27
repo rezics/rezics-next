@@ -471,7 +471,20 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         title: `Night ${day} · ${day % 2 ? 'Departure' : 'Return'}`,
         licence: 'LicenseRef-rezics-terms',
         subjectIds: [],
-        body: fromPlainText(`Night ${day}. The lights are on at both ends of the crossing.`, 'blocks'),
+        body:
+          day === 1
+            ? fromMarkdown(
+                [
+                  'Night 1. The lights are on at both ends of the crossing.',
+                  'Under the pier Mara found the **brass** lantern. Someone had scratched a rhyme into the glass.',
+                  'One bell for the pilot, one bell for the crew. One bell for the child in the little canoe.',
+                  'One bell for the ferryman, one bell for the fare. One bell for the passenger no longer there.',
+                  'One bell on the water, one bell on the shore. One bell for the stranger who knocked at the door.',
+                  'One bell for a secret, one bell for a lie. One bell for a boat on a river gone dry.',
+                  'Only the thirteenth bell could bring her home.',
+                ].join('\n\n'),
+              )
+            : fromPlainText(`Night ${day}. The lights are on at both ends of the crossing.`, 'blocks'),
       });
     }
   }
