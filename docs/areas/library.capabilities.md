@@ -150,7 +150,7 @@ example covers only the first change of authority.
 - [Library collections](../../apps/web/src/stories/library/collections/library-collections.stories.tsx)
   `#CreateValid` `#CreateInvalid` `#CreatePending` `#CreateFailed` `#NoCollections` `#ManyCollections`
   `#PreviewMembers` `#PreviewPending` `#PreviewUnavailable` `#PinAndUnpin` `#MovePinnedCollection`
-  `#PinConflict` `#PinAtCapacity` `#SelectorOpen` `#CollectionsAndPinsUnavailable`
+  `#PinConflict` `#PinAtCapacity` `#SelectorOpen` `#CollectionsAndPinsUnavailable` `#ListRefused`
   `#LongCollectionTitles` `#Unavailable` `#Error` `#PinsUnavailable` `#LibraryNoPins`
   `#LibraryThreePins` `#LibraryNinePins` `#CollectionsNoPins`
 
@@ -168,13 +168,15 @@ example covers only the first change of authority.
   `#StaleDelete`
 - [Library copies](../../apps/web/src/stories/library/copies/library-copies.stories.tsx)
   `#ManyCopies` `#None` `#OneCopy` `#LongContent` `#UnsupportedProfile` `#KnownHistoricalLabels`
-  `#UnknownFormat` `#ExactCapturedStatusEdit` `#EmptyLaterPage` `#DeniedDetail` `#Unavailable`
+  `#UnknownFormat` `#ExactCapturedStatusEdit` `#EmptyLaterPage` `#DeniedDetail` `#InventoryRefused` `#Unavailable`
   `#Error` `#RequiredReleaseUnavailable` `#HeadRenamedPairRetired`
 - [Library entries](../../apps/web/src/stories/library/personal-library/library-entries.stories.tsx)
   `#SignedIn` `#ExposureOpen` `#ExposureClosed` `#StateFilterCleared` `#FilteredEmpty`
   `#UndoAfterShelfRemoval` `#RestoreOccupied` `#RestoreStale` `#RestoreExpired` `#UndoRestored`
   `#SelectedLabelChoice` `#TypeSelected` `#TypeNoMatch` `#TypePickerUnavailable` `#SelectedLoadedPage`
-  `#ChosenColumns`
+  `#ChosenColumns` `#SelectionRefused`
+- [Removal report and Undo](../../apps/web/src/stories/library/entries/library-bulk-operation-recovery.stories.tsx)
+  `#EligibleRemoval` `#RestoreFromReport`
 - [Library entry undo](../../apps/web/src/stories/library/entries/library-entry-undo.stories.tsx)
   `#NoJavaScriptUndo`
 - [Library label shelf](../../apps/web/src/stories/library/labels/library-label-shelf.stories.tsx)
@@ -208,12 +210,12 @@ example covers only the first change of authority.
   `#ProfileUnits` `#EmptyChanges` `#CompletedAmountHistory` `#SparseHistory` `#RetiredPair`
   `#HistoricScalar` `#Unavailable` `#UnresolvedUnit` `#WithheldSummaries` `#SignedIn`
   `#ProfileUnitsRecordingUnavailable` `#DeclaredRecordingRefused` `#LongContent`
-  `#OriginalHistoryUnknownMeaning` `#Error` `#OpaqueCursor`
+  `#OriginalHistoryUnknownMeaning` `#Error` `#OpaqueCursor` `#SessionAccessLost`
 - [Library progress](../../apps/web/src/stories/library/progress/library-progress.stories.tsx)
   `#SignedIn` `#FilteredLaterPageEmpty` `#UnknownUnitLongTitles` `#Unavailable`
   `#ExplicitVersionChoice` `#UnsupportedProfile` `#UnknownUnitDetailsOpen` `#ExposureOpen`
   `#ExposureClosed` `#Empty` `#Error` `#ActiveSessionReturn` `#ActiveSessionsRefused`
-  `#ActiveAccessLost` `#WorkDiscoveryRecovery`
+  `#ActiveAccessLost` `#WorkDiscoveryRecovery` `#NoSessions`
 - [Private diary](../../apps/web/src/stories/library/private-data/private-diary.stories.tsx)
   `#YearOnlyUnallocated` `#EmptyYear` `#PreparingOrUnavailable` `#PastMonth` `#BusyHistory`
   `#ReadingTimeline` `#NovemberJournal` `#PrivateWriting` `#LongMultilingualNote` `#FirstUse`
@@ -241,7 +243,7 @@ example covers only the first change of authority.
   `#KindChoicesUnavailable` `#KindChoicesNextPage`
 - [Library following](../../apps/web/src/stories/library/following/library-following.stories.tsx)
   `#SignedIn` `#Empty` `#HiddenTarget` `#UnfollowFailure` `#Unavailable` `#Error` `#UnfollowMenu`
-  `#InactivePage` `#AfterLastUnfollow`
+  `#InactivePage` `#AfterLastUnfollow` `#FirstListRecovery`
 - [Library log](../../apps/web/src/stories/library/published-logs/library-log.stories.tsx)
   `#SignedIn` `#SignedOut` `#Refused` `#Withdrawn` `#UnavailableRecovery`
 - [Library logs patterns](../../apps/web/src/stories/library/published-logs/library-logs-patterns.stories.tsx)

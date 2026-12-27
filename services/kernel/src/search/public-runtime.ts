@@ -63,6 +63,7 @@ import { OpenSearchError, type OpenSearch, type SearchRequestOptions } from './o
 import type { CreditSearchSource } from './credit-search.ts';
 import type { BookFacetProperty, FacetDiscoveryProvider } from './facet-discovery-native.ts';
 import { createFacetNativeOperations } from './facet-discovery-operations.ts';
+import { facetConsumerAdapter } from './facet-discovery-runtime.ts';
 import type { FacetAccessObservationPort } from './facet-access-port.ts';
 import { createScopedFacetApplication } from './scoped-facet-application.ts';
 import { createQueryPrivacyConsumer, type QueryPrivacyConsumer } from './query-privacy-consumer.ts';
@@ -404,7 +405,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   ) {
     const physicalTarget = subjectIndexName(config.prefix, generation);
     return createFacetNativeOperations({
-      ...(prepare && { prepare }),
+      ...facetConsumerAdapter(generation, (context) => subjectOperations(physicalTarget, current, context), prepare),
       pool: config.pool,
       routeKey: config.routeKey,
       access: config.access,
@@ -414,30 +415,6 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       binding,
       subjects: nativeSource,
       scopedFacets,
-      retireFacet: async (queried, context) => {
-        const handle = await subjectOperations(physicalTarget, current, context);
-        await handle.closeObservation(queried, context);
-      },
-      query: async (queried, context, property, support) => {
-        const handle = await subjectOperations(physicalTarget, current, context);
-        if (property === undefined) return handle.query(queried, context);
-        if (!handle.executeFacetPopulation) notReady();
-        return handle.executeFacetPopulation(queried, property, context, support);
-      },
-      capture: async (plan, snapshot, context, facetObservation) => {
-        const handle = await subjectOperations(physicalTarget, current, context);
-        return handle.capture(
-          {
-            plan: { ...plan, generation },
-            snapshot,
-            ...(facetObservation && { facetObservation }),
-            ...(prepare &&
-              plan.facetPopulation &&
-              (!facetObservation || facetObservation.kind === 'replacement') && { scheduleFacet: true as const }),
-          },
-          context,
-        );
-      },
       async repair(job, context) {
         const digest = job.consumer.meaningDigest;
         const release = digest === null ? null : (await requestMeaning(context, digest))?.release;

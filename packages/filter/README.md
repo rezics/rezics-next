@@ -73,6 +73,40 @@ Each owner predicate counts as one leaf. Each statement counts as one leaf plus 
 admission expands it and checks the expanded document against the same limits. A `not` cannot directly contain another
 `not`.
 
+## Subject search within a Collection
+
+Use `parseSubjectFilter(input)` for the Subject request. It returns a `SubjectFilter` with a full
+`filter` and a `kind` of `catalogue`, `realm` or `collection`. The Collection branch also supplies
+`collectionId` and a catalogue `residual`. Check the branch before using either.
+
+```ts
+const parsed = parseSubjectFilter(input);
+if (parsed.kind === 'collection') {
+  const admitted = admitCollectionFilter(parsed.filter, release, { spoilerThreshold: 0 });
+  // Bind admitted.collectionId to the authorized source and evaluate admitted.residual there.
+}
+```
+
+A `CollectionLeaf` is exactly `{ collection: { id } }`. Use a lowercase
+[natively routable UUID](../../services/kernel/src/route/contract.ts) (v7 or v8 with variant 8, 9, a or b).
+The full `CollectionFilterDocument` must contain exactly one such leaf, alone or reached through
+only `and` nodes. Repeated IDs still count as repeated anchors. A Collection under `or` or `not`,
+an owner predicate, a Realm filter, a result kind or a rating question cannot form this request.
+Rating population is separate from membership. Catalogue-only, Discovery and saved-definition
+parsers reject Collection leaves.
+
+Pass the original parsed tree to `admitCollectionFilter`. It accepts the existing `saved`, `inverse`
+and `spoilerThreshold` options and returns a `CollectionFilter` with the expanded tree and residual.
+Membership costs one leaf. Admission charges saved expansions and implicit qualifiers at their
+original positions before extracting the residual. Rebuilding a request from the residual can
+lose depth and error locations. The residual omits empty conjunctions left by extraction and unwraps
+a conjunction reduced to one sibling. Alternatives and negations survive intact. A negative-only
+residual is still constrained by membership. An undefined residual means membership alone.
+
+Keep the Collection condition with its [native source](../../docs/search/sources.md#personal-library-and-collection-members).
+The grammar establishes neither permission nor an execution plan. A residual alone cannot authorize
+a broader fallback. See the [focused cases](test/collection.test.ts).
+
 ## Admission and saved filters
 
 `parseFilter` checks structure and returns a fresh `FilterDocument`. `admitFilter` expands saved filters, then checks
@@ -131,7 +165,12 @@ The holding's optional kind and status remain independent data operands; supplyi
 Actual entry point signatures are:
 
 ```ts
-export type FilterAdmissionOptions = { saved?: boolean; owner?: true };
+export type FilterAdmissionOptions = {
+  saved?: boolean;
+  owner?: true;
+  inverse?: true;
+  spoilerThreshold?: SpoilerThreshold;
+};
 export function parseFilter(input: unknown): FilterDocument;
 export function admitFilter(
   filter: FilterDocument,
@@ -169,7 +208,7 @@ native Search planner. Private owner operands must not enter the public per-home
 The entry point also retains `FILTER_LIMITS`, `FilterError`, `positiveFilter`, `relationFacetProperty`, `facetProperties`
 and the `FieldErrorCode`, `FilterProblem`, `FilterRange`, `FilterQualifier`, `FilterStatement`, `FilterDocument`,
 `FilterRelease` and `FilterValidationError` types. `OwnerLeaf` and `FilterAdmissionOptions` are the additive types;
-`walkFilter` is the additive structural traversal. There is no second Filter union or JSON schema.
+`walkFilter` is the additive structural traversal. The request extensions share the same parser and release admission.
 
 ## Execution admission and conformance
 

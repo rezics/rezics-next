@@ -1,5 +1,6 @@
 import canonicalize from 'canonicalize';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
+import { FILTER_LIMITS } from '@rezics/filter';
 import { recoveryCut, type RecoveryCut } from '../recovery-cut.ts';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
 import { executeCatalogueSearch } from './catalogue-search.ts';
@@ -130,6 +131,15 @@ function hasFacetScope(filter: unknown, scope: NonNullable<FacetRequest['scope']
     'id' in leaf &&
     typeof leaf.id === 'string' &&
     leaf.id.toLowerCase() === scope.id.toLowerCase()
+  );
+}
+
+/** Privacy classification only. The shared request grammar admits the complete tree. */
+function hasCollectionScope(filter: unknown, depth = 0): boolean {
+  if (!filter || typeof filter !== 'object' || depth > FILTER_LIMITS.depth) return false;
+  return (
+    'collection' in filter ||
+    ('and' in filter && Array.isArray(filter.and) && filter.and.some((item) => hasCollectionScope(item, depth + 1)))
   );
 }
 
@@ -352,6 +362,8 @@ export function searchRoutes<App>(
       async ({ body: input, authorize, admission, job, actor, set }) => {
         const bookTopicPreview = actor.kind === 'anonymous' && isBookTopicSample(input);
         const { emptyRecovery: recoveryPreference, facetPreview, ...body }: SearchRequestFields = input;
+        const collection = hasCollectionScope(body.filter);
+        if (collection) set.headers['cache-control'] = 'private, no-store';
         async function withFacetPreview<Page extends DiscoveryHttpPage | SearchHttpResponse>(page: Page) {
           if (!facetPreview || body.geo !== undefined) return page;
           const discoveryPage = 'hits' in page;
@@ -445,6 +457,12 @@ export function searchRoutes<App>(
             if (!groupsOpened) await openBook();
           } else if (!publicBook) await admitSearchGroup(actor, job, 'search');
           if (geoClusters === undefined) checkSearchFields(input);
+          if (collection) {
+            for (const key of ['representation', 'prepareShare', 'facetPreview', 'emptyRecoveryActions'] as const) {
+              if (input[key] !== undefined)
+                throw new ProblemError('unsupported_query', { errors: [{ pointer: `/${key}`, code: 'unsupported' }] });
+            }
+          }
           if (
             body.population !== undefined ||
             body.representation === 'discovery-v1' ||
@@ -472,19 +490,19 @@ export function searchRoutes<App>(
             permit,
           );
         }
+        async function admitCatalogue(permit: AdmissionYield) {
+          const check = await prepare(permit);
+          if (
+            !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
+              deadlineError: () => new ProblemError('deadline_exceeded'),
+            }))
+          )
+            throw new ProblemError('forbidden');
+        }
         if (geoClusters !== undefined) {
           return admission.run('normal', job, async (permit) => {
             const { needsAdvanced } = await admitOpening();
-            const admitCatalogue = async () => {
-              const check = await prepare(permit);
-              if (
-                !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
-                  deadlineError: () => new ProblemError('deadline_exceeded'),
-                }))
-              )
-                throw new ProblemError('forbidden');
-            };
-            await admitCatalogue();
+            await admitCatalogue(permit);
             const scopeAccess = routeAccess();
             if (!search || !scopeAccess) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
             if (actor.kind !== 'account') throw new ProblemError('platform_closed');
@@ -514,7 +532,7 @@ export function searchRoutes<App>(
                 async complete() {
                   await admitSearchGroup(actor, job, 'search');
                   if (needsAdvanced) await admitSearchGroup(actor, job, 'search_advanced');
-                  await admitCatalogue();
+                  await admitCatalogue(permit);
                 },
               }),
             );
@@ -974,14 +992,8 @@ export function searchRoutes<App>(
         }
         async function catalogue(): Promise<SearchHttpResponse> {
           return runBookCatalogueRead(admission, job, async (permit, composed) => {
-            const { publicBook } = await admitOpening();
-            const check = await prepare(permit);
-            if (
-              !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
-                deadlineError: () => new ProblemError('deadline_exceeded'),
-              }))
-            )
-              throw new ProblemError('forbidden');
+            const { publicBook, needsAdvanced } = await admitOpening();
+            await admitCatalogue(permit);
             if (!search) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
             const realmAccess = body.population ? routeAccess() : undefined;
             if (body.population && !realmAccess)
@@ -1008,7 +1020,7 @@ export function searchRoutes<App>(
                   }
                 : {}),
               context: {
-                emptyRecovery: body.geo === undefined,
+                emptyRecovery: !collection && body.geo === undefined,
                 deadline: job.deadline,
                 ...(scopeOptions ? { scope: scopeOptions } : {}),
                 ...(publicBook && scopeAccess?.prepareReadDecisions
@@ -1019,6 +1031,12 @@ export function searchRoutes<App>(
                 ...(realmAccess ? { realmAuthority: { access: realmAccess, actor } } : {}),
               },
             });
+            if (collection) {
+              await admitSearchGroup(actor, job, 'search');
+              if (needsAdvanced) await admitSearchGroup(actor, job, 'search_advanced');
+              await admitCatalogue(permit);
+              return completed;
+            }
             const emptyRecovery =
               body.geo === undefined
                 ? await recoveryForPage(

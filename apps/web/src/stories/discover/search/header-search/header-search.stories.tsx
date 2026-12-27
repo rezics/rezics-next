@@ -130,7 +130,7 @@ export const ScopedAccessibleNaming: Story = {
 
     const visibleName = trigger.innerText.replace(/\s+/gu, ' ').trim();
     await expect(trigger).toHaveAccessibleName(visibleName);
-    await expect(trigger).toHaveAttribute('aria-label', visibleName);
+    await expect(visibleName).toBe(m.header_search_in_scope({ scope: scope.name }));
     await expect(trigger).toHaveAccessibleDescription(m.header_search_keyboard_help());
     await expect(input).toHaveAttribute('aria-label', m.search_label());
     await expect(input).toHaveAttribute('placeholder', m.header_search_in_scope({ scope: scope.name }));
@@ -143,13 +143,14 @@ export const ScopedAccessibleNaming: Story = {
       throw new globalThis.Error('The scoped search field lost its keyboard help description.');
     }
 
-    await userEvent.type(expandedInput, 'Scoped draft');
+    const draft = 'Notes from the illustrated atlas of railway stations and harbour towns';
+    await userEvent.type(expandedInput, draft);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(trigger).toBeVisible());
     const queryName = trigger.innerText.replace(/\s+/gu, ' ').trim();
-    await expect(queryName).toBe(`${scope.name} · Scoped draft`);
+    await expect(queryName).toBe(`${scope.name} · ${draft}`);
     await expect(trigger).toHaveAccessibleName(queryName);
-    await expect(trigger).toHaveAttribute('aria-label', queryName);
+    await expect(trigger).toHaveFocus();
     await expect(trigger).toHaveAccessibleDescription(m.header_search_keyboard_help());
     await expect(canvas.getByRole('button', { name: queryName })).toBeVisible();
   },

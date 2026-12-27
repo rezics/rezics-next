@@ -149,6 +149,7 @@ test('independent HeaderSearch instances own unique forms and shortcut help', ()
       createElement(HeaderSearch, {
         locale: 'en',
         keyboardShortcut: true,
+        presentation: 'icon',
         scope: { kind: 'Collection', id: 'reading', name: 'Reading list' },
       }),
     ),
@@ -157,10 +158,8 @@ test('independent HeaderSearch instances own unique forms and shortcut help', ()
   const ids = Array.from(document.querySelectorAll('[id]'), (node) => node.id);
   expect(new Set(ids).size).toBe(ids.length);
   const triggers = Array.from(document.querySelectorAll('button[aria-keyshortcuts]'));
-  expect(triggers.map((trigger) => trigger.getAttribute('aria-label'))).toEqual([
-    'A visible draft',
-    m.header_search_in_scope({ scope: 'Reading list' }),
-  ]);
+  expect(triggers[0]!.textContent).toBe('A visible draft');
+  expect(triggers[1]!.getAttribute('aria-label')).toBe(m.header_search_in_scope({ scope: 'Reading list' }));
   const helpIds = new Set<string>();
   const forms = new Set<Element>();
   for (const trigger of triggers) {

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import { ProblemError } from '../../src/http/problem-error.ts';
 import type { RealmRankOrderObservation, RealmRankOrderSource } from '../../src/rating/realm-rank.ts';
+import { createRankTailSource, readRankTail } from '../../src/rating/realm-rank-tail.ts';
 import { createRankObservations } from '../../src/rating/realm-rank-observation.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { decodeRatingCursor } from '../../src/search/rating-cursor.ts';
@@ -181,30 +182,11 @@ test('canonical name ties oppose legacy descending UUID order across first, next
 const after = { score: '0.0000', name: 'The Tempest', subjectId: id(1) };
 const second = '018f0000-0000-7000-8000-00b000000002';
 
-function scoredOpening(
-  count: number,
-  options: {
-    firstPage?: boolean;
-    retained?: boolean;
-    orphan?: boolean;
-    stale?: boolean;
-    misrouted?: boolean;
-    changeAtClose?: 'position' | 'publication';
-    denyAt?: number;
-    allowance?: number;
-  } = {},
-) {
-  const homes = Array.from({ length: count }, (_, i) => ({
-    partition: 10 + i,
-    epoch: 1,
-    position: '7',
-    generation: '2',
-  }));
-  const scoredHomes = homes
-    .slice(0, 2)
-    .map((entry) => ({ ...entry, canonicalGeneration: '2', canonicalRevision: '1' }));
-  if (options.retained) scoredHomes.push({ ...scoredHomes[0]!, partition: 4095 });
-  const observed: RealmRankOrderObservation = {
+function rankObservation(
+  homes: RealmRankOrderObservation['canonicalPopulation']['homes'],
+  scoredHomes: RealmRankOrderObservation['scoredHomes'],
+): RealmRankOrderObservation {
+  return {
     populationId,
     questionPublication: 'published',
     questionProvenance: context.questionProvenance,
@@ -229,6 +211,32 @@ function scoredOpening(
     publicationGeneration: context.publicationGeneration,
     scoredHomes,
   };
+}
+
+function scoredOpening(
+  count: number,
+  options: {
+    firstPage?: boolean;
+    retained?: boolean;
+    orphan?: boolean;
+    stale?: boolean;
+    misrouted?: boolean;
+    changeAtClose?: 'position' | 'publication';
+    denyAt?: number;
+    allowance?: number;
+  } = {},
+) {
+  const homes = Array.from({ length: count }, (_, i) => ({
+    partition: 10 + i,
+    epoch: 1,
+    position: '7',
+    generation: '2',
+  }));
+  const scoredHomes = homes
+    .slice(0, 2)
+    .map((entry) => ({ ...entry, canonicalGeneration: '2', canonicalRevision: '1' }));
+  if (options.retained) scoredHomes.push({ ...scoredHomes[0]!, partition: 4095 });
+  const observed = rankObservation(homes, scoredHomes);
   const costs = { selections: 0, captures: 0, entries: 0, reservations: 0, rows: 0 };
   const seeks: { partition: number; args: unknown[] }[] = [];
   // Fake the fixed authority, both inventories and the database results. Keep the
@@ -384,114 +392,163 @@ test('an unscored seek cannot disclose a scored tuple from a different partition
   await expect(f.run()).rejects.toMatchObject({ code: 'index_not_ready' });
 });
 
-test('the last scored page retires consecutive zero-score repeats so the tied unscored work fits on Next', async () => {
-  const { source, ratings, hits, run } = fixture();
-  const name = 'The Tempest';
-  const unscored = '018f0000-0000-7000-8000-00b000000012';
-  const scored = Array.from({ length: 11 }, (_, index) => id(index + 1));
-  const template = hits[0]!;
-  const figure = (subjectId: string) => ({
-    subjectId,
-    count: 5,
-    mean: 0,
-    score: 0,
-    priorEpoch: 17,
-    revision: '1',
-    asOf: context.asOf,
-  });
-  hits.length = 0;
-  for (const subjectId of [...scored, unscored]) {
-    source.put({
-      id: subjectId,
-      type: 'schema:Book',
-      visibility: 'visible',
-      redirect: null,
-      securityRevision: 1,
-      labels: [{ language: 'en', value: name }],
-      aliases: [],
-      descriptions: [],
-      statements: [],
+for (const count of [14, 64])
+  test(`unscored tail after ${count} zero scores reaches the four-vote namesake`, async () => {
+    const { source, ratings, hits, run } = fixture();
+    const name = 'The Tempest';
+    const unscored = id(count + 1);
+    const other = '018f0000-0000-7000-8000-00b000000012';
+    const scored = Array.from({ length: count }, (_, index) => id(index + 1));
+    const template = hits[0]!;
+    const figure = (subjectId: string) => ({
+      subjectId,
+      count: 5,
+      mean: 0,
+      score: 0,
+      priorEpoch: 17,
+      revision: '1',
+      asOf: context.asOf,
     });
-    if (subjectId !== unscored)
-      hits.push({
-        ...template,
+    hits.length = 0;
+    for (const subjectId of [...scored, unscored, other]) {
+      source.put({
         id: subjectId,
-        sort: [0, name, subjectId],
-        figure: { ...figure(subjectId), questionId: context.questionId, populationId },
+        type: 'schema:Book',
+        visibility: 'visible',
+        redirect: null,
+        securityRevision: 1,
+        labels: [{ language: 'en', value: name }],
+        aliases: [],
+        descriptions: [],
+        statements: [],
       });
-  }
-  const homes = await Promise.all(
-    [10, 11, 12].map(async (partition) => ({
-      partition,
-      epoch: 1,
-      generation: '1',
-      position: String((await source.read(partition, [])).position),
-    })),
-  );
-  const canonicalPopulation: RealmRankOrderObservation['canonicalPopulation'] = { homes, generation: '1' };
-  const native: Pick<RealmRankOrderSource, 'readCanonicalPartition'> = {
-    async readCanonicalPartition(_actor, { partition, after, limit }) {
-      const ids = partition === 10 ? scored : partition === 11 ? [unscored] : [];
-      const candidates = ids
-        .filter((id) => !after || id > after.id)
-        .slice(0, limit)
-        .map((id) => ({
-          id,
-          name,
-          securityRevision: 1,
-          proof: {
-            subjectId: id,
-            scored: id !== unscored,
-            figure: id === unscored ? null : figure(id),
-            updating: false as const,
-          },
-        }));
-      return { partition, epoch: 1, position: (await source.read(partition, [])).position, candidates };
-    },
-  };
-  let withholdThird = false;
-  const windows: number[] = [];
-  ratings.readUnscored = async (query, context, request) => {
-    const page = await readRealmRatingCanonical(
-      {
-        native: native as RealmRankOrderSource,
-        observed: { canonicalPopulation } as RealmRankOrderObservation,
-        query: { ...query, authority: { actor: { kind: 'anonymous' } } as NonNullable<RealmRatingQuery['authority']> },
-        context,
-        prefix: 'realm-',
-        budget: { reserve() {}, window: (size) => size, consume: (size) => windows.push(size), canProbe: () => true },
-        disclose: async (rows) => rows.filter((hit) => !withholdThird || hit.id !== id(3)),
-      },
-      request,
+      if (scored.includes(subjectId))
+        hits.push({
+          ...template,
+          id: subjectId,
+          sort: [0, name, subjectId],
+          figure: { ...figure(subjectId), questionId: context.questionId, populationId },
+        });
+    }
+    const homes = await Promise.all(
+      [10, 11, 12].map(async (partition) => ({
+        partition,
+        epoch: 1,
+        generation: '1',
+        position: String((await source.read(partition, [])).position),
+      })),
     );
-    return { context, ...page };
-  };
-
-  let cursor: string | undefined;
-  for (const expected of scored.slice(0, 10)) {
-    const page = await run(cursor);
-    expect(page.subjects.map((subject) => subject.id)).toEqual([expected]);
-    cursor = page.next!;
-  }
-  // The first extra head is denied. Do not refill past it to a later scored row.
-  withholdThird = true;
-  const blocked = await run(cursor);
-  expect(await decodeRatingCursor(ring, binding, context, blocked.next!, 1000)).toMatchObject({
-    ok: true,
-    phase: 'unscored',
-    after: [name, id(2)],
+    const observed = rankObservation(homes, [{ ...homes[0]!, canonicalGeneration: '1', canonicalRevision: '1' }]);
+    let failure: 'pending' | 'stale' | 'short' | 'withdrawn' | 'moved' | 'denied' | undefined;
+    const windows: number[] = [];
+    const batches: string[][] = [];
+    // Model the bounded database result, not the implementation of its indexes.
+    // A whole run is one step. A short packet must carry a real empty seek.
+    const native: Pick<RealmRankOrderSource, 'readUnscoredCanonicalPartition'> = {
+      readUnscoredCanonicalPartition: createRankTailSource(
+        async (_actor, request, expected) => {
+          const { partition, after, limit } = request;
+          const home = homes[partition - 10]!;
+          const position = BigInt(home.position);
+          const client = {
+            async query(text: string) {
+              if (!text.includes('WITH RECURSIVE'))
+                return {
+                  rows: [
+                    {
+                      coverage: failure === 'stale' ? '2' : '1',
+                      publication: partition === 10 ? '1' : '0',
+                      revision: '1',
+                      pending: failure === 'pending',
+                    },
+                  ],
+                };
+              const local = partition === 10 ? [...scored, unscored] : partition === 11 ? [other] : [];
+              const next = local.filter((key) => !after || key > after.id);
+              const rows = [];
+              const step = (id: string | null, ranked = false, lastId = id) => ({
+                id,
+                name: id ? name : null,
+                securityRevision: id ? '1' : null,
+                ranked,
+                lastId,
+                lastName: lastId ? name : null,
+                valid: true,
+              });
+              if (next.length && scored.includes(next[0]!)) rows.push(step(next[0]!, true, scored.at(-1)!));
+              const available = next.filter((key) => !scored.includes(key));
+              for (const key of available.slice(0, limit)) rows.push(step(key));
+              if (available.length < limit && failure !== 'short') rows.push(step(null));
+              return { rows };
+            },
+          } as unknown as PoolClient;
+          return readRankTail(client, request, expected, { epoch: 1, position });
+        },
+        async (_actor, { partition, subjectIds }) => {
+          batches.push([...subjectIds]);
+          return {
+            partition,
+            epoch: 1,
+            position: BigInt(homes[partition - 10]!.position) + (failure === 'moved' ? 1n : 0n),
+            figures: subjectIds.map((subjectId) => {
+              const active = scored.includes(subjectId) && !(failure === 'withdrawn' && subjectId === id(count));
+              return { subjectId, scored: active, figure: active ? figure(subjectId) : null, updating: false };
+            }),
+          };
+        },
+      ),
+    };
+    ratings.readUnscored = async (query, context, request) => {
+      const page = await readRealmRatingCanonical(
+        {
+          native: native as RealmRankOrderSource,
+          observed,
+          query: {
+            ...query,
+            authority: { actor: { kind: 'anonymous' } } as NonNullable<RealmRatingQuery['authority']>,
+          },
+          context,
+          prefix: 'realm-',
+          budget: { reserve() {}, window: (size) => size, consume: (size) => windows.push(size), canProbe: () => true },
+          disclose: async (rows) => rows.filter((hit) => failure !== 'denied' || hit.id !== unscored),
+        },
+        request,
+      );
+      return { context, ...page };
+    };
+    let cursor: string | undefined;
+    const seen = [];
+    for (const key of scored) {
+      const page = await run(cursor);
+      seen.push(...page.subjects.map((subject) => subject.id));
+      await page.finalize();
+      cursor = page.next!;
+      if (seen.at(-1) !== key) break;
+    }
+    expect(seen).toEqual(scored);
+    expect(await decodeRatingCursor(ring, binding, context, cursor!, 1000)).toMatchObject({
+      ok: true,
+      phase: 'scored',
+      after: [0, name, id(count)],
+    });
+    if (count === 64) {
+      for (failure of ['pending', 'stale', 'short', 'withdrawn'] as const)
+        await expect(run(cursor)).rejects.toMatchObject({ code: 'index_not_ready' });
+      failure = 'moved';
+      await expect(run(cursor)).rejects.toMatchObject({ code: 'search_restart_required' });
+      failure = 'denied';
+      expect((await run(cursor)).subjects.map((subject) => subject.id)).toEqual([other]);
+      failure = undefined;
+    }
+    windows.length = 0;
+    batches.length = 0;
+    const next = await run(cursor);
+    expect(next.subjects.map((subject) => subject.id)).toEqual([unscored]);
+    expect(windows).toEqual([2]);
+    expect(batches.filter((batch) => batch.length)).toEqual([[unscored, id(1), id(count)], [other]]);
+    await next.finalize();
+    const final = await run(next.next!);
+    expect(final.subjects.map((subject) => subject.id)).toEqual([other]);
+    expect(final.next).toBeNull();
+    await final.finalize();
   });
-
-  withholdThird = false;
-  windows.length = 0;
-  const last = await run(cursor);
-  expect(last.subjects.map((subject) => subject.id)).toEqual([id(11)]);
-  expect(windows).toEqual([2, 1, 1]);
-  await last.finalize();
-  windows.length = 0;
-  const end = await run(last.next!);
-  expect(end.subjects.map((subject) => subject.id)).toEqual([unscored]);
-  expect(end.next).toBeNull();
-  expect(windows).toEqual([3, 3, 2]);
-  await end.finalize();
-});

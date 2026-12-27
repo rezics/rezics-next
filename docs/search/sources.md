@@ -17,8 +17,8 @@ remain readable even inside a negation. Never resolve a missing source as an emp
 
 The [filter types](../../packages/filter/src/filter.ts) and the [HTTP request](../../services/kernel/src/search/http/search-request.ts)
 determine the available operands. Discovery adds `kind`, `realm` and `ratingQuestion`.
-Do not put request-only resource references into saved or dynamic rules. The requirements below
-for arbitrary Collection and Zone clauses are not additional accepted public JSON fields.
+Subject catalogue requests can require one Collection. Keep resource references out of
+saved and dynamic rules.
 
 ### Personal Library and Collection members
 
@@ -29,11 +29,67 @@ for arbitrary Collection and Zone clauses are not additional accepted public JSO
   eligible occurrence of the canonical Subject. Keep duplicate occurrences editable at the
   source. Read an owner's authorized dynamic definition against current private facts and pins.
   For a different reader use only the complete, currently disclosed published result.
-- The [Library Scope port](../../services/kernel/src/search/library-scope-port.ts) and
-  [scoped facet admission](../../services/kernel/src/search/scoped-facet-admission.ts) serve
-  named operations. Broader Boolean composition with `{collection:{id}}` still requires native
-  evidence for the complete source, identical text and ordering and every remaining branch.
-  Do not intersect a public first page with the owner's IDs.
+
+### Search within one Collection
+
+Use `POST /v1/subjects:search` with the ordinary Subject response and no representation selector.
+The [request grammar](../../packages/filter/README.md#subject-search-within-a-collection)
+requires one positive Collection by itself or along an AND path. For example, a reader can
+request 50 Books ordered by one Realm's standard rating.
+
+```json
+{
+  "filter": {
+    "and": [
+      { "collection": { "id": "018f0000-0000-7000-8000-00a000000001" } },
+      { "type": { "in": ["schema:Book"] } }
+    ]
+  },
+  "sort": "rating",
+  "population": { "realm": "018f0000-0000-7000-8000-00b000000002" },
+  "limit": 50
+}
+```
+
+[Admission](../../services/kernel/src/search/request.ts) charges the whole expression, including
+the anchor. Require Search, advanced Search and Global Subject read. Use the verified Actor and
+Access for both Library and the selected Realm. [Library](../../services/kernel/src/library/direct-collection.ts)
+owns fresh native read times and actual Collection authorization. It supplies every eligible
+terminal once from a complete curated source or admitted sealed output. A duplicate,
+withheld original or non-Subject still consumes work. Authorize a selected Realm before
+reading members and close both authorities even for an empty result.
+
+[Execution](../../services/kernel/src/search/collection-search.ts) keeps the residual Boolean
+expression including exact quantities, direct tags and exclusions. Check text on current
+labels, aliases and descriptions with the installed analyzer. Apply every condition before
+ordering the complete selection. No text defaults to name, text defaults to relevance.
+Relevance reads the entire matching ID set in one keyed catalogue query. Name and Global
+rating ties use the installed name normalizer. [Rating](../../services/kernel/src/search/docs/rating-order.md)
+keeps the standard Realm order and Global card figures distinct. Require complete evidence
+for both scored and unscored rows.
+
+The [page](../../services/kernel/src/search/collection-order.ts) binds the viewer, exact request
+including limit, source supports, release, participating index, predicate outcomes, order
+and last tuple. Recompute on Next and repeat proof after projection. Return a full page or
+prove exhaustion. Keep responses private and uncached. Omit trending, supplemental recovery,
+share preparation and facet previews. [Scoped facets](../../services/kernel/src/search/scoped-facet-admission.ts)
+have separate authority. A ranked page supplies no aggregate.
+
+Concealed source returns 404. Unsupported shapes and proven source overflows return 422.
+This includes private rule evaluation, owner or mixed operands, descendant expansion, Geo
+and alternate sorts. Changed cuts require restart. Inconclusive evidence withholds the page
+with 503. No broader query, temporary owner results or saved grants are created.
+
+For `s` requested slots (1–100, default 20), each source seek reserves `B` keys including one
+exhaustion key, bounded by Library's 100 keys and `2s + 1`. Two source observations share
+`c = min(600, 6s + 3)` candidates. Relevance also reserves two complete keyed reads,
+so `2B + 2(B − 1) ≤ c`. At 50 slots that admits up to 75 placements for relevance and
+99 for other orders. Requesting 100 slots still admits at most 99 placements. These are
+candidate ceilings only. All [physical budgets](filtered-list-cost.md#budgets)
+remain release requirements. In particular the selected Realm's authority reads still exceed
+the one-backend statement target. Larger owner results need independent preparation admission.
+
+### Preparation authority
 
 [Library preparation admission](../library/owner-search.md#native-preparation-admission)
 allows at most one positive viewer-self presence or one viewer-owned Collection. The entire
