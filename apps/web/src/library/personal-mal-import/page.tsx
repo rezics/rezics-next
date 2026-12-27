@@ -778,7 +778,6 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
             label={m.library_mal_label_upload_id()}
             action={m.library_mal_label_reopen()}
             disabled={locked}
-            pattern="[0-9a-fA-F-]{36}"
             onOpen={(id) => {
               uploadId.current = id;
               void loadPage(id, 0);
