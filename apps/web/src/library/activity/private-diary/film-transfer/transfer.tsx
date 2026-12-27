@@ -12,7 +12,6 @@ import { adoptViewing, type Outcome, type Reader, type Selection } from './adopt
 import { PrivateJournalDraftNavigation } from '../draft-navigation';
 import { usePublicationNoteDraftNavigation } from '../../../publication-note-draft-navigation';
 import { Match, Reference } from './match';
-
 import { nextReview, queueWindow, initialView, Queue, Source } from './queue';
 import { restoreProgress, targetOf, type Decisions, type Decision } from './progress-file';
 import { ProgressDownload, ProgressUpload, SavedTarget } from './resume';
@@ -87,7 +86,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
     last.row.year === row.year
       ? { number: last.row.number, movie: last.selection.movie }
       : undefined;
-  const written = Array.from(decisions.values()).some((item) => item.kind === 'verified' || item.kind === 'changed');
+  const written = useRef(false);
   useLayoutEffect(() => {
     if (!open) return;
     const target =
@@ -186,6 +185,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
     if (!reader.current()) return;
     setResult(outcome);
     if (outcome === 'verified' || outcome === 'changed') {
+      written.current = true;
       record(ticket, { kind: outcome, sessionId: attempt.sessionId(), target: targetOf(choice) });
       if (outcome === 'verified') setLast({ row: ticket, selection: choice });
     }
@@ -195,13 +195,17 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
   const openSession = (id: string) => leave('/' + getLocale() + '/library/progress/' + id);
   const uncertain = result === 'uncertain';
   const title = m.library_diary_transfer_title();
+  function refreshHistory() {
+    if (written.current) void router.invalidate();
+    written.current = false;
+  }
   function changeOpen(next: boolean) {
     if (!next && busy) return;
     setOpen(next);
     if (!next && !uncertain) {
       back();
       opener.current = null;
-      if (written) void router.invalidate();
+      refreshHistory();
     }
   }
   return (
@@ -240,7 +244,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
                     setLast(undefined);
                     setComparison(undefined);
                     setResumeError(false);
-                    if (written) void router.invalidate();
+                    refreshHistory();
                     heading.current?.focus();
                   }}
                 >
@@ -310,6 +314,9 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
                 </p>
               )}
             </div>
+            {decision && 'sessionId' in decision && rows && (
+              <ProgressDownload reader={reader} rows={rows} decisions={decisions} />
+            )}
             {decision && 'sessionId' in decision && !result ? (
               <>
                 <CheckViewing
@@ -379,7 +386,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
                             ? m.library_diary_transfer_refused()
                             : m.library_diary_transfer_consent()}
                 </p>
-                {uncertain && command && rows && (
+                {uncertain && !busy && command && rows && (
                   <ProgressDownload
                     reader={reader}
                     rows={rows}

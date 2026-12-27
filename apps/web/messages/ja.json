@@ -9387,7 +9387,7 @@
   "library_film_queue_check": "鑑賞記録を確認",
   "library_film_queue_compare": "保存した参照情報です。書き込まずに現在の作品、版、完了状態と日付を確認できます。",
   "library_film_queue_conflict": "同じリンクの行に不一致あり",
-  "library_film_queue_counts": "残り {remaining} · 下書き {draft} · 要確認 {inspect} · 確認済み {done}",
+  "library_film_queue_leave": "移動前に進捗を保存",
   "library_film_queue_done": "確認済み",
   "library_film_queue_drafts": "下書き",
   "library_film_queue_inspect": "要確認",

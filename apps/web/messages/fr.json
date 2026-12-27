@@ -9387,7 +9387,7 @@
   "library_film_queue_check": "Vérifier la séance",
   "library_film_queue_compare": "Référence enregistrée. Vérifiez le film, la version, l’état et la date sans enregistrer.",
   "library_film_queue_conflict": "Lignes contradictoires pour ce lien",
-  "library_film_queue_counts": "{remaining} à traiter · {draft} brouillons · {inspect} à vérifier · {done} vérifiées",
+  "library_film_queue_leave": "Enregistrer la progression avant de quitter",
   "library_film_queue_done": "Vérifiées",
   "library_film_queue_drafts": "Brouillons",
   "library_film_queue_inspect": "À vérifier",
