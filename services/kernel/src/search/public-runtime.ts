@@ -6,7 +6,13 @@ import { takeCatalogueOpening, type CatalogueOpening } from './catalogue-opening
 import { prepareTerminalDiscoveryWindow } from './terminal-discovery-window.ts';
 import type { AssetFacetProperty } from './asset-facet.ts';
 import { retainAssetFacetValues, retainPublicClose } from './public-preparation-store.ts';
-import { bookRelevanceBound } from './book-relevance-bound.ts';
+import {
+  bookRelevanceBound,
+  confirmBookRelevance,
+  offerBookRelevance,
+  withinBookRelevance,
+  type PostingBound,
+} from './book-relevance-bound.ts';
 import { bookPageRelease } from './book-page-publication.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isDeepStrictEqual } from 'node:util';
@@ -242,6 +248,9 @@ function checkDeadline(context: PublicFilterConsumerContext): number {
   if (!Number.isSafeInteger(context.deadline) || remaining <= 0) throw new ProblemError('deadline_exceeded');
   return remaining;
 }
+
+// Only the native capture that proved this posting may start a ranked page under its bound.
+const rankedOpenings = new WeakMap<PublicFilterConsumerCapture, number>();
 
 export function searchBeforeDeadline(search: OpenSearch, context: PublicFilterConsumerContext): OpenSearch {
   return {
@@ -616,6 +625,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     checkDeadline(context);
     return current;
   }
+  const postings = new WeakMap<PublicFilterConsumerCaptureInput, { digest: string; bound: PostingBound }>();
   async function readTerminalWindow<
     Input extends PublicFilterConsumerCaptureInput | PublicSuggestionCaptureInput,
     Hit extends SubjectHit,
@@ -641,6 +651,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     const { release, active, target } = await openSubjectPublication(context, undefined, undefined, opening);
     if (plan.generation !== active) throw new ProblemError('search_restart_required');
     const search = requestSearch(context);
+    if (opening?.admitSortFormat && 'sort' in input && 'sort' in plan) {
+      offerBookRelevance(search, target, plan, (bound) => postings.set(input, { digest: release.digest, bound }));
+    }
     const window = await prepare(search, config.prefix, target, plan, context.deadline, opening?.admitSortFormat).catch(
       (error: unknown) => {
         if (error instanceof OpenSearchError && [400, 403, 404].includes(error.status)) return undefined;
@@ -1106,22 +1119,37 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     bindRequest(request, context, acceptedRelease, bookPage) {
       return track(async () => {
         checkDeadline(context);
+        const offered = postings.get(request.plan);
+        postings.delete(request.plan);
         const { release, active, target } = await subjectPublication(context, acceptedRelease, bookPage);
         if (request.plan.generation !== undefined && request.plan.generation !== active)
           throw new ProblemError('search_restart_required');
         const operations = requestHandle(await subjectOperations(target, release, context));
         const bounded = request.snapshot === 'bounded-relevance';
+        const posting =
+          bounded &&
+          acceptedRelease === undefined &&
+          offered &&
+          offered.digest === release.digest &&
+          offered.bound.target === target &&
+          isDeepStrictEqual(offered.bound.plan, request.plan)
+            ? offered.bound
+            : undefined;
         const readBound = () => bookRelevanceBound(requestSearch(context), target, request.plan.pageSize);
-        const opening = bounded ? await readBound() : null;
-        const snapshot = request.snapshot === 'bounded-relevance' ? (opening ? 'pit' : 'prepared') : request.snapshot;
+        const opening = bounded && !posting ? await readBound() : null;
+        const snapshot =
+          request.snapshot === 'bounded-relevance' ? (posting || opening ? 'pit' : 'prepared') : request.snapshot;
         const capture = await operations.capture({ plan: structuredClone(request.plan), snapshot }, context);
         if (bounded && capture.status === 'captured' && capture.queried.snapshot.kind === 'pit') {
           let verified = false;
           try {
-            verified =
-              opening !== null &&
-              capture.queried.consumer.incarnation === opening.uuid &&
-              isDeepStrictEqual(opening, await readBound());
+            const { incarnation, physicalTarget, meaningDigest } = capture.queried.consumer;
+            verified = posting
+              ? physicalTarget === target &&
+                meaningDigest === release.digest &&
+                (await confirmBookRelevance(requestSearch(context), posting, incarnation))
+              : opening !== null && incarnation === opening.uuid && isDeepStrictEqual(opening, await readBound());
+            if (verified && posting) rankedOpenings.set(capture, posting.count);
           } finally {
             if (!verified) await operations.closeObservation(capture.queried, context);
           }
@@ -1571,6 +1599,7 @@ export async function readPublicSearchPage<T>(options: {
   };
   try {
     let firstPitWindow = queried.snapshot.kind === 'pit';
+    const posting = captured && rankedOpenings.get(captured);
     const page = await collectRetainedUsefulPage({
       limit,
       prepared: queried.snapshot.kind === 'prepared',
@@ -1586,6 +1615,8 @@ export async function readPublicSearchPage<T>(options: {
         const result = await coverage.query(queried, refill);
         if (result.status === 'queried') {
           if (!sameObservation(queried, result.queried)) throw readiness();
+          if (firstPitWindow && posting !== undefined && !withinBookRelevance(result, posting, limit))
+            throw readiness();
           queried = result.queried;
           return { execution: result.execution, hits: result.result.hits, window: result.window };
         }

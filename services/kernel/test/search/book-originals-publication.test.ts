@@ -20,7 +20,10 @@ test('cold Subject publication discloses the originals and preserves relevance t
     const marker = `rankedbook${crypto.randomUUID().replaceAll('-', '').replace(/[0-9]/g, 'a')}`;
     const ids: string[] = [];
     for (let n = 0; n < 3; n++) ids.push((await createSubject('schema:Book', marker)).id);
-    expect(await waitForPublication(ids, deadline)).toEqual(published);
+    // The smallest three-page tie beyond the 2s+2 foreground preparation window.
+    const series: string[] = [];
+    for (let n = 0; n < 9; n++) series.push((await createSubject('schema:BookSeries', '北海渡口')).id);
+    expect(await waitForPublication([...ids, ...series], deadline)).toEqual(published);
     await pauseWhenCaughtUp(deadline);
     expect((await readFreshness(database.pool, consumer, { deadline })).behind).toBe(0);
     const projectionBuilds = async () =>
@@ -247,6 +250,23 @@ test('cold Subject publication discloses the originals and preserves relevance t
         if (typeof next !== 'string' || !next) throw new Error('A nonfinal ranked page requires a cursor');
         expect(next).not.toBe(cursor);
         cursor = next;
+      }
+    }
+    const titles = { ...query, text: '北海渡口', filter: { type: { in: ['schema:BookSeries'] } }, limit: 3 };
+    series.sort();
+    let next: string | undefined;
+    for (const offset of [0, 3, 6]) {
+      const result = await fixture.request('anonymous', 'POST', '/v1/subjects:search', {
+        ...titles,
+        ...(next && { cursor: next }),
+      });
+      expect(result.status, JSON.stringify(result.body)).toBe(200);
+      const expected = series.slice(offset, offset + 3).map((id) => expect.objectContaining({ id }));
+      expect(result.body.subjects).toEqual(expected);
+      if (offset === 6) expect(result.body.next).toBeNull();
+      else {
+        if (typeof result.body.next !== 'string' || !result.body.next) throw new Error('Missing Series cursor');
+        next = result.body.next;
       }
     }
     const prior = (await database.pool.query('SELECT id::text FROM search.public_filter_coverage_page')).rows;

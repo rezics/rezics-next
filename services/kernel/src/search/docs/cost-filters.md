@@ -150,8 +150,20 @@ Relay discovery, freshness, reconciliation and retirement use cross-partition SQ
   for the next page. A tuple already below the initial slot can only continue below it. This costs
   one additional index entry per published Book and no per-day or per-reader materialization.
   [Wrap and revision fixture](../../../test/search/growth-type-collection-rank.test.ts)
-- Book text relevance keeps prepared execution. Even two required terms with one common Book can have long,
-  interleaved posting lists. A short ranked window and a low total-hit threshold cannot bound that work.
+- A single public Book, Edition or Series Type and one relevance term can use a
+  [bounded ranked PIT](../book-relevance-bound.ts). A frequency hint can nominate a zero-hit probe before
+  terminal scoring. Count the union of the installed analyzer's tokens, including overlapping CJK bigrams,
+  without the Type restriction. Require exact completion on one primary with `s < count ≤ 3s`. Check UUID,
+  primary, history, settled checkpoint and refresh across capture. The original scored PIT query must return
+  an exact total within that bound and the corresponding first raw window. Each opening probe and first
+  ranking admits at most `256(s+1)` measured iterator steps. A refused probe still costs a dispatch.
+  A changed cut closes the opening. [Physical and cost cases](../../../test/search/book-relevance-serving.test.ts)
+  At 43 matches and 20 slots this replaces a discarded 43-hit ranking and 42 preparation rows with the probe
+  and 41 ranked rows. Next can reuse the unconsumed suffix and seek on the same PIT. Retention, current
+  original and terminal disclosure, consumption and close still apply to every page.
+  [Tied Series across three pages](../../../test/search/book-originals-publication.test.ts)
+- Other Book text relevance keeps the terminal, small-shard and prepared paths. Even two required terms with
+  one common Book can have long, interleaved posting lists. A short ranked window alone cannot bound that work.
   Preparation and serving each read current original and terminal identity witnesses for their raw Book hits.
   The opening query can reuse the immutable cut returned by native adoption after transfer to the observation.
   The page still requires current text and type disclosure, the execution join, alias verification and final Source observation.
