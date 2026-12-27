@@ -8,6 +8,8 @@ import { appendSql } from '../database/pg-parameters.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { guestCollectionLive } from './collection-guest.ts';
+export { guestCollectionAuthority } from './collection-guest.ts';
 import { hasPublicCollectionReader } from './anonymous-subject-read.ts';
 import { verifiedKernelExpiry } from './approved-identity.ts';
 import viewerRead from './collection-reader-cut.sql';
@@ -36,9 +38,10 @@ type BatchProfile = {
 };
 const profiles = new WeakMap<object, BatchProfile>();
 
-function currentReader({ actor, root, pool, deadline, viewer, roles }: BatchProfile) {
+function currentReader(profile: BatchProfile) {
+  const { actor, root, pool, deadline, viewer, roles } = profile;
   if (Date.now() >= deadline) return false;
-  if (viewer === null) return hasPublicCollectionReader(root, actor);
+  if (viewer === null) return hasPublicCollectionReader(root, actor) && guestCollectionLive(profile.source, profile);
   if (actor.kind !== 'account') return false;
   const reader = privateSubjectReader(root, actor, pool);
   return !!reader && (!roles || hasNativeRealmRoleReader(reader.realmRoles, pool));

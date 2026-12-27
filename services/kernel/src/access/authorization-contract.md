@@ -272,6 +272,17 @@ for every visit. Signed actors, commands, compiled plans and substituted callbac
 use that observation. [Interval coverage](../../test/access/subject-read-interval-currentness.test.ts)
 also exercises a hidden Subject with a live authenticated grant.
 
+For an ordered guest link to a stored unlisted curated Collection, the
+[native anonymous reader](collection-guest.ts) must reduce the installed unique
+`collection:read` policy to the public floor. The floor for this point requires an active,
+nonprivate Collection. The directory's public-only filter applies to discovery. Each
+[Library decision](../library/direct-collection-guest.sql) checks the Global partition,
+the Collections opening at a fresh Kernel instant, the point floor, curator and canonical cut
+in one statement. The locator supplies keys only. Open and close have separate one-use evidence
+and short deadlines starting before checkout. Each checks database elapsed time and wall expiry.
+The original reader retains the earliest exclusive gate expiry through delivery. A failed decision
+cannot switch profiles. Every Subject still requires its own disclosure proof.
+
 ### Resource pages
 
 `resourceAuthorizationPage({access, actor, action, context, anchor})` authorizes one action for

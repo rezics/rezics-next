@@ -13,11 +13,17 @@ import {
   type VisitorCollectionSource,
   type WorkAllowance,
 } from './contract/index.ts';
+import type { GuestCollection } from './direct-collection-guest.ts';
 import { collectionPoints } from './direct-collection-groups.ts';
 import { openCuratedReferences } from './direct-collection-ordered.ts';
 import { openPublishedReferences } from './direct-collection-output.ts';
 import { unavailable } from './direct-collection-proof.ts';
-import { type CollectionInput, visitCollection, visitCollectionClock } from './direct-collection-read.ts';
+import {
+  type CollectionInput,
+  visitCollection,
+  visitCollectionClock,
+  withCollectionLedger,
+} from './direct-collection-read.ts';
 import { openTitleOrder } from './direct-collection-title.ts';
 import { observeVisitorPairs } from './direct-collection-visitor.ts';
 
@@ -31,7 +37,7 @@ export async function openVisitorSource(
   metadata: NativeCollectionMetadata,
   opening: CollectionSourceLedger,
   count: number,
-  reauthorize: Check,
+  reauthorize: Check | GuestCollection,
 ): Promise<VisitorCollectionSource> {
   const { actor, pool, access } = input;
   const sealed = metadata.authority === 'activated_output';
@@ -41,7 +47,11 @@ export async function openVisitorSource(
     (!sealed && actor.kind === 'account' && actor.accountId === metadata.curatorAccountId)
   )
     unavailable();
-  const curated = sealed ? null : ((await openCuratedReferences(input, metadata, opening)) ?? unavailable());
+  const guest = typeof reauthorize === 'function' ? undefined : reauthorize;
+  if (guest && (actor.kind !== 'anonymous' || guest.metadata !== metadata || guest.count !== count)) unavailable();
+  const curated = sealed
+    ? null
+    : ((await openCuratedReferences(input, metadata, opening, guest?.pinned)) ?? unavailable());
   const references = curated ?? (await openPublishedReferences(input, metadata, opening, count));
   const initial = opening.receipt();
   let closed = false;
@@ -175,16 +185,22 @@ export async function openVisitorSource(
     },
     async close(allowance) {
       if (titleState === 'open' || titleState === 'busy') unavailable();
-      const closing = visitCollection(input, current(allowance), async (ledger, at) => {
+      const remaining = current(allowance);
+      closed = true;
+      if (typeof reauthorize !== 'function')
+        return withCollectionLedger(input, remaining, async (ledger) => {
+          await reauthorize.close(ledger);
+          return ledger.receipt();
+        });
+      return visitCollection(input, remaining, async (ledger, at) => {
         await reauthorize(ledger, at);
         const head = await references.head(ledger);
         if (!head) unavailable();
         if (head.digest !== references.pinned.digest) throw new ProblemError('stale_cursor');
         return ledger.receipt();
       });
-      closed = true;
-      return closing;
     },
   };
+  guest?.bind(source);
   return Object.freeze(source);
 }

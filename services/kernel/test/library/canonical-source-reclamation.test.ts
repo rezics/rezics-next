@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import retainedBinding from '../../src/library/collection-kind-preparation-scope.sql';
 import { canonicalSourceCallAllowance } from '../../src/library/canonical-source-bounds.ts';
 import { advanceCanonicalSourceCapture } from '../../src/library/canonical-source-store.ts';
+import { readCollectionPopulation } from '../../src/library/direct-collection.ts';
+import { ScopeWork, scopeAllowance } from '../../src/search/scope-work.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { createCollectionPresentationFixture } from './support/collection-presentation-fixture.ts';
 
@@ -89,7 +91,7 @@ test('a third and fourth curated edit replace detached copies through the native
   }
 }, 120_000);
 
-test('public and once-public edits reuse two slots while exact capture release remains possible', async () => {
+test('once-public edits reuse two slots, release exact captures and revoke open guest visits', async () => {
   const f = await createCollectionPresentationFixture();
   try {
     const { id } = await f.collection({ visibility: 'public' });
@@ -111,6 +113,7 @@ test('public and once-public edits reuse two slots while exact capture release r
       });
     const first = new Map<string, Awaited<ReturnType<typeof binding>>>();
     let interrupted: string | undefined;
+    let revision = 0;
     for (const [index, note] of ['A', 'B', 'C', 'D'].entries()) {
       const added = await f.send(f.owner.bearer, 'POST', `/v1/collections/${id}/members`, {
         target: { family: 'subject', id: subject.id },
@@ -152,6 +155,7 @@ test('public and once-public edits reuse two slots while exact capture release r
         [route, id],
       );
       const row = head.rows[0]!;
+      revision = row.revision;
       expect(row.placements).toBe(index + 1);
       expect(row.active).toBeLessThanOrEqual(2);
       if (index < 2) {
@@ -174,6 +178,36 @@ test('public and once-public edits reuse two slots while exact capture release r
       [route, interrupted],
     );
     expect(saved.rowCount).toBe(1);
+
+    // D now has four stored occurrences behind the unlisted link. Use a paid
+    // window of four including EOF so the visitor must open the ordered source.
+    async function visit() {
+      const ledger = new ScopeWork(scopeAllowance(600, randomUUID()));
+      const result = await readCollectionPopulation({
+        pool,
+        access: f.nativeAccess,
+        actor: { kind: 'anonymous' },
+        deadline: Date.now() + 30_000,
+        collectionId: id,
+        allowance: ledger.remaining(),
+        visitorOrder: true,
+        visitorLimit: 4,
+        limit: 2,
+      });
+      if (result.kind !== 'visitor') throw new Error('Expected ordered visitor');
+      ledger.native(result.source.work);
+      expect(result.source.work.used).toMatchObject({ statements: 2, nativePoints: 13 });
+      return () => result.source.close(ledger.remaining());
+    }
+    const close = await visit();
+    expect((await close()).used).toMatchObject({ statements: 1, nativePoints: 11 });
+    const interruptedVisit = await visit();
+    const withdrawal = await f.send(f.owner.bearer, 'PATCH', `/v1/collections/${id}`, {
+      revision,
+      visibility: 'private',
+    });
+    expect(withdrawal.status).toBe(200);
+    await expect(interruptedVisit()).rejects.toMatchObject({ code: 'not_found', work: { used: { statements: 1 } } });
   } finally {
     await f.close();
   }

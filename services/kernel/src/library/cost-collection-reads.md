@@ -132,21 +132,31 @@ Curated ranges, points and change probes use the same statements as ordered owne
 charges disclosure per raw pair on advance and per supplied witness on proof. Anonymous and signed
 readers use the current visitor policy. Missing or obsolete curated heads supply no range.
 
-Both Collection authorizations retain a [minted time](direct-collection-read.ts), as does each signed
-advance or proof. Structural checks (title open, title close and each change probe) and guest advances
-and proofs each save one clock statement, one point, one row and 512 charged bytes. The guest checks a
-fresh Kernel sample against the same [reader cut](../access/collection-reader-cut.ts) even for an empty
-proof. Each nonempty [guest disclosure](direct-collection-visitor.ts) still pays its own statement with
-both database timestamps. Building an ordinary guest order saves two clock statements per turn with
-one advance and one proof. A ready turn saves one for proof alone.
+An ordinary anonymous link to a stored unlisted curated Collection can combine parent authorization,
+admission and the canonical cut when the raw population requires an ordered visitor. The
+[locator](direct-collection-guest-key.sql) pays two points to derive the native keys. The
+[decision](direct-collection-guest.sql) repeats the live header and home checks within the eight
+canonical points and adds the Global partition and temporal opening. Both statements share one
+lease. After projection and reproof, repeat the decision alone on a fresh lease. Each page,
+including a continuation, pays these [charges](direct-collection-guest.ts) independently.
 
-For a dense guest title page of 100 plus one with unchanged inputs and no spill, six clock reads disappear.
-The modeled SQL subtotal falls from 26 to 20. Library pays two clocks, two admissions, two source cuts,
-two title heads, two ranges, two membership proofs and four disclosures. Search adds a window lookup,
-a barrier and two change reads. This SQL subtotal exceeds the
-[direct statement budget](../../../../docs/search/filtered-list-cost.md#budgets) before metadata,
-resource checks and catalogue dependencies. Two name batches before and after projection add four
-analyzer requests when each fits a single dispatch.
+| Parent and canonical work | Statements | Points including lease | Rows reserved | Empty seeks reserved |
+| --- | ---: | ---: | ---: | ---: |
+| Open | 2 | 13 | 64 | 12 |
+| Close | 1 | 11 | 56 | 10 |
+
+A successful decision settles one empty seek for the absent consumer fence. Charge each statement's
+tagged SQL plus 512 bytes for discovery or 12 KiB per decision. Reserve the remaining whole groups
+of six bytes for a possible Global handoff, settling six bytes per returned locator byte. An uncertain
+dispatch retains its bound. A paid locator that misses the supported shape can add one statement,
+one lease, two other points, eight rows and up to two empty seeks before ordinary admission.
+A failed decision never retries on that path. Neither path holds a lease across engine work.
+
+Other Collection authorizations and signed advances and proofs retain their own
+[minted times](direct-collection-read.ts). Structural reads and guest advances and proofs take a
+fresh Kernel sample. Guest proof checks the [reader cut](../access/collection-reader-cut.ts) even
+when empty. Each nonempty [guest disclosure](direct-collection-visitor.ts) still pays for its own
+statement with both database timestamps.
 
 A ready curated [title order](direct-collection-title.ts) pays three points at open and close for the header,
 shared publication and absence of outstanding repairs.

@@ -5,7 +5,13 @@ import type { AuthoritativeTime } from '../command/command.ts';
 import { visitorDisclosure } from './direct-collection-visitor.ts';
 import type { UnbuiltCollectionSource } from './canonical-source-wake.ts';
 import { openOrderedSource, type OrderedOpening } from './direct-collection-ordered.ts';
-import { observeAnchors, visitCollection, type CollectionInput as Input } from './direct-collection-read.ts';
+import { openGuestCollection } from './direct-collection-guest.ts';
+import {
+  observeAnchors,
+  withCollectionLedger,
+  withCollectionTime,
+  type CollectionInput as Input,
+} from './direct-collection-read.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
@@ -236,29 +242,36 @@ async function observeSource(
 }
 
 async function observe(input: Input, allowance: WorkAllowance, allowOrdered: boolean) {
-  return visitCollection(input, allowance, async (ledger, at) => {
-    const observation = await observeSource(input, ledger, at, allowOrdered);
-    if (observation.visitor) return { kind: 'visitor' as const, source: observation.visitor };
-    if (observation.ordered) {
-      if ('kind' in observation.ordered) return observation.ordered;
-      return { kind: 'ordered' as const, source: observation.ordered };
+  return withCollectionLedger(input, allowance, async (ledger) => {
+    const guest = allowOrdered && (await openGuestCollection(input, ledger));
+    if (guest) {
+      const source = await openVisitorSource(input, guest.metadata, ledger, guest.count, guest);
+      return { kind: 'visitor' as const, source };
     }
-    const population = observation.disclosure
-      ? await observation.disclosure(observation, ledger, at)
-      : eligiblePopulation(
-          observation,
-          await observeAnchors(input, ledger, at, [
-            ...new Set(observation.supports.flatMap(({ original, terminal }) => [original, terminal])),
-          ]),
-        );
-    return {
-      kind: 'direct' as const,
-      direct: {
-        ...population,
-        ...(observation.expanded && { expanded: observation.expanded }),
-        work: ledger.receipt(),
-      },
-    };
+    return withCollectionTime(input, ledger, async (ledger, at) => {
+      const observation = await observeSource(input, ledger, at, allowOrdered);
+      if (observation.visitor) return { kind: 'visitor' as const, source: observation.visitor };
+      if (observation.ordered) {
+        if ('kind' in observation.ordered) return observation.ordered;
+        return { kind: 'ordered' as const, source: observation.ordered };
+      }
+      const population = observation.disclosure
+        ? await observation.disclosure(observation, ledger, at)
+        : eligiblePopulation(
+            observation,
+            await observeAnchors(input, ledger, at, [
+              ...new Set(observation.supports.flatMap(({ original, terminal }) => [original, terminal])),
+            ]),
+          );
+      return {
+        kind: 'direct' as const,
+        direct: {
+          ...population,
+          ...(observation.expanded && { expanded: observation.expanded }),
+          work: ledger.receipt(),
+        },
+      };
+    });
   });
 }
 

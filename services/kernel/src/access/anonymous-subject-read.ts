@@ -165,6 +165,12 @@ function publicReader(access: Access, actor: Actor) {
   return { native, policy };
 }
 
+/** Expose the installed catalogue only while the ordinary native callbacks still own this guest. */
+export function ordinaryGuestCatalogue(access: Access, actor: Actor) {
+  const reader = publicReader(access, actor);
+  if (reader && Number.isFinite(reader.native.clock().getTime())) return reader.native.catalogue;
+}
+
 /** The only guest policy admitted across Collection slices. Check the two outcomes
  * even when the current slice has no Subject points to authorize. */
 export function hasPublicCollectionReader(access: Access, actor: Actor) {
