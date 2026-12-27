@@ -222,11 +222,19 @@ test('a dated place limits related events and reveal prompts until the reader ch
   const limited = atlasIndex(story, visit, closed, through);
   expect(limited.events.map((event) => event.key)).toEqual(['lift', 'now']);
   expect(limited.concealed).toEqual([]);
+  expect(limited.blocked(memory)).toEqual({ kind: 'limit' });
+  expect(limited.target('platform', 'lift')).toBe(limited.target('station', 'gate'));
   const transfer = atlasTarget(station.key, 'stairs', station.bindings[0]);
   expect(limited.byPlace.get(transfer)?.map((event) => event.key)).toEqual(['lift', 'now']);
   const full = atlasIndex(story, visit, closed);
   expect(full.events.map((event) => event.key)).toEqual(['lift', 'now', 'last', 'memory']);
   expect(full.concealed.map((event) => event.key)).toEqual(['friend']);
+  expect(full.blocked(memory)).toBeUndefined();
+  expect(full.blocked(full.concealed[0]!)).toMatchObject({ kind: 'reveal', owner: 'event' });
+  expect(full.blocked(story.events.find((event) => event.key === 'ending')!)).toMatchObject({
+    kind: 'reveal',
+    owner: 'marker',
+  });
   expect(full.byPlace.get(transfer)?.map((event) => event.key)).toEqual(['lift', 'now', 'last', 'memory']);
   // Gallery and Library addresses do not select a calendar date.
   expect(sharedDate(story, { id, revision: 7 })).toBeUndefined();
