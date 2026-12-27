@@ -1000,6 +1000,10 @@ function GameWorkspace({
   const presentation = bundledInstancePresentation(instance);
   const LaunchRecovery = presentation?.LaunchRecovery;
   const canLaunch = presentation?.canLaunch(instance) ?? true;
+  const choice =
+    canLaunch && !session && !action.pending && !isActiveMinecraftPreparation(preparation)
+      ? setup?.requiredChoice
+      : undefined;
   const panels = bundledGamePanels(instance);
   const overview = panels.find(({ placement }) => placement === 'overview');
   const extensions = useContributions(api, instance.id);
@@ -1185,7 +1189,12 @@ function GameWorkspace({
               </Button>
             )}
           </div>
-          {setup?.control(selectPanel)}
+          {setup?.control?.(selectPanel)}
+          {choice && (
+            <p className="mt-1 text-sm" role="status">
+              {choice.message}
+            </p>
+          )}
         </div>
         <div className="actions max-w-full">
           {!offline && instance.openSource && (
@@ -1222,7 +1231,12 @@ function GameWorkspace({
           {canLaunch && !session && instance.kind !== 'minecraft' && !instance.openSource && (
             <LifetimeChoice mode={tracking} disabled={action.pending} change={setTracking} />
           )}
-          {(canLaunch || activeSession || isActiveMinecraftPreparation(preparation)) && (
+          {choice && (
+            <Button size="lg" onClick={() => selectPanel(choice.panel, choice.focusId)}>
+              {choice.label}
+            </Button>
+          )}
+          {!choice && (canLaunch || activeSession || isActiveMinecraftPreparation(preparation)) && (
             <Button
               className="launch-game h-auto min-h-10 max-w-full py-2 wrap-anywhere whitespace-normal"
               size="lg"
@@ -1239,7 +1253,7 @@ function GameWorkspace({
                 void action.run(async () => {
                   setRepaired(false);
                   try {
-                    if (setup && !instance.openSource)
+                    if (setup && instance.kind !== 'minecraft' && !instance.openSource)
                       await api.launch(instance.id, tracking === 'direct' ? undefined : tracking, setup.revision);
                     else if (tracking === 'direct') await api.launch(instance.id);
                     else await api.launch(instance.id, tracking);

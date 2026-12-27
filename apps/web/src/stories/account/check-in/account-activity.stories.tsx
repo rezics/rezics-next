@@ -50,6 +50,10 @@ function route(path: string) {
 export const Daily: Story = { render: route('/check-in') };
 export const Settings: Story = { render: route('/settings#account') };
 export const Inbox: Story = { render: route('/inbox?selection=all') };
+export const InboxPages: Story = {
+  name: 'Return from achievement proof to older unread notifications',
+  render: route('/inbox?selection=all&fixture=sparse-unread'),
+};
 export const Earned: Story = { render: route('/achievements') };
 
 // The claim is recorded, but its response fails. A new current read confirms the crossing and refreshes the open list.

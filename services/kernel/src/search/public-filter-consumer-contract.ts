@@ -53,6 +53,8 @@ export type PublicFilterConsumerCaptureInput = Readonly<
     bookTypeList?: true;
     /** Private statement-value observation. The Semantic owner supplies all contributors. */
     facetPopulation?: string;
+    /** The unscoped Type facet owns this prepared Subject capture, including its hit window. */
+    typeFacet?: true;
   }
 >;
 
@@ -157,6 +159,8 @@ export type PublicFilterConsumerRepair =
   | Readonly<{
       status: 'progress' | 'settled';
       job: PublicFilterConsumerJob;
+      /** A native prepared step committed. Scheduling only, never a serving verdict. */
+      preparedAdvanced?: true;
       /** An operational hint. The builder independently verifies the exact adopted Book capture. */
       bookFacet?: import('./facet-discovery-native.ts').BookFacetProperty;
       /** The original background Book settlement can wake publication. */

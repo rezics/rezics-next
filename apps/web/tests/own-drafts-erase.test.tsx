@@ -90,7 +90,7 @@ test('in-flight erase survives pagination, another inspection, refresh/restart a
     e.stale();
     await f.click('Inspect draft privately');
     e.unavailable(true);
-    await f.click(m.own_drafts_restart());
+    await f.click(m.own_drafts_first_page());
     expect(e.signal()?.aborted).toBe(false);
     e.unavailable(false);
     await f.click('Retry this page');

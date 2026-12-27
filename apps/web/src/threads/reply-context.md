@@ -105,8 +105,9 @@ choose the same destinations through sign-in. An exact return must still have a 
 The opening stays first. Replies to the opening and standalone comments share the top level. Group each child under its parent within a native window. Keep cross-window children in their own
 batch with a parent link. For a complete single window, the Best order compares supplied upvotes minus downvotes
 within each sibling group. Missing counts contribute zero. New and Oldest compare creation dates with undated
-items last. Ties keep supplied order. Original page positions and exact anchors stay stable. Reply path in the reply’s More menu
-opens its nearest supplied ancestors first, showing the public name and a short spoiler-safe excerpt on demand.
+items last. Ties keep supplied order. Original page positions and exact anchors stay stable.
+Show reply chain in the reply’s More menu reveals the nearest supplied ancestors first, with the public name
+and a short spoiler-safe excerpt on demand. When only the next branch is available, offer Reply navigation.
 When the parent is the opening or immediately precedes its child, the path replaces the repeated inline excerpt.
 Keep inline context for separated siblings, missing and unavailable parents, and for the reply composer.
 A path can skip to the next readable top-level reply in display order among loaded replies. Neither a missing

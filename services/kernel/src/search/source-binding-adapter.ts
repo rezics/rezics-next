@@ -38,6 +38,8 @@ function captureKeys(
   verifiedDigest: Parameters<typeof hasExactPublicFilterMeaning>[1],
 ) {
   if (!hasExactPublicFilterMeaning(meaning, verifiedDigest)) throw new TypeError('Unknown projection meaning');
+  if ('typeFacet' in input && ('purpose' in input || 'representation' in input))
+    throw new TypeError('Conflicting Type facet purpose');
   if ('purpose' in input) return suggestionKeys(input);
   if ('representation' in input) return discoveryKeys(meaning, input);
   return searchKeys(meaning, input as PublicFilterConsumerCaptureInput);

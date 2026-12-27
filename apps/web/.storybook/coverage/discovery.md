@@ -4,13 +4,19 @@ Check discovery, authoring, search results, Home and curation. [Coverage map](RE
 
 ## Book Library visit
 
-`apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx` mounts the public `/books` entry and its installed destination
-compositions. `PublicEntry` and `MemberShelfHandoff` cover the public entry and signed-in shelf handoff.
-The public envelopes are illustrative. The member shelf uses the recorded Library transport.
+The built-in catalogue opens at `/books?view=catalogue`. The [Books loader](../../src/routes/books.tsx)
+redirects ordinary visits to a configured Books Zone when present. A direct ISBN lookup stays on the
+identifier path. Search runs on its own page. Entries here identify story states at phone390 and
+desktop1280. Browser observations and native acceptance are recorded separately.
 
-`apps/web/src/stories/discover/search/book-results.stories.tsx` mounts global Search constrained to Books.
-`CompleteBookList`, `Empty`, `Sparse` and `UnavailableRecovery` cover the result and recovery states.
-All eight locale, phone390/desktop1280 and light/dark globals apply. Native acceptance is tracked separately.
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/books.tsx | Start from the catalogue search box and sample titles | anonymous | apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx#PublicEntry |
+| apps/web/src/routes/books.tsx | Reach the personal shelf link | member | apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx#MemberShelfHandoff |
+| apps/web/src/routes/books.tsx | Browse by type while the sample is unavailable | anonymous | apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx#SampleUnavailable |
+| apps/web/src/routes/search.tsx | Browse the exact Book type | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#CompleteBookList |
+| apps/web/src/routes/search.tsx | Continue from a sparse Book page | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#Sparse |
+| apps/web/src/routes/search.tsx | Find retry on an unavailable Book continuation | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#UnavailableRecovery |
 
 The illustrated Books Zone index is `apps/web/src/stories/zones/discovery/books.stories.tsx#Index`
 at `zones-books--index`.
@@ -50,68 +56,160 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | Shared `/settings#shelf`, Library type discovery and unsaved layout draft | apps/web/src/stories/account/preferences/settings-shelf-defaults.stories.tsx#TypeLayoutDraft | `pages-account-settings-shelf-defaults--type-layout-draft` |
 | Web `/books/$id/read`, direct publication selection and resuming an exact member checkpoint | apps/web/src/stories/book/reader/installed-reader.stories.tsx#PublicationSelection, apps/web/src/stories/book/reader/installed-reader.stories.tsx#ContinueReading | `pages-book-installed-reader--publication-selection`, `pages-book-installed-reader--continue-reading` |
 | Web `/knowledge/new`, Subject chooser and signed-out return with the exact Subject | apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#ChooseSubject, apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#SignedOutHandoff | `pages-knowledge-create-entry--choose-subject`, `pages-knowledge-create-entry--signed-out-handoff` |
-| Web `/search/characters`, default platform closure | apps/web/src/stories/discover/search/character-search-entry.stories.tsx#Closed | `pages-discover-character-search--closed` |
 
-The closed Character Search story covers the current refusal. Admitted Character and Release Search coverage
-depends on current-reader binding in their installed Web producers.
+### Character, people and release searches
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/search_.characters.tsx | Reopen the Genji criteria after a platform refusal | anonymous | apps/web/src/stories/discover/search/character-search-entry.stories.tsx#Closed |
+| apps/web/src/routes/search_.characters.tsx | Start in People mode with Mira and a Japanese-first language order | anonymous | apps/web/src/stories/discover/search/character-search-entry.stories.tsx#People |
+| apps/web/src/routes/search_.releases.tsx | Open the Japanese criteria editor for the February–March 2024 search | anonymous | apps/web/src/stories/discover/search/release-criteria-input.stories.tsx#JapaneseReleaseCriteria |
+| apps/web/src/routes/search_.releases.tsx | Choose a matching release from a populated result group | anonymous | missing |
+
+The People example supplies an address. The Japanese example opens the editor. Its release fixture
+omits `base.title`, `base.image` and `base.url.label` required by the
+[card schema](../../src/search/discovery.ts) in the [release reader](../../src/search/release-search-query.ts).
+Treat populated groups as a fixture gap.
 
 ## Presentation editor
 
-| Route | State | Viewer | Story |
+The private `/curate/presentation` route redirects guests to sign-in. Read access, publish advice and activation
+advice are separate decisions. The examples below mount the editor or its controls. The initial guarded
+route read remains a separate gap.
+
+| Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
-| apps/web/src/routes/curate/presentation.tsx | populated | member, owner or curator, suspended | missing |
-| apps/web/src/routes/curate/presentation.tsx | empty | member, owner or curator, suspended | missing |
-| apps/web/src/routes/curate/presentation.tsx | long content | member, owner or curator, suspended | missing |
-| apps/web/src/routes/curate/presentation.tsx | preparing / unavailable | member, owner or curator, suspended | missing |
-| apps/web/src/routes/curate/presentation.tsx | error | member, owner or curator, suspended | missing |
+| apps/web/src/routes/curate/presentation.tsx | Compare the published view with a draft and return to the editor | curator | apps/web/src/stories/catalogue/presentation/presentation-draft-preview.stories.tsx#PreviewAndReturn |
+| apps/web/src/routes/curate/presentation.tsx | Start from an active profile with no blocks and draft locally with both commands denied | member with read access | apps/web/src/stories/catalogue/presentation/curation-advice.stories.tsx#ReadOnly |
+| apps/web/src/routes/curate/presentation.tsx | Select a long route key by keyboard | curator | apps/web/src/stories/catalogue/presentation/presentation-view-editor.stories.tsx#LongKeysFocus |
+| apps/web/src/routes/curate/presentation.tsx | Keep a draft when command advice is unavailable | member with read access | apps/web/src/stories/catalogue/presentation/curation-advice.stories.tsx#AdviceUnavailable |
+| apps/web/src/routes/curate/presentation.tsx | Retain edits on failed reload | curator | apps/web/src/stories/catalogue/presentation/presentation-view-editor.stories.tsx#ReloadUnavailable |
+| apps/web/src/routes/curate/presentation.tsx | Keep edits after a profile conflict | curator | apps/web/src/stories/catalogue/presentation/presentation-view-editor.stories.tsx#StaleProfile |
+| apps/web/src/routes/curate/presentation.tsx | Retry activation after publication | curator | apps/web/src/stories/catalogue/presentation/curation-publication.stories.tsx#PartialActivation |
+| apps/web/src/routes/curate/presentation.tsx | Enter through the private loader with no active profile | member with read access | missing |
+| apps/web/src/routes/curate/presentation.tsx | Wait for the initial private read, then retry a temporary failure as the same reader | member with read access | missing |
+| apps/web/src/routes/curate/presentation.tsx | Refuse the initial private read | member without read access | missing |
 
 ## Home
 
-| Route | State | Viewer | Desktop | Phone |
-| --- | --- | --- | --- | --- |
-| apps/web/src/routes/index.tsx | populated | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/index.tsx | populated | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedIn | missing |
-| apps/web/src/routes/index.tsx | populated | suspended | missing | missing |
-| apps/web/src/routes/index.tsx | empty | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/index.tsx | long content | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/index.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/index.tsx | error | anonymous, member, suspended | missing | missing |
+A ready feed with no rows, a feed still preparing and an unavailable catalogue section lead to different choices.
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/index.tsx | Browse a credited Work without Following | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedOut |
+| apps/web/src/routes/index.tsx | Resume personal reading or choose a recommendation | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedIn |
+| apps/web/src/routes/index.tsx | Use the Book catalogue from a ready empty feed and return | anonymous | missing |
+| apps/web/src/routes/index.tsx | Reach the end with ready sources and no items | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#Empty |
+| apps/web/src/routes/index.tsx | Read a long Work title | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#LongTitle |
+| apps/web/src/routes/index.tsx | Read long Home cards | member | apps/web/src/stories/feeds/items/content-cards.stories.tsx#LongKeyboard |
+| apps/web/src/routes/index.tsx | Wait for the feed with catalogue sections unavailable | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#WaitingCatalogue |
+| apps/web/src/routes/index.tsx | Use Books when other catalogue sections fail | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#MixedCatalogue |
+| apps/web/src/routes/index.tsx | Distinguish sources still preparing | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#Preparing |
+| apps/web/src/routes/index.tsx | Recognize unavailable sources | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#Unavailable |
+| apps/web/src/routes/index.tsx | Retry a failed first feed request | anonymous | missing |
+| apps/web/src/routes/index.tsx | Respond to request failures and timeouts in the feed region | member | apps/web/src/stories/feeds/home/feed-recovery.stories.tsx#RecoveryJourney |
+| apps/web/src/routes/index.tsx | Retry a failed continuation while keeping prior items | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#ContinuousInteraction |
 
 ## Search results
 
-`apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberBookReturn`
-(`pages-discovery-search--member-book-return`) opens a Book with Enter and checks the restored Search address,
-query, results and title focus after Back on phone and desktop. SignedOut and SignedIn check both recorded Books
-through an illustrative discovery response. SignedOut also opens the index and rating explanation. Facets loads
-genre choices. ActiveFacet opens the Book by pointer and checks title focus and the selected genre after Back.
+Search results live in the main page. The header opens a separate composer. The filter editor opens as a
+sheet on a phone and inline on desktop. A blank query, a submitted query without matches and a failed read
+each have their own recovery.
 
-NoResults keeps the signed-out reader's unrestricted query visible. MemberNoResults opens an exact Book search
-and follows the localized recovery link with Enter. Only the type selection expands to books, series and editions.
-Back restores the original address, query, recovery link and input focus. Both stories check the empty status
-inside the Search dialog, separate from Home and the blank composer in EmptyQuery.
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/search.tsx | Start with a blank query | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#EmptyQuery |
+| apps/web/src/routes/search.tsx | Start with a blank query and choose a recent scope in the header | member | apps/web/src/stories/discover/search/search-history-page.stories.tsx#ChangeScope |
+| apps/web/src/routes/search.tsx | Review two recorded results and inspect search options | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#SignedOut |
+| apps/web/src/routes/search.tsx | Review two recorded results | member | apps/web/src/stories/discover/search/search-rating.stories.tsx#SignedIn |
+| apps/web/src/routes/search.tsx | Narrow mixed results to accounts and restore all kinds | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#MixedCards |
+| apps/web/src/routes/search.tsx | Keep the unrestricted query visible after zero hits | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#NoResults |
+| apps/web/src/routes/search.tsx | Broaden an empty Book search to the family, still find no hits and restore the original recovery link | member | apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberNoResults |
+| apps/web/src/routes/search.tsx | Review a selected genre and stage a result kind in the filter editor | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#ResultFilters |
+| apps/web/src/routes/search.tsx | Load available genres on demand | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#Facets |
+| apps/web/src/routes/search.tsx | Recognize a preparing facet index in the refinement region | anonymous | apps/web/src/stories/discover/search/search-refinement.stories.tsx#Preparing |
+| apps/web/src/routes/search.tsx | Keep usable asset hits and edit the grid while facet choices prepare | anonymous | apps/web/src/stories/discover/search/creative-assets.stories.tsx#SheetWhilePreparing |
+| apps/web/src/routes/search.tsx | Work with model hits while options are unavailable | anonymous | apps/web/src/stories/discover/search/creative-assets.stories.tsx#ModelWithoutOptions |
+| apps/web/src/routes/search.tsx | Wait for the result index | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#MixedPreparing |
+| apps/web/src/routes/search.tsx | Retry after index preparation in the Search region | anonymous | apps/web/src/stories/discover/search/search-recovery.stories.tsx#IndexNotReady |
+| apps/web/src/routes/search.tsx | Find retry after a result read fails | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#MixedUnavailable |
+| apps/web/src/routes/search.tsx | Restart without an expired cursor and keep the query | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#RestartRequired |
+| apps/web/src/routes/search.tsx | Compare constructed Collection results with Global figures | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionMembershipWithGlobalRating |
+| apps/web/src/routes/search.tsx | Correct an invalid Realm filter | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#MalformedResourceRemainsCorrectable |
+| apps/web/src/routes/search.tsx | Recognize unsupported Realm order, open the original Collection without search filters and return to the same search | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#RealmRatingUnavailable |
+| apps/web/src/routes/search.tsx | Receive complete results ordered by a selected Realm rating | member | planned: Web has no ranked result path. Native standard-question order does not cover filtered Collection membership or custom questions. |
+| apps/web/src/routes/search.tsx | Retry a temporary scoped result failure as the same member, open a hit and return | member | missing |
 
-| Route | State | Viewer | Desktop | Phone |
-| --- | --- | --- | --- | --- |
-| apps/web/src/routes/search.tsx | populated | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/search.tsx | populated | member | apps/web/src/stories/discover/search/search-rating.stories.tsx#SignedIn | missing |
-| apps/web/src/routes/search.tsx | populated | suspended | missing | missing |
-| apps/web/src/routes/search.tsx | empty | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#NoResults | apps/web/src/stories/discover/search/search-rating.stories.tsx#NoResults |
-| apps/web/src/routes/search.tsx | empty | member | apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberNoResults | apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberNoResults |
-| apps/web/src/routes/search.tsx | empty | suspended | missing | missing |
-| apps/web/src/routes/search.tsx | long content | suspended | missing | missing |
-| apps/web/src/routes/search.tsx | preparing / unavailable | member, suspended | missing | missing |
-| apps/web/src/routes/search.tsx | error | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/search.tsx | empty query | member | missing | missing |
-| apps/web/src/routes/search.tsx | facet index not ready | member or visitor as applicable | missing | missing |
+**Collection retry is a presentation example only.** The Web route keeps the Collection and Top rated
+selection. Production Discovery still needs [Collection membership](../../../../docs/library/owner-search.md)
+and [rating order for this query](../../../../services/kernel/src/search/discovery-request.ts).
+The examples below use constructed responses for one member searching for Nao Mizuno in
+*Stories for a slower afternoon*. They provide no recovery path for Realm ordering.
 
-| Search decision | Viewer | Story |
-| --- | --- | --- |
-| Start with a blank query. | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#EmptyQuery |
-| Distinguish the work from its same-title edition. | member | apps/web/src/stories/discover/search/search-rating.stories.tsx#SameTitle |
-| Refine the two Book results for The Lantern Ferry by length and tags. | anonymous | apps/web/src/stories/discover/search/book-criteria.stories.tsx#Namesakes |
-| Page through 240 Book results. | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#LargeBookList |
-| Save a large Book search with a genre selected. | member | apps/web/src/stories/discover/search/book-results.stories.tsx#MemberCriteria |
-| Review results ordered by rating. Change sort without reusing the old cursor in apps/web/src/stories/discover/search/search-rating.stories.tsx#SortNavigation. | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#TopRated |
-| Review collection results ordered by global rating. | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionMembershipWithGlobalRating |
-| Distinguish preparing results from unavailable results. | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#MixedPreparing, apps/web/src/stories/discover/search/search-rating.stories.tsx#MixedUnavailable |
-| apps/web/src/routes/search.tsx | phone filter layout | member or visitor as applicable | missing | missing |
+- Start at apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionSearchInterrupted.
+- Follow the second book and return to its row in apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionRetryAndReturn.
+- Inspect a refusal with no result rows in apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionAccessDenied.
+
+### Books and returning to results
+
+The [request selector](../../src/search/search-request.ts) uses Subject search for a single Book-family type
+predicate. The Glass Almanac example starts with four Works under `schema:Book`. Adding counts and tags
+uses Discovery. In **Length & tags**, set minimums of 1,000,000 characters and 100 chapters. Require
+**Stargazing** and exclude **Warfare**. Only Mira Vale’s Work qualifies. Remove Warfare to bring back
+Glass Almanac of the Siege. Eric Lin’s namesake has no chapter count. His pocket edition has its own counts.
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/search.tsx | Compare the two authors in the four title matches before refining | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#GlassAlmanac |
+| apps/web/src/routes/search.tsx | Enter from Books, refine, remove only Warfare and restore the surviving row and filters after Back | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#GlassAlmanacReturn |
+| apps/web/src/routes/search.tsx | Compare the Work, its edition, an unknown count and an explicit zero in result rows | anonymous | apps/web/src/stories/discover/search/result-components.stories.tsx#GlassAlmanac |
+| apps/web/src/routes/search.tsx | Compare the two Lantern Ferry authors and available search actions | anonymous | apps/web/src/stories/discover/search/book-criteria.stories.tsx#Namesakes |
+| apps/web/src/routes/search.tsx | Remove an exclusion from an empty search and restore it with Back | anonymous | apps/web/src/stories/discover/search/book-criteria.stories.tsx#RemoveOne |
+| apps/web/src/routes/search.tsx | Broaden a Book miss, open a matching edition and return twice | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#Empty |
+| apps/web/src/routes/search.tsx | Reach a separate ISBN lookup after a Book miss | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#IsbnEdition |
+| apps/web/src/routes/search.tsx | Page through a large Book list | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#LargeBookList |
+| apps/web/src/routes/search.tsx | Return to a title on a later Book results page | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#BookPageReturn |
+| apps/web/src/routes/search.tsx | Reach same-year editions from Books and recover as results disappear | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#EditionPageReturn |
+| apps/web/src/routes/search.tsx | Restore a selected genre and the title after pointer navigation | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#ActiveFacet |
+| apps/web/src/routes/search.tsx | Restore the title by keyboard | member | apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberBookReturn |
+| apps/web/src/routes/search.tsx | Distinguish a Work from its same-title edition | member | apps/web/src/stories/discover/search/search-rating.stories.tsx#SameTitle |
+| apps/web/src/routes/search.tsx | Restore the separate shelf controls after each return | member | apps/web/src/stories/discover/search/search-rating.stories.tsx#SameTitleShelves |
+| apps/web/src/routes/search.tsx | Review a large Book search with a genre already selected | member | apps/web/src/stories/discover/search/book-results.stories.tsx#MemberCriteria |
+| apps/web/src/routes/search.tsx | Inspect results already sorted by rating | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#TopRated |
+| apps/web/src/routes/search.tsx | Stage rating order in a form that drops the old cursor | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#SortNavigation |
+| apps/web/src/routes/search.tsx | Open a Series result, follow an ordered Work and return through both selected rows | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#SeriesSearchReturn |
+
+The Lantern Ferry fixture answers combined filters with an empty page. The member genre example starts
+with an applied selection and stops before saving.
+
+SeriesSearchReturn starts in Search. The guest opens The Tide Archive, follows its second volume
+and returns through both the Series page and the filtered results.
+For the return to the volume alone, see
+apps/web/src/stories/subjects/literary-works/literary-reader.stories.tsx#VolumeReturn.
+The member archive in apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx#ArchiveCatalogueQueryJourney
+opens its own Series view.
+
+### Creative assets
+
+Start at apps/web/src/stories/discover/search/creative-assets.stories.tsx#Browse on `/discover`.
+The following guest visits continue through Search to an asset or version.
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/search.tsx | Keep model criteria when the result index is unavailable and no hits can be shown | anonymous | apps/web/src/stories/discover/search/creative-assets.stories.tsx#ModelIndexUnavailable |
+| apps/web/src/routes/search.tsx | Refine a lantern by format, licence and triangle limit, inspect version 1.2 and return to the result | anonymous | apps/web/src/stories/discover/search/creative-assets.stories.tsx#LanternVersion |
+| apps/web/src/routes/search.tsx | Find a 4 × 2 sheet of 32 px tiles and remove dimensions while keeping PNG | anonymous | apps/web/src/stories/discover/search/creative-assets.stories.tsx#PackedSheet |
+
+## Access changes
+
+[Suspension revokes the previous credential](../../../../docs/areas/accounts.capabilities.md#authentication).
+The relevant question is how the page retires private content and offers recovery when access is lost.
+The Search session challenge in apps/web/src/stories/discover/search/search-recovery.stories.tsx#SessionExpired
+and the editor admission change in apps/web/src/stories/catalogue/presentation/presentation-draft-preview.stories.tsx#AdmissionReplacementPreservesDraft
+cover related transitions. Neither fixture revokes a suspended account’s credential.
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/index.tsx | Retire personal feed content on suspension | member losing access | missing |
+| apps/web/src/routes/search.tsx | Retire private search results on suspension | member losing access | missing |
+| apps/web/src/routes/curate/presentation.tsx | Close the private editor on suspension | curator losing access | missing |

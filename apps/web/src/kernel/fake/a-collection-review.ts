@@ -50,7 +50,7 @@ import definitions from '../recorded/definitions-release.json';
 import collectionRecording from '../recorded/library-collection.json';
 import { fixtureWindow } from './collection-search-window';
 import { communityAuthor } from './subject-community';
-import { storyViewerId } from './identities';
+import { storyAccountId, storyViewerId } from './identities';
 
 /** Exact identities keep these illustrative responses separate from recordings and other Web owners. */
 export const collectionReviewIds = {
@@ -73,16 +73,40 @@ const archive = ['Winter reading', 'New voices', 'Summer crossings', 'After the 
 type ReviewCollection = keyof typeof collectionReviewIds | number;
 const collectionId = (kind: ReviewCollection) =>
   typeof kind === 'number' ? reviewId(800 + kind) : collectionReviewIds[kind];
+export type CollectionSearchOutcome = 'ready' | 'interrupted' | 'denied';
 export type BookListScenario =
   | 'ready'
   | 'empty'
   | 'sparse'
   | 'unavailable'
   | 'large'
-  | { editions: readonly ReviewItem[] };
+  | { editions: readonly ReviewItem[] }
+  | { catalogue: readonly ReviewItem[] }
+  | { collection: 'books'; accountId: string; query: string; outcome: CollectionSearchOutcome };
 let activeBookList: BookListScenario | undefined;
 let directory: 'sample' | 'many' | undefined;
 const failures = new Set<string>();
+
+// An isolated catalogue supplies its own identities and has no generated rating data.
+function selectedCatalogue() {
+  return typeof activeBookList === 'object' && 'catalogue' in activeBookList ? activeBookList.catalogue : undefined;
+}
+
+function collectionSearch() {
+  return typeof activeBookList === 'object' && 'collection' in activeBookList ? activeBookList : undefined;
+}
+
+function canReadCollection(request: Request, input: SearchInput) {
+  const search = collectionSearch();
+  if (!search) return true;
+  const id = input.scope?.kind === 'collection' ? input.scope.id : scopedCollection(input.filter);
+  return (
+    search.outcome !== 'denied' &&
+    request.headers.has('authorization') &&
+    storyAccountId() === search.accountId &&
+    id === collectionReviewIds[search.collection]
+  );
+}
 
 export function prepareCollectionDirectory(size: 'sample' | 'many' = 'sample') {
   directory = size;
@@ -147,6 +171,10 @@ function matches(entry: ReviewItem, filter: DiscoveryFilterDocument | undefined)
   if ('kind' in filter) return filter.kind.in.includes(entry.type);
   if ('statement' in filter) {
     const condition = filter.statement;
+    if (condition.property === 'schema:keywords' && 'in' in condition)
+      return !!entry.keywords?.some(
+        (tag) => condition.in.includes(tag.id) && (!condition.concept || condition.concept.scheme === tag.scheme.id),
+      );
     const facts = reviewFacts(entry)[condition.property] ?? [];
     if ('in' in condition)
       return facts.some((fact) =>
@@ -403,15 +431,18 @@ function* searchEntries(input: SearchInput, { offset = 0, facetsOnly = false } =
           value.toLocaleLowerCase(),
         ),
       ));
-  const catalogue = editor
-    ? [...reviewItemMap.values()]
-    : [
-        ...(activeBookList === 'ready' ? classicCatalogueBooks : reviewBooks),
-        ...reviewLiterary,
-        ...(typeof activeBookList === 'object' ? activeBookList.editions : []),
-      ];
+  const scoped = collectionSearch();
+  const catalogue = scoped
+    ? collectionRows(scoped.collection, 'en').map((member) => reviewItemMap.get(member.subjectId!)!)
+    : editor
+      ? [...reviewItemMap.values()]
+      : (selectedCatalogue() ?? [
+          ...(activeBookList === 'ready' ? classicCatalogueBooks : reviewBooks),
+          ...reviewLiterary,
+          ...(typeof activeBookList === 'object' && 'editions' in activeBookList ? activeBookList.editions : []),
+        ]);
   const entries = catalogue.filter(accepts);
-  const ranked = input.sort === 'rating' && activeBookList !== 'ready';
+  const ranked = input.sort === 'rating' && activeBookList !== 'ready' && !selectedCatalogue();
   // IDs ascend from the ordinary titles through archive ID 1000 and up. Its suffix starts at
   // zero, so stepping by five yields rating ties in ID order without sorting the whole archive.
   const stride = ranked ? ratingTiers : 1;
@@ -576,6 +607,16 @@ const bookSuggestions: NonNullable<FakeRoute['story']> = ({ request }) => {
       return { status: 400, code: 'invalid_request' };
     }
   }
+  if (!canReadCollection(request, input)) return { status: 403, code: 'forbidden' };
+  const catalogue = selectedCatalogue();
+  if (catalogue && input.filter && 'type' in input.filter && input.filter.type.in.includes('skos:Concept')) {
+    const tags = new Map(catalogue.flatMap((item) => item.keywords ?? []).map((tag) => [tag.id, tag]));
+    const subjects = [...tags.values()]
+      .filter(({ label }) => matchesText(text, [label.toLocaleLowerCase()]))
+      .slice(0, limit)
+      .map(({ id, label }) => ({ id, type: 'skos:Concept', labels: { en: label }, summary: null }));
+    return { status: 200, subjects, as_of: reviewDate };
+  }
   const subjects = [];
   if (activeBookList !== 'empty') {
     for (const entry of searchEntries(input)) {
@@ -608,7 +649,24 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       return directoryAnswer(input);
   }
   if (!activeBookList) return;
+  if (!canReadCollection(request, input)) return { status: 403, code: 'forbidden' };
   if (input.prepareShare) return exampleSearchLink(input);
+  const scoped = collectionSearch();
+  if (scoped) {
+    // A single constructed response for the Web visit. Native Discovery does not admit this combination.
+    if (
+      !discovery ||
+      input.text !== scoped.query ||
+      input.sort !== 'rating' ||
+      'ratingPopulation' in input ||
+      !input.filter ||
+      !('and' in input.filter) ||
+      input.filter.and.length !== 1 ||
+      input.cursor
+    )
+      return { status: 422, code: 'unsupported_query' };
+    if (scoped.outcome === 'interrupted') return { status: 503, code: 'dependency_unavailable' };
+  }
   const exactType = input.filter && 'type' in input.filter ? input.filter.type.in[0] : undefined;
   if (
     !discovery &&
@@ -632,7 +690,8 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     if (input.cursor && ![bookReviewCursor, collectionReviewLastCursor].includes(input.cursor))
       return { status: 409, code: 'search_restart_required' };
     const split =
-      activeBookList === 'sparse' || (typeof activeBookList === 'object' && exactType === 'bf:Instance')
+      activeBookList === 'sparse' ||
+      (typeof activeBookList === 'object' && 'editions' in activeBookList && exactType === 'bf:Instance')
         ? 1
         : Math.min(input.limit ?? 6, 6);
     selected = input.cursor ? rows.slice(split) : rows.slice(0, split);
@@ -674,13 +733,13 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       labels: entry.labels,
       descriptions: entry.description ? { en: entry.description } : {},
       facts: reviewFacts(entry),
-      ...(activeBookList === 'ready' ? {} : { figure: rating(entry) }),
+      ...(activeBookList === 'ready' || selectedCatalogue() ? {} : { figure: rating(entry) }),
       listPresentation: definitions.release.types[entry.type].listPresentation as NonNullable<
         CatalogueHit['listPresentation']
       >,
     })),
     kinds: {
-      values: ['schema:Book', 'schema:BookSeries', 'bf:Instance'].map((id) => ({
+      values: (scoped ? ['schema:Book'] : ['schema:Book', 'schema:BookSeries', 'bf:Instance']).map((id) => ({
         id,
         labels: definitions.release.types[id as 'schema:Book'].labels,
         icon: 'book',
@@ -701,6 +760,7 @@ const facetFrontiers = Array.from({ length: 10 }, (_, index) => `facet review /+
 const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as SearchInput;
   const scope = input.scope?.kind === 'collection' ? input.scope.id : scopedCollection(input.filter);
+  if (!canReadCollection(request, input)) return { status: 403, code: 'forbidden' };
   const kind = scope ? collectionKinds.get(scope) : undefined;
   if (!activeBookList && kind === undefined) return;
   const entries =
@@ -738,9 +798,10 @@ const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
 };
 
 function reviewEntry(id: string) {
-  if (typeof activeBookList === 'object') {
-    const edition = activeBookList.editions.find((item) => item.id === id);
-    if (edition) return edition;
+  if (typeof activeBookList === 'object' && !('collection' in activeBookList)) {
+    const items = 'catalogue' in activeBookList ? activeBookList.catalogue : activeBookList.editions;
+    const item = items.find((item) => item.id === id);
+    if (item) return item;
   }
   return reviewItemMap.get(id) ?? (activeBookList === 'large' ? reviewArchiveBookById(id) : undefined);
 }
@@ -759,6 +820,7 @@ const subjectPageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) =
     id,
     locale,
     reviewEntry(id) ?? collectionBookDestination(id) ?? surveyPublication(id),
+    selectedCatalogue(),
   );
   if (!subject) return;
   const definition = definitions.release.types[subject.subject.type as keyof typeof definitions.release.types];
@@ -889,6 +951,7 @@ export const routes: FakeRoute[] = [
         id,
         localeOf(request),
         reviewEntry(id) ?? collectionBookDestination(id) ?? surveyPublication(id),
+        selectedCatalogue(),
       );
       return read ? { status: 200, ...read } : undefined;
     },

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import { createCatalogueDelivery } from './catalogue-delivery.ts';
 import { nextCatalogueHome, settleCatalogueWithdrawal } from './catalogue-receiver.ts';
@@ -46,11 +47,10 @@ export type PublicPreparationOptions = {
 };
 
 const publicationTurnsPerDelivery = 4;
-// A cold Subject generation can reach thousands of occupied homes. Admit a
-// bounded prefix before paying another workflow dispatch. The scheduler
-// still releases and reclaims each committed revision between turns.
-const coldPublicationTurns = 64;
-const coldPublicationWindowMs = 2_000;
+// Cold publication and prepared repairs can cross thousands of homes.
+// Give verified progress a bounded start window within one delivery.
+const progressTurns = 64;
+const progressWindowMs = 2_000;
 // Reserve time inside the delivery for the frontier commit and successor enqueue.
 const preparationHandoffMs = 1000;
 
@@ -455,11 +455,12 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         ),
       };
       return track(context.deadline, async () => {
-        const coldWindowEnd = Date.now() + coldPublicationWindowMs;
+        const progressWindowEnd = Date.now() + progressWindowMs;
         let longestTurnMs = 0;
         let held: PreparationRecord | undefined;
         for (let turn = 1; !paused && !stopped; turn++) {
           const started = Date.now();
+          const continuingLease = held !== undefined;
           const record: PreparationRecord | null = held ?? (await store.claim(id, revision, context.deadline));
           held = undefined;
           if (!record) return;
@@ -468,7 +469,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
             return;
           }
           try {
-            const mayContinue = (sourceAdvanced: boolean, coldPublication = false) => {
+            const mayContinue = (sourceAdvanced: boolean, boundedProgress = false) => {
               const now = Date.now();
               longestTurnMs = Math.max(longestTurnMs, now - started);
               return (
@@ -476,7 +477,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                 !stopped &&
                 (turn < publicationTurnsPerDelivery ||
                   sourceAdvanced ||
-                  (coldPublication && turn < coldPublicationTurns && now + 2 * longestTurnMs < coldWindowEnd)) &&
+                  (boundedProgress && turn < progressTurns && now + 2 * longestTurnMs < progressWindowEnd)) &&
                 now + 2 * longestTurnMs < context.deadline - preparationHandoffMs
               );
             };
@@ -489,9 +490,18 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
               const mixed = record.locator.job.consumer.physicalTarget.startsWith(`${options.prefix}discovery-g`);
               const outcome = await options.runtime.repair(
                 record.locator.job,
-                mixed || record.locator.bookFacet ? { deadline: context.deadline - preparationHandoffMs } : context,
+                mixed || continuingLease || record.locator.bookFacet
+                  ? { deadline: context.deadline - preparationHandoffMs }
+                  : context,
                 record.locator.bookFacet,
               );
+              if (outcome.status === 'replaced') {
+                // Retain the new locator before releasing the old delivery. A
+                // lost reply reopens the same registered work on the next turn.
+                await enqueueRepair(outcome.job, context.deadline);
+                await store.advance(record, null, 0, context.deadline);
+                return;
+              }
               if (!mixed && 'reason' in outcome && outcome.reason !== 'deadline') {
                 const expired = await readExpiredPreparedRepair(
                   options.pool,
@@ -508,16 +518,20 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
               const bookView = outcome.status === 'settled' ? outcome.bookView : undefined;
               const bookFacet =
                 outcome.status === 'settled' && !record.locator.bookFacet ? outcome.bookFacet : undefined;
+              const preparedAdvanced =
+                outcome.status === 'progress' &&
+                outcome.preparedAdvanced === true &&
+                !record.locator.retry &&
+                isDeepStrictEqual(outcome.job, record.locator.job);
               // One revision hands enrollment to the original value builder.
               // A value batch already spends the full finite step allowance.
               const inline =
                 !record.locator.bookFacet &&
                 (outcome.status === 'progress' || bookView !== undefined || bookFacet !== undefined) &&
-                mayContinue(mixed);
-              // Mixed repair commits its own verified frontier under this fixed job.
-              // While it is making progress the scheduler locator does not change.
-              // A crash leaves the same lease to expire and resume that frontier.
-              if (mixed && inline && outcome.status === 'progress' && !record.locator.retry) {
+                mayContinue(mixed, preparedAdvanced);
+              // Native progress is durable under this fixed job. A crash leaves the
+              // same lease to expire and resume from the last committed frontier.
+              if ((mixed || preparedAdvanced) && inline && outcome.status === 'progress' && !record.locator.retry) {
                 failures.delete(record.locator.kind);
                 held = record;
                 continue;

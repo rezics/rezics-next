@@ -10,10 +10,10 @@ import recordedPosts from '../recorded/thread-posts.json';
 import recordedThread from '../recorded/thread.json';
 
 export const inboxStoryRecipient = '01a17a3b-0884-721b-91ef-d7ffd7bb58f6';
-let inboxVisit: { fixture: string; reportTargetAvailable: boolean } | null = null;
+let inboxVisit: { fixture: string; reportTargetAvailable: boolean; replyWithdrawn: boolean } | null = null;
 
 export function prepareInboxVisit(fixture: string) {
-  const visit = { fixture, reportTargetAvailable: fixture !== 'report-unavailable' };
+  const visit = { fixture, reportTargetAvailable: fixture !== 'report-unavailable', replyWithdrawn: false };
   inboxVisit = visit;
   resetInboxTriageStory();
   return () => {
@@ -190,6 +190,8 @@ const replyTarget = {
   threadTitle: recordedThread.thread.title,
   postId: recordedReply.id,
 };
+// This old notice names a post that has left the recorded discussion before the reader arrives.
+export const withdrawnReplyId = storyId(40_127);
 
 const largeInboxRows = Array.from(
   { length: largeInboxNoticeCount - 2 },
@@ -231,6 +233,7 @@ const largeInboxRows = Array.from(
         ? { ...replyTarget, postId: recordedThread.thread.firstPost.id, actorId: recordedThread.thread.authorId }
         : {}),
       ...(index === 29 ? { ...replyTarget, kind: 'reply', summary: summaries.reply } : {}),
+      ...(index === 127 ? { ...replyTarget, postId: withdrawnReplyId } : {}),
     };
   },
 );
@@ -372,6 +375,10 @@ const fixtureRows = {
 // Older than twelve pages of discussion activity, with both read states and distinct receipts.
 largeInboxRows.push(fixtureRows.mixed[1]!, fixtureRows.mixed[2]!);
 
+function currentInboxRows() {
+  return inboxVisit?.replyWithdrawn ? largeInboxRows.filter((row) => row.postId !== withdrawnReplyId) : largeInboxRows;
+}
+
 const originalReadStates = [...largeInboxRows, fixtureRows.mixed[0]!, ...fixtureRows['thread-watch']].map(
   (row) => [row, row.unread] as const,
 );
@@ -390,6 +397,7 @@ const noticeDetail: FakeRoute = {
       ({ id }) => id === match?.[2],
     );
     if (accountId && item) {
+      if (inboxVisit?.replyWithdrawn && item.postId === withdrawnReplyId) return { status: 404, code: 'not_found' };
       const notice =
         item.reportId && storyFixture(request) === 'report-unavailable'
           ? { ...item, summary: 'your report was dismissed' }
@@ -444,7 +452,7 @@ function seenAccessRows() {
 
 function fixtureUnreadCount(fixture: string | null) {
   if (!fixture) return;
-  if (fixture === 'large-inbox') return largeInboxRows.filter((row) => row.unread).length;
+  if (fixture === 'large-inbox') return currentInboxRows().filter((row) => row.unread).length;
   if (fixture === 'many') return 100;
   if (fixture === 'withheld-watch') return 2;
   const unread = (rows: readonly { unread: boolean }[]) => rows.filter((row) => row.unread).length;
@@ -492,7 +500,9 @@ const list: FakeRoute = {
     if (fixture === 'large-inbox') {
       const { selection, kind } = inboxPageSearch(Object.fromEntries(url.searchParams));
       const scope = kind ? `${selection}/${kind}` : selection;
-      const rows = largeInboxRows.filter((row) => (!kind || row.kind === kind) && (selection === 'all' || row.unread));
+      const rows = currentInboxRows().filter(
+        (row) => (!kind || row.kind === kind) && (selection === 'all' || row.unread),
+      );
       const cursor = url.searchParams.get('cursor');
       const match = cursor && new RegExp(`^inbox/${scope}\\+([1-9][0-9]*)=$`).exec(cursor);
       const offset = match ? Number(match[1]) : 0;
@@ -624,6 +634,14 @@ const list: FakeRoute = {
 const storyTargets: FakeRoute[] = [
   {
     method: 'GET',
+    path: `/v1/threads/${recordedReply.threadId}/posts/${withdrawnReplyId}/location`,
+    story: () => {
+      if (inboxVisit?.fixture === 'large-inbox') inboxVisit.replyWithdrawn = true;
+      return { status: 404, code: 'not_found' };
+    },
+  },
+  {
+    method: 'GET',
     path: new RegExp(`^/v1/posts/${storyPost}$`),
     story: () => ({
       status: 200,
@@ -671,7 +689,7 @@ const seen: FakeRoute = {
   story: async ({ request }) => {
     const fixture = storyFixture(request);
     if (fixture === 'large-inbox' || fixture === 'mixed' || fixture === 'thread-watch') {
-      const rows = fixture === 'large-inbox' ? largeInboxRows : fixtureRows[fixture];
+      const rows = fixture === 'large-inbox' ? currentInboxRows() : fixtureRows[fixture];
       const { through } = (await request.json()) as { through: string };
       const index = rows.findIndex((row) => row.id === through);
       if (index < 0) return { status: 404 };
@@ -743,7 +761,7 @@ const noticeSeen: FakeRoute = {
       const path = new URL(request.url).pathname;
       const rows =
         fixture === 'large-inbox'
-          ? largeInboxRows
+          ? currentInboxRows()
           : fixture === 'mixed' || fixture?.startsWith('report-') || fixture === 'triage-journey'
             ? fixtureRows.mixed
             : fixtureRows['thread-watch'];

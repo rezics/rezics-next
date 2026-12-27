@@ -58,6 +58,7 @@ export function exactCollectionShareFixture({ paginated = false } = {}) {
     reads: state.reads,
     contextReads: state.contextReads,
     listCursors: state.listCursors,
+    collectionVisible: () => state.disposition !== 'private',
     reorder() {
       state.reordered = true;
     },

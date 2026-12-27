@@ -3,13 +3,26 @@ import { useCallback, useRef } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { bookReviewCursor, selectBookListReview } from '../../../kernel/fake/a-collection-review';
 import { fantasyBookCondition } from '../../../kernel/fake/search-link';
-import { bookEditions, editionSpecs } from '../../../kernel/fixtures/book-showcase';
+import { prepareTideArchive } from '../../../kernel/fake/book-catalogue-stress';
+import { prepareBookVisit } from '../../support/book-showcase-story';
+import { bookEditions, bookSeries, editionSpecs, seriesVolumes } from '../../../kernel/fixtures/book-showcase';
 import { reviewGenres, reviewId, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { filterApplicationCopy } from '../../../search/filter-application-copy';
 import { BookListVisit } from '../../book/book-list-visit';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
-import { searchStoryResults, searchPageAction } from './search-results-story';
+import {
+  almanacCatalogue,
+  almanacQuery,
+  ericWork,
+  miraWork,
+  orchards,
+  siege,
+  stargazing,
+  warfare,
+} from './glass-almanac';
+import { searchStoryField, searchStoryResults, searchPageAction } from './search-results-story';
 
 const meta = {
   title: 'Discover/Search/Book Results',
@@ -18,7 +31,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Global Search results for the exact Book type, with sourced public-domain classics and separate generated stress cases.',
+          'Search for Books, compare namesakes and open a Work or edition. The catalogue uses public-domain classics, a small invented set for length and tag choices, and separate generated lists for pagination.',
       },
     },
   },
@@ -33,7 +46,7 @@ export const CompleteBookList: Story = {
   render: () => <BookListVisit key={getLocale()} path={bookSearchPath} />,
 };
 export const MemberCriteria: Story = {
-  name: 'Save a book search',
+  name: 'Review a book search with a selected genre',
   render: () => (
     <BookListVisit
       member
@@ -149,6 +162,66 @@ function bookVisit(canvasElement: HTMLElement) {
   return current;
 }
 
+function prepareSeriesSearch() {
+  const closeBooks = prepareBookVisit('rich', false);
+  const closeSeries = prepareTideArchive();
+  return () => {
+    closeSeries();
+    closeBooks();
+  };
+}
+
+export const SeriesSearch: Story = {
+  name: 'Find The Tide Archive among similarly named series',
+  render: () => (
+    <BookResultsReturn path="/search?q=Tide&type=schema%3ABookSeries&language=en" prepare={prepareSeriesSearch} />
+  ),
+};
+
+export const SeriesSearchReturn: Story = {
+  ...SeriesSearch,
+  name: 'Return from volume two to the filtered Series result',
+  tags: ['!dev', '!autodocs', 'interaction'],
+  globals: { locale: 'en' },
+  async play({ canvas, canvasElement, userEvent }) {
+    const { router } = await waitFor(() => bookVisit(canvasElement));
+    const open = async (name: string, id: string) => {
+      const link = await canvas.findByRole('link', { name }, { timeout: 15_000 });
+      const { publicHref, state } = router.state.location;
+      const href = link.getAttribute('href');
+      await expect(href).toContain(`/subjects/${id}/`);
+      link.scrollIntoView({ block: 'center', behavior: 'instant' });
+      link.focus({ preventScroll: true });
+      const top = link.getBoundingClientRect().top;
+      await userEvent.keyboard('{Enter}');
+      await canvas.findByRole('heading', { level: 1, name }, { timeout: 15_000 });
+      await expect(router.state.location.publicHref).toBe(href);
+      return () =>
+        waitFor(
+          () => {
+            const restored = canvas.getByRole('link', { name });
+            expect(router.state.location.publicHref).toBe(publicHref);
+            expect(router.state.location.state.__TSR_key).toBe(state.__TSR_key);
+            expect(restored).toHaveAttribute('href', href);
+            expect(restored).toHaveFocus();
+            expect(Math.abs(restored.getBoundingClientRect().top - top)).toBeLessThan(2);
+          },
+          { timeout: 15_000 },
+        );
+    };
+
+    await canvas.findByRole('link', { name: 'The Tide Archive Mysteries' }, { timeout: 15_000 });
+    const result = await open(bookSeries.label, bookSeries.id);
+    const second = seriesVolumes[1]!;
+    const volume = await open(second.labels.en!, second.id);
+    await userEvent.click(await canvas.findByRole('link', { name: m.literary_series_return() }));
+    await volume();
+    router.history.back();
+    await result();
+    await expect(searchStoryField(canvasElement)).toHaveValue('Tide');
+  },
+};
+
 function BookResultsReturn({
   path = bookResultsEntry,
   prepare = prepareBookResults,
@@ -171,6 +244,129 @@ function BookResultsReturn({
     </div>
   );
 }
+
+function prepareAlmanacs() {
+  selectBookListReview({ catalogue: almanacCatalogue });
+  return () => selectBookListReview(undefined, false);
+}
+
+export const GlassAlmanac: Story = {
+  name: 'Find The Glass Almanac by length and tags',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Two authors use the same title. In Length & tags, set minimums of 1,000,000 characters and 100 chapters. Require Stargazing and exclude Warfare. Remove only Warfare to compare the surviving books.',
+      },
+    },
+  },
+  render: () => (
+    <BookResultsReturn
+      path={bookSearchPath + '&' + new URLSearchParams({ q: almanacQuery })}
+      prepare={prepareAlmanacs}
+    />
+  ),
+};
+
+export const GlassAlmanacReturn: Story = {
+  tags: ['!dev', '!autodocs', 'interaction'],
+  globals: { locale: 'en' },
+  render: () => <BookResultsReturn path="/books?view=catalogue" prepare={prepareAlmanacs} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const { router } = await waitFor(() => bookVisit(canvasElement));
+    const rows = (...works: { id: string }[]) =>
+      waitFor(() => {
+        const links = [
+          ...canvasElement.querySelectorAll<HTMLAnchorElement>('[data-search-results] a[data-slot="list-row-link"]'),
+        ];
+        expect(links).toHaveLength(works.length);
+        works.forEach(({ id }, i) => expect(links[i]!.href).toContain('/subjects/' + id + '/'));
+        return links;
+      });
+
+    await step('Search Books and distinguish the two authors', async () => {
+      const input = await canvas.findByRole('searchbox', { name: m.book_curate_search() });
+      await userEvent.type(input, almanacQuery);
+      await userEvent.keyboard('{Enter}');
+      await searchStoryResults(canvasElement);
+      const [mira, eric] = await rows(miraWork, ericWork, orchards, siege);
+      await expect(mira!.closest('[data-slot="list-row"]')).toHaveTextContent(miraWork.creator.label);
+      await expect(eric!.closest('[data-slot="list-row"]')).toHaveTextContent(ericWork.creator.label);
+    });
+
+    const addTag = async (tag: string, action: string) => {
+      await userEvent.click(await page.findByRole('button', { name: m.search_book_add_tag() }));
+      await userEvent.type(await page.findByRole('textbox', { name: m.search_book_find_tag() }), tag);
+      await userEvent.click(await page.findByRole('button', { name: tag }));
+      const choice = await page.findByRole('button', { name: action });
+      await waitFor(() => expect(choice).toBeEnabled());
+      await userEvent.click(choice);
+    };
+    const tagClause = ({ id, scheme }: typeof stargazing) => ({
+      statement: { property: 'schema:keywords', in: [id], concept: { scheme: scheme.id } },
+    });
+    const required = tagClause(stargazing);
+    const excluded = m.search_book_tag_excluded({ tag: warfare.label + ' · ' + warfare.scheme.label });
+    const checkSearch = (withExclusion: boolean) => {
+      const params = new URL(router.state.location.publicHref, location.origin).searchParams;
+      expect(params.get('q')).toBe(almanacQuery);
+      expect(params.get('type')).toBe('schema:Book');
+      expect(JSON.parse(params.get('condition')!)).toEqual(
+        withExclusion ? { and: [required, { not: tagClause(warfare) }] } : required,
+      );
+      for (const [property, gte] of [
+        ['characterCount', '1000000'],
+        ['chapterCount', '100'],
+      ] as const)
+        expect(JSON.parse(params.get('r.rezics:' + property)!)).toEqual({ type: 'quantity', unit: '1', gte });
+      const filters = canvas.getByRole('list', { name: filterApplicationCopy(getLocale()).current });
+      expect(filters).toHaveTextContent(
+        m.search_book_tag_required({ tag: stargazing.label + ' · ' + stargazing.scheme.label }),
+      );
+      expect(filters).toHaveTextContent(m.search_book_characters() + ' ≥ 1,000,000');
+      expect(filters).toHaveTextContent(m.search_book_chapters() + ' ≥ 100');
+      if (withExclusion) expect(filters).toHaveTextContent(excluded);
+      else expect(filters).not.toHaveTextContent(warfare.label);
+      expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(almanacQuery);
+      expect(searchStoryField(canvasElement)).toHaveValue(almanacQuery);
+    };
+
+    await step('Require both minimums and Stargazing, then exclude Warfare', async () => {
+      await userEvent.click(
+        await canvas.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) }),
+      );
+      const minimum = (label: string) => page.findByRole('textbox', { name: label + ' · ' + m.search_book_min() });
+      await userEvent.type(await minimum(m.search_book_characters()), '1000000');
+      await userEvent.type(await minimum(m.search_book_chapters()), '100');
+      await addTag(stargazing.label, m.search_book_require());
+      await addTag(warfare.label, m.search_book_exclude());
+      await userEvent.click(page.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
+      await rows(miraWork);
+      await waitFor(() => checkSearch(true));
+    });
+
+    await step('Remove only Warfare and return from Mira Vale’s Work', async () => {
+      await userEvent.click(canvas.getByText(excluded));
+      const [link] = await rows(miraWork, siege);
+      await waitFor(() => checkSearch(false));
+      const results = router.state.location.publicHref;
+      await userEvent.click(link!);
+      await waitFor(() => {
+        expect(router.state.location.publicHref).toBe(link!.getAttribute('href'));
+        expect(canvas.getByRole('heading', { level: 1, name: miraWork.labels.en })).toBeVisible();
+        expect(canvasElement).toHaveTextContent(miraWork.creator.label);
+      });
+      router.history.back();
+      const [restored] = await rows(miraWork, siege);
+      await waitFor(() => {
+        expect(router.state.location.publicHref).toBe(results);
+        checkSearch(false);
+        expect(restored).toHaveFocus();
+      });
+    });
+  },
+};
 
 const winter = {
   ...reviewLiterary.find((entry) => entry.type === 'bf:Instance')!,

@@ -383,7 +383,9 @@ export function AccountSafetyCard(props: AccountSafetyProps) {
       >
         {props.state === 'signed-out' ? (
           <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">{m.settings_account_sign_in_text()}</p>
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.settings_account_sign_in_text()}
+            </p>
             <props.SignInPrompt returnTo={props.returnTo} />
           </div>
         ) : (

@@ -10,10 +10,12 @@ import {
   type VisualNovelPresets,
   type VisualNovelPresetsApi,
 } from '@rezics/launcher-contract';
+import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { CircleAlert } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 import { PathField } from '../../renderer/instance-fields';
@@ -538,7 +540,23 @@ function Presets({
           {notice && <p role="status">{notice}</p>}
           {data.directIssue && <Failure error={'Direct launch · ' + data.directIssue + ' Check Settings.'} />}
           {current?.issue && !data.directIssue && (
-            <Failure error={current.issue + ' Edit this preset or switch to direct launch.'} />
+            <Alert variant="destructive" className="failure">
+              <CircleAlert aria-hidden="true" />
+              <AlertTitle className="wrap-anywhere">
+                Active preset · <bdi>{identity(current)}</bdi>
+              </AlertTitle>
+              <AlertDescription className="col-start-2 wrap-anywhere">{current.issue}</AlertDescription>
+              <Button
+                size="sm"
+                variant="outline"
+                className="col-start-2 mt-1 justify-self-start text-foreground"
+                aria-label={'Edit active preset · ' + identity(current)}
+                disabled={disabled}
+                onClick={() => edit(current)}
+              >
+                Edit active preset
+              </Button>
+            </Alert>
           )}
           <article className="grid gap-3 border-b pb-4">
             <div className="section-heading">
@@ -562,7 +580,11 @@ function Presets({
             <article className="grid gap-3 border-b pb-4" key={preset.id}>
               <div className="section-heading">
                 <h3 className="[overflow-wrap:anywhere]">{identity(preset)}</h3>
-                {current === preset && <span className="muted text-sm">Active</span>}
+                {current === preset && (
+                  <span className="muted text-sm">
+                    {preset.issue && !data.directIssue ? 'Active · Check files' : 'Active'}
+                  </span>
+                )}
               </div>
               <Target target={paths(data.direct, preset)} />
               {current !== preset && <Failure error={preset.issue} />}

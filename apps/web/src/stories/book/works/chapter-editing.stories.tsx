@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor, within } from 'storybook/test';
 import { prepareChapterProposals } from '../../../kernel/fake/chapter-annotations';
 import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
@@ -9,9 +10,11 @@ import {
   longSerial,
   prepareLongSerial,
 } from '../../../kernel/fixtures/classic-books';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 
 const meta = {
   title: 'Book/Works/Chapter editing',
@@ -77,6 +80,32 @@ export const Contents: Story = { name: 'Edit a long serial', render: () => <Chap
 export const Chapter: Story = {
   name: 'Tags, characters and reading links',
   render: () => <Chapters id={longSerial.chapter(1600)} view="overview" />,
+};
+export const ChapterLibrary: Story = {
+  ...Chapter,
+  name: 'Interaction · keep Library links on this chapter when switching editions',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const chapter = longSerial.chapter(1600);
+    const title = classicSummary(chapter, getLocale()).label.value;
+    const parent = () => page.getByRole('combobox', { name: m.book_catalogue_parent() });
+    for (const placement of [longSerial.membership(2002), longSerial.membership(2012)]) {
+      await waitFor(() => expect(parent()).toBeEnabled());
+      await chooseSelectValue(parent(), placement);
+      await waitFor(() => expectSelectValue(parent(), placement));
+      for (const [name, path] of [
+        [m.library_subject_chapter_progress(), '/library/progress'],
+        [m.library_subject_chapter_copies(), '/library/copies'],
+      ] as const) {
+        const link = await page.findByRole('link', { name });
+        await expect(link).toHaveAccessibleDescription(title);
+        const url = new URL(link.getAttribute('href')!, window.location.origin);
+        await expect(url.pathname.endsWith(path)).toBe(true);
+        await expect(url.searchParams.get('subjectId')).toBe(chapter);
+      }
+    }
+  },
 };
 export const Add: Story = {
   name: 'Add a chapter',

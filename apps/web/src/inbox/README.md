@@ -26,7 +26,8 @@ filter. Next follows the single native continuation. A direct visit to an opaque
 Keep at most eight previous addresses and the current page number during a visit to a source, detail or setting.
 This private same-tab trail contains no rows and never enters the URL. Every jump requests a fresh page.
 
-In the admitted achievement list the title opens the saved proof for that key, version and proof ID.
+Explain once beside the achievement heading that Unread and paging apply only to notifications.
+The achievement list belongs to the current viewer. Each title opens the saved proof for that key, version and proof ID.
 Keep the definition, contribution references and exact times on the proof page. The link to all achievements
 remains available on an admitted empty notice list. Denied and failed reads expose neither notices nor links.
 A departure to proof or inventory retains the same viewer-bound Inbox filter and cursor as a notice return.

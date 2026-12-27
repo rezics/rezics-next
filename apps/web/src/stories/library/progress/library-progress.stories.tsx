@@ -339,23 +339,6 @@ export const ExplicitVersionChoice: Story = {
   render: () => ProgressStory('recorded'),
 };
 
-export const ActiveSessionReturn: Story = {
-  name: 'Review · a completed session leaves the active filter',
-  beforeEach() {
-    setProgressInterfaceScenario('units');
-    return () => setProgressInterfaceScenario();
-  },
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'On the current viewer route, complete the active session from its menu. Open its receipt and return to the active filter. Find the same work across states, including its earlier occurrence. Responses are constructed for this visit.',
-      },
-    },
-  },
-  render: () => <PageStory visitor="Signed In" path="/library/progress?state=active" />,
-};
-
 /** The mounted index opens the exact session and returns to its original list. */
 export const NativeSessionList: Story = {
   name: 'Review · work, version and separate reading sessions',
@@ -407,8 +390,10 @@ export const NativeContinuedVisit: Story = {
   ),
 };
 
-export const WorkDiscoveryRecovery: Story = {
-  name: 'Review · find a work while the list is unavailable',
+const activeProgressPath = '/library/progress?state=active';
+
+export const ActiveSessionReturn: Story = {
+  name: 'Member can read and complete an active session',
   beforeEach() {
     setProgressInterfaceScenario('units');
     return () => setProgressInterfaceScenario();
@@ -417,9 +402,56 @@ export const WorkDiscoveryRecovery: Story = {
     docs: {
       description: {
         story:
-          'The installed native list cannot execute owner-wide or typed-filter addresses. This actual route retains the active filter and unavailable state while keeping the work picker, filter controls and Show all progress available. Choose a readable work and remove the additional filter to use the existing subject-only reader. No rows, empty result or owner-wide API support are invented. Manual entry with no play function.',
+          'On the current viewer route, complete the active session from its menu. Open its receipt and return to the active filter. Find the same work across states, including its earlier occurrence. Responses are constructed for this visit.',
       },
     },
   },
-  render: () => <PageStory visitor="Signed In" path="/library/progress?state=active" />,
+  render: () => <PageStory visitor="Signed In" path={activeProgressPath} />,
+};
+
+export const ActiveSessionsRefused: Story = {
+  name: 'Member denied access to active sessions',
+  beforeEach: () => () => setLibraryProgressStoryMode('recorded'),
+  render: () => ProgressStory('owner-discovery-refused', activeProgressPath),
+};
+
+export const ActiveAccessLost: Story = {
+  name: 'Member loses access when refreshing active sessions',
+  tags: ['!dev'],
+  beforeEach: () => () => setLibraryProgressStoryMode('recorded'),
+  render: () => ProgressStory('owner-discovery', activeProgressPath),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const session = await view.findByRole('link', { name: 'The Tale of Genji' });
+    const more = await view.findByRole('button', { name: m.library_progress_more() });
+    const refresh = await view.findByRole('button', { name: m.library_progress_index_refresh() });
+
+    setLibraryProgressStoryMode('owner-discovery-refused');
+    await userEvent.click(refresh);
+    await expect(await view.findByText(m.library_progress_discovery_forbidden())).toBeVisible();
+    await expect(session).not.toBeInTheDocument();
+    await expect(more).not.toBeInTheDocument();
+    await expect(view.queryByText('The Tale of Genji')).not.toBeInTheDocument();
+    await expect(view.getByRole('link', { name: m.library_export_return_library() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library`,
+    );
+  },
+};
+
+export const WorkDiscoveryRecovery: Story = {
+  name: 'Member can retry an interrupted active session list',
+  beforeEach() {
+    setProgressInterfaceScenario('discoveryInterrupted');
+    return () => setProgressInterfaceScenario();
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The first request for active sessions fails temporarily. Retry with Active still selected to see The Glass Observatory. Its earlier completed session stays outside this list.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed In" path={activeProgressPath} />,
 };
