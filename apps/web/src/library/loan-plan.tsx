@@ -1,5 +1,5 @@
-import { useId, type ReactNode } from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { cn } from '@rezics/ui/utils';
@@ -25,16 +25,32 @@ export function LoanPlan({
   const copy = loansFilterCopy(locale);
   const open = filter === 'open';
   const current = isCurrent();
+  // A changed predicate replaces the whole visit. Keep keyboard navigation at the edited field.
+  const focus = useLocation({ select: ({ state }) => ('loanPlanField' in state ? state.loanPlanField : undefined) });
+  const initialFocus = useRef(focus);
+  useLayoutEffect(() => {
+    const field = initialFocus.current;
+    initialFocus.current = undefined;
+    if (!current || (field !== 'direction' && field !== 'cutoff')) return;
+    const target = document.getElementById(field === 'direction' ? id : `${id}-due-through`);
+    if (!target || target.closest('[hidden]')) return;
+    const active = document.activeElement;
+    if (active === document.body || active === target.closest('main')) target.focus({ preventScroll: true });
+  }, [current, id]);
   const week = today && shiftLoanDay(today, 7);
   const previous = today && shiftLoanDay(today, -1);
-  const apply = (direction: string, cutoff?: string) => {
+  const apply = (field: 'direction' | 'cutoff', value: string, cutoff?: string) => {
     if (!isCurrent()) return;
     const search = loansFirstSearch({
       filter,
-      ...(direction === 'lent' || direction === 'borrowed' ? { direction } : {}),
+      ...(value === 'lent' || value === 'borrowed' ? { direction: value } : {}),
       ...(cutoff ? { dueThrough: cutoff } : {}),
     });
-    void navigate({ to: '/library/loans', search });
+    void navigate({
+      to: '/library/loans',
+      search,
+      state: (previous) => ({ ...previous, loanReviewId: undefined, loanPlanField: field }),
+    });
   };
   const fallback = (field: ReactNode) => (
     <form method="get" action={`/${encodeURIComponent(locale)}/library/loans`}>
@@ -53,8 +69,13 @@ export function LoanPlan({
         to="/library/loans"
         search={loansFirstSearch({ filter, ...(direction ? { direction } : {}), ...(day ? { dueThrough: day } : {}) })}
         preload={false}
+        disabled={!current}
+        state={(previous) => ({ ...previous, loanReviewId: undefined, loanPlanField: 'cutoff' })}
         aria-current={active ? 'true' : undefined}
-        className={cn(buttonVariants({ size: 'sm', variant: active ? 'secondary' : 'ghost' }), 'ui-control-sm')}
+        className={cn(
+          buttonVariants({ size: 'sm', variant: active ? 'secondary' : 'ghost' }),
+          'ui-control-sm px-1.5 @min-[44rem]/loans:px-3',
+        )}
         onClick={(event) => {
           if (!isCurrent()) event.preventDefault();
         }}
@@ -79,7 +100,7 @@ export function LoanPlan({
             defaultValue={direction ?? ''}
             disabled={!current}
             fallbackForm={fallback}
-            onValueChange={(value) => apply(value, dueThrough)}
+            onValueChange={(value) => apply('direction', value, dueThrough)}
             items={[
               { value: '', label: m.library_copy_filter_any() },
               { value: 'borrowed', label: m.library_loans_borrowed() },
@@ -94,12 +115,12 @@ export function LoanPlan({
             value={dueThrough ?? ''}
             focusOn={today}
             disabled={!current}
-            onChange={(day) => apply(direction ?? '', day)}
+            onChange={(day) => apply('cutoff', direction ?? '', day)}
           />
         )}
       </div>
       {open && (
-        <nav className="flex flex-wrap items-center gap-1" aria-label={copy.dueThrough}>
+        <nav className="flex flex-wrap items-center gap-0.5" aria-label={copy.dueThrough}>
           {dueThrough && shortcut(undefined, copy.allDates)}
           {previous && shortcut(previous, copy.overdue)}
           {today && shortcut(today, copy.byToday)}
