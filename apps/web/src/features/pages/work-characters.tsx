@@ -1,24 +1,49 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { characterFragment, characterReturn } from '../catalogue/game-content-visit';
-import { CoverList } from './cover-list';
-import { relationTargetHref } from './edition-work';
-import type { Item } from './overview';
-import { withSubjectVisitReturn } from './subject-visit-navigation';
-import { editionDescriptionLabel } from './work-shelf';
+import { isCastProperty } from '../../subject/cast';
+import { DetailContext } from './subject-encyclopedia';
+import { creditStreamHref } from './subject-streams';
+import { viewNavigationHref } from './view-tabs';
+import { characterReturn } from '../catalogue/game-content-visit';
+import type { Item, OverviewValue, Section } from './overview';
+import { characterHints } from './work-character-names';
+import { workCharacterRows } from './character-directory/model';
+import { CharacterDirectory, type CharacterSpoilerLevel } from './character-directory/view';
 
-type List = ComponentProps<typeof CoverList> & { routeHref: string; node: string; cursor: string | null };
+type List = {
+  items: Item[];
+  section: Extract<Section, { ok: true }>;
+  value: OverviewValue;
+  routeHref: string;
+  node: string;
+  cursor: string | null;
+  returnTo: string | undefined;
+  itemVisit?: (item: Item) => { details?: ReactNode } | undefined;
+  heading: ReactNode;
+  empty: ReactNode;
+};
 
-function clue(item: Item) {
-  return editionDescriptionLabel(item.summary?.description, item.label.text);
-}
-
-/** Only the supplied forward appearance window participates. A hidden row cannot affect a visible label. */
-export function WorkCharacters({ items, value, returnTo, itemVisit, routeHref, node, cursor, ...props }: List) {
+/** Only names in the current disclosed appearance window can affect a link or a return. */
+export function WorkCharacters({
+  items,
+  section,
+  value,
+  returnTo,
+  itemVisit,
+  routeHref,
+  node,
+  cursor,
+  heading,
+  empty,
+}: List) {
+  const { navigation } = useContext(DetailContext);
+  const cast = section.body.characterCastProperty;
+  const castHref =
+    isCastProperty(cast) && navigation?.tabs.some((tab) => tab.view === 'credits')
+      ? creditStreamHref(viewNavigationHref(navigation, 'credits'), cast)
+      : undefined;
   const origin = returnTo && new URL(returnTo, 'https://rezics.invalid');
   const realm = value.context?.population.kind === 'realm' ? value.context.population.id : null;
-  // An old Realm address can now resolve to Global. Never restore a row across that boundary.
   const sameWindow =
     origin &&
     origin.pathname.endsWith('/characters') &&
@@ -26,99 +51,70 @@ export function WorkCharacters({ items, value, returnTo, itemVisit, routeHref, n
     origin.searchParams.get('realm') === realm &&
     (origin.searchParams.get('node') ?? node) === node &&
     origin.searchParams.get('cursor') === cursor;
-  const visible = items.filter((item) => !item.gated);
-  const names = identityPeers(
-    visible,
-    (item) => item.id,
-    (item) => [item.label.text],
-  );
-  const ties = identityPeers(
-    visible,
-    (item) => item.id,
-    (item) => [item.label.text, clue(item)],
-  );
-  const occurrences = new Map<string, number>();
-  for (const item of visible) {
-    if (item.statement) occurrences.set(item.statement, (occurrences.get(item.statement) ?? 0) + 1);
-  }
-  const position = (item: Item) => {
-    if (
-      !sameWindow ||
-      item.gated ||
-      item.id !== item.summary?.id ||
-      !item.statement ||
-      occurrences.get(item.statement) !== 1 ||
-      item.evidenceSlot?.property !== 'schema:character' ||
-      item.evidenceSlot.target !== item.id
-    )
-      return;
-    const hash = characterFragment(item.id, item.statement);
-    if (characterReturn(hash)) return hash;
-  };
   const root = useRef<HTMLDivElement>(null);
   const consumed = useRef(false);
-  const [missing, setMissing] = useState(false);
+  const [missing, setMissing] = useState<string | null>();
   useEffect(() => {
     if (consumed.current || !root.current) return;
     consumed.current = true;
-    const hash = new URL(routeHref, 'https://rezics.invalid').hash;
-    const target = characterReturn(hash);
-    if (!target || target.voice) return;
-    const selected = visible.find((item) => position(item) === hash);
-    const link = selected && root.current.querySelector<HTMLAnchorElement>(hash + ' a[data-slot="cover-card-title"]');
-    if (!link) setMissing(true);
+    const target = characterReturn(new URL(routeHref, 'https://rezics.invalid').hash);
+    if (!target) return;
+    const selected =
+      sameWindow &&
+      items.find(
+        (item) =>
+          item.id === target.character &&
+          item.statement === target.statement &&
+          !item.gated &&
+          item.id === item.summary?.id &&
+          item.evidenceSlot?.property === 'schema:character' &&
+          item.evidenceSlot.target === item.id,
+      );
+    const article =
+      selected &&
+      root.current.querySelector(`[data-appearance="${target.statement}"][data-character="${target.character}"]`);
+    const link =
+      article &&
+      article.querySelector<HTMLAnchorElement>(
+        target.performance
+          ? `[data-character-performer="${target.performance.person}"][data-performance="${target.performance.statement}"] a`
+          : 'h3 a',
+      );
+    if (!link) setMissing(cursor);
     const active = document.activeElement;
     if (active && active !== document.body && !root.current.contains(active)) return;
     const destination = link || root.current;
     destination.focus({ preventScroll: true });
     destination.scrollIntoView?.({ block: 'center' });
-  }, [routeHref, items]);
-  const labels = new Map<string, string>();
-  const choices = items.map((item) => {
-    if (item.gated || !names.has(item.id)) return item;
-    const title = item.label.text || value.unlabelled;
-    const peers = ties.get(item.id);
-    const hint = (!peers && clue(item)) || shortenIdentifier(item.id, names.get(item.id));
-    labels.set(item.id, title + ' · ' + hint);
-    return { ...item, notes: [hint, ...item.notes] };
-  });
+  }, [routeHref, items, sameWindow, cursor]);
+
+  const byStatement = new Map(items.map((item) => [item.statement, item]));
+  const characters = (level: CharacterSpoilerLevel) => {
+    const rows = workCharacterRows(items, section, value, level, sameWindow ? returnTo : undefined);
+    const visible = new Set(rows.map((row) => row.key));
+    const hintFor = characterHints(items.filter((item) => item.statement && visible.has(item.statement)));
+    return rows.map((row) => {
+      const item = byStatement.get(row.key);
+      const details = item && itemVisit?.(item)?.details;
+      const hint = item && hintFor(item);
+      return { ...row, ...(hint ? { hint } : {}), ...(details ? { evidence: details } : {}) };
+    });
+  };
+  const o = { locale: value.locale as never };
   return (
-    <div ref={root} tabIndex={-1} className="min-w-0 space-y-3 scroll-mt-32">
-      {missing && (
-        <p role="status">{m.character_relationships_return_changed({}, { locale: value.locale as never })}</p>
-      )}
-      {items.length ? (
-        <CoverList
-          {...props}
-          items={choices}
-          value={value}
-          returnTo={returnTo}
-          itemVisit={(item) => {
-            const other = itemVisit?.(item);
-            if (item.gated) return other;
-            const hash = position(item);
-            const linkLabel = labels.get(item.id);
-            const destination =
-              other?.href ??
-              item.href ??
-              relationTargetHref(
-                { id: item.id, label: item.label.text || value.unlabelled },
-                value.locale,
-                value.context,
-              );
-            return {
-              ...other,
-              ...(linkLabel ? { linkLabel } : {}),
-              ...(hash && returnTo
-                ? {
-                    rowId: hash.slice(1),
-                    href: withSubjectVisitReturn(destination, returnTo.split('#')[0] + hash, value.locale),
-                  }
-                : {}),
-            };
-          }}
-        />
-      ) : null}
+    <div ref={root} tabIndex={-1} className="min-w-0 space-y-3 scroll-mt-32 outline-none">
+      {missing === cursor && <p role="status">{m.character_relationships_return_changed({}, o)}</p>}
+      <CharacterDirectory
+        heading={heading}
+        castHref={castHref}
+        characters={characters}
+        windowSize={items.length}
+        cursor={cursor}
+        locale={value.locale}
+        reader={value.reader}
+        link={value.link}
+        empty={empty}
+      />
     </div>
   );
 }

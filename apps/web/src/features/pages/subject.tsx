@@ -155,7 +155,13 @@ import {
   bookContentsFragment,
   editionReadingFragment,
 } from '../../books/reader/book-link';
-import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
+import {
+  boundedProfileRelations,
+  profileRelationWindows,
+  isWorkCharacterList,
+  isWorkCharacterPreview,
+  type ViewTab,
+} from './views';
 import {
   SubjectCommunityContext,
   SubjectCommunityRefreshContext,
@@ -1489,7 +1495,8 @@ export function SubjectPage({
   // The initial personal read replaces the stream section. Don't offer choices on a retiring window.
   const preparingChoices =
     readerPreferencesPending &&
-    ((view === 'characters' && detailIdentity?.subject.type === 'wd:Q689445') ||
+    ((view === 'characters' &&
+      Array.from(walkStructuralContent(platformRegistry, selectedDocument.content)).some(isWorkCharacterList)) ||
       (view === 'editions' && gameReaderEntry(detailIdentity?.subject.type ?? '', detailIdentity?.summary?.types)));
   const hasGameContents = view === 'contents' && gameInitial?.ok && gameInitial.admitted && !page.continuation;
   const renderedDocument = useMemo(() => {
@@ -1803,8 +1810,15 @@ export function SubjectPage({
             subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href,
         }
       : undefined;
+  const charactersHref = viewHref('characters');
+  const characterNode =
+    readingOverview && charactersHref
+      ? Array.from(walkStructuralContent(platformRegistry, selectedDocument.content)).find(isWorkCharacterPreview)
+      : undefined;
+  const characterPreview = characterNode ? <dataComponents.Appearances {...characterNode.props} /> : null;
   const readingCommunity = (
     <>
+      {readingDomain === 'game' && characterPreview}
       {subjectQuotes}
       {typeof reviewNode === 'string' ? (
         <CompositionRender
@@ -2378,7 +2392,7 @@ export function SubjectPage({
         destinations={{
           contents: viewHref('contents'),
           editions: viewHref('editions'),
-          characters: viewHref('characters'),
+          characters: charactersHref,
           credits: viewHref('credits'),
           relations: viewHref('relations'),
           details: viewHref('details'),
@@ -2395,7 +2409,8 @@ export function SubjectPage({
         galleryHref={viewHref('gallery')}
         detailsHref={viewHref('details')}
         creditsHref={viewHref('credits')}
-        charactersHref={viewHref('characters')}
+        charactersHref={charactersHref}
+        characterPreview={characterPreview}
         sourcesHref={workAddress ? contextHref(`${workAddress.href}/sources`, realm) : undefined}
         afterEpisodes={readingCommunity}
         compact
@@ -3108,6 +3123,7 @@ export function SubjectPage({
                         />
                       )}
                       {bookParts.authorNode && <BookOverviewAuthor node={bookParts.authorNode} />}
+                      {characterPreview}
                       {bookParts.relatedNode && (
                         <BookRelatedWorks node={bookParts.relatedNode} href={viewHref('relations')} />
                       )}
@@ -3115,6 +3131,7 @@ export function SubjectPage({
                   ) : (
                     !detailTop && !gameOverview && readingLead
                   )}
+                  {!bookParts && readingDomain === 'book' && characterPreview}
                   {bookWorkOverview && workConnections}
                   {!detailTop && !bookParts && factLinks}
                   {screenOverview ?? (gameOverview ? null : readingCommunity)}
@@ -3226,6 +3243,7 @@ export function SubjectPage({
                     readingView={view}
                     reviewNode={page.continuation?.node ?? (typeof reviewNode === 'string' ? reviewNode : undefined)}
                     reviewsHref={viewHref('reviews')}
+                    charactersHref={charactersHref}
                     software={software}
                     detailsHref={bookOverview ? undefined : viewHref('details')}
                     detailLead={detailLead}

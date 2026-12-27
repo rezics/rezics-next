@@ -2,6 +2,7 @@ import type { KernelClient, SubjectRead, WorkReleaseCard } from '@rezics/client'
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import definitions from '../recorded/definitions-release.json';
+import { ageInYears, appearanceRoles as roleNames, characterProfiles, term } from './character-profiles';
 import synopsis from './game-synopsis.json';
 
 /** Invented game, release catalogue and people. Never a provider recording or a real game's bibliography. */
@@ -202,13 +203,101 @@ primary.statements['schema:contributor'] = [
 primary.statements['wdt:P725'] = [
   gameStatement('wdt:P725', gameId(9), [gameSnak('wdt:P453', gameId(50)), gameSnak('schema:inLanguage', 'en')]),
 ];
+const appearanceRoles = roleNames.map((labels, n) => ({
+  ...subject(500 + n, 'skos:Concept', labels[0]),
+  labels: term(labels),
+}));
 export const gameCharacters = [
-  subject(50, 'wd:Q95074', 'Iona, the lighthouse keeper', [], 'A mapmaker learning to find her way home.'),
-  subject(51, 'wd:Q95074', 'Tariq, the ferry captain', [], 'He knows every island and avoids one crossing.'),
-  subject(52, 'wd:Q95074', 'Jun, keeper of the night market', [], 'A neighbour with a story for every tide.'),
+  subject(50, 'wd:Q95074', 'Iona, the lighthouse keeper'),
+  subject(51, 'wd:Q95074', 'Tariq, the ferry captain'),
+  subject(52, 'wd:Q95074', 'Jun, keeper of the night market'),
 ];
+gameCharacters[2]!.labels = term([
+  'Jun, keeper of the night market',
+  '夜市管理员俊',
+  '夜市管理員俊',
+  '夜市の番人ジュン',
+]);
+gameCharacters[2]!.descriptions = term([
+  'A neighbour with a story for every tide.',
+  '每次涨潮，俊都会给街坊讲一个新故事。',
+  '每次漲潮，俊都會給街坊講一個新故事。',
+  '潮が満ちるたびに、ご近所に新しい話を聞かせてくれる。',
+]);
+const characterSpoiler = (level: number) => gameSnak('rezics:spoilerLevel', { amount: '+' + level, unit: '1' });
+export const gameProfiles = characterProfiles(
+  gameId,
+  (n, label) => subject(n, 'skos:Concept', label),
+  gameStatement,
+  characterSpoiler,
+  [
+    {
+      subject: gameCharacters[0]!,
+      portrait: 84,
+      name: ['Iona, the lighthouse keeper', '守灯人伊欧娜', '守燈人伊歐娜', '灯台守のイオナ'],
+      summary: [
+        'A mapmaker learning to find her way home',
+        '在灯塔绘制海图的学徒',
+        '在燈塔繪製海圖的學徒',
+        '灯台で海図を描く見習い',
+      ],
+      alias: ['Keeper of North Quay', '北码头的守灯人', '北碼頭的守燈人', '北埠頭の灯台守'],
+      birthday: '--10-12',
+      height: 168,
+      gender: ['Woman', '女性', '女性', '女性'],
+      bloodType: 'O',
+      traits: [
+        ['Braided hair', '长辫', '長辮', '三つ編み'],
+        ['Blue eyes', '蓝色眼睛', '藍色眼睛', '青い瞳'],
+        ['Yellow raincoat', '黄色雨衣', '黃色雨衣', '黄色いレインコート'],
+        ['Mapmaking', '绘制海图', '繪製海圖', '海図作り'],
+        ['Curious', '好奇心强', '好奇心強', '好奇心旺盛'],
+      ],
+      biography: [
+        'Iona grew up reading the shadows of the rocks at low tide. Back at North Quay, she is learning how to keep the lamp alight. She records each evening crossing on a hand-drawn chart. One night, the line stops halfway across the bay.',
+        '伊欧娜从小就会看退潮时礁石的影子。回到北码头后，她开始在灯塔当学徒。每到傍晚，她都在手绘海图上描出渡船的航线。有一晚，那条线停在了海湾中央。',
+        '伊歐娜從小就會看退潮時礁石的影子。回到北碼頭後，她開始在燈塔當學徒。每到傍晚，她都在手繪海圖上描出渡船的航線。有一晚，那條線停在了海灣中央。',
+        '幼い頃から、潮が引くと岩礁の影を読んでいたイオナ。北埠頭に戻り、灯台守の見習いになった。毎夕、手描きの海図に渡し船の航路を書き込む。ある晩、その線が湾の真ん中で途切れる。',
+      ],
+    },
+    {
+      subject: gameCharacters[1]!,
+      portrait: 85,
+      name: ['Tariq, the ferry captain', '渡船船长塔里克', '渡船船長塔里克', 'ターリク'],
+      summary: [
+        'He knows every island and avoids one crossing.',
+        '熟悉每座岛屿，却避开了一条航线',
+        '熟悉每座島嶼，卻避開了一條航線',
+        'どの島にも詳しいが、一つだけ避けている航路がある。',
+      ],
+      alias: ['Captain of the Night Ferry', '夜航船长', '夜航船長', '夜便の船長'],
+      birthday: '--05-21',
+      height: 181,
+      gender: ['Man', '男性', '男性', '男性'],
+      bloodType: 'B',
+      traits: [
+        ['Wavy hair', '卷发', '捲髮', 'くせ毛'],
+        ['Brown eyes', '棕色眼睛', '棕色眼睛', '茶色の瞳'],
+        ['Short beard', '短须', '短鬚', '短いひげ'],
+        ['Peacoat', '水手大衣', '水手大衣', 'ピーコート'],
+        ['Soft-spoken', '轻声细语', '輕聲細語', '穏やかな物腰'],
+        ['Sailing', '航海', '航海', '航海'],
+      ],
+      spoilerTrait: ['Collector of lost letters', '收藏遗失的信件', '收藏遺失的信件', '行き場のない手紙を集める'],
+      biography: [
+        'Tariq has steered the evening ferry since the town still used paper tickets. He can tell the islands apart by their foghorns. When a letter turns up for a passenger who never boarded, he has one crossing to decide who should read it first.',
+        '小镇还在用纸船票的时候，塔里克就已经开始开晚班渡船了。即使大雾遮住海岸，他也能凭雾笛声辨认每座岛。一天，他收到一封写给未登船旅客的信，得在靠岸前决定请谁先读。',
+        '小鎮還在用紙船票的時候，塔里克就已經開始開晚班渡船了。即使大霧遮住海岸，他也能憑霧笛聲辨認每座島。一天，他收到一封寫給未登船旅客的信，得在靠岸前決定請誰先讀。',
+        '紙の切符を使っていた頃から夕方の渡し船の舵を取るターリクは、霧笛の音だけで島を聞き分ける。ある日、乗らなかった客に宛てた手紙が届く。次の島に着く前に、誰に最初に読んでもらうか決めなくてはならない。',
+      ],
+    },
+  ],
+);
 primary.statements['schema:character'] = gameCharacters.map((item, index) =>
-  gameStatement('schema:character', item.id, [gameSnak('schema:position', String(index + 1))]),
+  gameStatement('schema:character', item.id, [
+    gameSnak('schema:position', String(index + 1)),
+    gameSnak('wdt:P3831', appearanceRoles[index]!.id),
+  ]),
 );
 export const gameContents = ['The Lamp Room', 'Across the Low-Water Road', 'The Night Ferry'].map((label, index) =>
   subject(
@@ -774,21 +863,15 @@ const harbourAssets = [
     gameStatement('rezics:elementVariantOf', gameId(402)),
   ]),
 ];
-// The same title ships in two Windows releases. Only one has a Traditional Chinese translation.
-const appearanceRoles = [
-  subject(500, 'skos:Concept', 'main'),
-  subject(501, 'skos:Concept', 'primary'),
-  subject(502, 'skos:Concept', 'side'),
-];
-gameCharacters[1]!.labels.ja = 'ターリク';
-gameCharacters[1]!.statements['rezics:characterBirthday'] = [gameStatement('rezics:characterBirthday', '--05-21')];
-const letterWriter = subject(
-  503,
-  'wd:Q95074',
-  'Nell, the letter writer',
-  [],
+const letterWriter = subject(503, 'wd:Q95074', 'Nell, the letter writer');
+letterWriter.labels = term(['Nell, the letter writer', '写信人内尔', '寫信人內爾', '手紙を書くネル']);
+letterWriter.descriptions = term([
   'She posts a letter on the first day of every month.',
-);
+  '每月一号，她都会寄出一封信。',
+  '每月一日，她都會寄出一封信。',
+  '毎月一日に手紙を一通出す。',
+]);
+gameCharacters[1]!.statements['wdt:P3373'] = [gameStatement('wdt:P3373', letterWriter.id, [characterSpoiler(2)])];
 const letterActor = subject(
   504,
   'schema:Person',
@@ -797,11 +880,8 @@ const letterActor = subject(
   'Voice actor playing the ferry captain in The Ferryman’s Letters.',
 );
 letterActor.labels['zh-Hant'] = '林美';
-const appearance = (person: Subject, role: Subject, spoiler?: 1 | 2) =>
-  gameStatement('schema:character', person.id, [
-    gameSnak('wdt:P3831', role.id),
-    ...(spoiler ? [gameSnak('rezics:spoilerLevel', { amount: '+' + spoiler, unit: '1' })] : []),
-  ]);
+const appearance = (person: Subject, role: Subject, ...details: Snak[]) =>
+  gameStatement('schema:character', person.id, [gameSnak('wdt:P3831', role.id), ...details]);
 export const visualNovel = subject(
   73,
   'wd:Q689445',
@@ -826,10 +906,10 @@ export const visualNovel = subject(
       gameSnak('wdt:P453', gameCharacters[0]!.id),
       gameSnak('schema:inLanguage', 'en'),
     ]),
-    appearance(gameCharacters[1]!, appearanceRoles[0]!),
-    appearance(gameCharacters[0]!, appearanceRoles[1]!),
-    appearance(gameCharacters[2]!, appearanceRoles[2]!, 1),
-    appearance(letterWriter, appearanceRoles[1]!, 2),
+    appearance(gameCharacters[1]!, appearanceRoles[0]!, gameSnak('wdt:P3629', ageInYears(35))),
+    appearance(gameCharacters[0]!, appearanceRoles[1]!, gameSnak('wdt:P3629', ageInYears(28))),
+    appearance(gameCharacters[2]!, appearanceRoles[2]!, characterSpoiler(1)),
+    appearance(letterWriter, appearanceRoles[1]!, characterSpoiler(2)),
     gameStatement('schema:datePublished', gameDate('2025-06-11')),
     gameStatement('schema:inLanguage', 'en'),
     gameStatement('schema:inLanguage', 'zh-Hant'),
@@ -843,6 +923,7 @@ visualNovel.labels['zh-Hant'] = '渡船人的信';
 visualNovel.descriptions['zh-Hant'] =
   '塔里克找到一封寫給未登船旅客的信。在渡輪抵達下一座島之前，你得決定讓誰先讀這封信。每一封回信都會改變終點站的故事。';
 
+// The same title ships in two Windows releases. Only one has a Traditional Chinese translation.
 export const letterReleases = [
   { platform: 20, date: '2025-06-11', languages: ['en'], version: '1.0' },
   { platform: 21, date: '2025-07-12', languages: ['en', 'zh-Hant'], version: '1.1' },
@@ -899,6 +980,7 @@ export const gameSubjects = [
   ...novelParts,
   ...letterReleases,
   ...appearanceRoles,
+  ...gameProfiles.concepts,
   letterWriter,
   letterActor,
   ...harbourAssets,
@@ -1201,6 +1283,7 @@ const settingArt = new Map([
 export function gameSummary(id: string, locale = 'en'): Summary {
   const item = gameSubjectMap.get(id)!;
   const label = pickText(item.labels, locale);
+  const description = item.type === 'wd:Q95074' && pickText(item.descriptions, locale);
   const creativeWork =
     gameAssets.includes(item) || item.type === 'rezics:VideoWork'
       ? gameDefinitions.types[item.type]!.bases.includes('schema:CreativeWork')
@@ -1216,6 +1299,8 @@ export function gameSummary(id: string, locale = 'en'): Summary {
     type: item.type,
     types: [item.type, ...gameDefinitions.types[item.type]!.bases],
     label: { value: label.text, language: label.lang ?? 'en' },
+    ...(description &&
+      description.text && { description: { value: description.text, language: description.lang ?? 'en' } }),
     creativeWork,
     cover:
       creativeWork &&
@@ -1247,7 +1332,7 @@ export function gameSummary(id: string, locale = 'en'): Summary {
               },
             },
           }
-        : null,
+        : (gameProfiles.portraits.get(id) ?? null),
   };
 }
 export const gameIntroduction = Object.fromEntries(
@@ -1322,6 +1407,8 @@ export function gameSynopsisDocument(): GameDocument {
 
 export function gamePageSubjectRead(id: string, locale: string) {
   const read = gameSubjectRead(id, locale);
+  const biography = gameProfiles.bySubject.get(id);
+  if (biography) return { ...read, documents: biography };
   if (id !== game.id) return read;
   const document = gameSynopsisDocument();
   return { ...read, documents: { [document.candidateId]: document } };

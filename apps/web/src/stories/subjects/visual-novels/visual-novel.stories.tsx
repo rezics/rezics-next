@@ -162,19 +162,23 @@ export const Characters: Story = {
   name: 'Characters with minor spoilers',
   async play({ canvasElement }) {
     const page = within(canvasElement);
-    await userEvent.click(await page.findByRole('link', { name: m.subject_characters() }, { timeout: 15000 }));
+    const title = gameSummary(visualNovel.id, getLocale()).label.value;
+    const heading = await page.findByRole('heading', { level: 1, name: title }, { timeout: 15000 });
+    const hero = within(heading.closest<HTMLElement>('[data-game-lead]')!);
+    await userEvent.click(await hero.findByRole('link', { name: m.subject_characters() }));
     const roster = await page.findByRole('group', { name: m.settings_spoiler_legend() }, { timeout: 15000 });
-    const captain = page.getByRole('link', { name: /Tariq, the ferry captain/ }).closest('article')!;
+    const name = (id: number) => gameSummary(gameId(id), getLocale()).label.value;
+    const captain = page.getByRole('link', { name: name(51) }).closest('article')!;
     const voice = within(captain).getByRole('link', { name: /Mei Lin|林美/ });
     await expect(voice).not.toHaveAttribute('target');
     await expect(voice).toHaveAttribute(
       'href',
-      expect.stringContaining(encodeURIComponent('/characters#vn-character-')),
+      expect.stringContaining(encodeURIComponent('/characters#character-appearance-')),
     );
-    await expect(page.queryByText(/Jun, keeper/)).toBeNull();
+    await expect(page.queryByText(name(52))).toBeNull();
     await userEvent.click(within(roster).getByText(m.settings_spoiler_1_title()));
-    await expect(page.getByRole('link', { name: /Jun, keeper/ })).not.toHaveAttribute('target');
-    await expect(page.queryByText(/Nell, the letter writer/)).toBeNull();
+    await expect(page.getByRole('link', { name: name(52) })).not.toHaveAttribute('target');
+    await expect(page.queryByText(name(503))).toBeNull();
   },
 };
 

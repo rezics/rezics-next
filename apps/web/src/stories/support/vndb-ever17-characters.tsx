@@ -1,4 +1,4 @@
-import { VisualNovelCharacters, type VisualNovelCharacter } from '../../features/pages/visual-novel-characters/view';
+import { CharacterDirectory, type WorkCharacter } from '../../features/pages/character-directory/view';
 import { getLocale } from '../../paraglide/runtime.js';
 import source from './vndb/ever17-characters.json';
 
@@ -28,26 +28,29 @@ const descriptions: Record<string, string> = {
 export const ever17CharacterCounts = [8, 10, 16] as const;
 
 const recordings = source.map((rows) =>
-  rows.map((row): VisualNovelCharacter => ({
+  rows.map((row): WorkCharacter => ({
     key: row.id,
     id: row.id,
     name: row.name,
     original: row.original,
     originalLanguage: 'ja',
-    role: row.role as VisualNovelCharacter['role'],
+    role: row.role as WorkCharacter['role'],
     ...(row.identity ? { identity: row.identity } : {}),
     href: `https://vndb.org/${row.id}`,
     portrait: row.portrait ? null : false,
-    ...(row.portrait ? { portraitRatio: row.portrait as NonNullable<VisualNovelCharacter['portraitRatio']> } : {}),
-    voices: row.facts.filter((fact) => fact.label === 'Voiced by').flatMap((fact) => fact.values),
+    ...(row.portrait ? { portraitRatio: row.portrait as NonNullable<WorkCharacter['portraitRatio']> } : {}),
+    performances: row.facts.filter((fact) => fact.label === 'Voiced by').flatMap((fact) => fact.values),
     facts: row.facts.filter((fact) => fact.label !== 'Voiced by'),
+    ...(rows.some((other) => other.id !== row.id && other.name === row.name)
+      ? { hint: descriptions[row.id]!.replace(/[.]$/u, '') }
+      : {}),
     description: { text: descriptions[row.id]!, lang: 'en' },
   })),
 );
 
 export function Ever17Characters({ locale = getLocale() }: { locale?: string }) {
   return (
-    <VisualNovelCharacters
+    <CharacterDirectory
       characters={(level) => recordings[level]!}
       locale={locale}
       attribution={

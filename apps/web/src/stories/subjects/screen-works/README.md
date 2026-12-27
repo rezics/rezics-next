@@ -18,6 +18,13 @@ use synthetic identities, text, scores, counts, evidence and relationships.
 | Parents guide, Trivia, FAQ, Awards, Box office, Related news and rental links                | Movie and TVSeries support no released advisory fields or narrative Parents Guide view. The selected definitions also have no published `schema:contentRating` or `schema:award` fact for these kinds. The Film scene exercises their absence with valid synopsis, Gallery and Details. Reader suitability still applies in `CoverWithheld`. The film's public offers read is an exact empty fixture, and the private order/access route remains available.                                                                                                                       |
 | Contribute to this page and source evidence                                                  | `Series` and `Film` keep permission-gated editorial and assertion entry links, including Sources. Existing **Screen Correction Visit** stories cover exact current-context evidence, denied edits and return. `FailedPageRetry` uses the mounted page failure state.                                                                                                                                                                                                                                                                                                              |
 
+## Follow a character between works
+
+Open `Characters` from the series and compare it with `FilmCharacters`. Nagi leads the series at 24.
+In the film she is 25 and has two voice credits. The driver leads the film and appears in its live-action
+prologue. The two appearances and 111 cast credits have independent lists. Switch to full spoilers to
+reveal one more trait on Nagi's profile, then hide spoilers to remove it without hiding her portrait.
+
 ## Find the last episode
 
 In `PublicRecovery`, open Season One of The Last Observatory as a visitor. Jump to 16–20, open
@@ -39,7 +46,7 @@ Tech specs each have four rows.
 
 The Film Demo supplies eight released Details fields, with four independently rendered language values. Its
 production-company row has a real Credits destination beside the independent company link. Six independent Video works with optional external viewing links and five image attachments populate the current Gallery read. The native Gallery contract has no aggregate or
-continuation for a larger unseen photo or video catalogue. The synthetic Cast fixture has 109 exact credits
+continuation for a larger unseen photo or video catalogue. The synthetic Cast fixture has 111 exact credits
 and the native Subject read exposes a 12-occurrence relation preview. The Credits route retains the full
 population and its native continued query. Film has three featured review slots and seven synthetic reviews
 in its published story dataset. Revenue figures, format specifications and safety advisories have no released

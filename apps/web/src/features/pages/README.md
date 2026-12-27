@@ -10,7 +10,7 @@ contributions and private reader controls. Each operation still belongs to its s
 | Which page, reader and session can display a result? | [Visits and composition](visits.md) | [Visit identity](candidate-reading-application.ts), [host](visit-host-port.ts) |
 | How does More advance one planned list? | [Configured lists](lists.md) | [Catalogue list context](catalogue-list-context/README.md) |
 | Can a card show a score, reply action, author or image? | [Community cards](community.md) | [Projection](subject-community-card.ts), [window](subject-community-window.ts) |
-| How does a type change the reading order? | [Work and recording readers](work-readers.md) | [Visual novel characters](visual-novel-characters/read.ts), [Game overview](game-overview.ts) |
+| How does a type change the reading order? | [Work and recording readers](work-readers.md) | [Work characters](character-directory/read.ts), [Game overview](game-overview.ts) |
 | What survives a grouped relation visit and return? | [Work relationships](relationships.md) | [Graph browser](graph-browser/README.md) |
 
 ## Bounded page experience

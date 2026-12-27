@@ -261,7 +261,7 @@ The following stories share the `pages-library-visual-novel-detail` prefix and m
 | `--cartridge` | Inspect an empty page without making a claim about other releases. |
 | `--package-pages` | Advance past 20 Linux mods, retry the failed page for Vollkorn and return to the first 20. |
 
-See [Visual novel characters](../../pages/work-readers.md#visual-novel-characters) for the other path.
+See [Work characters](../../pages/work-readers.md#work-characters) for the other path.
 An appearance establishes a character in a work. It cannot supply a playable route, branch or ending.
 Harbour Lights, its people, six software releases, story acts, characters, related games, reviews and collections are explicitly synthetic.
 Game identities and media use a UUID namespace distinct from the other routed fixture families.

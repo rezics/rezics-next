@@ -21,6 +21,7 @@ import {
   animeSummary,
   animeSynopsisDocument,
   animeSynopsisChoices,
+  driver,
   filmCastSize,
   filmClips,
   filmStills,
@@ -195,22 +196,26 @@ export const SeriesInteractions: Story = {
     const slot = (name: string) => canvasElement.querySelector(`[data-slot="${name}"]`);
     await waitFor(() => expect(slot('profile-group-cast')).toBeVisible());
     await seriesReadsReady(canvasElement);
+    const pathname = (href: string) => new URL(href, document.baseURI).pathname;
     const header = within(slot('subject-header') as HTMLElement);
     for (const director of [animeDirector, animeCoDirector]) {
-      await expect(header.getByRole('link', { name: director.label })).toHaveAttribute(
-        'href',
-        subjectHref(director, locale).href,
-      );
+      const link = header.getByRole<HTMLAnchorElement>('link', { name: director.label });
+      await expect(link.pathname).toBe(pathname(subjectHref(director, locale).href));
     }
 
     const cast = slot('profile-group-cast') as HTMLElement;
     await expect(cast).toBeVisible();
-    await expect(within(cast).getByRole('link', { name: animeCharacter.label })).toHaveAttribute(
-      'href',
-      subjectHref(animeCharacter, locale).href,
-    );
+    const name = animeSummary(animeCharacter.id, locale).label.value;
+    const characters = within(slot('work-character-preview') as HTMLElement);
+    const directory = characters.getByRole<HTMLAnchorElement>('link', { name: m.subject_characters() });
+    await expect(directory.pathname).toBe(pathname(entryPath('series', locale, 'characters', false)));
+    const profile = subjectHref({ id: animeCharacter.id, label: name }, locale);
+    for (const group of [within(cast), characters]) {
+      const character = group.getByRole<HTMLAnchorElement>('link', { name });
+      await expect(character.pathname).toBe(pathname(profile.href));
+    }
     const passage = slot('subject-summary')!.querySelector<HTMLElement>('[data-slot="summary-disclosure"]')!;
-    const synopsis = within(passage);
+    const synopsis = within(passage.querySelector('details')!);
     const preview = () => passage.querySelector('[data-disclosure-preview]');
     // The expanded document installs new block nodes. Always inspect the currently mounted paragraph.
     const thirdParagraph = () => synopsis.getByText(/The first season follows a year of departures and reunions/);
@@ -258,8 +263,9 @@ export const SeriesInteractions: Story = {
 
     const activeTab = (view: View) => slot('view-tabs')?.querySelector<HTMLAnchorElement>(`[data-view="${view}"]`);
     await expect(activeTab('overview')).toHaveAttribute('aria-selected', 'true');
-    const credits = await revealSubjectView(activeTab('credits')!);
-    await expect(credits).toHaveAttribute('href', subjectViewHref(anime, locale, 'credits'));
+    const credits = activeTab('credits')!;
+    await revealSubjectView(credits);
+    await expect(credits.pathname).toBe(pathname(entryPath('series', locale, 'credits', false)));
     credits.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(activeTab('credits')).toHaveAttribute('aria-current', 'page'));
@@ -429,16 +435,29 @@ export const FilmInteractions: Story = {
 
 export const FilmGallery: Story = { render: () => <AnimeStory entry="film" view="gallery" /> };
 export const FilmDetails: Story = { render: () => <AnimeStory entry="film" view="details" /> };
+export const FilmCharacters: Story = {
+  name: 'Film characters and performances',
+  render: () => <AnimeStory entry="film" view="characters" />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Compare the driver’s live-action prologue with Nagi’s Japanese and English performances. The series has a different lead and only one voice credit for Nagi.',
+      },
+    },
+  },
+};
 export const FilmCredits: Story = {
   render: () => <AnimeStory entry="film" view="credits" />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    const voice = await canvas.findByRole('region', { name: animeCharacter.label });
-    await expect(within(voice).getAllByRole('link', { name: animeCharacter.label })).toHaveLength(1);
+    const name = animeSummary(animeCharacter.id, getLocale()).label.value;
+    const voice = await canvas.findByRole('region', { name });
+    await expect(within(voice).getAllByRole('link', { name })).toHaveLength(1);
     await expect(within(voice).getByRole('link', { name: 'Hana Mori' })).toBeVisible();
     await expect(within(voice).getByRole('link', { name: 'Mara Hart' })).toBeVisible();
     await expect(voice).toHaveTextContent('M. Hart');
-    const actor = canvas.getByRole('region', { name: 'The night bus driver' });
+    const actor = canvas.getByRole('region', { name: animeSummary(driver.id, getLocale()).label.value });
     await expect(within(actor).getByRole('link', { name: 'Kota Fujii' })).toBeVisible();
   },
 };

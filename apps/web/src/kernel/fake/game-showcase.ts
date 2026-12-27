@@ -33,6 +33,7 @@ import {
   gameSubjectMap,
   gameSubjectRead,
   gamePageSubjectRead,
+  gameProfiles,
   gameSummary,
   gameReleaseCard,
   gameReleases,
@@ -965,8 +966,11 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/documents\/([^/]+)$/,
-    story: ({ match }) =>
-      match?.[1] === gameSynopsisId ? { status: 200, document: gameSynopsisDocument() } : undefined,
+    story: ({ match }) => {
+      const id = match![1]!;
+      const document = id === gameSynopsisId ? gameSynopsisDocument() : gameProfiles.documents.get(id);
+      if (document) return { status: 200, document };
+    },
   },
   {
     method: 'GET',
@@ -974,11 +978,14 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       const id = match?.[1];
       if (!isGameShowcase(id)) return;
+      const query = new URL(request.url).searchParams;
       const read = gameSubjectRead(
-        id!,
-        language(request),
-        new URL(request.url).searchParams.get('context') ?? PAGE_GLOBAL_CONTEXT,
+        id,
+        query.get('language') ?? language(request),
+        query.get('context') ?? PAGE_GLOBAL_CONTEXT,
       );
+      const documents = query.get('includeDocuments') === 'true' && gameProfiles.bySubject.get(id);
+      if (documents) read.documents = documents;
       if (coverEditor && id === game.id) {
         read.subject.statements = {
           ...read.subject.statements,
