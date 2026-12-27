@@ -10,9 +10,10 @@ import {
 } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowUpRight, Search, X } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CopyLink } from '../media/copy-link';
 import { m } from '../paraglide/messages.js';
+import { useShellZoneHeader } from '../shell/zone-header';
 import type { ZonePublic } from './appearance';
 import { guideMatches, readGuide, type GuideScan } from './guide-search';
 import { zoneLabel } from './zone-title';
@@ -90,6 +91,36 @@ function GuideResults({ scan, locale, query }: { scan: GuideScan; locale: string
           {m.disclosure_show_more()}
         </Button>
       )}
+    </div>
+  );
+}
+
+// An upward jump brings the Zone masthead back, including wrapped page links on a phone.
+export function GuideReading({ tools, children }: { tools: ReactNode; children: ReactNode }) {
+  const shell = useShellZoneHeader();
+  const masthead = shell?.origin?.mode === 'auto-hide' ? shell.origin.masthead : undefined;
+  const column = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = column.current;
+    if (!node || !masthead) return;
+    const measure = () => node.style.setProperty('--guide-masthead', masthead.offsetHeight + 'px');
+    const observer = new ResizeObserver(measure);
+    observer.observe(masthead);
+    measure();
+    return () => {
+      observer.disconnect();
+      node.style.removeProperty('--guide-masthead');
+    };
+  }, [masthead]);
+  return (
+    <div ref={column} className="min-w-0">
+      <div
+        data-hidden={shell?.state === 'hidden' || undefined}
+        className="sticky top-[calc(var(--shell-rail-top,0px)+var(--guide-masthead,0px))] z-20 mb-3 flex flex-wrap items-start justify-between gap-x-2 border-b bg-background data-[hidden=true]:top-0 has-[details[open]]:max-h-[50dvh] has-[details[open]]:overflow-y-auto"
+      >
+        {tools}
+      </div>
+      {children}
     </div>
   );
 }

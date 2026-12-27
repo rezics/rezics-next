@@ -18,7 +18,7 @@ import { isLocale } from '../paraglide/runtime.js';
 import { saveReadingEntry } from '../shell/reading-history';
 import { OverviewContext } from '../features/pages/overview';
 import { TypeList, TypeListContext } from '../features/pages/type-list';
-import { GuideFinder } from './guide-finder';
+import { GuideFinder, GuideReading } from './guide-finder';
 import { mountedReadingEntries, type ReadingEntry } from './reading-index';
 import {
   rememberListOrigin,
@@ -419,41 +419,50 @@ export function ZoneReadingSections({
       )}
     </nav>
   );
+  const body = (
+    <div
+      ref={content}
+      tabIndex={-1}
+      className="min-w-0 [&_h2]:scroll-mt-[calc(var(--shell-header-height,4rem)+var(--guide-masthead,0px)+6rem)] [&_h2:focus-visible]:outline-2 [&_h2:focus-visible]:outline-offset-4 [&_h2:focus-visible]:outline-ring"
+      onClick={leaving}
+    >
+      <div role="status" aria-atomic="true">
+        {missing && (
+          <div className="mb-4 flex min-w-0 flex-wrap items-center gap-x-3 rounded-md border p-3 text-sm wrap-anywhere">
+            <p>{m.zone_return_missing({}, options)}</p>
+            {visit.cursor && (
+              <a
+                href={zoneListHref(visit)}
+                className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-control-sm px-0')}
+              >
+                {m.zone_directory_first_page({}, options)}
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+      <MixedLists.Provider value={mixed ? { visit, page, nodes, renderTab } : undefined}>
+        {children}
+      </MixedLists.Provider>
+    </div>
+  );
+  if (!guide)
+    return (
+      <>
+        {index}
+        {body}
+      </>
+    );
   return (
-    <>
-      {guide ? (
-        <div className="sticky top-(--shell-rail-top) z-20 mb-3 flex flex-wrap items-start justify-between gap-x-2 border-b bg-background has-[details[open]]:max-h-[50dvh] has-[details[open]]:overflow-y-auto">
+    <GuideReading
+      tools={
+        <>
           {index}
           <GuideFinder key={JSON.stringify([address, page.zone.revision])} zone={page.zone} locale={visit.locale} />
-        </div>
-      ) : (
-        index
-      )}
-      <div
-        ref={content}
-        tabIndex={-1}
-        className="min-w-0 [&_h2]:scroll-mt-[calc(var(--shell-header-height,4rem)+6rem)] [&_h2:focus-visible]:outline-2 [&_h2:focus-visible]:outline-offset-4 [&_h2:focus-visible]:outline-ring"
-        onClick={leaving}
-      >
-        <div role="status" aria-atomic="true">
-          {missing && (
-            <div className="mb-4 flex min-w-0 flex-wrap items-center gap-x-3 rounded-md border p-3 text-sm wrap-anywhere">
-              <p>{m.zone_return_missing({}, options)}</p>
-              {visit.cursor && (
-                <a
-                  href={zoneListHref(visit)}
-                  className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-control-sm px-0')}
-                >
-                  {m.zone_directory_first_page({}, options)}
-                </a>
-              )}
-            </div>
-          )}
-        </div>
-        <MixedLists.Provider value={mixed ? { visit, page, nodes, renderTab } : undefined}>
-          {children}
-        </MixedLists.Provider>
-      </div>
-    </>
+        </>
+      }
+    >
+      {body}
+    </GuideReading>
   );
 }
