@@ -10856,6 +10856,8 @@
   "literary_edition_chapters_unknown": "Position unbekannt",
   "literary_edition_chapters_unmatched": "Kein sichtbarer Treffer",
   "literary_edition_choose": "Ausgabe wählen",
+  "literary_edition_cited_reviews": "Rezensionen in {place}, die diese Frage zitieren",
+  "literary_edition_cited_reviews_empty": "Hier zitiert keine Rezension diese Frage.",
   "literary_edition_compare_change": "Ausgaben ändern",
   "literary_edition_compare_format": "Format",
   "literary_edition_compare_select": "Wähle zwei oder drei Ausgaben von dieser Seite.",

@@ -8,7 +8,8 @@ import { meaningExcerpt } from '../../ratings/question-presentation';
 import { ReviewPageControls, useReviewPage } from '../../threads/review-page';
 import { readHomeQuestions } from './home-queries';
 
-export type Criterion = Pick<RatingQuestion, 'id' | 'label' | 'meaning' | 'scale'>;
+export type Criterion = Pick<RatingQuestion, 'id' | 'label' | 'meaning' | 'scale'> &
+  Partial<Pick<RatingQuestion, 'grain'>>;
 export const SelectedReviewQuestion = createContext<Criterion | undefined>(undefined);
 
 /** One current label for the whole window. It cannot supply a citation's historical scale. */
@@ -68,6 +69,7 @@ export function useReviewCriteria(open: boolean, locale: string, question: Crite
       label: q.label,
       meaning: q.id === BOOK_REVIEW_QUESTION_ID ? m.review_rating_overall({}, options) : meaning,
       scale: m.rating_native_scale({ min: scale.min, max: scale.max, step: scale.step }, options),
+      current: q.grain === 'release' && q.id === active ? m.thread_review_current_question({}, options) : undefined,
     };
   });
   const peers = identityPeers(
@@ -86,6 +88,7 @@ export function useReviewCriteria(open: boolean, locale: string, question: Crite
 export function CriterionLabel({ item }: { item: ReturnType<typeof useReviewCriteria>['criteria'][number] }) {
   return (
     <span className="min-w-0 text-start wrap-anywhere">
+      {item.current && <span className="font-normal">{item.current} · </span>}
       <bdi>{item.label}</bdi>
       {item.details && (
         <span className="flex flex-wrap gap-x-2 text-sm font-normal text-muted-foreground">

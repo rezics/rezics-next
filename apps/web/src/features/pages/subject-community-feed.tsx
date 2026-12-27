@@ -308,6 +308,13 @@ export function CommunityFeed({
   const refreshAdvice = useContext(SubjectCommunityRefreshContext);
   const reactionsAsOf = region.state === 'ready' ? region.reactionsAsOf : null;
   const currentContext = region.state === 'ready' ? region.context : undefined;
+  const editionCriterionOnly =
+    !following.active &&
+    region.state === 'ready' &&
+    region.editionQuestion?.grain === 'release' &&
+    region.editionQuestion.id === region.request?.reviewQuery?.ratingQuestionId &&
+    !region.request?.reviewQuery?.q &&
+    !region.request?.reviewQuery?.reviewTagId;
   const realmDiscussion = !review && currentContext?.place.kind === 'realm';
   const currentSubject = currentContext?.subjectLabel ?? currentContext?.subjectId;
   const currentPlace = currentContext
@@ -396,11 +403,13 @@ export function CommunityFeed({
               ? m.subject_community_continue({}, options)
               : subjectReviews && (following.active ? following.cursor : region.request?.cursor)
                 ? m.subject_book_review_end({}, options)
-                : subjectReviews && (following.active || region.request?.reviewQuery)
-                  ? m.search_no_results({}, options)
-                  : review
-                    ? m.subject_reviews_empty({}, options)
-                    : m.subject_threads_empty({}, options)}
+                : editionCriterionOnly
+                  ? m.literary_edition_cited_reviews_empty({}, options)
+                  : subjectReviews && (following.active || region.request?.reviewQuery)
+                    ? m.search_no_results({}, options)
+                    : review
+                      ? m.subject_reviews_empty({}, options)
+                      : m.subject_threads_empty({}, options)}
           </p>
         </div>
       )}

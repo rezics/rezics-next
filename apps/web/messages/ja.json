@@ -10856,6 +10856,8 @@
   "literary_edition_chapters_unknown": "位置不明",
   "literary_edition_chapters_unmatched": "表示中の一致なし",
   "literary_edition_choose": "版を選ぶ",
+  "literary_edition_cited_reviews": "{place} でこの質問を引用したレビュー",
+  "literary_edition_cited_reviews_empty": "この質問を引用したレビューはここにはありません。",
   "literary_edition_compare_change": "版を選び直す",
   "literary_edition_compare_format": "形式",
   "literary_edition_compare_select": "このページから比較する版を2つか3つ選択してください。",

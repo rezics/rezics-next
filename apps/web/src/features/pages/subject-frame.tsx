@@ -179,7 +179,8 @@ export function SubjectFrame({
     : undefined;
   const authoredEntry = <AuthoredFieldEntry id={frame.id} title={title} locale={locale} origin={authoredOrigin} />;
   const book = literaryReaderType(frame.type, frame.summary?.types) || isMangaReaderType(frame.type);
-  const facts = [typeLabel, frame.date].filter((fact): fact is string => !!fact);
+  const editionReviews = view === 'reviews' && frame.type === 'bf:Instance';
+  const facts = [typeLabel, editionReviews ? undefined : frame.date].filter((fact): fact is string => !!fact);
   const libraryActions = library ? (
     <div
       data-slot="subject-library"
@@ -240,10 +241,16 @@ export function SubjectFrame({
               {...(frame.title.lang ? { lang: frame.title.lang } : {})}
             >
               <ArrowLeft aria-hidden="true" className="size-[16px] shrink-0 rtl:rotate-180" />
-              <span className="line-clamp-2 min-w-0 whitespace-normal wrap-anywhere group-has-[[data-slot=subject-tools][open]]/frame:line-clamp-none">
+              <span
+                className={cn(
+                  'min-w-0 whitespace-normal wrap-anywhere',
+                  !editionReviews && 'line-clamp-2 group-has-[[data-slot=subject-tools][open]]/frame:line-clamp-none',
+                )}
+              >
                 {title}
               </span>
             </Link>
+            {editionReviews && frame.date && <p className="ms-6 text-sm text-muted-foreground">{frame.date}</p>}
           </div>
           {questions && (
             <a

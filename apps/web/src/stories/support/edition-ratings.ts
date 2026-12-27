@@ -3,6 +3,7 @@ import { narrationQuestion } from '../../kernel/fake/book-showcase';
 import { bookContext, bookId, bookRealm } from '../../kernel/fixtures/book-showcase';
 import recordedRealm from '../../kernel/recorded/realm.json';
 import { editions, realmName } from './release-ratings';
+import { editionReviewRead } from './edition-reviews';
 import { reviewMembership } from './review-membership';
 
 const realm = {
@@ -15,7 +16,11 @@ const realm = {
 };
 const work = { ...narrationQuestion, canonicalLabel: narrationQuestion.label, labelRevision: 1 };
 const wording = { ...editions.question, canonicalLabel: editions.question.label, labelRevision: 1 };
-const notes = { ...wording, id: bookId(9704), meaning: 'Rate the accuracy of the translator’s notes on place names.' };
+export const notes = {
+  ...wording,
+  id: bookId(9704),
+  meaning: 'Rate the accuracy of the translator’s notes on place names.',
+};
 const freshness = { asOf: '2026-11-12T12:01:00.000Z', updating: false };
 const below = { count: 4, remaining: 1, freshness: { ...freshness, asOf: '2026-11-12T13:01:00.000Z' } };
 
@@ -28,6 +33,14 @@ export function editionFigures() {
     const request = new Request(input, init);
     const { origin, pathname, searchParams } = new URL(request.url);
     if (origin !== storyKernelOrigin) return previous(input, init);
+    const member = request.headers.has('authorization');
+    const reviews = editionReviewRead(pathname, searchParams, member, () => previous(input, init));
+    if (reviews) return reviews;
+    for (const item of [wording, notes])
+      if (pathname === '/v1/rating-questions/' + item.id)
+        return member && (state !== 'retired' || item !== wording)
+          ? Response.json(item)
+          : Response.json({ code: 'not_found' }, { status: 404 });
     if (pathname === '/v1/me/realms')
       return Response.json({ items: [reviewMembership(bookRealm, realmName)], next: null });
     if (pathname === '/v1/realms/' + bookRealm) return Response.json({ realm });

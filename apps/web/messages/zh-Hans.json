@@ -10856,6 +10856,8 @@
   "literary_edition_chapters_unknown": "位置未知",
   "literary_edition_chapters_unmatched": "暂无匹配条目",
   "literary_edition_choose": "选择版本",
+  "literary_edition_cited_reviews": "查看 {place} 中引用此题的书评",
+  "literary_edition_cited_reviews_empty": "这里还没有引用此题的书评。",
   "literary_edition_compare_change": "重新选择版本",
   "literary_edition_compare_format": "格式",
   "literary_edition_compare_select": "从此页选择两个或三个版本进行比较。",

@@ -109,6 +109,14 @@ Realm clears both figures. Keep the choice and results local to this reader, his
 The [translation example](../../../stories/book/works/edition-ratings.stories.tsx) follows two English
 editions and two questions with the same caption.
 
+Under each disclosed figure, open **Reviews citing this question** in a new tab when the edition offers
+Reviews. The original tab keeps the pair and question. The link names the Realm as the publication place
+and selects that edition and question by ID. A member rating can exist without a written review. The
+[review window](../../pages/subject-community.ts) checks the reader, place and exact citations again.
+A matching secondary citation counts. Display the current question separately from recorded units when
+the original scale is unavailable. Return from the review to its filtered list and close the tab to compare
+again. A change of target cannot transfer the filter to a merged edition.
+
 Open [Chapters](edition-chapters.tsx) to compare the current editions’ disclosed contents. Each column
 requires its own admitted forward chapter relation. It requests eight direct placements at a time through
 [chapter discovery](../../../../../../services/kernel/src/semantic/chapter-discovery.md). Continue one

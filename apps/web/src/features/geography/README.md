@@ -2,7 +2,9 @@
 
 [Geo](../../../../../docs/geo.md) owns coordinate spaces, native disclosure, adopted versions and query meaning.
 The signed-in Geography route uses the shared native exposure observation. Subject and Zone pages mount the same
-Subject map entry after one exact admitted location read. The route requests a fresh page for the current viewer.
+Subject map entry after one exact admitted location read. The passive entry observes the shared viewer query.
+It must not force polling or a mount refresh that would retire a reader’s open community window. Active maps
+refresh their admission independently. The route requests a fresh page for the current viewer.
 Changing viewer retires the visit. A grant denial clears the map and list and rechecks native exposure.
 
 Each page of the result list is the overlay's data source. Native geographic windows supply the default and nearby

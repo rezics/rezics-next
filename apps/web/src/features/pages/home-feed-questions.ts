@@ -165,6 +165,19 @@ export async function readHomeQuestion(
   authorization?: string,
   signal?: AbortSignal,
 ): Promise<QuestionPointResult> {
+  const result = await readQuestionPoint(client, id, authorization, signal);
+  if (result.status === 'ready' && result.question.realmId !== undefined)
+    return { status: 'denied', code: 'question_not_global' };
+  return result;
+}
+
+/** The point read establishes visibility. Each caller also binds the question to its own source. */
+export async function readQuestionPoint(
+  client: KernelClient,
+  id: string,
+  authorization: string | undefined,
+  signal: AbortSignal | undefined,
+): Promise<QuestionPointResult> {
   try {
     homeQuestionId(id);
     const result = await client['rating-questions']({ questionId: id }).get({
@@ -175,7 +188,6 @@ export async function readHomeQuestion(
     const parsed = v.safeParse(questionSchema, result.data);
     if (!parsed.success || parsed.output.id !== id) return { status: 'unavailable', code: 'invalid_question_response' };
     if (parsed.output.lifecycle?.state === 'retired') return { status: 'lost', code: 'question_retired' };
-    if (parsed.output.realmId !== undefined) return { status: 'denied', code: 'question_not_global' };
     return { status: 'ready', question: projectQuestion(parsed.output) };
   } catch (error) {
     return failed(error);
