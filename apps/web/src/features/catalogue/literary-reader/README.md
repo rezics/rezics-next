@@ -52,12 +52,19 @@ own addresses. A saved release can remain readable after its outline changes. **
 chosen Edition's current publication choices. A print listing or failed lookup leaves the bibliographic
 link available without promising text. Opening a row never saves a position.
 
+Check the [translator and ISBN](edition-identity.tsx) beside the action. Only a fresh Edition
+overview confirming this exact Work statement, reader, Context and release supplies those facts.
+Use the [citation fields](edition-citation.ts) with the reader’s disclosure preferences. A missing
+value leaves that question open. A failed check offers Retry without replacing the independent
+reading action. [Why the selected printing matters](../../../../../../docs/research/product-visits/booktrail.md)
+
 For a single confirmed current original, the expanded row can show the [serial estimate](../../../books/reader/contents.md#estimate-an-edition-before-opening-it).
 Try *Japanese editions · catalogue record and online chapters* on page two. The paperback records 120
 chapters in the catalogue and publishes three here. The Web serial has 80 chapters including five extra letters.
 Open the online contents to inspect the actual selection and order.
 
-**Change editions** returns to the Work's original window and statement. Lost access or a missing
+**Change editions** returns to the Work's original window and statement. The title keeps a visible
+focus outline on touch and keyboard until focus moves. Lost access or a missing
 statement uses the ordinary literary return recovery. Browser history retains the actual route through
 the chooser, outline or chapter. Try [the Atlas](../../../stories/book/works/the-atlas-of-borrowed-days.stories.tsx)
 under *Choose a Japanese edition*. Page two has a Web serial and a bunko edition with different
@@ -94,8 +101,8 @@ five dimensions from the active page and neither reads adjacent pages nor reques
 
 Choose two or three distinct displayed editions to compare. Show the selection count while choosing.
 Align like fields across columns and allow horizontal scrolling within the results on narrow screens.
-Change editions reopens the picker with those choices intact. Only Compare requests the selected editions'
-ordinary pages. The comparison reconfirms the exact inverse membership and uses each current Edition's own
+Change editions reopens the picker with those choices intact. Compare requests the selected editions’
+ordinary pages together. The comparison reconfirms the exact inverse membership and uses each current Edition's own
 language, format, publisher, publication date, page count, ISBN and translation credit. The column and the
 opened book label the holder's own [recorded length](../../pages/recorded-book-length.tsx) as a catalogue
 fact. It can differ from the chapter entries shown or the text published here. If an edition no longer
@@ -184,9 +191,9 @@ choices (`MAX_PAGE_READS`). `profileRelationWindows` carries each planned row li
 24 rows (12 for paged previews). Other nodes keep their installed limits. Compact Contents shows eight rows
 at first. [Show more](../../../books/reader/native-contents.tsx) appends up to eight rows and requests at most
 one continuation on the same node. Each row keeps its original cursor. Show less releases appended windows.
-There are no per-row requests. Editions keeps one active window. A stream switch starts at its own first window.
-The Subject, descriptor,
-current directed windows and source references are shared with the ordinary page. `literaryCompositionCost` records
+There are no automatic per-row requests. Editions keeps one active window. A stream switch starts at
+its own first window. The Subject, descriptor, current directed windows and source references are
+shared with the ordinary page. `literaryCompositionCost` records
 supplied UTF-8 window bytes and retained projection bytes; its request and decoded-byte values are incremental
 adapter costs. The existing page producer exports no whole-page response byte limit, so fixture byte measurements
 are not represented as a native bound or executed SQL evidence.
@@ -213,5 +220,11 @@ retains no prior authorized payload. Address length is capped at 32,768 characte
 oldest address, and each retained entry contains only a view, node, released property/direction, optional opaque cursor
 of at most 8,192 characters and optional focus key. At most eight entries survive. Every relation window
 keeps its native row limit, source order, summaries and exact qualifiers/references. The existing 65,536-byte
-composition bound covers their supplied labels, statements and source parts. The reader adds no document read or
-per-row target hydration.
+composition bound covers their supplied labels, statements and source parts. Listing the rows adds no
+document read or target hydration.
+
+Two printings can have identical visible descriptions while only one credits a particular translator.
+Opening **Reading options** adds one ordinary overview request for that row in parallel with the
+existing reading lookup. Each retry repeats only its own read. Closing or switching rows releases
+the previous overview. No adjacent pages are read. Checking N choices by hand can cost N overview
+reads. This is suitable for checking one candidate and cannot serve as a complete translator search.

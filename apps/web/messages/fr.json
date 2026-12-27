@@ -11308,6 +11308,8 @@
   "literary_edition_compare_translator": "Traduction",
   "literary_edition_compare_unavailable": "Les données de comparaison de cette édition ne sont pas disponibles.",
   "literary_edition_estimate_scope": "Chaque chapitre du texte par défaut compte une seule fois. Des bonus peuvent être inclus.",
+  "literary_edition_identity_missing": "Non indiqué",
+  "literary_edition_identity_unavailable": "Impossible de confirmer le nom du traducteur ou l’ISBN de cette édition.",
   "literary_edition_online_contents": "Sommaire en ligne",
   "literary_edition_reading": "Options de lecture",
   "literary_edition_search": "Rechercher les éditions de « {title} »",

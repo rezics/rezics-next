@@ -11308,6 +11308,8 @@
   "literary_edition_compare_translator": "번역자",
   "literary_edition_compare_unavailable": "이 판본의 비교 정보를 확인할 수 없습니다.",
   "literary_edition_estimate_scope": "기본 본문에서 각 장을 한 번씩 센 추정치입니다. 외전이 포함될 수 있습니다.",
+  "literary_edition_identity_missing": "표시되지 않음",
+  "literary_edition_identity_unavailable": "이 판본의 번역자와 ISBN을 확인할 수 없습니다.",
   "literary_edition_online_contents": "사이트 목차",
   "literary_edition_reading": "읽기 옵션",
   "literary_edition_search": "《{title}》의 판본 검색",

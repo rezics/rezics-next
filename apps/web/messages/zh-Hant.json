@@ -11308,6 +11308,8 @@
   "literary_edition_compare_translator": "譯者",
   "literary_edition_compare_unavailable": "目前無法查看此版本的比較資料。",
   "literary_edition_estimate_scope": "依預設正文估算，每章只計一次，可能包含番外。",
+  "literary_edition_identity_missing": "未顯示",
+  "literary_edition_identity_unavailable": "無法確認此版本的譯者和 ISBN。",
   "literary_edition_online_contents": "本站目錄",
   "literary_edition_reading": "閱讀選項",
   "literary_edition_search": "搜尋《{title}》的各個版本",

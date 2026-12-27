@@ -11308,6 +11308,8 @@
   "literary_edition_compare_translator": "Übersetzung",
   "literary_edition_compare_unavailable": "Die Vergleichsdaten für diese Ausgabe sind nicht verfügbar.",
   "literary_edition_estimate_scope": "Jedes Kapitel der Standardfassung zählt einmal. Zusatzkapitel können enthalten sein.",
+  "literary_edition_identity_missing": "Nicht angezeigt",
+  "literary_edition_identity_unavailable": "Übersetzung und ISBN dieser Ausgabe konnten nicht bestätigt werden.",
   "literary_edition_online_contents": "Online-Inhaltsverzeichnis",
   "literary_edition_reading": "Leseoptionen",
   "literary_edition_search": "Ausgaben von „{title}“ suchen",
