@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { checkRows, openProject, projectFile, type Row } from '../src/features/catalogue/cite/project';
-import { currentEditions, openCsl } from '../src/features/catalogue/cite/intake';
+import { currentEditions, openBibliography } from '../src/features/catalogue/cite/intake';
 import { formatBiblatex, pandocCitation } from '../src/features/catalogue/cite/biblatex';
 import { comparePassages } from '../src/features/catalogue/cite/history';
 import { formatBibliography, formatCsl } from '../src/features/catalogue/cite/format';
@@ -77,7 +77,7 @@ test('a second ISBN hit changing edition cannot silently promote the first file 
     { ...book, type: 'chapter', page: '10-45' },
     { ...book, author: [{ literal: 'Group' }, { family: 'Lee', given: 'Kai', suffix: 'Jr.' }] },
   ];
-  const { items } = await openCsl(new File([JSON.stringify(input)], 'items.json'));
+  const { items } = await openBibliography(new File([JSON.stringify(input)], 'items.json'));
   expect(items[0]?.isbn).toBeUndefined();
   expect(items[1]).toMatchObject({ position: 2, isbn, unsupportedNames: true });
   expect(items[1]?.authors).toBeUndefined();

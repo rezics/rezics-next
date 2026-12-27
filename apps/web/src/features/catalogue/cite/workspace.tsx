@@ -13,7 +13,7 @@ import type { Author } from './authors';
 import { Bibliography, Output } from './bibliography';
 import { Editor, FinderField, type Draft } from './editor';
 import type { Finder } from './find';
-import { CslIntake } from './csl-intake';
+import { BookIntake } from './book-intake';
 import { checkRows, maxCitations, openProject, projectFile, refreshRow, type ReadSource, type Row } from './project';
 import { ProjectReview } from './project-review';
 import type { Source } from './source';
@@ -247,7 +247,7 @@ export function CiteWorkspace({
     >
       <ProductHeading product="cite" locale={locale} />
       {panel === 'import' && (
-        <CslIntake
+        <BookIntake
           locale={locale}
           origin={origin}
           find={find}
