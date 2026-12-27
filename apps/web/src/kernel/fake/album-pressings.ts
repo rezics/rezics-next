@@ -68,6 +68,7 @@ export function preparePressings() {
     note: 'SL-41 · crease near the spine.',
   };
   inventory.set(copy.id, copy);
+  return () => inventory.clear();
 }
 export const routes = catalogue({
   items: [
@@ -113,6 +114,7 @@ routes.push(
     method: 'POST',
     path: '/v1/copies',
     story: async ({ request }) => {
+      if (!inventory.size) return;
       const input = (await request.clone().json()) as { subjectId: string };
       const edition = editions.find((edition) => edition.id === input.subjectId);
       if (!edition) return;
