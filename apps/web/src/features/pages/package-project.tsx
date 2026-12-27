@@ -7,6 +7,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { FileDigestValue } from '../catalogue/local-file-digest';
+import { ProjectRequirements } from './package-requirements';
 import { ProjectCreditReview } from './package-credits';
 
 type Catalogue = NonNullable<ProjectManifest['catalogue']>;
@@ -158,6 +159,9 @@ export function ProjectEvidence({
     });
   if (!sides.length) return null;
   const nodes = sides.flatMap(({ catalogue }) => catalogue.nodes);
+  const records = new Map(
+    sides.map(({ catalogue }) => [catalogue, new Map(catalogue.nodes.map((node) => [node.id, node]))]),
+  );
   const peers = identityPeers(
     nodes,
     (row) => row.id,
@@ -177,6 +181,18 @@ export function ProjectEvidence({
     changed(node)?.some((field) => ['files', 'version', 'terms', 'availability'].includes(field));
   const evidenceRows = (catalogue: Catalogue) =>
     catalogue.nodes.filter((node) => (!comparing || changed(node)) && hasEvidenceRow(node));
+
+  const pinKey = (pin: RecordNode['artifacts'][number]) => pin.sha256 + ':' + pin.size;
+  const pins = sides.map(({ catalogue }) => new Set(catalogue.nodes.flatMap((node) => node.artifacts.map(pinKey))));
+  function selection(side: Side | undefined) {
+    if (!side) return;
+    return {
+      edges: side.catalogue.edges,
+      label: side.label,
+      multiple: side.catalogue.lock.releases.length > 1,
+      reference: side.prior ? (id: string) => title(side.catalogue, id) : show,
+    };
+  }
 
   function group(label: string, changed: boolean, render: (side: Side) => ReactNode) {
     return (
@@ -198,7 +214,7 @@ export function ProjectEvidence({
   }
 
   function title(catalogue: Catalogue, id: string) {
-    const label = catalogue.nodes.find((row) => row.id === id)?.label ?? name(id);
+    const label = records.get(catalogue)?.get(id)?.label ?? name(id);
     return (
       <>
         {label && label !== id && <bdi>{label}</bdi>}
@@ -254,7 +270,16 @@ export function ProjectEvidence({
             <p className="text-muted-foreground">{m.changes_revision({ revision: node.revision }, o)}</p>
           )}
           {node.artifacts.map((pin) => (
-            <FileDigestValue key={pin.sha256} {...pin} locale={locale} peers={hashes} full={false} />
+            <div key={pin.sha256}>
+              <FileDigestValue {...pin} locale={locale} peers={hashes} full={false} />
+              {comparing && !editor && fields && (
+                <p className="text-xs text-muted-foreground">
+                  {pins.every((set) => set.has(pinKey(pin)))
+                    ? m.package_project_pin_both({}, o)
+                    : m.package_project_pin_only({}, o)}
+                </p>
+              )}
+            </div>
           ))}
           {(node.unpinned || (node.type === 'schema:MediaObject' && !node.artifacts.length)) && (
             <p>{m.package_project_missing({}, o)}</p>
@@ -281,7 +306,7 @@ export function ProjectEvidence({
         <>
           {!comparing && <p className="text-muted-foreground">{label}</p>}
           {catalogue.lock.releases.map(({ releaseId }) => {
-            const release = catalogue.nodes.find((node) => node.id === releaseId)!;
+            const release = records.get(catalogue)!.get(releaseId)!;
             return (
               <div key={releaseId}>
                 {prior ? title(catalogue, releaseId) : show(releaseId)}
@@ -308,34 +333,18 @@ export function ProjectEvidence({
           )}
         </>
       ))}
-      {sides.some(({ catalogue }) => catalogue.edges?.some((edge) => edge.from)) &&
-        group(m.package_project_requirements({}, o), !!diff?.requirementsChanged, ({ catalogue, prior }) => {
-          const reference = (id: string) => (prior ? title(catalogue, id) : show(id));
-          return (
-            <ul className="space-y-1">
-              {catalogue.edges?.map(
-                ({ from, requirement, via, to, kind }, i) =>
-                  from && (
-                    <li key={i}>
-                      {catalogue.lock.releases.length > 1 && <>{reference(from.releaseId)} → </>}
-                      {reference(requirement.releaseId ?? requirement.packageId)}{' '}
-                      <code dir="ltr">{requirement.constraint}</code>
-                      {via === 'external' && kind === 'requires' && <> · {m.package_project_external({}, o)}</>}
-                      {to && <> → {reference(to.releaseId)}</>}
-                      {via === 'provides' && <> · {m.package_plan_provider({}, o)}</>}
-                      {via === 'replacesPackage' && <> · {m.package_plan_substitute({}, o)}</>}
-                    </li>
-                  ),
-              )}
-            </ul>
-          );
-        })}
+      <ProjectRequirements
+        previous={selection(sides.find((side) => side.prior))}
+        proposed={selection(sides.find((side) => !side.prior))}
+        locale={locale}
+        uncertain={uncertain}
+      />
       {sides.some(({ catalogue }) => catalogue.links.some((link) => link.property !== 'rezics:hasFile')) &&
         group(m.package_project_contents({}, o), !!diff?.contentsChanged, ({ catalogue }) => (
           <ul className="space-y-2">
             {catalogue.links.map(({ from, property, to }, i) => {
               if (property === 'rezics:hasFile') return null;
-              const item = catalogue.nodes.find((node) => node.id === to);
+              const item = records.get(catalogue)?.get(to);
               return (
                 <li key={i}>
                   {(catalogue.lock.releases.length > 1 || from !== catalogue.lock.releases[0]?.releaseId) && (
