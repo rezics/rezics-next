@@ -192,6 +192,38 @@ transport counts. Only Direct issues a ranked search during delivery. Charge bui
 SQL controls, reader custody, live visibility and summaries separately. This calculation
 does not establish [whole-request capacity](../../../../../docs/search/filtered-list-cost.md#budgets).
 
+### One complete Books response
+
+The [HTTP response](../http/catalogue-search.ts) above still exceeds the
+[page budget](../../../../../docs/search/filtered-list-cost.md#budgets).
+Count statements, including transaction controls, on one backend. Assume published
+editorial checkpoints, guarded self mappings and the [anonymous card opening](../../semantic/docs/lists.md#standalone-public-books-responses).
+Use short English descriptions without related owners, dates, counts, media or extra
+fences. These are source lower bounds. Preparation and measurement have separate costs.
+
+| Delivery | Common | Candidate disclosure | Ready handoff | Direct proofs | At least |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 40 | 12 | 34 | 0 | 86 |
+| Next | 40 | 12 | 30 | 0 | 82 |
+| Direct | 40 | 24 | 0 | 18 | 82 |
+
+- Common work includes admission (1), release (7), identity basis (6), figures (5),
+  freshness (1) and card fill (20). Pristine creation proofs add two statements.
+- Each [disclosure](../disclosure/check.ts) needs at least nine for the current
+  candidate snapshot and three for the canonical mapping. [Direct](../service-execution.ts)
+  also needs two population reads and two identity passes of at least eight each.
+- The [scored handoff](#scored-book-literals) pays for exact replay and retirement.
+  A change to rank 35 can invalidate a response returning only ranks 1–20 even
+  after the reduction was acknowledged. Keep the original cut through FINAL.
+
+Even without the statement excess, START and FINAL surround external work.
+Direct also needs current inputs after the ranked search and before cold analysis.
+[Release connections](../../semantic/docs/filter-acceptance.md#public-query-head-observation-and-revalidation)
+between these phases. A repeated pool PID cannot prove a single checkout.
+A replacement plan must show where ranking, current text and physical retirement
+are proved across those boundaries. Count the complete response and all attempts
+together before admitting a cheaper plan.
+
 ## Prepared public-filter generations
 
 New public-filter generations store every raw candidate and its checked owner witness in indexed rows keyed by the exact registration, build and generation; mixed Discovery removes a candidate from the output index only for an aligned definitive false from the shared current catalogue predicate. Unknown predicate evidence remains a candidate. Concept hierarchy, caller-specific Access and disclosure remain serving-time checks, and each bounded append atomically advances the raw/output frontiers.
