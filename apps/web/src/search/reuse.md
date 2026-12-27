@@ -34,6 +34,11 @@ Following the suggestion opens the changed address. Back restores the submitted 
 [Save as feed](../feeds/search-editor.tsx) stores a named search in private preferences. Offer
 it on an eligible standalone or fixed-scope page after a ready result and settled session.
 Follow the [result toolbar placement](results.md#catalogue-presentation).
+For Book length or tag filters, show the [applied criteria](search-context/coverage.tsx) beside the editable
+name on Save and Update. A suggested name can abbreviate the selection. Keep the actual values, units,
+language order and tag direction inspectable in Search options on return. Resolve public Concept and
+scheme labels only when that explanation opens on an admitted public Book search. Use the same
+identity fallbacks as the filter chips and keep the original expression in technical details.
 A matching saved search opens the existing Feed. Signed-out readers can
 sign in and return. A new Feed can be pinned or added to Home.
 
