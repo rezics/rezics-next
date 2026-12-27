@@ -18,7 +18,8 @@ export type ReportEntry = {
 };
 export type ReportRead = (action: PassageRead['action'], signal: AbortSignal) => Promise<PassageResult | undefined>;
 
-type Checked = { place: Place; text: string };
+type Checked = { place: Place; description: string; reference: string };
+export type ReportPreview = { summary: string; references: string; text: string };
 type Result = Checked | 'denied' | 'interrupted';
 
 // A public chapter locator never takes a bookmark, a private position or the return trail.
@@ -36,11 +37,15 @@ function chapter(address: PassageBookmarkAddress, locale: Locale) {
 function gap(place: Place, reason: string): Checked {
   const { target, address } = place;
   const block = target.blockId ?? address?.documentPosition.blockId;
-  const lines = [reason, m.library_passage_release({ ref: target.publicationRevisionId })];
-  if (address) lines.push(address.occurrenceId + ' · ' + address.targetRevisionId);
+  const lines = [m.library_passage_release({ ref: target.publicationRevisionId })];
+  if (address)
+    lines.push(
+      m.studio_book_history_occurrence() + ' ' + address.occurrenceId,
+      m.library_copy_compare_revision() + ' ' + address.targetRevisionId,
+    );
   else lines.push(m.library_comparison_bookmark({ ref: target.id }));
   if (block) lines.push('§ ' + JSON.stringify(block));
-  return { place, text: lines.join('\n') };
+  return { place, description: reason, reference: lines.join('\n') };
 }
 
 async function check(place: Place, locale: Locale, request: ReportRead, signal: AbortSignal): Promise<Result> {
@@ -72,19 +77,27 @@ async function check(place: Place, locale: Locale, request: ReportRead, signal: 
     position.bookmark !== pin.documentPosition.blockId
   )
     return gap(place, m.library_report_changed());
-  const lines = [
-    [position.title, pin.bodyLanguage].filter(Boolean).join(' · '),
-    m.library_pair_position() + ' ' + position.index + ' / ' + position.total + ' · § ' + JSON.stringify(blockId),
-    chapter(pin, locale),
-  ];
-  return { place, text: lines.join('\n') };
+  const description = [
+    position.title,
+    pin.bodyLanguage,
+    m.library_pair_position() + ' ' + position.index + ' / ' + position.total,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return { place, description, reference: '§ ' + JSON.stringify(blockId) + '\n' + chapter(pin, locale) };
 }
 
 /** Reuse a check only within one review. Equal places still get their own order and comment. */
-export async function reviewReport(rows: ReportEntry[], locale: Locale, request: ReportRead, signal: AbortSignal) {
+export async function reviewReport(
+  rows: ReportEntry[],
+  locale: Locale,
+  request: ReportRead,
+  signal: AbortSignal,
+): Promise<'denied' | 'interrupted' | { entries: ReportEntry[]; preview: ReportPreview }> {
   const checked = new Map<string, Checked>();
   const entries: ReportEntry[] = [];
-  const sections = [m.library_report_title(), m.library_report_access()];
+  const sections = [m.library_report_title()];
+  const sources: string[] = [];
   for (const row of rows) {
     const places: Place[] = [];
     const lines: string[] = [];
@@ -95,12 +108,25 @@ export async function reviewReport(rows: ReportEntry[], locale: Locale, request:
       if (typeof result === 'string') return result;
       checked.set(key, result);
       places.push(result.place);
-      const side = row.places.length > 1 ? (places.length === 1 ? 'A · ' : 'B · ') : '';
-      lines.push(side + result.text);
+      const side = row.places.length > 1 ? (places.length === 1 ? 'A' : 'B') : '';
+      const label = String(entries.length + 1) + side + '. ';
+      lines.push(label + result.description);
+      sources.push(label + result.reference);
     }
-    if (row.include && row.comment.trim()) lines.push(row.comment);
+    if (row.include && row.comment.trim())
+      lines.push(
+        row.comment
+          .split('\n')
+          .map((line) => '  │ ' + line)
+          .join('\n'),
+      );
     entries.push({ ...row, places });
-    sections.push(entries.length + '. ' + lines.join('\n'));
+    sections.push(lines.join('\n'));
   }
-  return { entries, text: sections.join('\n\n') };
+  const summary = sections.join('\n\n');
+  const references = [m.library_report_access(), ...sources].join('\n\n');
+  return {
+    entries,
+    preview: { summary, references, text: [summary, m.sources_references(), references].join('\n\n') },
+  };
 }
