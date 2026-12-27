@@ -37,11 +37,61 @@ five-second retry delay before contacting the engine. Release each SQL checkout 
 external I/O. Native identity, open and delete replies are capped at 4, 80 and 96 KiB
 respectively. See [visitor PIT disposition](erasure.md#visitor-pit-disposition).
 
+## Scored Book literals
+
+[Books](../../../../../apps/web/src/search/search-request.ts) can ask for one Book Type,
+one literal and relevance order. A page of 20 can have 1,001 eligible Books. The last
+posting can be the only exact title. Truncating or restarting the first 1,000 cannot
+produce that First. A visible result count also cannot prove posting exhaustion.
+
+Try the existing small opening first. For a prepared request, [qualify the operand](../subject-literal-build.ts)
+and the installed single-token query on the same primary and held reader. Require
+the current publication and the configured [receiver](../../../db/search/opensearch/book-rank-receiver/src/SubjectLiteralStep.java).
+A missing capability before dispatch or a signed unsupported shape before the first
+advance permits ordinary preparation. A lost reply cannot change plans. Mixed Types,
+family suppression, complex predicates and other scopes retain their original paths.
+
+**Build.** For L leaves (at most 64) and X physical postings examined (at most 100),
+the receiver charges `64 + 24L + 24X` iterator steps, at most 4,000. Count deletes
+and Type misses. At quota 100, N postings need `floor(N / 100) + 1` successful turns.
+A full last batch still needs empty EOF. A successful scoring turn uses a capability read,
+a signed advance and, for nonempty results, another search for exact evidence on that PIT.
+Compare ID, partition, revision and float score. Recheck the [visible original Book](../../semantic/public-filter-projection.ts)
+on the current release. A redirect or unproved input cannot enter this order.
+
+[Custody](../public-filter-literal-append.sql) compares the predecessor, consumes the lease
+and retains at most 100 checked rows with the new position. The physical position advances
+even when no Book survives. A lost reply can recover only the same committed step.
+For M stored hits, budget O(M) payload and O(M log M) indexed inserts before retries.
+Include open, renewal, adoption and transfer separately. The signed reservation
+does not cover evidence fetch, nested highlights, Access, database work or deadlines.
+Price them against the [whole operation](../../../../../docs/search/filtered-list-cost.md#budgets).
+One receiver retains at most 8,192 unexpired attempts and admits four active reads.
+Do not equate successful step throughput with completed Search throughput.
+
+**Serve.** Only a complete adopted order can serve. [Seek](../public-filter-literal-read.sql)
+by descending score and ascending UUID, preserving the consumed prefix and rereading
+unused suffixes. [Next](../subject-literal-resume.sql) requires the last finished execution,
+exact consumption, charge and reader. Each admitted page pays for its own lookahead,
+current identities and disclosure. A stale cursor cannot reset work or retire the new tail.
+For [1,001 results](../../../test/search/subject-literal-pages.test.ts) and 20 slots,
+49 × 41 + 21 + 1 = 2,031 candidates over 51 pages without rejects. Count the 42-candidate
+allowance per page. Charge a replacement when the old observation cannot be used.
+
+**Expire.** An expired [delivery](../subject-literal-expiry.ts) can drain its own unfinished
+build without a visitor. Recheck the original registration, publication and elapsed PIT,
+then close through custody. Each Source abort seeks 17 witnesses and removes up to 16.
+Keep the revision until release. After EOF, [retirement](../public-filter-literal-due.sql)
+claims up to four expired observations per prefix, including a crash before adoption.
+Drain the original input and live references first. Allow up to 16 units per claim,
+each removing at most 100 witnesses or one inventory child. Count execution and page
+cleanup too. Never release a replacement or the underlying publication.
+
 ## Prepared public-filter generations
 
 New public-filter generations store every raw candidate and its checked owner witness in indexed rows keyed by the exact registration, build and generation; mixed Discovery removes a candidate from the output index only for an aligned definitive false from the shared current catalogue predicate. Unknown predicate evidence remains a candidate. Concept hierarchy, caller-specific Access and disclosure remain serving-time checks, and each bounded append atomically advances the raw/output frontiers.
 
-Let `N` be the global physical candidate population, `n` the raw candidates retained by one selected immutable build, `o` its output rows after owner, duplicate and definite public-predicate reduction, `b=100` the raw append batch, and `p<=200` one bounded output window. The skew `n/o` is retained explicitly: rejected and duplicate raw candidates still consume the `n<=1000` build ceiling. A mixed Discovery append checks at most `b` semantic candidates with the existing `currentDiscoveryFilter` and `checkHits` path; aligned three-valued results let preparation discard only definite false matches while serving still treats sensitive rejection as a stale-window signal. Relation probes use the same native `matchRelationFacets` authority as serving. An exact concept statement is reduced only by its public value and qualifiers; scheme and descendant membership remain request-bound and are checked while serving. Incomplete matcher evidence keeps the candidate in the output frontier. Each such Source read and relation-probe batch is charged to the existing Search meter. A build appends `b` engine candidates and at most `b` owner witnesses per step. The exact registration and target lookup plus one primary-key parent read, one shared admission lock and one parent-row lock are constant per step. Segment rows add one primary-key write each and selected outputs add one partial output-index write; one parent update advances counts, exhaustion and a cursor bounded to 4096 bytes. Request, parameter and result bytes, returned rows, affected writes, engine candidates and frontier writes use the existing Search/Custody meter. Thus cumulative append payload bytes are `O(n)` and indexed insert work is `O(n log n)` over complete consumption; appends never serialize the retained prefix.
+Let `N` be the global physical candidate population, `n` the raw candidates retained by one selected immutable build, `o` its output rows after owner, duplicate and definite public-predicate reduction, `b=100` the raw append batch, and `p<=200` one bounded output window. For ordinary preparation, track `n/o` separately. Rejected and duplicate raw candidates still consume the `n<=1000` ceiling. [Scored Book literals](#scored-book-literals) and the private population below use distinct physical admission. A mixed Discovery append checks at most `b` semantic candidates with the existing `currentDiscoveryFilter` and `checkHits` path; aligned three-valued results let preparation discard only definite false matches while serving still treats sensitive rejection as a stale-window signal. Relation probes use the same native `matchRelationFacets` authority as serving. An exact concept statement is reduced only by its public value and qualifiers; scheme and descendant membership remain request-bound and are checked while serving. Incomplete matcher evidence keeps the candidate in the output frontier. Each such Source read and relation-probe batch is charged to the existing Search meter. A build appends `b` engine candidates and at most `b` owner witnesses per step. The exact registration and target lookup plus one primary-key parent read, one shared admission lock and one parent-row lock are constant per step. Segment rows add one primary-key write each and selected outputs add one partial output-index write; one parent update advances counts, exhaustion and a cursor bounded to 4096 bytes. Request, parameter and result bytes, returned rows, affected writes, engine candidates and frontier writes use the existing Search/Custody meter. Thus cumulative append payload bytes are `O(n)` and indexed insert work is `O(n log n)` over complete consumption; appends never serialize the retained prefix.
 
 Generation publication has a separate private population. Its native job, physical incarnation, registration and sealed
 Source cut admit each segment after the first 1,000 raw candidates. The producer advances by at most 100 candidates and

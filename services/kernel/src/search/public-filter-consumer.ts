@@ -2776,7 +2776,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     hits: readonly SearchResult['hits'][number][],
     m: Meter,
     context: PublicFilterConsumerContext,
-    identitiesOnly: boolean | 'visible-originals' = false,
+    identitiesOnly: boolean | 'scored-books' = false,
     population?: { work: ConsumerWork; rawCount: number; priorTerminals: readonly string[] },
   ) {
     const rows: { original: string; terminal: string }[] = [];
@@ -2828,10 +2828,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         meaning,
         inputLimit: remaining,
         context,
-        ...(identitiesOnly === 'visible-originals' && { requireVisibleOriginals: true as const }),
+        ...(identitiesOnly === 'scored-books' && {
+          requireVisibleOriginals: true as const,
+          directBooks: true as const,
+        }),
       };
       const grouped =
-        identitiesOnly !== 'visible-originals' &&
+        identitiesOnly !== 'scored-books' &&
         composedBookIdentities(config.source, request, (cost) => m.take({ cost }));
       const direct = grouped ? undefined : m.take(await readIdentities(request));
       const identities = grouped ? await grouped : direct?.status === 'observed' ? direct.rows : undefined;
@@ -6207,7 +6210,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           m,
           context,
           work.scoredLiteral
-            ? 'visible-originals'
+            ? 'scored-books'
             : attachedCatalogue ||
                 (q.snapshot.kind === 'pit' && (directPage || ('bookTypeList' in plan && plan.bookTypeList === true))),
         );
