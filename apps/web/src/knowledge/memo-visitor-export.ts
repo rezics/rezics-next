@@ -1,6 +1,6 @@
-import { documentText, documentTextWithoutSpoilers, type DocumentSnapshot } from '@rezics/document';
+import { documentText, type DocumentSnapshot } from '@rezics/document';
 import { hostedImportLimits } from '../studio/hosted-import-archive';
-import { admitMemoBody, readMemoText } from './memo-import-text';
+import { admitMemoBody, hasMemoSpoiler, readMemoText } from './memo-import-text';
 
 export type VisitorMemoSelection = {
   draft: DocumentSnapshot;
@@ -25,8 +25,7 @@ export async function prepareVisitorMemoExport(
     if (choice.draft.profile !== 'text') return { state: 'invalid' };
     const text = documentText(choice.draft);
     if (!text.trim()) return { state: 'invalid' };
-    if (choice.revealSpoilers !== true && documentTextWithoutSpoilers(choice.draft) !== text)
-      return { state: 'concealed' };
+    if (choice.revealSpoilers !== true && hasMemoSpoiler(choice.draft.doc)) return { state: 'concealed' };
 
     // Give a pending edit or departure a chance to revoke the selection before import.
     await new Promise<void>((resolve) => setTimeout(resolve, 0));

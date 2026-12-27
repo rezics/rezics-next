@@ -14,6 +14,7 @@ import type { PrivateDiaryLoad, PrivateDiaryLoadResult } from './server';
 import { cancelPrivateDiary } from './server';
 import { shelfHref } from '../../shelf/shelf-params';
 import { plannedFilms } from '../progress/film-viewings';
+import { FilmTransfer } from './film-transfer/transfer';
 import { filmViewings } from './film-journal';
 import { ReadingDay } from './reading-occurrence';
 import { chronologicalGroups } from './timeline';
@@ -381,6 +382,14 @@ export function PrivateDiaryPage({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeading>{m.library_diary_heading()}</PageHeading>
           <div className="flex flex-wrap gap-2">
+            {navigationReady && authorizedLoad && (
+              <FilmTransfer
+                key={sourceKey}
+                viewer={authorizedLoad.viewer}
+                csrfToken={authorizedLoad.csrfToken}
+                leave={(href) => void closeDiary(href)}
+              />
+            )}
             {authenticated && !retired && shelfAllowed && !activeCloseRetry && (
               <Button
                 className="ui-control"

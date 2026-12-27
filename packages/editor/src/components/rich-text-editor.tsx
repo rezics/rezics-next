@@ -192,6 +192,8 @@ export interface RichTextEditorProps {
   insertBlocksRef?: Ref<
     (reviewed: DocumentSnapshot, blocks: readonly DocumentNode[], afterBlockId?: string) => boolean
   >;
+  /** Replace the still-reviewed top-level block of the same identity as a single undo step. */
+  replaceBlockRef?: Ref<(reviewed: DocumentSnapshot, block: DocumentNode) => boolean>;
   /** Caller actions follow the media control and can wrap onto their own row. */
   actions?: ReactNode;
   /** Opt-in batch import for the host's authorized blocks draft. */
@@ -379,6 +381,7 @@ export function RichTextEditor({
   lookupMention,
   appendBlocksRef,
   insertBlocksRef,
+  replaceBlockRef,
   actions,
   glossaryPaste,
   onBlur,
@@ -836,20 +839,23 @@ export function RichTextEditor({
     () => (position) => editor !== null && isCurrent() && revealEditPosition(editor, position),
     [editor, isCurrent],
   );
+  const reviewedEditor = useCallback(
+    (reviewed: DocumentSnapshot) =>
+      editor &&
+      isCurrent() &&
+      reviewed === value &&
+      reviewed === renderedValue.current &&
+      !editor.view.composing &&
+      uploadStatus.current.state === 'ready' &&
+      editor.state.doc === lastPublishedDoc.current
+        ? editor
+        : null,
+    [editor, isCurrent, value],
+  );
   const insertBlocks = useCallback(
     (reviewed: DocumentSnapshot, blocks: readonly DocumentNode[], afterBlockId?: string) => {
-      if (
-        !editor ||
-        !isCurrent() ||
-        reviewed !== value ||
-        reviewed !== renderedValue.current ||
-        value.profile !== 'blocks' ||
-        !blocks.length ||
-        editor.view.composing ||
-        uploadStatus.current.state !== 'ready' ||
-        editor.state.doc !== lastPublishedDoc.current
-      )
-        return false;
+      const editor = reviewedEditor(reviewed);
+      if (!editor || value.profile !== 'blocks' || !blocks.length) return false;
 
       const { doc, schema, tr } = editor.state;
       try {
@@ -875,7 +881,42 @@ export function RichTextEditor({
       }
       return doc !== editor.state.doc;
     },
-    [editor, isCurrent, value],
+    [reviewedEditor, value.profile],
+  );
+  useImperativeHandle(
+    replaceBlockRef,
+    () => (reviewed, block) => {
+      const editor = reviewedEditor(reviewed);
+      const id = block.attrs?.id;
+      if (!editor || typeof id !== 'string' || !id) return false;
+      const { doc, schema, tr } = editor.state;
+      const index = reviewed.doc.content!.findIndex((entry) => entry.attrs?.id === id);
+      if (index < 0 || index >= doc.childCount) return false;
+      try {
+        const before = doc.child(index);
+        const after = schema.nodeFromJSON(block);
+        if (
+          before.attrs.id !== id ||
+          !before.eq(schema.nodeFromJSON(reviewed.doc.content![index])) ||
+          before.type !== after.type ||
+          before.eq(after) ||
+          !doc.canReplace(index, index + 1, Fragment.from(after))
+        )
+          return false;
+        let start = 0;
+        for (let i = 0; i < index; i++) start += doc.child(i).nodeSize;
+        const change = closeHistory(tr.replaceWith(start, start + before.nodeSize, after));
+        editorSnapshot(change.doc, reviewed.profile);
+        editor.view.dispatch(change);
+        if (editor.state.doc === doc) return false;
+        editor.view.dispatch(closeHistory(editor.state.tr));
+        flushRef.current(editor);
+        return lastPublishedDoc.current === editor.state.doc;
+      } catch {
+        return false;
+      }
+    },
+    [reviewedEditor],
   );
   useImperativeHandle(appendBlocksRef, () => insertBlocks, [insertBlocks]);
   useImperativeHandle(insertBlocksRef, () => insertBlocks, [insertBlocks]);

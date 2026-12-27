@@ -77,21 +77,63 @@ function row(memo: Entry) {
 function receipt(item: Entry) {
   return { memoId: item.memoId, revisionId: item.revisions[0]!.revisionId, versionId: item.versionId };
 }
-type Scenario = 'calendar' | 'daily' | 'week' | 'removed' | 'archive' | 'recent' | 'lost' | 'conflict' | 'list-failed';
+function fieldNotes() {
+  const opening =
+    'Low tide at the north jetty. Water barely reached the first step. The volunteer survey starts before the ferries run. We checked each nesting post against yesterday’s drawings.';
+  const endings = [
+    'The kingfisher crossed the flooded path. Leave the west gate closed.',
+    'The KINGFISHER nested by the old footbridge. Move the marker downstream.',
+  ];
+  return Array.from({ length: 1154 }, (_, i) => {
+    const end = endings[i - 1152];
+    const stamp = new Date(Date.UTC(2026, 11, 1, 9) - Math.min(i, 1152) * 86_400_000).toISOString();
+    const text = end
+      ? [
+          opening,
+          'The tide chart was off by half an hour. A row of sandpipers followed the water back under the pier.',
+          'Check the reed beds from the bank on the next walk. Record the distance from the new hide before leaving.',
+          end,
+        ].join('\n')
+      : [
+          'Counted the terns at dusk.',
+          'The last ferry scattered a flock of gulls.',
+          'Checked the water line below the old bridge.',
+        ][i % 3] +
+        ' Survey ' +
+        (1152 - i);
+    const item = entry(version(fromPlainText(text), [], stamp));
+    if (end) item.memoId = '7b542e12-cf25-418a-9784-0264f1e4264' + (1154 - i);
+    return { ...item, tags: ['Estuary'], pinned: !!end || i % 7 === 0 };
+  }).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.memoId.localeCompare(a.memoId));
+}
+type Scenario =
+  | 'find'
+  | 'calendar'
+  | 'daily'
+  | 'week'
+  | 'removed'
+  | 'archive'
+  | 'recent'
+  | 'lost'
+  | 'conflict'
+  | 'list-failed';
 function setup(mode: Scenario) {
   const items =
-    mode === 'lost'
-      ? []
-      : examples.map((text, index) =>
-          entry(
-            version(
-              fromPlainText(text),
-              index === 0 ? [knowledgeCreateSubject.id, null] : [],
-              new Date(Date.UTC(2026, 11, 26, 17, 25) - Math.min(index, 19) * 4_600_000).toISOString(),
+    mode === 'find'
+      ? fieldNotes()
+      : mode === 'lost'
+        ? []
+        : examples.map((text, index) =>
+            entry(
+              version(
+                fromPlainText(text),
+                index === 0 ? [knowledgeCreateSubject.id, null] : [],
+                new Date(Date.UTC(2026, 11, 26, 17, 25) - Math.min(index, 19) * 4_600_000).toISOString(),
+              ),
             ),
-          ),
-        );
+          );
   items.forEach((memo, index) => {
+    if (mode === 'find') return;
     memo.pinned = index === 0 || index === 3 || index === 20;
     memo.tags =
       index === 0
@@ -161,6 +203,10 @@ function setup(mode: Scenario) {
   }
   return {
     items,
+    interrupted: mode === 'find',
+    slow: mode === 'find',
+    changedMatch: mode === 'find' ? items[1152]?.memoId : undefined,
+    inspected: false,
     lost: mode === 'lost',
     failedRead: mode === 'lost' || mode === 'week',
     newRevision: mode === 'week' ? items[0]?.memoId : undefined,
@@ -219,6 +265,13 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     if (visit.failedRead) {
       visit.failedRead = false;
       return unavailable;
+    }
+    if (visit.changedMatch === id) {
+      if (visit.inspected) {
+        visit.changedMatch = undefined;
+        item.versionId = crypto.randomUUID();
+        item.revisions.unshift(version(fromPlainText('Survey corrected on another device.'), []));
+      } else visit.inspected = true;
     }
     if (visit.newRevision === id) {
       visit.newRevision = undefined;
@@ -279,7 +332,13 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     if ((input.limit !== 20 && input.limit !== 1) || !Number.isSafeInteger(offset) || offset < 0) return invalid;
     const fold = (value: string) => value.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ');
     const tag = typeof input.tag === 'string' ? fold(input.tag) : '';
-    const q = typeof input.q === 'string' ? fold(input.q) : '';
+    const phrase = (value: string) => value.trim().replace(/\s+/gu, ' ').toLowerCase();
+    const q = typeof input.q === 'string' ? phrase(input.q) : '';
+    if (visit.slow && q && offset === 128) await new Promise((resolve) => setTimeout(resolve, 950));
+    if (visit.interrupted && q && offset === 256) {
+      visit.interrupted = false;
+      return unavailable;
+    }
     const candidates = visit.items.filter(
       (entry) =>
         !entry.deletedAt &&
@@ -293,7 +352,7 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     const items: ReturnType<typeof row>[] = [];
     while (at < candidates.length && at - offset < 128 && items.length < input.limit) {
       const candidate = candidates[at++]!;
-      if (!q || fold(documentText(candidate.revisions[0]!.body)).includes(q)) items.push(row(candidate));
+      if (!q || phrase(documentText(candidate.revisions[0]!.body)).includes(q)) items.push(row(candidate));
     }
     return { status: 200, items, examined: at - offset, next: at < candidates.length ? String(at) : null, headers };
   }

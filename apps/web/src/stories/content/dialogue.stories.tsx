@@ -86,7 +86,7 @@ const replies: Conversation = {
   ],
 };
 
-type Scenario = 'replies' | 'ordinary' | 'empty' | 'long' | 'stale' | 'uncertain';
+type Scenario = 'replies' | 'ordinary' | 'empty' | 'long' | 'stale' | 'uncertain' | 'lost-create';
 
 function setup(scenario: Scenario) {
   const drafts: ConversationDraft[] = Array.from(
@@ -99,11 +99,16 @@ function setup(scenario: Scenario) {
       conversation: { ...exchange, title: titles[i] ?? (i === 32 ? 'Last crossing to Iceland' : 'Logbook ' + (i + 1)) },
     }),
   );
+  if (scenario === 'lost-create') {
+    // The recovered import has the same title and message count as both earlier drafts.
+    for (const draft of drafts.slice(1, 3)) draft.conversation.messages = exchange.messages.slice(0, 2);
+  }
   if (scenario === 'replies') drafts[0]!.conversation = replies;
   let nextDraft = drafts.length;
   const publications = new Map<string, PublishedConversation | null>();
   publications.set(source.id, { ...source, conversation: exchange, anonymous: false, edited: false, excerpt: false });
   let failedKey: string | null = null;
+  let lost: { key: string; body: string; draft: ConversationDraft } | undefined;
   const prior = globalThis.fetch;
   const path = '/v1/accounts/' + owner + '/conversations';
   async function serve(...[input, init]: Parameters<typeof fetch>) {
@@ -143,6 +148,9 @@ function setup(scenario: Scenario) {
       permissionConfirmed: boolean;
     };
     if (!key && request.method === 'POST') {
+      const intent = request.headers.get('idempotency-key');
+      if (lost && intent === lost.key)
+        return lost.body === JSON.stringify(data) ? Response.json(lost.draft) : Response.json({}, { status: 409 });
       const created = {
         id: id(nextDraft++),
         revisionId: crypto.randomUUID(),
@@ -151,6 +159,11 @@ function setup(scenario: Scenario) {
         conversation: data.conversation,
       };
       drafts.unshift(created);
+      // The first create was applied, but its reply never reached the editor.
+      if (scenario === 'lost-create' && intent && !lost) {
+        lost = { key: intent, body: JSON.stringify(data), draft: created };
+        return Response.json({}, { status: 503 });
+      }
       return Response.json(created);
     }
     if (!draft) return missing();
@@ -233,6 +246,7 @@ export const Visitor: Story = {
   render: () => <PageStory path={studioHref(getLocale())} visitor="Signed Out" />,
 };
 export const ReopenImport = visit((locale) => studioHref(locale) + '?create=1');
+export const InterruptedImport = visit((locale) => studioHref(locale) + '?create=1', 'lost-create');
 export const Library = visit(studioHref);
 export const SavedDraft = visit(saved);
 export const CompareBranches = visit(saved, 'replies');

@@ -19,10 +19,25 @@ the account list. Device quotations stay in Reader.
    [Study cards](study.md) have their own return to a concealed answer. Comparing passages
    never writes a question, grade or reading position.
 
+## Keep an observation
+
+With two passages selected, choose **Add a private note**. Write in your own words.
+Save keeps one note for A then B in this browser for this account. Cancel or Escape
+in the editor leaves the saved version alone. Swapping sides or replacing a bookmark
+selects a different pair. The observation stays with its original order.
+
+On a later visit open **Find a note** under Account bookmarks. Choose a result by
+wording and bookmark references, even if neither publication is on the current page.
+Library checks each passage again. If a bookmark disappears or the edition becomes
+unavailable, you can still edit the observation and read any available side.
+Confirming **Delete** removes just this note. Clearing browser data removes all local
+notes. Use a trusted browser profile. The notes do not sync or enter Study, a shared
+notebook, a bookmark export or the account archive.
+
 ## Disclosure and work
 
 The fifth publication falls outside the first [directory page](passage-directory.tsx).
-Keep at most two distinct catalogue, publication and bookmark keys in the visit. Selecting
+Keep at most two distinct catalogue, publication and bookmark keys in the active pair. Selecting
 another page costs the usual one cursor read. It neither fetches every chapter nor loses
 the first key. Inspection still checks metadata alone.
 
@@ -36,8 +51,19 @@ side only reads that key. More directory pages add no work to a pair read.
 
 Opening Reader checks admission again. The [return visit](passage-directory-return.ts)
 keeps keys and cursor history in memory for one router, account observation, locale and
-history entry. No excerpt, bookmark ID or position enters a shared address or browser
-storage. A replacement observation unmounts the view. Account denial clears both sides.
-Reloading starts a new comparison.
+history entry. No excerpt, bookmark ID, note or position enters a shared address.
+A replacement observation unmounts the view. Account denial clears both sides and
+the private notes interface. Reloading starts without an active comparison.
+
+After directory admission, the [note finder](comparison-notes-view.tsx) reads one
+[IndexedDB set](comparison-notes.ts) keyed by account. It keeps only ordered bookmark
+keys, personal text up to 240 UTF-16 units and a version per note. The 129th pair
+requires deleting one first. Search scans at most 128 notes and abbreviation compares
+each bookmark with at most 255 peers. Opening a result checks the two keys directly.
+Each save or deletion checks admission with one first-page read, then validates the
+set and compares the affected version in one transaction. A conflicting tab cannot
+overwrite newer work. Copy any unsaved edits before reloading a conflict.
+
+[Returning to a translation note](../../../../../docs/research/product-visits/readingnotes.md)
 
 [Readwise and KOReader study](../../../../../docs/research/product-visits/parallelreading.md)

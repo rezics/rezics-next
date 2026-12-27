@@ -9,6 +9,7 @@ import inventory from '../recorded/library-copies.json';
 export type LoansStoryMode =
   | 'planning'
   | 'pages'
+  | 'calendar'
   | 'paired'
   | 'open'
   | 'history'
@@ -120,7 +121,7 @@ export function illustrativeLoanPage(mode: LoansStoryMode): LoanPage {
       ebook,
       items[2]!,
     ];
-  } else if (mode === 'paired') {
+  } else if (mode === 'paired' || mode === 'calendar') {
     const original = inventory.copies[0]!;
     const pair = [original, blueBinding].map(({ id: copyId, subject, revision, note, location }, index) => {
       const row = item(illustrativeLoan({ id: index ? id(4) : id(1), copyId }), subject.label, revision);
@@ -354,6 +355,30 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       const filter = query.get('filter') === 'history' ? 'history' : 'open';
       const requested = query.get('copyIds')?.split(',');
+      if (mode === 'calendar' && requested && !conflicted) {
+        // A second session returned one binding and extended the other during review.
+        conflicted = true;
+        page = {
+          ...page,
+          generation: page.generation + 1,
+          items: page.items.map((item, index) => {
+            if (index > 1) return item;
+            const loan = { ...item.loan, revision: item.loan.revision + 1 };
+            return {
+              ...item,
+              loan:
+                index === 0
+                  ? {
+                      ...loan,
+                      state: 'returned' as const,
+                      returnedOn: loanStoryBoundary.today,
+                      actions: { extend: returnedAction, return: returnedAction },
+                    }
+                  : { ...loan, state: 'due' as const, dueOn: '2026-11-21' },
+            };
+          }),
+        };
+      }
       const direction = query.get('direction');
       const dueThrough = query.get('dueThrough');
       if (
@@ -373,7 +398,7 @@ export const routes: FakeRoute[] = [
                 (dueThrough === null || (loan.dueOn !== null && loan.dueOn <= dueThrough)),
             )
           : [];
-      if ((mode === 'pages' || mode === 'planning') && !requested && filter === 'open') {
+      if ((mode === 'pages' || mode === 'planning' || mode === 'calendar') && !requested && filter === 'open') {
         items.sort(
           (a, b) => (a.loan.dueOn ?? 'z').localeCompare(b.loan.dueOn ?? 'z') || a.loan.id.localeCompare(b.loan.id),
         );

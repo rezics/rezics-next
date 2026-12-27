@@ -4,6 +4,7 @@ import type { PassageKey } from './passage-directory-read';
 
 export const cardLimit = 256;
 export const promptLimit = 360;
+export const retryMinutes = 10;
 const minute = 60_000;
 const day = 1440 * minute;
 const count = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
@@ -37,7 +38,7 @@ export function newCard(target: PassageKey, prompt: string): StudyCard {
 /** Preview and commit share the interval. A miss restarts the sequence. */
 export function schedule(card: StudyCard) {
   return [0, Math.min(180, card.days * 2 || 1), Math.min(365, card.days * 3 || 3)].map((days) => {
-    const delay = days ? days * day : 10 * minute;
+    const delay = days ? days * day : retryMinutes * minute;
     return {
       days,
       delay,

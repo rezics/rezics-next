@@ -7,8 +7,9 @@ import { AlertTriangle, Download, Pencil } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { IdentifierDetail } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
-import type { Imported } from './archive.worker';
+import type { ArchiveRow, Imported } from './archive.worker';
 import { help, row } from './common';
 import { downloadConversation } from './download';
 import { archiveReader } from './import-read';
@@ -52,27 +53,69 @@ export function ImportWarnings({ warnings, item }: { warnings: string[]; item?: 
   );
 }
 
+export function ArchiveTurn({ entry }: { entry: ArchiveRow }) {
+  const { before, match, after } = entry.excerpt;
+  return (
+    <>
+      {(before || match) && (
+        <bdi className="font-normal text-foreground">
+          {before}
+          {match && <strong>{match}</strong>}
+          {after}
+        </bdi>
+      )}
+      <span className={help + ' font-normal'}>
+        {entry.source && (
+          <>
+            <bdi>{entry.source}</bdi> ·{' '}
+          </>
+        )}
+        {entry.date ? (
+          <time dateTime={entry.date}>
+            {new Date(entry.date).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })}
+          </time>
+        ) : (
+          m.rwcreatedate_unknown()
+        )}
+        {' · '}
+        {m.conversation_message()}{' '}
+        <bdi>
+          #{entry.turn + 1} / {entry.count}
+        </bdi>
+        {entry.current !== undefined && (
+          <> · {entry.current ? m.conversation_archive_current() : m.conversation_archive_other()}</>
+        )}
+      </span>
+    </>
+  );
+}
+
 type Props = {
   item: Imported;
-  index: number | undefined;
+  entry: ArchiveRow | undefined;
+  matched: boolean;
   warnings: string[];
   back: () => void;
   action: { start: (copy: Conversation, warning: boolean) => void } | { clear: () => void; resume: ReactNode };
 };
 
-function initialSelection({ conversation, currentId }: Imported, anonymous: boolean): ConversationSelection {
+function initialSelection(
+  { conversation, currentId }: Imported,
+  anonymous: boolean,
+  matched: boolean,
+): ConversationSelection {
   return {
     title: conversation.title,
     edited: !!conversation.edited,
     anonymous,
-    messageIds: initialMessageIds(conversation, currentId),
+    messageIds: matched ? [] : initialMessageIds(conversation, currentId),
   };
 }
 
-export function ImportReview({ item, index, warnings, back, action }: Props) {
+export function ImportReview({ item, entry, matched, warnings, back, action }: Props) {
   const { conversation, currentId } = item;
   const visitor = 'clear' in action;
-  const [initial] = useState(() => initialSelection(item, visitor));
+  const [initial] = useState(() => initialSelection(item, visitor, matched));
   const [selection, update] = useState(initial);
   const [preview, show] = useState<Conversation>();
   const [working, wait] = useState(false);
@@ -214,27 +257,36 @@ export function ImportReview({ item, index, warnings, back, action }: Props) {
           }}
           heading={
             <span className="min-w-0 flex-1 basis-48">
-              {index !== undefined && <span className="text-muted-foreground">#{index + 1} · </span>}
+              {entry && <span className="text-muted-foreground">#{entry.index + 1} · </span>}
               <bdi>{conversation.title}</bdi>
             </span>
           }
           description={
             <div className="grid gap-2">
-              <p>
-                {conversation.source && (
-                  <>
-                    <bdi>{conversation.source}</bdi> ·{' '}
-                  </>
-                )}
-                {!initial.messageIds.length ? m.conversation_import_branches() : m.conversation_import_selection_help()}
-              </p>
+              {matched && entry ? (
+                <div className="grid gap-1">
+                  <ArchiveTurn entry={entry} />
+                  <p>{m.conversation_archive_review()}</p>
+                </div>
+              ) : (
+                <p>
+                  {conversation.source && (
+                    <>
+                      <bdi>{conversation.source}</bdi> ·{' '}
+                    </>
+                  )}
+                  {!initial.messageIds.length
+                    ? m.conversation_import_branches()
+                    : m.conversation_import_selection_help()}
+                </p>
+              )}
               <ImportWarnings warnings={warnings} item={item} />
             </div>
           }
           titleLabel={m.thread_title_label()}
           previewTitle={m.conversation_local_preview()}
-          cancelLabel={index !== undefined ? m.conversation_all() : m.contribute_back()}
-          imported={{ currentId }}
+          cancelLabel={entry && !matched ? m.conversation_all() : m.contribute_back()}
+          imported={{ currentId, match: matched ? entry?.turn : undefined }}
           disabled={false}
           error={error}
           prepare={prepare}

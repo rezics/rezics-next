@@ -1,3 +1,4 @@
+import { paragraphFixture, type RecoveryScenario } from './history-paragraph-fixture';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -53,6 +54,7 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   backlinks: 'available',
 };
 type Scenario =
+  | RecoveryScenario
   | 'Revisions'
   | 'MatchingRevisions'
   | 'Comparison'
@@ -117,7 +119,7 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
   };
   let reads = 0;
   let failedOlderRead = false;
-  return {
+  const fixture: KnowledgePrivateOperations = {
     prepare: async () => ({ state: 'ready', viewer, csrfToken, credential }),
     read: async () => ({
       state: 'ready',
@@ -216,6 +218,7 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
               language: head.language,
               licence: head.licence,
               sha256: saved(head.revisionId).sha256,
+              savedBy: 'owner' as const,
               createdAt:
                 scenario !== 'MatchingRevisions' && head.revisionId === revisionA
                   ? '2026-11-01T09:00:00.000Z'
@@ -231,6 +234,9 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
       }),
     },
   };
+  return scenario === 'ParagraphRecovery' || scenario === 'ChangedHead' || scenario === 'InterruptedRecovery'
+    ? paragraphFixture(fixture, original, scenario)
+    : fixture;
 }
 function HistoryExample({ scenario }: { scenario: Scenario }) {
   const locale = getLocale();
@@ -571,3 +577,7 @@ export const ExactBacklinks: Story = {
     await expect(contexts()).toHaveLength(3);
   },
 };
+
+export const ParagraphRecovery: Story = { args: { scenario: 'ParagraphRecovery' } };
+export const ChangedHead: Story = { args: { scenario: 'ChangedHead' } };
+export const InterruptedRecovery: Story = { args: { scenario: 'InterruptedRecovery' } };

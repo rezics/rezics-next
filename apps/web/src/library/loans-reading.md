@@ -87,6 +87,23 @@ receipt until the reader leaves or refreshes. A rejected continuation also offer
 step reads one bounded window, with no scan to recreate the old position or estimate totals. Keep
 a transport retry distinct from that restart and from retrying an uncertain command.
 
+### Reviewing calendar events
+
+[Calendar handoff](../../../../docs/library/loans.md#taking-due-dates-to-a-personal-calendar) uses
+the current Open filters. Read one 20-row window on opening and per page change. The first selected
+loan stays in memory when the reader finds loan 21. Keep one window and up to 100 explicit choices,
+each with a title of at most 120 UTF-16 code units. A rejected cursor offers the first page.
+No global selection or inferred total. Dismissal or losing the accepted visit clears the draft.
+
+For one or many events, recheck all chosen copies together using the existing owner-scoped
+`copyIds` lookup under `copy.list`. Project loan and copy IDs, revisions, direction, due day and state.
+Match by exact identity, independent of result order. Refuse the entire file on missing, substituted,
+duplicate or changed rows, retired authority or read failure. A new UTC day may change overdue status
+without changing the event. An absent match alone cannot establish a return. Remove changed choices
+or refresh from the first page to keep unaffected choices and select current dates again.
+A successful review costs one bounded lookup plus linear comparison and serialization. It cannot
+freeze later changes. Never store the selection in a URL or send event title drafts to the server.
+
 ### Comparing a saved return with an open loan
 
 [Returning one of two copies](../../../../docs/library/loans.md#returning-one-of-two-copies) starts failing

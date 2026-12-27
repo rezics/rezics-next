@@ -53,7 +53,7 @@ function LoansStory({
 }) {
   const prepareFixture = useCallback(() => {
     const release = prepareStoryServerRequests();
-    const paired = mode === 'paired' || mode === 'planning' || mode === 'pages';
+    const paired = mode === 'calendar' || mode === 'paired' || mode === 'planning' || mode === 'pages';
     setLoansStoryMode(mode);
     if (copy) setCopiesStoryMode('one');
     if (paired) setCopiesStoryMode(denied ? 'denied-detail' : 'loan-window');
@@ -87,6 +87,11 @@ function prepareChangedCopy() {
 export const ReadingGroup: Story = {
   name: 'Plan a reading group with two borrowers and a digital edition',
   render: () => <LoansStory mode="planning" />,
+};
+
+export const ChangedCalendar: Story = {
+  name: 'One copy returns and one is renewed during calendar review',
+  render: () => <LoansStory mode="calendar" />,
 };
 
 export const LaterDeadline: Story = {

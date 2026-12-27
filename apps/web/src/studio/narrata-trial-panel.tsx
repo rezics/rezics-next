@@ -6,6 +6,9 @@ import { m } from '../paraglide/messages.js';
 import { DraftAudit } from './narrata-audit';
 import { AuditView } from './narrata-audit-view';
 import { DraftIssue } from './narrata-draft';
+import { explainReport, type PlaytestReport } from './narrata-report';
+import { ReportView } from './narrata-report-view';
+import { reportCopy } from './narrata-report-copy';
 import { trialCopy } from './narrata-trial-copy';
 import type { TrialCommand, TrialEditor } from './narrata-trial-entry';
 import { TrialInspector, type Inspection } from './narrata-trial-inspector';
@@ -46,6 +49,7 @@ function captured(book: TrialBook, route: TrialRoute): CapturedRoute {
 export function TrialPanel({ binding, command, editor, restore, bookHref, opening, available }: PanelProps) {
   const { locale } = binding;
   const copy = trialCopy(locale);
+  const [reporting, setReporting] = useState(false);
   const [open, setOpen] = useState(false);
   const [play, setPlay] = useState<TrialPlay>();
   const [audit, setAudit] = useState<DraftAudit>();
@@ -85,6 +89,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   }
 
   function retire() {
+    setReporting(false);
     setAudit(undefined);
     setPlay(undefined);
     setInspection(undefined);
@@ -119,6 +124,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   }
 
   function show(next: TrialPlay) {
+    setReporting(false);
     setOrigin(undefined);
     setInspection(undefined);
     setPlay(next);
@@ -131,8 +137,11 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     return book;
   }
 
-  function replay(route: TrialRoute) {
-    run(async (signal) => show(await rerunTrial(await fresh(signal), route, signal)));
+  function replay(route: TrialRoute, report?: PlaytestReport) {
+    run(async (signal) => {
+      const next = await rerunTrial(await fresh(signal), route, signal);
+      show(report ? await explainReport(next, report, signal) : next);
+    });
   }
 
   function inspect() {
@@ -150,10 +159,13 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   function launch(next: TrialCommand) {
     auditReturn.current = null;
     setOpen(true);
+    setReporting(next.kind === 'report');
+    setFailure(undefined);
     setAudit(undefined);
     setOrigin(undefined);
     setInspection(undefined);
     setPlay(undefined);
+    if (next.kind === 'report') return;
     if (next.kind === 'audit') {
       let scan: DraftAudit | undefined;
       run(async (signal) => {
@@ -170,7 +182,15 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
       return;
     }
     if (next.kind === 'inspect') return inspect();
-    if (next.kind === 'replay' && saved[0]) return replay(saved[0].route);
+    if (next.kind === 'replay') {
+      const prior = paused.current;
+      if (
+        prior?.report &&
+        (prior.problem || !prior.steps.length || saved[0]?.key === JSON.stringify(prior.report.route))
+      )
+        return replay(prior.report.route, prior.report);
+      if (saved[0]) return replay(saved[0].route);
+    }
     run(async (signal) => {
       const prior = paused.current;
       if (next.kind === 'resume' && prior) {
@@ -229,7 +249,11 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     [],
   );
   useEffect(() => {
-    available({ paused: !!paused.current, recorded: !!saved.length });
+    available({
+      paused: !!paused.current,
+      recorded:
+        !!saved.length || !!(paused.current?.report && (paused.current.problem || !paused.current.steps.length)),
+    });
   }, [available, play, saved]);
   useEffect(() => {
     if (!open) return;
@@ -245,7 +269,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
       panel.current?.scrollIntoView({ block: 'start' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [play, open, origin, inspection, audit, failure]);
+  }, [play, open, origin, inspection, audit, failure, reporting]);
   const active = origin ?? inspection ?? play ?? audit;
   const book = active?.book;
   useEffect(() => {
@@ -279,15 +303,19 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     <ResponsiveDialog
       open={open}
       title={
-        origin
-          ? copy.source
-          : inspection
-            ? copy.inspect
-            : audit && !play
-              ? copy.audit
-              : play?.simulation
-                ? copy.simulation
-                : copy.trial
+        reporting
+          ? play
+            ? reportCopy(locale).save
+            : copy.report
+          : origin
+            ? copy.source
+            : inspection
+              ? copy.inspect
+              : audit && !play
+                ? copy.audit
+                : play?.simulation
+                  ? copy.simulation
+                  : copy.trial
       }
       description={description}
       className="sm:max-w-4xl"
@@ -320,14 +348,28 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
             {m.studio_draft_point_loading({}, { locale })}
           </p>
         )}
-        {busy && (inspection || audit) && (
+        {busy && (inspection || audit || reporting) && (
           <Button type="button" className="ui-control w-fit" variant="outline" onClick={stop}>
             {m.action_cancel({}, { locale })}
           </Button>
         )}
         <fieldset disabled={busy} className="grid min-w-0 gap-3">
           {origin && <TrialSourceView origin={origin} bookHref={bookHref} back={() => setOrigin(undefined)} />}
-          <div hidden={!!origin} className="min-w-0">
+          {reporting && (
+            <ReportView
+              binding={binding}
+              play={play}
+              run={run}
+              replay={(report) => replay(report.route, report)}
+              edited={() => setFailure(undefined)}
+              back={() => {
+                setFailure(undefined);
+                if (play) setReporting(false);
+                else close();
+              }}
+            />
+          )}
+          <div hidden={!!origin || reporting} className="min-w-0">
             {audit && (
               <div hidden={!!play}>
                 <AuditView
@@ -409,7 +451,8 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
                     });
                   }}
                   record={() => remember(play)}
-                  replay={() => replay(recordedRoute(play))}
+                  report={() => setReporting(true)}
+                  replay={() => replay(recordedRoute(play), play.report)}
                   inspect={() => {
                     remember(play);
                     inspect();

@@ -1700,14 +1700,19 @@ function CollectionPageLifetime({
           copy: writeCurrentLink,
         }
       : undefined;
-  const calendar =
-    shareMembers &&
-    (!page.firstPage ||
-      page.next ||
-      page.filteredMembers ||
-      page.members.some((member) => readingTarget(member.note))) ? (
-      <ReadingCalendar key={readPageKey} collectionId={page.id} pageHref={shareMembers.pageHref} />
-    ) : null;
+  const calendar = shareMembers ? (
+    <ReadingCalendar
+      key={readPageKey}
+      collectionId={page.id}
+      pageHref={shareMembers.pageHref}
+      savedOnly={
+        !!page.firstPage &&
+        !page.next &&
+        !page.filteredMembers &&
+        !page.members.some((member) => readingTarget(member.note))
+      }
+    />
+  ) : null;
   // This window already came from the anonymous membership read. Never substitute the editor's rows or count.
   const hasPublicOrder =
     !!page.publicMemberWindow &&

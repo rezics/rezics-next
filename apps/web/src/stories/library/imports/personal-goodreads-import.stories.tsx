@@ -9,6 +9,7 @@ import { AdmittedImportSources } from '../../../library/personal-list-import/adm
 import type { VndbVisit } from '../../../library/personal-list-import/visit';
 import { m } from '../../../paraglide/messages.js';
 import { reviewBooks, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
+import { transferCsv, transferFixture } from './goodreads-transfer';
 import { cataloguePreviews } from './catalogue';
 import { PageStory, PatternStory } from '../../page';
 
@@ -68,6 +69,8 @@ function fixture(uncertain: boolean, matchingEditions: boolean): GoodreadsPort {
                   isbn: null,
                   isbn13: null,
                   exclusiveShelf: 'read',
+                  basis: 'title',
+                  duplicateOf: null,
                   match: 'multiple',
                   rowToken: 'matched-title',
                   candidates: [
@@ -91,6 +94,8 @@ function fixture(uncertain: boolean, matchingEditions: boolean): GoodreadsPort {
                   isbn: null,
                   isbn13: null,
                   exclusiveShelf: 'to-read',
+                  basis: 'title',
+                  duplicateOf: null,
                   match: 'exact',
                   rowToken: 'existing-title',
                   candidates: [{ id: previous, label: existing, states, existingState: 'reading' }],
@@ -102,6 +107,8 @@ function fixture(uncertain: boolean, matchingEditions: boolean): GoodreadsPort {
                   isbn: null,
                   isbn13: null,
                   exclusiveShelf: 'to-read',
+                  basis: 'title',
+                  duplicateOf: null,
                   match: 'unmatched',
                   rowToken: null,
                   candidates: [],
@@ -136,12 +143,14 @@ function GoodreadsStory({
   uncertain = false,
   catalogue = false,
   matchingEditions = false,
+  transfer = false,
 }: {
   uncertain?: boolean;
   catalogue?: boolean;
   matchingEditions?: boolean;
+  transfer?: boolean;
 }) {
-  const [port] = useState(() => fixture(uncertain, matchingEditions));
+  const [port] = useState(() => (transfer ? transferFixture(uncertain) : fixture(uncertain, matchingEditions)));
   const [visit] = useState<VndbVisit>(() => {
     const controller = new AbortController();
     return {
@@ -211,11 +220,11 @@ async function jumpToFirstMissingChoice(canvasElement: HTMLElement, name: string
   await expect(canvas.getByRole('heading', { level: 3, name })).toHaveFocus();
 }
 
-async function upload(canvasElement: HTMLElement) {
+async function upload(canvasElement: HTMLElement, csv = sample) {
   const canvas = within(canvasElement);
   await userEvent.upload(
     await canvas.findByLabelText(m.library_goodreads_file()),
-    new File([sample], 'goodreads.csv', { type: 'text/csv' }),
+    new File([csv], 'goodreads.csv', { type: 'text/csv' }),
   );
   await userEvent.click(canvas.getByRole('button', { name: m.library_goodreads_preview() }));
   await canvas.findByRole('listitem', { name: title });
@@ -295,4 +304,14 @@ export const RetryOriginal: Story = {
       expect.stringMatching(/\/library$/),
     );
   },
+};
+
+export const AcrossPages: Story = {
+  args: { catalogue: true, transfer: true },
+  play: async ({ canvasElement }) => upload(canvasElement, transferCsv),
+};
+
+export const InterruptedTransfer: Story = {
+  args: { catalogue: true, transfer: true, uncertain: true },
+  play: async ({ canvasElement }) => upload(canvasElement, transferCsv),
 };

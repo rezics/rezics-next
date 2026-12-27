@@ -1,15 +1,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
-import { Check, Copy, Download } from 'lucide-react';
+import { Check, Download } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { m } from '../paraglide/messages.js';
 import { AccountEntryActions } from '../session/account-entry-actions';
-import { downloadLocalBlob } from '../shell/local-download';
+import { DocumentBody } from '../document-body';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
-import { currentClipboard, writeCodeToClipboard } from '../threads/wide-document-copy';
+import { MemoFileLinks } from './memo-file-links';
+import { visitorDocument } from './memo-text-file';
+import { CopyDelivery, type ReviewActions } from './memo-visitor-delivery';
 import { MemoComposer } from './memo-composer';
 import { prepareVisitorMemoExport, type VisitorMemoCopy, type VisitorMemoExport } from './memo-visitor-export';
 import { knowledgeControl } from './workspace';
@@ -116,7 +118,7 @@ function VisitorDraft({ locale, current }: Visit) {
         open={reviewing}
         onOpenChange={setReview}
         title={m.notes_visitor_keep()}
-        description={m.notes_visitor_format()}
+        description={m.notes_visitor_privacy()}
         finalFocus={() => trigger.current ?? false}
         closeLabel={m.editor_workbench_close()}
       >
@@ -166,18 +168,6 @@ function VisitorDraft({ locale, current }: Visit) {
   );
 }
 
-const deliveryMessage = {
-  requested: () => m.thread_portable_download_started(),
-  blocked: () => m.thread_portable_error_download(),
-  copying: () => m.notes_visitor_copying(),
-  copied: () => m.notes_visitor_paste(),
-  partial: () => m.thread_portable_copy_hint(),
-  denied: () => m.thread_portable_error_copy(),
-};
-type Delivery = keyof typeof deliveryMessage;
-
-type ReviewActions = { current: () => boolean; confirm: () => void };
-
 function CopyReview({ draft, current, confirm }: ReviewActions & { draft: DocumentSnapshot }) {
   const [revealed, setRevealed] = useState<DocumentSnapshot>();
   const [review, setReview] = useState<{ draft: DocumentSnapshot; result: VisitorMemoExport }>();
@@ -200,98 +190,65 @@ function CopyReview({ draft, current, confirm }: ReviewActions & { draft: Docume
         {m.notes_export_spoilers()}
       </Button>
     );
+  if (result.state === 'invalid') return <p role="alert">{m.notes_visitor_json_limit()}</p>;
   if (result.state !== 'ready' && result.state !== 'copy-only') return null;
-  return <CopyDelivery result={result} current={current} confirm={confirm} />;
+  return <FileChoice draft={draft} plain={result} current={current} confirm={confirm} />;
 }
 
-function CopyDelivery({ result, current, confirm }: ReviewActions & { result: VisitorMemoCopy }) {
-  const { text } = result;
-  const file = result.state === 'ready' ? result : null;
-  const [delivery, setDelivery] = useState<Delivery>();
-  const selection = useRef<HTMLTextAreaElement>(null);
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-
-  function select() {
-    selection.current?.focus();
-    selection.current?.select();
-  }
-  async function copy() {
-    if (!current()) return;
-    setDelivery('copying');
-    const copied = await writeCodeToClipboard(text, currentClipboard());
-    if (!mounted.current || !current()) return;
-    setDelivery(copied === 'copied' ? 'copied' : 'denied');
-    if (copied !== 'copied') select();
-  }
-  function download() {
-    if (!file || !current()) return;
-    try {
-      if (!('download' in HTMLAnchorElement.prototype)) throw new Error('No browser download');
-      downloadLocalBlob(new Blob([file.bytes], { type: file.mediaType }), file.filename);
-      setDelivery('requested');
-    } catch {
-      setDelivery('blocked');
-      select();
-    }
-  }
-
+function FileChoice({ draft, plain, ...actions }: ReviewActions & { draft: DocumentSnapshot; plain: VisitorMemoCopy }) {
+  const [json, setJson] = useState(true);
+  const [links, setLinks] = useState(false);
+  const structured = useMemo(() => visitorDocument(draft, links), [draft, links]);
   return (
     <div className="min-w-0 space-y-3 text-sm">
-      {file === null && <p role="alert">{m.notes_visitor_limit()}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          className={knowledgeControl}
-          disabled={!file || delivery === 'copying'}
-          onClick={download}
-        >
-          <Download aria-hidden />
-          {m.notes_export_download()} .txt
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className={knowledgeControl}
-          disabled={delivery === 'copying'}
-          onClick={copy}
-        >
-          <Copy aria-hidden />
-          {m.notes_export_copy()}
-        </Button>
-      </div>
-      {delivery && <p role="status">{deliveryMessage[delivery]()}</p>}
-      <Textarea
-        readOnly
-        autoComplete="off"
-        spellCheck={false}
-        aria-label={m.thread_portable_export_preview()}
-        ref={selection}
-        className="h-44 max-h-64 [field-sizing:fixed] text-base"
-        dir="auto"
-        value={text}
-        onCopy={({ currentTarget }) => {
-          if (!current() || delivery === 'copying') return;
-          const complete =
-            currentTarget.selectionStart === 0 && currentTarget.selectionEnd === currentTarget.value.length;
-          setDelivery(complete ? 'copied' : 'partial');
-        }}
-      />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button type="button" className={knowledgeControl} variant="ghost" onClick={select}>
-          {m.notes_visitor_select()}
-        </Button>
-        {(delivery === 'requested' || delivery === 'copied') && (
-          <Button type="button" className={knowledgeControl} variant="outline" onClick={confirm}>
-            {m.notes_visitor_confirm()}
-          </Button>
-        )}
-      </div>
+      <RadioGroup
+        className="flex w-auto flex-wrap gap-x-4 gap-y-1"
+        aria-label={m.notes_export_format()}
+        value={json ? 'json' : 'txt'}
+        onValueChange={(next) => setJson(next === 'json')}
+      >
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
+          <RadioGroupItem value="json" />
+          {m.thread_portable_format_json()}
+        </label>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
+          <RadioGroupItem value="txt" />
+          {m.thread_portable_format_text()}
+        </label>
+      </RadioGroup>
+      {json ? (
+        structured ? (
+          <>
+            <p className="text-pretty text-muted-foreground">{m.notes_visitor_json()}</p>
+            <div
+              className="max-h-44 min-w-0 overflow-auto rounded-lg border border-border p-3 [overflow-wrap:anywhere]"
+              tabIndex={0}
+            >
+              <DocumentBody document={structured.preview} />
+            </div>
+            {structured.mentions > 0 && <p>{m.thread_portable_mentions({ count: structured.mentions })}</p>}
+            {structured.omitted > 0 && <p>{m.notes_visitor_omitted()}</p>}
+            {structured.destinations.length > 0 && (
+              <MemoFileLinks destinations={structured.destinations} checked={links} change={setLinks} />
+            )}
+            <CopyDelivery key={links ? 'links' : 'labels'} result={structured.file} json {...actions} />
+          </>
+        ) : (
+          <>
+            <p role="alert">{m.notes_visitor_json_limit()}</p>
+            {links && (
+              <Button type="button" variant="outline" className={knowledgeControl} onClick={() => setLinks(false)}>
+                {m.notes_visitor_without_links()}
+              </Button>
+            )}
+          </>
+        )
+      ) : (
+        <>
+          <p className="text-pretty text-muted-foreground">{m.notes_visitor_format()}</p>
+          <CopyDelivery key="txt" result={plain} json={false} {...actions} />
+        </>
+      )}
     </div>
   );
 }

@@ -33,7 +33,8 @@ export const Visitor: Story = {
     admitted: [],
     docs: {
       description: {
-        story: 'Write a note before signing in. Keep a plain text copy, revise it and check the warning when leaving.',
+        story:
+          'Write a note before signing in. Review a formatted or plain text file. Try it in Recent, then revise the visitor note and check the warning when leaving.',
       },
     },
   },
@@ -137,7 +138,7 @@ export const Archive: Story = {
     docs: {
       description: {
         story:
-          'Search for postscript. Continue past the first empty window to a match beyond the excerpt, or filter by Sketches or October 2025. Open the imported memo to compare the original date with its later arrival and saved revision.',
+          'Search for postscript. Choose Show match to read beyond the excerpt, or filter by Sketches or October 2025. Open the imported memo to compare the original date with its later arrival and saved revision.',
       },
     },
   },

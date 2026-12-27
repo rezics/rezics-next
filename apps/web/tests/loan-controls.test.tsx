@@ -36,6 +36,10 @@ mock.module('../src/library/loans-actions', () => ({
   updateLoanDue: send,
   completeLoan: send,
   voidRecordedLoan: send,
+  readLoanCalendar: async () => {
+    const { loan, copy } = source().items[0]!;
+    return { sessionSubject: 'owner', open: [{ ...loan, copyRevision: copy.revision }] };
+  },
   readOpenCopyLoan: (input: { data: { copyId: string } }) => readCopyLoan(input),
 }));
 // Admission and navigation have their own lifetime acceptance; exercise the actual loan consumers here.
@@ -136,7 +140,12 @@ test('calendar export only adds the exact private loan link after the owner chec
   const item = source().items[0]!;
   const { loan } = item;
   const view = await mount(
-    <LoanControls item={item} today={loanStoryBoundary.today} originating={origin} onRefresh={() => {}} />,
+    <LoanControls
+      item={item}
+      today={loanStoryBoundary.today}
+      originating={{ ...origin, viewer: 'owner', isCurrent: (op) => op !== 'copy.get' }}
+      onRefresh={() => {}}
+    />,
   );
   const blobs: Blob[] = [];
   const createObjectUrl = spyOn(URL, 'createObjectURL').mockImplementation((blob) => {

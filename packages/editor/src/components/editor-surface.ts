@@ -308,7 +308,7 @@ export function EditorSurface({
               measure: false,
               className: cn(
                 readOnly ? 'document-editor-read-only' : compact ? 'document-editor-compact' : 'document-editor',
-                'caret-primary selection:bg-primary/20',
+                'caret-primary',
               ),
               ...(dir ? { 'data-placeholder-dir': dir } : {}),
             },

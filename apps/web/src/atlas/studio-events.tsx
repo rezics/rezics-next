@@ -1,9 +1,9 @@
-import { compareAtlasEvents, type AtlasEvent, type AtlasSheet } from '@rezics/document/atlas';
+import { atlasPeriod, compareAtlasEvents, type AtlasEvent, type AtlasSheet } from '@rezics/document/atlas';
 import { FormFields } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { Plus } from 'lucide-react';
+import { ArrowLeft, History, Plus } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { SubjectSelection } from '../templates/fields';
 import {
@@ -22,11 +22,14 @@ export type StudioSelection = {
   sheet?: string | undefined;
   marker?: string | undefined;
   event?: string | undefined;
+  returnEvent?: string | undefined;
 };
 
 export type ActiveSheet = DefinitionFields & {
   sheet: AtlasSheet;
   active: StudioSelection;
+  chronology: () => void;
+  returnTo: (event: AtlasEvent) => void;
   select: (next: StudioSelection) => void;
 };
 
@@ -37,10 +40,14 @@ export function SheetEvents({
   active,
   select,
   markers,
+  chronology,
+  returnTo,
 }: ActiveSheet & { markers: Option[] }) {
   const { events, sheets } = definition;
   const here = events.filter((event) => event.sheet === sheet.key).sort(compareAtlasEvents);
   const current = here.find((event) => event.key === active.event);
+  const period = current && atlasPeriod(new Map(sheets.map((item) => [item.key, item])), sheet, current.marker);
+  const previous = events.find((event) => event.key === active.returnEvent);
   const marker = markers.find((marker) => marker.value === active.marker);
   const options =
     current?.marker && !markers.some(({ value }) => value === current.marker)
@@ -96,6 +103,17 @@ export function SheetEvents({
           }
         />
       ) : null}
+      {previous && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="ui-control h-auto min-w-0 justify-self-start text-start whitespace-normal"
+          onClick={() => returnTo(previous)}
+        >
+          <ArrowLeft aria-hidden className="rtl:rotate-180" />
+          <span className="min-w-0 wrap-anywhere">{m.atlas_chronology_back({ title: previous.title })}</span>
+        </Button>
+      )}
       {current ? (
         <div key={current.key} className="grid min-w-0 gap-3">
           <FormFields>
@@ -112,8 +130,8 @@ export function SheetEvents({
             </label>
             <NumberField
               label={definition.calendar || m.atlas_studio_calendar()}
-              min={current.from ?? definition.start}
-              max={current.until ?? definition.end}
+              min={Math.max(current.from ?? definition.start, period?.from ?? definition.start)}
+              max={Math.min(current.until ?? definition.end, period?.until ?? definition.end)}
               optional
               placeholder={m.footprint_undated()}
               value={current.at ?? undefined}
@@ -128,7 +146,7 @@ export function SheetEvents({
               change={(key) => {
                 if (!key || key === sheet.key) return;
                 edit(changeOptional({ ...current, sheet: key }, 'marker', undefined));
-                select({ sheet: key, event: current.key });
+                select({ sheet: key, event: current.key, returnEvent: active.returnEvent });
               }}
             />
             {options.length ? (
@@ -161,6 +179,19 @@ export function SheetEvents({
               limit={1}
               update={(ids) => edit(changeOptional(current, 'subjectId', ids[0]))}
             />
+            {current.subjectId && (
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control h-auto max-w-full justify-self-start whitespace-normal"
+                aria-haspopup="dialog"
+                data-studio="chronology"
+                onClick={chronology}
+              >
+                <History aria-hidden />
+                {m.atlas_chronology_title()}
+              </Button>
+            )}
           </fieldset>
           <WindowFields definition={definition} item={current} change={edit} />
           <div>

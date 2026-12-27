@@ -101,7 +101,17 @@ function localPath(path: string) {
 /** One pass per export or opened file. Different locations on a single record share a fresh read. */
 export async function checkRows(rows: readonly Row[], read: ReadSource, signal: AbortSignal) {
   if (rows.length > maxCitations) throw new Error('Oversized bibliography');
-  const pending = Array.from(new Set(rows.map((row) => row.id)));
+  const fresh = await readSources(
+    rows.map((row) => row.id),
+    read,
+    signal,
+  );
+  return rows.map((row) => refreshRow(row, fresh.get(row.id) ?? null));
+}
+
+export async function readSources(ids: readonly string[], read: ReadSource, signal: AbortSignal) {
+  if (ids.length > maxCitations) throw new Error('Oversized bibliography');
+  const pending = Array.from(new Set(ids));
   const fresh = new Map<string, Source | null>();
   async function next() {
     while (pending.length) {
@@ -125,7 +135,7 @@ export async function checkRows(rows: readonly Row[], read: ReadSource, signal: 
     }
   }
   await Promise.all([next(), next()]);
-  return rows.map((row) => refreshRow(row, fresh.get(row.id) ?? null));
+  return fresh;
 }
 
 export type CiteSelection = { numbered: boolean; citations: readonly Row[] };

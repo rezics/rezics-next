@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { Search } from 'lucide-react';
+import { ListChecks, Search } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { readWithin } from '../../../kernel/read-deadline';
 import { m } from '../../../paraglide/messages.js';
@@ -15,6 +15,8 @@ import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../../.
 import { csrfHeaders } from '../../../session/browser-state';
 import type { SoftwareDestination } from '../software-releases/model';
 import { useReadingSuspension } from '../subject-comparison/picker';
+import { Decision } from './decision';
+import { capacity, type Shortlist } from './shortlist';
 import { Review } from './review';
 import { searchReleases } from '../../../search/software-releases';
 
@@ -26,6 +28,10 @@ type Props = {
   current: () => boolean;
   stores: SoftwareDestination[];
   licenseLabel: string;
+  shortlist: Shortlist;
+  review: boolean;
+  show: (review: boolean) => void;
+  viewer: string | undefined;
 };
 type Visit = { needs: Needs; cursor: string | undefined; trail: PageTrail };
 type Read = Awaited<ReturnType<typeof searchReleases>>;
@@ -118,7 +124,8 @@ function Criteria({
 }
 
 export default function Finder(props: Props) {
-  const { id, locale, current, stores, owner } = props;
+  const { id, locale, current, stores, owner, shortlist, review, show } = props;
+  const { list, temporary } = shortlist;
   const o = { locale: locale as never };
   const [visit, setVisit] = useState<Visit>();
   const [read, setRead] = useState<Read>();
@@ -170,14 +177,39 @@ export default function Finder(props: Props) {
   }
   useLayoutEffect(() => {
     const root = panel.current;
-    if (!root || !visit || paused || (!read && !editing)) return;
+    if (!root || paused || (!review && visit && !read && !editing)) return;
+    if (review) {
+      root.scrollTop = 0;
+      root.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+      return;
+    }
     const target = restore.current && root.querySelector<HTMLElement>('[data-release="' + restore.current + '"]');
     restore.current = undefined;
-    const first = target || root.querySelector<HTMLElement>('input,button');
+    const first = target || root.querySelector<HTMLElement>(editing || !visit ? 'input' : 'button');
     first?.focus({ preventScroll: true });
     if (target) target.scrollIntoView({ block: 'center' });
     else root.scrollTop = 0;
-  }, [visit, read, selected, editing, paused]);
+  }, [visit, read, selected, editing, paused, review]);
+  function keep(key: string, name: string, needs: Needs) {
+    const kept = list?.ids.includes(key);
+    return (
+      <Button
+        type="button"
+        variant={kept ? 'secondary' : 'outline'}
+        className="ui-control-sm"
+        disabled={!kept && list?.ids.length === capacity}
+        onClick={() => {
+          if (kept) {
+            restore.current = key;
+            show(true);
+          } else shortlist.keep(key, needs);
+        }}
+      >
+        {kept ? m.software_choice_kept({}, o) : m.software_choice_keep({}, o)}
+        <span className="sr-only"> · {name}</span>
+      </Button>
+    );
+  }
   function results(visit: Visit) {
     const { needs, cursor, trail } = visit;
     const rows = read?.state === 'ready' ? read.rows.filter((row) => row.id !== id) : [];
@@ -193,6 +225,7 @@ export default function Finder(props: Props) {
           {...props}
           needs={needs}
           candidate={candidate}
+          keep={keep(candidate.id, candidate.title.text, needs)}
           back={() => {
             restore.current = candidate.id;
             select(undefined);
@@ -239,6 +272,9 @@ export default function Finder(props: Props) {
               </p>
             )}
             {selected && <p role="status">{m.software_alt_changed({}, o)}</p>}
+            <p className="text-muted-foreground" role="status">
+              {list?.ids.length === capacity ? m.software_choice_full({}, o) : m.software_choice_tab({}, o)}
+            </p>
             {!rows.length ? (
               <p role="status">{m.software_alt_empty({}, o)}</p>
             ) : (
@@ -257,19 +293,22 @@ export default function Finder(props: Props) {
                           {description.text}
                         </p>
                       </div>
-                      <Button
-                        type="button"
-                        data-release={id}
-                        className="ui-control-sm"
-                        variant="secondary"
-                        onClick={() => select(id)}
-                      >
-                        {m.software_alt_compare({}, o)}
-                        <span className="sr-only">
-                          {' '}
-                          · {name} {suffix}
-                        </span>
-                      </Button>
+                      <div className="flex flex-wrap gap-2">
+                        {keep(id, name + ' ' + suffix, needs)}
+                        <Button
+                          type="button"
+                          data-release={id}
+                          className="ui-control-sm"
+                          variant="secondary"
+                          onClick={() => select(id)}
+                        >
+                          {m.software_alt_compare({}, o)}
+                          <span className="sr-only">
+                            {' '}
+                            · {name} {suffix}
+                          </span>
+                        </Button>
+                      </div>
                     </li>
                   );
                 })}
@@ -290,7 +329,37 @@ export default function Finder(props: Props) {
   }
   return (
     <div ref={panel} className="min-h-0 min-w-0 overflow-y-auto overscroll-contain p-1 wrap-anywhere">
-      {!visit || editing ? (
+      {list && temporary && <p role="alert">{m.software_choice_temporary({}, o)}</p>}
+      {list && !review && !selected && !editing && (
+        <Button type="button" className="ui-control-sm mb-3" onClick={() => show(true)}>
+          <ListChecks aria-hidden /> {m.software_choice_list({ count: list.ids.length }, o)}
+        </Button>
+      )}
+      {review && list ? (
+        paused ? (
+          <p role="status">{m.candidate_loading({}, o)}</p>
+        ) : (
+          <Decision
+            list={list}
+            locale={locale}
+            licenseLabel={props.licenseLabel}
+            viewer={props.viewer}
+            back={() => show(false)}
+            backLabel={
+              !visit
+                ? m.software_alt_find({}, o)
+                : selected
+                  ? m.subject_compare_return({}, o)
+                  : m.software_alt_back({}, o)
+            }
+            remove={(id) => {
+              if (list.ids.length === 1) show(false);
+              shortlist.remove(id);
+            }}
+            save={shortlist.save}
+          />
+        )
+      ) : !visit || editing ? (
         <Criteria
           {...props}
           needs={visit?.needs ?? initial}

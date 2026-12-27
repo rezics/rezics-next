@@ -1,4 +1,5 @@
 import { ResourceDetails } from '../resource-details';
+import { HistoryParagraph, saver, type ParagraphRecovery } from './history-paragraph';
 import { compareIndexedBlocks } from './block-comparison';
 import { PrivateSourceComparison } from './public-comparison';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -14,7 +15,7 @@ import { DocumentBody } from '../document-body';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { m } from '../paraglide/messages.js';
-import type { KnowledgeHistoryComparison, KnowledgeHistoryRevision } from './history';
+import type { KnowledgeHistoryComparison, KnowledgeHistoryRevision, KnowledgeHistoryRow } from './history';
 
 type DocumentBlock = NonNullable<DocumentSnapshot['doc']['content']>[number];
 type BlockChange = 'same' | 'only' | 'changed' | 'reordered';
@@ -164,6 +165,7 @@ function RevisionBlock({
   entry,
   side,
   difference,
+  label,
   locale,
   renderImage,
 }: {
@@ -172,6 +174,7 @@ function RevisionBlock({
   entry: { block: DocumentBlock; position: number };
   side: 'left' | 'right';
   difference: BlockChange;
+  label?: string | undefined;
   locale: string;
 }) {
   const options = { locale: locale as never };
@@ -180,7 +183,7 @@ function RevisionBlock({
   return (
     <section className="min-w-0 space-y-2" data-revision-difference={difference}>
       <h4 className="text-sm font-medium text-muted-foreground">
-        {side === 'left' ? m.knowledge_history_left({}, options) : m.knowledge_history_right({}, options)}
+        {label ?? (side === 'left' ? m.knowledge_history_left({}, options) : m.knowledge_history_right({}, options))}
         {' · '}
         {m.rwkbblocks_position({ position }, options)}
         {difference === 'same' ? ` · ${m.knowledge_history_unchanged({}, options)}` : null}
@@ -202,12 +205,18 @@ export function KnowledgeHistoryComparisonView({
   locale,
   onRestore,
   workingRevisionId,
+  selected = [],
+  recovery,
+  onRecovered,
 }: {
   comparison: KnowledgeHistoryComparison;
   draft: DocumentSnapshot | null;
   locale: string;
   onRestore?: ((revision: KnowledgeHistoryRevision, event: MouseEvent<HTMLButtonElement>) => void) | undefined;
   workingRevisionId?: string;
+  selected?: readonly KnowledgeHistoryRow[];
+  recovery?: ParagraphRecovery | undefined;
+  onRecovered?: () => void;
 }) {
   const options = { locale: locale as never };
   const viewId = useId();
@@ -233,6 +242,26 @@ export function KnowledgeHistoryComparisonView({
     () => compareIndexedBlocks(indexBlocks(comparison.left.body), indexBlocks(comparison.right.body)),
     [comparison.left.body, comparison.right.body],
   );
+  const references = recovery?.references;
+  const local = useMemo(() => (draft && references ? indexBlocks(draft) : null), [draft, references]);
+  const linked = useMemo(
+    () =>
+      new Set(
+        [...comparison.left.references, ...comparison.right.references, ...(references ?? [])].map(
+          (ref) => ref.sourceBlockId,
+        ),
+      ),
+    [comparison, references],
+  );
+  const { left, right } = comparison;
+  const current = left.revisionId === workingRevisionId ? left : right.revisionId === workingRevisionId ? right : null;
+  const source = current === left ? right : left;
+  function blockLabel(revision: KnowledgeHistoryRevision, difference: BlockChange) {
+    if (!current || !selected.length) return;
+    const row = selected.find((item) => item.revisionId === revision.revisionId);
+    const version = revision === current ? m.revisiondesk_current({}, options) : m.revisiondesk_selected({}, options);
+    return row && difference !== 'same' ? version + ' · ' + saver(row, locale) : version;
+  }
   const controlsId = `${viewId}-controls`;
   const differenceId = (index: number) => `${viewId}-difference-${index}`;
   return (
@@ -373,6 +402,7 @@ export function KnowledgeHistoryComparisonView({
                   <RevisionBlock
                     revision={comparison.left}
                     entry={pair.left}
+                    label={blockLabel(left, difference)}
                     side="left"
                     renderImage={leftImage.renderImage}
                     difference={difference}
@@ -384,6 +414,7 @@ export function KnowledgeHistoryComparisonView({
                     <RevisionBlock
                       revision={comparison.right}
                       entry={pair.right}
+                      label={blockLabel(right, difference)}
                       side="right"
                       renderImage={rightImage.renderImage}
                       difference={difference}
@@ -392,6 +423,28 @@ export function KnowledgeHistoryComparisonView({
                   </div>
                 ) : null}
               </div>
+              {view === 'both' &&
+                pair.change === 'changed' &&
+                pair.left &&
+                pair.right &&
+                current &&
+                draft &&
+                recovery &&
+                current.sha256 === recovery.digest &&
+                onRecovered && (
+                  <HistoryParagraph
+                    earlier={current === left ? pair.right : pair.left}
+                    base={current === left ? pair.left : pair.right}
+                    source={source}
+                    current={current}
+                    local={local?.get(pair.id)}
+                    linked={linked.has(pair.id)}
+                    draft={draft}
+                    recovery={recovery}
+                    onDone={onRecovered}
+                    locale={locale}
+                  />
+                )}
             </li>
           );
         })}

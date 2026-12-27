@@ -14,6 +14,7 @@ import {
   ZoneEditorSession,
   type ZoneConfigureInput,
 } from '../src/features/zones/editor/model';
+import { canCheckGuide, retargetLink, reviewGuide } from '../src/features/zones/editor/guide-links';
 import { pageLinksForSave, pagePaths, renamePage } from '../src/features/zones/editor/page-paths';
 import { previewSources } from '../src/features/zones/editor/preview-sources';
 import { EditorFailure, EditorLoading, ZoneConfigurationEditor } from '../src/features/zones/editor/view';
@@ -208,6 +209,34 @@ test('renaming preserves only saved paths and updates exact local references whe
     { label: 'Another site', href: '/zones/other/tips' },
   ]);
   expect(draft.configuration.pages[0]!.document.content[0]!.props.moreRoute).toBe('guide');
+});
+
+test('a primary page opening cannot certify a heading, another occurrence or an undisclosed destination', () => {
+  const saved = zoneEditorFixture('unlisted').current();
+  saved.configuration = copyStarter('guide')!;
+  const [home, destination] = saved.configuration.pages;
+  destination!.aliases = ['walk'];
+  destination!.document.content = [{ type: 'Heading', props: { id: 'new', level: 2, text: 'Meeting point' } }];
+  saved.zone.navigation = [{ route: '' }, { route: 'guide' }];
+  const prefix = '/zones/' + saved.zone.id + '/';
+  const links = ['walk?focus=old', 'guide#zone-heading-new', 'subjects/sample'].map((path) => ({
+    href: prefix + path,
+    label: 'Walk',
+  }));
+  links.push({ href: 'https://example.org/guide', label: 'Walk' });
+  home!.document.content.push({ type: 'LinkGrid', props: { id: 'grid', links } });
+  expect(canCheckGuide(saved)).toBe(true);
+  const review = reviewGuide(saved, saved.configuration.pages, 'en');
+  expect(review.links).toHaveLength(3);
+  expect(review.issues).toMatchObject([{ block: 'grid', index: 0, alias: true, issue: 'heading' }]);
+  const corrected = retargetLink(saved.zone.id, review.issues[0]!, 'guide', '?focus=new')!;
+  expect(reviewGuide(saved, [corrected, destination!], 'en').issues).toEqual([]);
+  expect(links[0]!.href).toBe(prefix + 'walk?focus=old');
+  expect(reviewGuide(saved, [corrected], 'en').issues).toHaveLength(3);
+  saved.zone.navigation = [{ route: '' }];
+  const withheld = reviewGuide(saved, [corrected, destination!], 'en');
+  expect(withheld.choices.map(({ page }) => page.route)).toEqual(['']);
+  expect(withheld.issues.map((link) => link.issue)).toEqual(['hidden', 'hidden', 'hidden']);
 });
 
 test('reader links require the exact saved path and preview cannot bind a newer head to the open draft', async () => {

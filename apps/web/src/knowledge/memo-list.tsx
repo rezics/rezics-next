@@ -10,6 +10,8 @@ import { subjectHref } from '../subject/subject-href';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
 import { day, journalDay } from './memo-days';
 import { MemoJournal } from './memo-journal';
+import { MemoMatch, type MemoHit } from './memo-match';
+import { useMemoWindow } from './memo-window';
 import { MemoFinder } from './memo-finder';
 import { firstMemos, type MemoPosition } from './memo-return';
 import {
@@ -86,7 +88,7 @@ type ListProps = {
   locale: string;
   operations: Pick<MemoOperations, 'current' | 'can' | 'read'>;
   list: Exclude<MemoList, { kind: 'search' }>;
-  select: (row: MemoSummary | MemoRevision) => void;
+  select: (row: MemoSummary | MemoRevision, hit?: MemoHit) => void;
   toggle?: () => void;
   reviewWeek?: ((date: string) => ReactNode) | undefined;
   week?: boolean;
@@ -131,24 +133,23 @@ export function MemoRows({
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: 'nearest' });
   };
-  const [loaded, setLoaded] = useState<{
-    address: typeof address;
-    revision: number;
-    result: MemoPage | 'retry' | 'stale';
-  }>();
-  const result = loaded?.address === address && loaded.revision === revision ? loaded.result : undefined;
+  const kind = list.kind;
+  const historyId = list.kind === 'history' ? list.memoId : undefined;
+  const { q, tag, pinned } = address.filters;
+  const scan = timeline && !journal && filtering && !!(q || (tag && pinned));
+  const { active, pause } = useMemoWindow(address, revision, operations, filtering ? 'search' : kind, historyId, scan);
+  const position = active?.position ?? address;
+  const result = active?.result;
   const page = typeof result === 'object' ? result : undefined;
   useLayoutEffect(() => {
-    if (page && operations.current()) remember?.(address);
-  }, [address, page, operations, remember]);
-  const failure = typeof result === 'string' ? result : undefined;
+    if ((page || result === 'paused') && operations.current()) remember?.(position);
+  }, [position, page, result, operations, remember]);
+  const failure = result === 'retry' || result === 'stale' ? result : undefined;
   useLayoutEffect(() => {
     // A short loading state can collapse the phone timeline. Leave the editor alone if focus moved on.
     const target = heading.current;
     if (timeline && page && target && document.activeElement === target) target.scrollIntoView({ block: 'start' });
   }, [page, timeline]);
-  const kind = list.kind;
-  const historyId = list.kind === 'history' ? list.memoId : undefined;
   const title = week
     ? m.notes_week_choose()
     : kind === 'history'
@@ -161,33 +162,9 @@ export function MemoRows({
             ? m.notes_workspace_results()
             : m.knowledge_memo_recent();
 
-  useEffect(() => {
-    let active = true;
-    const list: MemoList = historyId
-      ? { kind: 'history', memoId: historyId }
-      : filtering
-        ? { kind: 'search', filters: address.filters }
-        : { kind: kind === 'trashed' ? 'trashed' : 'active' };
-    void operations.read({ ...list, ...(address.cursor ? { cursor: address.cursor } : {}) }).then((result) => {
-      if (!active || !operations.current()) return;
-      setLoaded({
-        address,
-        revision,
-        result:
-          result.state === 'page'
-            ? result.page
-            : result.state === 'stale' || result.state === 'missing'
-              ? 'stale'
-              : 'retry',
-      });
-    });
-    return () => {
-      active = false;
-    };
-  }, [address, operations, historyId, kind, revision, filtering]);
-
   function move(cursor: string | undefined, direction: PageMove) {
-    change({ ...address, cursor, trail: advanceTrail(address.trail, address.cursor, cursor, direction) });
+    const { resume: _, ...base } = address;
+    change({ ...base, cursor, trail: advanceTrail(address.trail, address.cursor, cursor, direction) });
   }
   function refresh() {
     setReload((n) => n + 1);
@@ -251,7 +228,7 @@ export function MemoRows({
           <Button
             variant="ghost"
             className={knowledgeControl}
-            onClick={() => change(journalDay(address, day(new Date().toISOString())))}
+            onClick={() => change(journalDay(position, day(new Date().toISOString())))}
           >
             <CalendarDays aria-hidden />
             {m.notes_daily_journal()}
@@ -277,12 +254,12 @@ export function MemoRows({
       {journal && (
         <MemoJournal
           revision={revision + reload}
-          firstPage={!address.cursor && !address.filters.q && page ? (page.next ? 21 : page.items.length) : undefined}
+          dayPage={page}
+          position={address}
           refresh={refresh}
           operations={operations}
           locale={locale}
           review={reviewWeek?.(day(address.filters.from))}
-          date={day(address.filters.from)}
           choose={(date) => change(journalDay(address, date))}
         />
       )}
@@ -301,6 +278,25 @@ export function MemoRows({
         />
       )}
       {kind === 'trashed' && <p className="py-2 text-sm text-muted-foreground">{m.notes_workspace_recovery()}</p>}
+      {scan && !page && result !== 'stale' && (
+        <div className="flex flex-wrap items-center gap-x-2 py-2 text-sm">
+          <p role="status" className="me-auto text-muted-foreground">
+            {m.notes_find_checked({ count: active?.examined ?? 0 })}
+            <span className="block">
+              {result === 'paused' || failure ? m.notes_find_incomplete() : m.notes_find_searching()}
+            </span>
+          </p>
+          {!failure && (
+            <Button
+              variant="outline"
+              className={knowledgeControl}
+              onClick={result === 'paused' ? () => change({ ...position }) : pause}
+            >
+              {result === 'paused' ? m.notes_find_continue() : m.notes_find_pause()}
+            </Button>
+          )}
+        </div>
+      )}
       {failure ? (
         <div className="flex flex-wrap items-center gap-2 py-3 text-sm">
           <p role="alert">
@@ -311,7 +307,7 @@ export function MemoRows({
                 : m.knowledge_memo_stale()}
           </p>
           {failure === 'retry' ? (
-            <Button variant="outline" className={knowledgeControl} onClick={() => setAddress({ ...address })}>
+            <Button variant="outline" className={knowledgeControl} onClick={() => change({ ...position })}>
               {m.knowledge_navigation_retry()}
             </Button>
           ) : (
@@ -321,14 +317,20 @@ export function MemoRows({
           )}
         </div>
       ) : !page ? (
-        <p role="status" className="py-4 text-sm text-muted-foreground">
-          {m.knowledge_navigation_preparing()}
-        </p>
+        scan ? null : (
+          <p role="status" className="py-4 text-sm text-muted-foreground">
+            {m.knowledge_navigation_preparing()}
+          </p>
+        )
       ) : (
         <>
           {page.examined !== undefined && ((!journal && !week) || address.filters.q) && (
             <p role="status" className="py-2 text-sm text-muted-foreground">
-              <span className="block">{m.notes_workspace_examined({ count: page.examined })}</span>
+              <span className="block">
+                {scan
+                  ? m.notes_find_checked({ count: page.examined })
+                  : m.notes_workspace_examined({ count: page.examined })}
+              </span>
               {page.next ? page.items.length > 0 && m.notes_workspace_continue() : m.notes_workspace_end()}
             </p>
           )}
@@ -428,13 +430,33 @@ export function MemoRows({
                   ) : (
                     <div className="py-3">{content}</div>
                   )}
+                  {scan && q && saved && canRead && (
+                    <MemoMatch
+                      row={saved}
+                      query={q}
+                      operations={operations}
+                      disabled={!!disabled}
+                      refresh={refresh}
+                      open={(passage) =>
+                        select(
+                          saved,
+                          passage ? { passage, versionId: saved.versionId, revisionId: saved.revisionId } : undefined,
+                        )
+                      }
+                    />
+                  )}
                 </li>
               );
             })}
           </ul>
+          {scan && !page.items.length && page.next && (
+            <Button className={knowledgeControl + ' my-2'} onClick={() => move(page.next!, 'next')}>
+              {m.notes_find_continue()}
+            </Button>
+          )}
           <VisitedPageNavigation
             current={address.cursor}
-            offered={page.next}
+            offered={scan && !page.items.length ? null : page.next}
             section={title}
             trail={address.trail}
             onSelect={move}

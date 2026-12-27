@@ -11,7 +11,7 @@ import { ResourceIdentifier } from '../resource-identifier';
 import { privateDocumentHref, type KnowledgePrivateHead } from './private-knowledge';
 import { knowledgeControl } from './workspace';
 
-function withInstructions(body: DocumentSnapshot, text: string) {
+export function withInstructions(body: DocumentSnapshot, text: string) {
   if (!text.trim() || /[\u0000\uD800-\uDFFF]/u.test(text)) return null;
   const addition = fromPlainText(text, body.profile);
   const next = parseDocument({

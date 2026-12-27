@@ -123,3 +123,34 @@ Compare exact licence spelling only. An unavailable release retires the pair. Re
 evidence to reacquire both sides, then **Back to results** restores the chosen row. Closing the dialog
 ends the search. **Open comparison** opens the public pair separately. Only named fields and a selector
 for a disclosed exact licence can accompany the IDs. [Try the interrupted second page](../../../stories/subjects/software/software-showcase.stories.tsx).
+
+## Choosing one file
+
+**Keep** adds a release to a shortlist in this tab. Start from different searches or pages.
+The first addition sets the task, operating system and licence. **Edit requirements** changes
+them for the whole list and can add a CPU architecture without sending another search. The
+platform filter belongs to discovery. A store can distribute several builds of one version.
+
+Open the [shortlist](../software-alternatives/decision.tsx) from any ordinary Global software
+release in the same tab. Reacquire up to four public release overviews on entry, one per ID.
+Keep the order of addition. A fifth candidate needs a removal first. An unavailable record can
+be retried or removed independently. Open a release for details or inspect the version and
+licence sources in place. Check the full description, including words that withdraw support.
+Only a visible exact declaration with a source counts as a requested licence match.
+
+**Choose a file** focuses on one release. The same [file windows](#comparing-files) reach a
+thirteenth file beyond the first twelve. Selecting a file opens one technical reading. Inspect
+the association, format, size, digest and their separate sources where disclosed. A choice
+requires an identified application, a version, any requested licence match and a readable
+file without conflicting measurements. Selecting another row previews it. Only an explicit
+choice replaces the previous one. A personal choice never certifies an installable package.
+[Compare two F-Droid builds](../../../../../../docs/research/product-visits/releasechoice.md)
+for the limits of a system or architecture mention.
+
+One reader-scoped [tab record](../software-alternatives/shortlist.ts) retains user requirements,
+release IDs and at most one choice with its statement IDs and current file window position.
+It contains no returned descriptions, claims, URLs or credentials. Reopen to read the chosen
+release, file window and technical facts again. Recheck the exact membership, version statement,
+file identity and association. Restart from the first page if the cursor has expired. Clear a
+choice to keep the shortlist or remove the final release to forget it. With storage unavailable
+the list lasts only on the mounted page. No selection enters a comparison URL or account history.

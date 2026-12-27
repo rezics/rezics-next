@@ -29,6 +29,14 @@ export async function readStudyFile(file: File, reader: string) {
   if (!file.size || file.size > 1024 * 1024) throw new Error('Invalid study file size');
   const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
   const input = JSON.parse(text) as unknown;
+  if (
+    typeof input !== 'object' ||
+    !input ||
+    !('cards' in input) ||
+    !Array.isArray(input.cards) ||
+    input.cards.length > cardLimit
+  )
+    throw new Error('Invalid study card count');
   const parsed = v.parse(fileSchema, input, { abortEarly: true });
   return parsed.sourceAccountId === reader ? parsed.cards : undefined;
 }

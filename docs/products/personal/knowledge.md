@@ -1,6 +1,6 @@
 ---
 title: "Notes"
-description: "Try a quick note, keep a text file or save a private memo and develop it in a notebook."
+description: "Keep a copy before signing in, save a private memo or develop it in a notebook."
 ---
 
 Open **Notes** at `/knowledge` and start writing. A note needs no title.
@@ -8,19 +8,25 @@ Open **Notes** at `/knowledge` and start writing. A note needs no title.
 ## Try Notes before signing in
 
 Your writing stays on the open page. Before leaving, reloading or signing in,
-choose **Keep a copy**. Review the plain text, choose **Download .txt** and
-check that the file arrived. It keeps line breaks and typed URLs. Formatting
-and link destinations stay out of the file. Reveal spoilers to include them.
+choose **Keep a copy**. Reveal spoilers before reviewing either format.
+Anyone with the file or clipboard contents can read them.
 
-If the file does not arrive, choose **Copy** and paste the text somewhere safe.
-If clipboard access is blocked, choose **Select all text** and copy it manually.
-Choose **I have my copy** once you have checked it. You can keep editing.
-Make a fresh copy after any changes.
+- **REZICS document JSON** keeps formatting, paragraphs, line breaks and
+  spoiler marks. Check the listed addresses. Choose **Include link destinations**
+  to keep them with their labels. Leave it off to keep just the words.
+- **Plain text** keeps line breaks and typed URLs. It loses formatting, list
+  structure, annotations, spoiler protection and link destinations.
 
-To save in an account, sign in or create an account. Open **Import & export**,
-choose **Import files** and select the downloaded file. Review and select the
-note before saving it. You can also paste the text into a new memo and choose
-**Save**. Signing in alone clears the page without transferring your note.
+Download the file and check that it arrived. If it does not arrive, choose
+**Copy**. Paste the complete contents into a UTF-8 file with the matching
+`.json` or `.txt` extension. Use **View full file** to inspect the JSON.
+If copying fails, use **Select all text** and copy manually. Choose **I have
+my copy** after checking it. Make a fresh copy after any changes.
+
+Signing in clears the visitor note. In Notes, open **Import & export** and
+choose **Import files**. Pick the saved file on its own. Review its contents
+and choose again whether to include any link destinations. Select the note
+and choose **Save page**. Open the new private memo in Recent.
 
 ## Save a private memo
 
@@ -36,6 +42,13 @@ enter a date and choose **Open day**. **Earlier entries** and **Later entries**
 skip days without memos. Imported entries use the original date if you kept it.
 **Search this day** looks only within the selected local day. Choosing a new day
 clears that search. **Exit journal** brings back your previous filters and page.
+
+Choose **Month** to see counts by capture date in your device’s time zone.
+Use the month arrows to look around, or **Earlier with notes** and **Later
+with notes** to skip empty months. Select a date to open its list. **20+**
+means more than twenty memos. The count includes all active memos on that
+day, even during a text search. If counts have changed, choose **Refresh
+list**. Close **Review week** to return to the same calendar.
 
 Choose **Write today** to start a new memo or return to your current draft.
 To build on an older memo, open it and choose **Copy to new memo**. Edit the
@@ -66,9 +79,16 @@ tags or pins leaves the text history and capture time intact.
 - Open **Pinned** for just those memos. Choose **Newest first** to switch to
   the oldest captures. Use **Filters** for an exact tag or a range of local
   capture dates, including both dates. **Clear filters** returns to recent memos.
-- Use **Search my memos** for words anywhere in the latest saved text.
-  Uppercase and lowercase match. Search works in groups. A group can have
-  no matches even when more memos remain. Continue until **End of search**.
+- Use **Search my memos** for a phrase anywhere in the latest saved text.
+  Case and repeated spaces do not matter. Keep the tag or dates when
+  changing the phrase. **Refresh list** checks again from the start.
+- Notes looks through a group at a time. **Pause search** keeps your place.
+  Use **Retry this page** after an interruption or **Continue search** when a
+  group has no matches. Only **End of search** means there is no more to check.
+- When two openings look alike, choose **Show match** on each result. Choose
+  the highlighted passage to open the memo. Notes selects the words for editing
+  when they still match within a paragraph. A phrase spanning paragraphs
+  can be previewed together even when it opens without a selection.
 - Choose a memo by its opening words and local capture time. On a phone use
   **Back to list** to return to your place. After a short visit to a notebook
   in this tab, **Reopen last memo** reads the current saved version. A reload
@@ -104,11 +124,11 @@ select up to ten memos. Choose **JSON** to keep them separate with
 formatting, dates, IDs, tags and pins. Subject links and previous revisions
 stay out of the file. Protect the download, including any URLs you typed.
 
-Choose **Import files** to review text, Markdown, Memos or Notes JSON on this
-device. Expand each entry to check its contents. For Memos and Notes JSON,
-you can choose **Keep tags and pins** and edit them before saving. Check
-which source tags were skipped. To replace a tag when all 12 slots are full,
-open **Tags**, remove one and enter the replacement.
+Choose **Import files** to review text, Markdown, Memos, Notes JSON or a
+[visitor file](#try-notes-before-signing-in) on this device. Expand each entry to check
+its contents. For Memos and Notes JSON, you can choose **Keep tags and pins**
+and edit them before saving. Check which source tags were skipped.
+To replace a tag when all 12 slots are full, open **Tags**, remove one and enter the replacement.
 
 Choose **Use original dates** to find copies by their original capture dates.
 Otherwise the timeline uses the import date, as it does for entries without
@@ -150,10 +170,36 @@ Choose **Insert into draft**, edit the note, then **Confirm location** and **Sav
 If someone shared the notebook, choose **Change location** to keep writing in
 another unshared notebook. Anyone granted access later can read the saved note.
 
+### Bring a Markdown folder into a notebook
+
+Open your unshared notebook and choose **Import folder**. Choose a folder or
+a ZIP of the folder. Open **Skipped** and keep any attachments separately.
+Check the full paths and original text before selecting notes. Paths and
+addresses in your Markdown remain visible in the saved text.
+
+Choose **Review selection**. Each folder listed becomes a parent page.
+An arrow shows a live reference to another selected note. A return link in
+a cycle can appear on a **Links** child page. Ambiguous links stay as text.
+Check the notebook, then choose **Create private pages**. Each import creates
+new pages. Anyone granted access later can read them.
+
+Stay on this screen to **Resume import** after a pause. If a save has no
+confirmation, retry the same action here. Leaving loses that retry. Check
+the outline before importing again. Open a saved page and choose **Read in
+this notebook** on a reference to follow it.
+
 ## Follow the evidence
 
 Open **Research** at `/knowledge/research` or choose **Compare sources** in a published
-note. Add up to four public documents or passages. For example, check an edition’s
+note. Paste a public REZICS link or document ID. If you know the revision ID, enter
+it too. Choose **Inspect source**, compare versions and choose **Add source** under
+the reading you want. Closing inspection keeps your draft and place in the results.
+
+For a DOI or arXiv ID, check the external link and verify the title and version.
+Use **Find published notes by subject** to look for a REZICS publication separately.
+Matching titles alone cannot identify the paper.
+
+Compare up to four public documents or passages. For example, check an edition’s
 translator credit against a later correction. Choose **Check versions and review**.
 If another version is current, compare the text at the same passage. **Add current passage**
 keeps both versions. If the passage has disappeared, choose **Add whole version** and find

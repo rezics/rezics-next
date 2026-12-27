@@ -4,11 +4,12 @@ import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { ArrowRight, Expand, Folders, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Expand, HardDrive, Folders, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
 import { Check } from '../controls';
 import type { ClipCursor, ClipFilters, Entry, SavedClip } from './saved';
 import { setLimit } from './selection';
 import { SetList, SetReview, unchanged, type Selection } from './sets';
+import { Backups } from './backups';
 import { PassageInput } from './reader';
 import { useCapture } from './services';
 
@@ -78,6 +79,8 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   const { listClips, getClip } = useCapture();
   const [selection, change] = useState<Selection>({ ids: [] });
   const [resume, resumeAt] = useState<string>();
+  const [backup, showBackup] = useState(false);
+  const backupButton = useRef<HTMLButtonElement>(null);
   const [review, reviewing] = useState(false);
   const [sets, browse] = useState(false);
   const [query, setQuery] = useState('');
@@ -107,10 +110,10 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   const combined = ids.length + entries.length - visible;
 
   useEffect(() => {
-    if (!active || review || editing) {
+    if (!active || review || backup || editing) {
       if (!active) reviewing(false);
       select(undefined);
-      if (!review) focus.current = 'return';
+      if (!review && !backup) focus.current = 'return';
       setResult(undefined);
       wait(true);
       return;
@@ -138,7 +141,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
       controller.abort();
       clearTimeout(timer);
     };
-  }, [active, editing, listClips, query, filters, history, version, returnId, review]);
+  }, [active, editing, listClips, query, filters, history, version, returnId, review, backup]);
 
   useLayoutEffect(() => {
     if (!focus.current || loading || !active || editing || !result) return;
@@ -231,6 +234,16 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   }
 
   if (!active || editing) return null;
+  if (backup)
+    return (
+      <Backups
+        back={(restored) => {
+          showBackup(false);
+          if (restored) filter({}, '');
+          requestAnimationFrame(() => backupButton.current?.focus());
+        }}
+      />
+    );
   if (review)
     return (
       <SetReview
@@ -253,7 +266,22 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
     <section className="stack clip-library">
       <div className="row justify-between">
         <h1>Clip library</h1>
-        <div className="row">
+        <div className="row clip-files">
+          <Button
+            ref={backupButton}
+            className="ui-control-sm clip-backups"
+            size="sm"
+            variant="outline"
+            aria-label="Backups"
+            title="Backups"
+            onClick={() => {
+              select(undefined);
+              showBackup(true);
+            }}
+          >
+            <HardDrive aria-hidden />
+            <span>Backups</span>
+          </Button>
           {later && (
             <PassageInput
               open={(item) => {

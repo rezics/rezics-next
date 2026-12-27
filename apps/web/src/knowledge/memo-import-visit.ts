@@ -20,9 +20,10 @@ import {
 import { memoPortableLimit } from './memo-portable-format';
 
 type Result = 'saved' | 'rejected' | 'unavailable' | 'limit' | 'uncertain';
-export type ImportOptions = { source: boolean; organization: boolean; dates: boolean };
+export type ImportOptions = { source: boolean; organization: boolean; dates: boolean; links: boolean };
 type Edit = { draft: OrganizationDraft; organization: MemoOrganization | null };
 type Copy = {
+  links?: boolean;
   source: boolean;
   organization?: MemoOrganization | null;
   originalCapturedAt?: string;
@@ -56,7 +57,7 @@ const empty = (): State => ({
   saved: new Map(),
   edits: new Map(),
   results: new Map(),
-  options: { source: false, organization: false, dates: false },
+  options: { source: false, organization: false, dates: false, links: false },
 });
 type Access = Pick<MemoOperations, 'current' | 'can' | 'read' | 'prepare' | 'write'>;
 type Retry = { row: ImportRow; intent: MemoIntent };
@@ -306,6 +307,7 @@ export class MemoImportVisit {
     const completed = saved.get(row.number);
     if (completed) return completed.copy;
     const copy: Copy = { source: options.source };
+    if (row.links) copy.links = options.links;
     if (options.dates && row.created) copy.originalCapturedAt = new Date(row.created).toISOString();
     if (options.organization && row.organization) {
       const edit = edits.get(row.number);
@@ -360,10 +362,10 @@ export class MemoImportVisit {
       this.publish({ current: row.number });
       let intent = previous?.intent;
       if (!intent) {
-        const { source, organization, originalCapturedAt } = this.copy(row);
+        const { source, organization, originalCapturedAt, links } = this.copy(row);
         let body;
         try {
-          body = importBody(row, source);
+          body = importBody(row, source, links);
         } catch {
           this.finish(row, 'limit');
           continue;

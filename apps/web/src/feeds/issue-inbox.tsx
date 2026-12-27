@@ -44,13 +44,16 @@ export function IssueInbox(props: Props) {
 
   return (
     <div ref={root} tabIndex={-1} className="min-w-0 scroll-mt-20">
-      <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <p role="status">
           {m.feeds_issues_range({
             range: offset + 1 === end ? String(end) : offset + 1 + '–' + end,
             total: subscriptions.length,
           })}
         </p>
+        <Button className="ui-control ms-auto" variant="outline" disabled={busy} onClick={() => choose('queue')}>
+          {m.feeds_queue_title()}
+        </Button>
         <Button
           variant="ghost"
           size="icon"

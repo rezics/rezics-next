@@ -24,6 +24,32 @@ have at least one visible reference. For example, 1 / 2 under Artist means only 
 of two artist statements has a reference. Open [Sources](sources.md) to see the
 evidence for each credit. Check any missing details yourself.
 
+## Bring books back from Zotero
+
+1. Select the items in Zotero, choose **Export Items** and select **CSL JSON**.
+   In Cite, choose **Import CSL-JSON** and **Choose a local file**. You can add
+   to a list with space left. Choose up to 500 items and 1 MiB per file.
+2. Find your book by its position in the file. For more than eight items, use
+   the page controls or filter across the file by title, name or ISBN. A chapter,
+   a missing title, or an entry without a single valid ISBN needs separate
+   review. Keep those items in your manager or use **Find a source** separately.
+3. Choose **Check ISBN** on one book. Only that number goes to REZICS for lookup.
+   Cite reads the matching public records. Compare the printing, language, date
+   and translator with your copy even if there is only one result. Choose
+   **Use edition** beside the right entry. If unsure, go **Back**. Retry an
+   incomplete lookup or leave the item out.
+4. Enter your own page or chapter. A book's page count or a chapter's page range
+   cannot tell Cite where you quoted it. If the book lacks author credits, choose
+   **Use file authors** when available and correct the names before adding.
+   Saved authors apply to all passages from this edition.
+5. Choose **Add citation**. Check another item or choose **Bibliography** to
+   return to your list. Filling the last slot returns you automatically. Use
+   **Save project** to keep the selected records, locations and local authors.
+
+The file stays on this device. Cite ignores file links, notes and citation keys.
+Leaving import clears the file selection. The project keeps only your added
+citations. Keep the Zotero library for attachments and links to your manuscript.
+
 ## Build and revise your list
 
 1. Add a location such as “ch. II, pp. 38–39” or “01:43”. The preview identifies

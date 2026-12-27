@@ -24,9 +24,10 @@ draft in memory. It receives no account operations. A page exit, session change
 or language change retires that visit. Keep the sign-in return address free of
 draft content, identifiers and transfer state.
 
-**Keep a copy** checks the actual UTF-8 file through the local [import
-preview](memo-import-preview.ts) before enabling download. A blocked delivery
-leaves the complete text selectable. Only the writer can confirm they kept a
+[Keep a copy](memo-portability.md#keep-a-visitors-note) checks the actual UTF-8
+Text JSON or TXT through the local import reader before enabling download.
+Link destinations need a separate choice on export and import. A blocked delivery
+leaves the complete file contents selectable. Only the writer can confirm they kept a
 copy. The next edit renews the departure warning. In the [Visitor
 story](../stories/content/knowledge/knowledge-memos.stories.tsx), keep a file
 and open it in the signed-in Recent story to review the round trip.
@@ -45,9 +46,24 @@ The [list](memo-list.tsx) serves the main timeline, saved revisions and embedded
 pickers. Only the main active timeline registers [private search](memo-finder.tsx)
 in the header. Unfiltered reads use the ordinary list. Filtered reads use
 `knowledge_memo.search` with criteria in the request body. Follow the returned
-cursor unchanged even on an empty page. Restart when changing filters. The
-[Archive story](../stories/content/knowledge/knowledge-memos.stories.tsx)
-finds “postscript” after one empty group and past the excerpt.
+cursor unchanged even on an empty page. Restart when changing filters.
+
+Candidate 129 can be the first match. The [timeline](memo-window.ts) groups
+up to eight sequential [Kernel windows](../../../../services/kernel/src/content/knowledge-contract.md#organize-and-find-a-private-memo)
+per text or tag-with-pin search page. Stop on the first hit page, interruption,
+budget or end. At most 1,024 candidates and 32 MiB of folded comparisons per
+group. Larger memos can fill the byte budget earlier. The walk remains linear for sparse
+phrases. The page trail keeps group starts. Pause, retry and edits keep the
+current window and prior progress within that group. Only a null continuation
+ends the walk. A fresh search includes edits to already checked memos.
+
+[Show match](memo-match.tsx) reads one current body without Subject previews
+per request. Check the selected revision and version, reject concealed or
+unsupported text, then keep only a short passage. Opening reads again.
+Only reveal an exact editable range on the same head. In the
+[field notes story](../stories/content/knowledge/knowledge-memo-find.stories.tsx)
+search for “kingfisher” and compare both endings after the interruption.
+[Retrieval comparison](../../../../docs/research/product-visits/memofind.md)
 
 Save [tags and pins](memo-organization.tsx) with the current version precondition.
 Omit unchanged fields, especially the body on an organization-only write. An

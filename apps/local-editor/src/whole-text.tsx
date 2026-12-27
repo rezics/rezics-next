@@ -28,19 +28,22 @@ export function WholeText({ label, source, selection }: Props) {
   function passage(text: string) {
     const from = rawBoundary(text, page * textSize);
     const to = rawBoundary(text, (page + 1) * textSize);
-    if (!selection) return text.slice(from, to);
+    // Chromium ignores a bare CR in preformatted text. Keep raw offsets
+    // and the original file intact while displaying each break on this page.
+    const display = text.slice(from, to).replace(/\r(?!\n)/g, '\n');
+    if (!selection) return display;
     const start = Math.max(selection.from, from);
     const end = Math.min(selection.to, to);
     // Keep a deletion marker on just one page, including at the end of a file.
     const deletion = selection.from === selection.to && (start < to || to === text.length);
-    if (start > end || (start === end && !deletion)) return text.slice(from, to);
+    if (start > end || (start === end && !deletion)) return display;
     return (
       <>
-        {text.slice(from, start)}
+        {display.slice(0, start - from)}
         <mark className="bg-destination/15 text-foreground empty:border-s-2 empty:border-destination" ref={mark}>
-          {text.slice(start, end)}
+          {display.slice(start - from, end - from)}
         </mark>
-        {text.slice(end, to)}
+        {display.slice(end - from)}
       </>
     );
   }

@@ -54,6 +54,38 @@ A chapter number can also guide reveals. Readers can reveal items themselves. Th
 always requires an explicit reveal. A source map’s own spoiler layers stay separate. Keep sensitive
 details out of independently authored text.
 
+## Follow one Subject
+
+Link the same Subject to events across sheets. Select one in **Sheets and events**, then
+choose **Subject timeline** beside its Subject. The editor checks the working draft just as
+it does for Preview. Only exact event Subject IDs in that draft match. An inaccessible
+Subject label does not erase the association. The list uses the atlas's own sheet names,
+marker keys and notes. Choose **Edit** to inspect the drawing under ordinary Post access.
+
+**Only possible conflicts** starts checked when events share a date at different marked
+places on a common branch. The count is of events. Choose **Compare places** to keep one
+account in view while stepping through all its counterparts, even across pages.
+**Back** returns to the same filter and page.
+Locations linked for shared progress count once as a place. A branch inherited from a
+parent or marker applies even when the event has no branch of its own. Reveal rules can
+hide a scene from readers but cannot establish that the accounts exclude one another.
+An event can refer to someone who was elsewhere. Keep competing accounts if intentional.
+
+Clear the filter to follow the entire chronology, including sheet-wide events and undated
+records with their inclusive display windows. Neither supplies a missing place or time.
+**Edit** follows the event key, even for identical titles. Correct the date, link or note and
+use **Back** above the title to return to the event where you opened the list. Reopen the list
+to check the result. This return survives **Save & continue** in the current visit.
+Choosing a different event in the outline starts a new route.
+
+The first missed case was a second place on a different sheet outside the eight visible
+events. The [comparison](../../../../docs/research/product-visits/timeline.md) uses one
+validated definition. For n linked events, sorting costs O(n log n). Each checks at most
+eight sheet levels and two passes over 200 bindings. Counting counterparts within dates
+costs at most 256 × 256 comparisons. Memory is linear. The list renders eight events
+per page and the comparison shows two at a time. No extra drawings, historical
+revisions or reader journals are requested.
+
 ## Sources, saving and return
 
 A sheet references one exact Post revision and map occurrence. The picker loads one selected
@@ -138,3 +170,8 @@ In **Transfer preview**, hide access to the station Post. Find the transfer in T
 In Author review, preview the earlier signal on the city map. Check the tram namesake stays
 out of this place’s history. Edit the hidden call, rename it and preview again. Check the
 unchanged transfer at the same time. Dismiss and confirm the call is still selected.
+
+In **Subject timeline**, open **A five-minute transfer**, then **Subject timeline**.
+Compare the ledger with both reports, clear the filter and find the undated ticket.
+Change the ledger date to −2 and return to the transfer. The two linked entrances
+remain simultaneous. The conflict clears. Check the driver’s separate call as well.

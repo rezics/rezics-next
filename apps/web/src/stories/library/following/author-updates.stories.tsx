@@ -104,7 +104,33 @@ const logs = [
   };
 });
 
-function prepare(empty = false, inbox = false) {
+const river = [
+  ['The ferry returns', 'The pilot has agreed to take us back at first light.', 16],
+  ['A letter from the pilot', 'Her envelope held a tide table and a list of names.', 2],
+  ['Looking for the ferry', 'Beyond the bend we found the old landing, still above the water.', -18],
+] as const;
+const dispatches = river.map(([title, text, day], index) => {
+  const threadId = id(70 + index);
+  const createdAt = new Date(Date.UTC(2026, 10, day)).toISOString();
+  return {
+    ...rows[0]!,
+    id: threadId,
+    title: 'River notes · ' + title,
+    authorId: id(3),
+    createdAt,
+    firstPost: {
+      ...rows[0]!.firstPost,
+      id: id(80 + index),
+      threadId,
+      authorId: id(3),
+      revisionId: id(90 + index),
+      createdAt,
+      body: fromPlainText(text, 'blocks'),
+    },
+  };
+});
+
+function prepare(empty = false, inbox = false, queue = false) {
   const requests = prepareStoryServerRequests();
   const settings = prepareRoutedReadingFixture(
     owner,
@@ -113,16 +139,23 @@ function prepare(empty = false, inbox = false) {
         ...defaultSidebar,
         authorUpdates: empty
           ? []
-          : inbox
+          : queue
             ? [
-                { accountId: communityAuthor.id, threadId: rows[5]!.id },
+                { accountId: communityAuthor.id, threadId: rows[4]!.id },
                 { accountId: id(6), threadId: logs[2]!.id },
-                { accountId: id(2) },
-                { accountId: id(4) },
+                { accountId: id(7) },
                 { accountId: id(3) },
-                { accountId: id(7), threadId: rows[4]!.id },
               ]
-            : [{ accountId: communityAuthor.id, threadId: rows[5]!.id }, { accountId: id(2) }, { accountId: id(4) }],
+            : inbox
+              ? [
+                  { accountId: communityAuthor.id, threadId: rows[5]!.id },
+                  { accountId: id(6), threadId: logs[2]!.id },
+                  { accountId: id(2) },
+                  { accountId: id(4) },
+                  { accountId: id(3) },
+                  { accountId: id(7), threadId: rows[4]!.id },
+                ]
+              : [{ accountId: communityAuthor.id, threadId: rows[5]!.id }, { accountId: id(2) }, { accountId: id(4) }],
       },
     }),
   );
@@ -158,7 +191,14 @@ function prepare(empty = false, inbox = false) {
       const writer = writers.find((author) => pathname === '/v1/accounts/' + author.id + '/threads');
       if (writer) {
         if (writer.id === id(2)) return Response.json({ code: 'not_found' }, { status: 404 });
-        const source = writer.id === communityAuthor.id ? rows : writer.id === id(6) ? logs : [];
+        const source =
+          writer.id === communityAuthor.id
+            ? rows
+            : writer.id === id(6)
+              ? logs
+              : queue && writer.id === id(3)
+                ? dispatches
+                : [];
         // Two empty pages separate the neighbour from the marker, including across requests.
         if (inbox && source === rows && query.get('order') === 'newest') {
           const cursor = query.get('cursor');
@@ -174,7 +214,7 @@ function prepare(empty = false, inbox = false) {
           next: offset + size < ordered.length ? String(offset + size) : null,
         });
       }
-      const row = [...rows, ...logs].find(
+      const row = [...rows, ...logs, ...dispatches].find(
         (item) => pathname === '/v1/threads/' + item.id || pathname === '/v1/threads/' + item.id + '/reading-page',
       );
       if (row) {
@@ -212,5 +252,11 @@ export const FirstSubscription: StoryObj<typeof meta> = {
 export const HarbourInbox: StoryObj<typeof meta> = {
   render: () => (
     <PageStory visitor="Signed In" accountId={owner} path="/feeds" prepareFixture={() => prepare(false, true)} />
+  ),
+};
+
+export const ReadingQueue: StoryObj<typeof meta> = {
+  render: () => (
+    <PageStory visitor="Signed In" accountId={owner} path="/feeds" prepareFixture={() => prepare(false, false, true)} />
   ),
 };

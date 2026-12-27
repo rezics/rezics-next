@@ -6,6 +6,7 @@ import type { MemoFilters, MemoState } from './memo';
 type Position = {
   cursor: string | undefined;
   trail: PageTrail;
+  resume?: { cursor: string; examined: number; windows: number };
   filters: MemoFilters;
 };
 export type MemoPosition = Position & { beforeJournal?: Position };

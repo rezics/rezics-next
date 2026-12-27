@@ -82,7 +82,7 @@ function inspect(value: unknown): number {
 
 const credentialName = /token|secret|credential|password|signature|authorization|csrf|session|api.?key/i;
 
-function safeLink(value: unknown): boolean {
+export function safeLink(value: unknown): boolean {
   if (typeof value !== 'string' || /[\u0000-\u0020\u007f]/u.test(value)) return false;
   try {
     const url = new URL(value, 'https://portable.invalid');

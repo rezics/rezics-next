@@ -37,13 +37,17 @@ function RecipeStory({
   scenario?: RecipeScenario;
   correction?: boolean;
   evidenceReview?: boolean;
-  cooking?: 'measured' | 'wording';
+  cooking?: 'measured' | 'wording' | 'salad';
   signedOut?: boolean;
   onCreate?: ObserveCreate;
   onFixture?: (fixture: ReturnType<typeof recipeFixture>) => void;
 }) {
   const locale = getLocale();
-  const fixture = useMemo(() => recipeFixture(correction ? 'ready' : scenario, locale), [scenario, locale, correction]);
+  const subject = cooking === 'salad' ? '00000000-0000-4000-8000-00000000f005' : recipeId;
+  const fixture = useMemo(
+    () => recipeFixture(correction ? 'ready' : scenario, locale, subject),
+    [scenario, locale, correction, subject],
+  );
   useEffect(() => onFixture?.(fixture), [fixture, onFixture]);
   const transport = useMemo(
     () =>
@@ -63,11 +67,11 @@ function RecipeStory({
               await fixture.transport.create({ item, key: crypto.randomUUID() });
               if (cooking) {
                 // The same synthetic reading can reopen its version file after a page reload.
-                const property = cooking === 'measured' ? 'wdt:P186' : 'schema:recipeIngredient';
+                const property = cooking === 'wording' ? 'schema:recipeIngredient' : 'wdt:P186';
                 fixture.publicRead.subject.statements[property]?.forEach((statement, index) => {
                   statement.id =
                     '00000000-0000-4000-8000-00000000' +
-                    (cooking === 'measured' ? 'a' : 'b') +
+                    (cooking === 'measured' ? 'a' : cooking === 'salad' ? 'c' : 'b') +
                     String(index).padStart(3, '0');
                 });
               }
@@ -87,13 +91,17 @@ function RecipeStory({
   );
   return (
     <PatternStory
-      path={correction ? `/subjects/${recipeId}/lentil-soup/recipe` : '/catalogue/recipe'}
+      path={
+        correction
+          ? `/subjects/${subject}/${cooking === 'salad' ? 'carrot-salad' : 'lentil-soup'}/recipe`
+          : '/catalogue/recipe'
+      }
       visitor={signedOut ? 'Signed Out' : 'Signed In'}
     >
       <AppShell>
         <RecipeEditor
           locale={locale}
-          {...(correction ? { id: recipeId } : {})}
+          {...(correction ? { id: subject } : {})}
           session={signedOut ? 'signed-out' : 'signed-in'}
           transport={transport}
           review={(property) => fixture.review(property)}
@@ -292,6 +300,7 @@ export const ReaderUnavailable: Story = {
 };
 export const Correction: Story = { args: { correction: true } };
 export const CookingForGuests: Story = { args: { correction: true, cooking: 'measured' } };
+export const SaladForShopping: Story = { args: { correction: true, cooking: 'salad', signedOut: true } };
 export const IngredientWording: Story = { args: { correction: true, cooking: 'wording', signedOut: true } };
 export const CheckARecipe: Story = {
   args: { correction: true, signedOut: true },

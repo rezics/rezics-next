@@ -184,7 +184,7 @@ export function Editor({
   change: (location: string) => void;
   changeAuthors: (authors: Author[]) => void;
   save: (source: Source, location: string, authors: Author[]) => void;
-  replace: () => void;
+  replace?: () => void;
   cancel: () => void;
   retry: () => void;
 }) {
@@ -289,17 +289,17 @@ export function Editor({
           }
         />
       )}
-      {changed ? (
-        (authors || incomplete) && (
-          <p className="text-sm text-muted-foreground">
-            {incomplete ? m.cite_author_required({}, o) : m.cite_author_switch({}, o)}
-          </p>
-        )
-      ) : (
-        <Button type="button" className="ui-control-sm w-fit" variant="link" onClick={replace}>
-          {m.geo_annotations_change({}, o)}
-        </Button>
-      )}
+      {changed
+        ? (authors || incomplete) && (
+            <p className="text-sm text-muted-foreground">
+              {incomplete ? m.cite_author_required({}, o) : m.cite_author_switch({}, o)}
+            </p>
+          )
+        : replace && (
+            <Button type="button" className="ui-control-sm w-fit" variant="link" onClick={replace}>
+              {m.geo_annotations_change({}, o)}
+            </Button>
+          )}
     </section>
   );
 }
