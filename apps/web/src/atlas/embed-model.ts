@@ -1,6 +1,5 @@
 import type { SubjectMap } from '@rezics/document';
 import {
-  atlasDefinition,
   isAtlasReference,
   type AtlasDetail,
   type AtlasReference,
@@ -9,16 +8,6 @@ import {
 } from '@rezics/document/atlas';
 import { firstVisit, inWindow, onTimeline, sheetPath } from './reader-model';
 import { initialLayers } from '../threads/subject-boards/map-reading';
-
-export function atlasBlock(node: { type: string; attrs?: Readonly<Record<string, unknown>> }): AtlasReference | null {
-  const attrs = node.attrs;
-  return node.type === 'extensionBlock' &&
-    attrs?.definition === atlasDefinition &&
-    attrs.version === '1' &&
-    isAtlasReference(attrs.payload)
-    ? attrs.payload
-    : null;
-}
 
 /** The author may have a newer private draft. Always ask for the public or Realm release. */
 export function releaseQuery({ id, revision }: AtlasSelection) {

@@ -1,4 +1,4 @@
-import { atlasBlock } from '../atlas/embed-model';
+import { atlasBlock } from '../atlas/atlas-block';
 import { subjectExtension, previewUploads, replacePreviewUploads } from '@rezics/document';
 import {
   browserWritingSubjectLimit,
