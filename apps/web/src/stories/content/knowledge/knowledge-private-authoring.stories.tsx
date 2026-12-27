@@ -137,6 +137,7 @@ function scenarioOperations(scenario: string): KnowledgePrivateOperations {
         notebookId,
         subjectId: notebookSubjectId,
         title: 'The last ferry',
+        unshared: true,
         metadataRevisionId: knowledgeRevisionId,
       },
     }),

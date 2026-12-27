@@ -38,6 +38,7 @@ test('rename keeps the draft for fresh review after a conflict and retries the e
         notebookId,
         subjectId: id(5),
         title: initial ? originalTitle : refreshedTitle,
+        unshared: true,
         metadataRevisionId: initial ? initialRevision : refreshedRevision,
       },
     };

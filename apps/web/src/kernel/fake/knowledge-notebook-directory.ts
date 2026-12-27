@@ -63,6 +63,7 @@ export const routes: FakeRoute[] = [
           status: 200,
           headers: privateHeaders,
           ...notebook,
+          unshared: false,
           metadataRevisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000031',
         }
       );

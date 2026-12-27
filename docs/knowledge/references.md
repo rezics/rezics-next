@@ -260,9 +260,11 @@ Illustrative Transfer stories cover the six named states.
 
 The [Web notebook action](../products/personal/knowledge.md#take-selected-notebook-pages-with-you)
 projects up to eight admitted owner exports into a local Markdown ZIP. It requires outline,
-private reading, own export and collaboration access. The owner check and an empty account
-and realm grant page with no continuation bracket each pass. Review and download separately
-read the placements, current heads and exact authoring exports. A mismatched structure, title,
+private reading, own export and [owner metadata](access.md#check-whether-a-notebook-is-shared) access. The authenticated owner
+reads metadata before and after each pass. The response must confirm that the exact notebook
+remains unshared. Neither a collaboration grant nor a roster request is needed. Review, ZIP
+delivery and manual text selection separately read the current heads with placements and
+their exact authoring exports. A mismatched structure, title,
 revision, digest or manifest invalidates the selection. These are sequential observations.
 There is no atomic notebook snapshot or continuing control over a downloaded file.
 
@@ -272,7 +274,10 @@ Do not follow targets. A link in Markdown no longer pins a revision. Only visibl
 supported labels and generated relative links enter the files. Exclude native IDs,
 provenance fields, hidden content, media payloads and metadata. Authored text can itself
 contain private information. Reopen the ZIP locally through the folder reader to verify
-every file and link before offering delivery. The standard folder limits apply.
+every file and link before offering delivery. The standard folder limits apply. Use a fixed
+outer filename and root directory. The manual view shows that same verified Markdown, one
+relative path at a time. Only the active visit holds it. Closing or retiring the visit
+discards the text. The user controls any clipboard or file copy.
 
 ### Restore authoring files
 

@@ -14,7 +14,6 @@ const meta = {
       'knowledge_document.create',
       'knowledge_document.private_read',
       'knowledge_document.own_export',
-      'knowledge_notebook.collaboration',
       'knowledge_document.lifecycle',
       'knowledge_document.revise',
     ],

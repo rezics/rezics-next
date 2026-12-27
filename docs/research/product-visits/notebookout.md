@@ -42,7 +42,7 @@ South. Select **North / Quay** and both its Index children. Leave South
 itself and Crew ledger unchecked. These are original examples on the Web
 notebook route with synthetic account and Kernel responses.
 
-| Saved selection in outline order | File under the ZIP’s notebook folder |
+| Saved selection in outline order | File under `00-Notes` |
 | --- | --- |
 | North / Quay | `001-North Quay.md` |
 | Index beginning “Lanterns go out” | `001-North Quay/002-Index.md` |
@@ -72,12 +72,40 @@ Selecting all four files resolved three distinct destinations. Saving into
 an empty synthetic notebook created six pages, including the two parents.
 The downloaded ZIP held four Markdown files and no attachment or manifest.
 
+## When a download never arrives
+
+Consider a writer who selected the quay and three indexes for a colleague.
+The project name on the original ZIP and its root directory would identify
+the entire field study. Removing the title from the download alone still
+reveals it after extraction. Use the neutral `rezics-notebook-pages.zip`
+and `00-Notes` for these two containers. Keep the checked page titles
+visible for review. A name written in the prose can still travel.
+
+Notion’s phone flow gives the file to a share menu. A hosted page can
+request a download without knowing whether the host offered a save.
+For Desktop, make **View Markdown** available beside **Download ZIP**.
+Show the path and exact text for one file at a time. Following the
+[Obsidian path convention](https://help.obsidian.md/links), a link can
+show one label while its destination includes a folder and escaped spaces.
+The two Index files under North need their separate numbered paths.
+A single pasted wall of text would erase the distinction.
+
+On the local routed Web example, an account admitted to ordinary notebook
+operations originally saw **Import folder** without the export action.
+The notebook title was missing too. Both depended on an unrelated pilot
+for collaboration. Read the title and the absence of installed grants
+from [owner metadata](../../knowledge/access.md#check-whether-a-notebook-is-shared) instead. On the same
+example the four manually selected texts matched all four extracted files
+byte for byte at both widths. With a new grant, a removed page or a changed
+revision, the second read withheld the text. The checks apply when the
+user opens the view. A later grant cannot recall a copy already displayed.
+
 ## Where to stop
 
 The [exporter](../../../apps/web/src/knowledge/notebook-export.ts) reads
 only the checked pages, at most eight. It never chases references. Unfold
-a branch or load another outline page explicitly. Review and download
-each check ownership and empty current grants before and after the page
+a branch or load another outline page explicitly. Review and both delivery options
+check ownership and the absence of current grants before and after the page
 reads. The browser checks each saved head against its exact authoring
 export and reopens the proposed ZIP with the existing importer. The
 folder reader’s 1 MiB per file, 4 MiB total Markdown and structural limits

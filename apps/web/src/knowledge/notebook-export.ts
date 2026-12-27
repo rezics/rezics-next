@@ -5,8 +5,7 @@ import type { KnowledgeOutlineRow, KnowledgeOutlineSnapshot } from './navigation
 import type { KnowledgePrivateHead } from './private-knowledge';
 import {
   exportKnowledgeOwnTransferRequest,
-  readKnowledgeCollaborationVisit,
-  readKnowledgeCollaboratorsVisit,
+  readKnowledgeNotebookMetadataVisit,
   readKnowledgePrivateVisit,
 } from './private-server';
 import { componentReferenceId } from './reference-model';
@@ -38,15 +37,11 @@ function request(job: Job) {
 export async function privateOwner(job: Job) {
   const { expected, headers, signal } = request(job);
   const data = { notebookId: job.notebookId, expected };
-  const role = await readKnowledgeCollaborationVisit({ data, headers, signal });
+  const result = await readKnowledgeNotebookMetadataVisit({ data, headers, signal });
   active(job);
-  if (role.state !== 'ready' || role.role !== 'owner') throw new ExportProblem('unavailable');
-  const grants = await readKnowledgeCollaboratorsVisit({ data: { ...data, cursor: null }, headers, signal });
-  active(job);
-  if (grants.state !== 'ready') throw new ExportProblem('unavailable');
-  const { collaborators, realms, next } = grants.page;
-  if (collaborators.length || realms.length || next !== null) throw new ExportProblem('shared');
-  return role.title;
+  if (result.state !== 'ready' || result.metadata.notebookId !== job.notebookId) throw new ExportProblem('unavailable');
+  if (result.metadata.unshared !== true) throw new ExportProblem('shared');
+  return result.metadata.title;
 }
 
 function name(title: string) {
@@ -232,9 +227,10 @@ export async function prepareArchive(
   }
   active(job);
   const files = pages.map((page) => renderPage(page, pages));
-  const folder = '00-' + (name(title) || 'Notes');
+  // A selection can leave the notebook. Its container must not identify the source.
+  const folder = '00-Notes';
   const review: ExportReview = {
-    name: folder + '.zip',
+    name: 'rezics-notebook-pages.zip',
     rows: files.map(({ path, excerpt, stamp, links, omitted }) => ({ path, excerpt, stamp, links, omitted })),
   };
   let file: File;
@@ -260,5 +256,5 @@ export async function prepareArchive(
     throw new ExportProblem('size');
   }
   if ((await privateOwner(job)) !== title) throw new ExportProblem('changed');
-  return { review, file };
+  return { review, file, pages: files.map(({ path, markdown }) => ({ path, markdown })) };
 }
