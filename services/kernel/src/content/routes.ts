@@ -13,6 +13,12 @@ import {
   moderationDirectoryPageIssues,
 } from './moderation-directory-schemas.ts';
 import { locateThreadPost } from './post-location.ts';
+import { listDiscussionViews, changeDiscussionView } from './discussion-views.ts';
+import {
+  DiscussionViewListSchema,
+  DiscussionViewChangeSchema,
+  DiscussionViewReceiptSchema,
+} from './discussion-view-schemas.ts';
 import { readDiscussionLists, setDiscussionList } from './discussion-lists.ts';
 import { DiscussionListCommandSchema, DiscussionListsSchema } from './discussion-list-schemas.ts';
 import { locateReplyTail } from './reply-tail.ts';
@@ -2532,6 +2538,70 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         );
         for (const anchor of page.anchors) session.record(sessionComponent(anchor));
         return page.value;
+      },
+    )
+    .get(
+      '/v1/accounts/:accountId/discussion-views',
+      {
+        params: t.Object({ accountId: ContentIdSchema }, { additionalProperties: false }),
+        response: {
+          ...readFailures(),
+          200: withHeaders(DiscussionViewListSchema, sessionHeader()),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'discussion_view.list',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'account:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ params, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const page = await contentOperation(() =>
+          admission.run('normal', job, () => listDiscussionViews(dependencies, actor, params.accountId, job.deadline)),
+        );
+        session.record(sessionComponent(page.anchor));
+        return page.value;
+      },
+    )
+    .put(
+      '/v1/accounts/:accountId/discussion-views',
+      {
+        params: t.Object({ accountId: ContentIdSchema }, { additionalProperties: false }),
+        headers: commandHeaders(),
+        body: strictContentSchema(DiscussionViewChangeSchema),
+        response: {
+          ...writeFailures(),
+          200: withHeaders(DiscussionViewReceiptSchema, sessionHeader()),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+          409: problemSchema('conflict'),
+        },
+        detail: {
+          operationId: 'discussion_view.change',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'account:update',
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params, body, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await contentOperation(() =>
+          admission.run('normal', job, () =>
+            changeDiscussionView(
+              dependencies,
+              actor,
+              params.accountId,
+              body,
+              requestContext(request, job.deadline, dependencies),
+            ),
+          ),
+        );
+        session.record(result);
+        return result.value;
       },
     )
     .get(

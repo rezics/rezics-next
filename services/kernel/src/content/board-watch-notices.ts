@@ -11,6 +11,7 @@ import { deadlineFor } from '../request/deadline.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS, type ContentEventData } from './events.ts';
 import { finalizeOptionalNotice, NOTICE_RETENTION_MS, withWritableNoticeRoute } from './notices.ts';
+import { dispatchDiscussionViewPage, type ViewOpening } from './discussion-view-notices.ts';
 import { postReadableByAccount } from './reads.ts';
 import { storedWatchChoices, watchScope } from './board-watch-choice.ts';
 import recipients from './board-watch-recipients.sql';
@@ -39,7 +40,7 @@ function boundedReadOptions(deadline: number) {
 
 type Source = ContentEventData<typeof published>;
 type Input = { source: Source; route: number; epoch: number; position: string; eventId: string; time: Date };
-type Opening = { board_id: string; active: boolean; published_at: string; realm_id: string; choices: string[] };
+type Opening = ViewOpening & { active: boolean; published_at: string };
 type Recipient = {
   scoped: boolean;
   choice_ids: (string | null)[] | null;
@@ -86,7 +87,7 @@ function sourceInput(event: CloudEvent): Input {
 }
 
 /** Exact original log position plus current originals, never board index/event presentation. */
-async function readOpening(pool: Pool, input: Input, deadline: number): Promise<Opening | null> {
+async function readOpening(pool: Pool, input: Input, deadline: number, forViews = false): Promise<Opening | null> {
   return withBoundedReadConnection(
     pool,
     deadline,
@@ -94,6 +95,7 @@ async function readOpening(pool: Pool, input: Input, deadline: number): Promise<
       const partition = await readPartition(client, partitionOf(input.route));
       if (!partition || partition.writeState === 'moved') throw new Error('Content partition is unavailable');
       const row = await openingSource.run(client, {
+        for_views: forViews,
         route: input.route,
         thread_id: input.source.threadId,
         post_id: input.source.itemId,
@@ -106,11 +108,17 @@ async function readOpening(pool: Pool, input: Input, deadline: number): Promise<
         occurred_at: input.time.toISOString(),
       });
       if (!row?.board_id || !row.realm_id || !row.published_at) return null;
+      if (forViews && (!row.active || !row.classified || !row.current_opening)) return null;
       return {
+        question: row.question,
+        subjectIds: (row.subjects ?? []).filter((id): id is string => id !== null),
         board_id: row.board_id,
         realm_id: row.realm_id,
         published_at: row.published_at,
-        choices: (row.choices ?? []).filter((id): id is string => id !== null),
+        choices:
+          row.classified && (forViews || row.publicly_filed)
+            ? row.publication_choices.filter((id): id is string => id !== null)
+            : [],
         active: row.active === true,
       };
     },
@@ -125,8 +133,8 @@ async function loadPage(pool: Pool, input: Input, opening: Opening, deadline: nu
     async (client) => {
       await client.query(
         `INSERT INTO content.publication_watch_notice_work
-       (route,post_id,board_id,thread_id,source_epoch,source_position,source_id,published_at,done)
-       VALUES($1,$2,$3,$4,$5,$6::bigint,$7,$8::timestamptz,$9) ON CONFLICT(route,post_id) DO NOTHING`,
+       (route,post_id,board_id,thread_id,source_epoch,source_position,source_id,published_at,done,views_done)
+       VALUES($1,$2,$3,$4,$5,$6::bigint,$7,$8::timestamptz,$9,$9) ON CONFLICT(route,post_id) DO NOTHING`,
         [
           input.route,
           input.source.itemId,
@@ -156,10 +164,10 @@ async function loadPage(pool: Pool, input: Input, opening: Opening, deadline: nu
       if (work.done) return { done: true, rows: [] as Recipient[] };
       if (!opening.active) {
         // A withdrawn source closes already-started work too; restore cannot resume its old opening.
-        await client.query('UPDATE content.publication_watch_notice_work SET done=true WHERE route=$1 AND post_id=$2', [
-          input.route,
-          input.source.itemId,
-        ]);
+        await client.query(
+          'UPDATE content.publication_watch_notice_work SET done=true,views_done=true WHERE route=$1 AND post_id=$2',
+          [input.route, input.source.itemId],
+        );
         return { done: true, rows: [] as Recipient[] };
       }
       const rows = await recipients.run(client, {
@@ -178,12 +186,15 @@ async function loadPage(pool: Pool, input: Input, opening: Opening, deadline: nu
 
 /** One finite native page; its range checkout is released before any recipient Access. */
 export async function processBoardWatchNoticePage(pool: Pool, access: Access, event: CloudEvent, routeKey: Uint8Array) {
-  const input = sourceInput(event);
+  return (await boardPage(pool, access, sourceInput(event), routeKey)) ?? { done: true, scanned: 0 };
+}
+
+async function boardPage(pool: Pool, access: Access, input: Input, routeKey: Uint8Array) {
   const clock = accessClock(access);
   const deadline = deadlineFor(BOARD_WATCH_STEP_DEADLINE_MS);
-  if (input.time.getTime() < clock().getTime() - NOTICE_RETENTION_MS) return { done: true, scanned: 0 };
+  if (input.time.getTime() < clock().getTime() - NOTICE_RETENTION_MS) return null;
   const opening = await readOpening(pool, input, deadline);
-  if (!opening) return { done: true, scanned: 0 };
+  if (!opening) return null;
   const page = await loadPage(pool, input, opening, deadline);
   if (page.done) return { done: true, scanned: 0 };
   for (const row of page.rows) {
@@ -272,8 +283,17 @@ export function createBoardWatchNoticeEffect(pool: Pool, access: Access, routeKe
     name: 'content_board_watch_notice',
     types: [published],
     async run(event) {
-      while (!(await processBoardWatchNoticePage(pool, access, event, routeKey)).done) {
-        /* native committed keyset continuation */
+      const input = sourceInput(event);
+      for (;;) {
+        const page = await boardPage(pool, access, input, routeKey);
+        if (!page) return;
+        if (page.done) break;
+      }
+      const deps = { pool, access, routeKey, clock: accessClock(access) };
+      while (input.time.getTime() >= deps.clock().getTime() - NOTICE_RETENTION_MS) {
+        const deadline = deadlineFor(BOARD_WATCH_STEP_DEADLINE_MS);
+        const read = () => readOpening(pool, input, deadline, true);
+        if ((await dispatchDiscussionViewPage(deps, input, read, deadline)).done) return;
       }
     },
   };

@@ -62,13 +62,13 @@ function invalid(): never {
   throw new ProblemError('invalid_request');
 }
 
-function openingTerm(value?: string) {
+export function openingTerm(value?: string) {
   if (value === undefined) return '';
   if (value.length > 256 || !value.isWellFormed() || /\p{Cc}/u.test(value)) invalid();
   return discoveryText(value) || invalid();
 }
 
-function selection(
+export function selection(
   fields: ClassificationField[],
   query: DiscussionQuery,
   eligible: ReadonlySet<string>,
@@ -100,7 +100,7 @@ function selection(
     descendants,
     groups,
     available,
-    matches(choices: string[], opening: NativePostMetadata) {
+    matches(choices: string[], opening: Pick<NativePostMetadata, 'subjectIds'>) {
       if (query.subjectId && !opening.subjectIds.includes(query.subjectId)) return false;
       if (emptyField && emptyField.options.some((option) => choices.includes(option.id))) return false;
       if (!filters.length) return true;
