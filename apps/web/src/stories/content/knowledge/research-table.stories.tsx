@@ -331,3 +331,50 @@ export const UnreadLogs: Story = {
     await canvas.findByText('00017');
   },
 };
+
+export const PassengerTotals: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Choose Totals to reconcile the 1954 logs. The last log has an unassigned route. Follow the largest count there, correct it, undo and compare with the literal No value option. The 1955 survey stays out.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path="/knowledge?view=table" />,
+  play: async ({ canvas, canvasElement }) => {
+    const table: ResearchTable = {
+      ...emptyTable,
+      nextId: 17,
+      properties: [
+        { key: 'p1', name: 'Passengers', type: 'count' },
+        { key: 'p2', name: 'Route', type: 'choice', options: ['East', 'West', 'No value'] },
+      ],
+      views: [
+        { name: '1954 survey', view: { ...defaultView, year: '1954', sort: 'title', board: true, group: 'p2' } },
+        { name: 'All logs', view: defaultView },
+      ],
+      rows: Array.from({ length: 16 }, (_, i) => ({
+        id: i + 1,
+        title: `Crossing ${String(i + 1).padStart(2, '0')}`,
+        source: `Port register · folio ${73 + i}`,
+        year: i === 15 ? 1955 : 1954,
+        status: i % 2 ? 'cited' : 'reading',
+        finding: i === 14 ? 'Check the digit count against the handwritten manifest.' : '',
+        answers: {
+          ...(i === 12 ? {} : { p1: i === 14 ? 999999999 : i * 7 }),
+          ...(i === 14 ? {} : { p2: i === 13 ? 'No value' : i % 2 ? 'East' : 'West' }),
+        },
+      })),
+    };
+    const copy = tableCopy[getLocale()];
+    await canvas.findByRole('button', { name: copy.open });
+    await userEvent.upload(
+      canvas.getByLabelText(copy.open, { selector: 'input' }),
+      new File([JSON.stringify(table)], 'Survey.json', { type: 'application/json' }),
+    );
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: copy.open }));
+    await canvas.findByText('Crossing 01');
+  },
+};

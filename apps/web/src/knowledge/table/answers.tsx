@@ -1,6 +1,7 @@
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
+import { optionLabel, propertyLabel } from './labels';
 import type { TableCopy } from './copy';
 import { lengths, withAnswer, type Answers, type Property } from './records';
 
@@ -18,7 +19,8 @@ export function AnswerFields({
   filter?: boolean;
 }) {
   return properties.map((property) => {
-    const { key, name, type } = property;
+    const { key, type } = property;
+    const name = propertyLabel(property.name, copy);
     const value = values?.[key] ?? '';
     const update = (value: string | number) => change(withAnswer(values, key, value));
     if (property.type === 'choice')
@@ -30,7 +32,7 @@ export function AnswerFields({
           value={String(value)}
           items={[
             { value: '', label: filter ? m.library_copy_filter_any() : m.subject_value_none() },
-            ...property.options.map((value) => ({ value, label: value })),
+            ...property.options.map((value) => ({ value, label: optionLabel(property, value) })),
           ]}
           onValueChange={update}
         />
