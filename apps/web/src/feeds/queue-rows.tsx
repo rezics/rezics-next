@@ -13,12 +13,13 @@ import { operations } from './update-read';
 
 type Props = {
   review: boolean;
+  searching: boolean;
   rows: QueueRow[];
   handles: Map<string, string>;
   open: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
 };
 
-export function QueueRows({ rows, handles, open, review }: Props) {
+export function QueueRows({ rows, handles, open, review, searching }: Props) {
   const origin = useReaderCurrentOrigin('queue-page', operations);
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
   const [items, setItems] = useState(rows);
@@ -152,6 +153,19 @@ export function QueueRows({ rows, handles, open, review }: Props) {
                     {action}
                   </Button>
                 </div>
+              )}
+              {searching && (item.excerpt || item.detail) && (
+                <p dir="auto" className="mt-1 text-sm leading-relaxed">
+                  {item.excerpt ? (
+                    <>
+                      {item.excerpt.before}
+                      <mark>{item.excerpt.match}</mark>
+                      {item.excerpt.after}
+                    </>
+                  ) : (
+                    item.detail
+                  )}
+                </p>
               )}
               {!selected && failed === item.key && (
                 <p role="alert" className="text-sm">

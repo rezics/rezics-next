@@ -273,6 +273,7 @@ export const loadAuthorUpdates = createServerFn({ method: 'POST' })
         subject,
         locale,
         accountId: subject,
+        phrase: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(96))),
         selection: v.union([
           v.strictObject({ threadId: subject }),
           v.strictObject({ order: v.picklist(['newest', 'oldest']), cursor: v.nullable(cursor) }),
@@ -283,5 +284,5 @@ export const loadAuthorUpdates = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const { client, signal } = await context(data);
     const { readAuthorUpdates } = await import('./social');
-    return readAuthorUpdates(client, data.accountId, data.locale, data.selection, signal);
+    return readAuthorUpdates(client, data.accountId, data.locale, data.selection, signal, data.phrase);
   });

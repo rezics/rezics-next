@@ -1,8 +1,9 @@
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { useRouter } from '@tanstack/react-router';
-import { RefreshCw } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Search } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
@@ -13,7 +14,9 @@ import { issueQueue, type QueueFilter } from './issue-queue';
 import { firstPosition, targetPosition, type Position } from './reading';
 import { Retry, useUpdateRead } from './update-read';
 
-type Queue = { position: Position; filter: QueueFilter };
+type Place = { position: Position; filter: QueueFilter };
+type Queue = Place & { search?: { phrase: string; from: Place } };
+export type QueueStart = { filter: QueueFilter; phrase?: string };
 export type QueueVisit = { key: string; owner: string; accountId: 'queue'; sources: string; queue: Queue };
 type Props = {
   ids: string[];
@@ -21,21 +24,25 @@ type Props = {
   owner: string;
   resume: QueueVisit | undefined;
   remember: (visit: QueueVisit) => void;
-  initialFilter: QueueFilter;
-  refresh: (filter: QueueFilter) => void;
+  initial: QueueStart;
+  refresh: (start: QueueStart) => void;
 };
 
-export function ReadingQueue({ ids, authors, owner, resume, remember, initialFilter, refresh }: Props) {
+export function ReadingQueue({ ids, authors, owner, resume, remember, initial, refresh }: Props) {
   const router = useRouter();
   const active = ids.filter((id) => authors.some((author) => author.id === id));
   const sources = JSON.stringify([ids, active]);
-  const [queue, show] = useState<Queue>(() =>
-    resume?.sources === sources ? resume.queue : { position: firstPosition(), filter: initialFilter },
-  );
-  const { position, filter } = queue;
+  const [queue, show] = useState<Queue>(() => {
+    if (resume?.sources === sources) return resume.queue;
+    const from = { position: firstPosition(), filter: initial.filter };
+    return initial.phrase ? { ...from, search: { phrase: initial.phrase, from } } : from;
+  });
+  const { position, filter, search } = queue;
+  const [draft, edit] = useState(search?.phrase ?? '');
+  const restart = () => refresh(search ? { filter, phrase: search.phrase } : { filter });
   const root = useRef<HTMLDivElement>(null);
   const moving = useRef(false);
-  const query = useUpdateRead(['queue', sources, position.cursor, filter], true, async (options) => {
+  const query = useUpdateRead(['queue', sources, position.cursor, filter, search?.phrase], true, async (options) => {
     const { loadAuthorUpdates, updateAuthors } = await import('./actions');
     const directory = await updateAuthors({ ...options, data: { ...options.data, lookup: { ids } } });
     const available = new Set(directory.map((author) => author.id));
@@ -52,7 +59,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialFil
         if (!available.has(accountId)) return null;
         return loadAuthorUpdates({
           ...options,
-          data: { ...options.data, accountId, selection },
+          data: { ...options.data, accountId, selection, ...(search && { phrase: search.phrase }) },
         });
       },
     );
@@ -102,10 +109,13 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialFil
           className={choiceGroupClass}
           value={[filter]}
           onValueChange={([value]) => {
-            if (value === 'read' || value === 'unread' || value === 'starred')
-              move({ filter: value, position: firstPosition() });
+            if (value === 'all' || value === 'read' || value === 'unread' || value === 'starred')
+              move({ ...queue, filter: value, position: firstPosition() });
           }}
         >
+          <ToggleGroupItem value="all" className={choiceItemClass}>
+            {m.feeds_queue_all()}
+          </ToggleGroupItem>
           <ToggleGroupItem value="unread" className={choiceItemClass}>
             {m.feeds_queue_unread()}
           </ToggleGroupItem>
@@ -122,11 +132,57 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialFil
           size="icon"
           aria-label={m.library_progress_index_refresh()}
           disabled={busy}
-          onClick={() => refresh(filter)}
+          onClick={restart}
         >
           <RefreshCw aria-hidden />
         </Button>
       </div>
+      <form
+        role="search"
+        aria-label={m.feeds_queue_title()}
+        className="mt-2 flex items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const phrase = draft.trim();
+          if (!phrase) return;
+          edit(phrase);
+          move({ filter, position: firstPosition(), search: { phrase, from: search?.from ?? { position, filter } } });
+        }}
+      >
+        <Input
+          type="search"
+          aria-label={m.feeds_queue_find()}
+          placeholder={m.feeds_queue_find()}
+          autoComplete="off"
+          className="min-w-0 flex-1"
+          maxLength={96}
+          value={draft}
+          onChange={(event) => edit(event.target.value)}
+        />
+        <Button type="submit" variant="outline" className="ui-control" disabled={!draft.trim()}>
+          <Search aria-hidden />
+          {m.search_submit()}
+        </Button>
+      </form>
+      {search && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <Button
+            className="ui-control"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              edit('');
+              move(search.from);
+            }}
+          >
+            <ArrowLeft aria-hidden />
+            {m.feeds_queue_return()}
+          </Button>
+          <span className="min-w-0 flex-1 basis-40 wrap-anywhere">
+            {m.feeds_queue_scope({ phrase: search.phrase })}
+          </span>
+        </div>
+      )}
       <p className="my-2 text-sm text-muted-foreground">
         {filter === 'starred' ? m.feeds_queue_star_device() : m.feeds_queue_device()}
       </p>
@@ -140,7 +196,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialFil
       ) : expired ? (
         <div role="alert">
           {m.home_feed_cursor()}{' '}
-          <Button variant="outline" className="ui-control" onClick={() => refresh(filter)}>
+          <Button variant="outline" className="ui-control" onClick={restart}>
             {m.home_feed_restart()}
           </Button>
         </div>
@@ -161,7 +217,9 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialFil
               <p role="status" className="py-3">
                 {result.next
                   ? m.feeds_queue_continue()
-                  : position.cursor || unavailable.length
+                  : search
+                    ? m.feeds_queue_no_match()
+                    : filter === 'all' || position.cursor || unavailable.length
                     ? m.feeds_queue_end()
                     : filter === 'starred'
                       ? m.feeds_queue_no_stars()
@@ -171,7 +229,8 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialFil
               </p>
             )}
             <QueueRows
-              key={JSON.stringify([filter, position.cursor, query.dataUpdatedAt])}
+              key={JSON.stringify([filter, position.cursor, search?.phrase, query.dataUpdatedAt])}
+              searching={!!search}
               review={filter === 'unread'}
               rows={result.rows}
               handles={handles}
@@ -183,7 +242,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialFil
               offered={result.next}
               busy={busy}
               section={m.feeds_queue_title()}
-              onSelect={(cursor, direction) => move({ filter, position: targetPosition(position, cursor, direction) })}
+              onSelect={(cursor, direction) => move({ ...queue, position: targetPosition(position, cursor, direction) })}
             />
           </>
         )

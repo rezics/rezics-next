@@ -22,8 +22,7 @@ import { firstPosition, targetPosition, type Position } from './reading';
 import { operations, Retry, useUpdateRead } from './update-read';
 import { IssueInbox, type InboxPosition, type InboxVisit } from './issue-inbox';
 import { ArchiveStar } from './issue-star';
-import type { QueueFilter } from './issue-queue';
-import { ReadingQueue, type QueueVisit } from './reading-queue';
+import { ReadingQueue, type QueueStart, type QueueVisit } from './reading-queue';
 import type { Issue } from './next-issue';
 
 type Subscription = NonNullable<SidebarSettings['authorUpdates']>[number];
@@ -102,7 +101,7 @@ export function AuthorUpdates() {
     const last = returns.get(router);
     return last?.owner === owner && last.key === router.history.location.state.__TSR_key ? last : undefined;
   });
-  const [initialFilter, setInitialFilter] = useState<QueueFilter>('unread');
+  const [queueStart, setQueueStart] = useState<QueueStart>({ filter: 'unread' });
   const inboxVisit = resume && 'inbox' in resume ? resume : undefined;
   const [position, move] = useState<InboxPosition>(() => inboxVisit?.inbox ?? { offset: 0, scans: {} });
   const [selected, select] = useState(() => {
@@ -157,7 +156,7 @@ export function AuthorUpdates() {
   }
   function switchTo(id: string) {
     if (resume && 'queue' in resume) returns.delete(router);
-    setInitialFilter('unread');
+    setQueueStart({ filter: 'unread' });
     setInput('');
     setHandle('');
     setInvalid(false);
@@ -294,10 +293,10 @@ export function AuthorUpdates() {
             authors={directory.data}
             resume={resume && 'queue' in resume && returns.get(router) === resume ? resume : undefined}
             remember={(visit) => returns.set(router, visit)}
-            initialFilter={initialFilter}
-            refresh={(filter) => {
+            initial={queueStart}
+            refresh={(start) => {
               returns.delete(router);
-              setInitialFilter(filter);
+              setQueueStart(start);
               refresh();
             }}
           />

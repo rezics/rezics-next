@@ -130,8 +130,11 @@ const dispatches = river.map(([title, text, day], index) => {
   };
 });
 
-function prepare(empty = false, inbox = false, queue = false, long = false) {
-  const reports = Array.from({ length: long ? 200 : 0 }, (_, i) => {
+function prepare(empty = false, inbox = false, queue = false, long = false, search = false) {
+  const harbour = search
+    ? logs.map((row, i) => (i === 1 ? { ...row, title: rows[3]!.title } : row))
+    : logs;
+  const reports = Array.from({ length: search ? 18 : long ? 200 : 0 }, (_, i) => {
     const threadId = id(100 + i);
     const createdAt = new Date(Date.UTC(2027, 5, 20 - i)).toISOString();
     const row = dispatches[0]!;
@@ -147,7 +150,9 @@ function prepare(empty = false, inbox = false, queue = false, long = false) {
         id: id(400 + i),
         revisionId: id(700 + i),
         body: fromPlainText(
-          'Upstream trip ' + (200 - i) + '. We counted the nests along the bank before dawn.',
+          search && i === 0
+            ? 'We counted the nests along both banks before dawn. A pair of herons circled the island twice and landed in the old willow. I thought we were the only ones on the water until I heard the ferry at the old landing.'
+            : 'Upstream trip ' + (200 - i) + '. We counted the nests along the bank before dawn.',
           'blocks',
         ),
       },
@@ -166,7 +171,7 @@ function prepare(empty = false, inbox = false, queue = false, long = false) {
             ? [
                 { accountId: communityAuthor.id, threadId: rows[4]!.id },
                 { accountId: id(6), threadId: logs[2]!.id },
-                { accountId: id(7) },
+                { accountId: search ? id(2) : id(7) },
                 { accountId: id(3) },
               ]
             : inbox
@@ -218,7 +223,7 @@ function prepare(empty = false, inbox = false, queue = false, long = false) {
           writer.id === communityAuthor.id
             ? rows
             : writer.id === id(6)
-              ? logs
+              ? harbour
               : queue && writer.id === id(3)
                 ? journal
                 : [];
@@ -237,7 +242,7 @@ function prepare(empty = false, inbox = false, queue = false, long = false) {
           next: offset + size < ordered.length ? String(offset + size) : null,
         });
       }
-      const row = [...rows, ...logs, ...journal].find(
+      const row = [...rows, ...harbour, ...journal].find(
         (item) => pathname === '/v1/threads/' + item.id || pathname === '/v1/threads/' + item.id + '/reading-page',
       );
       if (row) {
@@ -291,6 +296,17 @@ export const WinterBacklog: StoryObj<typeof meta> = {
       accountId={owner}
       path="/feeds"
       prepareFixture={() => prepare(false, false, true, true)}
+    />
+  ),
+};
+
+export const SearchSubscriptions: StoryObj<typeof meta> = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={owner}
+      path="/feeds"
+      prepareFixture={() => prepare(false, false, true, false, true)}
     />
   ),
 };
