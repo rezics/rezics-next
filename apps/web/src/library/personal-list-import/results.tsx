@@ -25,30 +25,29 @@ export function VndbResultPage({
 }) {
   const [downloadFailed, setDownloadFailed] = useState(false);
   const rows = vndbResultRows(snap);
+  const paused = snap.stopped === 'deadline';
+  const review = (
+    <ImportAction
+      type="button"
+      variant="outline"
+      disabled={busy || !snap.reviewCurrent || !!snap.retryCommand}
+      onClick={onReview}
+    >
+      {m.library_bangumi_return_review()}
+    </ImportAction>
+  );
   return (
     <VndbStage
       stage="results"
       actions={
-        <div className="min-w-0 space-y-3">
+        <div className="flex min-w-0 flex-wrap items-start gap-3">
           {onDownload && rows.length > 0 ? (
             <ImportAction type="button" variant="outline" onClick={() => setDownloadFailed(!onDownload(rows))}>
               {m.library_vndb_download_results()}
             </ImportAction>
           ) : null}
           {downloadFailed ? <p role="status">{m.library_vndb_download_results_failed()}</p> : null}
-          {snap.stopped === 'deadline' ? (
-            <ImportAction type="button" disabled={busy} onClick={onResume}>
-              {m.library_vndb_resume()}
-            </ImportAction>
-          ) : null}
-          <ImportAction
-            type="button"
-            variant="outline"
-            disabled={busy || !snap.reviewCurrent || !!snap.retryCommand}
-            onClick={onReview}
-          >
-            {m.library_bangumi_return_review()}
-          </ImportAction>
+          {!paused && review}
           {snap.uploadId ? (
             <ImportAction type="button" variant="outline" disabled={busy || !!snap.retryCommand} onClick={onDiscard}>
               {m.library_bangumi_discard()}
@@ -67,7 +66,17 @@ export function VndbResultPage({
       </p>
       {snap.reviewCurrent ? <VndbPendingReview snap={snap} /> : null}
       {snap.stopped === 'cancelled' ? <p>{m.library_vndb_stopped_cancelled()}</p> : null}
-      {snap.stopped === 'deadline' ? <p>{m.library_vndb_stopped_deadline()}</p> : null}
+      {paused ? (
+        <div className="space-y-3">
+          <p>{m.library_vndb_stopped_deadline()}</p>
+          <div className="flex flex-wrap gap-3">
+            <ImportAction type="button" disabled={busy} onClick={onResume}>
+              {m.library_vndb_resume({ count: snap.unattemptedEffects.length })}
+            </ImportAction>
+            {review}
+          </div>
+        </div>
+      ) : null}
       <p className="text-sm text-muted-foreground">{m.library_vndb_no_rollback()}</p>
       {!snap.reviewCurrent ? <p role="status">{m.library_vndb_review_withdrawn()}</p> : null}
       {rows.length === 0 ? <ImportEmpty results /> : null}

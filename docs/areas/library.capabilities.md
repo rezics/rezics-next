@@ -289,6 +289,7 @@ example covers only the first change of authority.
   `#UnchangedReopen` `#ChangedReimport` `#Results` `#RemovedReceipts` `#WithdrawnReceipts`
   `#LibraryReturn` `#OtherViewer` `#ReplacementCleanupMissing` `#ReplacementCleanupUnknown`
   `#ReplacementCleanupUnavailable` `#RefusedReplacementReview`
+  `#ImportDeadline` `#ResumeRemaining` `#DifferentMember`
 
 ### Subject, Settings and Zone entry points
 
