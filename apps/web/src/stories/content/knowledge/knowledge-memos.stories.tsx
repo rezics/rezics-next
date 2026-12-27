@@ -7,6 +7,7 @@ import { PageStory } from '../../page';
 
 const admitted = [
   'knowledge_memo.list',
+  'knowledge_memo.search',
   'knowledge_memo.read',
   'knowledge_memo.create',
   'knowledge_memo.revise',
@@ -49,7 +50,15 @@ function screen(scenario: Parameters<typeof prepareMemos>[0], path = '/knowledge
   );
 }
 export const Recent: Story = {
-  parameters: { admitted: [...admitted, 'knowledge_notebook.owned_list', 'knowledge_notebook.outline'] },
+  parameters: {
+    admitted: [
+      ...admitted,
+      'knowledge_notebook.owned_list',
+      'knowledge_notebook.outline',
+      'knowledge_document.private_read',
+      'knowledge_document.create',
+    ],
+  },
   render: screen('recent'),
 };
 export const LostResponse: Story = {
@@ -74,3 +83,26 @@ export const ConcurrentEdit: Story = {
   render: screen('conflict'),
 };
 export const TimelineUnavailable: Story = { render: screen('list-failed') };
+
+export const Archive: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Search for postscript. Continue past the first empty window to a match beyond the excerpt, or filter by Sketches to reach that same memo.',
+      },
+    },
+  },
+  render: screen('archive'),
+};
+
+export const RemovedElsewhere: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'Edit a memo that another device just moved to Trash. Keep the writing as a new draft, review and save.',
+      },
+    },
+  },
+  render: screen('removed'),
+};

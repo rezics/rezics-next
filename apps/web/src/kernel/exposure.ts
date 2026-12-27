@@ -26,6 +26,7 @@ export const operationGroups = {
   'knowledge_document.collaboration_revise': 'knowledge_document.collaboration_revise',
   'knowledge_document.collaboration_compare': 'knowledge_document.collaboration_compare',
   'knowledge_memo.list': 'knowledge_memo.list',
+  'knowledge_memo.search': 'knowledge_memo.search',
   'knowledge_memo.read': 'knowledge_memo.read',
   'knowledge_memo.create': 'knowledge_memo.create',
   'knowledge_memo.revise': 'knowledge_memo.revise',
