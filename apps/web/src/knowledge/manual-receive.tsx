@@ -13,6 +13,7 @@ import type { ManualVisit } from './manual-succession';
 import { withInstructions } from './notebook-handover';
 import type { KnowledgePrivateVisitRead } from './private-server';
 import type { KnowledgePrivateHead } from './private-knowledge';
+import { useKnowledgeNavigationReturn } from './navigation-return-link';
 import { KnowledgeRestoreVisit } from './restore-visit';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
 
@@ -146,6 +147,7 @@ function NewManual({
   checkSource,
   pending,
 }: ManualVisit & { notebookId: string; structure: string; title: string }) {
+  const returning = useKnowledgeNavigationReturn();
   const [initial, setInitial] = useState<Initial>();
   const [text, setText] = useState('');
   const [retry, setRetry] = useState<Revision>();
@@ -331,6 +333,29 @@ function NewManual({
               <Link
                 to="/knowledge/notebooks/$notebookId/documents/$documentId"
                 params={{ notebookId, documentId: initial.head.documentId }}
+                onClick={(event) => {
+                  if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.altKey ||
+                    event.shiftKey ||
+                    !current()
+                  )
+                    return;
+                  // The one root placement was read from the new owner's outline. Return there,
+                  // never to the collaborator's reading of the original.
+                  returning.save(
+                    operations.destinationBinding,
+                    { notebookId, documentId: initial.head.documentId },
+                    {
+                      request: { kind: 'outline', notebookId, parentPlacementId: null },
+                      breadcrumbs: [],
+                      structureRevisionId: structure,
+                    },
+                    initial.head.placement!.placementId,
+                  );
+                }}
                 className={knowledgeActionLink}
                 preload={false}
               >
