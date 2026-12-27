@@ -173,6 +173,23 @@ export type SubjectSnapshot = {
 };
 
 export const SUBJECT_CANDIDATE_BATCH = 256;
+export const COLLECTION_CANDIDATE_BATCH = 100;
+
+/** A predicate projection, never a source for arbitrary requested display facts. */
+export type CollectionCandidateProjection = Readonly<{
+  activation: ReleaseActivation;
+  properties: readonly string[];
+  keyword?: string;
+  global: boolean;
+}>;
+
+export type CollectionCandidatePage = Readonly<{
+  coverage: CollectionCandidateProjection;
+  snapshots: ReadonlyMap<number, SubjectSnapshot>;
+  revisions: ReadonlyMap<string, number>;
+  /** Aligned to the original ID list, including negative witnesses. */
+  keyword?: RetainedBookKeywordPage;
+}>;
 export const BOOK_INDEX_COHORT_WIDTH = 4;
 export type SubjectAnchor = Pick<IndexedSubject, 'id' | 'type' | 'visibility' | 'redirect' | 'securityRevision'>;
 export type BookSourcePosition = Readonly<{ epoch: number; position: bigint }>;
@@ -221,6 +238,12 @@ export interface SubjectSource {
   ): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
   /** Complete native text and language fallback for simple catalogue pages. Null requests the full Source. */
   readCandidateTerms?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
+  /** One routed cut including every requested scalar. Null requires the complete ordinary reader. */
+  readCollectionCandidates?(
+    ids: readonly string[],
+    projection: CollectionCandidateProjection,
+    deadline: number,
+  ): Promise<CollectionCandidatePage | null>;
   /** Current Book names, text, language and word count. Positive tags require separate live relation evidence. */
   readBookFilterCandidates?(
     ids: readonly string[],

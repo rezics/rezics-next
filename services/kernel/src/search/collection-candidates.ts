@@ -1,0 +1,95 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { CurrentRelationRelease, FactClause } from './disclosure/check.ts';
+import { SearchOperationError } from './operation-outcomes.ts';
+import { COLLECTION_CANDIDATE_BATCH, type CollectionCandidateProjection, type SubjectSource } from './source.ts';
+
+function incomplete(): never {
+  throw new SearchOperationError('index_not_ready');
+}
+
+/** The same predicate evaluator consumes these openings. Arbitrary property display,
+ * inverse, qualified and compound relation plans still need ordinary Source. */
+export async function collectionOpening(
+  source: SubjectSource,
+  ids: readonly string[],
+  deadline: number | undefined,
+  release: CurrentRelationRelease,
+  predicate: { clauses: ReadonlyMap<string, FactClause>; relationProperties: readonly string[] },
+  global: boolean,
+  spoilerThreshold?: number,
+) {
+  if (
+    !source.readCollectionCandidates ||
+    deadline === undefined ||
+    !ids.length ||
+    ids.length > COLLECTION_CANDIDATE_BATCH
+  )
+    return;
+  const properties = new Set(['schema:name', 'schema:alternateName', 'schema:inLanguage']);
+  let keyword: string | undefined;
+  for (const leaf of predicate.clauses.values()) {
+    if (leaf.facet === 'type') continue;
+    if ('values' in leaf && (leaf.inverse || leaf.concept)) return;
+    if (!predicate.relationProperties.includes(leaf.property)) {
+      properties.add(leaf.property);
+      continue;
+    }
+    if (
+      keyword !== undefined ||
+      leaf.property !== 'schema:keywords' ||
+      !('values' in leaf) ||
+      leaf.values.length !== 1 ||
+      leaf.qualifiers ||
+      spoilerThreshold !== undefined ||
+      !source.readAnchors
+    )
+      return;
+    keyword = leaf.values[0]!;
+  }
+  const projection: CollectionCandidateProjection = {
+    activation: { digest: release.digest, head: release.head },
+    properties: [...properties],
+    global,
+    ...(keyword !== undefined && { keyword }),
+  };
+  const page = await source.readCollectionCandidates(ids, projection, deadline);
+  if (!page) return;
+  const evidence = page.keyword;
+  if (
+    !isDeepStrictEqual(page.coverage, projection) ||
+    page.revisions.size !== ids.length ||
+    ids.some((id) => !Number.isSafeInteger(page.revisions.get(id)) || page.revisions.get(id)! < 1) ||
+    [...page.snapshots.values()].some(({ epoch }) => !Number.isSafeInteger(epoch) || epoch! < 1) ||
+    (keyword !== undefined) !== (evidence !== undefined) ||
+    (evidence &&
+      (evidence.matches.length !== ids.length ||
+        [...page.snapshots.values()].some(({ subjects }) => subjects.some(({ type }) => type !== 'schema:Book'))))
+  )
+    incomplete();
+
+  if (!evidence) return { page };
+  const offsets = new Map(ids.map((id, index) => [id, index]));
+  // checkHits groups by home, so positional results must first be keyed by the original terminal.
+  const prepareRelationFacets: NonNullable<SubjectSource['prepareRelationFacets']> = async (probes) => {
+    const matches = probes.map((probe) => {
+      const index = offsets.get(probe.subject);
+      if (
+        index === undefined ||
+        probe.property !== 'schema:keywords' ||
+        probe.value !== keyword ||
+        probe.proveAbsence !== true ||
+        probe.qualifiers ||
+        probe.spoilerThreshold !== undefined
+      )
+        incomplete();
+      return evidence.matches[index]!;
+    });
+    // The exact Book cut has no Character/Person witness pools. Disclosure still closes it live.
+    return {
+      bounds: [],
+      match: async () => matches,
+      revalidate: () => evidence.revalidate(),
+    };
+  };
+  return { page, prepareRelationFacets };
+}

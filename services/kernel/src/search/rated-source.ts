@@ -67,6 +67,45 @@ export function createRatedSubjectSource(
   const indexBatch = decorate(undefined, true);
   const keywordReader = native.prepareBookKeywords;
 
+  const readCollectionCandidates: NonNullable<SubjectSource['readCollectionCandidates']> = async function (
+    this: SubjectSource,
+    input,
+    projection,
+    deadline,
+  ) {
+    if (
+      this.read !== rated.read ||
+      !semantic.readCollectionCandidates ||
+      (projection.keyword !== undefined && this.prepareRelationFacets !== rated.prepareRelationFacets)
+    )
+      return null;
+    const ids = [...input];
+    let figures: Map<string, PublicRatingFigure> | undefined;
+    const page = await semantic.readCollectionCandidates(ids, projection, deadline, async (client) => {
+      if (nativePorts.currentReadSnapshot(pool) !== client)
+        throw new SearchUnavailableError('Collection rating snapshot changed');
+      figures = await readBookIndexCohortPublicRatings(client, ids);
+      return [...figures.values()];
+    });
+    if (!page || !projection.global) return page;
+    if (!figures) throw new SearchUnavailableError('Missing Collection rating snapshot');
+    const allowed = new Set(ids);
+    for (const id of figures.keys()) if (!allowed.has(id)) throw new TypeError('Unexpected Collection rating subject');
+    for (const { subjects } of page.snapshots.values()) {
+      for (const subject of subjects) {
+        delete subject.publicRating;
+        const figure = figures.get(subject.id);
+        if (figure)
+          subject.publicRating = normalizePublicRatingFigure(figure, {
+            questionId: STANDARD_QUESTION_ID,
+            populationId: GLOBAL_CONTEXT.id,
+            subjectId: subject.id,
+          });
+      }
+    }
+    return page;
+  };
+
   async function readForIndex(this: SubjectSource, partition: number, ids: readonly string[]) {
     const credit = this.creditSearch;
     if (
@@ -152,6 +191,7 @@ export function createRatedSubjectSource(
       ...(keywordReader &&
         ownsNativeBookKeywordReader(pool, routeKey, keywordReader) && { prepareBookKeywords: keywordReader }),
       readForIndex,
+      readCollectionCandidates,
       ...(creditSearch?.confirmEmptyBookIndexCohort && { readBookIndexCohort }),
       canonicalNames: native.canonicalNames,
       readSubjectKeyPage: native.readSubjectKeyPage.bind(native),
