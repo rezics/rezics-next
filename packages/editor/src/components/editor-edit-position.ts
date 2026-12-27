@@ -1,10 +1,11 @@
 import type { Editor } from '@tiptap/core';
 import type { Node, ResolvedPos } from '@tiptap/pm/model';
 import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
+import type { EditorFindMatch } from './editor-find.tsx';
 import { Mapping } from '@tiptap/pm/transform';
 
 export type EditorEditPosition = Readonly<{ blockId: string; offset: number }>;
-export type EditorEditPositionRestorer = (position: EditorEditPosition) => boolean;
+export type EditorEditPositionRestorer = (position: EditorEditPosition | EditorFindMatch) => boolean;
 
 /** Follow the mounted caret only when the text block at it was actually edited. */
 export function editedBlockPosition(
@@ -48,13 +49,36 @@ export function resolveEditPosition(document: Node, { blockId, offset }: EditorE
   return target.at + 1 + inside;
 }
 
-export function revealEditPosition(editor: Editor, position: EditorEditPosition): boolean {
+export function revealEditPosition(editor: Editor, position: EditorEditPosition | EditorFindMatch): boolean {
   if (editor.isDestroyed || !editor.isEditable || editor.view.composing || !editor.view.dom.isConnected) return false;
   const { doc, tr } = editor.state;
-  const caret = resolveEditPosition(doc, position);
-  if (caret === null) return false;
+  const from = 'from' in position ? position.from : resolveEditPosition(doc, position);
+  if (from === null) return false;
+  const to = 'to' in position ? position.to : from;
+  if ('text' in position) {
+    // A saved passage must still be one exact run, never a shortened or nearby caret.
+    if (
+      !Number.isSafeInteger(from) ||
+      !Number.isSafeInteger(to) ||
+      from < 0 ||
+      to > doc.content.size ||
+      to <= from ||
+      to - from !== position.text.length
+    )
+      return false;
+    const first = doc.resolve(from);
+    if (
+      !first.parent.inlineContent ||
+      !first.sameParent(doc.resolve(to)) ||
+      doc.textBetween(from, to) !== position.text
+    )
+      return false;
+  }
   editor.view.dispatch(
-    tr.setSelection(TextSelection.create(doc, caret)).setMeta('addToHistory', false).scrollIntoView(),
+    tr
+      .setSelection(TextSelection.create(doc, from, to))
+      .setMeta('addToHistory', false)
+      .scrollIntoView(),
   );
   editor.view.focus();
   return true;

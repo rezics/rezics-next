@@ -73,6 +73,13 @@ Use the back arrow to return to **Chapter drafts** at the same page and document
 chapter has the same title. After a save or a detected conflict, Studio starts at the first page because
 recently updated drafts move to the top. If the page has expired, reload the first page to choose again.
 
+Use **Find in drafts** to search the text of saved chapters across pages. The
+[search](manuscript-contract.md#find-a-passage-in-saved-chapters) follows the list by recent
+update, including unplaced chapters and translations. Enter a phrase and choose **Search**.
+Compare the highlighted excerpts and document references. Select a passage to edit those words
+in the current draft. The back arrow returns to your result. After a save, repeat the search
+because the order may have changed. **Chapter drafts** or Escape closes the search.
+
 The chapter title wraps as you type. When it scrolls out of view, choose its name in the toolbar to return to the title.
 **Preview** reads the current text before or after saving. Choose **Write** or press Escape to return
 to the same editor. Outline placement controls stay in Write mode. The preview uses images available for the exact saved source. New local images
