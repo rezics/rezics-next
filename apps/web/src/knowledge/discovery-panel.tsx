@@ -320,7 +320,7 @@ export function KnowledgeDiscoveryPanel({
       data-slot="subject-knowledge"
       data-discovery-state={presentationState}
       tabIndex={-1}
-      className="min-w-0 space-y-4 text-foreground selection:bg-primary/20 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+      className="min-w-0 space-y-4 text-foreground [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       aria-labelledby={headingId}
       aria-describedby={hasStateDescription ? descriptionId : undefined}
       aria-busy={snapshot.busy || initialPreparing}
