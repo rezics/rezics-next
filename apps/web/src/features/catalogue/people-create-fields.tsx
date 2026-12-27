@@ -3,7 +3,8 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { definitionText } from './definition-guide';
-import { EditorFailure, PartValue, StatementFields, type StatementFieldsRead } from './statement-editor-view';
+import { InitialStatement, InitialFieldName } from './initial-statement';
+import { StatementFields, type StatementFieldsRead } from './statement-editor-view';
 import { presentStatementViolations, type PresentedViolation } from './statement-validation-presentation';
 import { emptyCreationStatement, type StatementInput } from './statement-editor';
 import { ReferenceReusePanel } from './reference-reuse-view';
@@ -161,7 +162,7 @@ export function PeopleCreateFields({
                   level={3}
                   className="min-w-0 text-lg leading-snug font-semibold [overflow-wrap:anywhere]"
                 >
-                  {name.text || m.candidate_value_unavailable({}, o)}
+                  <InitialFieldName property={property} read={context} locale={locale} />
                 </ContentItemHeading>
               </legend>
               <ContentItemFrame
@@ -174,7 +175,13 @@ export function PeopleCreateFields({
                     {description.text}
                   </p>
                 )}
-                {supported ? (
+                <InitialStatement
+                  id={`${id}-fact`}
+                  admitted={supported}
+                  statement={statement}
+                  read={context}
+                  locale={locale}
+                >
                   <StatementFields
                     heading="parent"
                     localDraft
@@ -192,12 +199,7 @@ export function PeopleCreateFields({
                     }
                     focusReference={focusCopy && focusCopy.holder === id ? focusCopy : undefined}
                   />
-                ) : (
-                  <>
-                    <EditorFailure reason="stale" locale={locale} />
-                    <PartValue part={statement} read={context} locale={locale} />
-                  </>
-                )}
+                </InitialStatement>
                 {removeControl(property, statement, id)}
               </ContentItemFrame>
             </fieldset>

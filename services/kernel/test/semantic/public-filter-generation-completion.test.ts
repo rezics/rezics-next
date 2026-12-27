@@ -4,7 +4,10 @@ import { fixture, nativeProducer, readContext, statement } from './support/publi
 import {
   createPublicFilterSourceBinding,
   readNativePublicFilterPublicationCompletion,
+  withNativePublicFilterRepairReadBatch,
 } from '../../src/semantic/public-filter-source-binding.ts';
+import type { PublicFilterQueriedObservation } from '../../src/semantic/source-binding-port.ts';
+import type { RetainedRepairPage } from '../../src/search/public-filter-custody-contract.ts';
 import { createSubjectSourceKeyPages } from '../../src/semantic/subject-source-key-pages.ts';
 import { createSearchGenerationPublication } from '../../src/search/generation-publication.ts';
 import { createPublicFilterCustody, decodePublicFilterNativeState } from '../../src/search/public-filter-custody.ts';
@@ -788,6 +791,7 @@ test('publication repairs a newer settled Subject writer under its original Sour
     // Book case starts with a settled comparison instead of a prior edit.
     const proposed = await f.create();
     await f.propose(book, proposed);
+    const nextAuthor = await f.create();
     const home = partitionOf(routeOf(book)!);
     await createSubjectIndex(search, prefix, 1);
     const writer = createSearchWriterGuard({
@@ -798,7 +802,8 @@ test('publication repairs a newer settled Subject writer under its original Sour
       source: createRatedSubjectSource(f.db.pool, f.config.routeKey).source,
       listing: subjectListingSource(f.db.pool),
     });
-    for (const subject of [author, proposed, book]) await writer.write(partitionOf(routeOf(subject)!), [subject], 0n);
+    for (const subject of [author, proposed, nextAuthor, book])
+      await writer.write(partitionOf(routeOf(subject)!), [subject], 0n);
     const admitted = await runtime.preparePublication(1, context());
     if (admitted.status !== 'preparing') throw new Error(admitted.reason);
     const { job } = admitted;
@@ -851,17 +856,46 @@ test('publication repairs a newer settled Subject writer under its original Sour
         historicalEffects = await effect();
         const first = await readWriter();
         expect(first.repair_receipt).toBeString();
+        const historical = historicalEffects.find(
+          ({ receipt }) => decodePublicFilterNativeState<SearchRepairWriterReceipt>(receipt).subject === book,
+        );
+        if (!historical) throw new Error('Missing original Book repair effect');
+        const retainedPage = await f.db.pool.query<{ intent: string; queried: string }>(
+          `SELECT p.intent,o.queried FROM search.public_filter_repair_page p
+           JOIN search.public_filter_observation o USING(partition_no,observation)
+           WHERE (p.partition_no,p.observation,p.execution,p.ordinal)=(0,$1,$2,$3)`,
+          [proof.observation, job.job, historical.page],
+        );
+        const page = decodePublicFilterNativeState<RetainedRepairPage>(retainedPage.rows[0]!.intent);
+        const queried = decodePublicFilterNativeState<PublicFilterQueriedObservation>(retainedPage.rows[0]!.queried);
+        const input = { bootstrap: proof.bootstrap, queried, execution: job.job };
+        const step = { ...input, predecessor: page.predecessor };
+        const reopen = () => {
+          const deadline = context();
+          return withNativePublicFilterRepairReadBatch(binding, input, deadline, () =>
+            binding.readRepairStep(step, deadline),
+          );
+        };
+        // The old receipt alone cannot cover this edit. The next settled
+        // writer may prove the original page only in publication settlement.
+        await f.propose(book, nextAuthor);
+        expect(await reopen()).toMatchObject({ reason: 'configuration_changed' });
         await writer.write(home, [book], 0n);
+        expect(await reopen()).toMatchObject({
+          status: 'verified',
+          step: page.sourceStep,
+          receipts: page.repairs.map(({ receipt }) => receipt),
+        });
+        expect((await binding.readRepairStep(step, context())).status).not.toBe('verified');
+        expect(
+          (await binding.readRepairReceipt({ ...input, receipt: page.repairs[0]!.receipt }, context())).status,
+        ).not.toBe('verified');
         const newer = await readWriter();
         expect(newer).toMatchObject({ repair_locator: first.repair_locator, repair_receipt: first.repair_receipt });
         expect(newer.writer_transaction_id).not.toBe(first.writer_transaction_id);
         expect((await completion()).status).toBe('pending');
         expect(await retained()).toEqual(original);
         expect((await subjectGenerations(search, prefix)).active).toBeNull();
-        const historical = historicalEffects.find(
-          ({ receipt }) => decodePublicFilterNativeState<SearchRepairWriterReceipt>(receipt).subject === book,
-        );
-        if (!historical) throw new Error('Missing original Book repair effect');
         const effectKey = [proof.observation, job.job, historical.page, historical.item];
         await f.db.pool.query(
           `DELETE FROM search.public_filter_repair_effect WHERE (partition_no,observation,execution,page,item)=(0,$1,$2,$3,$4)`,

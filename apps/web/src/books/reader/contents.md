@@ -144,7 +144,11 @@ example. Open Chapter 1 directly as a guest. Chapter 2 has the same title as a h
 In [The Lantern Ships](../../stories/book/works/the-lantern-ships.stories.tsx), jump to 1600 of 2000,
 switch to the same passage at 16 or an anthology at 2, or advance through both chapters numbered 1601.
 Open **Harbour lanterns** directly or from Editions. Compare the two Post revisions cited at positions
-4 and 6. The opening excerpt is unlinked.
+4 and 6. For the unlinked opening, use **Copy the opening excerpt link** → **More actions** → **Copy link**.
+In **Propose the excerpt for No. 1**, open **Edit chapter** → **Link a reading**, paste the link and
+confirm the first entry of the expanded edition. The receipt identifies the submitted reading, entry and
+revision. Open its pending proposal and choose **Back to chapter record**. The same reader returns to the
+submitted placement within this visit. No. 1 stays unlinked during review and No. 6 keeps its cited Post.
 Only the expanded afterword cites a manuscript, even though another Chapter has the same title.
 
 ## Finding chapters
