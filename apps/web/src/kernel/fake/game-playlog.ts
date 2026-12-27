@@ -63,10 +63,14 @@ function population() {
   });
 }
 
-function playlog() {
+function playlog(backlog = false) {
   const entries = population();
+  if (backlog) {
+    const subject = gameSummary(gameReleases[3]!.id);
+    Object.assign(entries.at(-1)!, { subject, subjectId: subject.id, state: 'in_progress', finishedAt: null });
+  }
   const sessions = entries.flatMap(({ subject, subjectId, state }, index) => {
-    if (state === 'planned' || index > 6) return [];
+    if (state === 'planned' || (index > 6 && (!backlog || index !== entries.length - 1))) return [];
     const version = index === 3 ? entries[1]!.subject : null;
     return [
       {
@@ -89,18 +93,27 @@ function playlog() {
       },
     ];
   });
+  if (backlog) {
+    const reissue = sessions.at(-1)!;
+    reissue.amount = '12';
+    sessions.push(
+      { ...reissue, id: gameId(8940), state: 'completed', startedAt: date(52), completedAt: date(42), amount: '320' },
+      { ...reissue, id: gameId(8941), state: 'abandoned', startedAt: date(64), amount: null },
+      { ...reissue, id: gameId(8942), state: 'completed', startedAt: date(87), completedAt: date(73), amount: '0' },
+    );
+  }
   const changes = sessions.map((session) => ({
     id: session.id + ':2',
     revision: 2,
     createdAt: session.startedAt,
     intent: { amount: session.amount } as { amount: string | null } | { clear: true },
   }));
-  return { entries, sessions, changes, lost: false, receipts: new Map<string, KernelRecording>() };
+  return { entries, sessions, changes, interrupt: backlog, lost: false, receipts: new Map<string, KernelRecording>() };
 }
 let current: ReturnType<typeof playlog> | undefined;
 
-export function preparePlaylog() {
-  current = playlog();
+export function preparePlaylog(backlog = false) {
+  current = playlog(backlog);
   return () => {
     current = undefined;
   };
@@ -170,6 +183,10 @@ function read(request: Request) {
     return;
   }
   if (pathname === '/v1/progressSessionDiscovery' || pathname === '/v1/progressSessions') {
+    if (current.interrupt && q.get('subjectId') === gameReleases[3]!.id && q.get('profileId') === 'game.release') {
+      current.interrupt = false;
+      return { status: 503, code: 'unavailable' };
+    }
     const selected = presented.filter(
       (s) =>
         (!q.has('profileId') || profile(s.subject.type) === q.get('profileId')) &&

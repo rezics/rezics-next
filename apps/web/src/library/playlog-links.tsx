@@ -1,3 +1,5 @@
+import { PickGame } from './game-backlog/selection';
+import { NextSession } from './game-backlog/next-session';
 import { HistoryIcon, MonitorSmartphoneIcon } from 'lucide-react';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
@@ -36,6 +38,7 @@ export function GameShelfNavigation({
           {view.type === gameRelease ? m.library_playlog_release_history() : m.library_playlog_game_history()}
         </a>
       )}
+      {history && view.type === gameRelease && <NextSession locale={locale} />}
     </nav>
   );
 }
@@ -89,6 +92,9 @@ export function GamePlayLinks({
           true,
         )}
       {measure && <span className="tabular-nums wrap-anywhere">{measure}</span>}
+      {subject.type === gameRelease && progressAdmitted() && (
+        <PickGame entry={entry} name={name} locale={locale} current={() => isCurrent() && progressAdmitted()} />
+      )}
       {subject.type === gameWork &&
         destination(
           subjectViewHref(

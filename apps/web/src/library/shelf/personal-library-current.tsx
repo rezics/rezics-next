@@ -1,3 +1,4 @@
+import { GameSelection, useGameSelection } from '../game-backlog/selection';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import {
@@ -88,6 +89,7 @@ export function PersonalLibraryCurrent({
   const subject = hydrated ? value.subject : initial.sessionSubject;
   const admitted = !search.label;
   const { titleContains, titlePrefix, type, state, orderBy, direction } = address;
+  const games = useGameSelection(search, value.labelPopulationScope, value.dispatch[0]!, value.dispatch[1]!);
   const labelSelectionScope = value.labelSelectionScope;
   const labelSelection = useMemo(
     () =>
@@ -190,27 +192,29 @@ export function PersonalLibraryCurrent({
       </p>
     );
   return (
-    <PersonalShelfLabelSelection.Provider value={labelContext}>
-      <ShelfSummaryAcknowledgement.Provider value={summary.acknowledge}>
-        <PersonalLibraryRead
-          summary={summary}
-          windows={windows}
-          key={scope.generation}
-          subject={subject}
-          address={address}
-          initial={initial}
-          seed={scope.seed}
-          hydrated={hydrated}
-          display={display}
-          {...(presentation ? { presentation } : {})}
-          origin={origin.current.authority}
-          mutationLease={lease.value}
-          input={search}
-          pinsAdmitted={!hydrated || pins}
-          collectionsAdmitted={!hydrated || collections}
-        />
-      </ShelfSummaryAcknowledgement.Provider>
-    </PersonalShelfLabelSelection.Provider>
+    <GameSelection.Provider value={games}>
+      <PersonalShelfLabelSelection.Provider value={labelContext}>
+        <ShelfSummaryAcknowledgement.Provider value={summary.acknowledge}>
+          <PersonalLibraryRead
+            summary={summary}
+            windows={windows}
+            key={scope.generation}
+            subject={subject}
+            address={address}
+            initial={initial}
+            seed={scope.seed}
+            hydrated={hydrated}
+            display={display}
+            {...(presentation ? { presentation } : {})}
+            origin={origin.current.authority}
+            mutationLease={lease.value}
+            input={search}
+            pinsAdmitted={!hydrated || pins}
+            collectionsAdmitted={!hydrated || collections}
+          />
+        </ShelfSummaryAcknowledgement.Provider>
+      </PersonalShelfLabelSelection.Provider>
+    </GameSelection.Provider>
   );
 }
 
