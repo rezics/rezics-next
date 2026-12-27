@@ -11,6 +11,7 @@ import {
   violations,
 } from './statement-edit-application';
 import type { EditorRead, StatementInput } from './statement-editor-contract';
+import { referenceGroupFingerprint } from './reference-reuse';
 import { stageFact, type FactDraft, type FactResult, type FactsCurrent } from './subject-facts';
 
 export type CountChange = {
@@ -20,7 +21,13 @@ export type CountChange = {
   statement: StatementInput | null;
 };
 export type CountCommand = { id: string; changes: CountChange[] };
-export type CountReceipt = { ok: true; property: string; candidate: string | null; revision: number };
+export type CountReceipt = {
+  ok: true;
+  property: string;
+  candidate: string | null;
+  revision: number;
+  endedMaintenance?: FactDraft['countChange'];
+};
 type CountFailure = Extract<FactResult, { ok: false }>;
 export type CountResponse = { results: (CountReceipt | CountFailure)[]; read?: EditorRead };
 
@@ -42,8 +49,58 @@ export function isBookCount(read: FactsCurrent, property: string) {
   );
 }
 
+/** A source link may survive a stop or a manual edit. Only this selection's observation counts. */
+export function maintainedCount(read: FactsCurrent, property: string, source: string | null) {
+  const { subject, maintainedWordCount } = read.public;
+  const selected = subject.statements[property] ?? [];
+  return (
+    property === 'schema:wordCount' &&
+    subject.type === 'schema:Book' &&
+    subject.context === candidateContext &&
+    !!source &&
+    source === maintainedWordCount &&
+    selected.length === 1 &&
+    selected[0]?.id === source &&
+    selected[0].rank !== 'deprecated'
+  );
+}
+
+function amountOf(statement: StatementInput) {
+  const value = statement.value.type === 'value' ? statement.value.content : undefined;
+  if (
+    value &&
+    typeof value === 'object' &&
+    'unit' in value &&
+    value.unit === '1' &&
+    'amount' in value &&
+    typeof value.amount === 'string' &&
+    /^\+?\d+$/.test(value.amount)
+  )
+    return value.amount.replace(/^\+?0*(?=\d)/, '');
+}
+
+/** A new number does not inherit the old evidence. Leave edited and newly added groups alone. */
+export function editCountStatement(draft: FactDraft, statement: StatementInput): FactDraft {
+  const next: FactDraft = { ...draft, statement, countChange: 'set', result: undefined, command: undefined };
+  if (!draft.baseline || draft.statement.value === statement.value) return next;
+  const original = amountOf(draft.baseline);
+  if (original === undefined) return next;
+  if (amountOf(statement) === original) {
+    const saved = draft.countSources;
+    if (saved && statement.references === saved.retained) next.statement = { ...statement, references: saved.original };
+    next.countSources = undefined;
+  } else if (amountOf(draft.statement) === original && statement.references.length) {
+    const previous = new Set(draft.baseline.references.map(referenceGroupFingerprint));
+    const retained = statement.references.filter((group) => !previous.has(referenceGroupFingerprint(group)));
+    if (retained.length !== statement.references.length) {
+      next.countSources = { original: statement.references, retained };
+      next.statement = { ...statement, references: retained };
+    }
+  }
+  return next;
+}
+
 // Start from the visible selection so ordinary review and expectedCandidate still apply.
-// A different figure does not inherit citations for the previous one.
 export function stageCountEstimate(read: FactsCurrent, property: string, amount: number) {
   if (!isBookCount(read, property) || !Number.isSafeInteger(amount) || amount < 0) return null;
   const selected = read.public.subject.statements[property] ?? [];
@@ -51,28 +108,22 @@ export function stageCountEstimate(read: FactsCurrent, property: string, amount:
   const draft = stageFact(read, property, selected[0]?.id ?? null);
   if (!draft) return null;
   draft.countChange = 'set';
-  const value = draft.statement.value;
-  const current = value.type === 'value' ? value.content : undefined;
-  if (
-    current &&
-    typeof current === 'object' &&
-    'unit' in current &&
-    current.unit === '1' &&
-    'amount' in current &&
-    typeof current.amount === 'string' &&
-    /^\+?\d+$/.test(current.amount) &&
-    Number(current.amount) === amount
-  )
-    return draft;
-  draft.statement.value = { type: 'value', content: { amount: `+${amount}`, unit: '1' } };
-  draft.statement.references = [];
-  return draft;
+  if (amountOf(draft.statement) === String(amount)) return draft;
+  return editCountStatement(draft, {
+    ...draft.statement,
+    value: { type: 'value', content: { amount: `+${amount}`, unit: '1' } },
+  });
 }
 
 /** An absent field and a zero-valued statement have different preconditions. Never rebase silently. */
 export function countConflict(read: FactsCurrent, draft: FactDraft) {
   const values = read.public.subject.statements[draft.property] ?? [];
-  return !!draft.countChange && (values.length > 1 || (values[0]?.id ?? null) !== draft.source);
+  return (
+    !!draft.countChange &&
+    (values.length > 1 ||
+      (values[0]?.id ?? null) !== draft.source ||
+      (draft.countChange === 'keep' && !maintainedCount(read, draft.property, draft.source)))
+  );
 }
 
 export function countIsCurrent(read: FactsCurrent, receipt: CountReceipt) {
@@ -217,7 +268,11 @@ export async function sendCountDrafts(
       result.property === draft.property &&
       (result.candidate === null) === (draft.countChange === 'clear')
     ) {
-      receipts.push(result);
+      receipts.push(
+        draft.countChange === 'keep' || maintainedCount(read, draft.property, draft.source)
+          ? { ...result, endedMaintenance: draft.countChange }
+          : result,
+      );
       updates.set(draft, null);
       continue;
     }

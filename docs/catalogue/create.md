@@ -69,6 +69,11 @@ asset version, game element, package or package release. Each button reads just 
 through the same picker as an exact ID search. A missing Type leaves the draft and other choices in place.
 Private related-work visits retain their own offered Types.
 
+For an Asset version, [review local file details](../products/creation/distribution.md#prepare-a-catalogue-draft)
+or enter the measurements by hand. Plain digits use the released unit for triangles, pixel dimensions
+and sprite counts. Conflicting units stay available for repair. The file reader adds only reviewed fields
+within the initial fact limit. The normal definition refresh, validation and confirmation still apply.
+
 Choose the kind and add the details supported by the source. The initial fact menu puts identity, creator,
 licence, format, access and preview fields first when the active Type supports them. Kind selectors use the
 finite alternatives on the released property. Each localized choice writes its exact code, and a changed

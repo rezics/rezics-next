@@ -15,6 +15,7 @@ import {
   gameSubjectMap,
   gameAddon,
   gamePackages,
+  gameContents,
   gameAddOns,
   gameRelated,
   gameReleases,
@@ -265,20 +266,45 @@ export const AdditionalContent: Story = {
     const page = within(canvasElement);
     const name = m.game_additional_content();
     await page.findByRole('list', { name }, { timeout: 15_000 });
-    const last = gameSummary(gameAddOns.at(-1)!.id, getLocale());
+    const last = gameAddOns.at(-1)!;
     const link = await page.findByRole('link', { name });
     await expect(link).toHaveAttribute('href', expect.stringContaining('/contents#game-additional-content'));
     await userEvent.click(link);
     await page.findByRole('link', { name: m.game_create_addon() }, { timeout: 15000 });
-    for (let i = 0; i < 2; i++) {
-      const group = within(page.getByRole('region', { name }));
-      await userEvent.click(await group.findByRole('button', { name: m.work_parts_more() }));
-    }
-    const item = await page.findByRole('link', { name: last.label.value });
+    await page.findByRole('heading', { name: m.game_quests_and_levels() }, { timeout: 15000 });
+    const jump = await page.findByRole('link', { name: m.game_access_title() });
+    await expect(jump).toBeVisible();
+    const group = () => within(page.getByRole('region', { name }));
+    // A separately fetched relation page can carry the fallback label for the same Subject.
+    const findAddon = (id: string) => {
+      const labels = [gameSummary(id, getLocale()).label.value, gameSummary(id).label.value];
+      return group().findByRole('link', { name: (label) => labels.includes(label) }, { timeout: 15000 });
+    };
+    await userEvent.click(await group().findByRole('button', { name: m.work_parts_more() }));
+    await findAddon(gameAddOns[20]!.id);
+    await userEvent.click(group().getByRole('button', { name: m.work_parts_more() }));
+    const item = await findAddon(last.id);
     const target = new URL(item.getAttribute('href')!, document.baseURI);
-    await expect(target.pathname).toBe(subjectHref({ id: last.id, label: last.label.value }, getLocale()).href);
+    await expect(target.pathname).toBe(subjectHref({ id: last.id, label: item.textContent! }, getLocale()).href);
     await expect(target.searchParams.get('via')).toContain('/contents#game-item-addon-' + last.id);
     await expect(item).not.toHaveAttribute('target');
+    await userEvent.click(jump);
+    const channels = page.getByRole('heading', { name: m.game_access_title() });
+    await expect(channels).toHaveFocus();
+    await userEvent.click(within(channels.parentElement!).getByRole('link', { name: m.subject_contents() }));
+    await expect(jump).toHaveFocus();
+    await expect(await findAddon(last.id)).toHaveAttribute('href', target.pathname + target.search);
+    const act = gameSummary(gameContents[1]!.id, getLocale());
+    const arc = page.getByRole('link', { name: act.label.value });
+    const via = new URL(arc.getAttribute('href')!, document.baseURI).searchParams.get('via');
+    await expect(via).toContain('/contents#game-item-arc-' + act.id);
+    await userEvent.click(arc);
+    const back = await page.findByRole('link', { name: m.recording_reader_return() }, { timeout: 15000 });
+    await expect(back).toHaveAttribute('href', via);
+    await userEvent.click(back);
+    await page.findByRole('heading', { name: m.game_quests_and_levels() }, { timeout: 15000 });
+    await waitFor(() => expect(page.getByRole('link', { name: act.label.value })).toHaveFocus(), { timeout: 15000 });
+    await expect(await findAddon(last.id)).toHaveAttribute('href', target.pathname + target.search);
   },
 };
 export const ReviewExcerpt: Story = {
@@ -653,7 +679,26 @@ export const Credits: Story = {
     await expect(within(voice).getByRole('link', { name: 'Sam Rivera' })).toBeVisible();
   },
 };
-export const Contents: Story = { name: 'All content and channels', args: { view: 'contents' } };
+export const Contents: Story = {
+  name: 'All content and channels',
+  args: { view: 'contents' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await page.findByRole('heading', { name: m.game_quests_and_levels() }, { timeout: 15000 });
+    await page.findByRole('list', { name: m.game_additional_content() }, { timeout: 15000 });
+  },
+};
+export const ContentsWithoutChannels: Story = {
+  name: 'Contents without a usable external link',
+  args: { entry: 'visitor', state: 'invalid-channels', view: 'contents' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await page.findByRole('list', { name: m.game_additional_content() }, { timeout: 15000 });
+    await expect(page.getByRole('heading', { name: m.arc_reader_title() })).toBeVisible();
+    await expect(page.queryByRole('link', { name: m.game_access_title() })).toBeNull();
+    await expect(page.queryByRole('heading', { name: m.game_access_title() })).toBeNull();
+  },
+};
 export const PlayChannels: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {

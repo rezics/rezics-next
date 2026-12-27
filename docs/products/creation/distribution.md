@@ -65,6 +65,30 @@ fingerprint. A change to one licence can require a fresh sheet even when all fil
 
 ## Prepare a catalogue draft
 
-For your own [assets](assets.md), start a catalogue draft from selected local files or a
-public Fab listing. Review names, file locations, credits and rights before sharing.
-Preparing a local draft uploads nothing.
+In Web, sign in and choose **Create subject** → **Assets and packages** → **Asset version**.
+Name the revision, enter its data language and check for an existing match. Use a separate
+version entry for each [asset](assets.md) you want people to find independently.
+
+1. Under **Initial cited facts**, choose **Use file details** and select one GLB or PNG
+   up to 64 MiB. The browser reads that file locally. It never opens linked files or URLs.
+   You can also add each field by hand using ordinary digits for counts and dimensions.
+2. Check the byte size and measurements. For a local GLB, the reader counts triangles
+   once per mesh definition. A 3,000-triangle mesh placed 20 times contributes 3,000
+   here. Check warnings about extensions or missing resources in your editor.
+   For a PNG, verify the header dimensions and choose the image's actual role.
+   For a 128 × 64 px **Sprite**, enter 4 columns and 2 rows only if you know the layout.
+   The 32 × 32 px estimate assumes no gaps or margins. Leave both counts blank if unsure.
+3. Enter the version and choose one **File format** value. For example, a GLB can be
+   recorded as `model/gltf-binary` or `GLB`. Search matches that exact spelling.
+   **Add to draft** copies the selected facts. It leaves existing fields intact. Cancel
+   to discard the suggestions. The file, its name, local paths and digest stay private.
+4. Choose **Version of asset** under **Add**, then **Add Version of asset** to link the parent.
+   Add creator, licence and source evidence separately. **Review subject** shows the
+   proposed record. Only **Create subject** submits it. Once the version is searchable,
+   try the [model or sprite filters](assets.md#find-a-model-or-sprite-sheet).
+
+For a model with separate buffers and textures or a package of files, use the
+[local intake command](../../../packages/distribution/INTAKE.md) to prepare a private report.
+The [Blender add-on](../../../examples/assets/blender/README.md) helps prepare the command.
+Review names, file locations, credits and rights before sharing any draft, including one
+prepared from a public Fab listing.

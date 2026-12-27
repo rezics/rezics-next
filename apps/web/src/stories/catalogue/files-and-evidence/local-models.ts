@@ -111,3 +111,52 @@ export function localModels(): [File, File] {
 export function incompleteModel() {
   return new File(['{}'], 'incomplete.gltf', { type: 'model/gltf+json' });
 }
+
+// One striped life ring, repeated in four rows of five.
+export function repeatedModel(): File {
+  const vertices: number[] = [];
+  for (let i = 0; i < 60; i++) {
+    const color = i % 15 < 4 ? [1, 0.96, 0.86] : [1, 0.09, 0.01];
+    function point(segment: number, step: number) {
+      const angle = (segment * 2 * Math.PI) / 60;
+      const tube = (step * 2 * Math.PI) / 25;
+      const radius = 0.75 + 0.25 * Math.cos(tube);
+      return [radius * Math.cos(angle), radius * Math.sin(angle), 0.25 * Math.sin(tube), ...color];
+    }
+    for (let j = 0; j < 25; j++) {
+      const a = point(i, j);
+      const b = point(i + 1, j);
+      const c = point(i + 1, j + 1);
+      const d = point(i, j + 1);
+      vertices.push(...a, ...b, ...c, ...a, ...c, ...d);
+    }
+  }
+
+  const bin = new Float32Array(vertices);
+  const depth = Math.fround(0.25 * Math.sin((12 * Math.PI) / 25));
+  const attribute = { bufferView: 0, componentType: 5126, count: vertices.length / 6, type: 'VEC3' };
+  const nodes = Array.from({ length: 20 }, (_, i) => ({
+    mesh: 0,
+    translation: [(i % 5) * 2.4, Math.floor(i / 5) * 2.4, 0],
+  }));
+  const json = JSON.stringify({
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: nodes.map((_, i) => i) }],
+    nodes,
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, COLOR_0: 1 }, material: 0 }] }],
+    materials: [{ pbrMetallicRoughness: { metallicFactor: 0 } }],
+    buffers: [{ byteLength: bin.byteLength }],
+    bufferViews: [{ buffer: 0, byteLength: bin.byteLength, byteStride: 24 }],
+    accessors: [
+      { ...attribute, min: [-1, -1, -depth], max: [1, 1, depth] },
+      { ...attribute, byteOffset: 12 },
+    ],
+  });
+
+  // GLB 2.0 with a space-padded ASCII JSON chunk and a single embedded BIN chunk.
+  const padded = json.padEnd(Math.ceil(json.length / 4) * 4);
+  const header = new Uint32Array([0x46546c67, 2, 28 + padded.length + bin.byteLength, padded.length, 0x4e4f534a]);
+  const chunk = new Uint32Array([bin.byteLength, 0x004e4942]);
+  return new File([header, padded, chunk, bin], 'life-rings.glb', { type: 'model/gltf-binary' });
+}
