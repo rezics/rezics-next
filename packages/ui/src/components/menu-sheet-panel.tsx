@@ -137,6 +137,7 @@ export function MenuSheet({
                   data-variant={entry.type}
                   className="ui-menu-row min-h-11"
                   disabled={entry.disabled}
+                  focusableWhenDisabled={entry.keepOpen === true}
                   aria-current={entry.current ? 'page' : undefined}
                   onClick={() => select(entry)}
                 >
