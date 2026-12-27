@@ -124,6 +124,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
 
   const add = (places: Place[], comment = '', label?: string) => (
     <Button
+      className="ui-control-sm"
       variant="outline"
       size="sm"
       aria-haspopup="dialog"
@@ -145,6 +146,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
 
   const control = rows.length > 0 && (
     <Button
+      className="ui-control-sm"
       size="sm"
       variant="outline"
       disabled={disabled}
@@ -198,7 +200,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    className="aria-disabled:opacity-35 max-sm:min-w-11"
+                    className="ui-touch-target aria-disabled:opacity-35"
                     title={label}
                     aria-label={label + ' · ' + ordinal}
                     focusableWhenDisabled
@@ -244,6 +246,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
                         <span className="sr-only"> · {ordinal}</span>
                       </label>
                       <Button
+                        className="ui-control-sm"
                         variant="ghost"
                         size="sm"
                         disabled={busy}
@@ -286,6 +289,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
             </p>
             <div className="flex flex-wrap justify-between gap-2">
               <Button
+                className="ui-control"
                 variant="outline"
                 disabled={busy}
                 onClick={() => {
@@ -296,7 +300,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
               >
                 {preview ? m.library_collection_edit() : m.library_report_more()}
               </Button>
-              <Button disabled={busy} onClick={() => void review()}>
+              <Button className="ui-control" disabled={busy} onClick={() => void review()}>
                 {preview ? (
                   <>
                     <DownloadIcon aria-hidden />
