@@ -1,7 +1,8 @@
-import { documentText, type DocumentSnapshot } from '@rezics/document';
+import { documentText, serializeDocument, type DocumentSnapshot } from '@rezics/document';
+import { referenceComponent } from './reference-model';
 import { isKnowledgeId, type KnowledgeDocumentReceipt } from './private-knowledge';
 import type { FolderStep } from './folder-plan';
-import { folderLimits, parentPath, type FolderSource } from './folder-source';
+import { parentPath, type FolderSource } from './folder-source';
 import type { FolderDestination } from './folder-transfer';
 
 // A local index, never a command. Even an acknowledged address is only a hint for a new read.
@@ -48,7 +49,7 @@ export async function readFolderRecord(file: File, viewer: string, notebookId: s
     record.notebookId !== notebookId ||
     !isKnowledgeId(record.subjectId) ||
     !Array.isArray(record.files) ||
-    record.files.length > folderLimits.entries ||
+    record.files.length > maxPages ||
     !record.files.every(validNote) ||
     new Set(record.files).size !== record.files.length ||
     !Array.isArray(record.pages) ||
@@ -94,10 +95,11 @@ export async function readFolderRecord(file: File, viewer: string, notebookId: s
 export async function folderFingerprint(body: DocumentSnapshot) {
   const content = body.doc.content ?? [];
   const paragraphs = content.filter((node) => node.type === 'paragraph');
-  if (!paragraphs.length || content.slice(paragraphs.length).some((node) => node.type !== 'extensionBlock'))
+  if (!paragraphs.length || content.slice(paragraphs.length).some((node) => !referenceComponent(node)))
     throw new Error();
-  const text = documentText({ ...body, doc: { ...body.doc, content: paragraphs } });
-  const bytes = new TextEncoder().encode(JSON.stringify([paragraphs.map((node) => node.attrs?.id), text]));
+  const literal = { ...body, doc: { ...body.doc, content: paragraphs } };
+  const text = documentText(literal);
+  const bytes = new TextEncoder().encode(serializeDocument(literal));
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return { text, fingerprint: Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('') };
 }
@@ -114,13 +116,14 @@ export async function prepareFolderRecord(
     const { fingerprint } = await folderFingerprint(step.body);
     pages.set(step.path, { path: step.path, fingerprint });
   }
-  if (pages.size > maxPages) throw new RangeError();
+  const files = [...new Set([...(previous?.files ?? []), ...source.notes.map((n) => n.path)])];
+  if (pages.size > maxPages || files.length > maxPages) throw new RangeError();
   return {
     format: 'rezics-folder-1',
     viewer,
     notebookId: destination.notebookId,
     subjectId: destination.subjectId,
-    files: source.notes.map((n) => n.path),
+    files,
     pages: [...pages.values()],
   };
 }

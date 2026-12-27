@@ -2,7 +2,6 @@ import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { noteTitle, parentPath, type FolderNote } from './folder-source';
 import { writeReference, type ReferenceDraft } from './reference-model';
 import type { KnowledgeDocumentReceipt } from './private-knowledge';
-
 import { linkKey } from './folder-record';
 import type { FolderRecovery } from './folder-recovery';
 

@@ -7,7 +7,7 @@ import { portableWritingLimits } from '../threads/portable-writing';
 import { m } from '../paraglide/messages.js';
 import { knowledgeControl, KnowledgeDetails, knowledgeSummary, knowledgeActionLink } from './workspace';
 import type { FolderSource } from './folder-source';
-import { linkKey } from './folder-record';
+import { linkKey, pageParent } from './folder-record';
 import type { FolderRecovery } from './folder-recovery';
 import { displayPath, findingLabels } from './folder-return';
 import { missingLinks, type FolderStep } from './folder-plan';
@@ -24,7 +24,14 @@ export function FolderReview({
   selected: Set<string>;
   change: (next: Set<string>) => void;
 }) {
-  const free = source.notes.filter((note) => !recovery?.findings.has(note.path));
+  const free = source.notes.filter(({ path }) => {
+    if (!recovery) return true;
+    if (recovery.findings.has(path)) return false;
+    for (let parent = pageParent(path); parent; parent = pageParent(parent)) {
+      if (recovery.findings.has(parent) && !recovery.verified.has(parent)) return false;
+    }
+    return true;
+  });
   const all = free.every((note) => selected.has(note.path));
   const labels = findingLabels();
   const previous = new Set(recovery?.record.files);
@@ -38,7 +45,7 @@ export function FolderReview({
   };
   return (
     <>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <bdi className="font-semibold">{source.name}</bdi>
         {!!free.length && (
           <Button
@@ -46,10 +53,15 @@ export function FolderReview({
             variant="ghost"
             onClick={() => change(new Set(all ? [] : [...selected, ...free.map((item) => item.path)]))}
           >
-            {all ? m.notes_import_none() : m.knowledge_memo_insert_all()}
+            {all
+              ? m.collection_workbench_clear_selection()
+              : free.length < notes.length
+                ? m.knowledge_folder_eligible()
+                : m.knowledge_memo_insert_all()}
           </Button>
         )}
       </div>
+      {!!source.notes.length && !notes.length && <p role="status">{m.knowledge_folder_complete()}</p>}
       {!source.notes.length && <p role="status">{m.notes_import_empty()}</p>}
       {!!source.skipped.length && (
         <KnowledgeDetails label={m.notes_import_skipped() + ' (' + source.skipped.length + ')'}>
