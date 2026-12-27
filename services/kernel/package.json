@@ -57,7 +57,7 @@
     "sharp": "0.35.6",
     "spdx-license-ids": "3.0.24",
     "stripe": "23.4.0",
-    "structured-headers": "2.1.1",
+    "structured-headers": "2.1.2",
     "thumbhash": "0.1.1",
     "typebox": "1.4.12",
     "@rezics/progress": "workspace:*",

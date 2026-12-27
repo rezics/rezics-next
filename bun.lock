@@ -26,9 +26,9 @@
       "dependencies": {
         "@cloudflare/vite-plugin": "2.2.3",
         "@cloudflare/workers-types": "5.20261223.1",
-        "@fontsource-variable/geist-mono": "6.0.0",
+        "@fontsource-variable/geist-mono": "6.0.1",
         "@fontsource-variable/manrope": "6.0.0",
-        "@fontsource-variable/source-serif-4": "6.0.0",
+        "@fontsource-variable/source-serif-4": "6.0.1",
         "@inlang/paraglide-js": "3.5.1",
         "@inlang/plugin-json": "5.1.70",
         "@rezics/auth-contract": "workspace:*",
@@ -66,7 +66,7 @@
       "name": "@rezics/browser-workspace",
       "version": "0.1.0",
       "dependencies": {
-        "@fontsource-variable/geist-mono": "6.0.0",
+        "@fontsource-variable/geist-mono": "6.0.1",
         "@fontsource-variable/manrope": "6.0.0",
         "@rezics/browser-contract": "workspace:*",
         "@rezics/ui": "workspace:*",
@@ -124,7 +124,7 @@
       "name": "@rezics/browser-scripts",
       "version": "0.1.0",
       "dependencies": {
-        "@fontsource-variable/geist-mono": "6.0.0",
+        "@fontsource-variable/geist-mono": "6.0.1",
         "@fontsource-variable/manrope": "6.0.0",
         "@rezics/browser-sdk": "workspace:*",
         "@rezics/distribution": "workspace:*",
@@ -265,7 +265,7 @@
       "name": "@rezics/vault-app",
       "version": "0.1.0",
       "dependencies": {
-        "@fontsource-variable/geist-mono": "6.0.0",
+        "@fontsource-variable/geist-mono": "6.0.1",
         "@fontsource-variable/manrope": "6.0.0",
         "@peculiar/asn1-schema": "3.3.0",
         "@peculiar/x509": "3.1.0",
@@ -296,7 +296,7 @@
         "@types/chrome": "0.3.10",
         "@types/react": "19.3.4",
         "@types/react-dom": "19.3.0",
-        "oidc-provider": "9.16.3",
+        "oidc-provider": "9.16.4",
         "playwright": "1.66.1",
         "storybook": "11.1.0",
         "tailwindcss": "4.3.5",
@@ -311,14 +311,14 @@
         "@base-ui/react": "1.10.0",
         "@cloudflare/vite-plugin": "2.2.3",
         "@cloudflare/workers-types": "5.20261223.1",
-        "@fontsource-variable/geist-mono": "6.0.0",
+        "@fontsource-variable/geist-mono": "6.0.1",
         "@fontsource-variable/manrope": "6.0.0",
-        "@fontsource-variable/source-serif-4": "6.0.0",
+        "@fontsource-variable/source-serif-4": "6.0.1",
         "@fontsource/noto-serif-jp": "6.0.0",
         "@fontsource/noto-serif-kr": "6.0.0",
         "@fontsource/noto-serif-sc": "6.0.0",
         "@fontsource/noto-serif-tc": "6.0.0",
-        "@fontsource/source-serif-4": "6.0.0",
+        "@fontsource/source-serif-4": "6.0.1",
         "@inlang/paraglide-js": "3.5.1",
         "@inlang/plugin-json": "5.1.70",
         "@jsquash/webp": "1.5.0",
@@ -343,7 +343,7 @@
         "@rezics/reader": "workspace:*",
         "@rezics/ui": "workspace:*",
         "@tailwindcss/vite": "4.3.5",
-        "@tanstack/react-query": "5.108.10",
+        "@tanstack/react-query": "5.108.11",
         "@tanstack/react-router": "1.172.1",
         "@tanstack/react-router-ssr-query": "1.167.4",
         "@tanstack/react-start": "1.170.3",
@@ -537,7 +537,7 @@
       "dependencies": {
         "canonicalize": "5.1.0",
         "fflate": "0.8.4",
-        "markdown-it": "15.2.1",
+        "markdown-it": "15.2.2",
         "prosemirror-markdown": "1.14.3",
         "prosemirror-model": "1.26.0",
         "prosemirror-schema-basic": "1.2.5",
@@ -670,9 +670,9 @@
       "name": "@rezics/ui",
       "dependencies": {
         "@base-ui/react": "1.10.0",
-        "@fontsource-variable/geist-mono": "6.0.0",
+        "@fontsource-variable/geist-mono": "6.0.1",
         "@fontsource-variable/manrope": "6.0.0",
-        "@fontsource-variable/source-serif-4": "6.0.0",
+        "@fontsource-variable/source-serif-4": "6.0.1",
         "@shadcn/react": "0.3.1",
         "class-variance-authority": "0.7.1",
         "cmdk": "1.1.1",
@@ -690,7 +690,7 @@
         "tailwind-variants": "4.2.1",
         "thumbhash": "0.1.1",
         "tw-animate-css": "1.5.0",
-        "yet-another-react-lightbox": "3.33.2",
+        "yet-another-react-lightbox": "3.33.3",
       },
       "devDependencies": {
         "@storybook/addon-a11y": "11.1.0",
@@ -843,7 +843,7 @@
         "sharp": "0.35.6",
         "spdx-license-ids": "3.0.24",
         "stripe": "23.4.0",
-        "structured-headers": "2.1.1",
+        "structured-headers": "2.1.2",
         "thumbhash": "0.1.1",
         "typebox": "1.4.12",
       },
@@ -898,7 +898,7 @@
     "@xmcl/unzip": "2.2.0",
     "@xmcl/yauzl": "2.10.0",
     "get-uri": "8.0.3",
-    "tar": "8.2.1",
+    "tar": "8.2.2",
     "ws": "8.23.4",
   },
   "packages": {
@@ -1262,11 +1262,11 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.13", "", {}, "sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg=="],
 
-    "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@6.0.0", "", {}, "sha512-xdi6aauEbw+BpLHJbgjR3Q1nV1cuCeXMmYW+UWIGYGjFFPd4/dRkLJsQrRS5i2Oz/8wpGs+He7+KM2KcvAWMQw=="],
+    "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@6.0.1", "", {}, "sha512-Co7agl6kVwqt2vxr8w+FNJ00PeGAwctARJOR4zEVJfQwRxIl88ZZ65CmnUhDABkdnWKF3JLh1hLUYXQCiBc8JA=="],
 
     "@fontsource-variable/manrope": ["@fontsource-variable/manrope@6.0.0", "", {}, "sha512-O4giCPekPifcPoOHtKctNVySRelMBhV90JWQr5hWvU/nwRndJ2vl18owMAxeGh4mn2FY2L4+nEyBKLt2wxm9nQ=="],
 
-    "@fontsource-variable/source-serif-4": ["@fontsource-variable/source-serif-4@6.0.0", "", {}, "sha512-i6JxhZAlKfcba3twICp/GYWIBB5Yg+0CipG0hugNdfsvAdSJe17LDbo8HGSpqJKQeV9MiGxlt7W6DvQq70OaBg=="],
+    "@fontsource-variable/source-serif-4": ["@fontsource-variable/source-serif-4@6.0.1", "", {}, "sha512-+LXvXcLgNWzHAucVg1A5Xf8v0Spq46JuVbHgyUxX6nisf1rdz2oFjdLKznTJWewmmV8D8qF6Hf+mAJVNA7b4eQ=="],
 
     "@fontsource/noto-serif-jp": ["@fontsource/noto-serif-jp@6.0.0", "", {}, "sha512-yEHun2SfItYSpCpuZcb7M2c6+wRguimDALPyOfKrYZk0hVp/T6YgtKbh9izwfC/E1xoZzopQHczDTRRIFL56LA=="],
 
@@ -1276,7 +1276,7 @@
 
     "@fontsource/noto-serif-tc": ["@fontsource/noto-serif-tc@6.0.0", "", {}, "sha512-G5o4PX6RZix7FlfyYoF8nydQUEDdrs5fduaY17d7KyNJpBNOzBbyYlFYutj7vFrMDqvj03xlcej78XYMTuL8tw=="],
 
-    "@fontsource/source-serif-4": ["@fontsource/source-serif-4@6.0.0", "", {}, "sha512-z0C4PdYqLIb2Q5mxnTn+2kqPFIM35UYUgr2EFOXbkLRJGpFctHGuCBIc9frfJzxld4F92rUi08oe0Qfzmsl9UQ=="],
+    "@fontsource/source-serif-4": ["@fontsource/source-serif-4@6.0.1", "", {}, "sha512-X2Q3YQ0fbxdDIpuA3ODNrwwAZDDV/DOiTVuaFzdctrvqOQRPhkPUjeLQclngzjm3geED4viX9YFVOehQpKV8dQ=="],
 
     "@go-task/cli": ["@go-task/cli@3.55.0", "", { "dependencies": { "jszip": "3.10.2", "proxy-agent": "8.0.2", "tar": "7.5.22" }, "hasInstallScript": true, "bin": { "task": "run-task.js" } }, "sha512-bUGhA05XTTmDj5PqULRMRaczyxS1Pq86B/lrLSVCPg/StMjEZjNIumMo0tNdsOO0E5YuOHoUHYKdZi1WalTFhw=="],
 
@@ -2052,9 +2052,9 @@
 
     "@tanstack/history": ["@tanstack/history@1.162.6", "", {}, "sha512-2OhfbIrTd4op25wMunjAIqdBpTzcI5aBMy95x+5XdRJdtqKcP2/M/A0ODKmcfCz7GriNsOX24UYt2zK3qJY+0A=="],
 
-    "@tanstack/query-core": ["@tanstack/query-core@5.108.10", "", {}, "sha512-/zvNRtTcdAwooC1zwUYbKBGS+/hEb2cBDqYK7fNjVIa4MiNlURN6LL4Eagb3ZQexJoIGcgSq8j2rW4SyFMFGEg=="],
+    "@tanstack/query-core": ["@tanstack/query-core@5.108.11", "", {}, "sha512-+sNEl9tmsH9Zb2uQYH72ykLzINthofxFpaJP0F4vXpER7ok+EDXeJDq4bv50rMEpADd/RsTWuVkFecUOmnfbhQ=="],
 
-    "@tanstack/react-query": ["@tanstack/react-query@5.108.10", "", { "dependencies": { "@tanstack/query-core": "5.108.10" }, "peerDependencies": { "@types/react": "^18 || ^19", "react": "^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-HkZpBMJxoi8ueAC2Zyz3QjcOIB6I0S6F2fkF07tH4M0SigD84rr+5VrIcavhfXgP9ihm67RE8WOiP53EpgzM6w=="],
+    "@tanstack/react-query": ["@tanstack/react-query@5.108.11", "", { "dependencies": { "@tanstack/query-core": "5.108.11" }, "peerDependencies": { "@types/react": "^18 || ^19", "react": "^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-ehgquVaqgCi8s+HfFvqKx/EZkiO3+RdO969OsdRI5EyIN1jiHXRGymWcGyOapIaP+573eNsqOaNwzprciAKJNg=="],
 
     "@tanstack/react-router": ["@tanstack/react-router@1.172.1", "", { "dependencies": { "@tanstack/history": "1.162.6", "@tanstack/react-store": "^0.11.2", "@tanstack/router-core": "1.173.1" }, "peerDependencies": { "react": ">=18.0.0 || >=19.0.0", "react-dom": ">=18.0.0 || >=19.0.0" } }, "sha512-cRY0gMcz/FgmlETzTMcQwG0UDRSo3Ujdct0mmFxYly3qJ7BVLXsLTd8NBEmO+SwfziS1qXcVKlMEIQShD9FpuA=="],
 
@@ -3270,7 +3270,7 @@
 
     "maplibre-gl": ["maplibre-gl@6.23.1", "", { "dependencies": { "@mapbox/point-geometry": "^1.1.0", "@mapbox/tiny-sdf": "^2.3.0", "@mapbox/unitbezier": "^1.0.0", "@mapbox/vector-tile": "^3.0.0", "@maplibre/geojson-vt": "^7.0.1", "@maplibre/maplibre-gl-style-spec": "^27.6.0", "@maplibre/mlt": "^1.6.0", "@maplibre/vt-pbf": "^4.3.5", "@types/geojson": "^7946.0.16", "bidi-js": "^1.1.0", "earcut": "^3.2.5", "gl-matrix": "^3.4.4", "kdbush": "^4.1.0", "murmurhash-js": "^1.0.0", "pbf": "^5.2.1", "potpack": "^2.1.0", "tinyqueue": "^3.0.0", "zustand": "^5.1.0" } }, "sha512-9vAWeyIugeEHxp64//YDmnQmM7jEBzpxrw6iZVqwYrDo8BSz1/9H5Dy3OzlaizwDVaZEXP5pf3BvNHZOlkMm9Q=="],
 
-    "markdown-it": ["markdown-it@15.2.1", "", { "dependencies": { "argparse": "^3.0.4", "entities": "^8.1.0", "linkify-it": "^6.1.2", "mdurl": "^2.1.0", "punycode.js": "^2.3.1", "uc.micro": "^3.0.0" }, "bin": { "markdown-it": "bin/markdown-it.mjs" } }, "sha512-PCYTS+RkUhupN3irJZ6xM2abuE0cBdG+Ppyxf+UTOd6t5m4zCS+iBcy2tkOSPmSxcpYRR7VvdIKP1HIf23GbrQ=="],
+    "markdown-it": ["markdown-it@15.2.2", "", { "dependencies": { "argparse": "^3.0.4", "entities": "^8.1.0", "linkify-it": "^6.1.2", "mdurl": "^2.1.0", "punycode.js": "^2.3.1", "uc.micro": "^3.0.0" }, "bin": { "markdown-it": "bin/markdown-it.mjs" } }, "sha512-pGN/uzpFJntXypDJ9SCeQaeDqppePXLyoXEjLWG1d0M5HEkMWCXyAG41SDoWZN80alIzb7HnbURo4ixRWiV32A=="],
 
     "matcher": ["matcher@3.0.0", "", { "dependencies": { "escape-string-regexp": "^4.0.0" } }, "sha512-OkeDaAZ/bQCxeFAozM55PKcKU0yJMPGifLwV4Qgjitu+5MoAfSQN4lsLJeXZ1b8w0x+/Emda6MZgXS1jvsapng=="],
 
@@ -3434,7 +3434,7 @@
 
     "ofetch": ["ofetch@1.5.1", "", { "dependencies": { "destr": "^2.0.5", "node-fetch-native": "^1.6.7", "ufo": "^1.6.1" } }, "sha512-2W4oUZlVaqAPAil6FUg/difl6YhqhUR7x2eZY4bQCko22UXg3hptq9KLQdqFClV+Wu85UX7hNtdGTngi/1BxcA=="],
 
-    "oidc-provider": ["oidc-provider@9.16.3", "", { "dependencies": { "debug": "^4.4.3", "jose": "^6.2.17", "koa": "^3.3.0" } }, "sha512-5Qps3HsU4Nn42BED8JCA4aovHvN0pl5s/+F4dOUzuCmBnvCBq648pKAauHs2Fy4+vNqjrmH2b4Z7QtE54g//KA=="],
+    "oidc-provider": ["oidc-provider@9.16.4", "", { "dependencies": { "debug": "^4.4.3", "jose": "^6.3.1", "koa": "^3.3.1" } }, "sha512-omQyOHpjwOWgoEa7oUM4+vnmPgeCrgJ9MAvspkEBAjmPOv/FKulcFNlsZAp0VrXJP6CuvwT61KRwHTqfH18lvQ=="],
 
     "on-finished": ["on-finished@2.4.2", "", { "dependencies": { "ee-first": "1.1.1" } }, "sha512-ATWUv387i+nLD49EiDoOft5scf32Vsdz3ktrQJG9bi7jRFmaXTssvyvj1EmeKVVgvesbqUtvQQvaS2TpTukAZQ=="],
 
@@ -3874,7 +3874,7 @@
 
     "strnum": ["strnum@2.5.1", "", { "dependencies": { "anynum": "^1.0.1" } }, "sha512-UM4nTLWzQiDBseVxUGxN0wJzIk0UU89Qi7pKXz9qISo+lhviJikTuikBsK/oFRlpvYHvSdz0TVoLyQ+sEpYwxA=="],
 
-    "structured-headers": ["structured-headers@2.1.1", "", {}, "sha512-Ub9mpW7mtzUC7yM7Vrl+CwvHvXa4WhKWROUM9YKmkOsI55dMSg2rhiA7Q5vwRixQk1ndQ2m8YiM6YhO+GJn9LQ=="],
+    "structured-headers": ["structured-headers@2.1.2", "", {}, "sha512-qguEvNKhzYRW5PgSO5QNKrLAaabAFDiHvaK7ysumSv+pqgXZHbVxrUCr5EhAl4Qxr5QrTFLxQkFQghNYg77Ulw=="],
 
     "style-mod": ["style-mod@4.1.5", "", {}, "sha512-WQ2llCZa9sZSkJA+aOwpg5DkfbAXFKGh//t3MRTBeruFiSBC+GXUmbBzrw3bXyboCWAbtCW9InDfBsXrRD/rAg=="],
 
@@ -3896,7 +3896,7 @@
 
     "tapable": ["tapable@2.3.6", "", {}, "sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA=="],
 
-    "tar": ["tar@8.2.1", "", {}, "sha512-UEFA/1FvBZJDftJjqng+aNGmjCOno9kKg2dpKeXDFwn08CwPCfkPOsVj1ChABiMDs/BMPvRMo11KAsKAxh+C5A=="],
+    "tar": ["tar@8.2.2", "", {}, "sha512-SD0n5qq4mQyn/g6I2TpxzUPzMiCquZOH2E6dRmJ/E9PfV6XFz9Al2lKnGjFIBEVG69k8xnkBCmw+RmD1y7M90w=="],
 
     "tar-stream": ["tar-stream@3.3.0", "", { "dependencies": { "b4a": "^1.9.0", "bare-fs": "^4.8.2", "fast-fifo": "^1.3.2", "streamx": "^2.28.1" } }, "sha512-rQZZfW2Q4YDCFJyP8KFDG+gfMzcOHaMYq0gb9jzH2gsK0P5qXVpu+UoKE1qaZcs3/R6QVkJr2228nlZoM1V5PA=="],
 
@@ -4120,7 +4120,7 @@
 
     "yazl": ["yazl@3.3.1", "", { "dependencies": { "buffer-crc32": "^1.0.0" } }, "sha512-BbETDVWG+VcMUle37k5Fqp//7SDOK2/1+T7X8TD96M3D9G8jK5VLUdQVdVjGi8im7FGkazX7kk5hkU8X4L5Bng=="],
 
-    "yet-another-react-lightbox": ["yet-another-react-lightbox@3.33.2", "", { "peerDependencies": { "@types/react": "^16 || ^17 || ^18 || ^19", "@types/react-dom": "^16 || ^17 || ^18 || ^19", "react": "^16.8.0 || ^17 || ^18 || ^19", "react-dom": "^16.8.0 || ^17 || ^18 || ^19" }, "optionalPeers": ["@types/react", "@types/react-dom"] }, "sha512-cbNhjcWfadaQXfrJh5iP9YMJFGC03Q7YIhG9OTH2hm0ZPW02fhroc5H4yHwA1Dm/pnhx7zgx+ra6dpwdRiPQYA=="],
+    "yet-another-react-lightbox": ["yet-another-react-lightbox@3.33.3", "", { "peerDependencies": { "@types/react": "^16 || ^17 || ^18 || ^19", "@types/react-dom": "^16 || ^17 || ^18 || ^19", "react": "^16.8.0 || ^17 || ^18 || ^19", "react-dom": "^16.8.0 || ^17 || ^18 || ^19" }, "optionalPeers": ["@types/react", "@types/react-dom"] }, "sha512-dqgOKXJXiLj0aJw09erW26WlVv990hXKSyP4vHCK4IuPJ1sjyCIZ15zW3obRl/zQ7QqVBfBBMePe1XovI5yHFg=="],
 
     "yocto-queue": ["yocto-queue@1.2.2", "", {}, "sha512-4LCcse/U2MHZ63HAJVE+v71o7yOdIe4cZ70Wpf8D/IyjDKYQLV5GD46B+hSTjJsvV5PztjvHoU580EftxjDZFQ=="],
 
