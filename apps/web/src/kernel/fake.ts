@@ -43,7 +43,6 @@ import threadOwnedRecording from './recorded/thread-owned.json';
 import threadOwnedPostsRecording from './recorded/thread-owned-posts.json';
 import offerRecording from './recorded/offer.json';
 import offerCjkRecording from './recorded/offer-cjk.json';
-import offerDelistedRecording from './recorded/offer-delisted.json';
 import orderFailedRecording from './recorded/order-failed.json';
 import orderPaidRecording from './recorded/order-paid.json';
 import orderPendingRecording from './recorded/order-pending.json';
@@ -763,7 +762,6 @@ export function createStoryRecordedKernelFetch(): typeof fetch {
     ...deletedOrganizationThreadRecordings(),
     offer: offerRecording,
     'offer-cjk': offerCjkRecording,
-    'offer-delisted': offerDelistedRecording,
     'order-failed': orderFailedRecording,
     'order-paid': orderPaidRecording,
     'order-pending': orderPendingRecording,

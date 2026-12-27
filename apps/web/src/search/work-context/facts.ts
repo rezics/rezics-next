@@ -76,6 +76,7 @@ export function resultPreview(
               ? { text: m.asset_search_licence({}, { locale: locale as never }), lang: locale }
               : resultFactLabel(property, factDefinitions, locale),
           ...(value.kind === 'item' ? { id: value.id } : {}),
+          ...(value.kind === 'code' ? { code: value.value } : {}),
         })),
       ),
     )

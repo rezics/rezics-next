@@ -73,12 +73,17 @@ It cannot enter a hit window, append hit segments, publish a generation or open 
 [facet reader](docs/facets.md) enumerates active statement contributors separately. A text predicate uses
 a separate PIT under the same predicate and dependency closure.
 
-Independent statement properties can repair the same Subject. Each keeps its own verified Source
+An unscoped Type facet carries `typeFacet: true` on its ordinary prepared Subject capture. The marker
+is part of the canonical definition and registration. It keeps the ordinary hit window. The separate
+text PIT, scoped facets and old unmarked registrations do not carry this purpose. Facet storage
+matches the purpose and read definition before consuming the prepared observation.
+
+Independent statement and Type facets can repair the same Subject. Each keeps its own verified Source
 steps, writer receipt and covered cut. A different settled repair can establish the current physical
 winner only for an identical indexed document on the same consumer, incarnation, alias and home epoch.
 The later Source version must reach the original completion, with a later enrollment and completion.
 Custody checks both writes and their recorded winners, locks the current writer and reads back the
-current indexed version and complete body. Absence cannot prove equivalence for a delete. Ordinary
+current indexed version and complete body. Absence cannot prove equivalence for a delete. Other
 hit windows and catalogue publication keep their existing repair obligations.
 
 The descriptor has a fixed 24-hour expiry. A retry returns the existing observation and deadline.

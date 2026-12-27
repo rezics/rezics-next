@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { EditorStoryHost } from '../stories/writing/editor-story-host.tsx';
 import { DocumentBody } from './document-body.tsx';
+import { editorSourceLabels } from './editor-workbench-labels.ts';
 import { RichTextEditor } from './rich-text-editor.tsx';
 
 const draft = normalizeDocument({
@@ -45,7 +46,7 @@ const meta = { title: 'Editor/Writing/Block Markdown', render: () => <Demo /> } 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const fieldNotes = fromMarkdown(
+const notes = fromMarkdown(
   [
     '# Water samples',
     'Each bottle holds 250 mL. Record the **sample depth** in metres.',
@@ -54,6 +55,26 @@ const fieldNotes = fromMarkdown(
   ].join('\n\n'),
   'blocks',
 );
+
+const fieldNotes = normalizeDocument({
+  ...notes,
+  doc: {
+    type: 'doc',
+    content: [
+      ...notes.doc.content!,
+      {
+        type: 'paragraph',
+        attrs: { id: 'sample-volume' },
+        content: [
+          { type: 'text', text: 'H' },
+          { type: 'text', text: '2', marks: [{ type: 'subscript' }] },
+          { type: 'text', text: 'O at 4 °C · 250 cm' },
+          { type: 'text', text: '3', marks: [{ type: 'superscript' }] },
+        ],
+      },
+    ],
+  },
+});
 
 export const FieldNotes: Story = {
   name: 'Edit a paragraph or code fence',
@@ -65,14 +86,15 @@ export const ExactSelectedBlock: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const editor = within(canvas.getByRole('textbox', { name: 'Source review editor' }));
-    const reader = within(canvas.getByRole('region', { name: 'Reader snapshot' }));
+    const snapshot = canvas.getByRole('region', { name: 'Reader snapshot' });
+    const reader = within(snapshot);
     await userEvent.click(editor.getByText('Original passage x^2^'));
     await userEvent.click(canvas.getByRole('button', { name: 'More tools' }));
     const open = canvas.getByRole('button', { name: 'Edit block Markdown' });
     await userEvent.click(open);
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit block Markdown' }));
     const field = dialog.getByRole('textbox', { name: 'Block Markdown source' });
-    const scripts = dialog.getByRole('checkbox', { name: 'Enable ^superscript^ and ~subscript~ before editing' });
+    const scripts = dialog.getByRole('checkbox', { name: editorSourceLabels.sourceScripts });
     await expect(scripts).not.toBeChecked();
     await expect(field).toHaveValue('Original passage x^2^');
     await userEvent.clear(field);
@@ -88,25 +110,38 @@ export const ExactSelectedBlock: Story = {
     await userEvent.click(scripts);
     await expect(field).toHaveValue('Original passage x\\^2\\^');
     await userEvent.clear(field);
-    await userEvent.type(field, 'New **passage** x\\^2\\^ H~2~O y^3^');
+    const source = 'New **passage** x\\^2\\^ H~2~O y^3^';
+    await userEvent.type(field, source);
     await userEvent.click(dialog.getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(reader.getByText('passage', { exact: true }).tagName).toBe('STRONG'));
     await expect(reader.getByText('2', { selector: 'sub' })).toBeVisible();
     await expect(reader.getByText('3', { selector: 'sup' })).toBeVisible();
-    await expect(canvas.getByRole('region', { name: 'Reader snapshot' })).toHaveTextContent('x^2^');
+    await expect(snapshot).toHaveTextContent('x^2^');
     await expect(reader.getByText('Opaque note')).toBeVisible();
     await expect(canvas.getByLabelText('Host submission count')).toHaveTextContent('0');
 
     await userEvent.click(open);
+    const beforeCancel = snapshot.textContent;
     const reopened = within(await screen.findByRole('dialog', { name: 'Edit block Markdown' }));
-    const optIn = reopened.getByRole('checkbox', { name: 'Enable ^superscript^ and ~subscript~ before editing' });
-    await expect(optIn).not.toBeChecked();
+    const mode = reopened.getByRole('checkbox', { name: editorSourceLabels.sourceScripts });
+    await expect(reopened.getByText(editorSourceLabels.sourceScriptsRequired)).toBeVisible();
+    await expect(mode).toBeChecked();
+    await expect(reopened.getByRole('textbox')).toHaveValue(source);
+    const apply = reopened.getByRole('button', { name: 'Apply' });
+    await expect(apply).toBeEnabled();
+    await userEvent.click(mode);
+    await expect(mode).not.toBeChecked();
+    await expect(apply).toBeDisabled();
     await expect(reopened.queryByRole('textbox', { name: 'Block Markdown source' })).not.toBeInTheDocument();
-    await userEvent.click(optIn);
+    await userEvent.click(mode);
     const reopenedField = reopened.getByRole('textbox', { name: 'Block Markdown source' });
-    await expect(reopenedField).toHaveValue('New **passage** x\\^2\\^ H~2~O y^3^');
+    await expect(reopenedField).toHaveValue(source);
+    await userEvent.clear(reopenedField);
+    await userEvent.type(reopenedField, 'Changed draft');
+    await expect(mode).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(reopened.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit block Markdown' })).toBeNull());
+    await expect(snapshot.textContent).toBe(beforeCancel);
     await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
     await expect(await reader.findByText('Original passage x^2^')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Redo' }));
