@@ -153,7 +153,6 @@ export function Queue({
           ))}
         </div>
         <CataloguePageNavigation
-          className="mx-0 w-auto"
           page={page}
           pages={pages}
           onPageChange={(next) => move({ ...view, page: next })}
