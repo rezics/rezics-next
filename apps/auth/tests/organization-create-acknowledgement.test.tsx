@@ -50,6 +50,7 @@ function privateGone(host: HTMLElement) {
   expect(host.querySelector('input')).toBeNull();
   expect(host.querySelector('a[href^="/organizations/members?"]')).toBeNull();
   expect(host.outerHTML).not.toContain('private-team');
+  expect(host.outerHTML).not.toContain(initial.accountId);
   expect(host.outerHTML).not.toContain(createdId);
   expect(button(host, 'Create organization')).toBeUndefined();
   expect(button(host, 'Retry this creation')).toBeUndefined();

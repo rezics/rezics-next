@@ -14,6 +14,7 @@ import { ReviewPageControls, useReviewPage } from '../../../threads/review-page'
 import { readReviewRatingChoices } from '../../../threads/review-vote-read';
 import { readReleaseQuestions } from '../../pages/release-question-options';
 import { admitPopulationEnvelope } from '../../pages/population-envelope-admission';
+import { ratingCounts } from '../../pages/rating-counts';
 import { readSubjectRatingPopulations } from '../../pages/subject-rating-populations-actions';
 import { useRatingPopulations } from '../../pages/subject-rating-populations-view';
 import type { Figure } from '../../pages/subject-ratings';
@@ -399,14 +400,14 @@ function MemberFigure({
     );
   if (figure.freshness?.updating) return <p>{m.rating_public_updating()}</p>;
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-  const total = number.format(figure.count);
-  const count = m.work_rating_count({ count: total });
+  const counts = ratingCounts(locale, number);
+  const count = counts.total(figure.count);
   if (!figure.count) return <p>{count}</p>;
   if (figure.remaining)
     return (
       <div>
-        <p>{m.work_rating_count({ count: total + ' / ' + number.format(figure.count + figure.remaining) })}</p>
-        <p className="text-xs text-muted-foreground">{m.rating_public_insufficient()}</p>
+        <p>{count}</p>
+        <p className="text-xs text-muted-foreground">{counts.remaining(figure.remaining)}</p>
       </div>
     );
   if (figure.mean === undefined || !workRatingBands(question, figure, figure.population))

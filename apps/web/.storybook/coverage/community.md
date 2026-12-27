@@ -44,6 +44,11 @@ Only that reply disappears. The discussion title receives focus. Return to the n
 **Read from the beginning** to focus the opening post. Returning through the missing notice restores the
 filtered page at its heading. Neither visit marks a notice as read.
 
+Compare the same **Letters from B-612** link in `#DiscussionLost`, `#InterruptedReply` and
+`#ExpiredReplyPosition`. When the discussion is unavailable, **Back to inbox** explains the missing
+notice. For a temporary failure or an expired reply position, **Try again** focuses the exact reply
+with the spoiler still closed. **Back to inbox** then returns to that unread notice.
+
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/inbox.tsx | compare replies with the same timestamp and a same-title discussion | member | apps/web/src/stories/account/inbox/inbox-page.stories.tsx#LargeInbox |
@@ -52,7 +57,7 @@ filtered page at its heading. Neither visit marks a notice as read.
 | apps/web/src/routes/inbox_.notice.tsx | report receipt remains available without the reported content | reporter | apps/web/src/stories/account/inbox/notice-details.stories.tsx#ReportOutcome |
 | apps/web/src/routes/threads/$id_.$slug.tsx | return from a watched opening to the unread notification | member | apps/web/src/stories/account/inbox/inbox-consumption.stories.tsx#KeyboardReturn |
 | apps/web/src/routes/threads/$id_.$slug.tsx | return from one reply, then choose how to continue when another disappears | member | apps/web/src/stories/account/inbox/inbox-page.stories.tsx#WithdrawnReply |
-| apps/web/src/routes/threads/$id_.$slug.tsx | lose access to the entire discussion after leaving Inbox | member | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | lose access to the entire discussion after leaving Inbox | member | apps/web/src/stories/account/inbox/inbox-page.stories.tsx#DiscussionLost |
 
 ## Messages
 
@@ -117,8 +122,11 @@ with a synthetic mention ID. Its thread and posts fixtures lack a matching readi
 | apps/web/src/routes/threads/$id_.$slug.tsx | preview the pending detail layout | member | apps/web/src/stories/community/threads/thread-reading.stories.tsx#Loading |
 | apps/web/src/routes/threads/$id_.$slug.tsx | unknown discussion | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#MissingDiscussion |
 | apps/web/src/routes/threads/$id_.$slug.tsx | follow an outdated slug with a post locator | anonymous, member | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | recover from an invalid continuation | anonymous, member | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | reading service unavailable on entry | anonymous, member | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | locate the same Inbox post again after its result window expires | member | apps/web/src/stories/account/inbox/inbox-page.stories.tsx#ExpiredReplyPosition |
+| apps/web/src/routes/threads/$id_.$slug.tsx | restart an expired page with no target post and keep Newest order | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#ExpiredContinuation |
+| apps/web/src/routes/threads/$id_.$slug.tsx | restart an expired page with no target post | member | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | retry the first discussion read from an exact Inbox post link | member | apps/web/src/stories/account/inbox/inbox-page.stories.tsx#InterruptedReply |
+| apps/web/src/routes/threads/$id_.$slug.tsx | reading service unavailable on entry outside Inbox | anonymous, member | missing |
 | apps/web/src/routes/threads/$id_.$slug.tsx | retire personal content after a credential challenge | suspended | missing |
 
 The thread reading preview's `#Unavailable` and `#CurrentDenial` display prepared error and missing-page components.

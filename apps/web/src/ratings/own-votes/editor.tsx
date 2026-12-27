@@ -1,5 +1,4 @@
 import { IdentifierDetail } from '../../resource-identifier';
-import { VoteReference, type VoteReferences } from '../vote-references';
 import { RatingRecoveryView, type RatingAnswerRecovery } from '../answer-recovery';
 import { voteDisplayScale } from '../question-contract';
 import { ResourceDetails } from '../../resource-details';
@@ -21,7 +20,7 @@ import type { OwnVoteEntry } from './types';
 import { m } from '../../paraglide/messages.js';
 import { ownVoteReviewComparison, ownVoteScale, ownVoteSubjectLabel, ownVoteValue } from './presentation';
 import { isAdmittedVoteAction, ownVoteControls, validOwnVoteUnits, type OwnVoteIntent } from './intent';
-import { OwnVoteQuestion } from './question';
+import { OwnVoteQuestion, OwnVoteSubject, voteMeaning, voteDescription, type OwnVoteReferences } from './question';
 import { meaningExcerpt } from '../question-presentation';
 
 export type OwnVoteFeedback =
@@ -34,6 +33,7 @@ export type OwnVoteFeedback =
 export function OwnVoteEditor({
   entry,
   references,
+  describedBy,
   locale,
   editing,
   dirty,
@@ -53,7 +53,8 @@ export function OwnVoteEditor({
   onReview,
 }: {
   entry: OwnVoteEntry;
-  references: VoteReferences;
+  references: OwnVoteReferences;
+  describedBy: string;
   locale: string;
   editing: boolean;
   dirty: boolean;
@@ -75,7 +76,8 @@ export function OwnVoteEditor({
   const [confirmingClear, setConfirmingClear] = useState(false);
   const cancelClear = useRef<HTMLButtonElement>(null);
   const { editable, canClear } = ownVoteControls(entry);
-  const meaning = references.questions && entry.question.meaning;
+  const meaning = voteMeaning(entry, references);
+  const description = voteDescription(entry, locale);
   const id = useId();
   const helpId = `${id}-scale`;
   const field = useRef<HTMLInputElement>(null);
@@ -117,9 +119,20 @@ export function OwnVoteEditor({
     <section
       className="min-w-0 space-y-3 border-s-2 border-primary py-1 ps-4 sm:ps-5"
       aria-label={m.library_my_ratings_value()}
+      aria-describedby={describedBy}
       data-slot="own-vote-editor"
       aria-busy={busy}
     >
+      {entry.question.realmId && entry.realmTitle && meaningExcerpt(entry.realmTitle) !== entry.realmTitle && (
+        <p className="text-sm wrap-anywhere">
+          {m.realm_resource_label()} <bdi>{entry.realmTitle}</bdi>
+        </p>
+      )}
+      {description && meaningExcerpt(description.value) !== description.value && (
+        <p lang={description.language} className="text-sm wrap-anywhere" dir="auto">
+          {description.value}
+        </p>
+      )}
       {meaning && meaningExcerpt(meaning) !== meaning && (
         <p className="text-sm wrap-anywhere" dir="auto">
           {meaning}
@@ -193,7 +206,7 @@ export function OwnVoteEditor({
               value={draft}
               disabled={locked || busy}
               aria-invalid={!validDraft}
-              aria-describedby={validDraft ? helpId : helpId + ' ' + id + '-error'}
+              aria-describedby={describedBy + ' ' + (validDraft ? helpId : helpId + ' ' + id + '-error')}
               onChange={(event) => onDraft(event.currentTarget.value)}
             />
           </label>
@@ -208,7 +221,12 @@ export function OwnVoteEditor({
           </div>
           <p className="w-full text-sm text-muted-foreground">{m.library_records_help()}</p>
           <div className="flex flex-wrap gap-2">
-            <Button className="ui-control" disabled={locked || busy || !dirty || !validDraft} type="submit">
+            <Button
+              className="ui-control"
+              disabled={locked || busy || !dirty || !validDraft}
+              type="submit"
+              aria-describedby={describedBy}
+            >
               {audience === 'public' ? m.subject_rating_control_save_public() : m.library_my_ratings_save()}
             </Button>
             <Button className="ui-control" variant="outline" disabled={locked || busy} type="button" onClick={onCancel}>
@@ -224,13 +242,20 @@ export function OwnVoteEditor({
       ) : (
         <div className="flex flex-wrap gap-2">
           {editable ? (
-            <Button ref={edit} className="ui-control" disabled={locked || busy} onClick={onEdit}>
+            <Button
+              aria-describedby={describedBy}
+              ref={edit}
+              className="ui-control"
+              disabled={locked || busy}
+              onClick={onEdit}
+            >
               {m.library_my_ratings_edit()}
             </Button>
           ) : null}
           {canClear ? (
             <Button
               ref={clear}
+              aria-describedby={describedBy}
               className="ui-control"
               variant="outline"
               disabled={locked || busy}
@@ -254,6 +279,9 @@ export function OwnVoteEditor({
         <dl className="space-y-3" data-slot="own-vote-original-pair">
           <IdentifierDetail label={m.home_card_kind_subject()} value={entry.targetId} locale={locale} />
           <IdentifierDetail label={m.rating_population_source_question()} value={entry.questionId} locale={locale} />
+          {entry.question.realmId && (
+            <IdentifierDetail label={m.realm_resource_label()} value={entry.question.realmId} locale={locale} />
+          )}
         </dl>
         {!editing || !editable || recovering ? (
           <p className="text-sm text-muted-foreground">{ownVoteScale(entry, locale)}</p>
@@ -265,10 +293,11 @@ export function OwnVoteEditor({
         <AlertDialogContent initialFocus={cancelClear} className="max-h-[90dvh] overflow-y-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>{m.library_my_ratings_confirm_clear_title()}</AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogDescription className="w-full text-start" id={id + '-clear'}>
               <span className="block font-semibold text-foreground wrap-anywhere">
-                {ownVoteSubjectLabel(entry, locale)}
-                <VoteReference references={references} subject={entry.targetId} locale={locale} />
+                <OwnVoteSubject entry={entry} references={references} locale={locale}>
+                  <bdi lang={entry.subject.label?.language}>{ownVoteSubjectLabel(entry, locale)}</bdi>
+                </OwnVoteSubject>
               </span>
               <span className="mb-2 block wrap-anywhere">
                 <OwnVoteQuestion entry={entry} references={references} locale={locale} />
@@ -284,6 +313,7 @@ export function OwnVoteEditor({
               {m.action_cancel()}
             </AlertDialogCancel>
             <AlertDialogAction
+              aria-describedby={id + '-clear'}
               className="ui-control"
               onClick={(event) => {
                 event.preventDefault();

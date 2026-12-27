@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { ratingCounts } from './rating-counts';
 import { BookRatingAverage } from './book-rating-stars';
 
 /** Published standard score and its distribution. The caller admits both for the same population. */
@@ -31,9 +32,7 @@ export function WorkRatingSummary({
             )}
             {count !== undefined && (
               <p className="text-xs text-muted-foreground tabular-nums @xl/score:text-sm">
-                {count === 0
-                  ? m.subject_ratings_empty({}, options)
-                  : m.work_rating_count({ count: new Intl.NumberFormat(locale).format(count) }, options)}
+                {count === 0 ? m.subject_ratings_empty({}, options) : ratingCounts(locale).total(count)}
                 {count > 0 && !source && reviewCount && (
                   <span className="block @xl/score:inline">
                     <span className="hidden @xl/score:inline"> · </span>

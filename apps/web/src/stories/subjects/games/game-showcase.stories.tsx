@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { captureProject, readProject } from '@rezics/distribution/project';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { modelFile } from '../../catalogue/changes-and-corrections/asset-intake-files';
 import { incompleteModel, localModels } from '../../catalogue/files-and-evidence/local-models';
 import { revealSubjectView } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
@@ -447,6 +448,38 @@ export const ReusableLantern: Story = {
   },
 };
 
+export const RecordedScene: Story = {
+  ...ReusableLantern,
+  name: 'Check recorded triangles against a local scene',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'North Quay lantern 1.2 records 30,048 triangles. The separate local tide file has a 30,048-triangle mesh placed twice. Its default scene has 60,096 triangles. The file comes from the local intake example.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: m.asset_tool_preview() }, { timeout: 15_000 }));
+    const dialog = within(await body.findByRole('dialog', { name: m.asset_tool_model() }));
+    await expect(dialog.queryByText(m.asset_search_triangles())).toBeNull();
+    await userEvent.upload(dialog.getByLabelText(m.asset_tool_file()), modelFile());
+    const scene = await dialog.findByText(
+      (60_096).toLocaleString(getLocale()),
+      { selector: 'dd' },
+      { timeout: 15_000 },
+    );
+    const pair = within(scene.closest('dl')!);
+    await expect(pair.getByText('1.2')).toBeVisible();
+    await expect(pair.getByText((30_048).toLocaleString(getLocale()), { selector: 'dd' })).toBeVisible();
+    await expect(pair.getByText(m.asset_model_scene_triangles())).toBeVisible();
+    await expect(dialog.getByText(m.asset_model_scene_reference())).toBeVisible();
+    scene.scrollIntoView({ block: 'center' });
+  },
+};
+
 export const RecoverLocalModel: Story = {
   name: 'Recover a second local model and return to the version',
   tags: ['!dev', 'interaction'],
@@ -472,8 +505,20 @@ export const RecoverLocalModel: Story = {
     await userEvent.upload(picker, sailboat);
     await expect(await second.findByText('48', { selector: 'dd' }, { timeout: 15_000 })).toBeVisible();
     await expect(first.getByText('192', { selector: 'dd' })).toBe(measurements);
+    await userEvent.upload(picker, modelFile());
+    await second.findByText((60_096).toLocaleString(getLocale()), { selector: 'dd' }, { timeout: 15_000 });
+    await expect(second.queryByText(m.asset_search_triangles())).toBeNull();
+    await expect(first.getByText(m.asset_search_triangles())).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: m.asset_tool_single() }));
     await expect(dialog.getByText('192', { selector: 'dd' })).toBe(measurements);
+    await userEvent.upload(dialog.getByLabelText(m.asset_tool_file()), modelFile(true));
+    await expect(await dialog.findByRole('alert')).toHaveTextContent(m.asset_model_external());
+    await expect(dialog.queryByText(m.asset_search_triangles())).toBeNull();
+    await expect(measurements).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: m.asset_tool_clear() }));
+    await userEvent.click(dialog.getByRole('button', { name: m.asset_tool_reset() }));
+    await dialog.findByRole('heading', { name: m.asset_tool_sample() });
+    await expect(dialog.queryByText(m.asset_search_triangles())).toBeNull();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(preview).toHaveFocus());
   },
