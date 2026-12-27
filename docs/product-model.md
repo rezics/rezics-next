@@ -43,6 +43,13 @@ run, message or private record into a public Subject.
 
 ## A book from three directions
 
+[Discovery](book-discovery.md) is a themed [Zone](zones.md). It can bring a visitor to a Work,
+an edition or a character. Each has its own [Subject](products/knowledge/catalogue.md). A Zone can
+choose how to present that Subject. The identity, evidence and [Wiki corrections](products/knowledge/wiki.md)
+stay with the same catalogue operations even when the visitor arrives from a different topic or a
+direct link. Withdrawing the Zone removes that entry point. The catalogue decides whether the
+individual Subject can still be read elsewhere.
+
 1. **From a print copy.** A contributor identifies a work, an edition and a chapter. A statement
    records where that chapter occurs. A second edition can put it elsewhere. A reader can [compare
    the contents](entity-analysis.md#compare-the-contents-of-editions) and cite the exact page
