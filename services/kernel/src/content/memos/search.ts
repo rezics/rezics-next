@@ -1,0 +1,125 @@
+import type { AccessClient } from '../../request/access.ts';
+import { pg } from '../../database/pg-fragment.ts';
+import { nativeQueryValues } from '../../database/native-source-query.ts';
+import { KnowledgeInvalidInputError, type KnowledgePageInput } from '../knowledge-model.ts';
+import { foldMemoText, MEMO_QUERY_LENGTH, MEMO_SEARCH_WINDOW, MEMO_TEXT_BYTES, memoTagKey } from './organization.ts';
+import type { MemoSummaryRow } from './store.ts';
+import searchPage from './search-page.sql';
+
+export type MemoSearch = KnowledgePageInput & {
+  q?: string;
+  tag?: string;
+  pinned?: boolean;
+  from?: string;
+  until?: string;
+  order?: 'newest' | 'oldest';
+};
+
+function instant(value: string) {
+  if (
+    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) ||
+    value.startsWith('0000') ||
+    !Number.isFinite(Date.parse(value)) ||
+    new Date(value).toISOString() !== value
+  )
+    throw new KnowledgeInvalidInputError();
+  return value;
+}
+
+export function memoFilters(input: MemoSearch) {
+  const from = input.from === undefined ? null : instant(input.from);
+  const until = input.until === undefined ? null : instant(input.until);
+  if (from && until && from >= until) throw new KnowledgeInvalidInputError();
+  const term = input.q === undefined ? null : foldMemoText(input.q);
+  if (
+    input.q !== undefined &&
+    (!term || /[\p{Cc}\p{Cs}]/u.test(term) || Array.from(input.q).length > MEMO_QUERY_LENGTH)
+  )
+    throw new KnowledgeInvalidInputError();
+  return {
+    from,
+    until,
+    order: input.order ?? 'newest',
+    pinned: input.pinned ?? null,
+    term,
+    tag: input.tag === undefined ? null : memoTagKey(input.tag),
+  };
+}
+
+type Filters = ReturnType<typeof memoFilters>;
+type Window = { route: number; before_at: string; before_id: string; size: number };
+type Candidate = { memo_id: string; time_key: string; bytes: number };
+
+/** Choose one seekable population. Pin intersection with an exact tag stays after the tag key bound.
+ * The range and direction must be inside the candidate limit for both forward and reverse index scans. */
+function candidates(owner: string, filters: Filters, page: Window, budget: number) {
+  const ascending = filters.order === 'oldest';
+  const direction = ascending ? pg`ASC` : pg`DESC`;
+  const comparison = ascending ? pg`>` : pg`<`;
+  const tagged = filters.tag !== null;
+  const source = tagged ? pg`content.knowledge_memo_tag` : pg`content.knowledge_memo`;
+  const pin = filters.pinned === null ? pg`` : pg`AND s.pinned=${filters.pinned}::boolean`;
+  const active = tagged
+    ? pg`s.tag_key=${filters.tag}::text`
+    : pg`s.deleted_at IS NULL AND s.purge_started_at IS NULL ${pin}`;
+
+  const route = pg`${page.route}::integer`;
+  const account = pg`${owner}::uuid`;
+  // octet_length on a toasted value reads its size without fetching the text.
+  const bytes =
+    filters.term === null
+      ? pg`0`
+      : pg`COALESCE((
+    SELECT octet_length(m.folded_text)
+    FROM content.knowledge_memo m
+    WHERE m.route=${route} AND m.owner_account_id=${account} AND m.memo_id=c.memo_id
+      AND m.deleted_at IS NULL AND m.purge_started_at IS NULL
+  ),0)`;
+  return pg`
+    WITH candidates AS MATERIALIZED (
+      SELECT s.memo_id,s.created_at FROM ${source} s
+      WHERE s.route=${route} AND s.owner_account_id=${account} AND ${active}
+        AND s.created_at >= ${filters.from ?? '-infinity'}::timestamptz
+        AND s.created_at < ${filters.until ?? 'infinity'}::timestamptz
+        AND (s.created_at,s.memo_id) ${comparison} (${page.before_at}::timestamptz,${page.before_id}::uuid)
+      ORDER BY s.created_at ${direction},s.memo_id ${direction} LIMIT ${budget + 1}::integer
+    )
+    SELECT c.memo_id, ${bytes} AS bytes,
+           to_char(c.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time_key
+    FROM candidates c ORDER BY c.created_at ${direction},c.memo_id ${direction}`.compile();
+}
+
+export async function searchMemoWindow(client: AccessClient, owner: string, filters: Filters, page: Window) {
+  const budget =
+    filters.term !== null || (filters.tag !== null && filters.pinned !== null) ? MEMO_SEARCH_WINDOW : page.size - 1;
+  const query = candidates(owner, filters, page, budget);
+  const keys = (await client.query<Candidate>(query.text, query.values)).rows;
+  const ids: string[] = [];
+  let bytes = 0;
+  for (const key of keys) {
+    if (ids.length === budget || bytes + key.bytes > MEMO_TEXT_BYTES) break;
+    ids.push(key.memo_id);
+    bytes += key.bytes;
+  }
+  if (!ids.length && keys.length) throw new Error('Memo projection exceeds the search window');
+  const rows = ids.length
+    ? (
+        await client.query<MemoSummaryRow & { ordinal: number }>(
+          searchPage.sql,
+          nativeQueryValues(searchPage, {
+            route: page.route,
+            owner,
+            ids,
+            pin: filters.pinned,
+            term: filters.term,
+            size: page.size,
+          }),
+        )
+      ).rows
+    : [];
+  // Leave the first unreturned match for the next call. A sparse page can consume its whole range.
+  const limit = page.size - 1;
+  const examined = rows.length > limit ? rows[limit]!.ordinal - 1 : ids.length;
+  const last = examined < keys.length ? keys[examined - 1] : undefined;
+  return { rows: rows.slice(0, limit), examined, last };
+}
