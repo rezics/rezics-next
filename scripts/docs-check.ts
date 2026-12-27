@@ -306,6 +306,13 @@ function statSync(file: string): { isFile(): boolean; isDirectory(): boolean } {
   return fsLstatSync(file);
 }
 
+export function* localDocumentLinks(root: string, source: string, text: string) {
+  for (const { target, line } of parseMarkdown(text).links) {
+    const local = linkTarget(root, source, target);
+    if (local) yield { ...local, line };
+  }
+}
+
 function baselineMap(baseline: Baseline): Map<string, number> {
   return new Map(baseline.entries.map((entry) => [entry.path, entry.bytes]));
 }

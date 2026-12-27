@@ -5,6 +5,10 @@ returning results. An index row nominates a candidate. The current owner decides
 shown. Start with the [product contract](../../../../docs/search/README.md) for what readers can ask
 and [Web Search](../../../../apps/web/src/search/README.md) for navigation and recovery.
 
+For [search within one Collection](../../../../docs/search/sources.md#search-within-one-collection),
+trace [the guest case](../../../../docs/areas/search.capabilities.md#guest-collection-search)
+and [the cost of a complete visit](../../../../docs/search/filtered-list-cost.md#complete-collection-visits).
+
 ## Follow a request
 
 1. Check [the HTTP route](http/routes.ts) and [request rules](docs/requests.md).
@@ -26,7 +30,7 @@ and [Web Search](../../../../apps/web/src/search/README.md) for navigation and r
 | Refine or autocomplete                     | [Facet pages and questions](docs/facets.md), [retained values](cost-retained-facets.md) and [scoped suggestions](scoped-suggestion.md) |
 | Order by rating                            | [Global phases](docs/rating-order.md) or [native Realm traversal](realm-rating-native.md)                                              |
 | Find a work, edition or name               | [Work context and credits](docs/works-and-credits.md), [releases](release-search.md) and [Characters and People](character-person.md)  |
-| Browse a selected source                   | [Collections](collection-discovery.md), [Concepts](concept-browse.md), [Realms](realm-discovery.md) and [Reviews](review-discovery.md) |
+| Browse a selected source                   | [Find Collections](collection-discovery.md), [Concepts](concept-browse.md), [Realms](realm-discovery.md) and [Reviews](review-discovery.md) |
 | List current Subject documents             | [Knowledge selections and text coverage](docs/documents.md)                                                                            |
 | Search a profile, share or revisit a query | [Contributions, sharing, history and trends](docs/profile-and-history.md)                                                              |
 

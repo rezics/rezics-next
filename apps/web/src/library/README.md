@@ -7,6 +7,10 @@ different access rules. Reading or saving does not require a purchase. The
 [engineering owner](../../../../docs/architecture/modules.json) for the Kernel Library
 modules is `commerce`. The Library’s product contract and release gates are independent.
 
+Follow [guest Collection search](../../../../docs/search/sources.md#search-within-one-collection)
+to the [correct caller](../../../../docs/areas/search.capabilities.md#guest-collection-search)
+when changing the search action inside a list.
+
 | Task | Guide | Start in code |
 | --- | --- | --- |
 | Navigate a shelf, restore its layout or inspect a Like | [Shelves and saves](shelves.md) | [Library navigation](library-nav.tsx), [entry read](entries-read.ts) |

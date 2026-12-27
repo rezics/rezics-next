@@ -5,6 +5,14 @@ data, analytics, applications and services. Use the [module map](architecture/RE
 find the code owner. Use the [product guide](products/index.md) to reproduce a journey.
 Check [release scope](scope.md) before treating an implemented capability as publicly available.
 
+## Trace a complete operation
+
+Start from the person and the action. Find the contract below or use
+`bun run guide --path <file>` from the repository. Check the
+[first case beyond one step](architecture.md#bounded-operations), then
+[trace its cost](areas/performance/operations.md) and [verify the outcome](areas/README.md).
+Use [large-data acceptance](areas/performance.md#large-data-acceptance) for capacity claims.
+
 ## Index & Analytics
 
 **Does this need a new type, a relationship or an occurrence?**
@@ -21,7 +29,14 @@ Check [release scope](scope.md) before treating an implemented capability as pub
 
 **What does this query include?**
 
-[Search](search/README.md), [Books](book-discovery.md), [SEO](seo.md) · [Search reader](../apps/web/src/search/README.md), [execution](../services/kernel/src/search/README.md)
+- Find a work, edition or chapter through [Search](search/README.md), [Books](book-discovery.md)
+  or [SEO](seo.md). Trace the [Web reader](../apps/web/src/search/README.md) and
+  [Kernel execution](../services/kernel/src/search/README.md).
+- Find a [public Collection](../services/kernel/src/search/collection-discovery.md),
+  [browse its members](library/collection-presentation.md) or
+  [search inside it as a guest](search/sources.md#search-within-one-collection).
+  Compare the [matching visit](areas/search.capabilities.md#guest-collection-search)
+  with the [cost of the complete search](search/filtered-list-cost.md#complete-collection-visits).
 
 **Which view belongs to a community?**
 

@@ -96,6 +96,8 @@ identifies what a future split would have to preserve.
 ## Adding a field or product
 
 Begin with a real example and a counterexample. Identify what survives if an outside service disappears.
+Follow [one large case](architecture.md#bounded-operations) through the same caller. For a
+comparison across releases, can a reader still reach the last report after a correction?
 Name the record, unit, version, provenance and owner behind each comparison. Choose the existing
 [search and discovery](search/conditions.md), publication, community and personal capabilities that fit.
 Explain what a user can do without linking the index. Walk through correction, withdrawal and a second

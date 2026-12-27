@@ -10,6 +10,7 @@ to compare the disclosed entries on the current page.
 | Question                                                          | Owner                                                                                                                              |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Which results belong together?                                    | [Result types, text, order and continuation](conditions.md)                                                                        |
+| How does a guest search inside a Collection? | [Reader and order](sources.md#search-within-one-collection), [completion cost](filtered-list-cost.md#complete-collection-visits) and [acceptance case](../areas/search.capabilities.md#guest-collection-search) |
 | Can a private label, a Zone, a Realm or a map change the matches? | [Conditions and authorized sources](sources.md)                                                                                    |
 | Which values can the reader select? What does a count mean?       | [Facet values and kind counts](facets.md)                                                                                          |
 | Has the reader seen the correct next page?                        | [Filtered lists](../filtered-lists.md) and [work budgets](filtered-list-cost.md#budgets)                                           |

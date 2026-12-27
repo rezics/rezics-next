@@ -64,7 +64,7 @@ that map-only port has no unavailable result variant.
 The returned `registration` is consumed as `ownerAdapters.collection` by `createNativeDiscoveryRegistry`.
 Its `readCurrent(ids, DiscoveryReadContext)` binds the request's Access, actor, deadline and optional
 `collectionQuery`. It groups each page of up to 100 keys by native partition for source stamps and sends
-the page to [Library's disclosure reader](../library/README.md#public-collection-discovery-summaries).
+the page to [Library's disclosure reader](../library/cost-collection-reads.md#public-collection-discovery-summaries).
 The reader can batch across co-located partitions while retaining a separate observation per partition.
 Without Subject membership or popularity operands, native source reads also share a bounded routed-key
 probe and a separate closing stamp read. The closing read includes homes with no accepted keys.

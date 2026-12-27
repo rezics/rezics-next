@@ -5,6 +5,10 @@ Use the [manifest](modules.json) to find the owner of a production file, then op
 closest to the behavior. [Bindings by domain](bindings.md) explains where an application gets its
 dependencies. For user-facing ownership start with [the area briefs](../areas/README.md).
 
+Follow [bounded operations](../architecture.md#bounded-operations) across the whole call,
+including work deferred to a producer. Use the [growth scenarios](../architecture.md#first-release-growth)
+to compare a new service boundary with the existing local operation.
+
 ## Changing a boundary
 
 1. Locate the path in `sourceRoots`. Each covered production file belongs to one module after

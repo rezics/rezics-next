@@ -205,15 +205,9 @@ story with the live data path and identify which decisions rely on fixtures alon
 
 ## Acceptance
 
-Write user outcomes covering cost, disclosure, lifecycle, accessibility and cross-surface consistency. Name missing
-properties, indexes and owner ports before claiming support. Exercise the same scenarios across curated Collections,
-built-in Everything and state Collections, public/unlisted/private visibility and mounted Zones. Vary definitions and
-fixture data while sharing the implementation.
-
-For filtering, let a reader find light novels tagged harem, books over 1,000,000 words and both together in a public
-Zone, a public Collection, their library and their library with their state. Require a known count above 1,000,000.
-Sparse matches must yield useful pages or explicit preparation. Withheld tags must remain undisclosed through
-membership, exclusion, order and counts. Product owners retain the filter, freshness and disclosure contracts.
+Cover cost, disclosure, lifecycle, accessibility and cross-surface consistency. Name missing
+properties, indexes and owner ports. For filtering follow the [shared acceptance matrix](../filtered-lists.md#shared-acceptance-matrix)
+through the actual source, reader and order. A different caller cannot establish the outcome.
 
 Adopt the design and acceptance in the owning product document. Check every concrete claim about the current files,
 counts and package ownership before briefing implementation. Follow the [brief preflight](delivery.md#brief-preflight).

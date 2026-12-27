@@ -55,8 +55,7 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
 - Use current vendor guidance and measurements from the last four months on the models REZICS runs for decisions about
   model behaviour. Treat older evidence as background.
 - One owner can diagnose, fix and compare against baseline. Split when independent review or ownership helps.
-  Record the decision in the owner document and valuable reports under `docs/research/<topic>-<researcher>.md`.
-  [Research lifecycle](documentation.md#research)
+  Record the decision at the owner. Keep [useful evidence](documentation.md#research) separately.
 
 ## Owners and subagents
 

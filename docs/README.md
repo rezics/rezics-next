@@ -3,16 +3,23 @@
 REZICS indexes knowledge across fields. A chapter can appear in two editions before either has
 hosted text. A benchmark can have a hundred published results before REZICS runs a single task.
 
-This handbook supports **development of REZICS**. Start with the behavior being changed.
-Find the owner of the data, trace a real caller and check the outcome that must survive the change.
+This handbook supports **development of REZICS**. Start with one action, its caller and the
+result that must survive a change. Use the same revision for the rule, code and evidence.
 
 ## Start a change
 
-- **[Product model](product-model.md)** Separate indexed subjects, domain records, analytics, products and applications.
-- **[Engineering reference](reference.md)** Find the contract and implementation for a specific operation.
-- **[Module boundaries](architecture/README.md)** Map a source path to its owner, public entry points and dependencies.
-- **[Development workflow](development/README.md)** Prepare a checkout, work on a change and deliver it.
-- **[Acceptance](areas/README.md)** Identify the required outcome and the evidence that would establish it.
+| What do you need to decide? | Start here |
+| --- | --- |
+| What can this person do today? | [Product guide](products/index.md) for the visit and [release scope](scope.md) for availability |
+| Which record or service owns the decision? | [Product model](product-model.md), [engineering reference by task](reference.md) and [module boundaries](architecture/README.md) |
+| Can this caller finish when the data grows? | [Work beyond one request](architecture.md#bounded-operations), [growth scenarios](architecture.md#first-release-growth) and [capacity evidence](areas/performance.md#large-data-acceptance) |
+| What would disprove the change? | [Area outcomes](areas/README.md) and [verification](development/verification.md) for the actual route and reader |
+| How do I deliver or revise it? | [Development workflow](development/README.md) and [where each rule belongs](development/documentation.md) |
+
+For example, a guest can open a shared book list. To change **search within that list**, follow
+[the guest’s query](search/sources.md#search-within-one-collection) to the
+[case just beyond the direct window](areas/search.capabilities.md#guest-collection-search).
+Finding the list by its own name exercises a different operation.
 
 ## Index & Analytics
 
@@ -34,10 +41,8 @@ can still compare two labs after the provider is disabled.
 
 ## Work from the repository
 
-Read [AGENTS.md](../AGENTS.md) and the [owner document](development/documentation.md) for the change.
-Use the same revision for the rule, implementation and [verification](development/verification.md).
-For example, find the owner and nearby guidance for report disclosure. Then inspect the
-modules on both sides of the request.
+Read [AGENTS.md](../AGENTS.md). Given a source path, find nearby documents and the engineering
+owner. Follow the product contract even when a different module supplies the code.
 
 ```sh
 bun run guide --path services/kernel/src/content/benchmark-reports/disclosure.ts
@@ -45,5 +50,4 @@ bun scripts/architecture.ts --map services/kernel/src/content/benchmark-reports 
 ```
 
 The [product vision](overview.md) explains the goals. [Cross-product examples](journeys.md)
-trace ownership and access. The [product guide](products/index.md) shows what someone can do
-in the interface. Check [release scope](scope.md) before assuming public availability.
+trace ownership and access. Use [research](research/README.md) to examine a decision's evidence.

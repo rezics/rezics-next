@@ -202,10 +202,9 @@ proof open with its next check. This acceptance work adds no pre-merge gate.
 
 ## Brief preflight
 
-Name the intended outcome, current contract, disjoint write boundary, manager and return path.
-Keep necessary inputs and acceptance conditions with the assignment. Use the [task index](tasks/README.md)
-for work that needs a future owner. Exclude private paths and superseded instructions. Share the first
-concrete blocker or the result that changes the next decision.
+Name the outcome, owner contract, write boundary, manager and return path. For growing data
+include the [case that outgrows one step](../architecture.md#bounded-operations) for the actual
+caller. Share decisive constraints and gaps. Put future work in the [task index](tasks/README.md).
 
 ## Skill instructions
 

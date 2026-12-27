@@ -144,7 +144,7 @@ associated publications per action. Keep the continuation even on a page without
 Retry the interrupted page with its original cursor. A refused read clears its links.
 
 Show at most the latest disclosed chapter per publication. Compare its
-[first publication time](../../../../services/kernel/src/content/hosted-chapters.md#chapter-release-discovery)
+[first publication time](../../../../services/kernel/src/content/hosted-reading.md#chapter-release-discovery)
 strictly against this entry's creation time on the client. Preserve native microseconds and leave ties
 within a truncated millisecond undecided. A changed title, text revision, new association or later shelf
 edit cannot establish a first release. Name the current publication and body language. This does not

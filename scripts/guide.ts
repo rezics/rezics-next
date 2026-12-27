@@ -1,11 +1,47 @@
 // Read the same module boundaries and task comparisons that owners maintain for source lookup and Storybook.
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadManifest, MANIFEST_PATH, ownedModulesForPaths } from './architecture-map.ts';
+import { localDocumentLinks } from './docs-check.ts';
 import { decisions, findDecisions, matches } from './storybook/component-choices.ts';
 
 const root = join(import.meta.dir, '..');
+
+/** Surface the nearest README's opening and the paragraph or table row naming this caller. */
+export function handbookLinks(root: string, source: string, text: string, caller: string): string[] {
+  let block = 0;
+  let intro = true;
+  const lines = text.split(/\r?\n/).map((line) => {
+    if (/^(?:##+\s|\|)/.test(line)) intro = false;
+    if (/^(?:\s*$|#+\s|\||[-*] )/.test(line)) block++;
+    return { block, intro };
+  });
+  const related = new Set<number>();
+  const references: { section: (typeof lines)[number]; address: string }[] = [];
+  for (const local of localDocumentLinks(root, source, text)) {
+    if (local.file === source) continue;
+    const section = lines[local.line - 1]!;
+    if (local.file === caller) related.add(section.block);
+    if (local.file.startsWith('docs/') && local.file.endsWith('.md')) {
+      references.push({ section, address: local.anchor ? `${local.file}#${local.anchor}` : local.file });
+    }
+  }
+  const result = new Set<string>();
+  for (const { section, address } of references) if (related.has(section.block)) result.add(address);
+  for (const { section, address } of references) if (section.intro) result.add(address);
+  return [...result];
+}
+
+// The engineering owner can serve a different product area. Follow the nearest
+// README's introduction instead of guessing the contract from a module ID.
+function handbook(documents: Set<string>, caller: string) {
+  for (const file of documents) {
+    if (!file.endsWith('/README.md')) continue;
+    const links = handbookLinks(root, file, readFileSync(join(root, file), 'utf8'), caller);
+    if (links.length) return links;
+  }
+}
 
 function ownerContext(path: string, all: boolean) {
   const file = relative(root, resolve(root, path));
@@ -39,6 +75,8 @@ function ownerContext(path: string, all: boolean) {
   return {
     path: file,
     documents: [...documents],
+    handbook: handbook(documents, file),
+    growth: 'docs/architecture.md#bounded-operations',
     nearbyExamples: nearbyExamples.length ? nearbyExamples : undefined,
     productAreas: 'docs/areas/README.md',
     manifest: MANIFEST_PATH,
@@ -102,7 +140,7 @@ if (import.meta.main) {
   if (values.help) {
     console.log('bun run guide [UI task or export] [--path <repository file or directory>] [--all]');
     console.log(
-      'List tasks without arguments. Use --path for local documents, nearby examples and mapped engineering owners.',
+      'List tasks without arguments. Use --path for owner documents, handbook links, growth rules and examples.',
     );
     console.log('Use --all for the full entry and dependency lists of large modules.');
     console.log('bun run guide select --path apps/web/src/feeds/editor.tsx');

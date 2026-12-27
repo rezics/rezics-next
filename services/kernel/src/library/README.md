@@ -5,6 +5,11 @@ Library owns private records, progress, physical Copies, follows and Collections
 [acceptance guide](../../../../docs/areas/library.capabilities.md) for the journeys to verify.
 The [domain composition](composition.md) connects these decisions to native commands and reads.
 
+For [guest Collection search](../../../../docs/search/sources.md#search-within-one-collection)
+compare [shared ranges](cost-collection-reads.md#shared-collection-ranges), the
+[actual POST](../../../../docs/areas/search.capabilities.md#guest-collection-search) and
+[the complete visit](../../../../docs/search/filtered-list-cost.md#complete-collection-visits).
+
 ## Change a user journey
 
 | When a person wants to… | Start here | Check before returning a result |

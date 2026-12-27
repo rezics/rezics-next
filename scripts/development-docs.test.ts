@@ -2,8 +2,25 @@ import { expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve, relative } from 'node:path';
+import { handbookLinks } from './guide.ts';
 
 const root = resolve(import.meta.dir, '..');
+
+test('a caller finds its own contract before general advice and skips neighboring routes', () => {
+  const readme = `# Content
+[Model](../../docs/product-model.md)
+## Operations
+[Reports](../../docs/benchmarks.md#reports)
+use [disclosure](reports.ts).
+
+| [Open](tasks.ts) | [Task](../../docs/benchmarks.md#optional-execution) |
+| [Create](books.ts) | [Book](../../docs/book-discovery.md) |`;
+  const lookup = (file: string) => handbookLinks(root, 'services/example/README.md', readme, 'services/example/' + file);
+  expect(lookup('reports.ts')).toEqual(['docs/benchmarks.md#reports', 'docs/product-model.md']);
+  expect(lookup('books.ts')).toEqual(['docs/book-discovery.md', 'docs/product-model.md']);
+  expect(lookup('new.ts')).toEqual(['docs/product-model.md']);
+});
+
 const workflow = ['README', 'feature-design', 'delivery', 'verification', 'efficiency', 'maintenance'];
 const areas = readdirSync(resolve(root, 'docs/areas')).filter(
   (file) => file.endsWith('.md') && !file.endsWith('.capabilities.md'),
