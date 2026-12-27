@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import type { Bound } from '@rezics/bounds';
 import type { Access } from '../../request/access.ts';
 import { currentOperationalResources } from '../../command/operational.ts';
+import { readCompleteCollection } from '../direct-collection.ts';
 import { createCollectionSource } from '../collection-source.ts';
 import { NativeCollectionWork } from '../collection-native-work.ts';
 import { nativeCollectionOrdinalPageBound } from '../collection-source-native.ts';
@@ -16,6 +17,8 @@ import type {
   CanonicalSourceReceivingCost,
   CollectionSource,
   CollectionSourceLimits,
+  CompleteCollectionPopulation,
+  ReadCompleteCollection,
   CollectionSourceRawKey,
   WorkAllowance,
   WorkDimensions,
@@ -46,6 +49,7 @@ export type ScopedCollectionSourceWorkGroup = Awaited<ReturnType<typeof readColl
 
 export type ScopedSearchLibraryOperations = Readonly<{
   source: Readonly<{
+    readComplete: (input: ScopedCollectionSourceDeps & ReadCompleteCollection) => Promise<CompleteCollectionPopulation>;
     open: (deps: ScopedCollectionSourceDeps) => CollectionSource;
     readWorkState: (
       pool: Pool,
@@ -84,6 +88,7 @@ export function createScopedSearchLibraryOperations(): ScopedSearchLibraryOperat
   const receiving = CANONICAL_SOURCE_RECEIVING_COST();
   return Object.freeze({
     source: Object.freeze({
+      readComplete: readCompleteCollection,
       open(deps: ScopedCollectionSourceDeps): CollectionSource {
         return createCollectionSource(deps) as CollectionSource;
       },

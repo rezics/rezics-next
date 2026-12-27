@@ -547,7 +547,11 @@ export function interfaceInventory(cursor: string | null): MyRealmsNativePage | 
 export type ParticipationAccess = 'allowed' | 'read-only' | 'join-denied';
 
 type JoinResponse = 'immediate' | 'delayed' | 'lost';
-type HomeRecovery = { title: string; failNext: 'public' | 'personal' | null };
+type HomeRecovery = {
+  title: string;
+  failNext: 'public' | 'personal' | null;
+  address?: 'closed' | 'reassigned';
+};
 
 let participationFixture:
   | {
@@ -558,7 +562,7 @@ let participationFixture:
       join: JoinResponse | 'publishing';
       watching: boolean;
       watchRevision: number;
-      recovery?: HomeRecovery;
+      recovery?: { reader: string; outcome: HomeRecovery };
     }
   | undefined;
 
@@ -584,13 +588,18 @@ export function prepareRealmParticipationFixture(
 
 export function prepareRealmHomeRecovery(recovery: HomeRecovery) {
   const release = prepareRealmParticipationFixture(true, 'allowed', false);
-  participationFixture!.recovery = recovery;
+  participationFixture!.recovery = { reader: storyAccountId(), outcome: recovery };
   return release;
+}
+
+function homeRecovery() {
+  const recovery = participationFixture?.recovery;
+  return recovery?.reader === storyAccountId() ? recovery.outcome : undefined;
 }
 
 function fixtureRealmHome(request: Request) {
   const signedIn = request.headers.has('authorization');
-  const recovery = storyAccountId() === participationAccountId ? participationFixture?.recovery : undefined;
+  const recovery = homeRecovery();
   if (recovery?.failNext === (signedIn ? 'personal' : 'public')) {
     recovery.failNext = null;
     return { status: 503, code: 'dependency_unavailable' };
@@ -842,7 +851,11 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/realmAddresses/${interfaceRealmAddress}`,
-    story: () => ({ status: 200, realmId: interfaceRealmId }),
+    story: () => {
+      const address = homeRecovery()?.address;
+      if (address === 'closed') return { status: 403, code: 'platform_closed' };
+      return { status: 200, realmId: address === 'reassigned' ? id(98) : interfaceRealmId };
+    },
   },
   {
     method: 'GET',

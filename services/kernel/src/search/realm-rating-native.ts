@@ -325,7 +325,6 @@ export function createRealmRatingNativeSource(deps: Dependencies): RealmRatingSo
                 context,
                 observed,
                 hits,
-                verifyRepeat: request.repeatOnly === true,
               }),
           },
           request,
