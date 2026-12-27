@@ -329,19 +329,24 @@ function CollectionApplicationResults({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const labelId = useId();
+  const factsId = useId();
+  const statusId = useId();
   const [path, setPath] = useState<string[]>([]);
-  const [result, setResult] = useState<AppliedPage>();
-  const [pending, setPending] = useState(true);
+  const [settled, setSettled] = useState<{ path: string[]; result: AppliedPage }>();
   const [missing, setMissing] = useState<string>();
   const appliedSubjectId = selected.id;
+  // Retain the last admitted rows under their own page number only while this filter is reading.
+  const pending = settled?.path !== path;
+  const result = settled?.result;
+  const displayed = settled?.path ?? path;
+  const page = displayed.length + 1;
   useLoadingFeedback(pending);
   useEffect(() => {
     const controller = new AbortController();
     const cursor = path.at(-1);
-    const settle = (page: AppliedPage) => {
+    const settle = (result: AppliedPage) => {
       if (controller.signal.aborted) return;
-      setResult(page);
-      setPending(false);
+      setSettled({ path, result });
     };
     void readCollectionAppliedMembers({
       data: { collectionId, appliedSubjectId, ...(cursor ? { cursor } : {}) },
@@ -351,9 +356,9 @@ function CollectionApplicationResults({
   }, [collectionId, appliedSubjectId, path]);
 
   function move(nextPath: string[]) {
+    if (pending) return;
     onVisit(undefined);
     setMissing(undefined);
-    setPending(true);
     setPath(nextPath);
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView?.({ block: 'start' });
@@ -383,7 +388,7 @@ function CollectionApplicationResults({
   }
 
   const next = result?.next;
-  const rows = (pending ? [] : (result?.members ?? [])).map((member) => ({
+  const rows = (result?.members ?? []).map((member) => ({
     ...member,
     title: titles.get(member.subjectId) || m.subject_value_unlabelled(),
   }));
@@ -396,10 +401,17 @@ function CollectionApplicationResults({
     <section aria-labelledby={labelId} className="grid min-w-0 gap-3 wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-auto">
-          <h3 data-application-matches id={labelId} ref={heading} tabIndex={-1} className="scroll-mt-24 font-semibold">
+          <h3
+            data-application-matches
+            id={labelId}
+            ref={heading}
+            tabIndex={-1}
+            aria-describedby={factsId}
+            className="scroll-mt-24 font-semibold"
+          >
             {m.rwappdetails_matches({ title: selected.title })}
           </h3>
-          <p className="text-sm text-muted-foreground">
+          <p id={factsId} className="text-sm text-muted-foreground">
             {[selected.typeLabel, selected.year].filter((part) => part != null && part !== '').join(' · ')}
           </p>
         </div>
@@ -407,17 +419,25 @@ function CollectionApplicationResults({
           {m.collection_workbench_clear_selection()}
         </Button>
       </div>
-      <p role="status" className="text-sm text-muted-foreground empty:hidden">
-        {pending
-          ? m.library_bangumi_label_loading()
-          : result && (next || path.length)
-            ? m.subject_connections_page_status({ page: path.length + 1 })
-            : null}
-      </p>
-      {result === null && !pending ? <p role="alert">{m.error_message()}</p> : null}
-      {result && !result.members.length && !pending ? (
-        <p role="status">{next || path.length ? m.rwappdetails_sparse() : m.collection_application_empty()}</p>
-      ) : null}
+      {result === null && !pending ? (
+        <p id={statusId} role="alert" aria-describedby={`${labelId} ${factsId}`}>
+          {m.collection_application_page_failed({ page })}
+        </p>
+      ) : (
+        <div id={statusId} role="status" className="grid gap-1 text-sm empty:hidden">
+          {pending && (
+            <p>
+              {m.library_bangumi_label_loading()} · {m.collection_application_page({ page: path.length + 1 })}
+            </p>
+          )}
+          {result && (next || displayed.length > 0) ? (
+            <p className="text-muted-foreground">{m.collection_application_page({ page })}</p>
+          ) : null}
+          {result && !rows.length && (
+            <p>{next || displayed.length ? m.rwappdetails_sparse() : m.collection_application_empty()}</p>
+          )}
+        </div>
+      )}
       {rows.length ? (
         <ul aria-busy={pending} className="grid min-w-0 divide-y divide-border border-y border-border">
           {rows.map((row, index) => {
@@ -471,26 +491,37 @@ function CollectionApplicationResults({
           })}
         </ul>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
+      <div
+        role="group"
+        aria-labelledby={labelId}
+        aria-describedby={`${factsId} ${statusId}`}
+        className="flex flex-wrap items-center gap-2"
+      >
         {result === null ? (
-          <Button type="button" className={actionClass} disabled={pending} onClick={() => move([...path])}>
-            {m.collection_discovery_retry()}
+          <Button
+            type="button"
+            className={actionClass}
+            disabled={pending}
+            aria-describedby={`${labelId} ${factsId}`}
+            onClick={() => move([...path])}
+          >
+            {m.collection_application_retry({ page })}
           </Button>
         ) : null}
-        {path.length > 1 ? (
+        {displayed.length > 1 ? (
           <Button type="button" className={actionClass} variant="outline" disabled={pending} onClick={() => move([])}>
-            {m.library_collections_first_page()}
+            {m.collection_application_first()}
           </Button>
         ) : null}
-        {path.length ? (
+        {displayed.length ? (
           <Button
             type="button"
             className={actionClass}
             variant="outline"
             disabled={pending}
-            onClick={() => move(path.slice(0, -1))}
+            onClick={() => move(displayed.slice(0, -1))}
           >
-            {m.library_label_previous_page()}
+            {m.collection_application_previous()}
           </Button>
         ) : null}
         {next ? (
@@ -499,9 +530,9 @@ function CollectionApplicationResults({
             className={actionClass}
             variant="outline"
             disabled={pending}
-            onClick={() => move([...path, next])}
+            onClick={() => move([...displayed, next])}
           >
-            {m.library_next_page()}
+            {m.collection_application_next()}
           </Button>
         ) : null}
         <Button type="button" className={actionClass} variant="link" onClick={focusFilter}>

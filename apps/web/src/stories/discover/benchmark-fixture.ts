@@ -12,6 +12,8 @@ export const comparison = encodeURIComponent(timetable + '~2,' + id(41) + '~1');
 const labels = new Map([
   [id(1), 'Timetable extraction'],
   [id(2), 'Product lookup'],
+  [id(3), 'Service disruption notices'],
+  [id(15), 'Kestrel 3.1'],
   [kestrel, 'Kestrel 3.2'],
   [id(11), 'Plover Mini'],
   [id(13), 'Plover XL'],
@@ -246,6 +248,21 @@ const reports = [
     conditions: i === 8 ? original.conditions! : i < 2 ? 'Zero-shot · test split' : i + 1 + '-shot · test split',
     results: [{ releaseId: id(10 + (i % 3)), score: (72 + i) / 100 }],
   })),
+  // Page two has the same publisher, metric and unit as the first study, but a different method and inputs.
+  {
+    ...study,
+    id: id(80),
+    subjectId: id(3),
+    createdAt: '2026-06-01T09:00:00Z',
+    method: 'Winter 2025',
+    conditions: 'Held-out notices · two examples · no tools',
+    citation: 'Reading railway timetables · Table 5',
+    source: 'https://example.org/rail-study#page=8',
+    results: [
+      { releaseId: id(15), score: 74, samples: 200 },
+      { releaseId: kestrel, score: 84.5, samples: 200 },
+    ],
+  },
 ];
 export const reportComparison = (variant: 'comparable' | 'conflict' | 'unknown') =>
   '/benchmarks?view=reports&id=' +

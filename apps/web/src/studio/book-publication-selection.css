@@ -19,6 +19,16 @@
   gap: 0.5rem;
 }
 
+@media (width < 48rem) {
+  .studio-book-release-entries > li:has(> .studio-chapter-actions) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studio-book-release-entries .studio-chapter-actions {
+    padding-inline-start: 1.75rem;
+  }
+}
+
 .studio-book-release-entries > li > button {
   max-inline-size: 100%;
   white-space: normal;

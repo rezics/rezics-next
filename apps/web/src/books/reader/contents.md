@@ -77,22 +77,47 @@ loads the story, a chapter body or the reader’s interactive save.
 The hosted reader opens fresh interactive Contents on **Story route**. A specific chapter selection,
 part or continuation opens **Chapters**. The reader remembers a root Chapters selection for the same
 publication, session and reading language during navigation. The tab keeps the native outline, nested
-parts, chapter checkpoint and exact links. A failed route leaves Chapters usable. An online chapter
-offers **Interactive reading** by its title. An ordinary edition uses its existing Contents without route controls.
+parts, chapter checkpoint and exact links. A failed route leaves Chapters usable. An ordinary edition
+uses its existing Contents without route controls.
 
-A visit number identifies an exact step, including repeat visits to one passage. The route shows the
-latest three steps on the active path. **Earlier steps** expands this window to six. Returning to an
-earlier visit keeps the other paths and opens play there. A read-only save allows opening the current
-step. The ordinary chapter checkpoint and the [interactive save](../../narrata/README.md) are independent.
+Choose **Start story** or **Continue story** to play the selected edition. A visit number identifies
+an exact step, even when a path returns to the same passage. The route shows the latest three visits
+along that path. **Earlier steps** expands the window to six. A read-only save allows opening the
+current visit.
 
-**Show spoilers** reveals up to two destinations from the current passage. Other destinations load on
-request. Extra choices open in batches of eight. Follow a branch to inspect the next choices or return
-to the route. A repeated passage is marked when a branch loops within the last eight previews. Preview
-links open the exact native chapter in a new tab without changing play. The diagram never needs a complete publication graph.
+After a choice or bookmark, **My visits** in Contents and in play share the same
+[branch history](../../narrata/README.md#reading-and-returning). The list groups visits by the
+decision where the path diverged. Readers can filter it to bookmarks or reached endings.
+**Show on story route** centres the diagram on an earlier visit without moving the save.
+**Current route** restores the active view. Opening a visit for play lets the reader choose
+again and keeps the other paths.
+
+Unvisited destinations and their links stay hidden on the route until the reader chooses
+**Show spoilers**. It reveals up to two destinations from the displayed passage. Other destinations
+load on request. Extra choices open in batches of eight. Follow a branch to inspect the next
+choices or return to the route. A repeated passage is marked when a branch loops within the last
+eight previews. A delayed preview can be retried on its branch. Hiding spoilers discards the
+results. Showing them again rechecks access. Preview links open the exact native chapter in a
+new tab without changing play. The diagram never needs a complete publication graph.
+
+**Read full chapter** opens the exact chapter and language on screen. **Interactive reading**
+by the chapter title returns to play. The [same-tab link](reading-link.tsx) keeps the
+[Library return](../../library/reading.md#show-the-saved-publication) for the same Book and Subject.
+The [reading address](../../narrata/reading-address.ts) retains the originating Contents page only
+for the same placement. A different placement or release can still return to the work or catalogue.
+Changing the reading language in play updates the address and preserves the visit across refresh.
+
+An ordinary chapter shows the author's default text. **Read alternate passages** opens the
+[other versions of a paragraph](../../narrata/free-passage.tsx) without applying any choice or
+reading the story save. Open the alternatives before searching or
+[bookmarking a quotation](progress.md#passage-bookmarks). The ordinary chapter checkpoint remains
+independent of the interactive save.
 
 The [Contents stories](../../narrata/contents/gamebook.stories.tsx) pair a nested native outline with
 first, repeated and read-only visits. The [Storm Ledger](../../narrata/storm-ledger-reader.stories.tsx)
 covers the journey between Contents, play and a selected visit.
+[Night Watch](../../narrata/continuous-reading.stories.tsx) covers inline reading, a quay detour,
+revising an earlier choice and retrieving the first path.
 
 ## Chapters and online reading
 

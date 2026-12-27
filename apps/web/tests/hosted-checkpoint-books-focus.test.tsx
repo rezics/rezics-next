@@ -9,6 +9,7 @@ import * as start from '../.storybook/react-start';
 import { LibraryApplicationContext } from '../src/library/application';
 import { browserObservation } from '../src/reader/lifetime/index';
 import { hostedBookHref } from '../src/books/reader/address';
+import { rememberSavedChapter, savedChapterExit, savedChapterOrigin } from '../src/library/hosted-checkpoint-return';
 import type { HostedCheckpointRead, HostedCheckpointResult } from '../src/library/hosted-checkpoint-source';
 import { m } from '../src/paraglide/messages.js';
 import type { Locale } from '../src/paraglide/runtime.js';
@@ -228,6 +229,43 @@ test('Continue uses the pinned localized link for a same-tab read and leaves mod
   } finally {
     navigate.mockRestore();
     await ui.close();
+  }
+});
+
+test('a detour through play and another language keeps the private shelf return only for the same book and reader', () => {
+  const history = createMemoryHistory({ initialEntries: ['/en/books'] });
+  const router = createRouter({ history, routeTree: createRootRoute() });
+  const client = new QueryClient();
+  const chapter = '/en/books/ledger/read?subject=harbor&release=first';
+  const play = chapter.replace('/read?', '/play?');
+  const page = { cursor: 'private-window', path: [null] };
+  const enter = () => {
+    rememberSavedChapter(router, chapter, {
+      key: history.location.state.__TSR_key!,
+      current: (cache, language, viewer) => cache === client && language === 'en' && viewer === 'reader-a',
+      subjectId: 'harbor',
+      preview: 'books',
+      page,
+    });
+    history.push(chapter);
+  };
+  const exit = (viewer = 'reader-a') => savedChapterExit(router, client, 'en', viewer, 'harbor');
+  enter();
+  history.push(play);
+  history.replace(play + '&language=fr');
+  history.push(chapter + '&view=contents');
+  expect(exit('reader-b')).toBeUndefined();
+  expect(exit()?.preview).toBe('books');
+  exit()!.go();
+  expect(history.location.href).toBe('/en/books');
+  expect(savedChapterOrigin(router)?.page).toEqual(page);
+
+  for (const away of [play.replace('harbor', 'another'), play.replace('ledger', 'another')]) {
+    enter();
+    history.push(away);
+    history.push(chapter);
+    expect(exit()).toBeUndefined();
+    history.go(-3);
   }
 });
 

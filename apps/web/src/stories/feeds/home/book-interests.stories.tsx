@@ -365,6 +365,47 @@ export const PartialCatalogue: StoryObj<typeof meta> = {
     }
   },
 };
+export const PreparingShuffle: StoryObj<typeof meta> = {
+  tags: ['!dev', 'interaction'],
+  name: 'Try new topics while the sample is readable',
+  render: () => guestBooks('shuffle'),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const sample = await canvas.findByRole('region', { name: m.feeds_topic_catalogue() });
+    const discovery = within(sample.parentElement!);
+    const title = within(within(sample).getAllByRole('heading', { level: 3 })[0]!).getByRole('link');
+    const top = () => title.getBoundingClientRect().top + canvasElement.ownerDocument.defaultView!.scrollY;
+    const retries = () => discovery.queryAllByRole('button', { name: m.search_facet_retry() });
+    await waitFor(() => expect(retries()).toHaveLength(2));
+    const original = retries();
+    const shuffle = discovery.getByRole('button', { name: m.books_discovery_shuffle() });
+    await canvasElement.ownerDocument.fonts.ready;
+    const before = top();
+    shuffle.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(retries().filter((button) => !original.includes(button))).toHaveLength(2));
+    await expect(shuffle).toHaveFocus();
+    await expect(title).toBeInTheDocument();
+    await expect(top()).toBeCloseTo(before, 0);
+    const [first, second] = retries();
+    await waitFor(() => expect(second).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
+    const description = canvasElement.ownerDocument.getElementById(
+      second!.getAttribute('aria-describedby')!,
+    )!.textContent;
+    second!.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(discovery.getAllByRole('region')).toHaveLength(2));
+    const recovered = discovery.getAllByRole('region')[1]!;
+    await expect(description).toContain(recovered.getAttribute('aria-label'));
+    const heading = within(recovered).getByRole('heading', { level: 2 });
+    await waitFor(() => expect(within(heading).getByRole('link')).toHaveFocus());
+    await expect(first).toBeInTheDocument();
+    discovery.getByRole('button', { name: m.books_discovery_reset() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(shuffle).toHaveFocus());
+    await expect(title).toBeInTheDocument();
+    await expect(top()).toBeCloseTo(before, 0);
+  },
+};
 export const GuestWithoutFacets: StoryObj<typeof meta> = {
   name: 'Browse public Books without tags or ratings',
   play: waitForSample,

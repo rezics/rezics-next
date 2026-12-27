@@ -318,9 +318,25 @@ export async function openHostedStudio(
       await releaseReader.confirm(freshOwner.value.item, currentPublication, requestSignal);
       if (!current() || requestSignal.aborted) return ended();
       const review = reviewFor(structure, request.target, publicationId);
-      return review
-        ? { ok: true, value: { ...review, currentRelease: currentPublication } }
-        : hostedFailure('invalid', 'Select saved chapter versions from the current book structure.');
+      if (!review) return hostedFailure('invalid', 'Select saved chapter versions from the current book structure.');
+      if (review.target.kind === 'book' && review.target.gamebookEntryId) {
+        if (!native.reviewGamebook || !review.bookOutline)
+          return hostedFailure('unavailable', 'Reopen this Book to check the story.');
+        const checked = await native.reviewGamebook(
+          options.catalogueId,
+          {
+            expectedRevisionId: review.target.structureRevision,
+            expectedPublicationId: publicationId,
+            gamebookEntryId: review.target.gamebookEntryId,
+            occurrenceIds: review.bookOutline.placements.map(({ occurrenceId }) => occurrenceId),
+          },
+          requestSignal,
+          viewer,
+        );
+        if (!current() || requestSignal.aborted) return ended();
+        if (!checked.ok) return checked;
+      }
+      return { ok: true, value: { ...review, currentRelease: currentPublication } };
     },
     async reviewWithdrawal(request, requestSignal) {
       if (!current() || requestSignal.aborted || request.projectId !== input.projectId) return ended();

@@ -77,7 +77,10 @@ reads, review-context selection and citation disclosure.
   requires an `Idempotency-Key`. It returns `{ "units", "revision", "at" }` for the caller's current vote.
 - A vote write that changes or replays answers the session token; a no-op does not.
 - `DELETE` on the same path also requires an `Idempotency-Key`, writes a tombstone for a cleared vote, and returns
-  `204 No Content`.
+  `204 No Content`. To clear the answer just read, send its positive vote revision as the optional query
+  `?expectedRevision=3`. The command compares it with the exact visible vote under lock, including on Realm
+  questions. A missing, replaced or changed answer returns 409. The revision participates in the receipt
+  digest. Replaying a successful clear with the same key and revision preserves any later answer.
 - `GET` on the same path returns `{ "units", "revision", "at" }` for the caller's current vote. It returns `404`
   when no current vote exists, including after a clear.
 - `GET /v1/rating-questions/{questionId}` is public and returns `{ "id", "revision", "label", "grain", "scale" }`, where

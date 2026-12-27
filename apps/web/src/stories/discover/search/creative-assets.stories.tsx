@@ -5,7 +5,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { filterApplicationCopy } from '../../../search/filter-application-copy';
 import { PageStory, type PageStoryContext } from '../../page';
-import { assetSearchRequest, prepareAssetSearch } from './asset-fixture';
+import { assetSearchRequest, inspectionReads, prepareAssetSearch } from './asset-fixture';
 
 let visit: PageStoryContext | undefined;
 function enter(context: PageStoryContext) {
@@ -83,6 +83,111 @@ export const PastedPackageKind: Story = {
   },
 };
 
+const prepareWithoutOptions = () => prepareAssetSearch({ firstFacetStatus: 503 });
+const preparePendingOptions = () => prepareAssetSearch({ firstFacetStatus: 202 });
+const assetSearch = '/search?f.type=rezics%3ACreativeAsset&f.type=rezics%3AAssetVersion&f.rezics%3AassetKind=';
+
+export const ModelWithoutOptions: Story = {
+  name: 'Set a triangle limit when format choices are unavailable',
+  render: () => browse(prepareWithoutOptions, assetSearch + 'model'),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_models() }));
+    const limits = await page.findByRole('group', { name: m.asset_search_triangles() });
+    await userEvent.type(within(limits).getByRole('textbox', { name: m.refinement_upper() }), '35000');
+    await expect(page.getByRole('button', { name: m.search_facet_retry() })).toBeVisible();
+    await expect(page.getByRole('button', { name: m.search_book_switch() })).toBeVisible();
+    await expect(assetSearchRequest()?.filter).toEqual({ and: [types, code('rezics:assetKind', 'model')] });
+  },
+};
+
+export const SheetWhilePreparing: Story = {
+  name: 'Choose a grid while format choices are being prepared',
+  render: () => browse(preparePendingOptions, assetSearch + 'sprite'),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_grid() }));
+    await userEvent.click(await page.findByRole('checkbox', { name: m.asset_search_packed() }));
+    await expect(page.getByLabelText(m.asset_search_edge())).toBeVisible();
+    await expect(page.getByRole('button', { name: m.search_facet_retry() })).toBeVisible();
+  },
+};
+
+const prepareInspection = () => prepareAssetSearch({ inspect: true });
+const preparePartialSheet = () => prepareAssetSearch({ inspect: true, partialSheet: true });
+const prepareInterrupted = () => prepareAssetSearch({ inspect: true, interrupted: true });
+const specs = (title: string) => ({ name: m.asset_inspect_action() + ' · ' + title });
+const record = (title: string) => ({ name: m.asset_inspect_open() + ' · ' + title });
+
+export const InspectModel: Story = {
+  name: 'Choose between two GLBs for a 35,000 triangle budget',
+  render: () => browse(prepareInspection),
+  play: async ({ canvas, userEvent }) => {
+    const first = 'Quayside lantern · 1.1';
+    const second = 'Quayside lantern · 1.2';
+    const count = new Intl.NumberFormat(getLocale());
+    await userEvent.click(await canvas.findByRole('link', { name: m.rw_catalogue_code_model() }));
+    const parent = await canvas.findByRole('button', specs('Quayside lantern'));
+    await expect(inspectionReads).toEqual([]);
+    await userEvent.click(parent);
+    await canvas.findByText(m.asset_inspect_missing());
+    await userEvent.click(canvas.getByRole('button', specs(first)));
+    await canvas.findByText(count.format(46080));
+    await userEvent.click(canvas.getByRole('button', specs(second)));
+    await canvas.findByText(count.format(30048));
+    await expect(canvas.queryByText(count.format(46080))).toBeNull();
+    await expect(canvas.getByRole('link', record(second)).getAttribute('href')).toContain(gameId(462));
+    await expect(inspectionReads).toEqual([460, 461, 462].map(gameId));
+  },
+};
+
+export const InspectSheet: Story = {
+  name: 'Choose the 32 px grid from two moth sheets',
+  render: () => browse(prepareInspection),
+  play: async ({ canvas, userEvent }) => {
+    const version = 'Harbour moth · 1.0';
+    await userEvent.click(await canvas.findByRole('link', { name: m.asset_search_sheets() }));
+    await userEvent.click(await canvas.findByRole('button', specs('Harbour moth')));
+    const larger = await canvas.findByText(m.asset_search_cell({ width: 48, height: 48 }));
+    await userEvent.click(canvas.getByRole('button', specs(version)));
+    await canvas.findByText(m.asset_search_cell({ width: 32, height: 32 }));
+    await expect(larger).not.toBeInTheDocument();
+    await expect(canvas.getByText(m.asset_inspect_cells({ columns: 4, rows: 2, count: 8 }))).toBeVisible();
+    await expect(canvas.getByRole('link', record(version)).getAttribute('href')).toContain(gameId(464));
+    await expect(inspectionReads).toEqual([463, 464].map(gameId));
+  },
+};
+
+export const PartialGrid: Story = {
+  name: 'Keep the reported bounds and withhold an unreliable cell size',
+  tags: ['!dev', 'interaction'],
+  render: () => browse(preparePartialSheet),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('link', { name: m.asset_search_sheets() }));
+    await userEvent.click(await canvas.findByRole('button', specs('Harbour moth · 1.0')));
+    await canvas.findByText(m.asset_search_sheet({ width: '128 (≥ +127; ≤ +129)', height: '64' }));
+    await expect(canvas.queryByText(m.asset_inspect_cells({ columns: 4, rows: 2, count: 8 }))).toBeNull();
+    await expect(canvas.queryByText(m.asset_search_cell({ width: 32, height: 32 }))).toBeNull();
+  },
+};
+
+export const ChangedVersion: Story = {
+  name: 'Retry a read after a version change',
+  tags: ['!dev', 'interaction'],
+  render: () => browse(prepareInterrupted),
+  play: async ({ canvas, userEvent }) => {
+    const version = 'Quayside lantern · 1.2';
+    await userEvent.click(await canvas.findByRole('link', { name: m.rw_catalogue_code_model() }));
+    await userEvent.click(await canvas.findByRole('button', specs(version)));
+    await canvas.findByText(m.asset_inspect_unavailable());
+    await userEvent.click(canvas.getByRole('button', { name: m.search_facet_retry() }));
+    await canvas.findByText(m.asset_inspect_changed());
+    await expect(canvas.queryByText(new Intl.NumberFormat(getLocale()).format(30048))).toBeNull();
+    await expect(canvas.getByRole('link', record(version)).getAttribute('href')).toContain(gameId(462));
+    await expect(inspectionReads).toEqual([gameId(462), gameId(462)]);
+  },
+};
+
 export const LanternVersion: Story = {
   name: 'Find a glTF lantern with up to 35,000 recorded triangles',
   play: async ({ canvas, canvasElement, userEvent }) => {
@@ -141,8 +246,8 @@ export const MimeFormat: Story = {
     await userEvent.click(await canvas.findByRole('link', { name: m.rw_catalogue_code_model() }));
     await canvas.findByRole('link', { name: other });
     await expect(
-      await canvas.findByText(format, { selector: '[data-property="schema:encodingFormat"]' }),
-    ).toBeVisible();
+      await canvas.findByText('GLB (glTF)', { selector: '[data-property="schema:encodingFormat"]' }),
+    ).toHaveAttribute('title', 'model/gltf-binary');
     await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_models() }));
     await userEvent.click(await page.findByRole('checkbox', { name: format }));
     await userEvent.click(page.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));

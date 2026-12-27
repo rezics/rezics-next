@@ -10,7 +10,7 @@ import { deadlineFor } from '../../src/request/deadline.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { linkProjection, listSubjectLinks } from '../../src/semantic/links.ts';
-import { moderateStatement } from '../../src/semantic/moderation.ts';
+import { moderateStatement, moderateSubject } from '../../src/semantic/moderation.ts';
 import { createSubject, writeFacts } from '../../src/semantic/subject.ts';
 import readSummaries from '../../src/semantic/summaries-read.sql';
 import readRequestedSummaries from '../../src/semantic/summaries-requested-language.sql';
@@ -333,6 +333,66 @@ test('inverse and forward relation pages return the shared display summary and o
   expect(concealed.response.status).toBe(200);
   expect(concealed.body.relations[0]).toMatchObject({ target: book.id, label: '日本語 Work' });
   expect(concealed.body.relations[0]).not.toHaveProperty('date');
+});
+
+test('software history keeps same-name releases distinct and drops withdrawn evidence', async () => {
+  const app = await create('schema:SoftwareApplication', 32416, 'Fieldnotes');
+  const member = 'rezics:releaseOfSoftware';
+  const type = 'rezics:SoftwareRelease';
+  const version = 'schema:softwareVersion';
+  const published = await create(type, 32432, 'Winter Notes', {
+    [member]: [value(member, app.id)],
+    [version]: [value(version, '2.4.0')],
+    'schema:datePublished': [date('+2026-11-00T00:00:00Z', 10)],
+  });
+  const preview = await create(type, 32448, 'Winter Notes', {
+    [member]: [value(member, app.id)],
+    [version]: [value(version, '2.5.0-preview.1')],
+  });
+  const ids = [app.id, published.id, preview.id];
+  for (const id of ids) await access.grant({ route: routeOf(id)!, id }, 'reader', 'subject:read');
+  await catchUp(ids);
+
+  async function history(limit: number, typed = true) {
+    const query = new URLSearchParams({ property: member, limit: String(limit) });
+    if (typed) query.set('type', type);
+    const { response, body } = await request(`/v1/subjects/${app.id}/links?${query}`);
+    expect(response.status).toBe(200);
+    expect(body.freshness.caught_up).toBe(true);
+    return body.links as { subject: string; softwareRelease?: unknown }[];
+  }
+  const rows = await history(12);
+  expect(rows).toHaveLength(2);
+  expect(rows.find((row) => row.subject === published.id)?.softwareRelease).toEqual({
+    definitions: bundledDigest,
+    version: '2.4.0',
+    date: '2026-11',
+  });
+  expect(rows.find((row) => row.subject === preview.id)?.softwareRelease).toEqual({
+    definitions: bundledDigest,
+    version: '2.5.0-preview.1',
+  });
+  for (const ordinary of [await history(13), await history(12, false)]) {
+    expect(ordinary.map((row) => row.subject).sort()).toEqual([published.id, preview.id].sort());
+    for (const row of ordinary) expect(row).not.toHaveProperty('softwareRelease');
+  }
+
+  const hide = async (subject: string) => ({
+    actor,
+    subject,
+    action: 'hide' as const,
+    body: { reason: 'Withdraw software release evidence' },
+    idempotencyKey: randomUUID(),
+    digest: createHash('sha256').update(subject).digest(),
+    authorization: await authorize('moderation:hide'),
+    deadline: deadlineFor(30_000),
+  });
+  await moderateStatement(pool, { ...(await hide(published.id)), candidate: published.statements[version]![0]!.id });
+  await moderateSubject(pool, await hide(preview.id));
+  await catchUp(ids);
+  const remaining = await history(12);
+  expect(remaining.map((row) => row.subject)).toEqual([published.id]);
+  expect(remaining[0]!.softwareRelease).toEqual({ definitions: bundledDigest, date: '2026-11' });
 });
 
 test('visitors open a work, compare its editions and keep the same evidence on a wider page', async () => {

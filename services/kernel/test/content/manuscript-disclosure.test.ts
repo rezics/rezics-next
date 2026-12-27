@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText, serializeDocument } from '@rezics/document';
+import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import type { HostedDocumentTarget, HostedResolutionView } from '../../src/content/hosted-chapters-model.ts';
 import {
@@ -122,8 +123,14 @@ test('an original opens without a forum and an old exact release survives a priv
   const release = await publish(draft.revisionId, null);
   await request(path + '/outline?kind=publication', 'other', 404);
   await request(path + '?revisionId=' + draft.revisionId, 'anonymous', 404);
+  // A long review can refresh the author's permission but cannot switch to a newer opening.
+  const owner = { actor: system.actors.author.actor, deadline: Date.now() + 60_000 };
+  const reviewing = await prepareManuscriptOpening(deps(), opening.catalogueId, owner, true);
+  await Bun.sleep(ACCESS_EVIDENCE_TTL_MS + 50);
+  expect((await reviewing.current()).value.revisionId).toBe(visible.revisionId);
   const retained = await prepareManuscriptOpening(deps(), opening.catalogueId, reader());
   const pending = await revise(visible);
+  await expect(reviewing.current()).rejects.toBeInstanceOf(ContentNotFoundError);
   expect((await retained.current()).value.revisionId).toBe(visible.revisionId);
   const saved = await revise(target);
   const repin = await command(path + ':revise', {

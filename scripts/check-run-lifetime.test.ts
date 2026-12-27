@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { releaseCheckGit, stageCheckGit } from './check-git.ts';
 import {
   discardRegisteredCheckRunFailedSnapshot,
@@ -24,6 +24,7 @@ import {
   reconcileRegisteredCheckRun,
   reconcileCheckRunPhysicalCleanup,
   retireRegisteredHistoricalCheckRunSnapshot,
+  retireReviewedSnapshot,
   verifyRegisteredHistoricalCheckRunSnapshot,
 } from './check-run.ts';
 import { KERNEL_CLIENT_OUTPUT } from './check-output-tree.ts';
@@ -2650,11 +2651,13 @@ async function failedSnapshotFixture(
     separateCandidate = false,
     returnPaths = ['contracts/openapi.json'],
     sourceRejectedReturns = false,
+    coverageDocument,
   }: {
     allocatedScratchName?: string;
     separateCandidate?: boolean;
     returnPaths?: string[];
     sourceRejectedReturns?: boolean;
+    coverageDocument?: string;
   } = {},
 ) {
   const root = fixtureRoot();
@@ -2666,6 +2669,11 @@ async function failedSnapshotFixture(
   const priorOutput = '{"prior":"caller source"}\n';
   writeFileSync(join(candidate, 'contracts/openapi.json'), priorOutput);
   git(candidate, ['add', 'contracts/openapi.json']);
+  if (coverageDocument) {
+    mkdirSync(dirname(join(candidate, coverageDocument)), { recursive: true });
+    writeFileSync(join(candidate, coverageDocument), '# Page story coverage map\n');
+    git(candidate, ['add', '--force', '--', coverageDocument]);
+  }
   git(candidate, ['commit', '-m', 'fixture generated source']);
   const sourceRevision = git(candidate, ['rev-parse', 'HEAD']);
   const sourceRejected = exitCode === 0 && cleanup.source === 'changed';
@@ -2826,11 +2834,17 @@ test('explicit discard retires a source-rejected native success and preserves it
 
 test('source-rejected native success with missing workdir returns needs exact published source', async () => {
   const returns = ['apps/web/dist', 'apps/web/.wrangler'];
+  const coverageDocument = 'apps/web/.storybook/coverage/README.md';
   const f = await failedSnapshotFixture(0, { source: 'changed', failures: [] }, true, {
     separateCandidate: true,
     returnPaths: returns,
     sourceRejectedReturns: true,
+    coverageDocument,
   });
+  const omitted = join(f.snapshot.workspace, coverageDocument);
+  expect(git(f.snapshot.workspace, ['ls-files', '--', coverageDocument])).toBe(coverageDocument);
+  expect(f.snapshot.inputFiles).not.toContain(coverageDocument);
+  expect(existsSync(omitted)).toBe(false);
   const original = encodeCheckRunFinalSettlement(f.final!);
   const { sourceRevision } = f.record.binding;
   const discard = (publishedSource?: string) =>
@@ -2851,8 +2865,21 @@ test('source-rejected native success with missing workdir returns needs exact pu
   git(f.repository, ['cherry-pick', sourceRevision]);
   const published = git(f.repository, ['rev-parse', 'HEAD']);
   await expect(discard(published)).rejects.toThrow('not exact source retained in origin/dev history');
-  git(f.repository, ['update-ref', 'refs/remotes/origin/dev', published]);
   git(f.repository, ['worktree', 'remove', '--', f.candidate]);
+
+  // Reviewed retirement needs the original commit in dev history. Explicit discard also accepts its exact replay.
+  git(f.repository, ['update-ref', 'refs/remotes/origin/dev', sourceRevision]);
+  const review = () => retireReviewedSnapshot(f.record, [sourceRevision], false);
+  unlinkSync(join(f.snapshot.workspace, 'source.txt'));
+  await expect(review()).rejects.toThrow('every working file needs exact published coverage');
+  git(f.snapshot.workspace, ['restore', '--', 'source.txt']);
+  writeFileSync(omitted, 'new local notes\n');
+  await expect(review()).rejects.toThrow('every working file needs exact published coverage');
+  await expect(discard(sourceRevision)).rejects.toThrow('not exact source retained in origin/dev history');
+  expect(readFileSync(omitted, 'utf8')).toBe('new local notes\n');
+  unlinkSync(omitted);
+  await review();
+  git(f.repository, ['update-ref', 'refs/remotes/origin/dev', published]);
 
   const returnStage = join(f.snapshot.scratch, 'returns');
   mkdirSync(returnStage);
