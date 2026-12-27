@@ -64,7 +64,11 @@ expansion returns `unsupported_query`. Pending native coverage remains retryable
 
 On HTTP 202, pass `next` into `cursor` for search, or the first requested facet's `cursor` for facets.
 Keep the rest of the query unchanged. The opaque checkpoint binds the viewer, subject, effective release and
-selection. It holds bounded native seek coordinates and supporting locators. Resumption rereads the
+selection. The two encrypted [relation seeks](docs/relation-visits.md#context-relation-page)
+fit within 360 characters each. The frontier with its optional resume ID and three facet boundaries
+uses under 1,024 bytes. Up to 22 supporting locators use at most 64 base64url characters each plus
+21 separators (1,429 bytes). Both keys together fit the existing 3,072-byte limit independently
+of compression or repeated identifiers. Resumption rereads the
 evidence under current disclosure. A failed or expired cursor requires a fresh search.
 
 For HTTP 200 each returned facet has an independent continuation. Request that field alone with its

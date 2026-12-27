@@ -8,6 +8,7 @@ import { effectiveGlobalSlotFactsBatch, effectiveSlotFacts } from './slots.ts';
 import { pendingRelationRanges } from './relation-receiver-coverage.ts';
 import readReleaseRelations from './work-release-card-relations.sql';
 import listOutboundLinks from './list-outbound-links-by-property.sql';
+import { linkScanLimit } from './link-window.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { factDataTypes, isRelationProperty, resolveItem, type FactRow, type Statement } from './item.ts';
 import { withReadTransaction } from './read.ts';
@@ -85,7 +86,8 @@ async function readGlobalCardRelations(client: CommandTransaction, slots: readon
 }
 
 async function readLocalCardRelation(client: CommandTransaction, context: string, slot: CardSlot) {
-  return (await listOutboundLinks.run(client, {
+  const rawLimit = linkScanLimit(workReleaseCardFieldLimit);
+  const raw = (await listOutboundLinks.run(client, {
     context_id: context,
     route: routeOf(slot.subject)!,
     subject_id: slot.subject,
@@ -94,8 +96,10 @@ async function readLocalCardRelation(client: CommandTransaction, context: string
     after_order: '',
     after_target: NIL_UUID,
     after_statement: NIL_UUID,
-    page_limit: workReleaseCardFieldLimit + 1,
-  })) as Locator[];
+    page_limit: rawLimit + 1,
+  })) as (Locator & { suppressed: boolean })[];
+  // Even an empty prefix cannot establish missing or withheld on a partial scan.
+  return raw.length > rawLimit ? undefined : raw.filter((row) => !row.suppressed);
 }
 
 function statementBytes(statement: Statement): number {
@@ -275,6 +279,7 @@ export async function readNativeWorkReleaseCards(input: WorkReleaseCardsInput): 
           }
           const rows = relations ? relations[index]! : await readLocalCardRelation(local(id), context, slot);
           if (
+            !rows ||
             rows.length > workReleaseCardFieldLimit ||
             !rows.every((row): row is Locator & { value: NonNullable<Locator['value']> } => row.value != null)
           ) {

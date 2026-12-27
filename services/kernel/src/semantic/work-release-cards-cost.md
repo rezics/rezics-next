@@ -8,7 +8,7 @@ the read path does not trigger repair.
 Let `M` be the supplied membership rows (`M ≤ 20`), `D` the distinct disclosed release Subjects, `H` their distinct
 home partitions, `A` the admitted fields from the 13-property allowlist, `S` the scalar field slots, `Q` the admitted
 relation slots, `R` the selected relation candidate keys returned for those slots, and `T` the distinct item-valued
-targets in the admitted statements. From actual disclosed keys, `S ≤ D × A`, each relation slot reads at most 33
+targets in the admitted statements. From actual disclosed keys, `S ≤ D × A`, each Global relation slot reads at most 33
 rows to detect overflow, and `R ≤ 32 × Q`; the relation key batch count is `ceil(R / 500)`. Summary batches and
 transactions are `ceil(T / 256)`. The producer reads only those page and field keys. It does not issue a full Subject
 read per release, search the catalogue, or walk statement history.
@@ -20,8 +20,11 @@ remain constant per producer invocation, with no transaction per field or releas
 rows, and expanded selection admits at most 32 adopted candidates without reading display-only rejected candidates.
 Context inheritance filters the current Global selection by Context rejections; Context defaults, suppression and
 replacement retain their existing semantics. Each relation `(release, property)` uses the existing keyed
-outbound-link projection with a 33rd row as an overflow witness. More than 32 rows makes that field unavailable;
-values are never truncated. For every supplied relation candidate, `currentRelationFacts` is called in batches of at
+outbound-link projection. Global reads use the 33rd row as an overflow witness. A Context field
+reads at most 97 keys per layer and retains at most 97 ordered winners, including suppressions.
+A 97th raw key or more than 32 selected candidates makes only that field unavailable. Even zero
+admitted rows in an incomplete field cannot establish missing or withheld. Membership keeps its
+own continuation independently of the card fields. For every supplied relation candidate, `currentRelationFacts` is called in batches of at
 most 500 keys. Its existing limits remain 33 compact facts per slot, 32 expanded candidates per slot, provenance
 batches of 256 keys and source-fence batches of 100 tuples. The inverse membership page itself continues to use the
 public `currentRelationFacts` path and the private `currentRelationStatements` composition.

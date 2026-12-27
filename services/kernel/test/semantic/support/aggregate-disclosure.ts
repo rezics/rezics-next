@@ -114,6 +114,6 @@ export async function aggregateFixture(db: GrowthDatabase) {
         : { reason: 'Source withheld.' },
     );
   }
-  return { db, access, partitions, call, create, drain, stored, inverse, graph, hide };
+  return { db, access, editor, partitions, call, create, drain, stored, inverse, graph, hide };
 }
 export type AggregateFixture = Awaited<ReturnType<typeof aggregateFixture>>;

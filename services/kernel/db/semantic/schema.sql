@@ -20364,6 +20364,34 @@ CREATE INDEX source_update_report_recent ON semantic.source_update_report USING 
 
 
 --
+-- Name: statement_disclosure_all_inbound; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX statement_disclosure_all_inbound ON semantic.statement_disclosure USING btree (target_id, property, source_order_key, subject_id, candidate_id) WHERE (NOT disclosed);
+
+
+--
+-- Name: statement_disclosure_all_outbound; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX statement_disclosure_all_outbound ON semantic.statement_disclosure USING btree (subject_id, property, target_order_key, target_id, candidate_id) WHERE (NOT disclosed);
+
+
+--
+-- Name: statement_disclosure_cross; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX statement_disclosure_cross ON semantic.statement_disclosure USING btree (target_id, account_id, property, subject_id, candidate_id) WHERE (NOT disclosed);
+
+
+--
+-- Name: statement_disclosure_cross_all; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX statement_disclosure_cross_all ON semantic.statement_disclosure USING btree (target_id, property, subject_id, candidate_id) WHERE (NOT disclosed);
+
+
+--
 -- Name: statement_disclosure_erasure_key; Type: INDEX; Schema: semantic; Owner: -
 --
 

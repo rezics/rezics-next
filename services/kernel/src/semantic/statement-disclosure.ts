@@ -176,21 +176,16 @@ export async function keepStatementPrivate(
   );
 }
 
-export type PrivateLink = {
-  route: number;
+type PrivateLink = {
   subject_id: string;
   candidate_id: string;
   target_id: string;
   property: string;
-  slot_id: string;
-  statement: unknown;
-  release: string;
-  revision: number;
-  rank: 'normal' | 'preferred';
-  source_type: string;
-  target_type: string;
   order_key: string;
-};
+} & (
+  | { suppressed: false; slot_id: string; source_type: string; target_type: string }
+  | { suppressed: true; slot_id: null; source_type: null; target_type: null }
+);
 export function readsPrivateStatements(): boolean {
   const reader = readers.getStore();
   return reader !== undefined && reader !== PUBLIC_READER;

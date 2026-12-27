@@ -310,4 +310,45 @@ test('community ordered reads withhold armed ranges until the current receiver s
   await drain();
   expect((await read(contextual(forward))).relations).toHaveLength(1);
   expect((await read(contextual(inverse))).links).toHaveLength(1);
+
+  // The settled receiver can still have a long run of explicit suppressions.
+  // Same order and endpoint force the cursor to use the statement tie-breaker.
+  const nil = '00000000-0000-0000-0000-000000000000';
+  for (const { route, subject, property } of [outbound, releaseField]) {
+    await f.admin.query(
+      `INSERT INTO semantic.outbound_link(route,subject_id,context_id,property,filter_value,order_key,
+        target_subject_id,statement_id,slot_id,relation,source_revision,present,suppressed,recorded_transaction_id,value)
+       SELECT $1,$2,$3,$4,$5,'',$5,gen_random_uuid(),gen_random_uuid(),true,1,true,true,gen_random_uuid(),'novalue'
+       FROM generate_series(1,96)`,
+      [route, subject, context, property, nil],
+    );
+  }
+  await f.admin.query(
+    `INSERT INTO semantic.inbound_link(route,subject_id,context_id,property,source_subject_id,statement_id,
+      source_revision,present,suppressed,recorded_transaction_id)
+     SELECT $1,$2,$3,$4,$5,gen_random_uuid(),1,true,true,gen_random_uuid() FROM generate_series(1,96)`,
+    [inbound.route, person, context, inbound.property, nil],
+  );
+  for (const [address, key] of [
+    [forward, 'relations'],
+    [inverse, 'links'],
+    [inverse + '?property=schema:author', 'links'],
+  ] as const) {
+    const path = contextual(address) + '&limit=1';
+    const sparse = await read(path);
+    expect(sparse[key]).toEqual([]);
+    expect(sparse).not.toHaveProperty('count');
+    expect(sparse.next).toEqual(expect.any(String));
+    const continued = await read(path + '&cursor=' + encodeURIComponent(sparse.next));
+    expect(continued[key]).toHaveLength(1);
+    expect(continued.next).toBeNull();
+  }
+  const preview = (await read(contextual(detail))).subject;
+  expect(preview.statements['schema:author'] ?? []).toEqual([]);
+  expect(preview.relationCounts).not.toHaveProperty('schema:author');
+  const incomplete = (await read(contextual(cards))).workReleaseCards.cards.find(
+    (row: { subject: string }) => row.subject === edition,
+  );
+  expect(incomplete.fields['schema:publisher']).toEqual({ state: 'unavailable' });
+  expect((await read(forward)).relations).toHaveLength(1);
 }, 60_000);
