@@ -4,7 +4,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { softwareOverviewReading } from '../src/features/catalogue/software-overview/model';
 import { SoftwareOverview, SoftwareProjectAction } from '../src/features/catalogue/software-overview/view';
 import { projectSubjectGallery } from '../src/features/catalogue/subject-gallery/model';
-import { fileStream, fileWindow, technicalFacts } from '../src/features/catalogue/software-releases/file-model';
+import {
+  fileStream,
+  fileWindow,
+  releaseFileScope,
+  technicalFacts,
+} from '../src/features/catalogue/software-releases/file-model';
 import {
   projectSoftwareFacts,
   projectSoftwareReleaseHistory,
@@ -148,21 +153,73 @@ test('a store keeps its market slots and each release association keeps its own 
   }
 });
 
+test('plain Global file comparison binds each native read without a top-level Context selection', () => {
+  const page = softwareShowcasePage(fieldnotesCurrent);
+  delete page.context;
+  const reading = subjectBody(page)!;
+  const scope = releaseFileScope(page, reading, defaultReader)!;
+  const file = softwareShowcasePage(fieldnotesFile);
+  delete file.context;
+  const property = 'rezics:hasFile';
+  const stream = {
+    key: fileStream,
+    property,
+    direction: 'out',
+    group: 'relations',
+    label: 'Files',
+    forwardLabel: 'Files',
+    language: 'en',
+  } as const;
+  const row = {
+    statement: reading.subject.statements[property]![0]!,
+    target: fieldnotesFile.id,
+    summary: {
+      id: fieldnotesFile.id,
+      type: fieldnotesFile.type,
+      label: { value: fieldnotesFile.label, language: 'en' },
+      description: { language: 'und', value: 'Linux x64 · glibc 2.34+' },
+    },
+  };
+  const compare = (context: string, realm?: string) =>
+    fileWindow(
+      scope,
+      {
+        ok: true,
+        id: scope.id,
+        release: scope.release,
+        streams: [stream],
+        sections: {
+          relations: {
+            stream,
+            section: {
+              ok: true,
+              body: { relations: [row], next: null },
+              read: { kind: 'relations', property, id: scope.id, context, limit: 12 },
+            },
+          },
+        },
+      },
+      realm,
+    );
+  const global = reading.subject.context;
+  expect(compare(global)?.targets[0]?.description).toEqual({ lang: 'und', text: row.summary.description.value });
+  expect(technicalFacts(scope, fieldnotesFile.id, file, 'en')?.facts[1]?.values).toEqual(['12,582,912 bytes']);
+  expect(compare(paperClock.id)).toBeUndefined();
+  expect(compare(global, paperClock.id)).toBeUndefined();
+  expect(releaseFileScope({ ...page, requestedRealm: paperClock.id }, reading, defaultReader)).toBeUndefined();
+  subjectBody(file)!.subject.context = paperClock.id;
+  expect(technicalFacts(scope, fieldnotesFile.id, file, 'en')).toBeUndefined();
+  reading.subject.context = paperClock.id;
+  expect(releaseFileScope(page, reading, defaultReader)).toBeUndefined();
+});
+
 test('an unreadable first file window keeps the next page and never borrows a redirect survivor', () => {
   const page = softwareShowcasePage(fieldnotesCurrent);
-  const { subject } = subjectBody(page)!;
-  const scope = {
-    id: subject.id,
-    revision: subject.revision,
-    release: subject.release,
-    reader: defaultReader,
-    requestedReader: null,
-    board: undefined,
-    context: page.context!,
-  };
+  const reading = subjectBody(page)!;
+  const scope = releaseFileScope(page, reading, defaultReader)!;
   const property = 'rezics:hasFile';
   const row = {
-    statement: subject.statements[property]![0]!,
+    statement: reading.subject.statements[property]![0]!,
     target: fieldnotesFile.id,
     summary: { id: paperClock.id, type: fieldnotesFile.type, label: { value: fieldnotesFile.label, language: 'en' } },
     related: { [fieldnotesFile.id]: { id: paperClock.id, redirect: paperClock.id } },
