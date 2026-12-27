@@ -129,7 +129,7 @@ export type PublicSearchReadContext = Readonly<{
   /** Request-only execution and current route checks for an authenticated owner's derived work. */
   collectionPreparation?: Readonly<{
     workClient(): Promise<WorkClient>;
-    authorize(): Promise<void>;
+    authorize(requireLive: () => void): Promise<void>;
   }>;
   /** Internal saved Collection read: retain its admitted meaning and bind continuation to its native identity. */
   savedCollection?: Readonly<{

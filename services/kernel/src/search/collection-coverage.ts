@@ -30,7 +30,10 @@ type Options = Readonly<{
 export class CollectionCoverageProgress extends Error {
   readonly watermark: string;
 
-  constructor(watermark: string) {
+  constructor(
+    watermark: string,
+    readonly requireLive: () => void,
+  ) {
     super('More Collection changes to verify');
     this.watermark = watermark;
   }
@@ -123,7 +126,7 @@ export async function openCollectionCoverage(options: Options) {
     if (through === null) return;
     if (!opening || previous === null || through <= from) unavailable();
     requireLive();
-    throw new CollectionCoverageProgress(token.encode(through));
+    throw new CollectionCoverageProgress(token.encode(through), requireLive);
   }
 
   await check(old ?? start, true);

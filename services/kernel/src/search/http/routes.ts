@@ -1005,10 +1005,13 @@ export function searchRoutes<App>(
             const scopeOptions = scopeAccess
               ? { access: scopeAccess, actor, deadline: job.deadline, routeKey }
               : undefined;
-            async function authorizeCollection() {
+            let checkReaderLifetime: (() => void) | undefined;
+            async function authorizeCollection(requireLive?: () => void) {
+              if (requireLive) checkReaderLifetime = requireLive;
               await admitSearchGroup(actor, job, 'search');
               if (needsAdvanced) await admitSearchGroup(actor, job, 'search_advanced');
               await admitCatalogue(permit);
+              checkReaderLifetime?.();
             }
             const completed = await executeCatalogueSearch({
               search,
