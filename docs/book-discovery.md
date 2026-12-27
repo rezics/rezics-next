@@ -1,217 +1,55 @@
 # Books discovery
 
-**Books is a Zone.** Everyone can open it directly at `/{locale}/books`. This shortcut does
-not create a personal follow. A reader can pick a tag, see the books it describes here, open
-a work or an exact chapter, and return to the same selection. A curator should be able to change a selection without
-editing Web code. A ranking must change when its underlying facts change.
+A visitor chooses **family relationships**, adds **historical fiction**, opens a translation
+and goes Back. Start with the host. It determines the eligible works, the filters the reader
+can change and the return address. This guide owns the experience and its release gaps.
+[Serve a page of book discoveries](catalogue/book-discovery-queries.md) owns the configured
+request, return protocol and work limits.
 
-**Use Popular tags for the readership-ranked shortcuts.** Start with **Browse by tag** wherever
-only classification is available. Keep **Genres** as a separate catalogue filter. A reader looking
-for family relationships can combine that tag with historical fiction as a genre. An editor can
-also publish a list about families in historical fiction with a particular sequence and rationale.
-Those are three different queries. None needs a Topic resource.
-
-This document owns the target Books experience and the gaps between the editorial preview and
-native reads. It uses the [shared section model](zone-sections.md#discovery-sources). It introduces
-no live endpoint, collection of reading activity or change to [public scope](scope.md).
-The readership metrics below are proposed defaults. Existing source owners
-retain their authority over facts, privacy, activation and budgets.
-
-[List definitions](#what-each-list-measures) · [Nine-region inventory](#capability-inventory) ·
-[Page budget](catalogue/book-discovery-queries.md#capacity-and-maintenance) · [Delivery and acceptance](#delivery-and-acceptance)
-
-For the data path, see [how to serve a bounded page](catalogue/book-discovery-queries.md).
-For a reader’s path from a work to a translation or chapter, see [Books](products/guides/books.md).
+- [Trace a tag or Search return](#one-identity-from-the-homepage-to-the-catalogue) · [Discover and Catalogue](#visiting-the-books-zone)
+- [List meanings](#what-each-list-measures) · [Nine configured regions](#capability-inventory)
+- [Cost of a visit](#journeys-shared-by-the-nine-regions) · [Acceptance](#delivery-and-acceptance)
 
 ## Entry points and current data
 
-| Entry | Data and scope today | What it can establish |
-| --- | --- | --- |
-| [Built-in Books Zone](../apps/web/src/books/catalogue/README.md) | The public catalogue admits Book, Series and Edition separately. The Book descriptor opens dynamic shelves. | Public discovery, private interests, exact Search, shelf and reader navigation. |
-| [Books Zone starter](../packages/definitions/presentation/book/zone.json) | Home shows six works. `works` and `editions` request twelve items per page in name order, restricted to `schema:Book` and `bf:Instance` respectively. | The [saved scopes](../packages/definitions/filters/book.yaml) admit works and editions. A newly copied starter and a previously saved Zone need separate visits. |
-| [Candidate Zone](../apps/web/src/zones/candidates/book.ts) | Synthetic results through the configured reader, including denial and readiness. | Rendering those states. |
-| [Editorial home](../apps/web/src/zones/previews/books.tsx) | [Storybook](https://storybook.rezics.com/?path=/story/zones-books--home) uses local arrays, sample routes and an in-memory editor. | Page composition and interactions. The lists, metrics, chapter text, reviews and settings come from fixtures. |
+**Books is a Zone.** Opening [`/{locale}/books`](../apps/web/src/routes/books.tsx) creates no follow.
 
-## Visiting the Books Zone
+| Host | Current behavior |
+| --- | --- |
+| No `BOOKS_ZONE_ID` | [Built-in Books](../apps/web/src/books/catalogue/README.md#discovery-and-reading) offers Discover and `?view=catalogue`. Each ready Work, Series or Edition descriptor admits its own browse and shelf links. Book also enables Discover shelves. |
+| Explicit binding | [Resolve anonymously](../apps/web/src/zones/directory/read.server.ts). Require a matching public UUID with a [unique role](../apps/web/src/zones/directory/role.ts) and disclosed home. Replace the history entry with that Zone's home. Its identity governs navigation, Search, lists, follows and pins. Failed binding leaves retry and direct ISBN lookup, never a Global fallback. |
+| [Starter](../packages/definitions/presentation/book/zone.json) | Home requests six works. `works` and `editions` each request twelve in name order under [separate scopes](../packages/definitions/filters/book.yaml). It supplies no Zone ID and never updates saved copies. |
 
-With no `BOOKS_ZONE_ID` binding the built-in Books Zone uses the public catalogue.
-**Discover** opens the reader's shelves. **Catalogue** opens the separate directory of
-works, series and editions with a public preview. Both views keep title and ISBN lookup
-available. [Built-in navigation](../apps/web/src/books/catalogue/README.md#discovery-and-reading)
-
-The [Catalogue return story](../apps/web/src/stories/discover/search/book-results.stories.tsx)
-opens two Editions with the same title and publication year. The [comparison](../apps/web/src/features/pages/catalogue-list-context/editions.ts)
-uses a current description in the title’s language, then a short identifier for destinations that
-still look alike. Back returns to the chosen link by identity. If the fresh window lacks that row,
-including when its continuation is empty or refused, focus returns to Results.
-
-A deployment can instead bind the shortcut to a single native Zone UUID. Its anonymous
-record must match the ID, be public, disclose a home route and have a unique role. The shortcut
-replaces the current history entry with that canonical Zone address. The composed page owns Search,
-the catalogue routes, navigation and all list reads. A missing, private, ambiguous or unavailable
-binding offers retry and leaves the direct ISBN lookup available. It grants no Global fallback.
-A starter document supplies no live Zone ID. Following, pinning and unfollowing a configured
-Zone use the same native identity as any other Zone.
-
-The [selection planner](../apps/web/src/feeds/topics.ts) works before sign-in and before a reader
-chooses any interests. It selects at most three lists. The built-in host opens with one public
-request for up to eight tags and eight genres. A facet supplies a property and a Concept.
-It carries no assertion of scheme membership, no count and no popularity claim. The order of
-candidate topics rotates by UTC day. Books never assumes that unfiltered rating order is available.
-
-If the combined page is still preparing, **Try again** requests each first page separately
-after the server's wait. Each complete page can supply choices as soon as it arrives.
-The next retry requests only a missing list and honors its own wait. A later result can
-fill a free slot or offer more choices through **Shuffle topics**. It leaves the current
-selection in place. A fresh visit starts with the combined page. Books never polls.
-
-**All books** works even when the catalogue has no tags or genres. It samples one public page
-of up to 20 works. The [request](../apps/web/src/feeds/topic-read.ts) sends the visit’s UTC day
-as `bookPreviewDay` and omits `sort`. When the public Book index is ready, Search uses a daily
-starting point to draw from different parts of the catalogue. Otherwise it uses title order
-with ID breaking ties. **Show other books** requests the next native window with the original
-cursor and day. The cursor keeps the opening order. Back keeps the day and rechecks access.
-
-The [preview](../apps/web/src/feeds/book-directions.ts) spreads up to six picks across each
-page and advances each by one place per UTC day. Even on an unchanged page of 20 works with
-distinct titles and synopsis openings, three consecutive days show 18 different works. The
-fourth day includes the remaining two. Repeated titles and similar openings take lower priority,
-so works can recur sooner. A final window can still show its remaining titles. The sample makes
-no genre, ranking or publication-date claim. **See all** and the saved Search keep the complete
-Book predicate and the default title order. The preview day stays out of both.
-
-While a tag or genre list prepares, **Topics in these books** can offer up to two links
-below the displayed sample. Only the opening public sample page can supply these optional
-Concept labels. Use direct facts on the works shown now. Leave the order of the books
-unchanged. Skip hidden, pinned or selected topics and repeated property and Concept pairs.
-A tag and a genre can share a name. Distinguish their properties on both the shortcut and
-the shelf. These links add no preview read and make no claim about the rest of the list.
-Each opens the exact Book and property filter in Search, which owns its own retry.
-Back restores the link if still offered or the sample heading if it has gone away.
-
-Without selected interests, pins or a text search, the first readable shelf can open
-while other lists are pending or unavailable. A topic can open before **All books** or
-the sample can open first. Keep its titles above the controls and named retries. Later
-results link to any matching books already shown. When all lists arrive together the
-planner keeps its usual order. A manual retry that finds no tags or genres reports that
-result below the books. Each named topic can be retried independently.
-
-**Shuffle topics** starts a new selection. If the opening sample led and is still selected,
-it keeps its place. Otherwise the first usable shelf in the new selection can lead.
-Keep the new topics and their retries ahead of the alternatives. Back restores the selected
-shelf order. Resetting previews returns to the opening choices. On small screens a full
-six-work sample fills two rows when it opens alone and keeps both rows as topics arrive.
-Other previews retain horizontal navigation. Short phones show the first readable
-shelf’s title links above its covers to keep those choices clear of navigation.
-
-On the built-in host, enter one or two phrases of up to 48 characters each. A positive direction
-such as `想看音乐和建筑` produces separate literal Book searches for `音乐` and `建筑`. Each
-retains its own display language, native relevance order and full Search destination. The reader
-can replace a phrase or remove it for this visit. A query without matches stays visible with
-its own controls. Use the header for an exact title or ISBN.
-
-Typing leaves the current shelves in place until **Show books**. The action beside the question
-restores the last applied phrases or clears the field if there were none. Escape in the field
-does the same. Each preview keeps its position. **Reset input and previews** clears the draft and
-temporary choices and returns every shelf to its first group. Pinned shelves and saved searches stay.
-An authored Zone without a phrase field offers **Reset previews**.
-
-A signed-in reader can explicitly reuse a compatible saved text search or try up to two saved
-**For You** preferences. Only positive phrases are offered. Exclude phrases containing a normalized
-**Only here** reservation from any recommendation tab. Never bring in learning history or private
-Library rows. The shortcut sends nothing to Search until the reader chooses it. Applying a direction
-does not change Home, the saved query or any interest. Saving creates a live Search feed. Pinning
-can reuse it with its original display language even when the interface language changes.
-
-These are direct catalogue reads. They grant no extra eligibility for recommendation cards or About
-posts. Public previews use the same exact Book type and optional literal text as Catalogue, without
-credentials or statement filters. Classified searches retain spoiler level zero.
-
-A [qualifying authored Zone](../apps/web/src/zones/book-interests.tsx) supplies its own disclosed,
-scheme-qualified choices from one admitted Book list. Use the same list, fixed predicates, active tab,
-revision and authorized continuation on every refinement. A manually filtered visit offers its exact
-selection for saving. It never starts a second set of suggestions. Other Zone content stays in place.
-
-Signed-in readers can [choose interests and save feeds](feeds.md#book-interests-and-topic-feeds).
-Give the first two matching interests priority and reserve a place for a different topic when available.
-Only neighboring interests supply two-term alternatives. Hidden terms suppress the corresponding
-suggestions until restored in the interest editor. A hidden scheme-free facet suppresses that property
-and Concept across schemes. Hiding keeps the reader’s chosen interests and saved feeds intact.
-Switching one list, shuffling the movable lists and restoring the initial choices change this visit only.
-
-A reader can [pin up to two shelves](../apps/web/src/feeds/book-pins.ts) across Books and authored
-Zones. Pinning reuses an exact saved feed or saves one in the same preference update. Sidebar placement,
-Home tabs and interests stay independent. A pinned shelf occupies one of the three reads on its original
-host and stays in place across swaps and visits. The built-in host can restore a saved catalogue search
-with its original display language. An authored list must still admit every term on the original route,
-node and tab. When multiple lists qualify on one page, the earliest applicable pin decides which list
-hosts discovery. Never widen a missing selection or fetch another list to resolve it.
-
-**Edit interests** lists all pins, even if a term is hidden or a Zone has withdrawn its list. A request
-for a third pin also offers both unpin actions beside that shelf. Unpinning keeps the saved feed.
-The reader can then pin the new selection. Deleting the feed or changing a saved Search predicate
-removes its pin. A title change retains the pin. The normal selection still reserves room for
-exploration when available.
-
-Read one bounded native window per selected list. Render up to six current works on each shelf.
-A literal search consumes each ranked window in groups of six before requesting its next page.
-A failed read names the affected choice and keeps the other shelves usable. Recovery honors the
-server’s retry deadline and waits for an explicit retry. One action can retry all reads waiting
-for a cold index. An unsupported or denied choice has no automatic fallback.
-Keep pinned controls separate. Show a shared cover once. Within the six-work limit, use the later
-selection’s own results to link matching titles already on a pinned shelf. Back returns to that
-selection’s link. A switch to the catalogue sample changes the preview. The full-list link opens
-the selected topic or all books. Other selections can share a shelf. Each retains its own books,
-explanation, exact **See all** destination and save action. Back from a book, full list or saved feed restores the
-shelves and opener on the same history entry after a fresh read. The router keeps the selection,
-phrases, current cursor, preview offset and opener in memory. No preview results or phrases enter
-the Books URL or history state. Opening Search explicitly uses its canonical address. A new visit
-starts again from current permissions and preferences.
-
-**Continue** opens the reader’s first available saved chapter from the bounded Library preview,
-with its exact publication, body and saved position. Its return goes back to the originating Zone.
-Updates, Library and Feeds open their own reader applications. No private shelf rows, updates or
-saved positions enter a public recommendation. From an exhausted, empty Book shelf, **Find a book**
-opens the same discovery choices on demand or links to the configured Books Zone.
-
-## Editorial and source boundaries
-
-The [preview catalogue](../apps/web/src/zones/previews/books.tsx) combines four classics with
-[23 fictional works](../apps/web/src/zones/previews/books-fixtures.ts). Only the latter supply ranking data,
-including six ongoing and sixteen completed serials. A bonus chapter updates a completed work without
-changing its completion date. A correct production chart must consider every eligible
-work in its declared population even when the results fit in two rows.
-
-Source-backed configured reads require [Zone admission](zones.md#public-exposure-boundary).
-A public Zone alone grants no catalogue read. Keep the source-free site available on its own terms.
-Keep expansion of scoped Search, rankings and review discovery subject to their respective release
-decisions. Never fill a denied or unready list with Global results or sample data.
+**Release boundary.** [First release](scope.md#public-systems) requires [exact Book, Series and
+Edition discovery](../services/kernel/src/search/request.ts). Other Search is closed by default.
+Advanced facets, scopes and rating sorts remain second scope. [Facets](../services/kernel/src/search/http/routes.ts)
+require `search_advanced`. A source-free page can open independently. Configured source reads and
+direct catalogue targets are [closed by default](zones.md#public-exposure-boundary). Even owners
+need `zone_sources` and current source authority. Do not substitute Global or fixture results.
 
 ## One identity from the homepage to the catalogue
 
-The [Zone Hero count](zones/reading.md#hero-statistics) uses the current selection of works on Home and Works.
-The separate Editions list has its own unit. Both rely on complete native observations. Clearing the optional
-label or losing the evidence removes the link. An editorial preview uses its own complete fixture catalogue.
+**B** is the [readable Zone union](zone-membership.md#observable-membership) intersected with
+`schema:Book` and the source list's fixed filters at one observation. Use Global Books only on
+an explicit Global host. “All books” is host-relative. Count each canonical Work once across
+redirects, overlapping sources and repeated Collection occurrences. Keep each editorial occurrence.
 
-Use the released [Book](../packages/definitions/catalogue/book.yaml) and
-[classification](../packages/definitions/catalogue/classification.yaml) definitions. Derive the
-population **B** once for each admitted observation. It is the canonical union of the Zone's
-[readable sources](zone-membership.md#observable-membership) intersected with the configured
-`works` list, `schema:Book` and its fixed filters. A host that explicitly offers the Global
-catalogue instead starts from the Global Book population. Use “All books” within that host.
-Only call it site-wide when the host actually admits that population.
+The [Book profile](../packages/definitions/catalogue/book.yaml) separates a Work from a Series
+(`schema:BookSeries`), Edition (`bf:Instance`), hosted catalogue and chapter. Editions point to
+Works via `schema:exampleOfWork`. Format uses `wdt:P7937`. Author searches follow
+[credited creators](search/conditions.md#text-and-order).
 
-- Count each canonical Work once across overlaps, redirects and repeated Collection occurrences.
-  A translation or edition (`bf:Instance`), series (`schema:BookSeries`), hosted catalogue and chapter
-  retain their own identities. An Edition points to its Work through `schema:exampleOfWork`.
-  Author search follows credited creators. A book's format uses `wdt:P7937`.
-- A tag selection carries the property, Concept ID, selected scheme, match mode and any same-statement
-  qualifiers. Retain the actual Context and pinned definition release. Include only currently disclosed
-  statements and targets. Exclude spoiler-gated evidence from default shortcuts, totals and ordering.
-  Descendants require explicit selection and complete current closure in that scheme.
-- Intersect a click with B using the existing [statement grammar](search/conditions.md#concept-valued-statements).
-  Combine different dimensions with AND. Do not silently change a genre to a keyword. For example,
-  a reader choosing both filters adds these leaves to the admitted list, with IDs supplied by Semantic.
+### Trace a tag and its return
+
+**Configured Zone.** Reuse one paged works route for every tag within the
+[16-page configuration](zones/configuration.md#configuration-publication-and-access).
+The [selection](../packages/composition/src/book-selection.ts) names node, property, scheme
+and Concept. A Search [Zone condition](search/conditions.md#conditions-and-resource-meaning)
+alone cannot reconstruct B.
+
+A curator can order a list about families in historical fiction and explain each pick.
+To find works by classification, AND a keyword and a genre with B. Replace these placeholders
+with the exact IDs supplied by Semantic.
 
 ```json
 {
@@ -222,307 +60,404 @@ Only call it site-wide when the host actually admits that population.
 }
 ```
 
-Use one configured works destination with bounded selections. Generating a page per tag would
-exhaust the [16-page configuration](zones/configuration.md#configuration-publication-and-access) and lose
-the relationship between a shortcut and the active list. The Zone reader must resolve the selection
-against the declared list. The Search [Zone condition](search/conditions.md#conditions-and-resource-meaning)
-selects configured page predicates and cannot stand in for B. The current
-[facet wire](../services/kernel/src/search/http/facets.ts) has Realm and Collection scope selectors.
-Sending a Global Book facet query cannot prove which tags occur in this Zone.
+**From a Work.** The [tag link](../apps/web/src/features/catalogue/work-tag-reading/view.tsx)
+carries the Concept, property, source return and applicable spoiler and qualifier inputs.
+Choose scheme and work type on the [Concept page](../apps/web/src/features/catalogue/concept-works/view.tsx).
+In the [synthetic example](../apps/web/src/stories/subjects/sources/concept-works.stories.tsx),
+follow **Time loop** (`schema:genre`) in Narrative structure, select Book and include descendants.
+Exclude **Deserts** in Settings exactly. Geography has a namesake. Open *The Little Prince*,
+return to the source and remove only the exclusion. Keep the original term, property, scheme,
+mode, qualifier and spoiler limit. A changed query starts without the old cursor.
+
+**From Book Search.** [Require and Exclude](../apps/web/src/search/criteria.md#edit-a-book-search)
+produce `A AND B AND NOT C AND NOT D`. Repeated values of one facet admit alternatives.
+Keep the submitted criteria and results until Apply. Missing or withheld evidence cannot
+establish absence.
+
+[Statement rules](search/conditions.md#concept-valued-statements) require current statement
+and target disclosure in the actual Context and pinned release. Keep qualifiers on the same
+statement. Descendants require explicit selection and complete scheme closure. Exclude
+spoiler-gated evidence from default shortcuts, totals and ordering.
+
+**Same-year Editions on page two.** [Disambiguate](../apps/web/src/features/pages/catalogue-list-context/editions.ts)
+identical titles with current descriptions in the title language, then short IDs. On Back,
+[Search](../apps/web/src/search/results.md#return-focus-to-the-right-occurrence) rechecks
+the exact link or focuses Results, including empty or refused continuations. A [configured return](catalogue/book-discovery-queries.md#a-bounded-native-page)
+matches section, row and destination. On loss keep the filters and focus the surviving section.
+A failed read alone cannot prove withdrawal.
 
 ### Replace the eight sample keys
 
-| Preview keys | Intended meaning | Native destination |
+| Sample keys | Meaning | Work property |
 | --- | --- | --- |
-| `family`, `society`, `war`, `city`, `journeys`, `coastal` | Themes such as family relationships and coastal life | `schema:keywords` on Work |
-| `literary`, `history` | Literary fiction and historical fiction | `schema:genre` on Work |
+| `family`, `society`, `war`, `city`, `journeys`, `coastal` | Themes including family relationships and coastal life | `schema:keywords` |
+| `literary`, `history` | Literary fiction and historical fiction | `schema:genre` |
 
-These mappings describe the sample labels only. The [Collection showcase](../apps/web/src/kernel/fixtures/collection-showcase.ts)
-also uses “Journeys and discovery” as a genre. A shared label cannot resolve that ambiguity.
-Real content needs cited, selected statements under the [classification rules](../packages/definitions/docs/evidence.md#public-classification-and-genuine-measurements).
-Reuse a reviewed Concept by identity within a scheme. Preserve source IDs and references on import,
-resolve ambiguous matches through editorial review, and allow renaming, translation, correction and
-withdrawal. A work may have several tags or none. A keyword with no resolved scheme can still be a
-catalogue fact. Keep it out of a scheme-specific group until the binding is known.
+The [Collection showcase](../apps/web/src/kernel/fixtures/collection-showcase.ts) also uses
+“Journeys and discovery” as a genre. Use [Concept identity](../packages/definitions/catalogue/classification.yaml)
+and [selected citations](../packages/definitions/docs/evidence.md#public-classification-and-genuine-measurements),
+never preview keys in native URLs. Preserve import IDs and references. Review ambiguous matches.
+A work may have many tags or none. Keep unresolved keywords outside scheme groups. Renames,
+translations, corrections and withdrawals must reach carousel, menu, chips and destination together.
+The [four classics](../fixtures/literature/classics.json) share a family Concept. A localized
+rename must preserve all four [Web](../apps/web/src/kernel/fixtures/classic-books.ts) and
+[Semantic](../services/kernel/test/semantic/literature-classics.test.ts) matches.
 
-The [classic data](../fixtures/literature/classics.json) shares the family Concept across four
-works. The [Web fixture](../apps/web/src/kernel/fixtures/classic-books.ts) and
-[Semantic check](../services/kernel/test/semantic/literature-classics.test.ts) use the reviewed
-scheme and Concept identities. A localized rename preserves the four matches. Keep sample keys
-out of native URLs. The carousel, menu, work chips and destination must resolve to the same
-selection even when a different scheme has an identically named term.
+## Visiting the Books Zone
+
+**Catalogue** pairs type links with one preview of up to three Books when the field is empty.
+Preview failure leaves the links usable. **Title or ISBN** separates title search from
+[ISBN lookup](../apps/web/src/books/catalogue/README.md#native-isbn-returns). Direct ISBN links
+work on either host. Only a fresh submission with one complete match can auto-open an Edition.
+Back rechecks and lists the matches. See [Books for readers](products/guides/books.md).
+
+**Discover** uses its own [planner](../apps/web/src/feeds/topics.ts) even before sign-in.
+Select at most three shelves. Show up to six works from one window per selection without refill.
+
+### Opening and retry
+
+- Ask [anonymously](../apps/web/src/feeds/topic-read.ts) for up to eight keywords and eight
+  genres together. Rotate suggestions by UTC day. A facet gives property, Concept and label
+  without scheme evidence, count or popularity. **All books** can open without facets.
+- If the combined read is preparing, [Try again](../apps/web/src/feeds/book-discovery.tsx)
+  can split it after the server wait. Use each complete first page as it arrives. Retry only
+  missing properties on their deadlines. Keep current choices and let later pages fill gaps
+  or offer alternatives. Start combined on a fresh visit. Name failures, retain usable shelves
+  and offer a joint manual retry for cold reads. Report a confirmed empty menu below the books.
+  Avoid polling or replacing a denied choice.
+- With no pins, interests or phrases, let the first readable shelf lead above controls and retries.
+  Simultaneous results keep planner order. **Shuffle topics** changes movable choices for this
+  visit, keeping a leading sample first if still selected. Show choices and retries before
+  alternatives. On small screens a full sample opening alone keeps two rows as topics arrive.
+  Other previews scroll horizontally. On short phones put leading title links above covers.
+
+### Sample and text
+
+**All books** sends [`bookPreviewDay`](../services/kernel/src/search/docs/requests.md#public-all-books-preview)
+and no sort. Search starts at a daily slot in the published Book index. An opening without a ready
+publication can use title then ID order. **Show other books** continues the original order and
+UTC day with the returned cursor, even across midnight. Restart on publication change. A failed
+access check cannot switch orders. **See all** and saved Search retain the Book predicate and
+ordinary title order without the preview day.
+
+[Web](../apps/web/src/feeds/book-directions.ts) spreads six picks across up to 20 works, advancing
+one place a day. With 20 unchanged works and distinct titles and synopsis openings, three days
+cover 18 works and the fourth reaches the last two. Similar openings and repeated titles have
+lower priority, so repeats may come sooner. The final window can show remaining titles.
+
+While facets prepare, **Topics in these books** can link up to two direct facts from displayed
+works on the opening sample. Skip hidden, pinned, selected or repeated property–Concept pairs.
+Distinguish namesake tags and genres by property. Add no read or reorder. Open the exact Book
+filter in Search. Back restores the link or sample heading. The sample implies no rank or coverage.
+
+**Show books** applies one or two positive phrases of up to 48 characters each.
+`想看音乐和建筑` runs separate literal Book searches for `音乐` and `建筑`. Keep each language,
+relevance order, empty state, replace/remove controls and full Search link. Consume ranked windows
+in groups of six before continuing. Sample and text previews use anonymous requests without
+statement filters. Classified Search previews use spoiler level zero. Neither grants Home card
+or About post eligibility.
+
+Typing preserves applied shelves and positions. Escape or restore returns to applied phrases
+or clears the field. **Reset input and previews** clears temporary choices and restores first
+groups. Authored Zones offer **Reset previews**. Both preserve pins and saved searches.
+
+### Interests, pins and return
+
+[Interests and feeds](feeds.md#book-interests-and-topic-feeds) belong to signed-in readers.
+Built-in Books can reuse a compatible text search or up to two positive **For You** preferences.
+Skip Home suggestions containing any tab's normalized **Only here** reservation. Never use
+learning history or Library rows. Send a suggestion only on selection. Trying it leaves settings intact.
+
+Fill the first two places with temporary phrases, then matching interests. Reserve a place for
+a different topic when available. Pair only adjacent interests. Hiding suppresses a suggestion
+until restored. A hidden scheme-free facet covers all schemes for that property and Concept.
+Keep interests and feeds intact.
+
+[Authored discovery](../apps/web/src/zones/book-interests.tsx) needs a first page, an active
+non-geographic Book list with disclosed scheme-qualified choices and a confirmed paged destination.
+Choose one host by earliest applicable pin, matching interest, then page order. Preserve route,
+node, tab, fixed predicates, revision and authorized continuation. Manual filters suppress
+suggestions. Offer topic saving only for one or two applied, currently disclosed terms on the
+list. Keep other sections intact. Never widen or fetch a substitute list.
+
+[Pinning](../apps/web/src/feeds/book-pins.ts) saves or reuses an exact feed in one update.
+Allow two pins total. Each uses one of three reads on its original host. Keep display language
+and require every Zone term on its original list. Pins survive swaps and renames independently
+of sidebar placement, Home tabs and interests. A third pin request offers both unpin actions.
+**Edit interests** lists even hidden or withdrawn pins. Unpinning keeps the feed. Deleting it
+or changing its Search predicate removes its pin.
+
+Show shared covers once. Link matches on pinned shelves from the later selection's own six places.
+Keep pinned controls separate. Movable selections can share a shelf while retaining their own
+books, explanation, save action and **See all** link. Switching to the sample changes only the preview.
+
+[Back](../apps/web/src/feeds/book-discovery.tsx) from a work, full list or feed rechecks the
+same windows before restoring order and opener. Keep selection, phrases, day, cursor and offset
+in router memory for that entry. Keep results and phrases out of the Books URL and history state.
+Explicit Search uses its canonical address. A new visit starts from current access and preferences.
+
+[Continue](../apps/web/src/books/catalogue/zone-bar.tsx) opens the first available saved chapter
+from the bounded Library preview with exact publication, body, position and Zone return.
+Updates, Library and Feeds own their destinations. An exhausted empty Book shelf offers
+[Find a book](../apps/web/src/books/catalogue/empty-shelf.tsx) on demand or links to the
+bound Zone. Keep private rows, updates and positions out of public recommendations.
+
+## Editorial and source boundaries
+
+Curators change [sections](zone-sections.md#discovery-sources) in saved configuration.
+Charts must follow current facts across the whole eligible population, even for two rows.
+
+The [candidate Zone](../apps/web/src/zones/candidates/book.ts) simulates reader responses,
+including denial and preparation. The [Storybook home](https://storybook.rezics.com/?path=/story/zones-books--home)
+uses [sample routes and in-memory editing](../apps/web/src/zones/previews/books.tsx). Its lists,
+metrics, chapters, reviews and settings are fixtures. Only the [23 fictional works](../apps/web/src/zones/previews/books-fixtures.ts)
+supply rankings, including six ongoing and sixteen completed serials. Four classics complete the preview.
 
 ## What each list measures
 
-Choose the eligible population first, then apply the metric, stable order and limit on the server.
-Sort dates and metrics descending. Break ties by canonical Work ID ascending,
-or by the exact group, chapter or review key ascending. Preserve the native ordering for facets,
-curated occurrences and Rating. Label a reporting window in the reader's locale.
+[Configured previews](../packages/composition/src/book-feed-component.ts) admit seven orders.
+[Zones](../services/kernel/src/zones/page-runtime.ts) send six to [Search](../services/kernel/src/search/book-orders.ts)
+and reviews to a separate reader. Select the eligible unit before ordering and limiting. Any
+full list must keep the same population, predicate and order. A name list cannot continue a chart.
 
-| Selection | Eligible rows and measure | Display evidence |
+| Order | Unit in B, newest or highest first | Display |
 | --- | --- | --- |
-| Browse by tag | Distinct eligible keyword Concepts in the selected scheme represented in B, in native facet order | Localized tag and exact scoped link |
-| Popular tags | Same tag groups, ordered by distinct eligible readers of any matching work over seven days | Tag and window. Optional book count and cover have separate evidence below. |
-| Trending | Works in B with positive reader growth against the preceding seven days and sufficient samples in both periods | Rounded growth and comparison window |
-| Popular | Works in B ordered by distinct eligible readers over seven days | Window and reader count only if publishable |
-| New | Works in B ordered by first public catalogue listing on REZICS | First listing date |
-| Updated | One work per ID with its newest eligible chapter release | Latest chapter link and release time |
-| New Serials | Currently ongoing serial works in B ordered by first qualifying main-story chapter release | Start date, the same main chapter in its current publication and a disclosed chapter count if known |
-| Latest Chapters | Each eligible chapter release for B, including multiple different chapters of one work | Work, chapter, release time and exact reader destination |
-| Recently Completed | Completed serial works in B with a known main-story completion date | Completion date at supported precision |
-| Top-Rated Completed | Completed serial works in B with an eligible current native ranking score | Published mean, scale and vote count under Rating rules |
-| Popular Completed | Completed serial works in B ordered by the Popular measure, regardless of rating or date | Same evidence as Popular |
+| New | Work by first public REZICS listing | UTC listing day |
+| Updated | Work by latest eligible chapter release | Exact chapter and release time |
+| Latest Chapters | Each eligible release, including several chapters per Work | Work, chapter, time and reader link |
+| New Serials | Ongoing serialized Work by first main-story release | UTC start day, Work, current opening chapter and disclosed count if known |
+| Recently Completed | Completed serial by comparable main-story completion day | Recorded Gregorian day |
+| Top-Rated Completed | Completed serial by current Global score | Published mean on 0–10 scale and vote count |
+| Recent Reviews | Review by opening publication time | Current excerpt, author, thread and Work links |
 
-The [configured work cards](../apps/web/src/zones/book-feed-caption.tsx) show the ordered fact returned
-with each work. Preserve the UTC day of a listing or serial start and the recorded Gregorian completion
-day. Omit an unknown chapter count. For Top-Rated Completed, use the published [Global mean and vote
-count](../services/kernel/src/rating/docs/figures.md#question-and-public-figure-presentation) on the 0–10 display
-scale. A zero mean is valid. Keep native vote units and the ordering score out of the caption. An incomplete
-ordered response offers a retry at the same selection. A successful empty list retains its empty state.
+Break time ties by ascending Work ID, occurrence then catalogue for individual chapters,
+or thread ID for reviews. Preserve native facet and Collection occurrence order.
+[Cards](../apps/web/src/zones/book-feed-caption.tsx) use supplied facts. Retry incomplete
+reads at the same selection. Keep a successful empty result empty.
 
-New Serials keeps the Work link and offers a separate chapter link. Content supplies the current
-selection of the same main occurrence that established the start date. A corrected chapter opens
-at its current published revision. A bonus chapter, a draft or the first visible contents row
-cannot substitute for that occurrence. The list receives no chapter body.
+Top-Rated Completed uses the [standard Global question](../services/kernel/src/rating/docs/figures.md#thresholds-and-privacy)
+and scored phase of [Rating order](../services/kernel/src/search/docs/rating-order.md).
+Require the current prior epoch, score descending, normalized name then ID. Include valid
+zero and exclude missing or stale scores. Display the [published figure](../services/kernel/src/rating/docs/figures.md#question-and-public-figure-presentation)
+without the ordering score or raw vote units. The preview's raw mean and 20-vote cutoff are synthetic.
 
 ### Classification, coverage and readership
 
-`POST /v1/subjects:facets` returns property, values with labels, per-property continuation and
-freshness. Keep its [count-free contract](search/facets.md). Do not sort the first facet page by
-frequency or issue one Search request per chip. A **Common tags** order, if offered, measures
-the number of distinct eligible works in each group. It answers a different question from Popular.
+**Browse by tag** needs an exact link and label. Keep **Genres** separate.
+[`POST /v1/subjects:facets`](search/facets.md) returns labels, values, freshness and per-property
+continuation without counts. Its [scope selectors](../services/kernel/src/search/http/facets.ts)
+cover Realm and Collection. Global facets cannot establish Zone membership.
 
-For a tag K, let **B(K)** be the works in B with the exact eligible statement. A displayed book
-count must equal the cardinality of B(K) at the same observation. It includes matching books without
-reader events. Choose the first usable cover in the destination's stable order from that same set
-through a bounded prepared selection. Check current work, media variant, credit and rights before
-display. A missing cover leaves a text link. Omit a missing count entirely. Require a separately
-authorized summary for these fields. A count-free label and link are useful on their own.
+[Zone runtime](../services/kernel/src/zones/page-runtime.ts) selects one active, non-geographic
+Book-only list for the menu. Prefer `works`, then the first paged list, then the first eligible
+list on a discovery page. The [menu](../services/kernel/src/zones/book-classification.ts) uses
+the saved population before reader narrowing. Retain witnessed selections first, then other
+groups. Display up to eight per property in Concept and scheme order. Allow removal without
+reviving lost labels.
 
-For Popular tags take the **union** of reader identities over B(K) before counting. One person
-reading two books with that tag contributes once. They may contribute to another tag too. A sum of
-per-book reader counts loses this information. Selecting a popular tag opens all of B(K), initially
-ordered by title. It does not filter the list to the books that generated the activity.
+- **Hero.** The [first displayed labelled list](zones/reading.md#hero-statistics) owns the statistic.
+  The starter counts selected Works on Home and Works, Editions on Editions. Require complete
+  current proof even for zero. Clearing the label or losing evidence removes the link.
+- **Coverage.** B(K) includes every Work in B with the eligible tag statement K, even without
+  activity. A count must equal its size at that observation. **Common tags**, if offered, uses
+  this count. A cover needs a bounded choice of the first usable image in destination order
+  with current Work, variant, credit and rights. Omit either without separate summary authority.
+  Never sort the first facet page by frequency or query per chip.
+- **Popular tags.** Union reader identities across B(K). One reader of two matching books counts
+  once for K and may count for another tag. Open all B(K) by title, including inactive books.
 
 ### Proposed readership policy
 
-The unit is a participating signed-in account opening eligible published chapter content through
-an intentional, successful reader action. Require explicit participation and an independently
-authorized, currently public work and chapter binding. Exclude previews, retries, prefetch,
-automated loads, editor visits, withheld sources and anonymous traffic. Distinguish the measure as
-hosted readership. A catalogue-only work has no such measurement. Never infer a reader from a
-cover click, search term, public Collection count, private Library state, [Footprint](library/footprint.md),
-checkpoint, purchase or operational log.
+**Disabled.** [Content](../services/kernel/src/content/book-readership.ts) calculates synthetic
+examples only. The following defaults authorize no collection or public ranking. Keep the
+ordinary catalogue available. Label a configured browse or editorial alternative by its own name.
 
-Let T be the latest UTC midnight through which processing is complete. Count current readers C in
-`[T − 7 days, T)` and previous readers P in `[T − 14 days, T − 7 days)`. Deduplicate across
-days, devices, editions and chapters of the same work for each window. Rank growth using the
-unrounded ratio `(C − P) / P` with P positive. Compare exact ratios before rounding for display.
-A missing or incomplete window cannot yield zero. Publish the cut with the ranking and expire it when the next complete window is due.
-A newly listed book can still appear under New.
+At the latest complete UTC midnight T count distinct eligible hosted readers per Work in
+`[T − 7 days, T)` (C) and `[T − 14 days, T − 7 days)` (P). **Popular** uses C. **Popular Completed**
+restricts B to completed serials before limiting. **Popular tags** uses the current reader union.
+**Trending** requires sufficient samples in both periods, positive P and positive growth.
+Compare `(C − P) / P` before rounding. An incomplete window cannot yield zero. Sort descending,
+then Work or group key ascending. Publish the cut, localized window, rounded growth and only
+permitted counts. Expire at the next due cut. New is independent.
 
-Use only approved fixed public populations and cuts for publishing readership. Arbitrary combinations
-of reader filters, private mounts or audiences must never permit differencing those aggregates.
-Keep ranking disabled until Content and Accounts define event validation, abuse handling, distinct
-reader and work thresholds, rounding, consent withdrawal, expiry, erasure and replay protection.
-This includes disclosure through order and changes across adjacent windows. Retain identifiable
-contributions only for the approved computation and correction period. Return no contributor keys.
-The preview's 80 and 35 reader cutoffs are synthetic. They confer no disclosure permission.
+Require explicit participation by a signed-in account intentionally and successfully opening a
+currently public chapter with independently authorized Work and chapter bindings. Deduplicate
+across days, devices, editions and chapters per window. Catalogue-only works lack this measure.
+Exclude anonymous, automated, editor, retry, prefetch, preview and withheld activity. Never
+infer readership from cover clicks, queries, Collection counts, Library, [Footprint](library/footprint.md),
+checkpoints, purchases or logs.
+
+Content and Accounts must settle validation, abuse, reader and work thresholds, rounding,
+withdrawal, erasure, retention, expiry and replay. Approve fixed public populations and cuts.
+Prevent differencing via private mounts, arbitrary filters, audiences, order or adjacent windows.
+Keep identifiable contributions only for approved computation and correction. Return no
+contributor keys. The fixture thresholds of 80 and 35 carry no disclosure authority.
 
 ### Four clocks and a work lifecycle
 
-| Fact | Owner and rule |
+| Clock | Owner decision |
 | --- | --- |
-| Bibliographic publication | Semantic keeps `schema:datePublished` and its original precision. It can predate REZICS by centuries. |
-| First listed | Semantic records the first public catalogue admission per work. A draft, import attempt, edit, reindex, restoration or later Zone mount cannot reset it. Preserve original evidence through merge and split. |
-| Chapter release | Content records the first public release of an eligible chapter occurrence in the selected publication stream. Corrections and reordering preserve that time. |
-| Main story completed | Semantic records an evidenced completion of the exact serialized work. Keep this independent of the latest chapter, edition and series. |
+| Bibliographic publication | Semantic preserves `schema:datePublished` at source precision. A classic can predate REZICS by centuries. |
+| First listed | Earliest public catalogue admission among current originals. Preserve evidence across merges and splits. Drafts, aborted imports, edits, reindexing, restoration and Zone mounts cannot reset it. |
+| Chapter release | Content preserves the occurrence's first public release in its stream across corrections and reordering. |
+| Main story completed | Semantic requires evidence for the serialized Work. A bonus may change Updated alone. Library, Edition and Series dates cannot decide status. |
 
-The [Book profile](../packages/definitions/catalogue/book.yaml) admits serialization and status.
-Use the [server-side publication scheme](../services/kernel/src/semantic/book-lifecycle.md)
-for `wdt:P7937` and `schema:creativeWorkStatus`. Keep status-dependent orders unavailable
-when the binding is missing. Distinguish ongoing, paused, completed and cancelled.
-Absence or unresolved conflict leaves status unknown.
-Associate an optional effective date with the same selected status statement, preserving source
-precision and references. Admit a main-story completion to the date order only when the date
-can be compared at day precision. An undated confirmed completion can still qualify for the other
-two completed lists. A later bonus chapter can change Updated while preserving completion. Reopening
-the main story removes the work from all completed lists until a new completion is established.
-Neither a reader's completed Library entry nor a series end date settles work status.
+The [server-bound scheme](../services/kernel/src/semantic/book-lifecycle.md) governs `wdt:P7937`
+and `schema:creativeWorkStatus`. Missing bindings leave status orders unready. Separate ongoing,
+paused, cancelled, completed and unknown. Missing or conflicting evidence cannot establish status.
+Reopening removes the Work from completed lists until a new completion. Keep effective date,
+precision and references on the selected statement. Only Recently Completed requires day precision.
+Verified undated completions can qualify for the other two completed charts.
 
-Content must bind the publication stream to the exact Work, with an explicit language and edition
-policy where several catalogues cover it. For the first implementation, select one declared
-stream per Work for an edition and language. If selection is ambiguous, withhold that activity
-until resolved. Use stable catalogue and occurrence IDs for deduplication.
-Carry the exact publication revision and language selection for resolution. A new revision of the
-same occurrence does not create a new release. Index only currently discoverable releases. Withdrawal
-removes the row and reselects the previous eligible latest chapter. Restoring it retains the original
-time. Keep the first release date unknown if its evidence cannot be shown. Count only disclosed
-chapters in the selected stream, excluding parts and duplicates. Never treat the length of a contents
-page as the chapter count.
+[Zone orders](../services/kernel/src/zones/book-orders.ts) request the canonical Work stream
+with `editionId: null` and `language: null`. [Content](../services/kernel/src/content/hosted-chapter-releases.ts)
+resolves one stream and withholds ambiguity. Any edition or language choice needs explicit binding.
+Retain catalogue, occurrence, publication revision and language for resolution. Withdrawal
+can reveal the previous eligible update. Restoration preserves the original release time.
 
-For Top-Rated Completed use the [standard Global question](../services/kernel/src/rating/docs/figures.md#thresholds-and-privacy)
-and [Search order](../services/kernel/src/search/docs/rating-order.md), restricted to
-the scored phase for this chart. Preserve the eligible prior epoch, score descending, normalized name
-and ID ties. A valid zero score is eligible. Exclude missing or stale scores. The displayed mean and
-the ranking score have different purposes. The sample's 20-vote cutoff and raw mean sort do not
-define production ranking.
+New Serials needs original and current disclosure of the first main occurrence. Leave the start
+unknown without evidence. Never substitute a bonus, draft or first visible contents row. Keep
+the Work link separate. Sample and reader open the same current revision after correction.
+Withdraw the sample and link on confirmed loss. Lists carry no bodies. Count only disclosed,
+distinct chapters in the stream, excluding parts. Omit unknown counts. Never infer from a
+contents page length or [reported catalogue total](catalogue/book-editing.md#character-word-and-chapter-counts).
 
 ## Capability inventory
 
-The [editorial preview](../apps/web/src/stories/zones/discovery/books.stories.tsx) puts nine regions on one
-scrolling home. Its [carousel and tabs](../apps/web/src/zones/previews/books-home-sections.tsx)
-use fixtures. The [starter](../packages/definitions/presentation/book/zone.json) supplies catalogue
-pages. A curator can add [editorial sections](../packages/composition/src/book-editorial.ts) and
-[ordered previews](../packages/composition/src/book-feed-component.ts) to a configured page.
-A saved Zone keeps its own configuration when a starter or preview changes.
+The [nine-region story](../apps/web/src/stories/zones/discovery/books.stories.tsx) illustrates
+one layout. Use the linked cases to plan checks on a saved Zone. They establish no release status.
 
-In the [editor](../apps/web/src/zones/book-editorial-editor.tsx), a curator can look up a UTC day,
-edit an existing pick or add a pick for an open day. Daily sections on the same page share a
-calendar, including sections inside layout slots. The [draft preview](../apps/web/src/zones/book-editorial-plan.tsx)
-orders daily notes by date without reordering the document. It shows the saved references and
-draft notes. A visitor receives only the selection for the server's current UTC day after the
-reader checks the referenced works.
+| Region | Configured path or limitation | Decisive change |
+| --- | --- | --- |
+| 1. Featured works | [Editorial reads](../services/kernel/src/zones/book-editorial.ts) preserve order, localized notes and optional Collection links. [Web](../apps/web/src/zones/book-page.tsx) shows a lone pick directly or a manual carousel with one position per admitted row. | [Reorder five](../services/kernel/test/zones/book-editorial.test.ts), withdraw one and revoke art. Check both destinations return to their own row. |
+| 2. Daily pick and catalogue | The server selects today's UTC entry. Catalogue remains separate. | [Reject duplicate days](../packages/composition/test/book-editorial.test.ts). Compare two devices over midnight. Withhold future picks and keep catalogue navigation on an empty day. |
+| 3. Work charts | [New and Updated](../services/kernel/test/search/book-orders.test.ts) use separate clocks. Trending and Popular are [synthetic only](../services/kernel/test/content/book-readership.test.ts). | List an old classic, edit and reindex it. Withdraw the latest chapter and recover the previous eligible update. |
+| 4. Tags and genres | [Scoped shortcuts](../services/kernel/test/zones/book-classification.test.ts) refine one list. [Controls](../apps/web/tests/zone-book-page.test.tsx) can remove an unlisted term. | Rename a term and withdraw one witness during lag. Check the old cursor and a fresh visit. |
+| 5. New Serials and Latest Chapters | [Reader actions](../apps/web/src/zones/book-targets.tsx) open an exact chapter or sample on demand. | [Pause and resume](../services/kernel/test/content/hosted-chapter-releases.test.ts) without changing the start. Revoke access before opening. Withhold the affected bytes. |
+| 6. Completed charts | [Date and score orders](../services/kernel/test/zones/book-orders.test.ts) use different eligibility. Popular Completed remains a proposal. | Reopen after a bonus, change the prior epoch and compare a [valid zero](../services/kernel/test/rating/public-figure-http.test.ts) with a missing score. Test the proposed subset when all global leaders are ongoing. |
+| 7. Themed lists | [Collection order](../services/kernel/test/library/collection-source-order.test.ts) preserves repeated occurrences and their notes. | [Return](../apps/web/tests/book-editorial.test.tsx) to each occurrence, remove one, then revoke the Collection and check every note and link. |
+| 8. Chapter selections and classics | A guide references a Work or an exact catalogue and chapter occurrence. | Move the chapter, change translation and withdraw it. Never substitute the first chapter. |
+| 9. Recent reader reviews | [Review discovery](../services/kernel/test/content/review-discovery.test.ts) and [Zone reads](../services/kernel/src/zones/book-reviews.ts) check disclosure. | Remove a review, change spoilers and reach a [sparse tail](../services/kernel/test/zones/book-reviews.test.ts). Compare text, order and both links. |
 
-Choose a standalone Work list for each ordered feed and a default child for each tab group.
-If the reference disappears, choose a replacement explicitly.
-In a list's Types field, choose Book (Work) or Edition for an individual row, or enter another
-type directly. A feed uses a single Book type without a location filter. In a guide, the editor
-counts up to four exact chapters and three classics separately. An incomplete chapter reference
-stays editable until both identifiers are supplied or cleared.
+### Edit the configured page
 
-The [editing canvas](../apps/web/src/features/pages/book-canvas.tsx) describes the current
-list, feed source, order, effective page size and default tab. The source picker and canvas
-use the same candidate lists. Moving a Work list into a tab group makes it ineligible as a
-feed source. Renaming the list keeps the existing binding. Public collection count orders
-by inclusion in public Collections and does not measure readership. The canvas makes no
-reader requests.
+- In the [editor](../apps/web/src/zones/book-editorial-editor.tsx), look up a UTC day, fill an
+  open day or edit a pick. Daily blocks share a calendar across layout slots. The [draft plan](../apps/web/src/zones/book-editorial-plan.tsx)
+  sorts notes by day without rewriting document order. The visitor sees only today's eligible
+  selection. A [guide](../packages/composition/src/book-editorial.ts) allows four chapters and
+  three classics separately. An incomplete chapter pair stays editable until completed or cleared.
+- The [canvas](../apps/web/src/features/pages/book-canvas.tsx) and picker share eligible lists.
+  Choose Work or Edition per Types row, or enter a type. A feed requires a standalone Work-only
+  list without location filters. Renaming preserves the binding. Moving it into tabs disqualifies
+  it. Replace a lost reference explicitly. Choose a default child. The initial list tabs use
+  name and public Collection count. Collection count measures public inclusion only.
+- **Add chapter tabs** requires an explicit source. It inserts Latest Chapters (active), Updated
+  and New Serials with six places each if the page budget allows. Reuse a matching group.
+  Undo removes the insertion in one edit. Save changes only that Zone.
+- The canvas explains list, source, order, effective size and default tab without visitor reads.
+  The [saved preview](../apps/web/src/features/zones/editor/preview.tsx) reads the returned revision.
+  Inspect active orders and sources, then return to the exact block even for shared reads.
+  Inactive tabs issue no read. A withheld pick cannot be replaced by draft content.
 
-New tab groups label the starter lists by name and public Collection count. A curator can
-rename either list without changing its binding. The [saved preview](../apps/web/src/features/zones/editor/preview.tsx)
-uses the Books reader for the returned Zone revision. It shows eligible rows from that response
-and never substitutes a draft pick for a withheld one. Its source list identifies each planned
-block, including a feed’s active order and source list. Edit returns to that block even when
-another block shares the same read. Inactive tabs have no read to diagnose.
+### Navigate a configured selection
 
-With a standalone Work list in the draft, **Add chapter tabs** appends Latest Chapters, Updated
-and New Serials as one editable group. The editor requires an explicit source, opens Latest
-Chapters first and limits each preview to six rows. A matching group opens for editing instead
-of being inserted twice. The proposed page must fit the composition budget. Undo removes the
-insertion as a single edit. Saving updates the chosen Zone. The inert starter stays unchanged.
+[On this page](../apps/web/src/zones/book-index.tsx) lists multiple mounted sections in order.
+A tab group counts once. Jump locally or open the named section in a new tab with visit filters,
+tabs and continuation for a fresh read. A [filtered list link](../apps/web/src/zones/book-filter-share.tsx)
+requires a disclosed public route and all selected terms for that list. It carries locale, that
+list's filters and containing tab. The recipient starts on page one under their own access.
 
-The New Serials card keeps the Work link, original start date and current first main chapter.
-The inline preview and full reader use the same pinned chapter destination. If it is withdrawn,
-the preview drops the chapter and its link.
-
-On a public route, readers can copy a filtered list link when every selected term for that
-list is currently disclosed. It opens the first page with that list’s filters, locale and
-containing tab. Other lists, cursors and work positions stay out of the link. The recipient
-reads the current page with their own access.
-
-A filtered feed links back to its source controls when the list and feed agree on the applied filters. Clearing them from
-the feed keeps unrelated choices and returns focus to that feed on the new first page.
-At the limit of 16 reader filters across the page, each filter group explains how to clear
-a choice and links to the next selected list with current controls. When a selected list is
-unavailable, the reader can explicitly reset the visit without seeing its former title.
-
-On pages with multiple readable book sections, **On this page** lists the mounted destinations
-in reading order. A tab group contributes one destination. A jump moves focus within the current
-page. Opening a link in another tab carries the visit's filters, tab choices and continuation
-and requests focus on the named section. A fresh read determines which links are still available.
-
-The middle columns identify code and test boundaries. They do not establish that a particular
-configuration passed an integrated visit or is available to the public. Record that evidence
-with the [responsible owner](development/tasks/books.md).
-
-| Region | Source and configured surface | Check boundary | What still needs proof or a decision |
-| --- | --- | --- | --- |
-| 1. Featured works | [Editorial reads](../services/kernel/src/zones/book-editorial.ts) retain author order, localized notes and optional Collection links. [Featured works](../apps/web/src/zones/book-page.tsx) shows a single eligible pick directly or a manual carousel with one position per admitted row. Work and Collection links return to their own row. | [Editorial entries](../services/kernel/test/zones/book-editorial.test.ts) | Reorder five entries, withdraw a work and revoke a cover. Compare the saved revision with a fresh visitor read, including the separate Collection destination. |
-| 2. Daily pick and catalogue | The server selects a dated entry in UTC. The catalogue remains a separate route. | [Schedule validation](../packages/composition/test/book-editorial.test.ts) and [configuration](../services/kernel/test/zones/book-editorial-configuration.test.ts) | Compare two devices across midnight. Reject a conflicting day, withhold future choices and keep the catalogue shortcut on an empty day. |
-| 3. New and Updated | [First listing](../services/kernel/src/semantic/book-lifecycle.md) and [chapter releases](../services/kernel/src/content/hosted-chapter-releases.ts) supply distinct [orders](../services/kernel/src/search/book-orders.ts). Updated collapses releases by Work. | [Order tests](../services/kernel/test/search/book-orders.test.ts) | List an old classic, edit an existing book and reindex. Release two chapters of one work, withdraw the latest and verify the previous eligible update on the page. |
-| 3. Trending and Popular | The preview uses generated numbers. [Readership](../services/kernel/src/content/book-readership.ts) has a synthetic calculation only. | [Window arithmetic](../services/kernel/test/content/book-readership.test.ts) | Resolve participation, erasure and disclosure before any live collection or public ordering. Exercise repeated readers, ties, opt-out and zero baseline over two complete windows. |
-| 4. Tags and genres | [Scoped groups](../services/kernel/src/zones/book-classification.ts) supply count-free labels for one active catalogue list. Web can combine exact Concepts and remove a selection even if it falls outside the current shortcuts. | [Classification](../services/kernel/test/zones/book-classification.test.ts) and [Web filters](../apps/web/tests/zone-book-page.test.tsx) | Verify a rename, a namesake in another scheme and a withdrawn witness during indexing lag, including an old continuation. Counts, representative covers and readership ranks need separate authority. |
-| 5. New Serials and Latest Chapters | [Serial starts and releases](../services/kernel/src/content/hosted-chapter-releases.ts) distinguish first main-story publication from later occurrences. [Reader actions](../apps/web/src/zones/book-targets.tsx) request the exact chapter or an on-demand sample. | [Release cases](../services/kernel/test/content/hosted-chapter-releases.test.ts) | Pause and resume without resetting the start. Retain two chapter rows for one work. Change access between render and activation and withhold the affected bytes. |
-| 6. Recently Completed and Top-Rated Completed | [Lifecycle evidence](../services/kernel/src/semantic/book-lifecycle.md) supplies completion. [Zone orders](../services/kernel/src/zones/book-orders.ts) use the comparable day or eligible rating score. | [Orders](../services/kernel/test/zones/book-orders.test.ts) and [public figures](../services/kernel/test/rating/public-figure-http.test.ts) | Exercise a bonus chapter, reopening and a changed prior epoch. Keep a valid zero and exclude missing scores before limiting. Confirm the displayed figure independently of rank. |
-| 6. Popular Completed | Only the preview reorders this subset by readership. | Synthetic readership and lifecycle checks are separate. | Apply the approved readership rule to completed works before limiting. Fill the page even when every global leader is ongoing. |
-| 7. Themed reading lists | [Editorial reads](../services/kernel/src/zones/book-editorial.ts) admit ordered Collection occurrences and their notes. | [Collection order](../services/kernel/test/library/collection-source-order.test.ts) and [editorial rendering](../apps/web/tests/book-editorial.test.tsx) | Keep two occurrences of one work distinct on return. Remove one, revoke the Collection and check every link and note. Count one canonical work in B. |
-| 8. Chapter selections and classics guide | A guide can name a Work or an exact catalogue and chapter occurrence. The reader rechecks the target. | [Guide entries](../services/kernel/test/zones/book-editorial.test.ts) | Move a chapter, change translation and withdraw the exact target. Never substitute the first chapter. |
-| 9. Recent reader reviews | [Zone review reads](../services/kernel/src/zones/book-reviews.ts) recheck the opening, excerpt, author and work. Web links the thread and work separately. | [Review discovery](../services/kernel/test/content/review-discovery.test.ts) and [sparse reads](../services/kernel/test/zones/book-reviews.test.ts) | Remove a review between reads, change spoilers and exercise an empty tail. Verify the text, order and both destinations against the mounted page. |
+When source and feed agree, the feed links to its filter controls. Clearing there keeps other
+choices and focuses the feed on page one. At the page limit of 16 filters, each group points to the next
+selected list with current controls and explains removal. Offer an explicit visit reset if a list
+disappears, concealing its former name. [Return hints](../apps/web/src/zones/book-origin.ts)
+locate fresh links only. A copied link or stale cursor grants no access.
 
 ### Journeys shared by the nine regions
 
-- **Edit and revisit.** The [editor](../apps/web/src/features/pages/editor-config.ts) and
-  [Zone configuration](zones/configuration.md#configuration-publication-and-access) have separate validation
-  boundaries. Check concurrent saves, changed release pins and independent visitor disclosure.
-  Keep calculated membership out of editable content.
-- **Refine and return.** Exercise the [configured catalogue](../apps/web/tests/native/books-zone-catalogue.host.test.ts)
-  and [single-list return](../apps/web/tests/native/zone-single-list-return.host.test.ts) as an independent visitor.
-  Compare the second page with that visitor’s API read. Open each same-title Edition by identity and verify
-  focus on return. The Editions list uses its configured type and saved predicate. Exercise tag and genre
-  choices separately on a Work list. Keep the current language and filters when a row disappears.
-  A surviving section receives focus even on a sparse page. A refused read without a document can offer
-  recovery but cannot establish absence. Recheck the direct target and old cursor, then compare a fresh
-  list with the mounted rows. Check independent tabs and direct reload.
-  Scoped title and credited-author queries and visitor-selected sort still need a native contract.
-- **Continue the same list.** A bounded feed is a preview. A full list must retain the same
-  population, predicate and order. Exercise missing art and credits, long titles and language
-  fallback on the [ordinary catalogue](../apps/web/src/books/catalogue/README.md) and Zone routes.
-- **Stay within budget.** Test the [plan](../packages/composition/test/book-selection.test.ts)
-  and [native page](../services/kernel/test/zones/book-page.test.ts) with a missing or stale
-  dependency. Require current results or an explicit refusal or retry.
+Apply [first-release growth](architecture.md#first-release-growth) to a complete visit.
+One and three billion records are planning scenarios. Vary the total population `N` and
+hot partition or tag `H` independently of affected records `n`, source fanout `p`,
+returned rows `k_rows` and admitted bytes `k_bytes`.
+
+1. **Discover → Search → Back.** Charge descriptors, combined and split [facet reads](search/facets.md#cost),
+   selected windows, card facts and fresh returns. For the [daily Book index](../services/kernel/src/search/docs/cost-filters.md#scope-direct-and-prepared-plans),
+   at most two ranges together yield up to 21 keys for 20 slots including lookahead.
+   Add index descent, the optional four-Book topic read and disclosure checks. Title fallback
+   and text relevance have different plans.
+2. **Tag → results → Edition → return.** Charge [statement and exclusion evidence](search/conditions.md#cost)
+   across the selected closure, including rejected candidates and old cursor checks.
+   The [literary adapter](catalogue/books.md#literary-work-reader-cost) added zero requests
+   in fixtures with 64, 512 and 4,096 unrelated Subjects. Charge native SQL, response bytes
+   and a fresh page read on each return separately.
+3. **Configure → refine → revisit.** Compare [planned slots](catalogue/book-discovery-queries.md#capacity-and-maintenance)
+   with [actual Zone work](zone-membership.md#cost). The [direct name plan](../services/kernel/src/zones/complete-book-window.ts)
+   excludes Collection mounts. [Search](../services/kernel/src/search/zone-book-window.ts)
+   must exhaust the indexed type before filtering. A twelve-row allocation of 75 candidates
+   permits at most 15 Books at five observations each. Larger scopes need a separate plan.
+   [Classification](../services/kernel/src/zones/book-classification.ts) can traverse the
+   whole source and its witnesses for eight terms. Count every step and final recheck.
+4. **Publish → rank → open → withdraw.** A six-row [ordered preview](../services/kernel/src/zones/book-orders.ts)
+   still requires complete membership. More than 20 Works for releases or starts, or 64 for
+   listing or completion orders, exceeds the current plan. A 65th Work could be newest.
+   Return `unsupported_query` on overflow. [Updated and Latest Chapters](../services/kernel/src/search/book-orders.ts) allow three release windows
+   per observation to settle ties, with fresh validation before delivery. Reviews use a
+   separate bounded seek. Separate [point publication](../services/kernel/src/content/hosted-publication.md#point-publication-for-serial-books)
+   and exact reader checks from population rebuilds, invalidation and cleanup.
+
+[Web](../apps/web/src/zones/zone-read.ts) follows up to four advancing Zone page continuations
+by default and can restart a stale cursor once. Honor 503 waits. Charge retries, cancellations
+and replay. Beyond the direct limits, require indexed access or bounded steps with persisted
+progress through correction and expiry. Show [three-scale evidence](search/filtered-list-cost.md#three-scale-checks)
+for deep, empty and denied visits, examined keys, nested checks, bytes, heap and total
+resumable work. Estimate storage, throughput and catch-up separately.
 
 ## Delivery and acceptance
 
-1. **Identity and scoped browse first.** Semantic and Web share fixture Concepts. Search and
-   Zones return eligible tag links and a matching, refinable works list without requiring any
-   popularity signal, image or total. Exercise the published definition, a saved configuration
-   and the actual route. Add optional summaries only after proving the same population.
-2. **Editorial and catalogue paths.** Zones, Library and Web persist ordered selections, daily
-   scheduling, the actual Edition list and reading guides. Compare an editor's saved revision
-   with an independent visitor read. Reject changes that exceed the page budget.
-3. **Publication and reviews.** Semantic and Content expose first listing, serial status,
-   chapter releases and review events. Search composes the date orders and scored completion
-   subset. Open the exact chapter or review and return to the issuing row.
-4. **Activity-dependent ranks last.** Validate the participation policy and complete-window
-   aggregates independently. Only then offer Popular, Trending, Popular Completed and Popular
-   tags. If readership is unavailable, offer an explicitly configured browse or editorial
-   section under its own name. Keep the ordinary catalogue usable throughout.
+Use [the owner assignments](development/tasks/books.md) in this order. Keep scoped title,
+credited-author and reader-selected sort on configured lists pending a native contract.
 
-Use these small counterexamples before testing volume.
+1. **Identity and browse.** Give A and B a family tag and only B the historical-fiction genre.
+   Add a duplicate A, translation of B, namesake in another scheme and out-of-scope Work.
+   Expect A and B once, then B alone. Rename the tag. Withhold B's statement while indexing
+   lags. Neither the old contribution nor inferred absence may leak via exclusion, rank, count,
+   art or cursor. After repair only A matches.
+2. **Editorial and catalogue.** Check [editor](../apps/web/src/features/pages/editor-config.ts)
+   and [save validation](../services/kernel/test/zones/book-editorial-configuration.test.ts)
+   separately. Exercise concurrent saves, changed release pins and budget rejection. Have an
+   independent visitor cross midnight. Compare page-two API and rendered identities on
+   [configured Books](../apps/web/tests/native/books-zone-catalogue.host.test.ts) and
+   [single-list return](../apps/web/tests/native/zone-single-list-return.host.test.ts).
+   Keep Edition predicates separate from Work filters. Recheck direct targets, locale, reload
+   and independent tabs after a withdrawal.
+3. **Publication and reviews.** Release two chapters in a day, correct one and add a bonus
+   after completion. Expect two initial chapter rows, one updated Work and unchanged completion.
+   Withdraw a chapter, review and featured cover between read and activation. Confirmed denial
+   must retire the affected bytes, text, image and links.
+4. **Readership last.** In isolation A's readers {1, 2} and B's {2, 3} give family two works
+   and three readers. A one-work tag with four readers wins Popular while family wins Common.
+   Removing reader 2's support on A leaves three, removing both leaves two. At eligible sizes,
+   120 after 60 beats 300 after 250 for growth but loses on volume. Check ties, zero baseline,
+   cut boundaries, delayed events, opt-out, correction replay, expiry and post-erasure arrival.
+   These examples authorize no public disclosure.
 
-- Give works A and B the same family tag and only B the historical-fiction genre. Include a
-  duplicate occurrence of A, a translation of B, a namesake Concept from a different scheme and
-  an out-of-scope work. The tag opens A and B exactly once. Adding the genre yields B. A
-  localized rename preserves the selection. Withhold B's keyword statement while indexing is
-  paused. Neither its former contribution nor its absence may leak through an exclusion, rank,
-  count, image or cursor. After repair the tag opens A alone.
-- In an isolated calculation use readers {1, 2} for A and {2, 3} for B. Family covers two
-  works and reaches three readers. A different tag on one work with four readers wins Popular
-  while family wins Common. Withdrawing A's contribution for reader 2 leaves three family
-  readers. Withdrawing both contributions for reader 2 leaves two. These small sets test
-  arithmetic only and must never be used to demonstrate public disclosure.
-- Give one book 120 readers after 60, another 300 after 250. With both eligible, the former
-  wins Trending and the latter Popular. Check boundary timestamps, delayed events, adjacent
-  windows, correction replay, expiry and an event arriving after erasure.
-- Publish two new chapters on one day, correct one and release a bonus after completion.
-  Verify Updated, Latest Chapters and Recently Completed against Content and Semantic.
-  Remove a review and the featured cover between page read and activation. No stale excerpt,
-  image or chapter bytes may survive a confirmed denial.
-
-For every increment compare API results and rendered identities using the same viewer on the
-mounted entry. Cover anonymous, granted, ungranted and suspended viewers, empty and sparse data,
-permission changes and retry. On phone and desktop exercise keyboard focus, touch, localized
-labels, independent tabs, the two-row charts, chapter dialog dismissal and return from a deep page.
-The [story](../apps/web/src/stories/zones/discovery/books.stories.tsx) exercises presentation. A fresh read
-after a real source mutation is the decisive test for dynamic data.
+Compare the mounted route and API as the same viewer across anonymous, granted, ungranted
+and suspended cases. Include sparse windows, changed permissions and retry. On phone and
+desktop check keyboard and touch, localization, long titles, missing art and credits, two-row
+charts, chapter dismissal and deep return. Use a fresh read after a real source mutation to
+establish dynamic behavior.
 
 ## Design evidence
 
-The [Books reference study](../ref/zone/books/reference-structure.md) separates genre shortcuts,
-keyword discovery and chapter links. The [return study](research/reading-and-writing/book-discovery.md)
-shows why scope, ordering and position travel together. These observations establish navigation
-patterns only. Schema.org distinguishes [keywords](https://schema.org/keywords),
-[genre](https://schema.org/genre) and [status](https://schema.org/creativeWorkStatus).
-[SKOS](https://www.w3.org/TR/skos-reference/) separates Concepts, schemes and lexical labels.
-REZICS narrows the two classification properties to Concept targets. A free-text Topic field
-would lose that identity and the existing same-statement evidence.
+[Reference layouts](../ref/zone/books/reference-structure.md) and the [return study](research/reading-and-writing/book-discovery.md)
+inform navigation only. The [Edition return story](../apps/web/src/stories/discover/search/book-results.stories.tsx)
+models duplicate titles. The [daily index case](../services/kernel/test/search/growth-type-collection-rank.test.ts)
+isolates wrap, lookahead and publication changes. A [composition plan](../packages/composition/test/book-selection.test.ts)
+and [native selection case](../services/kernel/test/zones/book-page.test.ts) cover separate steps.
+The [independent visitor check](development/tasks/books.md) remains open for live Editions,
+filtered return and withdrawal. None of these examples establishes whole-visit cost at scale.
+
+Schema.org separates [keywords](https://schema.org/keywords), [genre](https://schema.org/genre)
+and [status](https://schema.org/creativeWorkStatus). [SKOS](https://www.w3.org/TR/skos-reference/)
+separates Concepts, schemes and labels. REZICS uses Concept targets for both classification
+properties to preserve identity and same-statement evidence without a free-text Topic resource.
