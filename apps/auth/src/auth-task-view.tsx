@@ -1,8 +1,7 @@
 import type { ComponentPropsWithoutRef, ComponentPropsWithRef, ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
 
-/** Focus for programmatic targets. Matches the generated Mira ring. */
-export const authFocusClass = 'outline-none focus-visible:ring-2 focus-visible:ring-ring/30';
+export const authFocusClass = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /** Presentation only: these containers never read advice or own an auth operation. */
 export function AuthTask({ children, className, ...props }: ComponentPropsWithRef<'div'>) {
@@ -54,7 +53,7 @@ export function AuthHelp({ children, className, ...props }: ComponentPropsWithou
     <nav
       {...props}
       className={cn(
-        'flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-3 text-sm [&_a]:min-w-0 [&_a]:max-w-full [&_a]:underline [&_a]:underline-offset-4 [&_a]:[overflow-wrap:anywhere] [&_a]:focus-visible:rounded-sm [&_a]:focus-visible:outline-none [&_a]:focus-visible:ring-2 [&_a]:focus-visible:ring-ring/30',
+        'flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-3 text-sm [&_a]:min-w-0 [&_a]:max-w-full [&_a]:underline [&_a]:underline-offset-4 [&_a]:[overflow-wrap:anywhere] [&_a]:focus-visible:rounded-sm [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring',
         className,
       )}
     >
