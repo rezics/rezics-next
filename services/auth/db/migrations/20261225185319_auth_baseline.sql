@@ -4410,6 +4410,12 @@ CREATE TABLE public.auth_signup_passkey (
     CONSTRAINT auth_signup_passkey_pkey PRIMARY KEY (registration_id)
 );
 
+CREATE UNLOGGED TABLE public.auth_social_flow (
+    digest text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT auth_social_flow_pkey PRIMARY KEY (digest)
+);
+
 CREATE SEQUENCE public.auth_traversal_ordinal
     START WITH 1
     INCREMENT BY 1
@@ -4829,6 +4835,8 @@ CREATE INDEX auth_restore_live_work_state ON public.auth_restore_live_work (gene
 CREATE INDEX auth_session_opening_subject_account_id_idx ON public.auth_session_opening (subject_account_id);
 
 CREATE INDEX auth_signup_passkey_retire ON public.auth_signup_passkey (retire_at, registration_id);
+
+CREATE INDEX auth_social_flow_expiry_idx ON public.auth_social_flow (expires_at, digest);
 
 CREATE UNIQUE INDEX auth_user_email_normalized ON public."user" (lower(email)) WHERE (email IS NOT NULL);
 

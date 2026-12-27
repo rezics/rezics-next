@@ -5348,6 +5348,16 @@ CREATE TABLE public.auth_signup_passkey (
 
 
 --
+-- Name: auth_social_flow; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE UNLOGGED TABLE public.auth_social_flow (
+    digest text NOT NULL,
+    expires_at timestamp with time zone NOT NULL
+);
+
+
+--
 -- Name: auth_traversal_ordinal; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -6492,6 +6502,14 @@ ALTER TABLE ONLY public.auth_signup_passkey
 
 
 --
+-- Name: auth_social_flow auth_social_flow_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_social_flow
+    ADD CONSTRAINT auth_social_flow_pkey PRIMARY KEY (digest);
+
+
+--
 -- Name: auth_vault_review auth_vault_review_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7030,6 +7048,13 @@ CREATE INDEX auth_session_opening_subject_account_id_idx ON public.auth_session_
 --
 
 CREATE INDEX auth_signup_passkey_retire ON public.auth_signup_passkey USING btree (retire_at, registration_id);
+
+
+--
+-- Name: auth_social_flow_expiry_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_social_flow_expiry_idx ON public.auth_social_flow USING btree (expires_at, digest);
 
 
 --

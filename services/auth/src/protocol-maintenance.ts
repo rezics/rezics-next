@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
  * any token whose family is missing, so removing a family never revives one. */
 const expiring = [
   { table: 'auth_dpop_replay', expiry: 'expires_at', order: 'expires_at, digest' },
+  { table: 'auth_social_flow', expiry: 'expires_at', order: 'expires_at, digest' },
   { table: 'auth_device_authorization', expiry: 'expires_at', order: 'expires_at, device_hash' },
   { table: '"oauthAccessToken"', expiry: '"expiresAt"', order: '"expiresAt", id' },
   { table: '"oauthRefreshToken"', expiry: '"expiresAt"', order: '"expiresAt", id' },

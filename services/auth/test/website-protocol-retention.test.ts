@@ -13,6 +13,7 @@ const owner = 'retention-owner';
 const batch = 100;
 const kinds = [
   'auth_dpop_replay',
+  'auth_social_flow',
   'auth_device_authorization',
   '"oauthAccessToken"',
   '"oauthRefreshToken"',
@@ -60,11 +61,12 @@ afterAll(async () => {
 async function seed(tag: string, from: number, to: number, expired: boolean) {
   const at = expired ? `now() - interval '1 day' - i * interval '1 second'` : `now() + interval '1 day'`;
   const range = [from, to];
-  await db.admin.query(
-    `INSERT INTO auth_dpop_replay (digest,expires_at)
+  for (const name of ['auth_dpop_replay', 'auth_social_flow'])
+    await db.admin.query(
+      `INSERT INTO ${name} (digest,expires_at)
      SELECT rpad($3||'-'||i||'-',43,'A'),${at} FROM generate_series($1::int,$2::int) i`,
-    [...range, tag],
-  );
+      [...range, tag],
+    );
   await db.admin.query(
     `INSERT INTO auth_device_authorization(device_hash,user_hash,dpop_jkt,requested_scope,expires_at,next_poll_at)
     SELECT $3||'-device-'||i,$3||'-user-'||i,repeat('x',43),'app_data:read',${at},now()
@@ -103,7 +105,7 @@ async function counts(tag: string) {
   const result: Record<string, number> = {};
   for (const kind of kinds) {
     const key =
-      kind === 'auth_dpop_replay'
+      kind === 'auth_dpop_replay' || kind === 'auth_social_flow'
         ? 'digest'
         : kind === 'auth_device_authorization'
           ? 'device_hash'
@@ -137,7 +139,7 @@ test('one retention invocation removes at most one bounded batch of expired rows
     await expect(service.internal.pruneExpiredProtocolState(invalid)).rejects.toThrow(RangeError);
   await db.admin
     .query(`DELETE FROM "oauthAccessToken"; DELETE FROM "oauthRefreshToken"; DELETE FROM "oauthRefreshFamily";
-    DELETE FROM "oauthClientAssertion"; DELETE FROM auth_recent_oidc_session; DELETE FROM auth_dpop_replay; DELETE FROM auth_device_authorization`);
+    DELETE FROM "oauthClientAssertion"; DELETE FROM auth_recent_oidc_session; DELETE FROM auth_dpop_replay; DELETE FROM auth_social_flow; DELETE FROM auth_device_authorization`);
 }, 60000);
 
 test('checkGrowth keeps one retention invocation constant in rows and statements as expired and live history grows', async () => {
@@ -162,6 +164,7 @@ test('checkGrowth keeps one retention invocation constant in rows and statements
   expect(plans.some((node) => node['Node Type'] === 'Seq Scan' || node['Node Type'] === 'Sort')).toBe(false);
   for (const index of [
     'auth_dpop_replay_expiry_idx',
+    'auth_social_flow_expiry_idx',
     'auth_device_authorization_expiry_idx',
     'oauth_access_expiry',
     'oauth_refresh_expiry',

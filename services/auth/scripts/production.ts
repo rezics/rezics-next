@@ -328,8 +328,10 @@ async function run() {
         recoveryEvidence: auth.createRecoveryEstablishmentVerifier({ database }).resolve,
       },
     });
+    const { socialProvidersFromEnv } = await import('../src/social-providers.ts');
     const host = await auth.createAuthHost({
       ...production.host,
+      social: socialProvidersFromEnv(process.env, production.host.issuer),
       database,
       handleSignals: false,
       siteActions: actions,
