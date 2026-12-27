@@ -41,9 +41,13 @@ fn release_manuscript(files: State<'_, ManuscriptFiles>, handle: String) -> File
 async fn save_manuscript(
     files: State<'_, ManuscriptFiles>,
     handle: String,
-    source: String,
-) -> FileResult<SaveManuscript> {
-    files.save(&handle, &source)
+    source: Option<String>,
+) -> FileResult<Option<SaveManuscript>> {
+    // A review supplies only the current handle. Never stage or replace on that path.
+    match source {
+        Some(source) => files.save(&handle, &source).map(Some),
+        None => files.check(&handle),
+    }
 }
 
 #[tauri::command]

@@ -97,12 +97,27 @@ shown beside your manuscript. The selected file may already contain your edits.
   draft. **Cancel** or **Esc** closes the comparison without moving the cursor
   or writing either version. Reopen **Compare** to include further edits.
 
-Large files, extensive changes or a long wait can limit the comparison to full
-text. Use the page arrows under each version to read it independently. If the
-other version is unreadable, you can still keep your draft.
+For each change, choose **Keep mine** or **Use disk**. For a replacement,
+**Keep both** puts your passage first and the disk passage on the next line.
+Check repeated headings and quotations for duplicates. **Next choice** skips
+to an undecided passage. You can revisit a change and pick a different reading.
 
-Choose **Save a Copy** or **Save As** and pick a new name before combining
-changes yourself. The editor opens your saved copy and leaves existing files alone.
+1. Once all changes have a choice, open **Review draft**. Use **Left** and
+   **Right** to check the choices in the combined text. **Back to changes**
+   returns to that passage. **Cancel** discards the choices.
+2. Choose **Apply to Draft**, or **Keep draft** if you kept every passage
+   from your edits. The editor checks the file again. If it changed, close
+   the review and compare again. Otherwise, continue in Source. **Undo**
+   reverses a combined edit. The file on disk stays untouched.
+3. Choose **Save a Copy** or **Save As** and pick a new name. The editor
+   opens your saved copy and leaves existing files alone.
+
+A recovery copy, large files, extensive changes or a long wait can limit you
+to inspection. Use the page arrows under each version to read long text.
+If the other version is unreadable, you can still save your draft separately.
+
+See [two revisions of one chapter](../../research/product-visits/markupmove.md)
+for a worked example and the limits of combining adjacent edits.
 
 Saving on disk leaves the [website](web.md) unchanged. To prepare a hosted book,
 start a draft in [Studio](../creation/studio.md). Its [shared editor](editor.md)

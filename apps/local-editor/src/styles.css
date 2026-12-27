@@ -162,3 +162,7 @@
 .changed-passage[data-gap='true'] {
   @apply bg-muted font-sans text-muted-foreground shadow-none;
 }
+
+.comparison[data-result] {
+  @apply min-h-32 grid-cols-1 grid-rows-1;
+}

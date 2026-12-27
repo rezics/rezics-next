@@ -17,7 +17,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { LocalSession, type FileComparison, type LocalFailure, type LocalFilePort } from './local-session.ts';
+import { LocalSession, type FileComparison, type LocalFailure, type EditorFilePort } from './local-session.ts';
 import { SourceEditor, type ManuscriptControls } from './source-editor.tsx';
 import { DiscardDialog } from './editor-dialog.tsx';
 import { ComparisonDialog } from './comparison-dialog.tsx';
@@ -53,7 +53,7 @@ function describeFailure({ operation, reason }: LocalFailure): string {
 type Dialog = 'new' | 'open' | 'close' | 'find' | FileComparison;
 const isMac = navigator.platform.startsWith('Mac');
 
-export function LocalEditor({ files }: { files: LocalFilePort }) {
+export function LocalEditor({ files }: { files: EditorFilePort }) {
   const [session] = useState(() => new LocalSession(files));
   const [, render] = useReducer((version: number) => version + 1, 0);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -324,7 +324,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
                   <strong>
                     {session.conflict.recoveryName ? 'The save needs review.' : 'The file changed on disk.'}
                   </strong>{' '}
-                  Your changes are still open.
+                  {session.reviewed ? 'Save a Copy to keep your reviewed draft.' : 'Your changes are still open.'}
                 </p>
                 {session.conflict.recoveryName && (
                   <p>
@@ -389,7 +389,17 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
       )}
       {dialog && typeof dialog === 'object' ? (
         <ComparisonDialog
+          name={session.name}
           comparison={dialog}
+          onApply={async (draft, signal) => {
+            const current = await session.recheck(dialog, signal);
+            if (signal.aborted) return 'stale';
+            if (!current || !session.isCurrent(dialog)) {
+              render();
+              return 'stale';
+            }
+            return manuscript.current?.apply(draft) ? 'applied' : 'invalid';
+          }}
           onCancel={() => setDialog(null)}
           onSource={(line) => {
             if (!session.isCurrent(dialog)) return setDialog(null);
