@@ -101,7 +101,9 @@ function fieldNotes() {
         ][i % 3] +
         ' Survey ' +
         (1152 - i);
-    return { ...entry(version(fromPlainText(text), [], stamp)), tags: ['Estuary'], pinned: !!end || i % 7 === 0 };
+    const item = entry(version(fromPlainText(text), [], stamp));
+    if (end) item.memoId = '7b542e12-cf25-418a-9784-0264f1e4264' + (1154 - i);
+    return { ...item, tags: ['Estuary'], pinned: !!end || i % 7 === 0 };
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.memoId.localeCompare(a.memoId));
 }
 type Scenario =
@@ -131,6 +133,7 @@ function setup(mode: Scenario) {
             ),
           );
   items.forEach((memo, index) => {
+    if (mode === 'find') return;
     memo.pinned = index === 0 || index === 3 || index === 20;
     memo.tags =
       index === 0
