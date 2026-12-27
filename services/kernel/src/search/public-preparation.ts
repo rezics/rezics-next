@@ -465,6 +465,26 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
           held = undefined;
           if (!record) return;
           if (Number(record.expires_at) <= Date.now()) {
+            if (
+              record.locator.kind === 'repair' &&
+              record.locator.job.job.startsWith('0:bootstrap:') &&
+              record.locator.job.consumer.physicalTarget.startsWith(`${options.prefix}subjects-g`)
+            ) {
+              const outcome = await options.runtime.retireExpiredInput(record.locator.job, {
+                deadline: context.deadline - preparationHandoffMs,
+              });
+              if (outcome !== 'done') {
+                const retry = outcome === 'drain' ? undefined : retryAfter(record.locator, 'input-retirement');
+                const { retry: _prior, ...locator } = record.locator;
+                await store.advance(
+                  record,
+                  { ...locator, ...(retry && { retry }) },
+                  retry?.delayMs ?? 0,
+                  context.deadline,
+                );
+                return;
+              }
+            }
             await store.advance(record, null, 0, context.deadline);
             return;
           }

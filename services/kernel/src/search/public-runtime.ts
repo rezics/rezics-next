@@ -54,6 +54,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { createPublicSuggestionOperations, type PublicSuggestionOperations } from './public-suggestion.ts';
 import { createPublicFilterConsumerOperations, finishPublicFilterPit } from './public-filter-consumer.ts';
 import type { SubjectLiteralStep } from './subject-literal-step.ts';
+import { retireExpiredSubjectInput } from './subject-literal-expiry.ts';
 import type {
   BookViewSettlement,
   PublicFilterConsumerCapture,
@@ -195,6 +196,10 @@ export type DefaultPublicFilterRuntime = Readonly<{
     request: PublicSuggestionCaptureInput,
     context: PublicFilterConsumerContext,
   ): Promise<Readonly<{ operations: PublicSuggestionOperations; capture: PublicFilterConsumerCapture }>>;
+  retireExpiredInput(
+    job: PublicFilterConsumerJob,
+    context: PublicFilterConsumerContext,
+  ): Promise<'done' | 'wait' | 'drain'>;
   repair(
     job: PublicFilterConsumerJob,
     context: PublicFilterConsumerContext,
@@ -1306,6 +1311,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     },
     privacy(operations) {
       return createQueryPrivacyConsumer(operations);
+    },
+    retireExpiredInput(job, context) {
+      return track(() =>
+        retireExpiredSubjectInput(config.pool, config.prefix, config.search, custody, binding, job, context),
+      );
     },
     repair(job, context, valueFacet) {
       return track(async () => {

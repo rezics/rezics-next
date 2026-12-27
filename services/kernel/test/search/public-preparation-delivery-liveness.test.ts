@@ -129,6 +129,7 @@ async function workflows(id: string): Promise<string[]> {
 function preparation(
   owner: string,
   repair: DefaultPublicFilterRuntime['repair'] = async (job) => ({ status: 'settled', job, cost }),
+  retireExpiredInput?: DefaultPublicFilterRuntime['retireExpiredInput'],
 ) {
   return createPublicPreparation({
     pool,
@@ -137,7 +138,7 @@ function preparation(
     search: {} as OpenSearch,
     source: {} as PublicPreparationOptions['source'],
     listing: {} as PublicPreparationOptions['listing'],
-    runtime: { repair } as DefaultPublicFilterRuntime,
+    runtime: { repair, retireExpiredInput } as DefaultPublicFilterRuntime,
   });
 }
 
@@ -833,7 +834,7 @@ test('Book settlement retries publication and reopens its original repair under 
   }
 });
 
-test('an expired locator is dropped on claim without repair or population work', async () => {
+test('an ordinary expired locator is dropped on claim without repair or population work', async () => {
   const owner = prefix();
   const job = repairJob();
   const store = createPublicPreparationStore(pool, work, owner);
@@ -844,4 +845,39 @@ test('an expired locator is dropped on claim without repair or population work',
   const record = await read(owner, id);
   await active.run(id, record!.revision);
   expect(await read(owner, id)).toBeNull();
+});
+
+test('an expired Subject delivery drains its own partial input across revisions without resuming scoring', async () => {
+  const owner = prefix();
+  const job = {
+    consumer: { ...repairJob().consumer, physicalTarget: subjectIndexName(owner, 1) },
+    job: `0:bootstrap:0%3A${crypto.randomUUID()}`,
+  };
+  const store = createPublicPreparationStore(pool, work, owner);
+  const until = Date.now() - 1;
+  const id = track(await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, until));
+  let calls = 0;
+  const active = preparation(
+    owner,
+    async () => {
+      throw new Error('an expired literal cannot start another scoring step');
+    },
+    async (original) => {
+      expect(original).toEqual(job);
+      return ++calls === 1 ? 'drain' : 'done';
+    },
+  );
+  try {
+    const first = (await read(owner, id))!;
+    await active.run(id, first.revision);
+    const remaining = (await read(owner, id))!;
+    expect(Number(remaining.expires_at)).toBe(until);
+    await active.run(id, first.revision);
+    expect(calls).toBe(1);
+    await active.run(id, remaining.revision);
+    expect(calls).toBe(2);
+    expect(await read(owner, id)).toBeNull();
+  } finally {
+    await active.stop();
+  }
 });
