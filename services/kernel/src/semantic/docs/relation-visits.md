@@ -48,6 +48,21 @@ does not override. Non-relation keys in the forward range cost a slot and never 
 a relation. Compare the existing C order, other UUID (including NIL) and statement UUID.
 For cross-property inverse reads the property replaces the order key.
 
+A name or date refresh can move one layer before the other. After the merged limit, each
+Global winner with a mutable endpoint checks the selected Context in the same statement.
+Use the [forward](../list-outbound-links-by-property.sql) primary key with the same statement
+and filter, or the [inverse](../list-inbound-links-by-property.sql) key including the source.
+Ignore display order in this lookup. A present local membership masks Global even outside
+the window. A positive local copy competes only at its own position. Keep both raw positions
+when they differ. Neither a masked Global key nor a local suppression spends a candidate.
+
+Charge at most B + 1 extra point seeks, including misses, per affected property read on
+top of 2(B + 1) range keys. Each seek matches at most one row. At limit 100 this adds up
+to 165 points or 465 with a type filter. Charge each reopened inverse snapshot separately.
+The inverse range keeps its covering columns and takes one boolean from the pinned release.
+An unknown definition permits the lookup. Global-only, cross-property and known immutable
+orders need no points. Statement count, returned row caps and current proof limits stay fixed.
+
 An account adds one [private window](../private-links.sql) of at most B + 1 undisclosed
 locators, within the owner's range or across owners under the moderator grant. Check only
 those locators against current adoption heads, candidate lifecycle and visible endpoints.
@@ -59,10 +74,13 @@ progress. Never consume the first unreturned match. Even an empty window can car
 `next`. Exhaustion requires no remaining candidate in any input.
 
 A Context detail property uses V = 12 and B = 76, plus the separate twelve Global
-diagnostics. Keep every current preview position ahead of deprecated alternatives.
+diagnostics. Charge up to 77 extra points per mutable property and [97 per mutable
+release card field](../work-release-cards-cost.md). Keep every current preview position
+ahead of deprecated alternatives.
 Only exhaustion proves spare room. Start the dedicated stream at the beginning.
 The [aggregate rule](../aggregate-disclosure.md) applies even on a caught-up page.
 
+- [Split refresh](../../../test/semantic/links-projection.test.ts) puts Global and Context at maintenance positions 100 and 101 in each direction. At page size one the other tied candidate fits. A full raw window of leading suppressions still returns only a continuation.
 - Native cursor regression: `test/semantic/links-projection.test.ts`: `native relation seeks merge equal keys, skip suppressions and exhaust every cursor and filter`. Command and Access regression: `test/semantic/links.test.ts`: `command-created community suppressions preserve forward and inverse page continuations`.
 - Growth check: `test/semantic/growth-reads.test.ts`: `semantic covering reads use unforced indexed access as their populations grow` captures both native directions, Global and community overlays, and first and middle pages.
 - Growth check: `test/semantic/context-relations.test.ts`: `a Context relation page examines rows bounded by the page and the Context's own changes in its range`, scales `[16, 128, 1024]` Context changes outside the page's property range; forward and inverse page rows stay flat.
