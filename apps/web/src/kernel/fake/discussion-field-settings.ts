@@ -43,12 +43,17 @@ const base: DiscussionFieldsInput['fields'] = [
   },
 ];
 
-type Scenario = 'current' | 'missing' | 'conflict' | 'lost' | 'full' | 'empty';
+type Scenario = 'current' | 'dependent' | 'missing' | 'conflict' | 'lost' | 'full' | 'empty';
 type Visit = DiscussionFieldsInput & { scenario: Scenario; receipt?: string };
 let visit: Visit | undefined;
 
 export function prepareDiscussionFields(scenario: Scenario) {
   const fields = scenario === 'empty' ? [] : structuredClone(base);
+  if (scenario === 'dependent') {
+    const section = fields[0]!;
+    section.options[0] = { id: id(4), subjectId: editions[0]!.id, managerOnly: false };
+    section.options.push({ id: id(13), label: 'Editorial updates', parentId: id(6), managerOnly: false });
+  }
   if (scenario === 'missing') fields[2]!.options.push({ id: id(13), managerOnly: true });
   if (scenario === 'full')
     fields.push({

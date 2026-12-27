@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Trash2Icon } from 'lucide-react';
+import { Trash2Icon, TriangleAlertIcon } from 'lucide-react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -13,6 +13,7 @@ import {
   nameForSave,
   optionIssue,
   put,
+  reliesOnSubjects,
   removedOptions,
   unavailable,
   type Editing,
@@ -34,6 +35,16 @@ function summary(field: Field) {
       ? m.rfm_maximum() + ' ' + field.maximum
       : m.rfm_limit({ maximum: field.maximum, total: field.options.length }),
   ].join(' · ');
+}
+
+function SubjectWarning({ field }: { field: Field }) {
+  if (!reliesOnSubjects(field)) return null;
+  return (
+    <p role="status" className="flex max-w-prose items-start gap-2 text-sm sm:col-span-2">
+      <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+      {m.rfm_subject_fallback()}
+    </p>
+  );
 }
 
 function count(fields: Field[]) {
@@ -255,6 +266,7 @@ export function FieldEditor({
             </Toggle>
           </div>
         )}
+        {!issue && <SubjectWarning field={field} />}
         {affected ? (
           <p id={input + '-limit'} role="status" className="text-sm text-destructive wrap-anywhere sm:col-span-2">
             {affected}
@@ -357,6 +369,7 @@ export function PolicyReview({ before, fields, subjects }: { before: Field[]; fi
               <bdi>{field.name}</bdi>
             </h3>
             <p className="text-sm text-muted-foreground">{summary(field)}</p>
+            <SubjectWarning field={field} />
             {reducesLimit(previous, field) && <p className="text-sm">{m.rfm_lower_limit()}</p>}
             <ul className="grid gap-x-4 gap-y-2 pt-1 sm:grid-cols-2">
               {field.options.map((value) => (

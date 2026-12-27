@@ -13,6 +13,16 @@ export function prepareChangedDiscussionForm() {
   };
 }
 
+let missingSection: { keepManagerOption: boolean } | undefined;
+
+export function prepareMissingSection(keepManagerOption: boolean) {
+  const visit = { keepManagerOption };
+  missingSection = visit;
+  return () => {
+    if (missingSection === visit) missingSection = undefined;
+  };
+}
+
 // Writers read the public Realm's publication form without a directory grant.
 export const routes: FakeRoute[] = [
   {
@@ -23,8 +33,27 @@ export const routes: FakeRoute[] = [
       const url = new URL(request.url);
       const realmId = url.pathname.split('/')[3]!;
       if (url.search) return { status: 400 };
-      if (realmId === interfaceRealmId && (!changing || changing.refused))
-        return { status: 200, ...managedDiscussionFixture(realmId) };
+      if (realmId === interfaceRealmId && (!changing || changing.refused)) {
+        const page = managedDiscussionFixture(realmId);
+        if (missingSection) {
+          // Both local children depend on the now unavailable Subject. Only the last branch may remain.
+          const section = page.fields[0]!;
+          section.options[0] = { id: section.options[0]!.id, managerOnly: false };
+          if (missingSection.keepManagerOption) {
+            const parent = '01a1a800-0000-7000-8000-000000003020';
+            section.options.push(
+              { id: parent, label: 'Announcements', managerOnly: true },
+              {
+                id: '01a1a800-0000-7000-8000-000000003021',
+                label: 'Editorial updates',
+                managerOnly: false,
+                parentId: parent,
+              },
+            );
+          }
+        }
+        return { status: 200, ...page };
+      }
       return {
         status: 200,
         realmId,

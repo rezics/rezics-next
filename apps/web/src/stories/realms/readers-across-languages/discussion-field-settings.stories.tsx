@@ -40,6 +40,37 @@ type Story = StoryObj<typeof meta>;
 
 export const Fields: Story = {};
 export const FirstField: Story = { render: render('empty') };
+export const RequiredSubject: Story = {
+  render: render('dependent'),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(within(context.canvasElement).getByRole('main'));
+    await userEvent.click(await view.findByRole('button', { name: m.rfm_edit_named({ name: 'Section' }) }));
+    await expect(await view.findByText(m.rfm_subject_fallback())).toBeVisible();
+  },
+};
+
+export const AddLocalFallback: Story = {
+  ...RequiredSubject,
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await RequiredSubject.play!(context);
+    const view = within(within(context.canvasElement).getByRole('main'));
+    const click = async (name: string) => userEvent.click(await view.findByRole('button', { name }));
+    await userEvent.type(view.getByLabelText(m.rfm_name()), 's');
+    await click(m.rfm_done());
+    await click(m.rfm_review());
+    await expect(await view.findByText(m.rfm_subject_fallback())).toBeVisible();
+    await expect(view.getByRole('button', { name: m.rfm_confirm() })).toBeEnabled();
+    await click(m.rfm_back());
+    await click(m.rfm_edit_named({ name: 'Sections' }));
+    await click(m.rfm_add_option());
+    await userEvent.type(await view.findByLabelText(m.rfm_local()), 'Other');
+    await click(m.rfm_done());
+    await expect(view.queryByText(m.rfm_subject_fallback())).toBeNull();
+  },
+};
+
 export const Capacity: Story = { render: render('full') };
 export const Conflict: Story = { render: render('conflict') };
 
