@@ -1,5 +1,6 @@
 import { chooseSelectOptionByName } from '../../support/select-option';
 import type { WorkReleaseCard } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
@@ -7,8 +8,11 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { useLayoutEffect, useState } from 'react';
 import { FeedBrowsingMode, type FeedBrowsing } from '../../../features/feed/browsing';
 import { comparisonProperties, editionProperty } from '../../../features/catalogue/work-release-cards';
+import { pageContext, type SubjectPageData } from '../../../features/pages/page-model';
 import { bookStatement } from '../../../kernel/fixtures/book-showcase';
 import type { Fixtures } from '../../../kernel/fake';
+import { isRecord } from '../../../kernel/fake/languages';
+import { communityThreadPage } from '../../../kernel/fake/subject-community';
 import definitions from '../../../kernel/fixtures.json';
 import recording from '../../../kernel/recorded/subject.json';
 import { defaultSidebar } from '../../../shell/sidebar-model';
@@ -166,6 +170,31 @@ const subjects: Fixtures['subjects'] = [author, ...works, ...finchReleases.map((
   }),
 );
 
+// Only the source work has a known empty review window. Leave other reads and failures intact.
+async function finchOverview(response: Response) {
+  if (response.status !== 200) return response;
+  const page = (await response.clone().json()) as SubjectPageData;
+  if (page.subject !== finchWork.id) return response;
+  const plan = planReads(platformRegistry, page.document as CompositionDocument, {
+    ...pageContext(page),
+    literaryReviewPreview: true,
+  });
+  for (const [key, read] of Object.entries(plan.reads)) {
+    if (
+      read.kind !== 'subjectThreads' ||
+      read.threadKind !== 'review' ||
+      read.id !== finchWork.id ||
+      read.place !== PAGE_GLOBAL_CONTEXT
+    )
+      continue;
+    const result = page.reads[key];
+    if (result?.status !== 404 || !isRecord(result.body) || result.body.code !== 'not_found') continue;
+    page.reads[key] = { status: 200, body: communityThreadPage('review', finchWork, [], null, read.place) };
+    return Response.json(page);
+  }
+  return response;
+}
+
 function prepareFeeds(saved = false, busy = false) {
   const requests = prepareStoryServerRequests();
   const settings = prepareRoutedReadingFixture(
@@ -198,13 +227,23 @@ function prepareFeeds(saved = false, busy = false) {
       const route = url.pathname;
       if (route === '/v1/pages:read') {
         const request = input instanceof Request ? input.clone() : new Request(input, init);
-        const { target } = await request.clone().json();
+        const { target, continuation, stream } = await request.clone().json();
         if (subjects.some((subject) => subject.id === target?.subject)) {
           const { pageRead } = await import('../../../kernel/fake');
-          return pageRead(
+          const response = await pageRead(
             { subjects, properties: definitions.properties, types: definitions.types, redirects: {} },
             request,
           );
+          if (
+            busy &&
+            target.subject === finchWork.id &&
+            (target.view ?? 'overview') === 'overview' &&
+            Object.keys(target).every((key) => key === 'subject' || key === 'view') &&
+            !continuation &&
+            !stream
+          )
+            return finchOverview(response);
+          return response;
         }
       }
       if (route === '/v1/subjects/' + author.id)

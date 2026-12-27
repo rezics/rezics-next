@@ -6,6 +6,7 @@ import { MAX_PAGE_COST, MAX_PAGE_READS } from '@rezics/composition';
 import { BoundedReadDeadlineError, withBoundedReadConnection } from '../database/pool.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import facetFinal from './public-filter-facet-final.sql';
+import { originalOpeningSql, positionedOriginalCopy } from './public-filter-original-copy.ts';
 import { routeOf } from '../route/route.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { publicFilterCoverageKeys, PUBLIC_FILTER_CATALOGUE_TEXT_KEYS } from './public-filter-coverage-pending.ts';
@@ -38,7 +39,19 @@ import {
   DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS,
 } from './public-filter-discovery-book-withdrawals.ts';
 
-const statement = readFileSync(new URL('./public-filter-coverage-population.sql', import.meta.url), 'utf8');
+const population = readFileSync(new URL('./public-filter-coverage-population.sql', import.meta.url), 'utf8');
+// Only an original page gets the extra writer joins. Keep recovery, historical,
+// retained and prepared readers on their own unextended population plan.
+const statement = population.replace(
+  /\/\* semantic\.fresh-original \*\/[\s\S]*?\/\* semantic\.end-fresh-original \*\//g,
+  '',
+);
+const originalSubjectFinal = population
+  .replace('/* semantic.store-lineage */ SELECT NULL::text', () => originalOpeningSql)
+  .replace(
+    '/* semantic.positioned-original */ SELECT FROM semantic.subject t WHERE false',
+    () => positionedOriginalCopy,
+  );
 // The native registration must match the bound physical target. Plan only its
 // proof family, while keeping the family predicate inside each native statement.
 const attachedCoverage = /\/\* semantic\.attached-coverage \*\/[\s\S]*?\/\* semantic\.end-attached-coverage \*\//;
@@ -69,9 +82,9 @@ const discoveryAttachment = `SELECT proof.*,NULL::integer AS tag_change_keys,NUL
         proof.tag_change_keys,proof.legacy_population_clock
       FROM (${discoveryWithdrawalProof}) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NOT NULL
         AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`;
-function discoveryPopulationStatement(attachment: string) {
+function discoveryPopulationStatement(attachment: string, base = statement) {
   return (
-    statement
+    base
       .replace(attachedCoverage, () => attachment)
       // The exact withdrawal attachment already joined this completed preparation
       // in the current statement. The matching root and tail checks below still run.
@@ -147,6 +160,7 @@ export const discoveryPopulationFinal = discoveryRankFinal(
           ELSE search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation) END)=o.book_rank_copy_cut) IS TRUE
       ELSE true END AS book_rank_verified,`,
 );
+const originalDiscoveryFinal = discoveryPopulationStatement(discoveryAttachment, originalSubjectFinal);
 const stableBookRankOperands = 'rank_original jsonb,rank_seal_page uuid,rank_seal_transaction text';
 const stableBookRankProof = `false AS book_rank_checked,
     (current_setting('transaction_isolation')='repeatable read'
@@ -239,6 +253,15 @@ type CleanDiscoveryResume = Readonly<{
   namedOpening?: true;
   plan?: NamedBookPagePlan;
 }>;
+type OriginalOpening = Readonly<{ pool: Pool; bootstrap: string; observation: string; cut: string }>;
+const originalOpenings = new WeakMap<PublicFilterConsumerContext, OriginalOpening>();
+
+/** Search owns this private page context from capture through the first FINAL.
+ * Neither a copied deadline nor an observed PIT is a receipt for its opening. */
+export function retainOriginalOpening(context: PublicFilterConsumerContext, opening: OriginalOpening) {
+  originalOpenings.set(context, opening);
+}
+
 const cleanDiscoveryResumes = new WeakMap<PublicFilterConsumerContext, CleanDiscoveryResume>();
 
 /** The immutable Source cut selects a plan. START still reads current coverage on its own snapshot. */
@@ -419,6 +442,7 @@ type Row = PopulationBinding & {
   own_book_heads_reused: number;
   own_subjects: number;
   own_births: number;
+  own_copies?: number;
 };
 export type PopulationProof = Pick<Row, 'pending' | 'fenced' | 'heads'>;
 export type PopulationCost = Cost;
@@ -699,6 +723,13 @@ function populationResult(
   cost.inputKeys += 4 * genericWithdrawals + 4 * row.own_births;
   cost.dependencyPoints += 3 * genericWithdrawals + 2 * row.own_births;
   cost.rows += 3 * genericWithdrawals + 2 * row.own_births;
+  if (row.own_copies) {
+    // Store, restore generation, bootstrap and activation. Each distinct newer
+    // key also costs the log, command, home, Subject, redirect, gate and writer.
+    cost.inputKeys += 5 + 14 * row.own_copies;
+    cost.dependencyPoints += 4 + 7 * row.own_copies;
+    cost.rows += 4 + 7 * row.own_copies;
+  }
   const receiverHomes =
     !independentStatement &&
     row.own_homes > 0 &&
@@ -958,7 +989,23 @@ async function readPopulations(
       new Set(members.map((m) => m.start_id)).size !== members.length
     )
       return unready();
-    if (bookPage) {
+    const member = members[0]!;
+    const discovery = /discovery-g[1-9][0-9]*$/.test(member.physical_target);
+    // A direct Book list uses the page envelope even for a single FINAL.
+    // A composed group always keeps its own shared binding and cost controls.
+    const candidate =
+      final &&
+      members.length === 1 &&
+      !publication &&
+      !facet &&
+      member.rank_original === undefined &&
+      member.rank_seal_transaction === undefined &&
+      (discovery ? joined && !bookPage : bookPage)
+        ? originalOpenings.get(requests[0]!.context)
+        : undefined;
+    const receipt = candidate?.pool === pool && candidate.observation === member.observation ? candidate : undefined;
+    if (receipt) originalOpenings.delete(requests[0]!.context);
+    if (bookPage && !receipt) {
       for (const cost of costs) {
         cost.inputKeys = cost.dependencyPoints = cost.rows = cost.resultWrites = 0;
       }
@@ -987,8 +1034,6 @@ async function readPopulations(
     }
     // The publication seal binds one prepared execution with no page or window.
     // validBindings still decodes it and demands the exact start and empty own rows.
-    const member = members[0]!;
-    const discovery = /discovery-g[1-9][0-9]*$/.test(member.physical_target);
     const resume =
       discovery && !final && !handedOff && !publication && joined && member.page_id !== null
         ? cleanDiscoveryResumes.get(requests[0]!.context)
@@ -1021,9 +1066,13 @@ async function readPopulations(
                       ? namedStableBookPopulationFinal
                       : cleanStableBookPopulationFinal
                     : stableBookPopulationFinal
-                  : discoveryPopulationFinal
+                  : receipt
+                    ? originalDiscoveryFinal
+                    : discoveryPopulationFinal
                 : discoveryRoles.start
-              : subjectRoles[role]
+              : receipt
+                ? originalSubjectFinal
+                : subjectRoles[role]
     ).replace('semantic.privacy-role', `semantic.privacy-${role}`);
     const values = [
       JSON.stringify(members),
@@ -1032,6 +1081,7 @@ async function readPopulations(
       [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
       members.length,
       MAX_PAGE_COST,
+      ...(receipt ? [receipt.cut, receipt.bootstrap] : []),
       ...(handedOff ? [handedOff.proof] : cleanResume ? [cleanResume.bootstrap] : []),
       ...(namedStart
         ? [cleanResume.plan?.reference ?? null, cleanResume.plan?.ceiling ?? null, cleanResume.plan?.work ?? null]
@@ -1095,8 +1145,12 @@ async function readPopulations(
                         : 'semantic_privacy_discovery_named_book_final_v4'
                       : 'semantic_privacy_discovery_clean_book_final_v1'
                     : 'semantic_privacy_discovery_stable_book_final_v2'
-                  : `semantic_privacy_discovery_${role}_v${final ? 16 : 11}`
-                : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
+                  : receipt
+                    ? 'semantic_privacy_discovery_original_final_v1'
+                    : `semantic_privacy_discovery_${role}_v${final ? 16 : 11}`
+                : receipt
+                  ? 'semantic_privacy_subject_original_final_v1'
+                  : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: composed?.text ?? sql,
       values: composed?.values ?? values,
       query_timeout: Math.max(1, deadline - Date.now()),

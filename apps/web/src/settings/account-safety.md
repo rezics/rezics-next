@@ -83,7 +83,10 @@ without repeating the POST.
 The [Account handoff story](../stories/account/settings/account-identity.interaction.tsx) uses the installed
 Settings route and fictional current-account responses. The preview shows the handoff destination and returns to
 the triggering control. The [sign-out recovery interaction](../stories/account/settings/installed-settings-recovery.stories.tsx)
-captures the prepared form separately to verify the explicit session check and absence of a second POST.
+captures the prepared form and checks both results without a second POST. If the same member remains,
+Sign out becomes available again. If the session has ended, remove the member controls and show the
+current Website status, a sign-in link back to the selected section and the browser's local preferences.
+The [Settings examples](../../.storybook/coverage/accounts.md#settings) stop before following that link.
 
 A retired managed observation may leave its rendered card visible until React removes it, but every Account
 destination and recovery callback is synchronously fenced by that original observation; only a newly
