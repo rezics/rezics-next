@@ -29,10 +29,11 @@ type Figure = Readonly<{ figure: PublicFigureView; revision: string }>;
 type RealmFigure = RealmRankFigureProof & Readonly<{ name: string | null; securityRevision: number }>;
 type Point = { subject: IndexedSubject; figure: PublicFigureView; name: string | null; score: number | null };
 type Key = (string | number | null)[];
-type Selection = Readonly<{ point: Point; key: Key }>;
+export type CollectionSelection = Readonly<{ point: Point; key: Key }>;
 type Order =
   | { kind: 'name' }
-  | { kind: 'relevance'; read(ids: readonly string[]): Promise<readonly SearchHit[]> }
+  | { kind: 'relevance'; retained?: boolean; read(ids: readonly string[]): Promise<readonly SearchHit[]> }
+  | { kind: 'sealed-relevance'; scores: ReadonlyMap<string, number> }
   | { kind: 'global'; read(): Promise<PublicRatingEpoch> }
   | { kind: 'realm'; read(ids: readonly string[]): Promise<{ basis: string; figures: readonly RealmFigure[] }> };
 
@@ -219,13 +220,26 @@ async function orderAll(input: CollectionOrderInput, subjects: readonly IndexedS
     }
     return { subject, name, score, figure: view.figure };
   });
-  const rows: Selection[] = [];
-  if (order.kind === 'relevance') {
+  const rows: CollectionSelection[] = [];
+  if (order.kind === 'sealed-relevance') {
+    if (points.length !== order.scores.size) changed();
+    for (const point of points) {
+      const id = point.subject.id;
+      rows.push({ point, key: [order.scores.get(id) ?? changed(), id] });
+    }
+    rows.sort(
+      (a, b) =>
+        (b.key[0] as number) - (a.key[0] as number) ||
+        Buffer.compare(Buffer.from(a.point.subject.id), Buffer.from(b.point.subject.id)),
+    );
+  } else if (order.kind === 'relevance') {
     const ranked = await order.read(ids);
     const pending = new Map(points.map((point) => [point.subject.id, point]));
     for (const hit of ranked) {
       const point = pending.get(hit.id) ?? unready();
       pending.delete(hit.id);
+      // A retained physical reader cannot catch up to a newer security revision.
+      if (order.retained && hit.securityRevision !== point.subject.securityRevision) changed();
       if (
         hit.partition !== subjectPartition(hit.id) ||
         hit.securityRevision !== point.subject.securityRevision ||
@@ -255,6 +269,53 @@ async function orderAll(input: CollectionOrderInput, subjects: readonly IndexedS
   return { rows, rating: realm?.basis ?? global ?? null };
 }
 
+type Population = {
+  digest: string;
+  subjectIds: readonly string[];
+  generation: number;
+  indexUuid: string | null;
+};
+
+/** Re-read every selected and excluded input after projection. The digest also
+ * covers current negatives, so a changed exclusion cannot silently shift a page. */
+export async function captureCollection(
+  input: CollectionOrderInput,
+  predicate: ReturnType<typeof collectionPredicate>,
+  population: Population,
+) {
+  const ids = [...population.subjectIds].sort();
+  if (!population.digest || new Set(ids).size !== ids.length) unready();
+  let opening: [string, number][] | undefined;
+  async function capture() {
+    const { anchors, outcomes, selected } = await select(input, ids, predicate);
+    const keys = selected.map(({ id, securityRevision }): [string, number] => [id, securityRevision]);
+    if (opening && !isDeepStrictEqual(opening, keys)) changed();
+    opening = keys;
+    const { rows, rating } = await orderAll(input, selected);
+    const state = canonicalize([
+      population.digest,
+      input.release.digest,
+      input.release.head,
+      population.generation,
+      population.indexUuid,
+      anchors,
+      outcomes,
+      rating,
+      rows.map(({ key, point }) => [key, point.figure]),
+    ]);
+    if (!state) unready();
+    return { rows, digest: createHash('sha256').update(state).digest('hex') };
+  }
+  const { rows, digest } = await capture();
+  return {
+    rows,
+    digest,
+    async finalize() {
+      if ((await capture()).digest !== digest) changed();
+    },
+  };
+}
+
 type PageOptions = {
   cursors: KeyRing;
   binding: SearchCursorBinding;
@@ -272,36 +333,13 @@ export async function openCollectionPage(options: PageOptions) {
     if (cursor.reason === 'expired') changed();
     throw new ProblemError('invalid_request', { errors: [{ pointer: '/cursor', code: 'invalid_format' }] });
   }
-  return async (
+  const direct = async (
     input: CollectionOrderInput,
     predicate: ReturnType<typeof collectionPredicate>,
-    population: {
-      digest: string;
-      subjectIds: readonly string[];
-      generation: number;
-      indexUuid: string | null;
-    },
+    population: Population,
   ) => {
-    const ids = [...population.subjectIds].sort();
-    if (!population.digest || new Set(ids).size !== ids.length) unready();
-    async function capture() {
-      const { anchors, outcomes, selected } = await select(input, ids, predicate);
-      const { rows, rating } = await orderAll(input, selected);
-      const state = canonicalize([
-        population.digest,
-        input.release.digest,
-        input.release.head,
-        population.generation,
-        population.indexUuid,
-        anchors,
-        outcomes,
-        rating,
-        rows.map(({ key, point }) => [key, point.figure]),
-      ]);
-      if (!state) unready();
-      return { rows, digest: createHash('sha256').update(state).digest('hex') };
-    }
-    const { rows, digest } = await capture();
+    if (cursor?.after[0] === 'ordered') changed();
+    const { rows, digest, finalize } = await captureCollection(input, predicate, population);
     let start = 0;
     if (cursor) {
       const [previous, ...key] = cursor.after;
@@ -323,9 +361,8 @@ export async function openCollectionPage(options: PageOptions) {
     return {
       page: page.map(({ point }) => point),
       next,
-      async finalize() {
-        if ((await capture()).digest !== digest) changed();
-      },
+      finalize,
     };
   };
+  return Object.assign(direct, { cursor, options });
 }

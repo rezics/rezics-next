@@ -1,13 +1,22 @@
 import { expect, test } from 'bun:test';
 import type { FilterDocument } from '@rezics/filter';
+import type { OrderedCollectionRead } from '../../src/library/contract/index.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { SEARCH_GLOBAL_CONTEXT } from '../../src/search/global-context.ts';
 import {
+  captureCollection,
   collectionPredicate,
   collectionWindow,
   openCollectionPage,
   type CollectionOrderInput,
 } from '../../src/search/collection-order.ts';
+import {
+  orderedCollectionIdentity,
+  orderedCollectionRows,
+  sealedCollectionScores,
+  seekCollectionPage,
+  verifyCollectionPage,
+} from '../../src/search/collection-ordered-page.ts';
 import { createCurrentTextMatcher } from '../../src/search/disclosure/current-text.ts';
 import { admitSearchRequest, requiresAdvancedSearch } from '../../src/search/request.ts';
 import { subjectPartition, type IndexedSubject } from '../../src/search/source.ts';
@@ -140,6 +149,98 @@ function fixture() {
   }
   return { input, subjects, population, read };
 }
+
+test('sealed order preserves zero, missing names and equal scores across an exact page boundary', async () => {
+  const { input, population, subjects } = fixture();
+  const predicate = collectionPredicate(filter, release);
+  const witnesses = population.subjectIds.map((terminal, n) => ({
+    terminal,
+    original: terminal,
+    occurrence: id(n + 100),
+  }));
+  const ranked = await captureCollection(input, predicate, population);
+  const compare = (l: { key: Uint8Array; terminal: string }, r: { key: Uint8Array; terminal: string }) =>
+    Buffer.compare(l.key, r.key) || Buffer.compare(Buffer.from(l.terminal), Buffer.from(r.terminal));
+  const rows = orderedCollectionRows('rating', witnesses, ranked.rows.toReversed()).sort(compare);
+  expect(rows.map((row) => row.terminal)).toEqual([a, b, zero, unrated]);
+  verifyCollectionPage('rating', rows, ranked.rows);
+  input.order = { kind: 'name' };
+  input.normalizeNames = async (names) => names.map((name) => (name === 'Orchards' ? null : name));
+  const names = await captureCollection(input, predicate, population);
+  expect(
+    orderedCollectionRows('name', witnesses, names.rows.toReversed())
+      .sort(compare)
+      .map((row) => row.terminal),
+  ).toEqual([zero, a, b, unrated]);
+
+  subjects.get(a)!.securityRevision = 8;
+  input.order = {
+    kind: 'sealed-relevance',
+    scores: new Map([
+      [a, 4],
+      [b, 4],
+      [zero, 4.25],
+      [unrated, 0],
+    ]),
+  };
+  const scored = await captureCollection(input, predicate, population);
+  const sealed = orderedCollectionRows('relevance', witnesses, scored.rows.toReversed()).sort(compare);
+  expect(sealed.map((row) => row.terminal)).toEqual([zero, a, b, unrated]);
+  expect(sealedCollectionScores(sealed)).toEqual(new Map(input.order.scores));
+  verifyCollectionPage('relevance', sealed, scored.rows);
+  subjects.get(a)!.securityRevision++;
+  const changed = await captureCollection(input, predicate, population);
+  expect(() => verifyCollectionPage('relevance', sealed, changed.rows)).toThrow();
+
+  const reader = {
+    kind: 'account' as const,
+    accountId: id(9),
+    clientId: id(13),
+    requestedBy: null,
+    scopes: ['subject:read'],
+    authnEpoch: 2,
+  };
+  const request = { filter: { collection: { id: id(10) } }, text: 'Harbor', limit: 2 };
+  const admission = admitSearchRequest(request, true);
+  const binding = { ...options.binding, request: admission.bindingRequest };
+  const first = await openCollectionPage({ ...options, binding });
+  const identity = orderedCollectionIdentity(first, reader, id(10), admission, 'cut', 1);
+  expect(identity.basis).not.toContain('Harbor');
+  expect(identity.basis).not.toContain('subject:read');
+  const turn: OrderedCollectionRead = {
+    kind: 'ready',
+    episode: id(14),
+    count: 4,
+    watermark: 'verified',
+    async seek(after, limit) {
+      const offset = after === null ? 0 : sealed.findIndex((row) => row.terminal === after) + 1;
+      return sealed.slice(offset, offset + limit);
+    },
+    async retire() {
+      throw Error('unexpected retirement');
+    },
+    async validateThrough() {
+      throw Error('unexpected checkpoint');
+    },
+    async finish() {
+      throw Error('unexpected finish');
+    },
+  };
+  const start = await seekCollectionPage(first, identity, turn);
+  const last = await openCollectionPage({ ...options, binding, cursor: start.next! });
+  const same = orderedCollectionIdentity(last, reader, id(10), admission, 'cut', 1);
+  const end = await seekCollectionPage(last, same, turn);
+  expect([...start.rows, ...end.rows]).toEqual(sealed);
+  expect(end.next).toBeNull();
+  expect(() => orderedCollectionIdentity(last, { ...reader, authnEpoch: 3 }, id(10), admission, 'cut', 1)).toThrow();
+  expect(() => orderedCollectionIdentity(last, reader, id(10), admission, 'changed', 1)).toThrow();
+  await expect(seekCollectionPage(last, same, { ...turn, episode: id(15) })).rejects.toMatchObject({
+    code: 'search_restart_required',
+  });
+  await expect(seekCollectionPage(last, same, { ...turn, seek: async () => [] })).rejects.toMatchObject({
+    code: 'search_restart_required',
+  });
+});
 
 test('complete Collection predicate precedes every order, with Global cards and a proved unscored end', async () => {
   const { input, read, subjects } = fixture();
