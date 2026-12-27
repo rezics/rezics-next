@@ -180,7 +180,7 @@ export function StudioEditor({
     if (busy) return;
     const result = prepareDraft(draft);
     if ('issue' in result) {
-      if (result.issue.sheet)
+      if (result.issue.sheet && (!result.issue.event || result.issue.event !== active.event))
         select({ sheet: result.issue.sheet, marker: result.issue.marker, event: result.issue.event });
       report(result.issue);
       return;
