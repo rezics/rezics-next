@@ -66,8 +66,20 @@ A site serves its own ordinary deep links, the shared application bundle, [brows
 session and media endpoints, search suggestions and server functions under their existing checks. Dialogue
 includes public conversation reads. Research includes public document reads. Private notebooks stay in Notes.
 A Zone site admits only that ID's pages under `/zones/<id>`. The destination still checks route visibility and
-operation gates. Browser links to Home or another product open Main. Cross-site document redirects carry only
-destination-specific search, comparison and public reading selectors. They drop unrelated queries and fragments.
+operation gates. Browser links to Home or another product open Main. The Worker and router use the same
+[public address checks](../src/product-entry-navigation.ts) to rebuild exits. Keep links under 32,768
+characters. Search text, comparison sides and view, a selected Cite source, publication and passage IDs,
+List occurrences, Zone visits, Atlas views and catalogue facts retain their native bounds. A return to
+a configured Zone must match its ID and language. The destination checks current access again.
+Private drafts, comments, revealed spoilers, session data and unrecognized parameters stay behind.
+An invalid publication pin ends the redirect instead of opening the latest revision.
+
+Browsers omit fragments from HTTP requests. Use a router link or resolve a local native anchor with
+`productAnchor` before leaving the page to preserve a recognized Wiki section, message or quotation.
+Keep the absolute exit as a native link so modified clicks and the browser's unsaved work prompt still
+apply. A Worker redirect supplies an explicit empty fragment unless the address itself identifies the
+target, such as a specific List member. This prevents the browser carrying over an unrelated fragment.
+
 The router hydrates only the approved site for the current document. Canonical URLs, language alternates and share
 metadata continue to use Main. Page cache keys and validators include the complete request URL, including
 origin. A workspace on one origin cannot supply a cached document for a sibling.

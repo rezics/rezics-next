@@ -1,4 +1,4 @@
-import { subjectId } from './model';
+export const subjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type ComparisonView = 'all' | 'shared' | 'different' | 'single';
 export type ComparisonSearch = { left?: string; right?: string; view?: ComparisonView };

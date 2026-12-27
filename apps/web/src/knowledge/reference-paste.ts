@@ -1,71 +1,11 @@
-import { parseFactCitation } from './fact-citation';
 import { privateDocumentHref } from './private-knowledge';
 import { documentTextOutsideSpoilers, type DocumentSnapshot, type DocumentNode } from '@rezics/document';
-import { readingHref } from '../conversations/addresses';
 import { locales } from '../paraglide/runtime.js';
-import { knowledgeExactHref, knowledgeId, knowledgeLiveHref, parseKnowledgeExactCitation } from './public-read';
+import { knowledgeId } from './public-address';
+import { parsePastedReference, referenceAddressLimit } from './public-reference';
 import type { ReferenceInspector } from './reference-read';
-import { parseReferenceTarget, referenceBlock } from './reference-model';
-
-export const referenceAddressLimit = 4096;
-
-/** Only accept the public reader's canonical output, with or without this page's origin. */
-function parsePastedReference(address: string, origin: string, kind: 'revision' | 'conversation' | 'document') {
-  if (!address || address.length > referenceAddressLimit) return null;
-  let url: URL;
-  try {
-    url = new URL(address, origin);
-  } catch {
-    return null;
-  }
-  if (url.origin !== origin || (url.protocol !== 'https:' && url.protocol !== 'http:')) return null;
-  const parts = url.pathname.split('/');
-  const locale = locales.find((candidate) => candidate === parts[1]);
-  if (kind === 'conversation') {
-    const target = parseReferenceTarget({
-      kind,
-      conversationId: parts[3],
-      revisionId: url.searchParams.get('revisionId'),
-      messageId: url.hash.slice('#message-'.length),
-    });
-    if (!locale || target?.kind !== 'conversation') return null;
-    const canonical = readingHref(
-      locale,
-      { id: target.conversationId, revisionId: target.revisionId },
-      target.messageId,
-    );
-    if (address !== canonical && address !== origin + canonical) return null;
-    return { target, publicationId: undefined };
-  }
-  const documentId = knowledgeId(parts[4]);
-  const revisionId = knowledgeId(url.searchParams.get('revisionId'));
-  if (kind === 'document') {
-    if (!locale || !documentId) return null;
-    const canonical = knowledgeLiveHref(locale, documentId);
-    if (address !== canonical && address !== origin + canonical) return null;
-    return { target: { kind, documentId } as const, publicationId: undefined };
-  }
-  const citation = parseKnowledgeExactCitation(
-    url.searchParams.get('sha256'),
-    url.searchParams.get('blockId') ?? undefined,
-    url.searchParams.get('publicationId') ?? undefined,
-  );
-  if (!locale || !documentId || !revisionId || !citation) return null;
-  // Compare the original string so URL normalization cannot hide credentials, extra keys or path traversal.
-  const canonical = knowledgeExactHref(locale, documentId, revisionId, citation);
-  if (address !== canonical && address !== origin + canonical) return null;
-  if (citation.blockId && /[\u0000-\u001f\u007f]/u.test(citation.blockId)) return null;
-
-  // Publication identity belongs to reading. A managed target pins the source revision and optional block.
-  const target = parseReferenceTarget({
-    kind: 'revision',
-    documentId,
-    revisionId,
-    sha256: citation.sha256,
-    ...(citation.blockId === undefined ? {} : { blockId: citation.blockId }),
-  });
-  return target?.kind === 'revision' ? { target, publicationId: citation.publicationId } : null;
-}
+import { referenceBlock } from './reference-model';
+export { citationSource, referenceAddressLimit } from './public-reference';
 
 /** A private notebook address is only accepted by the explicit repair and private inspection flows. */
 export function privateDocumentLink(address: string, origin: string) {
@@ -92,15 +32,6 @@ export function replacementLink(address: string, origin: string) {
     parsePastedReference(address, origin, 'document') ?? parsePastedReference(address, origin, 'revision');
   if (!publicLink || publicLink.target.kind === 'conversation') return null;
   return { target: publicLink.target, notebookId: null, publicationId: publicLink.publicationId };
-}
-
-/** Bind Global facts to this notebook Subject. Publication citations can be about another Subject. */
-export function citationSource(value: unknown, subjectId?: unknown) {
-  const fact = parseFactCitation(value);
-  if (fact && typeof value === 'string') return fact.subjectId === subjectId ? value : undefined;
-  if (typeof value !== 'string' || !value.startsWith('/')) return;
-  const parsed = parsePastedReference(value, 'https://rezics.invalid', 'revision');
-  return parsed?.publicationId ? value : undefined;
 }
 
 export function inspectedPassage(body: DocumentSnapshot, block: DocumentNode | null) {

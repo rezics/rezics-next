@@ -1,3 +1,5 @@
+import { useRouter } from '@tanstack/react-router';
+import { productAnchor } from '../product-entry-navigation';
 import { flushSync } from 'react-dom';
 import { FactPreview } from './fact-preview';
 import { factCitation } from './fact-citation';
@@ -275,6 +277,7 @@ export function KnowledgeReferenceList({
   actions?: (reference: KnowledgeReference, passage?: string) => ReactNode;
 } & PublicReferenceReading) {
   const copy = referenceCopy(locale);
+  const router = useRouter({ warn: false });
   const heading = useId();
   const notebookField = useId();
   const [workspace, setWorkspace] = useState<ReferenceWorkspace | null>(null);
@@ -493,7 +496,7 @@ export function KnowledgeReferenceList({
                   {!href && label && <bdi className="font-medium">{label}</bdi>}
                   {href && (
                     <a
-                      href={href}
+                      href={productAnchor(router, href)}
                       {...linkProps}
                       aria-describedby={description}
                       className={`${knowledgeLink} min-w-0 min-h-11 font-medium`}
@@ -690,7 +693,7 @@ export function KnowledgeReferenceList({
               <FactPreview locale={locale} result={result}>
                 {evidenceHref && (
                   <a
-                    href={evidenceHref}
+                    href={productAnchor(router, evidenceHref)}
                     {...linkProps}
                     className={`${knowledgeLink} min-h-11 text-sm md:pointer-fine:min-h-7`}
                   >

@@ -1,0 +1,112 @@
+import { readingHref } from '../conversations/addresses';
+import { locales } from '../paraglide/runtime.js';
+import { parseFactCitation } from './fact-citation';
+import {
+  knowledgeExactHref,
+  knowledgeId,
+  knowledgeLiveHref,
+  parseKnowledgeExactCitation,
+  type KnowledgeReadRequest,
+} from './public-address';
+import { parseReferenceTarget } from './reference-model';
+
+export const referenceAddressLimit = 4096;
+
+/** Only accept the public reader's canonical output, with or without this page's origin. */
+export function parsePastedReference(address: string, origin: string, kind: 'revision' | 'conversation' | 'document') {
+  if (!address || address.length > referenceAddressLimit) return null;
+  let url: URL;
+  try {
+    url = new URL(address, origin);
+  } catch {
+    return null;
+  }
+  if (url.origin !== origin || (url.protocol !== 'https:' && url.protocol !== 'http:')) return null;
+  const parts = url.pathname.split('/');
+  const locale = locales.find((candidate) => candidate === parts[1]);
+  if (kind === 'conversation') {
+    const target = parseReferenceTarget({
+      kind,
+      conversationId: parts[3],
+      revisionId: url.searchParams.get('revisionId'),
+      messageId: url.hash.slice('#message-'.length),
+    });
+    if (!locale || target?.kind !== 'conversation') return null;
+    const canonical = readingHref(
+      locale,
+      { id: target.conversationId, revisionId: target.revisionId },
+      target.messageId,
+    );
+    if (address !== canonical && address !== origin + canonical) return null;
+    return { target, publicationId: undefined };
+  }
+  const documentId = knowledgeId(parts[4]);
+  const revisionId = knowledgeId(url.searchParams.get('revisionId'));
+  if (kind === 'document') {
+    if (!locale || !documentId) return null;
+    const canonical = knowledgeLiveHref(locale, documentId);
+    if (address !== canonical && address !== origin + canonical) return null;
+    return { target: { kind, documentId } as const, publicationId: undefined };
+  }
+  const citation = parseKnowledgeExactCitation(
+    url.searchParams.get('sha256'),
+    url.searchParams.get('blockId') ?? undefined,
+    url.searchParams.get('publicationId') ?? undefined,
+  );
+  if (!locale || !documentId || !revisionId || !citation) return null;
+  // Compare the original string so URL normalization cannot hide credentials, extra keys or path traversal.
+  const canonical = knowledgeExactHref(locale, documentId, revisionId, citation);
+  if (address !== canonical && address !== origin + canonical) return null;
+  if (citation.blockId && /[\u0000-\u001f\u007f]/u.test(citation.blockId)) return null;
+
+  // Publication identity belongs to reading. A managed target pins the source revision and optional block.
+  const target = parseReferenceTarget({
+    kind: 'revision',
+    documentId,
+    revisionId,
+    sha256: citation.sha256,
+    ...(citation.blockId === undefined ? {} : { blockId: citation.blockId }),
+  });
+  return target?.kind === 'revision' ? { target, publicationId: citation.publicationId } : null;
+}
+
+/** Bind Global facts to this notebook Subject. Publication citations can be about another Subject. */
+export function citationSource(value: unknown, subjectId?: unknown) {
+  const fact = parseFactCitation(value);
+  if (fact && typeof value === 'string') return fact.subjectId === subjectId ? value : undefined;
+  if (typeof value !== 'string' || !value.startsWith('/')) return;
+  const parsed = parsePastedReference(value, 'https://rezics.invalid', 'revision');
+  return parsed?.publicationId ? value : undefined;
+}
+
+export const sharedSourceLimit = 4;
+export const sharedAddressLimit = 6400;
+
+/** Research shares complete public citation sets. Reject truncation, repeated passages and workspace fields. */
+export function sharedPublicationSources(evidence: string, locale: string): KnowledgeReadRequest[] | null {
+  if (evidence.length > sharedAddressLimit || new URLSearchParams({ evidence }).toString().length > sharedAddressLimit)
+    return null;
+  const [count, ...links] = evidence.split('|');
+  if (!links.length || links.length > sharedSourceLimit || count !== String(links.length)) return null;
+  const sources: KnowledgeReadRequest[] = [];
+  for (const link of links) {
+    if (!link.startsWith('/')) return null;
+    const reference = parsePastedReference(link, 'https://rezics.invalid', 'revision');
+    if (!reference?.publicationId || reference.target.kind !== 'revision') return null;
+    const { documentId, revisionId, blockId, sha256 } = reference.target;
+    if (
+      sources.some(
+        (other) =>
+          other.documentId === documentId && other.revisionId === revisionId && other.citation?.blockId === blockId,
+      )
+    )
+      return null;
+    sources.push({
+      documentId,
+      revisionId,
+      locale,
+      citation: { sha256, publicationId: reference.publicationId, ...(blockId ? { blockId } : {}) },
+    });
+  }
+  return sources;
+}
