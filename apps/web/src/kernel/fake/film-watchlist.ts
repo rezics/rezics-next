@@ -44,7 +44,7 @@ export function newViewing(
     : null;
   if (body.versionSubjectId && !version) return;
   return {
-    id: crypto.randomUUID(),
+    id: '0192f3a0-6c1e-7b2a-9d4e-' + String(3000 + earlier.length).padStart(12, '0'),
     subjectId: film.id,
     subject: { id: film.id, label: film.title, language: 'en', film: true },
     versionSubjectId: version?.id ?? null,

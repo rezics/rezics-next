@@ -59,10 +59,27 @@ of this film** opens the existing Progress search with the work ID and completed
 This explicit search crosses diary pages and periods with its own continuation.
 Editing a completed viewing starts with its finish date beside the linked version, with the same
 private revision, review, recovery and saved-period navigation as other entries. For a repeat,
-use **Start another session** in Progress. The version is fixed on creation. For a mistaken
+use **New viewing** in Progress. The version is fixed on creation. For a mistaken
 attachment, record the right one separately and verify its journal before choosing whether to
 retire the mistake. Nothing copies or retires automatically. Retirement removes the old private
 record and leaves existing published snapshots alone.
+
+### Finding a planned film
+
+With shelf access, **Planned films** leaves History through its continuation cancellation
+and opens the Movie shelf filtered to planned entries. The existing title search and paging
+reach a film beyond the first 20 entries. Each disclosed film opens **Viewings** by work ID.
+The title remains a link to the work. Use Back to recover the original search and page.
+The shortcut in Progress starts a fresh planned shelf.
+
+The work's Progress reader keeps the existing 100-session subject page or 20-session
+state discovery page. A single pass collects distinct disclosed versions of completed
+sessions here. A cut on the next page needs that page or the normal picker. Changing
+work clears the choice. Choosing a prior cut changes only the unsent setup. The same
+departure decision protects it. No background journal lookup, cross-page cache or
+per-film request is added. Record completion separately, then decide whether to leave
+the plan on the shelf. **Edit private reaction** focuses the existing reflection editor.
+Publication has its own text and decision.
 
 ### What informed this choice
 

@@ -1322,6 +1322,7 @@ function ProgressIndexPageContent({
     );
   const film = page.selectedSubject?.type === 'schema:Movie' && page.selectedSubject.id === page.subjectId;
   const startingFilm = chosen[0]?.type === 'schema:Movie';
+  const fixedFilmUnit = startingFilm && choices?.length === 1 && units.length === 1 && acceptsTotal;
   const ratio = rowRatio(sessions.map((session) => session.subject));
   const discoveryFilterOptions = [
     { value: 'none', label: m.library_progress_discovery_any_filter() },
@@ -1771,40 +1772,47 @@ function ProgressIndexPageContent({
                 {!startingFilm && (
                   <p className="text-sm text-muted-foreground">{m.library_progress_new_session_scope()}</p>
                 )}
-                <fieldset className="space-y-3">
-                  <FieldLegend variant="label">{m.library_progress_mode()}</FieldLegend>
-                  <RadioGroup
-                    name="progress-mode"
-                    disabled={draftLocked}
-                    value={mode}
-                    onValueChange={(value) => {
-                      changeDraft(() => setMode(value as ProgressMode));
-                    }}
-                    className="flex flex-wrap gap-x-6 gap-y-3"
-                  >
-                    {choices
-                      ?.map((allowed) => modeChoices.find((choice) => choice.value === allowed.mode)!)
-                      .map((choice) => (
-                        <label key={choice.value} className="flex items-center gap-2 text-sm">
-                          <RadioGroupItem value={choice.value} />
-                          {choice.label()}
-                        </label>
-                      ))}
-                  </RadioGroup>
-                </fieldset>
+                {!fixedFilmUnit && (
+                  <fieldset className="space-y-3">
+                    <FieldLegend variant="label">{m.library_progress_mode()}</FieldLegend>
+                    <RadioGroup
+                      name="progress-mode"
+                      disabled={draftLocked}
+                      value={mode}
+                      onValueChange={(value) => {
+                        changeDraft(() => setMode(value as ProgressMode));
+                      }}
+                      className="flex flex-wrap gap-x-6 gap-y-3"
+                    >
+                      {choices
+                        ?.map((allowed) => modeChoices.find((choice) => choice.value === allowed.mode)!)
+                        .map((choice) => (
+                          <label key={choice.value} className="flex items-center gap-2 text-sm">
+                            <RadioGroupItem value={choice.value} />
+                            {choice.label()}
+                          </label>
+                        ))}
+                    </RadioGroup>
+                  </fieldset>
+                )}
                 <div className="grid min-w-0 gap-4 @min-[17rem]/start:grid-cols-2">
-                  <ProgressChoice
-                    id="progress-unit"
-                    name="unit"
-                    label={m.library_progress_unit()}
-                    value={unit}
-                    options={progressUnitOptions}
-                    disabled={draftLocked}
-                    onValueChange={(value) => changeDraft(() => setUnit(value))}
-                  />
+                  {!fixedFilmUnit && (
+                    <ProgressChoice
+                      id="progress-unit"
+                      name="unit"
+                      label={m.library_progress_unit()}
+                      value={unit}
+                      options={progressUnitOptions}
+                      disabled={draftLocked}
+                      onValueChange={(value) => changeDraft(() => setUnit(value))}
+                    />
+                  )}
                   {acceptsTotal ? (
                     <Field className="gap-2">
-                      <FieldLabel htmlFor="progress-total">{m.library_progress_total()}</FieldLabel>
+                      <FieldLabel htmlFor="progress-total">
+                        {m.library_progress_total()}
+                        {fixedFilmUnit && pair?.label ? ' · ' + pair.label : null}
+                      </FieldLabel>
                       <ProgressDecimalInput
                         id="progress-total"
                         name="total"
@@ -2176,7 +2184,13 @@ function SessionRow({
         lang: undefined,
       })
     : title;
-  const started = fullDateTime(session.startedAt, getLocale());
+  const started = viewing ? fullDateTime(session.startedAt, getLocale()) : '';
+  const unmeasured =
+    viewing &&
+    session.mode === 'scalar_amount' &&
+    session.amount === null &&
+    session.total === null &&
+    !session.measures?.length;
   const meaning =
     session.meaning === 'unknown'
       ? m.library_progress_discovery_meaning_unknown()
@@ -2223,16 +2237,18 @@ function SessionRow({
           sessionIdentityMetadata(session)
         )
       }
-      state={<span className="text-sm font-medium">{stateLabel(session.state)}</span>}
+      state={unmeasured ? null : <span className="text-sm font-medium">{stateLabel(session.state)}</span>}
       preview={
         <div className="space-y-2">
           <div className="pointer-events-none">
             <ProgressRow
               value={!session.unitLabel || progress.percent == null ? null : progress.percent / 100}
               label={
-                session.mode === 'cursor_position' && session.position != null && session.locator
-                  ? session.locator + ' · ' + progress.text
-                  : progress.text
+                unmeasured
+                  ? stateLabel(session.state)
+                  : session.mode === 'cursor_position' && session.position != null && session.locator
+                    ? session.locator + ' · ' + progress.text
+                    : progress.text
               }
               menu={
                 <ListRowControl className="pointer-events-auto max-md:p-2.5 pointer-coarse:p-2.5">
@@ -2255,6 +2271,7 @@ function SessionRow({
                     )}
                   >
                     <div className="mt-2 flex flex-col gap-2">
+                      {unmeasured && meaning ? <p>{meaning}</p> : null}
                       {!session.unitLabel ? <p>{m.library_progress_unit_unspecified()}</p> : null}
                       <dl>
                         <dt>
@@ -2287,7 +2304,7 @@ function SessionRow({
               }
             />
           </div>
-          {meaning ? <p className="text-sm text-muted-foreground">{meaning}</p> : null}
+          {meaning && !unmeasured ? <p className="text-sm text-muted-foreground">{meaning}</p> : null}
           {confirming ? (
             <Exposure operation={confirming === 'abandon' ? 'progress_session.abandon' : 'progress_session.complete'}>
               <ListRowControl className="flex flex-wrap gap-2">
