@@ -17,7 +17,8 @@ import { DiscussionActions } from '../../threads/discussion-actions';
 import { DiscussionRows } from '../../threads/discussion-rows';
 import { DiscussionPages } from '../../threads/discussion-pages';
 import { useDiscussionReplyRecovery } from '../../threads/discussion-reply-recovery';
-import { DiscussionReplySearch } from '../../threads/discussion-reply-search';
+import { SelectionSearch } from '../../threads/selection-search';
+import { searchBoard } from '../../threads/board-selection-search';
 import { useDiscussionRestoration, useDiscussionTrail } from '../../threads/discussion-trail';
 import { realmDiscussionsHref, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 import { useDiscoveryNavigation } from './discovery-navigation';
@@ -269,12 +270,16 @@ function RealmWindow({ realmId, search }: RealmList) {
             ) : null
           }
         >
-          {replyOrigin && page.state === 'ready' && (page.pinnedThreads.length || page.threads.length) ? (
-            <DiscussionReplySearch
-              label={m.thread_search_replies()}
+          {replyOrigin && page.state === 'ready' ? (
+            <SelectionSearch
               initialText={replies.initialText}
               key={replyOrigin.key}
-              threads={[...page.pinnedThreads, ...page.threads].map(({ id, title }) => ({ id, title }))}
+              read={(request) =>
+                searchBoard({
+                  ...request,
+                  data: { ...request.data, placeId: realmId, selection: { sort, ...filters } },
+                })
+              }
               viewerId={viewer?.subject ?? null}
               locale={locale}
               placeReturn={returnHref}

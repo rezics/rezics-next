@@ -24,7 +24,8 @@ import { discussionFilters, type DiscussionFiltersValue } from '../threads/discu
 import { DiscussionFilters } from '../threads/discussion-filters';
 import { DiscussionActions } from '../threads/discussion-actions';
 import { useDiscussionReplyRecovery } from '../threads/discussion-reply-recovery';
-import { DiscussionReplySearch } from '../threads/discussion-reply-search';
+import { SelectionSearch } from '../threads/selection-search';
+import { searchBoard } from '../threads/board-selection-search';
 import { DiscussionPages } from '../threads/discussion-pages';
 import { DiscussionRows } from '../threads/discussion-rows';
 import { SavedDiscussions } from '../threads/saved-discussions';
@@ -270,12 +271,16 @@ function GlobalWindow() {
             </DiscussionSort>
           }
         >
-          {rowOrigin && page.state === 'ready' && (page.pinnedThreads.length || page.threads.length) ? (
-            <DiscussionReplySearch
-              label={m.thread_search_replies()}
+          {rowOrigin && page.state === 'ready' ? (
+            <SelectionSearch
               initialText={replies.initialText}
               key={rowOrigin.key}
-              threads={[...page.pinnedThreads, ...page.threads].map(({ id, title }) => ({ id, title }))}
+              read={(request) =>
+                searchBoard({
+                  ...request,
+                  data: { ...request.data, placeId: PAGE_GLOBAL_CONTEXT, selection: { sort, ...filters } },
+                })
+              }
               viewerId={viewer?.subject ?? null}
               locale={locale}
               placeReturn={returnHref}

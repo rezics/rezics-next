@@ -12,7 +12,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CircleHelp, Quote, UsersRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { subjectCompanionHref } from '../../subject/subject-href';
-import { DiscussionReplySearch } from '../../threads/discussion-reply-search';
+import { SelectionSearch } from '../../threads/selection-search';
+import { searchSubject } from '../../threads/board-selection-search';
 import { DiscussionRowActions } from '../../threads/discussion-row-actions';
 import type { VerificationConfig } from '../../report/turnstile';
 import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
@@ -622,21 +623,22 @@ export function SubjectDiscussionView({
             </p>
           )}
           {feed.state === 'ready' && rowActions && (
-            <DiscussionReplySearch
+            <SelectionSearch
               key={rowActions.origin.key}
-              label={m.discussion_reply_search_page({}, options)}
-              threads={feed.items.flatMap((item) =>
-                item.kind === 'quotation'
-                  ? []
-                  : [
-                      {
-                        id: item.thread.id,
-                        title: item.thread.title,
-                        subjectReturn:
-                          item.kind === 'question' ? discussionReturn(item) : repliesReturn(visitHref, item.thread.id),
-                      },
-                    ],
-              )}
+              subjectReturn={returnHref}
+              read={(request) =>
+                searchSubject({
+                  ...request,
+                  data: {
+                    ...request.data,
+                    subjectId,
+                    selection: {
+                      kind: questions ? 'question' : order === 'active' ? 'discussion' : 'all',
+                      sort: order === 'active' || order === 'oldest' ? order : 'newest',
+                    },
+                  },
+                })
+              }
               viewerId={rowActions.reader}
               locale={locale}
               isCurrent={rowActions.origin.isCurrent}

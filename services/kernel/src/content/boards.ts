@@ -128,7 +128,7 @@ export async function listBoardThreads(
   context: ReadContext,
   input: PublicationPageInput = {},
 ): Promise<BoardThreadPage> {
-  return listBoardThreadsFromSource(dependencies, boardId, context, input, false);
+  return listBoardThreadsFromSource(dependencies, boardId, context, input, 'list');
 }
 
 /** One native opening cohort: at most twenty ordinary candidates are disclosed,
@@ -138,8 +138,9 @@ export async function listBoardOpeningThreads(
   boardId: string,
   context: ReadContext,
   input: BoardOpeningPageInput = {},
+  purpose: 'openings' | 'search' = 'openings',
 ): Promise<BoardThreadPage> {
-  return listBoardThreadsFromSource(dependencies, boardId, context, { ...input, limit: 20 }, true);
+  return listBoardThreadsFromSource(dependencies, boardId, context, { ...input, limit: 20 }, purpose);
 }
 
 export const BOARD_RECENT_THREAD_LIMIT = 3;
@@ -231,8 +232,9 @@ async function listBoardThreadsFromSource(
   boardId: string,
   context: ReadContext,
   input: PublicationPageInput,
-  openingPage: boolean,
+  purpose: 'list' | 'openings' | 'search',
 ): Promise<BoardThreadPage> {
+  const openingPage = purpose !== 'list';
   const limit = input.limit ?? 20;
   const sort = input.sort ?? 'newest';
   const query = normalizeBoardQuery(input.query ?? '');
@@ -475,7 +477,8 @@ async function listBoardThreadsFromSource(
   // Close both disclosure witnesses after the same independent-work boundary.
   await dependencies.pageDisclosureBarrier?.({ boardId });
   const questions: BoardQuestion[] = [];
-  if (questionsEnabled) {
+  // A text search needs the status predicate, but never a separate status for every unrelated opening.
+  if (questionsEnabled && (purpose !== 'search' || questionStatus !== undefined)) {
     for (const thread of [...pinnedThreads, ...pageEntries]) {
       const { status, answer } =
         thread.availability === 'available' && thread.firstPost.availability === 'available'

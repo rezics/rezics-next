@@ -29,6 +29,13 @@ import {
 } from './thread-read-frontier-schemas.ts';
 import { editionRoutes } from './edition-routes.ts';
 import { listAuthorThreads, listAuthorPosts } from './author-item-reads.ts';
+import {
+  BoardSearchInput,
+  SubjectSearchInput,
+  searchBoardReplies,
+  searchSubjectReplies,
+} from './discussion-search-sources.ts';
+import { SelectionSearchResponse } from './selection-search-schema.ts';
 import { readAuthorContributionActions } from './author-contribution-actions.ts';
 import {
   AuthorContributionActionsInputSchema,
@@ -1765,6 +1772,40 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           }),
         ),
     )
+    .post(
+      '/v1/publication-places/:placeId/discussion-search',
+      {
+        params: t.Object({ placeId: t.String({ format: 'uuid' }) }, { additionalProperties: false }),
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        body: strictContentSchema(BoardSearchInput),
+        response: {
+          200: withHeaders(strictContentSchema(SelectionSearchResponse), sessionHeader()),
+          ...readFailures(),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'publication_place.search_discussions',
+          'x-read-only': true,
+          'x-resource-types': ['content.thread', 'content.post'],
+          'x-exposure': 'public',
+          'x-action': 'thread:read',
+          'x-required-actions': ['thread:read', 'post:read'],
+          security: readSecurity,
+        },
+      },
+      async ({ params: { placeId }, body, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            searchBoardReplies(dependencies, { actor, deadline: job.deadline }, placeId, body, (anchor) =>
+              session.record(sessionComponent(anchor)),
+            ),
+          ),
+        );
+      },
+    )
     .get(
       '/v1/publication-places/:placeId/threads',
       {
@@ -2084,6 +2125,40 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
               reactionsAsOf: page.reactionsAsOf,
             };
           }),
+        );
+      },
+    )
+    .post(
+      '/v1/subjects/:id/community-search',
+      {
+        params,
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        body: strictContentSchema(SubjectSearchInput),
+        response: {
+          200: withHeaders(strictContentSchema(SelectionSearchResponse), sessionHeader()),
+          ...readFailures(),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'subject_community.search_discussions',
+          'x-read-only': true,
+          'x-exposure': 'public',
+          'x-action': 'subject:read',
+          'x-required-actions': ['subject:read', 'thread:read', 'post:read'],
+          security: readSecurity,
+        },
+      },
+      async ({ params: { id }, body, actor, admission, job, session, set }) => {
+        existingId(id);
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            searchSubjectReplies(dependencies, { actor, deadline: job.deadline }, id, body, (anchor) =>
+              session.record(sessionComponent(anchor)),
+            ),
+          ),
         );
       },
     )
