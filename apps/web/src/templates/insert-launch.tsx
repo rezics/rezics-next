@@ -10,29 +10,21 @@ import { BookCopyIcon } from 'lucide-react';
 import { createContext, lazy, Suspense, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { browserObservation } from '../session';
+import { postTransfer } from '../threads/post-transfer';
 import { templateIntent } from '../threads/template-intent';
 import { useTemplateMode } from './api';
 
 const Contents = lazy(() => import('./insert').then(({ TemplateContents }) => ({ default: TemplateContents })));
 type Invitation = { source: TemplateSource; inputs?: Record<string, unknown> };
 const Pending = createContext<(Invitation & { dismiss: () => void }) | null>(null);
-const transfers = new WeakMap<QueryClient, Invitation & { retire: () => void }>();
+const transfers = postTransfer<Invitation>();
 
-/** Only the current tab and reader may carry answers across a single navigation. Never put them in history. */
 export function transferAnswers(client: QueryClient, value: Invitation) {
-  transfers.get(client)?.retire();
-  const owner = browserObservation(client);
-  if (owner.getSnapshot().state !== 'signed-in' || !value.inputs) return;
-  const retire = () => {
-    if (transfers.get(client)?.retire !== retire) return;
-    transfers.delete(client);
-    clearTimeout(expiry);
-    release();
-  };
-  const release = owner.subscribeRetirement(retire);
-  const expiry = setTimeout(retire, 45_000);
-  transfers.set(client, { ...value, retire });
-  return retire;
+  if (!value.inputs) {
+    transfers.get(client)?.retire();
+    return;
+  }
+  return transfers.offer(client, value);
 }
 
 /** The URL identifies a version. A fresh authenticated read and an explicit insertion still have to succeed. */
@@ -43,7 +35,7 @@ export function NewPostTemplate({ placeId, children }: { placeId: string; childr
     if (!client || placeId !== PAGE_GLOBAL_CONTEXT || typeof window === 'undefined') return null;
     const source = templateIntent(hash);
     if (!source) return null;
-    const transfer = transfers.get(client);
+    const transfer = transfers.get(client)?.value;
     if (transfer?.source.id === source.id && transfer.source.revision === source.revision && transfer.inputs)
       return { source, inputs: transfer.inputs };
     return { source };

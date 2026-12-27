@@ -1,57 +1,47 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useContext, useId, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import {
-  BookOpen,
-  ChevronDown,
-  Grid3X3,
-  LayoutGrid,
-  ListOrdered,
-  Map as MapIcon,
-  Rows3,
-  Table2,
-  Upload,
-} from 'lucide-react';
+import { BookOpen, ChevronDown, LayoutGrid, Map as MapIcon, FolderOpen } from 'lucide-react';
 import type {
   DocumentExtensionOccurrence,
   EditorExtensionControls,
   EditorExtensionTools,
   RichTextEditorProps,
 } from '@rezics/editor';
-import type { BoardLayoutKind, SubjectBoard, SubjectMap, SubjectPreview } from '@rezics/document';
+import type { SubjectBoard, SubjectMap, SubjectPreview } from '@rezics/document';
 import { AtlasEdit, AtlasInsert } from '../../atlas/embed-editor';
 import { PreferredRichTextEditor } from '../../editor/preferred-rich-text-editor';
 import { TemplateLaunch } from '../../templates/insert-launch';
 import { useTemplateMode } from '../../templates/api';
 import { m } from '../../paraglide/messages.js';
-import {
-  readAtlasInput,
-  boardInput,
-  boardNames,
-  importTemplate,
-  mapInput,
-  pastedSubject,
-  readInput,
-  subjectInput,
-} from './model';
+import { readAtlasInput, boardInput, boardNames, mapInput, pastedSubject, readInput, subjectInput } from './model';
 import { Preview } from './preview';
 import { PreviewScope, usePreviews, type PreviewUploader } from './preview-scope';
 import { styleChange } from './preview-model';
 import { actionSize, Settings, useBoardUpload } from './settings';
 import { BoardLayout, createBoard } from './layout';
+import { BoardFormats } from './layout-tools';
 import { PickSubject } from './picker';
 import { MapReader } from './map-reader';
 import { MapWorkshop } from './map-workshop';
 import { Workshop, panel } from './workshop';
+import { BoardFile, SavedBoards } from './rank-files';
+import { RankInvitation } from './rank-invitation';
 
-function Tools({ tools, upload }: { tools: EditorExtensionTools; upload: PreviewUploader }) {
-  const [picker, setPicker] = useState<'subject' | 'board' | 'map' | null>(null);
-  const [initial, start] = useState<SubjectBoard | null>(null);
+function Tools(props: { tools: EditorExtensionTools; upload: PreviewUploader }) {
+  const invitation = useContext(RankInvitation);
+  return <BoardTools key={invitation ? 'rank' : 'ordinary'} {...props} />;
+}
+
+function BoardTools({ tools, upload }: { tools: EditorExtensionTools; upload: PreviewUploader }) {
+  const invitation = useContext(RankInvitation);
+  const [picker, setPicker] = useState<'subject' | 'board' | 'map' | 'saved' | null>(() =>
+    invitation && !invitation.board ? 'board' : null,
+  );
+  const [initial, start] = useState<SubjectBoard | null>(() => invitation?.board ?? null);
   const [error, fail] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
-  const icons = { tier: Rows3, ranking: ListOrdered, matrix: Table2, grid: Grid3X3 };
-  const names = boardNames();
   function dismiss() {
+    invitation?.dismiss();
     setPicker(null);
     start(null);
     fail(false);
@@ -105,6 +95,7 @@ function Tools({ tools, upload }: { tools: EditorExtensionTools; upload: Preview
       >
         <DialogContent className={panel} onKeyDown={(e) => e.stopPropagation()}>
           <DialogTitle className="pe-8">{subject ? m.search_label() : m.board_preview_board()}</DialogTitle>
+          {invitation && !subject ? <p className="text-sm">{m.rank_picker_help()}</p> : null}
           {subject ? (
             <>
               <PickSubject
@@ -119,60 +110,29 @@ function Tools({ tools, upload }: { tools: EditorExtensionTools; upload: Preview
             </>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              {(Object.keys(icons) as BoardLayoutKind[]).map((kind) => {
-                const Icon = icons[kind];
-                return (
-                  <Button
-                    type="button"
-                    key={kind}
-                    variant="outline"
-                    className="h-auto min-h-24 flex-col gap-2 rounded-xl whitespace-normal"
-                    onClick={() => begin(createBoard(kind))}
-                  >
-                    <Icon className="size-6" aria-hidden />
-                    {names[kind]}
-                  </Button>
-                );
-              })}
-              <input
-                type="file"
-                accept=".json,application/json"
-                ref={file}
-                className="hidden"
-                onChange={async (event) => {
-                  const input = event.currentTarget;
-                  const selected = input.files?.[0];
-                  input.value = '';
-                  if (!selected) return;
-                  try {
-                    const board = await importTemplate(selected);
-                    if (input.isConnected) begin(board);
-                  } catch {
-                    if (input.isConnected) fail(true);
-                  }
-                }}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                className="ui-control col-span-2"
-                onClick={() => file.current?.click()}
-              >
-                <Upload aria-hidden />
-                {m.board_preview_import()}
-              </Button>
+              <BoardFormats choose={(kind) => begin(createBoard(kind))} />
+              <div className="col-span-2 flex flex-wrap gap-2">
+                <BoardFile onOpen={begin} />
+                <Button type="button" variant="outline" className="ui-control" onClick={() => setPicker('saved')}>
+                  <FolderOpen aria-hidden />
+                  {m.rank_saved_boards()}
+                </Button>
+              </div>
             </div>
           )}
           {error ? <p role="alert">{m.authored_preview_unavailable()}</p> : null}
         </DialogContent>
       </Dialog>
+      {picker === 'saved' ? <SavedBoards onOpen={(row) => begin(row.board)} close={() => setPicker('board')} /> : null}
       {initial ? (
         <Workshop
           initial={initial}
+          fromRank={!!invitation}
           upload={upload}
           cancel={dismiss}
           save={(board) => {
             if (!tools.insert(boardInput(board))) return false;
+            invitation?.dismiss();
             start(null);
             return true;
           }}

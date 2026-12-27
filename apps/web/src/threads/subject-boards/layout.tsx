@@ -2,8 +2,8 @@ import { boardItemLimit, type BoardItem, type BoardLayoutKind, type SubjectBoard
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '@rezics/ui/utils';
-import { CheckIcon, CornerDownLeftIcon, PlusIcon } from 'lucide-react';
-import { useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { GripVertical, CheckIcon, CornerDownLeftIcon, PlusIcon } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { BoardLabel, destinationName, Dimensions } from './layout-labels';
 import { groupedItems, placeItems, stepItems, tierPalette, type Destination } from './layout-model';
@@ -61,6 +61,7 @@ type LayoutProps = {
   itemName?: (item: BoardItem) => string;
   onChange?: (board: SubjectBoard) => void;
   placementOnly?: boolean;
+  standalone?: boolean;
   actions?: ReactNode;
   selected?: readonly string[];
   onSelect?: (keys: string[]) => void;
@@ -83,6 +84,7 @@ export function BoardLayout({
   onChange,
   selected,
   placementOnly,
+  standalone = false,
   actions,
   onSelect,
   onAdd,
@@ -94,6 +96,14 @@ export function BoardLayout({
   const selection = new Set(onChange ? (selected ?? local) : []);
   const select = onSelect ?? setLocal;
   const dragging = useRef<ReadonlySet<string> | null>(null);
+  const single = useRef<HTMLButtonElement>(null);
+  const stepped = useRef<HTMLButtonElement | null>(null);
+  // Moving a focused DOM node keeps focus but can slide it underneath the sticky tools.
+  useLayoutEffect(() => {
+    const item = stepped.current;
+    stepped.current = null;
+    if (item?.isConnected) item.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [board.items]);
   const [hover, setHover] = useState<Destination | null>(null);
   const { cells, pool } = groupedItems(board);
   const order = cells
@@ -130,7 +140,7 @@ export function BoardLayout({
 
   function entry(item: BoardItem, index: number, ranking: boolean) {
     const active = selection.has(item.key);
-    const choice = placementOnly && (item.cell === -1 || ranking);
+    const choice = (placementOnly || standalone) && (item.cell === -1 || ranking);
     const title = itemName?.(item) || item.label || m.board_layout_item({ number: index + 1 });
     const marker =
       hover?.anchor === item.key
@@ -150,11 +160,13 @@ export function BoardLayout({
           'relative flex min-w-0 max-w-full items-center gap-2',
           onChange && 'min-h-8 min-w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
           ranking && 'w-full py-1',
+          standalone && ranking && 'bg-background shadow-xs',
           choice && 'min-h-11 min-w-11 rounded-md border border-border py-1 ps-2 pe-7',
           marker && 'border-primary',
           marker,
         )}
       >
+        {standalone && ranking ? <GripVertical aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : null}
         {ranking ? <span className="min-w-8 text-center text-lg font-bold tabular-nums">{index + 1}</span> : null}
         <div
           className={`min-w-0 max-w-full ${ranking ? '' : 'mx-auto'} ${onChange ? 'pointer-events-none select-none' : ''}`}
@@ -171,9 +183,11 @@ export function BoardLayout({
               number: index + 1,
               cell: destinationName(board, item.cell),
             })}
+            ref={standalone && active && selection.size === 1 ? single : undefined}
             aria-pressed={active}
+            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
             title={title}
-            className={`absolute inset-0 size-full cursor-grab rounded-md p-0 hover:bg-primary/10 active:cursor-grabbing ${active ? 'bg-primary/10 ring-2 ring-primary ring-inset' : ''}`}
+            className={`absolute inset-0 size-full cursor-grab rounded-md p-0 ${standalone ? 'scroll-mt-32 scroll-mb-[calc(var(--bottom-nav-height,0px)+1rem)]' : ''} hover:bg-primary/10 active:cursor-grabbing ${active ? 'bg-primary/10 ring-2 ring-primary ring-inset' : ''}`}
             draggable
             onDragStart={(event) => {
               event.stopPropagation();
@@ -208,7 +222,9 @@ export function BoardLayout({
               if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
               event.preventDefault();
               const next = stepItems(board, active ? selection : new Set([item.key]), event.key === 'ArrowUp' ? -1 : 1);
-              if (next) onChange(next);
+              if (!next) return;
+              if (standalone) stepped.current = event.currentTarget;
+              onChange(next);
             }}
           >
             {active ? (
@@ -241,7 +257,15 @@ export function BoardLayout({
           'flex min-h-14 min-w-0 flex-1 items-center p-2',
           highlight,
           ranking ? 'flex-col' : 'flex-wrap',
-          ranking && !placementOnly && 'divide-y',
+          ranking && standalone && !board.items.length && 'hidden',
+          ranking &&
+            standalone &&
+            board.items.length > 0 &&
+            !items.length &&
+            !place &&
+            'rounded-md border border-dashed border-input',
+          ranking && !placementOnly && !standalone && 'divide-y',
+          standalone && ranking && 'px-0',
           ranking && placementOnly && !items.length && !place && 'rounded-md border border-dashed border-input',
           (matrix || grid) && 'justify-center',
         )}
@@ -274,7 +298,7 @@ export function BoardLayout({
         }}
       >
         {items.map((item, index) => entry(item, index, ranking))}
-        {onChange && (place || (onAdd && !full)) ? (
+        {onChange && (place || (onAdd && !full && !(standalone && (ranking || cell === -1)))) ? (
           <Button
             type="button"
             size={placementOnly && ranking ? 'sm' : 'icon'}
@@ -292,7 +316,7 @@ export function BoardLayout({
             {place ? <CornerDownLeftIcon aria-hidden="true" /> : <PlusIcon aria-hidden="true" />}
             {placementOnly && ranking ? action : null}
           </Button>
-        ) : items.length === 0 ? (
+        ) : items.length === 0 && !(standalone && ranking) ? (
           <span aria-hidden="true" className="mx-auto text-muted-foreground">
             —
           </span>
@@ -306,13 +330,13 @@ export function BoardLayout({
   );
   const columns = `${matrix ? 'minmax(4rem, 18%) ' : ''}repeat(${span}, minmax(4.5rem, 1fr))`;
   const unplaced =
-    onChange || pool.length ? (
+    (onChange && (!standalone || selection.size > 0)) || pool.length ? (
       <div className="space-y-2 border-t pt-3">
         <div className="font-medium">
           {m.board_layout_pool()} <span className="ms-1 text-muted-foreground tabular-nums">{pool.length}</span>
         </div>
         {cellItems(-1)}
-        {onChange && !placementOnly ? <TextCandidate board={board} update={onChange} /> : null}
+        {onChange && !placementOnly && !standalone ? <TextCandidate board={board} update={onChange} /> : null}
       </div>
     ) : null;
   return (
@@ -324,7 +348,7 @@ export function BoardLayout({
     >
       {onChange ? (
         <>
-          {!placementOnly ? (
+          {!placementOnly && !standalone ? (
             <Input
               maxLength={160}
               aria-label={m.board_layout_title()}
@@ -334,14 +358,21 @@ export function BoardLayout({
               onChange={(event) => onChange({ ...board, title: event.currentTarget.value })}
             />
           ) : null}
-          <PlacementTools
-            placementOnly={placementOnly}
-            board={board}
-            selected={selection}
-            select={select}
-            move={(cell) => move({ cell })}
-            update={onChange}
-          />
+          {standalone ? <TextCandidate board={board} update={onChange} direct /> : null}
+          {!standalone || board.items.length ? (
+            <PlacementTools
+              standalone={standalone}
+              placementOnly={placementOnly}
+              board={board}
+              selected={selection}
+              select={select}
+              move={(cell) => move({ cell })}
+              update={(next) => {
+                stepped.current = single.current;
+                onChange(next);
+              }}
+            />
+          ) : null}
         </>
       ) : actions ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2">

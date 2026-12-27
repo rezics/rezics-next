@@ -1,7 +1,7 @@
 import type { SubjectBoard } from '@rezics/document';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Redo2, Undo2 } from 'lucide-react';
+import { BoardHistory, useBoardEditor } from './workshop';
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../authoring-departure';
@@ -17,15 +17,17 @@ export function PersonalRanking({
   add,
   opener,
   close,
+  alternative = false,
 }: {
+  alternative?: boolean;
   original: SubjectBoard;
   add: (draft: SubjectBoard) => boolean;
   opener: RefObject<HTMLButtonElement | null>;
   close: () => void;
 }) {
-  const [initial] = useState(() => reuseBoard(original, true));
-  const [draft, setDraft] = useState(initial);
-  const [selected, select] = useState<string[]>([]);
+  const [initial] = useState(() => reuseBoard(original, !alternative));
+  const editor = useBoardEditor(initial);
+  const { board: draft, change, selected, select } = editor;
   const [review, setReview] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const [failed, setFailed] = useState(false);
@@ -34,11 +36,9 @@ export function PersonalRanking({
   }, [review]);
   const [open, setOpen] = useState(true);
   const added = useRef(false);
-  const undo = useRef<SubjectBoard[]>([]);
-  const redo = useRef<SubjectBoard[]>([]);
   const leave = useAuthoringDeparture(draft !== initial, false, 'ranking', () => setOpen(false), undefined, undefined, {
-    title: m.thread_authoring_leave_title(),
-    unsaved: m.thread_authoring_leave_unsaved(),
+    title: alternative ? m.board_preview_discard() : m.thread_authoring_leave_title(),
+    unsaved: alternative ? m.rank_leave() : m.thread_authoring_leave_unsaved(),
     pending: m.thread_authoring_leave_pending(),
     discardTitle: m.board_preview_discard(),
     discardAction: m.board_preview_leave(),
@@ -46,19 +46,6 @@ export function PersonalRanking({
   const ids = draft.items.flatMap((item) => (item.subjectId ? [item.subjectId] : []));
   const records = usePreviews(ids);
 
-  function change(next: SubjectBoard) {
-    undo.current.push(draft);
-    if (undo.current.length > 50) undo.current.shift();
-    redo.current = [];
-    setDraft(next);
-  }
-  function step(from: SubjectBoard[], to: SubjectBoard[]) {
-    const previous = from.pop();
-    if (!previous) return;
-    to.push(draft);
-    select([]);
-    setDraft(previous);
-  }
   function apply() {
     if (added.current) return;
     if (!add(draft)) return setFailed(true);
@@ -71,10 +58,10 @@ export function PersonalRanking({
     <ResponsiveDialog
       open={open}
       title={original.title.trim() || boardNames()[original.kind]}
-      description={m.board_rerank_private()}
+      description={alternative ? m.rank_trial_help() : m.board_rerank_private()}
       closeLabel={m.post_sections_close()}
       className="sm:max-w-3xl"
-      finalFocus={() => (added.current ? false : (opener.current ?? false))}
+      finalFocus={() => (added.current && !alternative ? false : (opener.current ?? false))}
       onOpenChange={(next) => {
         if (!next) leave.requestDiscard(() => setOpen(false));
       }}
@@ -99,33 +86,12 @@ export function PersonalRanking({
                 {m.board_rerank_edit()}
               </Button>
               <Button type="button" className="ui-control ms-auto" onClick={apply}>
-                {m.board_rerank_add()}
+                {alternative ? m.rank_use_order() : m.board_rerank_add()}
               </Button>
             </>
           ) : (
             <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="ui-touch-target"
-                aria-label={m.editor_undo()}
-                disabled={!undo.current.length}
-                onClick={() => step(undo.current, redo.current)}
-              >
-                <Undo2 aria-hidden />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="ui-touch-target"
-                aria-label={m.editor_redo()}
-                disabled={!redo.current.length}
-                onClick={() => step(redo.current, undo.current)}
-              >
-                <Redo2 aria-hidden />
-              </Button>
+              <BoardHistory editor={editor} />
               <Button ref={toggle} type="button" className="ui-control ms-auto" onClick={() => setReview(true)}>
                 {m.board_rerank_compare()}
               </Button>
