@@ -73,10 +73,11 @@ neutral-slug links. For matching disclosed names, a short copyable association r
 the ballots. Own assessment and inspection controls stay with that pair. Assessment references opens the original
 Subject and Concept, the exact association and individually labelled evidence. Each reference copies its full
 value, even after a summary has moved. Opening the disclosure keeps the editor mounted. Keep pending and unknown
-counting status in the row. Put current confirmation and published generation with the original references,
-leaving published counts and their observation time together. Withheld rows retain only
-supplied own-state and actual action advice. Sign-in preserves the validated address. A stale frontier can
-restart with the same pair, while invalid selection can return to the unfiltered list.
+counting status in the row. Describe a previous assessment and its counting status in the past tense.
+This includes the status shown in the original references. A later check describes only its own result.
+Keep published counts with their observation time and show the generation in the original references.
+Withheld rows retain only supplied own-state and actual action advice. Sign-in preserves the validated address.
+A stale frontier can restart with the same pair, while invalid selection can return to the unfiltered list.
 
 Close, unhandled Escape and switching use the current editor's existing selection departure decision, including
 its selection movement argument so approved local dismissal does not retire the private visit. Stay retains the

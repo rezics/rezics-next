@@ -7,6 +7,7 @@ type OfferPurchaseWorkspaceProps = {
   back: ReactNode;
   sources: ReactNode;
   productIdentity: ReactNode;
+  priceHeading: string;
   priceDecision: ReactNode;
   revision: string;
   benefitReview: ReactNode;
@@ -21,6 +22,7 @@ export function OfferPurchaseWorkspace({
   back,
   sources,
   productIdentity,
+  priceHeading,
   priceDecision,
   revision,
   benefitReview,
@@ -86,7 +88,7 @@ export function OfferPurchaseWorkspace({
               tabIndex={-1}
               className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {m.offer_price()}
+              {priceHeading}
             </h2>
             <p>{revision}</p>
           </div>

@@ -1,6 +1,23 @@
 import { expect, test } from 'bun:test';
 import { selection, waveform } from '../src/features/asset-tools/audio/signal';
+import { imageAxis, movePixel } from '../src/features/asset-tools/image/axis';
 import { cellRect, isUsableImage, pixelFrame, previewSettings } from '../src/features/asset-tools/image/sheet';
+
+test('fractional canvas density assigns taps and the marker to the drawn side of a join', () => {
+  // Panning a three-pixel tile at 1.5× density rounds the copies to four, five and four backing pixels.
+  const axis = imageAxis(-0.75, 3, 1, 1.5, 3);
+  expect(axis.pixel(1.99)).toBe(2);
+  expect(axis.pixel(2)).toBe(3);
+  expect(axis.pixel(8)).toBeUndefined();
+  for (let i = 0; i < 9; i++) expect(axis.pixel(axis.centre(i))).toBe(i);
+});
+
+test('a ten-pixel step across a tiny repeat still selects a visible copy, while a single image stops', () => {
+  expect(movePixel(3 - 10, 3, true)).toBe(5);
+  expect(movePixel(5 + 10, 3, true)).toBe(3);
+  expect(movePixel(-10, 3, false)).toBe(0);
+  expect(movePixel(10, 3, false)).toBe(2);
+});
 
 test('pixel selection and exported frame bounds agree on every uneven sprite boundary', () => {
   const size = { width: 17, height: 11 };
