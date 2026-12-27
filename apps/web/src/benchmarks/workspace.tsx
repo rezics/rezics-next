@@ -15,13 +15,20 @@ import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { readBenchmarks, sendBenchmark, type Failure, type Viewer } from './api';
 import { Directory } from './directory';
 import { Publish } from './publish';
+import type { Labels } from '../subject/public-labels';
+import { PublicationSummary, retryPublicationLabel } from './publication-summary';
 import { ReportEditor } from './report-editor';
 import { ReportDetail, ReportDirectory } from './reports';
 import { Version, useResultSelection } from './version';
 import { help, href, link, row, type Send } from './shared';
 
 type Address = Omit<BenchmarkQuery, 'cursor'> & { publish?: '1'; compare?: string; baseline?: string };
-type Intent = { command: BenchmarkCommand; key: string; confirmed?: (() => void) | undefined };
+type Intent = Readonly<{
+  command: BenchmarkCommand;
+  key: string;
+  confirmed?: (() => void) | undefined;
+  labels?: Labels | undefined;
+}>;
 
 function failure(reason: Failure, reports = false) {
   switch (reason) {
@@ -194,8 +201,8 @@ function Workspace({
     setBusy(false);
   }
 
-  const send: Send = (command, confirmed) => {
-    if (!locked) void run({ key: crypto.randomUUID(), command, confirmed });
+  const send: Send = (command, confirmed, labels) => {
+    if (!locked) void run({ key: crypto.randomUUID(), command, confirmed, labels });
   };
   // Reading another page replaces the activating control. Leave focus alone for background
   // refreshes and whenever the reader has already moved to another control.
@@ -305,9 +312,10 @@ function Workspace({
       )}
     </nav>
   );
+  const publication = retry?.command.kind === 'report' || retry?.command.kind === 'publish' ? retry.command : undefined;
   return (
     <>
-      <div ref={status} className="grid gap-2 empty:hidden scroll-mt-24" aria-live="polite">
+      <div ref={status} className="grid min-w-0 gap-2 empty:hidden scroll-mt-24" aria-live="polite">
         {notice && (
           <p role="status" className={help}>
             {notice}
@@ -315,9 +323,21 @@ function Workspace({
         )}
         {(read.isError || error) && <p role="alert">{failure(error ?? 'unavailable', !!search.view)}</p>}
         {retry && (
-          <Button className="justify-self-start" disabled={busy} onClick={() => void run(retry)}>
-            {m.access_retry_operation()}
-          </Button>
+          <div className="grid min-w-0 max-w-prose gap-2">
+            {publication && (
+              <div id="benchmark-retry-details" aria-live="off">
+                <PublicationSummary item={publication} labels={retry.labels} />
+              </div>
+            )}
+            <Button
+              className="ui-control justify-self-start"
+              aria-describedby={publication ? 'benchmark-retry-details' : undefined}
+              disabled={busy}
+              onClick={() => void run(retry)}
+            >
+              {publication ? retryPublicationLabel(publication) : m.access_retry_operation()}
+            </Button>
+          </div>
         )}
       </div>
       {page.reports ? (

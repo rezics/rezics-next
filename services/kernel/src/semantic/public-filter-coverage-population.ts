@@ -333,6 +333,7 @@ type Cost = { -readonly [K in keyof PublicFilterCost]: PublicFilterCost[K] } & {
   bytes: number;
 };
 type Head = {
+  scope?: 'returned_subject';
   phase: 'pending' | 'changed';
   source_home: number;
   source_epoch: number;
@@ -388,6 +389,7 @@ export type PopulationBinding = {
 };
 type Row = PopulationBinding & {
   coverage_bootstrap?: string;
+  coverage_registration?: string;
   coverage_generation: string;
   incarnation: string;
   coverage_root: string;
@@ -680,7 +682,9 @@ function populationResult(
 ): PrivacyReductionObservation {
   const withdrawals = row.slot === 0 && Array.isArray(row.book_withdrawals) ? row.book_withdrawals.length : 0;
   const genericWithdrawals = row.withdrawal_verified ? 0 : withdrawals;
-  const headsRead = row.slot === 0 ? row.heads.length : 0;
+  // A moved facet support comes from the charged own-home and subject
+  // lookups below. It needs no further filter-key or change-index seek.
+  const headsRead = row.slot === 0 ? row.heads.filter((h) => h.scope !== 'returned_subject').length : 0;
   if (row.book_rank_checked) {
     cost.inputKeys += DISCOVERY_BOOK_RANK_CUT_KEYS;
     cost.dependencyPoints += DISCOVERY_BOOK_RANK_CUT_KEYS;
@@ -732,14 +736,20 @@ function populationResult(
     );
   // A START cannot be created over an invalidated cut. Tell the owning
   // statement builder when this particular observation must be retired.
-  // Pending coverage, missing authority or a failed read remains retryable.
+  // A receiver behind on its first enrollment has no new generation. After
+  // a relevant edit, the indexed behind check can hide the changed head
+  // until ACK. The original cannot acknowledge that edit from an old page.
   if (
     valid &&
     !final &&
     !publication &&
     request.queried.snapshot.kind === 'prepared' &&
     cost.inputKeys <= 1000 &&
-    row.heads.some((head) => head.phase === 'changed')
+    (row.heads.some((head) => head.phase === 'changed') ||
+      (row.heads.some((head) => head.phase === 'pending') &&
+        row.coverage_registration === row.registration &&
+        row.coverage_bootstrap === row.bootstrap &&
+        BigInt(row.coverage_generation) > BigInt(row.covered_generation)))
   ) {
     const capture = search.decodeState<PublicCanonicalCaptureInput>(row.capture);
     if ('facetPopulation' in capture && capture.facetPopulation)
@@ -766,6 +776,7 @@ function populationResult(
   if (cost.inputKeys > 1000 || !admissible) return { status: 'unready', reason: 'metadata_missing', cost };
   const heads = row.heads.map((head) => ({
     phase: head.phase,
+    scope: head.scope ?? ('filter_or_order' as const),
     head: { partition: head.source_home, epoch: head.current_epoch!, position: BigInt(head.position!) },
   }));
   return {
@@ -775,7 +786,7 @@ function populationResult(
     routingComplete: true,
     unacknowledged: heads.filter((head) => head.phase === 'pending').map((head) => head.head),
     changed: heads.filter((head) => head.phase === 'changed').map((head) => head.head),
-    blocking: heads.map((head) => ({ ...head, scope: 'filter_or_order' })),
+    blocking: heads,
     cost,
   };
 }
@@ -1064,7 +1075,7 @@ async function readPopulations(
     dispatched = true;
     const query = {
       name: facet
-        ? 'semantic_privacy_facet_final_v1'
+        ? 'semantic_privacy_facet_final_v2'
         : cleanResume
           ? namedStart
             ? 'semantic_privacy_discovery_named_opening_start_v3'

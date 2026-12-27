@@ -24,6 +24,8 @@ export type RefinementData = {
   key: string;
   properties: RefinementProperty[];
   initial?: FacetState;
+  /** The exact first request to recognize when an ordinary options read failed. */
+  failedRequest?: RequestedFacet[];
   deferred?: RequestedFacet[];
 };
 export type RefinementApplicability = Readonly<{

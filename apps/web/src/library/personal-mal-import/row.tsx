@@ -18,7 +18,9 @@ import {
   malKindLabel,
   malMatchLabel,
   malProgressEntries,
+  malProposedState,
   malRetainReason,
+  malTargetFallback,
   malOriginalScoreLabel,
   malValueLabel,
 } from './meaning';
@@ -241,7 +243,7 @@ export function MalRowReview({
         <p className="h-auto text-sm [overflow-wrap:anywhere]">
           {m.library_mal_identifier({ namespace: row.identifier.namespace, value: row.identifier.value })}
         </p>
-        <ImportTarget target={target} />
+        <ImportTarget target={target} context={row.title} titleFallback={malTargetFallback()} />
       </header>
       <ImportChoice title={m.library_import_state()}>
         {targetChanged ? (
@@ -257,7 +259,7 @@ export function MalRowReview({
               </p>
             ) : null}
             {row.state ? (
-              <p>{m.library_mal_proposed({ state: row.state })}</p>
+              <p>{m.library_mal_proposed({ state: malProposedState(row.state, row.role) })}</p>
             ) : (
               <p>{m.library_mal_unsupported_status()}</p>
             )}
@@ -294,7 +296,7 @@ export function MalRowReview({
             onToggle={(replace) => onChange({ ...draft, replace })}
           />
         ) : null}
-        {admitted.includes('status') ? (
+        {row.state ? (
           <ImportCheck
             id={`${base}-status`}
             checked={draft.fields.includes('status')}

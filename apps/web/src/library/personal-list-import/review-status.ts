@@ -1,5 +1,25 @@
 import { m } from '../../paraglide/messages.js';
-import type { VndbRow } from './contract';
+import { getLocale } from '../../paraglide/runtime.js';
+import type { VndbRow, VndbState } from './contract';
+
+export function vndbStateLabel(state: VndbState): string {
+  const locale = getLocale();
+  const labels = Object.entries(state.labels);
+  return (
+    labels.find(([key]) => key === locale)?.[1] ??
+    labels.find(([key]) => key === locale.split('-')[0])?.[1] ??
+    labels[0]?.[1] ??
+    state.id
+  );
+}
+
+export function reviewedStateLabel(row: VndbRow, stateId: string): string {
+  const state =
+    row.target && row.target.targetId === row.decision?.targetId
+      ? row.target.states.find((item) => item.id === stateId)
+      : null;
+  return state ? vndbStateLabel(state) : stateId;
+}
 
 type ReviewStatus = NonNullable<VndbRow['decision']>['status'] | NonNullable<VndbRow['scoreDecision']>['status'];
 

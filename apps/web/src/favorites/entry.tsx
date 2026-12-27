@@ -1,12 +1,12 @@
 import { useQueries } from '@tanstack/react-query';
-import { useBookmark } from './toggle';
+import { BookmarkIcon, useBookmark, type BookmarkBatch } from './toggle';
 import { useOperationAdmission } from '../kernel/exposure';
 import { Bookmark } from 'lucide-react';
 import { createContext, useContext, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import { m } from '../paraglide/messages.js';
-import { favoriteBatchLimit, type FavoriteStates } from './contract';
+import { favoriteBatchLimit } from './contract';
 import { AddToCollection } from './save-dialog';
 import {
   favoritesKey,
@@ -19,8 +19,7 @@ import {
 type FavoriteContext = {
   reader: FavoritesReader;
   threadId: string;
-  states: FavoriteStates | null;
-  refreshing: boolean;
+  batchByPost: Map<string | undefined, BookmarkBatch> | undefined;
   isCurrent: () => boolean;
   pageOwner: string;
 };
@@ -69,20 +68,31 @@ export function ThreadFavoriteProvider({
       refetchOnReconnect: 'always' as const,
     })),
   });
-  const admitted = queries.flatMap(({ data, isError }) =>
-    canRead && batchEnabled && !isError && data?.kind === 'states' ? [data.states] : [],
-  );
-  const states =
-    admitted.length === queries.length && admitted[0]
-      ? { ...admitted[0], posts: admitted.flatMap((batch) => batch.posts) }
-      : null;
+  // A failed window must stay batched. Only a successful read can establish that a post has no save.
+  const batchByPost = batchEnabled ? new Map<string | undefined, BookmarkBatch>() : undefined;
+  if (batchByPost) {
+    queries.forEach((query, index) => {
+      const states = canRead && !query.isError && query.data?.kind === 'states' ? query.data.states : undefined;
+      const refresh = {
+        refreshing: query.isFetching,
+        recheck: () => void query.refetch(),
+      };
+      if (index === 0) batchByPost.set(undefined, { ...refresh, favorite: states?.favorite });
+      for (const postId of batches[index]!) {
+        const post = states?.posts.find((entry) => entry.postId === postId);
+        batchByPost.set(postId, {
+          ...refresh,
+          favorite: !states ? undefined : post ? { id: post.favoriteId, audience: post.audience } : null,
+        });
+      }
+    });
+  }
   let context: FavoriteContext | null = null;
   if (reader?.current() && pageReady) {
     context = {
       reader,
       threadId,
-      states,
-      refreshing: batchEnabled && queries.some((query) => query.isFetching),
+      batchByPost,
       isCurrent,
       pageOwner,
     };
@@ -95,18 +105,12 @@ const threadAction = 'ui-control-sm px-2 sm:px-3';
 export function useThreadFavorite(postId?: string) {
   const context = useContext(FavoritesContext);
   if (!context?.reader.csrfToken) return null;
-  const post = postId ? context.states?.posts.find((entry) => entry.postId === postId) : undefined;
-  const saved =
-    postId && context.states
-      ? post
-        ? { id: post.favoriteId, audience: post.audience }
-        : null
-      : context.states?.favorite;
+  const batch = context.batchByPost?.get(postId);
+  if (context.batchByPost && !batch) return null;
   return {
     threadId: context.threadId,
     key: JSON.stringify([context.reader.id, context.pageOwner, context.threadId, postId]),
-    batch: saved,
-    refreshing: context.refreshing,
+    batch,
     current: () => context.reader.current() && context.isCurrent(),
   };
 }
@@ -150,8 +154,7 @@ export function FavoriteButton({
       placement="thread"
       threadId={favorite.threadId}
       postId={postId}
-      saved={favorite.batch}
-      refreshing={favorite.refreshing}
+      batch={favorite.batch}
       source={source}
       current={favorite.current}
     />
@@ -163,20 +166,16 @@ type ThreadSaveProps = {
   threadId: string;
   postId?: string | undefined;
   current: () => boolean;
-} & (
-  | { placement: 'card'; className: string }
-  | { placement: 'thread'; refreshing: boolean; saved: FavoriteStates['favorite'] | undefined }
-);
+} & ({ placement: 'card'; className: string } | { placement: 'thread'; batch: BookmarkBatch | undefined });
 
 export function ThreadSaveButton(props: ThreadSaveProps) {
   const { threadId, postId, current } = props;
   const target = postId ? { family: 'post' as const, id: postId } : { family: 'thread' as const, id: threadId };
   const card = props.placement === 'card';
-  const { label, saved, available, disabled, toggle, confirmation } = useBookmark(
-    target,
-    current,
-    card ? { source: props.source } : { source: props.source, batch: props.saved, refreshing: props.refreshing },
-  );
+  const { label, saved, available, disabled, toggle, confirmation } = useBookmark(target, current, {
+    source: props.source,
+    batch: card ? undefined : props.batch,
+  });
   const add = useOperationAdmission('collection_member.create', undefined, true) === 'available';
   return (
     <>
@@ -193,8 +192,12 @@ export function ThreadSaveButton(props: ThreadSaveProps) {
           aria-disabled={disabled}
           onClick={disabled ? undefined : toggle}
         >
-          <Bookmark aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
-          {!card && <span className="hidden sm:inline">{label}</span>}
+          <BookmarkIcon saved={saved} />
+          {saved === undefined && !disabled ? (
+            <span className="whitespace-normal">{label}</span>
+          ) : (
+            !card && <span className="hidden sm:inline">{label}</span>
+          )}
         </Button>
       )}
       {confirmation}

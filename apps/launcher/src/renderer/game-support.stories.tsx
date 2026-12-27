@@ -189,8 +189,12 @@ export const DisabledView: Story = {
     );
     await expect(await canvas.findByRole('heading', { name: 'Recent backups' })).toBeVisible();
     await userEvent.click(await canvas.findByRole('button', { name: 'Manage extension Visual novel checkpoints' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Disable' }));
-    await expect(await canvas.findByRole('button', { name: 'Enable' })).toBeVisible();
+    const disable = await canvas.findByRole('button', { name: 'Disable Visual novel checkpoints' });
+    await expect(disable).toHaveAccessibleDescription(/All compatible game installations in this Launcher profile/);
+    await userEvent.click(disable);
+    await expect(
+      await canvas.findByRole('button', { name: 'Enable Visual novel checkpoints' }),
+    ).toHaveAccessibleDescription(/All compatible game installations in this Launcher profile/);
     await userEvent.click(canvas.getByRole('button', { name: 'Back to Saves' }));
     await expect(await canvas.findByText(/Extension disabled/)).toBeVisible();
     await expect(canvas.getByRole('heading', { name: 'Save history' })).toBeVisible();

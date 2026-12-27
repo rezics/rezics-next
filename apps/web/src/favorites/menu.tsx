@@ -5,8 +5,7 @@ import { useContext, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { websiteSignInHref } from '../session/return-target';
 import { SaveDialog, SavedPagesContext } from './save-dialog';
-import { announceSavedLink, useBookmark } from './toggle';
-import type { FavoriteStates } from './contract';
+import { announceSavedLink, BookmarkIcon, useBookmark, type BookmarkBatch } from './toggle';
 import { useOperationAdmission } from '../kernel/exposure';
 export { SavedPagesContext };
 
@@ -15,7 +14,7 @@ type Location = {
   triggerRef: RefObject<HTMLButtonElement | null>;
   children: (entries?: MenuEntry[]) => ReactNode;
   source?: string | undefined;
-  bookmarkState?: { batch: FavoriteStates['favorite'] | undefined; refreshing: boolean } | undefined;
+  bookmarkState?: BookmarkBatch | undefined;
 };
 type Props = Location & { target: CollectionTarget; listOnly: boolean };
 
@@ -58,7 +57,7 @@ export function FavoriteMenu({
           toggle: () => {
             if (!location.current()) return;
             preview.change(key, saved ? undefined : 'private');
-            announceSavedLink(saved, saved ? undefined : 'private');
+            announceSavedLink(saved, location.source, saved ? undefined : 'private');
           },
         }}
       />
@@ -74,7 +73,7 @@ function Current(props: Props) {
 function BookmarkActions(props: Props & { add: boolean }) {
   const bookmark = useBookmark(props.target, props.current, {
     source: props.source,
-    ...props.bookmarkState,
+    batch: props.bookmarkState,
   });
   return <Actions {...props} bookmark={bookmark} />;
 }
@@ -92,7 +91,8 @@ function Actions({
   if (bookmark?.available)
     entries.push({
       type: 'item',
-      icon: <Bookmark fill={bookmark.saved ? 'currentColor' : 'none'} />,
+      icon: <BookmarkIcon saved={bookmark.saved} />,
+      keepOpen: bookmark.saved === undefined,
       label: bookmark.saved ? m.favorites_unsave_link() : bookmark.label,
       disabled: bookmark.disabled,
       onSelect: bookmark.toggle,

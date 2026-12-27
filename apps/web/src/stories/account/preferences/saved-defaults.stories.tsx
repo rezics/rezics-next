@@ -213,6 +213,10 @@ export const SavedElsewhere: Story = {
     await expect(
       await body.findByText([m.favorites_heading(), m.library_visibility_public()].join(' · ')),
     ).toBeVisible();
+    const heading = within(canvasElement).getByRole('heading', { level: 1 });
+    expect(canvasElement.ownerDocument.querySelector('[data-slot="toast-title"] bdi')).toHaveTextContent(
+      heading.textContent!,
+    );
     await expect(savedAudience()).toBe('public');
     await waitFor(() => expect(more()).toHaveFocus());
   },

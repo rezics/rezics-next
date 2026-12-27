@@ -86,15 +86,20 @@ export function libraryChoices(release: Release, type: string): LibraryChoices |
 
 // A mixed filter uses generic UI copy only for the matching standard state and role.
 // Custom state IDs and activity-specific labels stay with the accepting profile.
-function sharedStateLabel({ id, role }: ProfileState, locale: string): LibraryLabel | undefined {
+export function sharedStateLabel(
+  { id, role }: { id: string; role?: string | null | undefined },
+  locale: string,
+): LibraryLabel | undefined {
   if (!role || id !== (role === 'active' ? 'in_progress' : role)) return;
-  const message = {
+  const messages = {
     planned: m.library_state_planned,
     active: m.library_state_in_progress,
     completed: m.library_state_completed,
     paused: m.library_state_paused,
     dropped: m.library_state_dropped,
-  }[role];
+  };
+  if (!Object.hasOwn(messages, role)) return;
+  const message = messages[role as keyof typeof messages];
   return { text: message({}, { locale: locale as Locale }), lang: locale };
 }
 
