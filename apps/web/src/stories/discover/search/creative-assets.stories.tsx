@@ -45,7 +45,7 @@ const exact = (property: string, value: string, unit = '1') => ({
 });
 
 export const LanternVersion: Story = {
-  name: 'Find a glTF lantern with up to 35,000 triangles',
+  name: 'Find a glTF lantern with up to 35,000 recorded triangles',
   play: async ({ canvas, canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
     const version = 'North Quay lantern · 1.2';
@@ -55,7 +55,7 @@ export const LanternVersion: Story = {
     await canvas.findByRole('link', { name: parent });
     await canvas.findByRole('link', { name: earlier });
     await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_models() }));
-    const limits = await page.findByRole('group', { name: m.asset_model_triangles() });
+    const limits = await page.findByRole('group', { name: m.asset_search_triangles() });
     await userEvent.type(within(limits).getByRole('textbox', { name: m.refinement_upper() }), '35000');
     await userEvent.click(page.getByRole('checkbox', { name: 'glTF' }));
     await userEvent.click(page.getByRole('checkbox', { name: 'CC-BY-4.0' }));

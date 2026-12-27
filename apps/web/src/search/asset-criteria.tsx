@@ -104,7 +104,7 @@ export function TriangleLimit({
   const id = useId();
   return (
     <fieldset className="min-w-0 space-y-2">
-      <legend className="text-sm font-medium">{m.asset_model_triangles({}, options)}</legend>
+      <legend className="text-sm font-medium">{m.asset_search_triangles({}, options)}</legend>
       <div className="grid grid-cols-2 gap-2">
         {(['lower', 'upper'] as const).map((bound) => (
           <div key={bound} className="min-w-0 space-y-1">
@@ -113,6 +113,7 @@ export function TriangleLimit({
             </Label>
             <Input
               id={id + bound}
+              aria-describedby={id}
               inputMode="numeric"
               autoComplete="off"
               value={draft[bound]}
@@ -126,6 +127,9 @@ export function TriangleLimit({
           </div>
         ))}
       </div>
+      <p id={id} className="text-sm text-muted-foreground">
+        {m.asset_search_triangle_basis({}, options)}
+      </p>
       {draft.invalid && <p className="text-sm text-destructive">{m.search_book_invalid_count({}, options)}</p>}
     </fieldset>
   );

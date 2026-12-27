@@ -143,8 +143,17 @@ After leaving, reopen the exact version and check again.
 **Book opening** edits the title, opening text, licence and optional Subject references.
 **Review visibility** shows the saved version and explains the effect of the choice. You can publish
 the opening before releasing a single chapter. In **Works**, open the published introduction in
-the [public reader](../books/reader/contents.md#book-opening) and share that address. Readers can follow
-the references they have permission to see. Private chapter drafts stay in Studio.
+the [public reader](../books/reader/contents.md#book-opening). Readers can follow the references
+they have permission to see. Private chapter drafts stay in Studio.
+
+Choose **Share opening** after publication or when reopening the Book in Works. Check the public title
+and Book ID, then copy the link. Readers reach the current introduction and any available contents
+at that address, even before a catalogue entry exists. The separate chapter links retain their release.
+
+Opening the dialog and choosing **Copy link** each check the same public opening revision anonymously.
+Use publication metadata when there is a release. Before the first release only the public opening
+point read is available. Return just the title to Studio. A changed or withheld opening retires the
+address. A clipboard failure leaves the checked address selectable. Listing Books performs no share reads.
 
 After publication, choose **Save draft** to correct a title, introduction or Subject reference privately.
 **Private opening update** marks a saved difference. Follow the [reader link](../books/reader/contents.md#book-opening)

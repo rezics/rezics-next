@@ -6,7 +6,7 @@ import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { ResourceMoreActions } from '../../report/content-actions';
 import type { VerificationConfig } from '../../report/contract/contribution-actions';
-import { exactChapter, hostedBookHref, hostedBookSearch } from './address';
+import { exactChapter, hostedBookHref, hostedBookSearch, hostedOpeningHref } from './address';
 import type { HostedBookViewer } from './native-read';
 import type { BookChapterPage } from './source';
 
@@ -44,7 +44,7 @@ export function OpeningActions(
       target={{ kind: 'manuscript', id: catalogueId }}
       revisionId={revisionId}
       manuscript={{ catalogueId, sha256 }}
-      canonicalHref={hostedBookHref(catalogueId, locale, { view: 'opening' })}
+      canonicalHref={hostedOpeningHref(catalogueId, locale)}
       shareTitle={m.arc_reader_book_opening({}, { locale })}
       verification={verification}
       labels={{

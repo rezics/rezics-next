@@ -22,7 +22,7 @@ import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { checkPly, checkStl, embeddedViews, imageSource, maxBytes, ModelIssue } from './admission';
 
-export type Model = { root: Object3D; clips: AnimationClip[] };
+export type Model = { root: Object3D; clips: AnimationClip[]; gltfScene?: true };
 
 function drawables(root: Object3D) {
   const geometry = new Set<BufferGeometry>();
@@ -61,7 +61,7 @@ export function disposeModel(root: Object3D) {
   for (const item of [...geometry, ...textures, ...materials]) item.dispose();
 }
 
-export function inspectModel({ root, clips }: Model) {
+export function inspectModel({ root, clips, gltfScene }: Model) {
   const { textures, meshes, vertices, triangles, bones, materials } = drawables(root);
   if (!vertices || !Number.isFinite(vertices)) throw new ModelIssue('invalid');
   if (vertices > 6_000_000 || triangles > 3_000_000 || meshes.size > 4096 || bones > 2048)
@@ -76,6 +76,7 @@ export function inspectModel({ root, clips }: Model) {
   const size = bounds.getSize(new Vector3());
   if (bounds.isEmpty() || !Number.isFinite(size.length()) || !size.length()) throw new ModelIssue('invalid');
   const stats = {
+    gltfScene,
     meshes: meshes.size,
     triangles,
     vertices,
@@ -115,6 +116,7 @@ async function gltf(bytes: ArrayBuffer): Promise<Model> {
     }
     return {
       root: result.scene,
+      gltfScene: true,
       clips: result.animations.filter((clip) => Number.isFinite(clip.duration) && clip.duration > 0),
     };
   } finally {

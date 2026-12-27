@@ -1,5 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { hostedBookHref } from '../books/reader/address';
+import { hostedOpeningHref } from '../books/reader/address';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -47,7 +47,7 @@ export function OpeningReaderLink({
   return (
     <a
       className="studio-skip"
-      href={hostedBookHref(catalogueId, locale, { view: 'opening' })}
+      href={hostedOpeningHref(catalogueId, locale)}
       target="_blank"
       rel="noopener"
       onClick={(event) => {
