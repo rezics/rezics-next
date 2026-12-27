@@ -30890,7 +30890,7 @@
         "properties": {
           "attrs": {
             "patternProperties": {
-              "^.*$": {}
+              "^[\\s\\S]*$": {}
             },
             "type": "object"
           },
@@ -30909,7 +30909,7 @@
         "properties": {
           "attrs": {
             "patternProperties": {
-              "^.*$": {}
+              "^[\\s\\S]*$": {}
             },
             "type": "object"
           },
@@ -357285,7 +357285,7 @@
                               "properties": {
                                 "aliases": {
                                   "patternProperties": {
-                                    "^.*$": {
+                                    "^[\\s\\S]*$": {
                                       "items": {
                                         "minLength": 1,
                                         "type": "string"
@@ -357297,7 +357297,7 @@
                                 },
                                 "descriptions": {
                                   "patternProperties": {
-                                    "^.*$": {
+                                    "^[\\s\\S]*$": {
                                       "minLength": 1,
                                       "type": "string"
                                     }
@@ -357306,7 +357306,7 @@
                                 },
                                 "labels": {
                                   "patternProperties": {
-                                    "^.*$": {
+                                    "^[\\s\\S]*$": {
                                       "minLength": 1,
                                       "type": "string"
                                     }

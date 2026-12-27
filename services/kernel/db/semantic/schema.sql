@@ -19048,7 +19048,7 @@ CREATE INDEX erasure_locator_event ON semantic.erasure_locator USING btree (part
 -- Name: erasure_locator_source; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX erasure_locator_source ON semantic.erasure_locator USING btree (partition_no, source_transaction_id, store, record_key, account_id, role);
+CREATE INDEX erasure_locator_source ON semantic.erasure_locator USING btree (partition_no, source_transaction_id, store, record_key, account_id, role) WHERE (store = 'write_basis'::text);
 
 
 --
@@ -20752,13 +20752,6 @@ CREATE TRIGGER catalogue_target_reset BEFORE TRUNCATE ON semantic.catalogue_targ
 
 
 --
--- Name: ordinary_link_delivery confirm_initial_holder; Type: TRIGGER; Schema: semantic; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER confirm_initial_holder AFTER INSERT ON semantic.ordinary_link_delivery DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.receiver_position IS NULL)) EXECUTE FUNCTION semantic.confirm_initial_holder();
-
-
---
 -- Name: acceptance_current collection_change_acceptance_current; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
@@ -21152,6 +21145,13 @@ ALTER TABLE semantic.term_head ENABLE ALWAYS TRIGGER collection_change_term_head
 CREATE TRIGGER collection_change_term_head_truncate AFTER TRUNCATE ON semantic.term_head FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
 
 ALTER TABLE semantic.term_head ENABLE ALWAYS TRIGGER collection_change_term_head_truncate;
+
+
+--
+-- Name: ordinary_link_delivery confirm_initial_holder; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER confirm_initial_holder AFTER INSERT ON semantic.ordinary_link_delivery DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.receiver_position IS NULL)) EXECUTE FUNCTION semantic.confirm_initial_holder();
 
 
 --
