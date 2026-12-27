@@ -6,13 +6,13 @@ import type { MoveReview } from './scene-move.ts';
 
 // CodeMirror sees one replacement. Back and Forward need the two ranges
 // within it, including when Undo or Redo exchanges the ranges again.
-type Swap = { from: number; middle: number; later: number; end: number };
+type Swap = { from: number; middle: number; later: number; end: number; limit: number };
 export const exchanged = StateEffect.define<Swap>();
 export const sceneHistory = invertedEffects.of((transaction) =>
   transaction.effects.flatMap((effect) => {
     if (!effect.is(exchanged)) return [];
-    const { from, middle, later, end } = effect.value;
-    return [exchanged.of({ from, middle: later, later: middle, end })];
+    const { middle, later } = effect.value;
+    return [exchanged.of({ ...effect.value, middle: later, later: middle })];
   }),
 );
 
@@ -25,8 +25,16 @@ function relocate(position: number, { from, middle, later, end }: Swap) {
 }
 
 function selectionAfter(selection: EditorSelection, swap: Swap) {
-  const { anchor, head } = selection.main;
-  return EditorSelection.single(relocate(anchor, swap), relocate(head, swap));
+  const { anchor, head, from, to } = selection.main;
+  // A range ending at column one can include the last break of a
+  // section. Only a cursor at that position belongs to the next one.
+  const start = relocate(from, swap);
+  let finish = relocate(to, swap);
+  if (from < to && from >= swap.from) {
+    if (to === swap.middle) finish = swap.limit;
+    else if (from >= swap.middle && to === swap.end + 1) finish = swap.later;
+  }
+  return anchor <= head ? EditorSelection.single(start, finish) : EditorSelection.single(finish, start);
 }
 
 export function movePlace(place: Place, swap: Swap) {
@@ -43,9 +51,13 @@ export function moveTransaction(state: EditorState, source: string, review: Excl
   const middle = lineAnchor(doc, revision.middle);
   const later = from + revision.offset;
   const end = doc.line(revision.line + revision.count - 1).to;
-  const swap = { from, middle, later, end };
+  const limit = Math.min(doc.length, end + 1);
+  const swap = { from, middle, later, end, limit };
   const up = review.direction === 'up';
-  const inside = selection.main.from >= (up ? middle : from) && selection.main.to <= (up ? end : middle - 1);
+  const range = selection.main;
+  const inside = up
+    ? range.from >= middle && range.from <= end && range.to <= limit
+    : range.from >= from && range.from < middle && range.to <= middle;
   const text = source.slice(0, revision.start) + revision.insert + source.slice(revision.end);
   return reviewTransaction(
     state,

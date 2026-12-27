@@ -98,7 +98,7 @@ export function MoveDialog({
           {review?.parent ? <bdi>{review.parent}</bdi> : 'Manuscript'} · {review && 'H' + review.level + ' · '}Line{' '}
           {request.line}
         </DialogDescription>
-        {review && (review.up || review.down) && (
+        {!stale && review && (review.up || review.down) && (
           <div className="flex gap-2" role="group" aria-label="Direction">
             {(['up', 'down'] as const).map((choice) => (
               <Button

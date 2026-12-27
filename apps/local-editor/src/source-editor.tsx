@@ -13,7 +13,7 @@ import {
   type Ref,
 } from 'react';
 import type { LocalSession } from './local-session.ts';
-import { ManuscriptOutline, type OutlineControls } from './manuscript-outline.tsx';
+import { ManuscriptOutline, outlineLine, type OutlineControls } from './manuscript-outline.tsx';
 import type { PreviewTarget } from './manuscript-preview.tsx';
 import type { ReviewedDraft } from './reviewed-draft.ts';
 import { markdownBuffer, markdownSource, reviewTransaction } from './markdown-buffer.ts';
@@ -98,7 +98,7 @@ export function SourceEditor({
               const state = update.state;
               setTarget(null);
               setMissing(false);
-              outline.current?.follow(state.doc.lineAt(state.selection.main.head).number);
+              outline.current?.follow(outlineLine(update.view));
               if (update.docChanged) {
                 for (const transaction of update.transactions) {
                   if (!transaction.docChanged) continue;

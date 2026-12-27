@@ -11,6 +11,12 @@ import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef
 import type { Heading, OutlineIndex } from './outline-index.ts';
 import { fullPreview } from './markdown-buffer.ts';
 
+export function outlineLine(view: EditorView) {
+  const { doc, selection } = view.state;
+  const { anchor, head } = selection.main;
+  return doc.lineAt(anchor < head ? head - 1 : head).number;
+}
+
 export type OutlineControls = { follow: (line: number) => void; focus: () => void };
 
 const pageSize = 40;
@@ -128,7 +134,7 @@ export function ManuscriptOutline({
 
   useLayoutEffect(() => {
     if (!open) return;
-    setLine(view.state.doc.lineAt(view.state.selection.main.head).number);
+    setLine(outlineLine(view));
     setChosen(undefined);
     search.current?.select();
   }, [open, view]);

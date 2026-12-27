@@ -43,6 +43,33 @@ For long manuscripts, Live Preview shows an excerpt with its line range. Use
 the arrows by the line range to read nearby passages. Formatting that crosses an
 excerpt boundary can look different. Source, undo and saving still cover the whole file.
 
+## Move a section
+
+In **Outline**, use the double arrow beside a heading. With a heading
+focused, **Alt+Up** or **Alt+Down** previews that direction. Enter on
+the heading still jumps. In a narrow window the same arrows appear beside
+the line numbers.
+
+1. Check the parent, original lines and opening words. **Move up** and
+   **Move down** preview the new order, including neighbours hidden by
+   your search. A move swaps adjacent sections at the same level under
+   the same parent. The heading, its body and every subheading travel
+   together. Headings in quotes and lists are jump targets only.
+2. Choose **Apply to Draft** to return to Source. A selection within the
+   section moves with it. Otherwise the cursor goes to its heading. Use
+   **Esc** to cancel before applying, or **Undo** to reverse the whole
+   exchange. **Redo** restores it. **Save** checks the file separately.
+
+If the proposed order would change which lines are headings, check for
+a missing blank line before an underlined heading or an unclosed code
+fence. Correct the source and reopen the move. If the draft changes while
+you review, choose the section again.
+
+The file keeps its original line breaks. When the last section has no
+final newline, the breaks between the two sections remain between them.
+See [two crossings with the same title](../../research/product-visits/chaptermove.md)
+for a move that would cross into another volume.
+
 ## Find words across chapters
 
 Choose **Find** or press **Ctrl+F** (**Command+F** on macOS) in Source or Live
