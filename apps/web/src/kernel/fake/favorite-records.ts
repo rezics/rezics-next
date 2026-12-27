@@ -1,3 +1,4 @@
+import { storyAccountId } from './identities';
 import type { FakeRoute } from '../fake-modules';
 import { collection } from '../recorded/library-collection.json';
 import {
@@ -163,6 +164,41 @@ export function prepareSavedCollection(locale: string, note: string, visible: ()
   );
 }
 
+type CollectionSave = {
+  owner: string;
+  visible: () => boolean;
+  writes: string[];
+  reads: number;
+};
+let collectionSave: CollectionSave | undefined;
+
+export function prepareCollectionSave(owner: string, visible: () => boolean, namesake: { id: string; title: string }) {
+  const state: CollectionSave = { owner, visible, writes: [], reads: 0 };
+  collectionSave = state;
+  const close = installSavedLinks([
+    {
+      id: crypto.randomUUID(),
+      target: { family: 'collection', id: namesake.id, title: namesake.title },
+      audience: 'private',
+      note: null,
+      savedAt: '2026-11-24T08:00:00.000Z',
+    },
+  ]);
+  return {
+    state,
+    moveNamesakeFirst() {
+      if (collectionSave !== state || !visit) throw new Error('Missing Favorites visit');
+      const index = visit.findIndex((row) => row.target?.id === namesake.id);
+      if (index < 0) throw new Error('Missing namesake');
+      visit.unshift(...visit.splice(index, 1));
+    },
+    close() {
+      if (collectionSave === state) collectionSave = undefined;
+      close();
+    },
+  };
+}
+
 function installSavedLinks(rows: Link[], locale = 'en') {
   positions.clear();
   interruptNextRead = false;
@@ -177,6 +213,28 @@ function installSavedLinks(rows: Link[], locale = 'en') {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/accounts',
+    story: ({ request }) => {
+      if (!collectionSave || new URL(request.url).searchParams.get('ids') !== collectionSave.owner) return;
+      return {
+        status: 200,
+        accounts: [
+          {
+            id: collectionSave.owner,
+            kind: 'actor',
+            handle: 'avery',
+            displayName: 'Avery Reader',
+            state: 'active',
+            automated: false,
+            operatorId: null,
+          },
+        ],
+        next: null,
+      };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/subjects/previews',
@@ -197,6 +255,35 @@ export const routes: FakeRoute[] = [
     },
   },
   {
+    method: 'PUT',
+    path: '/v1/contentFavorites/target',
+    story: async ({ request }) => {
+      const save = collectionSave;
+      const rows = visit;
+      if (!save || !rows) return;
+      if (storyAccountId() !== save.owner || !request.headers.has('authorization')) return { status: 401 };
+      const { target } = (await request.json()) as { target: { family: string; id: string } };
+      if (!request.headers.has('idempotency-key') || target.family !== 'collection' || target.id !== collection.id)
+        return { status: 400 };
+      const { visible } = save;
+      if (!visible()) return { status: 404 };
+      const existing = rows.find((row) => row.target?.family === 'collection' && row.target.id === target.id);
+      const id = existing?.id ?? crypto.randomUUID();
+      save.writes.push(id);
+      if (!existing)
+        rows.unshift({
+          id,
+          get target() {
+            return visible() ? { family: 'collection', id: collection.id, title: collection.title } : null;
+          },
+          audience: 'private',
+          note: null,
+          savedAt: '2026-11-24T08:00:32.000Z',
+        });
+      return { status: 200, id };
+    },
+  },
+  {
     method: 'GET',
     path: '/v1/contentFavorites/states',
     story: ({ request }) => {
@@ -204,6 +291,11 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       if (query.get('family') !== 'collection' || query.has('postIds')) return;
       const saved = visit.find(({ target }) => target?.family === 'collection' && target.id === query.get('id'));
+      if (collectionSave) {
+        if (storyAccountId() !== collectionSave.owner) return { status: 401 };
+        if (query.get('id') === collection.id && !saved)
+          return { status: 200, available: collectionSave.visible(), favorite: null, posts: [] };
+      }
       if (!saved) return;
       return { status: 200, available: true, favorite: { id: saved.id, audience: saved.audience }, posts: [] };
     },
@@ -215,6 +307,10 @@ export const routes: FakeRoute[] = [
       if (!visit) return;
       if (!request.headers.has('authorization')) return { status: 401 };
       const query = new URL(request.url).searchParams;
+      if (collectionSave) {
+        if (storyAccountId() !== collectionSave.owner) return { status: 401 };
+        collectionSave.reads++;
+      }
       const entries = visit.map(({ id, target, savedAt, audience, note }) => ({
         id,
         audience,

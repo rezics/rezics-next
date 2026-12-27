@@ -540,6 +540,27 @@ primary.statements['wdt:P166'] = [bookStatement('wdt:P166', bookId(95), [snak('w
 primary.statements['rezics:history'] = [
   bookStatement('rezics:history', { language: 'en', document: atlasHistoryDocumentId, digest: history.digest }),
 ];
+// Two editions of one sequel and a separate hardcover of the other.
+export const orchardEditions = [
+  subject(bookId(9301), 'bf:Instance', 'The Orchard of Returning Ships — English paperback', [
+    bookStatement('schema:exampleOfWork', seriesVolumes[1]!.id),
+    bookStatement('schema:inLanguage', 'en'),
+    bookStatement('wdt:P437', bookId(42)),
+  ]),
+  subject(bookId(9302), 'bf:Instance', 'Le verger des navires de retour', [
+    bookStatement('schema:exampleOfWork', seriesVolumes[1]!.id),
+    bookStatement('schema:inLanguage', 'fr'),
+    bookStatement('wdt:P437', bookId(43)),
+  ]),
+];
+bookSubjects.push(
+  ...orchardEditions,
+  subject(bookId(9303), 'bf:Instance', 'The Ferryman’s Almanac — Hardcover', [
+    bookStatement('schema:exampleOfWork', seriesVolumes[3]!.id),
+    bookStatement('schema:inLanguage', 'en'),
+    bookStatement('wdt:P437', bookId(41)),
+  ]),
+);
 export const bookSubjectMap = new Map(bookSubjects.map((item) => [item.id, item]));
 /** Keep Book page property and qualifier names available through the page's existing related-label fallback. */
 const bookPropertyRelated: SubjectRead['related'] = (() => {

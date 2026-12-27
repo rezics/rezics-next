@@ -12,6 +12,13 @@ import { cameras, createViewer, defaults, surfaces, type Options, type Viewer } 
 
 type Stats = ReturnType<typeof inspectModel>['stats'];
 
+const jointMessages = {
+  direct: m.asset_model_joint_direct,
+  none: m.asset_model_joint_none,
+  unbound: m.asset_model_joint_unbound,
+  unknown: m.asset_model_joint_unknown,
+};
+
 function LabeledSlider({
   label,
   value,
@@ -151,6 +158,7 @@ export default function ModelViewer({ file, locale, reference }: ModelProps) {
   const [time, setTime] = useState(0);
   const [captureError, setCaptureError] = useState(false);
   const help = useId();
+  const jointHint = useId();
   const o = { locale: locale as never };
 
   useEffect(() => {
@@ -318,6 +326,7 @@ export default function ModelViewer({ file, locale, reference }: ModelProps) {
               <ChoiceField
                 className="max-w-52 flex-1 basis-28"
                 aria-label={m.asset_model_clips({}, o)}
+                aria-describedby={selected.joints ? jointHint : undefined}
                 value={String(settings.clip)}
                 onValueChange={(value) => set({ clip: Number(value) })}
                 items={stats.clips.map(({ name }, i) => ({
@@ -345,6 +354,11 @@ export default function ModelViewer({ file, locale, reference }: ModelProps) {
                   }}
                 />
               </div>
+              {selected.joints && (
+                <p id={jointHint} className="basis-full text-sm text-muted-foreground" aria-live="polite">
+                  {jointMessages[selected.joints]({}, o)}
+                </p>
+              )}
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">

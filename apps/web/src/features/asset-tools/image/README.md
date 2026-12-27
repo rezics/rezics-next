@@ -3,8 +3,11 @@
 This lazy tool receives the host's selected File. With no file it draws an original eight-frame
 lantern moth sheet. User files stay in the browser. No asset or source record changes.
 
-- Choose an image, a 3 × 3 repeat or a sprite grid. Repeat mode puts texture seams inside the view.
-  The checkerboard shows transparency. Red, green, blue and alpha are separate grayscale views.
+- Choose an image, a 3 × 3 repeat or a sprite grid. The checkerboard shows transparency.
+  Red, green, blue and alpha are separate grayscale views.
+- In **3 × 3 tiles**, choose **Inspect joins** to place four corners together at 1:1.
+  Arrow keys cross from one copy to the next. The marker follows the selected copy through
+  zoom and channel changes. Coordinates and RGBA refer to the decoded image.
 - Select a pixel for the decoded RGBA sample. Arrow keys move one pixel, Shift plus an arrow moves ten.
   Zoom in toward a sample or drag to pan. Fit recentres the image. 1:1 maps a source pixel to one CSS pixel.
 - A selected sprite in A can start from the open record’s exact grid and rate. Local values allow
@@ -30,3 +33,7 @@ tool cancels animation, releases image resources and discards pending results.
 In [Games · Works](../../../stories/subjects/games/game-showcase.stories.tsx), **Loop six cells and
 inspect the spare artwork** opens a local beacon under a separate moth record. Choose Play to see
 the yellow beam pulse over six cells. The red and green stills remain available on the slider.
+
+In [Texture joins](../../../stories/catalogue/files-and-evidence/texture-joins.stories.tsx), the
+left edge of a pond background is transparent. From the selected corner, step left to gold,
+up to opaque black, right to translucent cyan and down to the transparent corner.

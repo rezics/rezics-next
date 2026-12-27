@@ -18,6 +18,8 @@ import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/pla
 import { conversationActivity, threadActivity } from '../../threads/activity';
 import type { ReactionKind } from '../../threads/reaction-request';
 import { GLOBAL } from './subject-ratings';
+import { activeRealmQuestion } from '../../ratings/work-sources-config';
+import { readQuestionPoint, type HomeQuestion } from './home-feed-questions';
 import { pageContext, type SubjectPageData } from './page-model';
 import { subjectRead } from './subject-read';
 import type { SubjectPageLoad } from './subject-page-load';
@@ -110,6 +112,8 @@ export type CommunityRegion = (
       reviewTotal?: ReviewTotal;
       reviewTags?: ReviewTheme[];
       selectedReviewTagName?: string;
+      /** Current metadata for this reader's edition window. Null means the selected question was not disclosed. */
+      editionQuestion?: HomeQuestion | null;
       entry?: CommunityEntry;
     }
 ) & { request?: CommunityRequest };
@@ -732,6 +736,7 @@ function literaryCommunityOverview(page: SubjectPageData): boolean {
 
 type ReviewVisit = {
   place: string;
+  editionId?: string;
   cursor: string | undefined;
   node: string | undefined;
   sort: CommunityRequest['sort'];
@@ -760,11 +765,25 @@ async function readPlacedReviews(
       fetch: { cache: 'no-store', ...(signal ? { signal } : {}) },
     });
     signal?.throwIfAborted();
-    return composedCommunityRegion(
+    const region = composedCommunityRegion(
       { status: result.status, body: result.error ? result.error.value : result.data },
       request,
       !!visit.authorization,
     );
+    const id = visit.reviewQuery?.ratingQuestionId;
+    if (region.state === 'ready' && id && visit.authorization && visit.editionId === request.id) {
+      // Only the admitted window can request its selected meaning. No question directory or vote read.
+      const result = await readQuestionPoint(client, id, visit.authorization, signal);
+      signal?.throwIfAborted();
+      const question = result.status === 'ready' ? result.question : undefined;
+      region.editionQuestion =
+        question &&
+        (activeRealmQuestion(question, visit.place, 'release') ||
+          (question.realmId === undefined && question.grain === 'work'))
+          ? question
+          : null;
+    }
+    return region;
   } catch (error) {
     signal?.throwIfAborted();
     return { state: isPlatformClosedError(error) ? 'closed' : 'unavailable', request } satisfies CommunityRegion;

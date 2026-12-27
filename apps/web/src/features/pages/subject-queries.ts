@@ -56,6 +56,7 @@ import { includeReleasedWorkCatalogue } from './subject-page-composition';
 import { enrichVisualNovelCharacters } from './visual-novel-characters/read';
 import { subjectViewPaths, subjectUrlForView } from '../../subject/subject-href';
 import { subjectPageType } from './subject-page-summary';
+import { subjectTabs } from './views';
 
 export const subjectKernelClient = createServerOnlyFn(
   async (
@@ -348,6 +349,8 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       );
       assertSubjectPageReadActive(signal);
       const cardLocale = locales.find((locale) => locale === data.locale);
+      // A citation query belongs to the original Subject even when its title changes.
+      const exactReviews = data.reviewPlace && data.reviewQuery?.ratingQuestionId;
       const visitSlug = data.visitSlug;
       const observed =
         visitSlug !== undefined && cardLocale !== undefined
@@ -384,6 +387,7 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
           canonical = fallback.value;
         }
         assertSubjectPageReadActive(signal);
+        if (exactReviews && canonical.id !== data.id) throw notFound();
         if (canonical.id !== data.id || canonical.slug !== visitSlug || canonical.href.includes('/@'))
           return {
             kind: 'redirect' as const,
@@ -415,6 +419,14 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
         },
       );
       assertSubjectPageReadActive(signal);
+      if (
+        exactReviews &&
+        (loaded.kind !== 'page' ||
+          loaded.page.subject !== data.id ||
+          loaded.overview.subject !== data.id ||
+          !subjectTabs(loaded.overview).some((tab) => tab.view === 'reviews'))
+      )
+        throw notFound();
       if (loaded.kind !== 'page') return { ...loaded, visit };
       const cataloguePage = await includeReleasedWorkCatalogue(
         client,
@@ -466,6 +478,7 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
         data.reviewPlace
           ? {
               place: data.reviewPlace,
+              ...(data.reader && subjectPageType(overview) === 'bf:Instance' ? { editionId: data.id } : {}),
               cursor: data.cursor,
               node: data.node,
               sort: data.sort,

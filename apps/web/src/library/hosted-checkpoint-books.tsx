@@ -63,11 +63,13 @@ function CurrentHostedCheckpointBooks(props: Props) {
   const observer = useMemo(() => application.recoveryObservation(client), [application, client]);
   const { locale, preview } = props;
   const controller = useMemo(
-    () => new HostedCheckpointWindow(observer, locale, preview ? readPreview : read, browserObservation(client).publish),
+    () =>
+      new HostedCheckpointWindow(observer, locale, preview ? readPreview : read, browserObservation(client).publish),
     [observer, locale, preview, client],
   );
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getServerSnapshot);
   const list = useRef<HTMLUListElement>(null);
+  const restored = useRef<string | null>(null);
   const origin = preview ? savedChapterOrigin(router) : undefined;
   const returningTo = origin?.current(client, locale, observer.read().subject) ? origin.subjectId : undefined;
   useLayoutEffect(() => {
@@ -83,12 +85,21 @@ function CurrentHostedCheckpointBooks(props: Props) {
     const rows = list.current;
     const owner = observer.read().subject;
     const page = controller.returnPage(snapshot);
-    if (!rows || !owner || !previous.current(client, locale, owner) || !page) {
+    if (!rows || !owner || !page) {
       previous.retire();
       return;
     }
-    // Forward and Back can revisit the same entry. Keep its latest cursor, never a chapter address.
-    previous.page = page;
+    if (previous.current(client, locale, owner)) {
+      // Forward and Back can revisit the same entry. Keep its latest cursor, never a chapter address.
+      previous.page = page;
+      restored.current = previous.key;
+    } else {
+      // Refreshing admission can replace the just-focused list. Retire its private cursor.
+      // Only follow an already accepted return to the same visible save in this session.
+      previous.retire();
+      if (restored.current !== previous.key) return;
+      restored.current = null;
+    }
     // One checkpoint belongs to each work. A deliberate replacement changes its address and order.
     restoreHistoryReturnFocus(router, 'saved-chapters', rows, owner, (subject) =>
       Array.from(rows.querySelectorAll<HTMLAnchorElement>('a[href]')).find(
@@ -136,7 +147,11 @@ function CurrentHostedCheckpointBooks(props: Props) {
         )
           return;
         const href = link.getAttribute('href');
-        if (!href?.startsWith(`/${props.locale}/books/`) || link.origin !== link.ownerDocument.location.origin) return;
+        if (
+          (!href?.startsWith(`/${props.locale}/books/`) && !href?.startsWith(`/${props.locale}/subjects/`)) ||
+          link.origin !== link.ownerDocument.location.origin
+        )
+          return;
         const owner = observer.read();
         const page = controller.returnPage(snapshot);
         const key = router.history.location.state.__TSR_key;
@@ -158,7 +173,7 @@ function CurrentHostedCheckpointBooks(props: Props) {
               cache === client && locale === language && viewer === subject && observer.read().identity === identity,
           });
         }
-        // Keep the document. The reader loader still opens the pinned chapter under the current session.
+        // Keep this window for Back. The chapter or catalogue route checks its own admission.
         event.preventDefault();
         void router.navigate({ href });
       }}

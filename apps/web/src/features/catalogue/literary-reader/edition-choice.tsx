@@ -23,6 +23,8 @@ import { ReadingDate } from '../../pages/reading-date';
 import { RecordedBookLength } from '../../pages/recorded-book-length';
 import { CandidateValue } from '../../pages/scalar-value';
 import { fieldLabel, pageText } from '../../pages/shared';
+import { subjectViewHref } from '../../../subject/subject-href';
+import { subjectTabs } from '../../pages/views';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { subjectBody } from '../../pages/subject-read';
 import { subjectPageRealm } from '../../pages/subject-page-summary';
@@ -233,7 +235,11 @@ function editionColumn(
     body.summary.type === row.type &&
     subjectPageRealm(page) === realm &&
     (page.context?.population.kind !== 'realm' || page.context.population.id === realm);
-  return { id: row.id, heading, status, book, details, rateable };
+  const reviewsHref =
+    rateable && subjectTabs(page).some((tab) => tab.view === 'reviews')
+      ? subjectViewHref({ id: row.id, label: row.label.text }, locale, 'reviews')
+      : undefined;
+  return { id: row.id, heading, status, book, details, rateable, reviewsHref };
 }
 
 function EditionComparison({
@@ -303,7 +309,12 @@ function EditionComparison({
               const differences = notes(row).filter((note) => !other.includes(note));
               const order = ordinal(row);
               const title = editionTitle(row, locale) + (order ? ' #' + order : '');
-              return { id: row.id, title, label: differences.join(' · ') || title };
+              return {
+                id: row.id,
+                title,
+                label: differences.join(' · ') || title,
+                reviewsHref: columns[index]!.reviewsHref,
+              };
             })}
           />
         )}

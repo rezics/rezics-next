@@ -52,6 +52,7 @@ export function FavoritesList({
   moves,
   initialFilters,
   returnEntry,
+  lastSavedId,
   onVisit,
   onEditing,
   onFilters,
@@ -83,6 +84,7 @@ export function FavoritesList({
     | undefined;
   initialFilters?: FavoriteFilters | undefined;
   returnEntry?: string | undefined;
+  lastSavedId?: string | undefined;
   onVisit?: (event: MouseEvent<HTMLAnchorElement>, id: string, filters: FavoriteFilters) => void;
   onEditing?: (editing: boolean) => void;
   onFilters?: (filters: FavoriteFilters) => void;
@@ -395,7 +397,7 @@ export function FavoritesList({
               <FavoriteRow
                 key={entry.id}
                 entry={entry}
-                identity={savedIdentity(entry, entries)}
+                identity={savedIdentity(entry, entries, lastSavedId)}
                 placement={canAdd ? linkVisit : undefined}
                 expanded={actions === entry.id}
                 toggleActions={

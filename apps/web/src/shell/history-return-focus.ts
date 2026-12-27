@@ -212,9 +212,10 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
     node === document.body ||
     node === document.documentElement ||
     node === document.getElementById('main-content');
-  // Reader preferences can replace a Subject overview after its first public render.
+  // Reader preferences and admission can remount the returning subject or saved list.
   // Follow the same destination only until the next input or navigation.
   const remounts =
+    origin.scope === 'saved-chapters' ||
     origin.scope === 'book-relations' ||
     origin.scope === 'book-directory' ||
     origin.scope === 'series-overview' ||

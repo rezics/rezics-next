@@ -5,6 +5,7 @@ import type { KernelClient } from '@rezics/client';
 import { readHostedCheckpoint } from '../books/reader/checkpoint-api';
 import { createHostedCatalogueApi } from '../books/reader/native-api';
 import { editionDescriptionLabel } from '../features/pages/work-shelf';
+import { readRelatedBooks } from './hosted-checkpoint-books-read';
 import { compareHostedCheckpoint, type CheckpointUpdate } from './hosted-checkpoint-update';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
@@ -63,12 +64,19 @@ export const checkLibraryHostedChapter = createServerFn({ method: 'POST' })
     const client = kernelClient(data.locale, authorization);
     const checkpoint = await readHostedCheckpoint(client, authorization, data.subjectId, request.signal);
     if (checkpoint.state !== 'ready') return checkpoint;
-    return compareHostedCheckpoint(
+    const result = await compareHostedCheckpoint(
       createHostedCatalogueApi(client, authorization, request.signal),
       checkpoint.value,
       data.revision,
       data.locale,
     );
+    if (result.state !== 'ready' || result.next.state !== 'end') return result;
+    // Catalogue discovery must not replace the confirmed chapter result on failure.
+    const books = await readRelatedBooks(client, data.subjectId, data.locale, request.signal).catch(() => {
+      request.signal.throwIfAborted();
+      return [];
+    });
+    return { ...result, next: { state: 'end', books } };
   });
 
 /** Prepare once, before connecting or disclosing any checkpoint data to a claimed viewer. */

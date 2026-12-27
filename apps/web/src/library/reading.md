@@ -170,6 +170,20 @@ replacing the reader retires it. A stale save offers a refresh and a transport f
 [Saved updates](../stories/library/continue/library-continue.stories.tsx) follows a same-title revision and
 the return to the original link.
 
+**Find another book.** Only a confirmed end in that comparison can offer catalogue links. The end
+describes the current publication. It says nothing about completion or the reader's preferred edition.
+[Resolve one saved Subject](hosted-checkpoint-books-read.ts) under the same credentials. For an edition,
+require a single disclosed Book on a current, unfiltered Work page with a two-row lookahead. Stop on
+uncertainty, redirection or refusal. Read at most four incoming follows statements and four series
+memberships on that Book. Use only disclosed, current, non-spoiler statements and labelled targets.
+These first windows can be incomplete. Never derive reading order from a position or the first result.
+
+A sequel opens **Editions**. A series opens **Contents**. Neither changes a save or promises reading
+access. Immediate Back rereads the original list. If a fresh admission replaces an already focused list,
+discard the old cursor and follow the same visible save only while the session and focus intent hold.
+[Branching sequels](../stories/library/continue/library-continue.stories.tsx) pairs a final digital chapter
+with a paperback that still has a next chapter. Decline one sequel and choose a translation of the other.
+
 ### Keep session progress separate
 
 A saved chapter and a Progress session identify either an original document in that Catalogue (`bodyDocument`)

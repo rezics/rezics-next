@@ -12,9 +12,16 @@ Listing and expanding rows request no media bodies. Each advertised format opens
 the existing Worker authorization. Moving inspection drops the previous destinations. No new grant,
 upload or reservation is inferred from an entry.
 
+For a processing Knowledge image, the inventory has no document address. When current advice permits
+checking the upload, explain how to retry a failure in the [original editor](../../knowledge/public-reading.md#managed-image-bindings)
+or dismiss the attachment. After closing the editor, find the document in Knowledge and check for the
+image before starting a new upload. The inventory cannot recover the editor's file or insert an image.
+
 ## Removal
 
 Confirm the file by purpose, local reservation time and size. Matching rows retain the short reference.
+For a Knowledge image, explain that removal affects the uploaded file and leaves the document in place.
+The image may stop appearing wherever that file is used. The list cannot establish any particular use.
 **Check image** requests the smallest advertised derivative for this file through the same Worker route.
 The full picture fits above the final controls. A failed preview offers another explicit attempt at that
 destination. There is no automatic retry, original-file fallback or lookup of a withheld destination.
