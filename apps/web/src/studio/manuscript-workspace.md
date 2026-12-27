@@ -121,6 +121,23 @@ replacing the working copy. Saving an edit leaves every pin in place. **Review o
 update just the selected occurrence after a fresh document check against the reviewed version and a conditional
 write against the observed outline revision. The confirmation shows the reviewed table of contents title,
 which can differ from the document title and the previous placement title. The return to the outline reads the current owner and outline page.
+
+## Prepare a reading copy
+
+After **Resume draft**, finish and save your changes. Return to **Chapter drafts** or the Book.
+Open **Export .txt**, add a byline if needed and select **Choose chapters**. This reads the
+saved opening and placed versions, including older pins. Unplaced drafts stay out of the file.
+
+Suppose two chapters are called *The night watch*. Use **Shortest first** to find a likely
+stub, then open each title to read the text and compare versions. Uncheck the unfinished
+occurrence. Search and sorting leave the output in outline order. **Preview file** shows the
+actual text and the source notes at the end. If you left out chapter 13, check that 14 follows 12.
+**Change selection** returns to your choices. **Download .txt** requests a private file
+on this device. Closing clears the selection. Neither the outline nor a release changes.
+
+[Export options and limits](manuscript-contract.md#export-a-private-manuscript) ·
+[Choosing a compilation tool](../../../../docs/research/product-visits/draftdesk.md)
+
 ## Recover a save
 
 When the result is unknown, keep this visit open and choose **Retry the same operation**. Studio

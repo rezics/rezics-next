@@ -294,17 +294,17 @@
   max-height: 15vh;
   overflow: auto;
 }
-.clipper .clip-reader {
+.clipper .clip-highlight-editor {
   max-width: 66ch;
   margin-inline: auto;
 }
-.clipper .clip-copy {
+.clipper .clip-words {
+  margin-top: 10px;
   white-space: pre-wrap;
   font-size: 1rem;
   line-height: 1.8;
 }
 .clipper .clip-copy small {
-  margin-bottom: 10px;
   font-weight: 500;
 }
 .clipper .clip-copy:focus-visible {
@@ -317,5 +317,114 @@
   }
   .clipper .clip-views button {
     padding-inline: 8px;
+  }
+}
+
+.clipper .clip-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.clipper .clip-inline {
+  display: inline;
+  text-align: inherit;
+  white-space: inherit;
+  font: inherit;
+  cursor: pointer;
+  user-select: text;
+}
+.connect-app .clipper .clip-inline:not([aria-current]) mark {
+  background: var(--muted);
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--muted-foreground);
+  text-underline-offset: 3px;
+}
+.clipper .clip-inline:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.clipper .clip-marks {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 14px;
+  scroll-margin-top: 80px;
+  min-width: 0;
+}
+.clipper .clip-marks h2 {
+  margin-block-end: 6px;
+}
+.clipper .clip-marks .entry {
+  padding: 8px;
+}
+.clipper .clip-marks .entry[aria-current] {
+  background: var(--accent);
+  box-shadow: inset 3px 0 var(--primary);
+}
+.clipper .clip-line-note {
+  display: block;
+  border-inline-start: 2px solid var(--muted-foreground);
+  padding-inline-start: 8px;
+  margin-block: 6px;
+  font-weight: 400;
+}
+.clipper .clip-mark-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-block-start: 4px;
+}
+.clipper .clip-copy-option {
+  border-block-start: 1px solid var(--border);
+  margin-block-start: 12px;
+  padding-block-start: 8px;
+}
+.clipper .clip-copy-option span,
+.clipper .clip-highlight-editor blockquote {
+  white-space: pre-wrap;
+}
+@container connect (min-width: 720px) {
+  .clipper .clip-desk {
+    grid-template-columns: minmax(0, 1fr) 248px;
+    gap: 28px;
+  }
+  .clipper .clip-marks {
+    border-block-start: 0;
+    padding-block-start: 0;
+    border-inline-start: 1px solid var(--border);
+    padding-inline-start: 18px;
+    position: sticky;
+    top: 70px;
+    max-height: calc(100dvh - 100px);
+    overflow: auto;
+    align-self: start;
+  }
+}
+@container connect (width < 480px) {
+  .clipper .clip-reader .clip-status button {
+    padding-inline: 6px;
+  }
+  .clipper .clip-reader .clip-status .clip-marker-icon {
+    display: none;
+  }
+  .clipper .clip-import span {
+    display: none;
+  }
+  .clipper .clip-import {
+    width: 44px;
+    padding: 0;
+  }
+}
+
+@container connect (width < 360px) {
+  .clipper .clip-library:has(.clip-import) .clip-expand span {
+    display: none;
+  }
+  .clipper .clip-library:has(.clip-import) .clip-expand {
+    width: 44px;
+    justify-content: center;
+  }
+  .clipper .clip-reader .clip-status .row {
+    gap: 2px;
   }
 }

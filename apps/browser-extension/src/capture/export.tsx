@@ -11,6 +11,9 @@ import { Reference, NewKnowledgeNote } from './choice';
 export function ClipOptions({ clip, include, change }: ClipExportSource & { change: (value: Inclusion) => void }) {
   return (
     <div className="clip-options">
+      {!!clip.highlights?.length && (
+        <small>Highlight notes stay here. Use Copy highlights in the reader to include them.</small>
+      )}
       {clip.markdown && (
         <Check checked={include.body} set={(body) => change({ ...include, body })}>
           {clip.quote ? 'Include passage' : 'Include full text and embedded links'}

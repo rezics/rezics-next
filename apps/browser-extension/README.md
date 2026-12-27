@@ -27,7 +27,9 @@ also lists this catalogue under **REZICS Browser**. Standalone links use local s
   In the [clip library](http://127.0.0.1:6011/?path=/story/connect-web-clipper--library-tab),
   open Harbor clocks and compare its two sources. In
   [Read later](http://127.0.0.1:6011/?path=/story/connect-web-clipper--read-later),
-  switch to Read later, resume the sound walk and open a passage file from another device. In
+  switch to Read later, resume the sound walk and open a passage file from another device.
+  In [Highlights](http://127.0.0.1:6011/?path=/story/connect-web-clipper--highlights),
+  find the evening recording, mark the other take in part two and choose which words to copy. In
   [Interrupted review](http://127.0.0.1:6011/?path=/story/connect-web-clipper--interrupted-review),
   choose Sets and open Pier survey. Retry, remove the missing clip and copy without clipboard access.
 - **Scripts** opens the [manager](http://127.0.0.1:6011/?path=/story/scripts-manager--catalogue).
@@ -131,6 +133,65 @@ Otherwise the ID is empty. Invalid selections and missing or non-boolean options
 before delivery. The function grants no page, library, file, clipboard or share access.
 The host decides whether to deliver the reviewed result.
 
+## Highlights
+
+In **Web clipper → Saved**, open a passage, article or site template and
+choose **Read saved copy**. A queued copy can also open directly from
+**Read later**. Both use the text on this device. A citation alone has
+no words to mark.
+
+1. Select words within a part and choose **Highlight**. With a keyboard,
+   choose **Highlight** first and pick a line from that part. Review the
+   words, optionally add a private note and choose **Save highlight**.
+   Open the marked words to edit the note or confirm removal. To change
+   the range, remove it and mark the intended words.
+2. Choose an entry beside the article to jump to it. In the panel, the
+   count above the text jumps to the list below. Part and character
+   distinguish repeated words even on the same line. A jump leaves the
+   queue position alone. Turning a page in a queued copy updates it.
+3. Under **Saved → Highlights**, search across copies by marked words,
+   note, source, title, author or tag. **Has annotation** here looks for
+   a note on the highlight. In All clips and Read later it refers to the
+   clip's own annotation. Open a result to focus that occurrence. Back
+   retains the search and page. If the record changed in another window,
+   copy any unsaved edits and reopen the current version.
+4. Choose **Copy highlights** in the reader. Select each excerpt and
+   decide separately whether to include its note and the full source
+   address. Review the Markdown before copying, saving or sharing.
+   The title and bibliographic details travel with the excerpt. Links
+   can occur within the words themselves. Going back clears all choices.
+   The ordinary clip, set and passage file exports omit highlight notes.
+
+Highlights share the clip's lifetime and revision. Anyone using this profile
+can read them. They stay available after leaving the queue. Deleting the
+clip removes them from the profile. Other copies and downloads remain.
+No new site access, background fetch or synchronization is involved.
+[Comparison and replacement limits](../../docs/research/product-visits/clipdesk.md)
+
+### Storage and return
+
+The [reader](src/capture/reader.tsx) uses half-open UTF-16 ranges in the
+saved passage or Markdown. A title edit, resize or note edit cannot change
+that string. The displayed character number counts Unicode code points
+from one within a part. Never relocate by searching for the first equal
+string. A new capture gets a different clip ID. Live Find passage keeps
+its [separate matching rules](../../packages/web-clipper/README.md#capture-and-return).
+
+Each clip holds at most 48 non-overlapping ranges, each within a single
+part, and 512 UTF-16 units per note. The clip stores no extra quotation
+text. A write checks the revision in the existing transaction and replaces
+one bounded record. Old clips without ranges need no conversion.
+
+A clip with 21 marks exposes a failure in paging by clip alone. Seeking
+past its ID after 20 matches would lose the last one. The
+[Highlights search](src/capture/saved.ts) walks the capture timeline
+newest first and marks in text order. Its cursor includes the last start
+offset. Revisit that single clip and skip through that offset before
+continuing to older records. Keep 20 rows and a lookahead, with at most
+64 records per cancellable read. A sparse search may read the entire
+local library, checking up to 48 ranges per marked clip. It never loads
+the library into memory or requests the page.
+
 ## Read later
 
 In **Web clipper → New clip**, preview a passage, article or site template.
@@ -159,7 +220,7 @@ is plain JSON. Anyone holding it can read the citation, including title
 edits and any query or fragment, the exact passage and its position.
 No annotation, surrounding text, tags, Subject link or set membership is
 included. Move the file privately. On the receiving device choose **Read
-later → Open passage file** (**Open file** in a narrow panel). Check the source
+later → Open passage file** (the file icon in a narrow panel). Check the source
 and text before **Save on device**. A file cannot prove where the words
 came from. Without surrounding text, repeated matches on a page can be
 ambiguous. Delete the file and any other copies separately.

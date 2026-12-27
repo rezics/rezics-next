@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { ConnectStory } from '../connect-story';
 import { useRecord } from '../record';
-import { annotated, fieldJournal, readLater, sets, interrupted } from './fixtures';
+import { annotated, highlighted, fieldJournal, readLater, sets, interrupted } from './fixtures';
 import { createCapture } from './runtime';
 import { createConversations } from '../conversations/runtime';
 
@@ -15,15 +15,23 @@ const views = [
   'subjects',
   'journal',
   'later',
+  'highlights',
   'tab',
   'interrupted',
 ] as const;
+
+const sampleClips = new Map<string, typeof readLater>([
+  ['empty', []],
+  ['journal', fieldJournal],
+  ['later', readLater],
+  ['highlights', highlighted],
+]);
 
 function Clipper({ view }: { view: (typeof views)[number] }) {
   const record = useRecord();
   const [services] = useState(() =>
     createCapture(record, {
-      clips: view === 'empty' ? [] : view === 'journal' ? fieldJournal : view === 'later' ? readLater : undefined,
+      clips: sampleClips.get(view),
       sets: view === 'empty' ? [] : view === 'interrupted' ? interrupted : sets,
       failReadOnce: view === 'interrupted',
     }),
@@ -76,6 +84,17 @@ export const ReadLater: Story = {
       description: {
         story:
           'Choose Read later. Resume the sound walk, compare two copies of the same passage, then reopen a log beyond the first page.',
+      },
+    },
+  },
+};
+export const Highlights: Story = {
+  args: { view: 'highlights' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Search Highlights for “evening”. Compare the last two identical lines in the recording, mark the earlier one and review a copy without the private note.',
       },
     },
   },
