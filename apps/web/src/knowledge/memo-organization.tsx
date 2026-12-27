@@ -114,12 +114,14 @@ export function MemoOrganizationEditor({
   update,
   changed,
   reader,
+  revision,
   disabled,
 }: {
   value: OrganizationDraft;
   update: (value: OrganizationDraft) => void;
   changed: boolean;
   reader?: TagReader | undefined;
+  revision?: number;
   disabled: boolean;
 }) {
   const [composing, setComposing] = useState(false);
@@ -258,7 +260,7 @@ export function MemoOrganizationEditor({
                 : m.notes_workspace_organize()}
         </p>
         {reader && expanded && !disabled && !composing && value.tags.length < 12 && (
-          <MemoTagChoices reader={reader} input={value.input} selected={value.tags} choose={add} />
+          <MemoTagChoices key={revision} reader={reader} input={value.input} selected={value.tags} choose={add} />
         )}
       </div>
     </div>

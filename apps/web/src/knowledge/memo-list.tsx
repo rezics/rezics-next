@@ -96,6 +96,7 @@ type ListProps = {
   writeToday?: (() => void) | undefined;
   disabled?: boolean;
   revision?: number;
+  onRefresh?: () => void;
   selected?: ReadonlySet<string>;
   picker?: {
     controls: (rows: MemoSummary[]) => ReactNode;
@@ -119,6 +120,7 @@ export function MemoRows({
   hideExcerpts = false,
   disabled,
   revision = 0,
+  onRefresh,
   selected,
   picker,
   openId,
@@ -177,7 +179,8 @@ export function MemoRows({
     change({ ...base, cursor, trail: advanceTrail(address.trail, address.cursor, cursor, direction) });
   }
   function refresh() {
-    setReload((n) => n + 1);
+    if (onRefresh) onRefresh();
+    else setReload((n) => n + 1);
     move(undefined, 'first');
   }
   function emptyMessage(page: MemoPage) {
