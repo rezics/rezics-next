@@ -1,3 +1,5 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { recipeEditorEntry } from '../catalogue/recipe-editor-entry';
 import { RecipeInstructions } from './recipe-publication/instructions';
 import { stepAt } from '../../subject/step-locator';
 import { useMemo } from 'react';
@@ -168,23 +170,44 @@ export function RecipeMethod(
   const [ingredients, method] = ['schema:recipeIngredient', 'schema:recipeInstructions'].map(
     (key) => fields(props, [key])[0],
   );
-  if (!ingredients && !method && !stepAt(props.address)) return null;
+  const cooking =
+    subject.context === PAGE_GLOBAL_CONTEXT && !props.realm && (ingredients || fields(props, ['wdt:P186']).length)
+      ? recipeEditorEntry({
+          id: subject.id,
+          label: pageText(subject.labels, locale).text,
+          locale,
+          context: subject.context,
+          previous: new URL(props.address ?? '', 'https://rezics.invalid').searchParams.get('via') ?? undefined,
+        })
+      : undefined;
+  if (!ingredients && !cooking && !method && !stepAt(props.address)) return null;
   const heading = 'text-2xl font-semibold tracking-tight';
   return (
     <div
       className="grid min-w-0 gap-8 md:has-[section+section]:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]"
       data-slot="recipe-publication"
     >
-      {ingredients && (
+      {(ingredients || cooking) && (
         <section className="min-w-0 space-y-4">
           <h2 className={heading}>{m.recipe_ingredients_heading({}, { locale: locale as never })}</h2>
-          <ul className="divide-y divide-border text-base leading-relaxed">
-            {ingredients.rows.map((row) => (
-              <li key={row.id} className="py-2 first:pt-0 wrap-anywhere">
-                <CandidateValue snak={row} related={related} locale={locale} link={link} />
-              </li>
-            ))}
-          </ul>
+          {ingredients && (
+            <ul className="divide-y divide-border text-base leading-relaxed">
+              {ingredients.rows.map((row) => (
+                <li key={row.id} className="py-2 first:pt-0 wrap-anywhere">
+                  <CandidateValue snak={row} related={related} locale={locale} link={link} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {cooking && (
+            <a
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-medium underline underline-offset-4"
+              href={cooking.href}
+            >
+              <ChefHat className="size-4 shrink-0" aria-hidden="true" />
+              {m.recipe_cook_title({}, { locale: locale as never })}
+            </a>
+          )}
         </section>
       )}
       {(method || stepAt(props.address)) && (

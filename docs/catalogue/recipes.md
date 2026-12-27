@@ -118,7 +118,8 @@ original amount. The checklist never creates a candidate, saves automatically or
 
 ### Compare family versions
 
-From a Global Recipe choose **Cook or correct recipe**, then **Cooking checklist → Compare versions**.
+On a Global Recipe follow **Cooking checklist** under Ingredients or choose **Cook or correct recipe**
+in the contribution menu. Expand **Cooking checklist → Compare versions** under Selected now.
 Name A and B and add family notes. Each personal amount replaces the original quantity and its
 bounds for that version only. Enter a positive decimal in the recorded unit at the original yield.
 Both columns scale from that yield to the same requested servings. Clear a field to recover the
