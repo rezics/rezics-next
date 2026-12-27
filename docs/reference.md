@@ -17,7 +17,7 @@ Use [large-data acceptance](areas/performance.md#large-data-acceptance) for capa
 
 **Does this need a new type, a relationship or an occurrence?**
 
-[Shared index](architecture.md#reusing-the-common-index), [editing](catalogue-editing.md), [Subject pages](subject-pages.md) · [Definitions](../packages/definitions/README.md), [Semantic](../services/kernel/src/semantic/README.md)
+[Relationships and context](relationships.md), [shared index](architecture.md#reusing-the-common-index), [editing](catalogue-editing.md), [Subject pages](subject-pages.md) · [Definitions](../packages/definitions/README.md), [Semantic](../services/kernel/src/semantic/README.md)
 
 **What does a reader see after a correction?**
 
@@ -39,6 +39,9 @@ Use [large-data acceptance](areas/performance.md#large-data-acceptance) for capa
   with the [cost of the complete search](search/filtered-list-cost.md#complete-collection-visits).
 
 **Which view belongs to a community?**
+
+[Classify discussions](realm-classification.md) · [Compare editorial choices](catalogue/context.md) ·
+[Identify the rating population](catalogue/scores.md#which-book-rating-changes)
 
 [Zones](zones.md), [membership](zone-membership.md), [sections](zone-sections.md), [feeds](feeds.md) · [Communities](../services/kernel/src/community/README.md), [Realm menus](../apps/web/src/community/realm-catalogue-navigation.md)
 

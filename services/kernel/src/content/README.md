@@ -1,8 +1,13 @@
 # Content
 
-Content stores and discloses Boards, threads, Posts, revisions, documents and media.
-It also owns reporting, moderation records and in-app delivery. Follow the [request and worker bindings](composition-contract.md)
-when a change crosses HTTP, native reads and commands.
+Content owns publication policies, threads, Posts, revisions, documents, media, moderation records
+and in-app delivery. Each thread belongs to Global or one Realm. The
+[opening command](commands.ts) resolves its internal Board from the
+[place and purpose](read-publication-policy.sql). A reference in a reply stays with that Post.
+
+For a forum change, compare [Realm classification](../../../../docs/realm-classification.md)
+with the [thread acceptance cases](../../../../docs/areas/content.capabilities.md#threads-and-boards).
+Follow the [request and worker bindings](composition-contract.md) across HTTP, reads and commands.
 For [author erasure](../../../../docs/development/performance/launch-costs.md#an-author-removes-their-own-posts),
 grow the history of a single post as well as the number of posts.
 
@@ -12,8 +17,9 @@ grow the history of a single post as well as the number of posts.
    candidates. [Access](../access/README.md) evaluates permission on the current resource.
 2. Inspect the source at selection and again after enrichment. A changed parent, opening Post, Board, Realm,
    Subject or viewer can invalidate the result. Check the operation's rule for concealment, omission or retry.
-3. For a short or empty page, follow the raw candidate boundary. Where a page has a fixed scan limit,
-   keep its continuation even when all candidates were withheld. Never refill by scanning unseen history.
+3. For a short or empty page, trace the last examined candidate. Preserve a supplied continuation
+   even when all candidates were withheld. Check [tag lookahead](realm-discussions-contract.md#cost-for-realm-discussion-tags)
+   before inferring completeness. Never refill by scanning unseen history.
 4. For a write, trace the native command and receipt before checking projection, notification or cleanup.
    Replay the original key after an uncertain response. Recheck authority before returning private data.
 
@@ -21,8 +27,9 @@ grow the history of a single post as well as the number of posts.
 
 | Journey | Owner contracts |
 | --- | --- |
-| Start a discussion or find posts about a Subject | [Subject threads](discussions-contract.md), [Realm scope](realm-discussions-contract.md) |
-| Choose a Board, inspect a pin or lock replies | [Publication policy and ordering](boards-contract.md), [slow mode](slow-mode-contract.md) |
+| Publish a thread or list it by Subject in one place | [Publication](discussions-contract.md#subject-publication-by-place), [Subject threads](discussions-contract.md#subject-threads) |
+| Find a discussion across places or by Concept in a Realm | [Subject community feed](discussions-contract.md#subject-community-feed), [Realm discussion tags](realm-discussions-contract.md#realm-discussion-tags) |
+| List one place's threads, inspect a pin or lock replies | [Publication policy and ordering](boards-contract.md), [slow mode](slow-mode-contract.md) |
 | Save a draft, read a thread or return to a reply | [Drafts](drafts-contract.md), [thread pages and locations](thread-reading-contract.md), [watches and positions](watches-contract.md) |
 | Open a contribution, translation or earlier revision | [Author pages](authors-contract.md), [Post history, disclosure and deletion](revisions-contract.md) |
 | Review a work, cite a score or accept an answer | [Reviews and questions](reviews-contract.md), [Search coverage and repair](review-discovery-contract.md) |

@@ -1,21 +1,20 @@
 # Tasks for new assignments
 
-Pick one outcome below. Start from current `dev`, the linked [area brief](../../areas/README.md) and the latest
-matching evidence. Check [public scope](../../scope.md) before assigning work. If the outcome already passes,
-record the receipt with its owner and remove the entry. Otherwise give the remaining work a new task, owner
-and acceptance check. Use a fresh session and worktree for a new assignment.
+Start a fresh session and worktree from current `dev`. Check the [area brief](../../areas/README.md),
+[public scope](../../scope.md) and latest evidence. Retire a proven outcome with its receipt.
+Give remaining work a new task, owner and acceptance check.
 
 ## Open outcomes
 
-These rows identify the first remaining observation for each owner. Follow
-[maximum efficiency mode](../delivery.md#maximum-efficiency-mode) on `dev`. Keep skipped
-development checks out of the queue. Source delivery and demonstrated behavior are tracked separately.
+Use [maximum efficiency](../delivery.md#maximum-efficiency-mode). Track source and demonstrated
+behavior separately. Keep skipped checks out of the queue.
 
 | Priority | Outcome | Owner | First decisive observation |
 | --- | --- | --- | --- |
 | P1 | [REZICS interface design renewal](interface-design.md) | Product and platform owners | Compare the same complete journey on desktop and phone with typical and difficult data. |
 | P1 | [Profile privacy on Back](profile-return.md) | Profile Web | A restored document drops the withdrawn listing and cursor. |
 | P1 | [Browse and return in Books](books.md) | Zones, Web and source owners | A visitor can distinguish two editions, open one and return to the same filtered page. |
+| P1 | [Classify discussions and rate books](../../areas/content/classification.md) | Content, Semantic, Rating and Web | Remove one author reference. Keep the manager's classification and the reader's separate ratings. |
 
 ## Conditional work
 

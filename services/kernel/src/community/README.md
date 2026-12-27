@@ -1,23 +1,33 @@
 # Community
 
-A Realm is the routed identity for a community. It owns its public address, revisions, readership,
-membership, publication and governance. [Zones](../../../../docs/zones.md) have their own identity
-and authority. Start with [the public exports](index.ts) and [HTTP and worker composition](docs/composition.md).
+A Realm owns its address, membership, governance and choice of catalogue. A Realm can host
+discussions before choosing a catalogue. [Content](../content/README.md) owns the threads and
+Posts. [Zones](../../../../docs/zones.md) have their own identity and authority.
+See [Realm classification](../../../../docs/realm-classification.md) and
+[Realm acceptance](../../../../docs/areas/content.capabilities.md#realms-and-spaces).
+
+[Public exports](index.ts) · [HTTP and worker composition](docs/composition.md)
 
 ## Discover and publish
 
 - [Browse and rank Realms](docs/discovery.md) covers All, Popular, Trending, Search and the sitemap.
   [Discussion qualification](docs/discussion-publication.md) explains how source changes affect public rank.
-- [Find discussions about a Subject](docs/subject-discussions.md) using exact adoptions and configured sources.
-- [Prepare and curate a shelf](docs/publications.md), then [publish Book placements](docs/book-placements.md)
-  or repair adoption coverage.
+- [Publish a Subject](docs/publications.md) to a Realm or [place a Book](docs/book-placements.md).
+  [Category rules](realm-categories.ts) group adopted Subjects by type on the
+  [publication shelf](docs/publications.md#realm-home-publication-shelf).
+  For tags on discussion openings, follow [Content](../content/realm-discussions-contract.md#realm-discussion-tags).
+- [Find Realms related to a Subject](docs/subject-discussions.md). The
+  [directory and source settings](subject-community-realms.ts) distinguish adoption, official status
+  and inclusion of a Realm's discussions and reviews in the [Subject feed](../content/discussions-contract.md#subject-community-feed).
 
 ## Manage a Realm
 
 - [Create a Realm or change its settings](docs/settings.md), including its address and catalogue.
   [Realm Home](docs/home.md) covers presentation, optional media and rules.
-- [Check access and membership](docs/membership.md), [read My Realms](docs/my-realms.md)
-  or [inspect the roster and counts](docs/members.md). Following and joining are separate decisions.
+- [Check access and membership](docs/membership.md#realm-read-and-action-authority).
+  A moderator can publish Subjects and take down local Posts. Changing the catalogue Context
+  requires `realm:manage`. [My Realms](docs/my-realms.md) and the [roster](docs/members.md)
+  check membership separately from following.
 - [Review bans and reports](docs/bans.md), [handle succession and claims](docs/ownership.md)
   or [erase an account and manage Realm removal](docs/erasure.md).
 

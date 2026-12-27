@@ -20,9 +20,9 @@ claim. A reference group says where the evidence came from.
 | Where is the novel set? | Book Work | `wdt:P840` → Place, including a fictional one |
 | Which edition was translated? | Edition | `schema:exampleOfWork` → Work, plus its own `schema:translator` credit |
 
-Two sources may disagree. Preserve the exact statement each supports. The shared definition
-sets what can be asserted. [Catalogue review](../../../docs/catalogue/README.md) owns adoption,
-correction and disclosure.
+Two sources may disagree. Preserve the exact statement each supports. The released definition sets
+the allowed targets, qualifiers and directions. Semantic records [candidates and corrections](../../../docs/catalogue/relationships.md#current-relationship-authority).
+An [editorial Context](../../../docs/catalogue/context.md#realm-context) selects a reading.
 
 ### Reuse a Type
 
@@ -68,7 +68,7 @@ defining schema’s presentation group. Use optional `acyclic` where cycles woul
 | `order`, `derivation`, `world`, `membership`, `association` | Relations, such as a predecessor, adaptation, fictional setting, series or related work |
 | `credit` | Staff, cast and the works credited to a person or organization |
 | `appearance` | Characters on a work and works where the character appears |
-| `classification` | Concept-valued genre, tag, form, platform or other category |
+| `classification` | Genre, tag, form and platform, plus links such as a Concept’s scheme or focus |
 
 Store `wdt:P155` on the later work, `wdt:P144`, `rezics:spinOffOf` or `wdt:P8646` on the derived
 work, `schema:exampleOfWork` on the edition or qualifying release and `wdt:P179` on the series member.
@@ -76,6 +76,14 @@ work, `schema:exampleOfWork` on the edition or qualifying release and `wdt:P179`
 use an explicit holder-to-part property instead. Follow the [placement table](works.md#catalogue-parts).
 
 ### Ordering, filters and repeated roles
+
+A slot groups the candidates for one editorial selection. The display group and `multivalued`
+alone cannot identify that slot. In the bundled vocabulary, the
+[classification rule](../src/portable.ts) gives each Concept its own slot for `schema:genre`,
+`schema:keywords` and a Person’s occupation (`wdt:P106`). A game release’s
+[`schema:gamePlatform`](../catalogue/game.yaml) also accepts several Concepts, but an editor
+selects the platforms together. Keep [native addresses](../../../services/kernel/src/semantic/docs/relations.md#candidate-slots)
+and the [editor’s field selection](../../../apps/web/src/subject/relation-candidates.ts) aligned.
 
 - `relation_order` defaults to `name`. Use `date` for chronology and edition links. Position ordering
   requires an admitted `schema:position` qualifier. Series members use position.
@@ -85,7 +93,8 @@ use an explicit holder-to-part property instead. Follow the [placement table](wo
   associations to the same target. The general contributor role is `wdt:P3831`. Keep an unknown
   role in its own unqualified slot. Cast and voice credits use `wdt:P453` for the Character.
   Performer credits use the instrument for both filtering and slot identity and sort by name.
-  An editable position does not identify a placement.
+  Correcting the guitar credit leaves the piano credit intact. An editable position does not
+  identify a placement.
 
 When [a source inventory](../sources/README.md) declares `inverse: true`, put the canonical
 `term` on the related Subject with the source Subject as the value. Otherwise the source Subject

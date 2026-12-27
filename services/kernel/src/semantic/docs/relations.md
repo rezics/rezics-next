@@ -2,18 +2,22 @@
 
 [Kernel Semantic](../README.md)
 
-[Current visits](relation-visits.md) applies the read budget. For list filtering see [relation facets](../relation-facets-design.md) and [rebuilds](../relation-facet-rebuilds-design.md).
+A book’s genre, its author and an appearance by a character can all use item-valued
+statements on the Book. Find the [candidate slot](#candidate-slots) before comparing
+assertions. For a displayed value check the [selected Context](../../../../../docs/catalogue/context.md#realm-context)
+and [current disclosure](subject-reading.md#context-slot-reads).
 
-The mounted `subject.propose` operation advertises its existing fixed Global Context parent through the ordinary
-viewer-action catalogue. It still creates a revision through parent creation authorization; no resource/action
-formula changes. The generic `semantic.subject` viewer-action resolver uses the same exact native visible-Subject
-points as released Type resolvers, including custom released Types. Hidden or missing participants return native
-unreadability. The private relationship editor batches that disclosure with Context operations and independently
-reads candidate decisions and slot selection; proposal availability never grants decision or adoption authority.
+The [relationship editor](../../../../../docs/catalogue/relationships.md#current-relationship-authority)
+batches Context operations with disclosure for each participant. The `semantic.subject`
+resolver uses the same visibility checks as released Type resolvers, including custom Types.
+Hidden or missing participants remain unreadable. `subject.propose` creates a revision under
+its fixed Global Context parent. [Verdict and adoption](editing.md) require separate authority.
 
-A relation is a statement whose property is an item property and whose value is another subject. Subject-to-subject relations, credits and character appearances all use this one shape; none has a table, endpoint or read path of its own.
-
-Generic relation, reference and history exhaustion uses authored native fixtures and the actual returned candidate, acceptance and adoption heads. Incoming-link freshness is the links worker catch-up flag. Referenced labels are the per-partition summary batches. Independent public readback follows Global adoption. The existing franchise journey owns imported cross-media navigation.
+For a complete visit follow the [read budget](relation-visits.md) through the final cursor.
+Use the returned candidate and both decision heads, the Links worker’s catch-up flag and
+per-partition summary batches for labels. Read the public result independently after Global
+adoption. For list filtering see [relation facets](../relation-facets-design.md) and
+[rebuilds](../relation-facet-rebuilds-design.md).
 
 ## Withdrawing a candidate selected by a Context
 
@@ -77,15 +81,20 @@ provenance can still require an inline walk.
 
 ## Relation properties
 
-Every item property in a definition release declares how it reads in both directions:
+Read [direction and multiplicity](../../../../../packages/definitions/docs/relations.md#choose-direction-and-multiplicity)
+from the statement’s release. An item can be a reference without a `relation` descriptor.
+Even with one, `inverse: "none"` supplies no inverse label. Where an inverse exists, store
+the assertion once on the original holder. The target’s inbound projection can be rebuilt
+from that statement. Correct the holder even when the reader started at the target.
 
-- `inverse`: the property that states the same fact from the value's side, or `symmetric: true` when the fact reads the same from both sides (`same setting`, `alternative version`). A property with neither is shown only on the subject that holds the statement, and the release says so with `inverse: none`.
-- `labels` and `inverseLabels`: localized names for each direction ("Sequel" and "Prequel", "Adapted from" and "Adaptations"). A label never has to be inferred by reversing a sentence.
-- `group`: the display group a relation belongs to: `order` (prequel, sequel, parent story, side story), `derivation` (adaptation, based on, spin-off, translation, edition), `world` (same setting, alternative setting, alternative version), `membership` (series, part of, collection) or `association` (other Relations view entries); `credit` for staff and cast in Credits and Works, `appearance` for characters in Characters and Appearances, and `classification` for concept-valued facts such as genre, tags, platform, gender and form.
-- `targets`: the admitted value types, as for every item property.
-- `order`: `position` (the statement's `schema:position`), `date` (the holder's earliest `schema:datePublished`) or `name` (its default label). Missing values sort last; ties use holder id and statement id. Properties without an order retain holder-id order.
-- `filter`: one admitted item qualifier whose values select inverse pages, for example a credit role.
-- `acyclic: true` declares that the relation's effective selected graph must be acyclic.
+[Link projection](../link-changes.ts) reads each declared filter qualifier on that same
+assertion. A page can request one Subject value across those qualifiers. For example, a
+role on one credit cannot qualify another credit to the same person.
+
+An inverse page orders by the statement’s `schema:position`, the holder’s earliest
+`schema:datePublished` or its default label, according to the released `order`.
+Missing values sort last. Break ties by holder ID and statement ID. Properties without
+an order keep holder-ID order.
 
 [Position keys](../link-keys.ts) use C collation. A nonzero decimal takes 13 bytes
 plus its significant digits. Zero takes two bytes and missing sorts last in one.
@@ -93,9 +102,10 @@ The exponent precedes the digits. The terminator keeps a shorter prefix first
 for positive values and last for negative values, even when four month and day
 digits follow a year. Count both keys on a positioned mirror change.
 
-For the released `follows` relation, normalize inverse `wdt:P156` reads into the canonical `wdt:P155` direction.
-Evaluate the graph for one release and Context after applying local replacements and suppressions to inherited
-Global selections. Its vertices are canonical Subject identities. Preserve original endpoints, candidates,
+For `acyclic: true`, evaluate the effective selections in one release and Context. For the
+released `follows` relation, normalize inverse `wdt:P156` reads into the canonical `wdt:P155`
+direction. Apply local replacements, suppressions and rejections to inherited Global selections.
+The vertices are canonical Subject identities. Preserve original endpoints, candidates,
 references and history when checking for self-loops and cycles.
 
 `checkRelationClosingEdge` and `checkRelationIdentityQuotient` compute bounded witnesses from supplied effective
@@ -140,17 +150,34 @@ Global and Context extensions preserve the base Follows property and add only ne
 refuses an endpoint merge that closes a two-edge path, checks for absent custody, and retries the same request after removing one edge. After
 admission it checks that restoring the edge waits on the hold, then conflicts with the published quotient.
 
-A fact is stored once, on the side the release names as canonical. The other side is a read of the inverse, never a second statement, so the two directions cannot disagree. The inverse is served from inbound-edge rows in the target's partition, maintained from the forward statement and rebuildable from it.
+## Candidate slots
 
-The released Concept-valued `schema:genre`, `schema:keywords` and Person `wdt:P106` properties use target slots. Each Concept has its own bounded candidate selection, so a Work can have hundreds of independently reviewed labels. Classifications such as platform and Concept-to-Scheme membership retain their descriptive property slots.
+Use [`isRelationProperty`](../core/item-projection.ts) with the write release. It recognizes
+the [relation groups](../contract/item-values.ts) and the
+[three classifications selected by target](../../../../../packages/definitions/docs/relations.md#ordering-filters-and-repeated-roles).
+Those classifications require an item property targeting only `skos:Concept`. Occupation also
+requires the Person property declaration.
 
-The per-subject cap of 512 applies to descriptive facts, including labels, descriptions, aliases, classifications and every other non-relation statement. A statement is a relation when its property in the release used to write it declares a group of `order`, `derivation`, `world`, `membership`, `association`, `credit` or `appearance`, or is one of the Concept-targeted classifications above. Relation statements do not count toward that cap. The per-command limit remains 512 facts, so large casts are written across commands.
+The [candidate and adoption routes](../http/subjects.ts) must address the same slot as
+the statement writer. Keep `relationSlotForApi` and `relationSlotForStatement` aligned.
 
-Relations retain ordinary candidates, Context acceptance/adoption, revisions, disputes, references and history.
-Slots use `(subject, property, target)` plus an optional `relation.slotKey` item qualifier
-(`wdt:P161` and `wdt:P725` use `wdt:P453` for actor–character pairs). An absent key is empty. Unresolved `somevalue`
-uses its `schema:sameAs` IRI slot, otherwise the property slot, as does `novalue`. Resolution
-proposes a new target-slot candidate without moving the unresolved one.
+| Input | Selection address on the original Subject |
+| --- | --- |
+| Relation with a known target | Property and target, plus the declared `relation.slotKey` qualifier value. A missing declared key uses the empty value. |
+| Relation with `somevalue` and an absolute `schema:sameAs` IRI | Property and external IRI. Resolving the target creates a new candidate in the target’s slot and leaves the unresolved candidate in place. |
+| Other `somevalue`, `novalue` or a descriptive field | Property alone. All game platforms for a release share one selection. |
+
+On a Book, a different genre Concept gets a different slot. A new citation for the same genre
+can yield a different candidate in the same slot. On an expanded slot, the [reader](../slots.ts)
+looks up the [verdict by candidate](../slots-read-acceptance.sql) and the
+[selection by slot](../slots-read-adoption.sql), both on the original Subject in the requested
+Context. Compare the [classification cases](../../../test/semantic/classification-slots.test.ts)
+and [independent Context decisions](../../../test/semantic/decisions.test.ts).
+
+The cap of 512 descriptive facts per Subject covers labels, descriptions, aliases and statements
+for which `isRelationProperty` returns false, including platforms and Concept-to-Scheme membership. A Work
+can have hundreds of independently selected genre and keyword associations outside that count.
+The command limit remains 512 facts, so submit a large cast across commands.
 
 Book/Game `rezics:stylisticallyComparableTo` uses these same rules and citation policy, with
 `rezics:comparedWork` inverse metadata. Comparisons and Concept classifications are independent.

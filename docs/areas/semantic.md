@@ -14,7 +14,8 @@ reader can still see. [Public scope](../scope.md#public-systems) determines avai
 
 - A reader can distinguish the work, its parts, editions, releases, adaptations and participants.
   Each relationship has the right endpoints and qualifiers. Forward and inverse reading accounts
-  for projection delay and reaches every eligible result.
+  for projection delay and reaches every eligible result. Check the [unit of selection](semantic.capabilities.md#change-one-classification)
+  when changing a relationship shared by several fields or readers.
 - A contributor can find an existing identity or create the right one using a released Type.
   A reviewer can compare two sourced answers, accept a candidate in one Context and independently
   select the public value. A reader can trace the choice, correction and dispute.

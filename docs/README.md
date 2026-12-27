@@ -29,6 +29,10 @@ Start with records already held by REZICS. Each owner determines what the curren
 see. [Analytics](entity-analysis.md) compares those records and keeps a path to the evidence.
 A missing source can change a conclusion. A missing execution service need not.
 
+**Relationships.** A club can share a catalogue with another club while keeping its own
+discussions and ratings. [Identify the context](relationships.md#what-changes-with-context)
+before changing a book's genre, a score or a [discussion classification](realm-classification.md).
+
 **Books.** The [index](catalogue-editing.md) identifies the work, edition and chapter.
 A [placement](../services/kernel/src/semantic/chapter-discovery.md) locates one use of that chapter.
 [Publication](../services/kernel/src/content/hosted-chapters.md) can supply a Post revision.
