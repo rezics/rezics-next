@@ -802,3 +802,151 @@ test('a private local page drains an abandoned window and withholds its cursor o
   await expect(escaped.read(input, reserve)).rejects.toMatchObject({ code: 'index_not_ready' });
   expect(selections).toBe(2);
 });
+
+test('sparse name refills charge zero scores and keep undisclosed gaps before EOF', async () => {
+  const {
+    canonicalPopulation: _canonical,
+    scoredHomes: _scored,
+    publicationGeneration: _publication,
+    ...selection
+  } = rankObservation([], []);
+  const mask = Buffer.alloc(512);
+  mask[1] = 1 << 2; // Home 10.
+  const keys = [1, 2, 3, 4, 5].map(id);
+  const scores = new Set([id(4)]);
+  const deadline = Date.now() + 60_000;
+  const query = { populationId, authority: { actor: member }, deadline } as RealmRatingQuery;
+  const client = {
+    async query(sql: string, values: unknown[]) {
+      if (sql.includes('core.partition_coverage'))
+        return {
+          rows: [
+            {
+              placement: 'one',
+              valid: true,
+              available: true,
+              size: 1,
+              generation: 'f'.repeat(64),
+              occupied: mask,
+              published: mask,
+            },
+          ],
+        };
+      if (sql.includes('WITH RECURSIVE walk')) {
+        // The repeat allowance runs out just at the last key.
+        expect(values[1]).toBe(id(5));
+        return {
+          rows: [
+            {
+              home: 10,
+              step: 1,
+              id: null,
+              name: null,
+              lastId: null,
+              lastName: null,
+              ranked: false,
+              valid: true,
+              securityRevision: null,
+            },
+          ],
+        };
+      }
+      expect(sql).toContain('FROM semantic.subject WHERE true');
+      const lower = values[2] as string;
+      expect(values.slice(0, 2)).toEqual([true, '']);
+      const rows = keys.filter((key) => key > lower).slice(0, Number(values[3]));
+      return { rows: rows.map((id) => ({ id, partition: 10, name: null, score: null })) };
+    },
+  } as unknown as PoolClient;
+  const run = (size: number, lower: number, hideLast = false) =>
+    withLocalRankPage(
+      {
+        async selection() {
+          return selection;
+        },
+        async current() {
+          return selection;
+        },
+        async connection(_, read) {
+          return read(client);
+        },
+        async snapshot(_, read) {
+          return read(client);
+        },
+        async figures(_, batch) {
+          return batch.subject_ids.map((subjectId) => {
+            const score = scores.has(subjectId) ? '0.0000' : null;
+            return {
+              subjectId,
+              partition: 10,
+              node: 'one',
+              epoch: 1,
+              position: '7',
+              state: 'active',
+              generation: '2',
+              publication: '3',
+              covered: '2',
+              coverageRevision: '1',
+              name: null,
+              securityRevision: '1',
+              count: score ? '5' : '4',
+              mean: score,
+              score,
+              rankScore: score,
+              rankName: null,
+              priorEpoch: selection.priorEpoch,
+              priorGeneration: selection.priorGeneration,
+              revision: '1',
+              asOf: new Date(context.asOf),
+              identity: selection.questionIdentity,
+              pending: false,
+              agrees: true,
+            };
+          });
+        },
+      },
+      member,
+      populationId,
+      deadline,
+      async (observed) => {
+        const reserve: number[] = [];
+        const consume: number[] = [];
+        const page = await readRealmRatingCanonical(
+          {
+            native: {} as RealmRankOrderSource,
+            observed,
+            query,
+            context,
+            prefix: 'local-',
+            budget: {
+              reserve: (n) => reserve.push(n),
+              consume: (n) => consume.push(n),
+              window: (n) => n,
+              canProbe: () => true,
+            },
+            disclose: async (hits) => (hideLast ? hits.slice(0, -1) : hits),
+          },
+          { size, after: [null, id(lower)], ratingPhase: 'unscored' },
+        );
+        return { reserve, consume, ids: page.hits.map((hit) => hit.id), tail: page.tail };
+      },
+    );
+  expect(await run(4, 0)).toEqual({
+    local: true,
+    result: { reserve: [4, 1], consume: [1, 4], ids: [id(1), id(2), id(3), id(5)], tail: 'open' },
+  });
+  expect(await run(3, 3, true)).toEqual({
+    local: true,
+    result: { reserve: [3], consume: [1, 1], ids: [], tail: 'blocked' },
+  });
+  // The empty second seek still costs one row and one seek.
+  expect(await run(5, 0)).toEqual({
+    local: true,
+    result: { reserve: [5, 1], consume: [1, 4], ids: [id(1), id(2), id(3), id(5)], tail: 'exhausted' },
+  });
+  for (const n of [2, 3, 5]) scores.add(id(n));
+  expect(await run(4, 0)).toEqual({
+    local: true,
+    result: { reserve: [4, 1, 1], consume: [4, 1], ids: [id(1)], tail: 'exhausted' },
+  });
+});

@@ -294,16 +294,14 @@ async function readWindow(
   const points: Point[] = [];
   let skipped = 0;
   let after: Key | null = request.after;
-  // Probe at most one raw name prefix when Search reserved the full fallback.
-  // Never let repeats spend the last useful window or become a cursor.
-  if (request.phase === 'scored' || !current.priorActive || request.probe) {
-    reserve(request.limit);
-    const rows = await seek(client, current, request);
+  const inspect = async (input: Input) => {
+    reserve(input.limit);
+    const rows = await seek(client, current, input);
     const exact = await prove(rows.map((row) => row.id));
     for (const row of rows) {
       const point = exact.get(row.id);
       if (!point || point.name !== row.name || point.partition !== row.partition) throw unavailable();
-      if (request.phase === 'scored') {
+      if (input.phase === 'scored') {
         if (!point.scored || point.figure?.score !== Number(row.score)) throw unavailable();
       } else if (point.scored) {
         skipped++;
@@ -311,8 +309,27 @@ async function readWindow(
       }
       points.push(point);
     }
-    if (!skipped) return { points, skipped, exhausted: rows.length === 0 };
-    after = rows.at(-1)!;
+    // The name index covers the entire catalogue. Only a short raw SQL
+    // read proves its end here, before removing scores or applying disclosure.
+    if (input.phase === 'scored') return rows.length === 0;
+    if (rows.length < input.limit) return true;
+    const last = rows.at(-1)!;
+    after = { name: last.name, id: last.id };
+    return false;
+  };
+
+  if (request.phase === 'scored' || !current.priorActive || request.probe) {
+    let exhausted = await inspect(request);
+    if (request.phase === 'scored' || exhausted || points.length === request.limit)
+      return { points, skipped, exhausted };
+
+    // Spend at most the remaining repeat allowance, even if every extra
+    // key is scored. Keep room for all missing survivors in the local walks.
+    const limit = Math.min(request.limit - points.length, request.limit - skipped);
+    if (request.probe && limit > 0) {
+      exhausted = await inspect({ ...request, after, limit });
+      if (exhausted || points.length === request.limit) return { points, skipped, exhausted };
+    }
   }
   const rest = await complement(client, current, observed, after, request.limit - points.length, prove, reserve);
   return { points: [...points, ...rest.points], exhausted: rest.exhausted, skipped };
