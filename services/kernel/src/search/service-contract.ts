@@ -126,6 +126,11 @@ export type PublicSearchReadContext = Readonly<{
   /** Aggregate only the complete, authorized native catalogue selection. */
   geoClusters?: Readonly<{ request: GeoScopedClusterRequest; complete(page: GeoClusterPage): void }>;
   realmAuthority?: RealmRatingQuery['authority'];
+  /** Isolate an interruptible shared visit without conferring owner or reader authority. */
+  collectionVisit?: Readonly<{
+    nonce: string;
+    authorize(requireLive: () => void): Promise<void>;
+  }>;
   /** Request-only execution and current route checks for an authenticated owner's derived work. */
   collectionPreparation?: Readonly<{
     wakeSource?: true;

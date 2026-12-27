@@ -39,8 +39,16 @@ export type OrderedCollectionSource = Readonly<{
   ): Promise<WorkReceipt>;
 }>;
 
+/** Each visit reopens authority. A visitor has no authority to settle an owner command. */
+export type VisitorCollectionSource = OrderedCollectionSource &
+  Readonly<{
+    /** Recheck the live source and its visibility even when no witness survived. */
+    close(allowance: WorkAllowance): Promise<WorkReceipt>;
+  }>;
+
 export type CollectionPopulation =
   | Readonly<{ kind: 'direct'; population: CompleteCollectionPopulation }>
+  | Readonly<{ kind: 'visitor'; source: VisitorCollectionSource }>
   | Readonly<{ kind: 'ordered'; source: OrderedCollectionSource }>;
 
 /** Private order bytes compare ascending before the terminal UUID. No response fields are retained. */

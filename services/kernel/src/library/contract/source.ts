@@ -253,6 +253,8 @@ export type ReadCompleteCollection = Readonly<{
   allowance: WorkAllowance;
   /** Optional direct visitor window with one paid disclosure per occurrence. Includes EOF. */
   visitorLimit?: number;
+  /** Only readPopulation may return read-only ranges to a funded shared visit. */
+  visitorOrder?: true;
   /** Ordinary raw window including EOF, before disclosure and coalescing. */
   limit: number;
 }>;

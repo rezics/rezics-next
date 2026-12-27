@@ -361,10 +361,11 @@ export function searchRoutes<App>(
           security: [{ bearerAuth: [] }, {}],
         },
       },
-      async ({ body: input, authorize, admission, job, actor, set }) => {
+      async ({ body: input, request: httpRequest, authorize, admission, job, actor, set }) => {
         const bookTopicPreview = actor.kind === 'anonymous' && isBookTopicSample(input);
         const { emptyRecovery: recoveryPreference, facetPreview, ...body }: SearchRequestFields = input;
         const collection = hasCollectionScope(body.filter);
+        const visit = collection ? httpRequest.headers.get('search-visit') : null;
         if (collection) set.headers['cache-control'] = 'private, no-store';
         async function withFacetPreview<Page extends DiscoveryHttpPage | SearchHttpResponse>(page: Page) {
           if (!facetPreview || body.geo !== undefined) return page;
@@ -460,6 +461,7 @@ export function searchRoutes<App>(
           } else if (!publicBook) await admitSearchGroup(actor, job, 'search');
           if (geoClusters === undefined) checkSearchFields(input);
           if (collection) {
+            if (visit !== null && !/^[a-f0-9]{64}$/.test(visit)) throw new ProblemError('invalid_request');
             for (const key of ['representation', 'prepareShare', 'facetPreview', 'emptyRecoveryActions'] as const) {
               if (input[key] !== undefined)
                 throw new ProblemError('unsupported_query', { errors: [{ pointer: `/${key}`, code: 'unsupported' }] });
@@ -1030,6 +1032,9 @@ export function searchRoutes<App>(
                 : {}),
               context: {
                 emptyRecovery: !collection && body.geo === undefined,
+                ...(visit !== null && {
+                  collectionVisit: { nonce: visit, authorize: authorizeCollection },
+                }),
                 ...(collection && actor.kind === 'account' && collectionWorkClient
                   ? {
                       collectionPreparation: {
