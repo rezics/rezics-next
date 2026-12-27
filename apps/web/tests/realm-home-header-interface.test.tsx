@@ -447,11 +447,12 @@ test('a filtered Realm start keeps the localized ID and carries private cursors 
   const id = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
   const origin = '/fr/realms/by-address/reading';
   const home = '/fr/realms/' + realm;
-  const query = '?view=classification&source=managed&filters=' + id + '&sort=oldest';
+  const query = '?view=classification&source=managed&query=42%25_fix+%E7%94%B2&filters=' + id + '&sort=oldest';
   const at = origin + query + '&cursor=more';
   expect(discussionStartReturn(at, realm, 'fr', true)).toBe(home + query + '&cursor=more');
   expect(discussionStartReturn(at, realm, 'fr', false)).toBe(home + query);
   expect(discussionStartReturn(at + '&filters=' + id, realm, 'fr', true)).toBe(home);
+  expect(discussionStartReturn(at + '&query=other', realm, 'fr', true)).toBe(home);
   const linked = '?view=classification&type=schema%3ABook&subject=' + id;
   expect(discussionStartReturn(origin + linked + '&threadCursor=next', realm, 'fr', false)).toBe(home + linked);
 });

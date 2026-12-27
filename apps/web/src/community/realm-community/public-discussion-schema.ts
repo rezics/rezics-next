@@ -8,7 +8,7 @@ import type {
 import * as v from 'valibot';
 import { id, subjects } from './discussion-policy-schema';
 import { directoryPosition, isSubjectType, matchesSubjectSelection } from './linked-subject-address';
-import { validChoiceIds } from './managed-address';
+import { validChoiceIds, validManagedQuery } from './managed-address';
 
 const visit = {
   realmId: id,
@@ -36,6 +36,7 @@ const name = v.pipe(
 
 export const directoryRequest = v.strictObject({
   ...visit,
+  query: v.exactOptional(v.pipe(v.string(), v.check(validManagedQuery))),
   filters: v.exactOptional(v.pipe(v.string(), v.maxLength(1183), v.check(validChoiceIds))),
   descendants: yes,
   match: v.exactOptional(v.literal('any')),

@@ -1,4 +1,5 @@
 import type { DiscussionAssignmentInput, DiscussionClassificationsPage } from '@rezics/client';
+import { documentTextWithoutSpoilers } from '@rezics/document';
 import { fakeAdmitted } from '../fake-admissions';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
@@ -100,6 +101,14 @@ function discussionPage(params: URLSearchParams) {
   if (active?.scenario === 'none') return { status: 200, ...page, fields: [], subjects: [] };
   if (active?.scenario === 'incomplete') page.coverage = 'incomplete';
   const threadId = params.get('threadId');
+  const fold = (text: string) => text.replace(/\s+/gu, ' ').trim().toLowerCase();
+  const raw = params.get('query');
+  const term = fold(raw ?? '');
+  if (
+    raw !== null &&
+    (!term || raw.length > 256 || /\p{Cc}/u.test(raw) || threadId || params.getAll('query').length !== 1)
+  )
+    return { status: 400, code: 'invalid_request' };
   const filters = params.get('filters')?.split(',') ?? [];
   const subjectId = params.get('subjectId');
   const field = page.fields.find((row) => row.id === params.get('emptyFieldId'));
@@ -134,6 +143,12 @@ function discussionPage(params: URLSearchParams) {
         params.get('descendants') === 'yes' &&
         choices.some((id) => [comparingEditions, other].includes(id)));
     if (filters.length && !(params.get('match') === 'any' ? filters.some(matches) : filters.every(matches))) continue;
+    if (
+      term &&
+      !fold(title ?? '').includes(term) &&
+      !fold(documentTextWithoutSpoilers(item.firstPost.body)).includes(term)
+    )
+      continue;
     page.discussions.push(row);
   }
   if (threadId && !page.thread) return { status: 404 };

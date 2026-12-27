@@ -77,7 +77,7 @@ export const readPublicDiscussionClassifications = createServerFn({ method: 'GET
     return publicRead<Ready<PublicDiscussionClassificationsPage>>({ subject, locale }, async (client, fetch) => {
       const result = await client.realms({ realmId }).publicDiscussionClassifications.get({ query, fetch });
       if (result.status !== 200 || result.error)
-        return failed(result, !!(query.filters || query.emptyFieldId || query.answerStatus));
+        return failed(result, !!(query.query || query.filters || query.emptyFieldId || query.answerStatus));
       if (!matchesPublicDirectory(result.data, realmId, query)) return { kind: 'unavailable' };
       return { kind: 'ready', page: result.data };
     });

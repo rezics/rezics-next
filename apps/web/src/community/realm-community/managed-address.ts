@@ -1,7 +1,18 @@
 import type { DiscussionClassificationsQuery } from '@rezics/client';
+import { discussionQuery } from '../../threads/discussion-filter-values';
 import { directoryPosition, isSubjectId, linkedSubjectAddress, classificationHref } from './linked-subject-address';
 
 export type ManagedFilters = Omit<DiscussionClassificationsQuery, 'fieldsOnly' | 'threadId'>;
+
+export function managedQuery(input: string) {
+  const term = discussionQuery(input);
+  if (!term || !term.isWellFormed() || /\p{Cc}/u.test(term)) return;
+  return term.replace(/\s+/gu, ' ');
+}
+
+export function validManagedQuery(input: string) {
+  return managedQuery(input) === input;
+}
 
 export function choiceIds(filters?: string): string[] {
   return filters?.split(',') ?? [];
@@ -15,6 +26,7 @@ export function validChoiceIds(filters: string) {
 const keys = new Set([
   'view',
   'source',
+  'query',
   'filters',
   'match',
   'descendants',
@@ -35,6 +47,8 @@ export function managedAddress(params: URLSearchParams): ManagedFilters | undefi
   const subjectId = params.get('subject');
   const cursor = params.get('cursor');
   const answerStatus = params.get('answerStatus');
+  const query = managedQuery(params.get('query') ?? '');
+  if (params.has('query') && !query) return;
   if (params.has('questionsOnly') && params.get('questionsOnly') !== 'yes') return;
   if (answerStatus !== null && answerStatus !== 'accepted' && answerStatus !== 'no-accepted-answer') return;
   if (filters !== null && !validChoiceIds(filters)) return;
@@ -45,6 +59,7 @@ export function managedAddress(params: URLSearchParams): ManagedFilters | undefi
   if (emptyFieldId !== null && !isSubjectId(emptyFieldId)) return;
   if (cursor !== null && !directoryPosition.test(cursor)) return;
   return {
+    ...(query ? { query } : {}),
     ...(filters ? { filters } : {}),
     ...(params.has('match') ? { match: 'any' as const } : {}),
     ...(params.has('descendants') ? { descendants: 'yes' as const } : {}),
@@ -59,6 +74,7 @@ export function managedAddress(params: URLSearchParams): ManagedFilters | undefi
 
 export function managedHref(path: string, query: ManagedFilters = {}) {
   const params = new URLSearchParams({ view: 'classification', source: 'managed' });
+  if (query.query) params.set('query', query.query);
   if (query.filters) params.set('filters', query.filters);
   if (query.descendants) params.set('descendants', query.descendants);
   if (query.match) params.set('match', query.match);

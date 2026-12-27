@@ -4,11 +4,43 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import { realmDiscussionSearch, realmDiscussionsHref } from '../src/community/realm-community/discussion-address';
 import { readRealmDiscussions } from '../src/community/realm-community/discussion-reader';
+import { managedAddress, managedHref, sharedManagedHref } from '../src/community/realm-community/managed-address';
+import { admittedPublicationReturn } from '../src/threads/publication-return';
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const realmId = id(50);
 const boardId = id(60);
 const signal = new AbortController().signal;
+
+test('a managed search keeps every selection on a Thread return and shares only the first page', () => {
+  const path = '/zh-Hans/realms/' + realmId;
+  const selection = {
+    query: '甲'.repeat(256),
+    filters: Array.from({ length: 32 }, (_, n) => id(n + 100)).join(','),
+    subjectId: id(1),
+    emptyFieldId: id(2),
+    match: 'any',
+    descendants: 'yes',
+    questionsOnly: 'yes',
+    answerStatus: 'no-accepted-answer',
+    sort: 'oldest',
+  } as const;
+  const visit = { ...selection, cursor: 'x'.repeat(4096) };
+  const href = managedHref(path, visit);
+  expect(admittedPublicationReturn(href)).toBe(href);
+  expect(sharedManagedHref(path, visit)).toBe(managedHref(path, selection));
+  const params = new URL(href, 'https://rezics.invalid').searchParams;
+  expect(managedAddress(params)).toEqual(visit);
+  for (const term of ['', '  ', '\u0085', '😀'.repeat(129)]) {
+    params.set('query', term);
+    expect(managedAddress(params)).toBeUndefined();
+  }
+  params.set('query', '  model   42%_fix  ');
+  expect(managedAddress(params)).toEqual({ ...visit, query: 'model 42%_fix' });
+  params.append('query', 'other');
+  expect(managedAddress(params)).toBeUndefined();
+});
+
 const thread = (n: number) => ({
   id: id(n),
   placeId: realmId,
