@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { BookMarkedIcon, BookOpenIcon, ChevronDownIcon } from 'lucide-react';
+import { BookMarkedIcon, BookOpenIcon, ChevronDownIcon, Columns2Icon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
@@ -118,7 +118,6 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     setChoice(undefined);
     setPair(undefined);
     setResult({ state: 'denied' });
-    heading.current?.focus();
   }, []);
 
   useLayoutEffect(() => {
@@ -138,6 +137,8 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
   }, [expanded, windowPage, read, denied]);
 
   useLayoutEffect(() => {
+    // Editing locks the heading until denial retires the editor.
+    if (result?.state === 'denied') heading.current?.focus();
     const origin = returning.current;
     if (!origin || !result) return;
     returning.current = undefined;
@@ -158,6 +159,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
 
   function change(pair: Comparison | undefined) {
     if (opening || editing) return;
+    if (studying) pauseStudy();
     if (result) pending.current?.abort();
     setChoice(undefined);
     setPair(pair);
@@ -202,7 +204,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
             window: windowPage,
             target,
             source,
-            ...(source !== 'study' && pair && { comparison: pair }),
+            ...(pair && { comparison: pair }),
             ...(source === 'study' && practice && { practice }),
           },
           response.address,
@@ -221,7 +223,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
   }
 
   const page = result?.state === 'listed' ? result.page : undefined;
-  const { finder, note, editing } = useComparisonNotes({
+  const { finder, note, editing: editingNote } = useComparisonNotes({
     reader: session.subject,
     enabled: expanded && !!session.csrfToken && result?.state !== 'denied',
     admitted: !!page,
@@ -231,19 +233,20 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     check: (signal) => request({ kind: 'list' }, signal),
     denied,
   });
-  const { studyPanel, studyAction, practice } = useStudyCards({
+  const { studyPanel, studyAction, practice, studying, editing: editingCard, pauseStudy } = useStudyCards({
     reader: session.subject,
     enabled: expanded && !!session.csrfToken && result?.state !== 'denied',
     admitted: !!page,
     locale,
     resume: visit?.origin.practice,
     returning: visit?.origin.source === 'study' ? visit.origin.target : undefined,
-    opening: opening || editing,
+    opening: opening || editingNote,
     dismissBookmark: () => setChoice(undefined),
     request,
     open: (target, failed) => void select(target, { source: 'study', failed }),
     denied,
   });
+  const editing = editingNote || editingCard;
   const refresh = () => {
     heading.current?.focus();
     if (pair) setPair(pair.length === 2 ? [pair[0], pair[1]] : [pair[0]]);
@@ -302,8 +305,15 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
       {expanded && (
         <div className="min-w-0 space-y-3 pt-1" aria-busy={!result}>
           {studyPanel}
-          {finder}
-          {pair && (
+          {/* A comparison can give away the answer. Resume it with fresh reads after recall. */}
+          {studying && studyPanel && pair && (
+            <Button variant="outline" size="sm" disabled={opening || editing} onClick={pauseStudy}>
+              <Columns2Icon aria-hidden />
+              {m.library_passage_parallel_title({}, options)}
+            </Button>
+          )}
+          {!studying && finder}
+          {!studying && pair && (
             <ParallelReading
               pair={pair}
               note={note}
