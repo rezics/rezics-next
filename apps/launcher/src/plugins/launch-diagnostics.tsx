@@ -239,7 +239,11 @@ function LaunchDiagnostics({
     data.exitCode === null &&
     data.signal === null &&
     !data.output;
-  const recovery = recoveryPanel(instance, issue?.action, data?.state === 'failed' ? setup : undefined);
+  const recovery =
+    recoveryPanel(instance, issue?.action, data?.state === 'failed' ? setup : undefined) ??
+    (notStarted && instance.kind === 'local' && !instance.openSource
+      ? { panel: 'settings', label: 'Locate game', focus: 'local-settings-heading' }
+      : undefined);
 
   return (
     <section className="grid min-w-0 gap-3" aria-labelledby="launch-log-heading">
