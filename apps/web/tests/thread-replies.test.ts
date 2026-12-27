@@ -236,7 +236,9 @@ test('real composed reading Page and Pattern keep selected parent and keyboard d
             const before = await snapshot();
             expect(documentText(before), storyId).toBe('The relationship matters as much as the journey.');
             const cancel = composer.getByRole('button', { name: m.thread_reply_cancel_target() });
-            const parent = composer.getByRole('link', { name: m.thread_reply_parent() });
+            const parent = composer.getByRole('link', {
+              name: phone ? m.conversation_reply() : m.thread_reply_parent(),
+            });
             if (state === 'selected-parent') {
               expect(await cancel.isVisible(), storyId).toBe(true);
               expect(await parent.getAttribute('href')).toBe(`#post-${recordedPosts.posts[1]!.id}`);

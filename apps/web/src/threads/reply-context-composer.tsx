@@ -1,7 +1,6 @@
 import { bylineIdentity } from './byline';
 import { replyParentExcerpt } from './reply-parent-read';
 import type { RefObject } from 'react';
-import { XIcon } from 'lucide-react';
 import type { ReplyQuoteReceiver } from './reply-quote-blocks';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { PageAuthors } from '../identity/read';
@@ -20,7 +19,7 @@ export function ThreadReplyComposer({
   parents,
   authors,
   pending,
-  onCancel,
+  onReplyToThread,
   credentialMode,
   canSubmit = true,
   ...composer
@@ -31,7 +30,7 @@ export function ThreadReplyComposer({
   parents: ReplyParents;
   authors?: PageAuthors;
   pending: boolean;
-  onCancel: () => void;
+  onReplyToThread: () => void;
   onCollapse?: (hasDraft: boolean) => void;
   initialKey: string;
   initialBody?: import('@rezics/document').DocumentSnapshot;
@@ -73,6 +72,34 @@ export function ThreadReplyComposer({
   ]
     .filter(Boolean)
     .join(' · ');
+  const target =
+    parentId === null ? (
+      <p className="line-clamp-2 text-sm">
+        <span className="text-muted-foreground">{m.thread_reply_to_discussion()}</span>
+        {' · '}
+        <bdi className="font-medium">{threadTitle || m.threads_untitled()}</bdi>
+      </p>
+    ) : (
+      <ReplyContext
+        parentId={parentId}
+        parents={parents}
+        {...(authors ? { authors } : {})}
+        composerTarget
+        docked={docked}
+      />
+    );
+  const action = parentId !== null && (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="ui-control max-w-[42%] shrink px-2 leading-snug"
+      disabled={pending}
+      onClick={onReplyToThread}
+    >
+      {m.thread_reply_cancel_target()}
+    </Button>
+  );
   return (
     <PostComposer<CreatedPost>
       destination={destination || m.threads_untitled()}
@@ -89,37 +116,7 @@ export function ThreadReplyComposer({
         credentialMode,
       ])}
       slowModeCredentialMode={credentialMode}
-      replyContext={
-        parentId === null || !canSubmit ? null : (
-          <div
-            className="mb-1 flex min-w-0 items-start max-md:items-center gap-2 [overflow-wrap:anywhere] [&_[data-slot=reply-context]]:mb-0 [&_[data-slot=reply-context]]:space-y-0"
-            role="status"
-            aria-atomic="true"
-          >
-            <div className="min-w-0 flex-1">
-              <ReplyContext
-                parentId={parentId}
-                parents={parents}
-                {...(authors ? { authors } : {})}
-                composerTarget
-                docked={docked}
-              />
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="ui-touch-target"
-              title={m.thread_reply_cancel_target()}
-              disabled={pending}
-              onClick={onCancel}
-            >
-              <XIcon aria-hidden="true" />
-              <span className="sr-only">{m.thread_reply_cancel_target()}</span>
-            </Button>
-          </div>
-        )
-      }
+      replyDelivery={canSubmit ? { target, action } : undefined}
     />
   );
 }

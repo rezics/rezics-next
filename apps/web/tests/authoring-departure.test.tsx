@@ -74,7 +74,8 @@ test('default thread composers preserve drafts on Stay, allow Leave and success 
           pending={false}
           focusRequest={0}
           onPendingChange={() => undefined}
-          onCancel={() => undefined}
+          credentialMode="session"
+          onReplyToThread={() => undefined}
           onSubmit={async (command) => {
             replyCalls.push(structuredClone(command));
             return { ok: false as const, reason: 'unavailable' as const };
