@@ -1,7 +1,7 @@
 import type { BenchmarkReport } from '@rezics/document/benchmark-reports';
 import type { BenchmarkDetail } from '@rezics/document/benchmark-tasks';
 import type { BenchmarkCommand } from '@rezics/document/benchmarks';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { reportIdentity } from './report-score';
 import { m } from '../paraglide/messages.js';
 import type { Labels } from '../subject/public-labels';
 import { date, modes, number } from './shared';
@@ -22,7 +22,10 @@ export function PublicationSummary({
   item: Publication | BenchmarkReport | BenchmarkDetail;
   labels?: Labels | undefined;
 }) {
-  const name = (id: string) => labels?.get(id) || shortenIdentifier(id);
+  const { name } = reportIdentity(
+    'method' in item ? [item.subjectId, ...item.results.map((result) => result.releaseId)] : [item.subjectId],
+    labels ?? new Map(),
+  );
   return (
     <span className="grid min-w-0 gap-1 text-sm text-foreground wrap-anywhere">
       {'method' in item ? (

@@ -126,6 +126,17 @@ function publication({ source, citation }: BenchmarkReport) {
   return { links, locator };
 }
 
+/** A reader can check the disclosed fields before asking the custodian to compare sources. */
+export function benchmarkReportMismatches(first: BenchmarkReport, second: BenchmarkReport) {
+  const mismatches: BenchmarkReportComparison['mismatches'] = [];
+  for (const key of ['subjectId', 'method', 'metric', 'unit', 'origin'] as const)
+    if (canonical(first[key]) !== canonical(second[key])) mismatches.push(key);
+  if (first.lowerIsBetter === undefined || first.lowerIsBetter !== second.lowerIsBetter) mismatches.push('direction');
+  if (!first.conditions || !second.conditions || canonical(first.conditions) !== canonical(second.conditions))
+    mismatches.push('conditions');
+  return mismatches;
+}
+
 /** Compare disclosed observations. The account check belongs to the custodian, never to a display name. */
 export function compareBenchmarkReports(
   first: BenchmarkReport,
@@ -137,12 +148,7 @@ export function compareBenchmarkReports(
     if (duplicateReleaseIndex(report.results) !== -1 || report.origin !== reportOrigin(report))
       throw new TypeError('Ambiguous benchmark report');
   }
-  const mismatches: BenchmarkReportComparison['mismatches'] = [];
-  for (const key of ['subjectId', 'method', 'metric', 'unit', 'origin'] as const)
-    if (canonical(first[key]) !== canonical(second[key])) mismatches.push(key);
-  if (first.lowerIsBetter === undefined || first.lowerIsBetter !== second.lowerIsBetter) mismatches.push('direction');
-  if (!first.conditions || !second.conditions || canonical(first.conditions) !== canonical(second.conditions))
-    mismatches.push('conditions');
+  const mismatches = benchmarkReportMismatches(first, second);
   const aSource = publication(first);
   const bSource = publication(second);
   const sameSource =

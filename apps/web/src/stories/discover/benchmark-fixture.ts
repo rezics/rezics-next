@@ -321,6 +321,7 @@ export function prepareBenchmarks(
     | 'submission'
     | 'limits'
     | 'reports'
+    | 'sameReleaseNames'
     | 'samePublisher'
     | 'repeatedEvidence'
     | 'reportRetry'
@@ -331,6 +332,9 @@ export function prepareBenchmarks(
     | 'expiredReports'
     | 'sparseReports',
 ) {
+  // The two names coincide, but only one of these releases appears in both reports.
+  const names = new Map(labels);
+  if (scenario === 'sameReleaseNames') names.set(id(14), names.get(kestrel)!);
   let retry = scenario === 'retry';
   let expire = scenario === 'expiredReports';
   const positions = new Map<string, { scope: string; start: number; sparse: boolean; seen?: boolean }>();
@@ -378,7 +382,7 @@ export function prepareBenchmarks(
     }
     if (url.origin === window.location.origin && url.pathname === '/api/search/suggestions') {
       const term = url.searchParams.get('q')?.toLowerCase();
-      const subjects = [...labels]
+      const subjects = [...names]
         .filter(([, label]) => term && label.toLowerCase().includes(term))
         .map(([key, label]) => ({
           id: key,
@@ -481,7 +485,7 @@ export function prepareBenchmarks(
       }
       if (url.pathname === '/v1/subjects/previews') {
         const previews = (url.searchParams.get('ids') ?? '').split(',').flatMap((key) => {
-          const value = labels.get(key);
+          const value = names.get(key);
           if (!value) return [];
           const benchmark = key < kestrel;
           const summary = {
@@ -495,7 +499,7 @@ export function prepareBenchmarks(
         return Response.json({ previews });
       }
       const subject = /^\/v1\/subjects\/([^/]+)$/.exec(url.pathname)?.[1];
-      const label = subject && labels.get(subject);
+      const label = subject && names.get(subject);
       if (label)
         return Response.json({
           subject: { id: subject, context: PAGE_GLOBAL_CONTEXT, labels: { en: label } },
