@@ -3,7 +3,7 @@ import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/library-published-logs.json';
-import type { PublishedLog } from '../src/library/logs-read';
+import type { PublishedLog } from '../src/library/activity/logs/logs-read';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -29,12 +29,12 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-  const { MyLogsPageView } = await import('../src/library/my-logs-page');
+  const { MyLogsPageView } = await import('../src/library/activity/logs/my-logs-page');
   const { subjectOf } = await import('../src/library/reads');
   const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
   const { extractLocaleFromUrl, getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
-  const { fullDateTime } = await import('../src/threads/byline');
+  const { fullDateTime } = await import('../src/threads/byline-time');
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main');

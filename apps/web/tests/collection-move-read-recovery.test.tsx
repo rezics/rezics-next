@@ -1,7 +1,7 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
 import * as start from '../.storybook/react-start';
-import type { MoveChoices, MovePlacements } from '../src/library/collection-move-read';
+import type { MoveChoices, MovePlacements } from '../src/library/collections/editor/collection-move-read';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -25,10 +25,10 @@ for (const name of [
   });
 }
 const { createRoot } = await import('react-dom/client');
-const reads = await import('../src/library/collection-move-read');
-const destinationReads = await import('../src/library/collection-read');
-const { CollectionMoveChooser } = await import('../src/library/collection-move-chooser');
-import type { CollectionMoveChoice } from '../src/library/collection-move-chooser';
+const reads = await import('../src/library/collections/editor/collection-move-read');
+const destinationReads = await import('../src/library/collections/reader/collection-read');
+const { CollectionMoveChooser } = await import('../src/library/collections/editor/collection-move-chooser');
+import type { CollectionMoveChoice } from '../src/library/collections/editor/collection-move-chooser';
 const { m } = await import('../src/paraglide/messages.js');
 
 afterAll(async () => {

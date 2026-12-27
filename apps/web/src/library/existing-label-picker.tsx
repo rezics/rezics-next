@@ -5,7 +5,7 @@ import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { useSession } from './application';
 import { readSubjectLabelPage } from './labels-actions';
-import { normalizeShelfLabelPrefix } from './shelf-label-input';
+import { normalizeShelfLabelPrefix } from './shelf/shelf-label-input';
 import type { LibraryLabelSummary } from './subject-labels.ts';
 
 /** A label and its revision come from the same viewer-bound result. Never match a name implicitly. */

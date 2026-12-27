@@ -16,15 +16,13 @@ const labels: ToolbarProps['labels'] = {
   filter: 'Filter',
   clearFilters: 'Clear filters',
   removeFilter: 'Remove filter',
-  layout: 'Layout',
-  grid: 'Grid',
+  show: 'Show',
   list: 'List',
   table: 'Table',
   controls: 'Shelf controls',
-  density: 'Density',
-  small: 'Small',
-  medium: 'Medium',
-  large: 'Large',
+  small: 'Small covers',
+  medium: 'Medium covers',
+  large: 'Large covers',
   select: 'Select items',
   view: 'View',
   items: 'items',
@@ -72,14 +70,11 @@ function ToolbarExample(args: ToolbarProps) {
         args.onClearFilters();
       }}
       layout={layout}
-      onLayoutChange={(value) => {
-        setLayout(value);
-        args.onLayoutChange(value);
-      }}
       density={density}
-      onDensityChange={(value) => {
-        setDensity(value);
-        args.onDensityChange(value);
+      onViewChange={(nextLayout, nextDensity) => {
+        setLayout(nextLayout);
+        setDensity(nextDensity);
+        args.onViewChange(nextLayout, nextDensity);
       }}
     />
   );
@@ -97,7 +92,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'One Sort menu changes the field and direction. View controls layout, density and table columns. The same commands open in sheets on touch screens.',
+          'One Sort menu changes the field and direction. View changes the cover size or switches to a list or table. Show changes the visible table columns. The same commands open in sheets on touch screens.',
       },
     },
   },
@@ -116,9 +111,8 @@ const meta = {
     onRemoveFilter: fn(),
     onClearFilters: fn(),
     layout: 'grid',
-    onLayoutChange: fn(),
     density: 'medium',
-    onDensityChange: fn(),
+    onViewChange: fn(),
     onSelect: fn(),
     count: 12,
   },
@@ -135,7 +129,7 @@ export const Configurable: Story = {};
 
 export const LongLabels: Story = {
   args: {
-    labels: { ...labels, view: 'Change the shelf layout and density', select: 'Select multiple shelf entries' },
+    labels: { ...labels, view: 'Choose how to display this collection', select: 'Select multiple shelf entries' },
     active: [{ key: 'series', label: 'TheUnabridgedChroniclesOfTheCityBeyondTheNorthernMountains' }],
   },
   decorators: [

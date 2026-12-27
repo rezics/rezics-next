@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import { useLibraryWorkspaceAdmission } from '../library-workspace-admission';
+import { useLibraryWorkspaceAdmission } from '../workspace/library-workspace-admission';
 import type { VndbVisit } from '../personal-list-import/visit';
 import { getLocale } from '../../paraglide/runtime.js';
 import { useFollowingReturn } from '../following-reading/return';
-import type { ShelfLayout, ShelfSize } from '../shelf-params';
+import type { ShelfLayout, ShelfSize } from '../shelf/shelf-params';
 import type { ImportLibraryRead } from './read';
 import { readImportLibrary } from './server';
 import { ImportLibraryView } from './view';

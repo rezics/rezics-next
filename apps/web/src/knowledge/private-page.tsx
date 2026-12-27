@@ -1,3 +1,4 @@
+import { ActionBar } from '@rezics/ui/toolbar';
 import { ImportNotebookPage } from './notebook-page-import';
 import { InsertSavedMemo } from './memo-insert';
 import { useNotebookMemoReader, type NotebookMemoReader } from './memo-source';
@@ -2859,7 +2860,10 @@ function PrivateKnowledgeEditor({
             }
           }}
         >
-          <div className="sticky top-[var(--shell-header-height,0px)] z-10 flex min-w-0 flex-wrap items-center justify-between gap-1 border-b border-border bg-background py-1">
+          <ActionBar
+            label={m.library_entry_actions({ title: head.title }, options)}
+            className="sticky top-[var(--shell-header-height,0px)] z-10 justify-between gap-1 border-b border-border bg-background py-1"
+          >
             <div className="flex min-w-0 flex-1 basis-24 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
               {((!reviewHead && (requiresHeadReview || showRevisionFailure)) || readbackIssue) && (
                 <Button
@@ -2910,7 +2914,7 @@ function PrivateKnowledgeEditor({
                 </Button>
               </div>
             )}
-          </div>
+          </ActionBar>
           {requireUnshared && documentReceipt && (
             <p role="status" className="text-sm text-muted-foreground">
               {m.knowledge_memo_insert_saved({}, options)}

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { admitHistory, historyPaths, historySearch } from '../src/library/progress-history-windows/coordinates';
+import { admitHistory, historyPaths, historySearch } from '../src/library/activity/progress/progress-history-windows/coordinates';
 
 test('history movement carries admitted sibling positions after producer recovery', () => {
   expect(

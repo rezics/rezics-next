@@ -1,9 +1,9 @@
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { loadMineCollectionsForOwner } from '../src/library/mine-collections';
+import { loadMineCollectionsForOwner } from '../src/library/collections/directory/mine-collections';
 import collection from '../src/kernel/recorded/library-collection.json';
 import members from '../src/kernel/recorded/library-collection-members.json';
-import type { CollectionPreview } from '../src/library/collection-preview';
+import type { CollectionPreview } from '../src/library/collections/directory/collection-preview';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 

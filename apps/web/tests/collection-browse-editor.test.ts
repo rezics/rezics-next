@@ -3,15 +3,15 @@ import { createKernelClient } from '@rezics/client';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { createElement, type ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { CollectionBrowseRow, CollectionPreview, type CollectionBrowseRecord } from '../src/library/collection-browser';
+import { CollectionBrowseRow, CollectionPreview, type CollectionBrowseRecord } from '../src/library/collections/directory/collection-browser';
 import {
   applyCollectionMemberEditPlan,
   buildCollectionMemberEditPlan,
   CollectionMemberList,
-} from '../src/library/collection-editor';
-import { collectionMemberRatio, reorderCollectionMembers } from '../src/library/collection-presentation';
-import { loadEditableCollectionPage } from '../src/library/collection-load';
-import { loadMineCollectionsForOwner } from '../src/library/mine-collections';
+} from '../src/library/collections/editor/collection-editor';
+import { collectionMemberRatio, reorderCollectionMembers } from '../src/library/collections/collection-presentation';
+import { loadEditableCollectionPage } from '../src/library/collections/reader/collection-load';
+import { loadMineCollectionsForOwner } from '../src/library/collections/directory/mine-collections';
 import type { CollectionMember } from '../src/library/reads';
 import { routes as filterRoutes, collectionFilterStoryId } from '../src/kernel/fake/collection-filters';
 import { routes, setCollectionStoryMode } from '../src/kernel/fake/collection-page-stories';

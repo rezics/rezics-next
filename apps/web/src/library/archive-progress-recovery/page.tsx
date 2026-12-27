@@ -22,7 +22,7 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref, getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
-import type { ProgressChoices } from '../progress-profile';
+import type { ProgressChoices } from '../activity/progress/progress-profile';
 import { ArchiveRecoveryDeparture } from '../archive-collection-recovery/departure';
 import { archiveFileFromCustody, bindArchiveCustodyOwner, completedArchiveFor } from '../private-export/custody';
 import { ArchiveRecoveryDestinations } from '../private-export/destinations';

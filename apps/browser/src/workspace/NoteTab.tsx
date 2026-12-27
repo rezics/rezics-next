@@ -1,4 +1,5 @@
 import { ListRow } from '@rezics/ui/list-row';
+import { ActionBar } from '@rezics/ui/toolbar';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -139,37 +140,43 @@ export function NoteTab({ id }: { id: string }) {
         if (!stale) void save();
       }}
     >
-      <header className="section-head border-b pb-3">
-        <a
-          className="inline-flex min-h-11 min-w-0 items-center gap-2 font-semibold"
-          href="./index.html?section=knowledge"
-          onClick={(event) => {
-            if (!dirty || event.metaKey || event.ctrlKey || event.shiftKey) return;
-            event.preventDefault();
-            report('Save or discard your draft before returning to Knowledge.');
-          }}
+      <header className="mb-3 border-b pb-3">
+        <ActionBar
+          label="Research note"
+          context={
+            <a
+              className="inline-flex min-h-11 min-w-0 items-center gap-2 font-semibold"
+              href="./index.html?section=knowledge"
+              onClick={(event) => {
+                if (!dirty || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                event.preventDefault();
+                report('Save or discard your draft before returning to Knowledge.');
+              }}
+            >
+              <RezicsMark product="browser" />
+              <span className="min-w-0">
+                Knowledge
+                <small className="block truncate">
+                  <bdi>{active?.name}</bdi>
+                </small>
+              </span>
+            </a>
+          }
         >
-          <RezicsMark product="browser" />
-          <span className="min-w-0">
-            Knowledge
-            <small className="block truncate">
-              <bdi>{active?.name}</bdi>
-            </small>
-          </span>
-        </a>
-        {note && (
-          <div className="actions ms-auto">
-            <small role="status">{pending ? 'Saving…' : dirty ? 'Unsaved' : 'Saved on this device'}</small>
-            {draft && (
-              <Button variant="ghost" className="ui-control" disabled={pending} onClick={() => show('discard')}>
-                Discard
+          {note && (
+            <div className="actions ms-auto justify-end">
+              <small role="status">{pending ? 'Saving…' : dirty ? 'Unsaved' : 'Saved on this device'}</small>
+              {draft && (
+                <Button variant="ghost" className="ui-control" disabled={pending} onClick={() => show('discard')}>
+                  Discard
+                </Button>
+              )}
+              <Button className="ui-control" disabled={!canSave} onClick={save}>
+                {stale && space ? 'Save a copy' : 'Save'}
               </Button>
-            )}
-            <Button className="ui-control" disabled={!canSave} onClick={save}>
-              {stale && space ? 'Save a copy' : 'Save'}
-            </Button>
-          </div>
-        )}
+            </div>
+          )}
+        </ActionBar>
       </header>
       {space && active && active.id !== space.id && (
         <p role="status" className="mb-4">

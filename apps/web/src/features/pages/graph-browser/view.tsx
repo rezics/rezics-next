@@ -1,10 +1,11 @@
+import { ViewPair } from '@rezics/ui/view-menu';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { IdentifierDetail } from '../../../resource-identifier';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Network, Table2 } from 'lucide-react';
 import { ContentItemTitleLink } from '@rezics/ui/content-item';
 import { ResourceDetails } from '../../../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { pickText } from '@rezics/composition';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -1381,6 +1382,14 @@ export function GraphBrowserPage({
     );
   }
 
+  // The same statement may be much higher in the table than in the diagram.
+  const previousView = useRef(viewMode);
+  useLayoutEffect(() => {
+    if (previousView.current === viewMode) return;
+    previousView.current = viewMode;
+    if (selectionConfirmed) visibleSelection(selected)?.scrollIntoView?.({ block: 'nearest' });
+  }, [viewMode, selectionConfirmed, selected]);
+
   function returnToSelection() {
     const opener = lastSelection.current;
     const target =
@@ -1666,30 +1675,19 @@ export function GraphBrowserPage({
             <>
               <ListToolbar
                 className="max-lg:sticky max-lg:top-[var(--shell-rail-top,0px)] z-10 border-b bg-background py-1"
-                label={m.graph_explore_view({}, o)}
+                label={m.graph_explore_title({}, o)}
                 view={
-                  <>
-                    <Button
-                      type="button"
-                      variant={viewMode === 'list' ? 'default' : 'outline'}
-                      className={actionClass}
-                      aria-pressed={viewMode === 'list'}
-                      aria-controls={workspaceId}
-                      onClick={() => setViewMode('list')}
-                    >
-                      {m.graph_explore_list({}, o)}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={viewMode === 'diagram' ? 'default' : 'outline'}
-                      className={actionClass}
-                      aria-pressed={viewMode === 'diagram'}
-                      aria-controls={workspaceId}
-                      onClick={() => setViewMode('diagram')}
-                    >
-                      {m.graph_explore_diagram({}, o)}
-                    </Button>
-                  </>
+                  <div aria-controls={workspaceId}>
+                    <ViewPair<'list' | 'diagram'>
+                      label={m.graph_explore_view({}, o)}
+                      value={viewMode}
+                      options={[
+                        { value: 'list', label: m.graph_explore_list({}, o), icon: <Table2 /> },
+                        { value: 'diagram', label: m.graph_explore_diagram({}, o), icon: <Network /> },
+                      ]}
+                      onValueChange={setViewMode}
+                    />
+                  </div>
                 }
                 actions={
                   <Button

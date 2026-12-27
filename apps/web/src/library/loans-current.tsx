@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useSession } from './application';
-import { useLibraryWorkspaceAdmission } from './library-workspace-admission';
+import { useLibraryWorkspaceAdmission } from './workspace/library-workspace-admission';
 import { SessionRecoveryPage } from '../session';
 import { personalRead } from '../session/reading-policy';
 import { Button } from '@rezics/ui/shadcn/button';

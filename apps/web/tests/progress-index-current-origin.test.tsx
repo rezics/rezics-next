@@ -1,15 +1,15 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, type ReactNode } from 'react';
-import type { CurrentViewerProgressIndex } from '../src/library/progress-server';
+import type { CurrentViewerProgressIndex } from '../src/library/activity/progress/progress-server';
 import type {
   ProgressFailure,
   ProgressFinishInput,
   ProgressStartInput,
   ProgressRecorded,
   ProgressStarted,
-} from '../src/library/progress-reads';
-import type { ProgressChoices } from '../src/library/progress-profile';
+} from '../src/library/activity/progress/progress-reads';
+import type { ProgressChoices } from '../src/library/activity/progress/progress-profile';
 import type { EntityPickerProps } from '@rezics/ui/entity-picker';
 
 // UNRUN: composed cache/callback regressions for the controller; no native or browser proof.
@@ -69,11 +69,9 @@ mock.module('../src/kernel/exposure', () => ({
   Exposure: ({ operation, children }: { operation: string; children: ReactNode }) =>
     useOperation(operation) ? children : null,
 }));
-mock.module('../src/threads/composer', () => ({
-  csrfHeaders: () => {
-    throw new Error('Use the actual cache credential');
-  },
-}));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => {
+  throw new Error('Use the actual cache credential');
+});
 type Kind = 'start' | 'complete' | 'abandon';
 type Result = ProgressStarted | ProgressRecorded | ProgressFailure;
 const writes: {
@@ -89,7 +87,7 @@ function command(kind: Kind, input: { data: ProgressStartInput | ProgressFinishI
   writes.push({ kind, ...input, headers: input.headers, work });
   return work.promise;
 }
-mock.module('../src/library/progress-server', () => ({
+mock.module('../src/library/activity/progress/progress-server', () => ({
   startProgressSession: (input: { data: ProgressStartInput; headers?: unknown }) => command('start', input),
   finishProgressSession: (input: { data: ProgressFinishInput; headers?: unknown }) => command(input.data.action, input),
   readCurrentViewerProgressIndex: (input: { data: unknown }) => {
@@ -145,7 +143,7 @@ mock.module('@rezics/ui/shadcn/radio-group', () => ({
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { CurrentViewerProgressIndexPage } = await import('../src/library/progress-page');
+const { CurrentViewerProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });

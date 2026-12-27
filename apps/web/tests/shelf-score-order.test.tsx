@@ -6,19 +6,19 @@ import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
-import { shelfHref, validateShelfSearch } from '../src/library/shelf-params';
+import { shelfHref, validateShelfSearch } from '../src/library/shelf/shelf-params';
 import type { ComponentProps } from 'react';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 afterAll(() => mock.restore());
-const { readEntryPage } = await import('../src/library/entries-read');
-const { ShelfScoreUnavailable } = await import('../src/library/shelf-view');
-const { SortControls } = await import('../src/library/entries-current');
+const { readEntryPage } = await import('../src/library/shelf/entries-read');
+const { ShelfScoreUnavailable } = await import('../src/library/shelf/shelf-view');
+const { SortControls } = await import('../src/library/shelf/entries-current');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { resolveShelfPresentation, unsupportedShelfSorts, shelfOrderFromLibrary } =
-  await import('../src/library/shelf-preferences');
+  await import('../src/library/shelf/shelf-preferences');
 
 test('saved score intent survives both directions, per-state defaults and explicit address replacement', () => {
   const saved = {

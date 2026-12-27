@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { insightsSearch, insightsDiaryHref } from '../src/library/reading-insights/address';
-import { receiveInsights, readInsights } from '../src/library/reading-insights/native';
-import { readingInsightsExample } from '../src/library/reading-insights/story-values';
+import { insightsSearch, insightsDiaryHref } from '../src/library/activity/statistics/reading-insights/address';
+import { receiveInsights, readInsights } from '../src/library/activity/statistics/reading-insights/native';
+import { readingInsightsExample } from '../src/library/activity/statistics/reading-insights/story-values';
 
 // The real generated client serializes the only native request; no substitute client route is used.
 test('one admitted overview request preserves all five panel values and exact diary operands', async () => {

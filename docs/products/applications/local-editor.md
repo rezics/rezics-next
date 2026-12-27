@@ -48,9 +48,29 @@ You can’t undo back to the previous manuscript. The first **Save** asks for a 
 
 ## When another program changed the file
 
-Your edits stay open. Choose **Compare** to review the version on disk when available.
-If the editor shows a recovery copy beside your manuscript, check that copy as well.
-Use **Save As** to preserve your edits separately before combining them.
+If **Save** reports a change on disk, choose **Compare**. **Your edits** shows
+your current draft. **File on disk** shows the text the editor found when you
+tried to save. If you see **Recovery copy** instead, check the copy at the path
+shown beside your manuscript. The selected file may already contain your edits.
+
+- Press **Right** for the next change or **Left** for the previous one. Each
+  side shows its own line numbers and nearby text, even under repeated headings.
+  An **Insertion** appears only on the right, a **Deletion** only on the left.
+  A **Replacement** shows the two readings side by side.
+- **Tab** to either passage and scroll it with **Up** or **Down**. For changes
+  in spacing alone, dots show spaces, arrows show tabs and labels such as
+  `[CRLF]` and `[LF]` show line endings. **Full text** shows the original text.
+  Choose **Show changes** to return to the same passage.
+- **Go to Source** moves the cursor to the changed lines or the gap in your
+  draft. **Cancel** or **Esc** closes the comparison without moving the cursor
+  or writing either version. Reopen **Compare** to include further edits.
+
+Large files, extensive changes or a long wait can limit the comparison to full
+text. Use the page arrows under each version to read it independently. If the
+other version is unreadable, you can still keep your draft.
+
+Choose **Save a Copy** or **Save As** and pick a new name before combining
+changes yourself. The editor opens your saved copy and leaves existing files alone.
 
 Saving on disk leaves the [website](web.md) unchanged. To prepare a hosted book,
 start a draft in [Studio](../creation/studio.md). Its [shared editor](editor.md)

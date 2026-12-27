@@ -106,16 +106,13 @@ test('supplied Continue retry stays inside the shared shell main and does not em
   }
 });
 
-test('Library navigation appears once in the desktop rail and the shell does not add a page heading', async () => {
+test('the shared shell exposes one current Continue link alongside the unavailable list', async () => {
   const frame = await mount(true, { state: 'unavailable', reason: 'missing-binding' });
   try {
     const main = frame.host.querySelector('main')!;
-    expect(frame.host.querySelectorAll('[data-library-navigation]')).toHaveLength(1);
-    expect(main.querySelector('[data-library-navigation]')).toBeNull();
-    expect(
-      frame.host.querySelector('[data-shell-context-navigation] a[aria-current="page"]')?.getAttribute('href'),
-    ).toBe('/en/library/continue');
-    expect([...main.querySelectorAll('h1')].some((node) => node.textContent === m.library_continue())).toBe(false);
+    const current = within(frame.host).getByRole('link', { name: m.library_continue(), current: 'page' });
+    expect(current.getAttribute('href')).toBe('/en/library/continue');
+    expect(main.contains(current)).toBe(false);
     expect(main.textContent).toContain(m.library_continue_unavailable());
   } finally {
     await frame.close();

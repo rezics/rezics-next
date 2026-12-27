@@ -1,5 +1,5 @@
 import { m } from '../../paraglide/messages.js';
-import type { CollectionTypeOption } from '../collection-presentation';
+import type { CollectionTypeOption } from '../collections/collection-presentation';
 
 /** Confirm the owner's pending choice without exposing an internal Type identifier. */
 export function CollectionPresentationSummary({

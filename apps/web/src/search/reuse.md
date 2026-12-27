@@ -64,7 +64,7 @@ When the Library cannot represent a search, still offer [a link](#query-sharing)
 
 Search owns the [Library action port](library-action-port.tsx). The Library application host installs
 its native adapter once for saving executed searches and following configured Concepts.
-Library owns the [rule presentation boundary](../library/saved-query-results.md#rule-presentation-boundary).
+Library owns the [rule presentation boundary](../library/collections/reader/saved-query-results.md#rule-presentation-boundary).
 Search supplies [the condition editor](saved-query-condition-input.tsx) and
 [public Collection adapters](public-collection-directory/index.ts) through those public ports.
 Keep the pure [directory contract](contracts/collection-directory.ts) and

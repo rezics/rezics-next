@@ -373,8 +373,11 @@ test(
         const frame = page.url();
         const options = { locale };
         const menu = page.getByRole('dialog', { name: m.library_nav_selector({}, options), exact: true });
-        const selector = menu.getByRole('link', { name: collection.title, exact: true });
-        const href = `/${locale}/collections/${collection.id}`;
+        const phone = size === 'phone390';
+        const shortcuts = phone ? menu : page.locator('[data-library-navigation]');
+        const selector = shortcuts.getByRole('link', { name: collection.title, exact: true });
+        const returnTo = new URLSearchParams({ returnTo: `/${locale}/library/collections` });
+        const href = `/${locale}/collections/${collection.id}?${returnTo}`;
         expect(await selector.getAttribute('href')).toBe(href);
 
         const checkCollection = async () => {
@@ -397,14 +400,12 @@ test(
         await backToLibrary();
 
         // A private shortcut has no authorized detail recording. Do not substitute the last successful window.
-        const phone = size === 'phone390';
         if (phone) {
           const name = `${m.library_nav_tracked_entries({}, options)} ${m.library_nav_selector({}, options)}`;
           await page.getByRole('button', { name, exact: true }).click();
         }
-        const shortcuts = phone ? menu : page.locator('[data-library-navigation]');
         await shortcuts.getByRole('link', { name: unavailable.title, exact: true }).click();
-        const missing = `/${locale}/collections/${unavailable.id}`;
+        const missing = `/${locale}/collections/${unavailable.id}?${returnTo}`;
         await atRoute(page, 'Signed In', missing);
         await page.getByRole('note').filter({ hasText: missing }).waitFor();
         await page.getByRole('heading', { level: 1, name: m.not_found_heading({}, options) }).waitFor();

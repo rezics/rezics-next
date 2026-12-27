@@ -1,10 +1,10 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { LibraryApplicationBoundary } from '../src/session/library-application';
-import { describe, expect, mock, spyOn, test } from 'bun:test';
+import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
-import type { PinMutation } from '../src/library/pins-actions';
-import type { LibraryPinsRead } from '../src/library/pins-read';
-import type { PinControlMode, usePinControlActions } from '../src/library/pin-control';
+import type { PinMutation } from '../src/library/workspace/pins-actions';
+import type { LibraryPinsRead } from '../src/library/workspace/pins-read';
+import type { PinControlMode, usePinControlActions } from '../src/library/workspace/pin-control';
 import { m } from '../src/paraglide/messages.js';
 
 // Only the session, admission and pin operations use test transports.
@@ -16,7 +16,7 @@ mock.module('../src/session/query', () => ({ sessionQuery, useSession: () => vie
 mock.module('../src/kernel/exposure', () => ({
   useOperation: (operation: string) => (operation === 'library_pin.put' ? putAdmitted : removeAdmitted),
 }));
-mock.module('../src/library/library-workspace-admission', () => ({
+mock.module('../src/library/workspace/library-workspace-admission', () => ({
   useLibraryWorkspaceAdmission: () => ({
     store: {
       read: () => ({ viewer: 0 }),
@@ -26,7 +26,12 @@ mock.module('../src/library/library-workspace-admission', () => ({
     value: { viewer: 0, granted: [putAdmitted, removeAdmitted], dispatch: [0, 0] },
   }),
 }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'X-CSRF-Token': viewer.csrfToken }) }));
+const csrf = spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'X-CSRF-Token': viewer.csrfToken ?? '',
+}));
+afterAll(() => {
+  csrf.mockRestore();
+});
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -47,7 +52,7 @@ function transport(operation: 'put' | 'delete', input: Input) {
   calls.push(call);
   return call.promise;
 }
-mock.module('../src/library/pins-actions', () => ({
+mock.module('../src/library/workspace/pins-actions', () => ({
   pinCollection: (input: Input) => transport('put', input),
   unpinCollection: (input: Input) => transport('delete', input),
 }));
@@ -72,7 +77,7 @@ const labels = () => ({
   down: m.library_pin_move_down(),
 });
 let observed: Control;
-const { usePinControlActions: useActions, PinControlNotice } = await import('../src/library/pin-control');
+const { usePinControlActions: useActions, PinControlNotice } = await import('../src/library/workspace/pin-control');
 function Probe(props: Props) {
   observed = useActions(props);
   return (

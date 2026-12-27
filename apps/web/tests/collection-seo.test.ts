@@ -1,8 +1,8 @@
 import { expect, mock, test } from 'bun:test';
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.com' } }));
-const { collectionPageHead } = await import('../src/library/collection-page-head');
+const { collectionPageHead } = await import('../src/library/collections/reader/collection-page-head');
 const { Route } = await import('../src/routes/collections/$id');
-const { collectionPageQuery, viewerCollectionPageQuery } = await import('../src/library/collection-queries');
+const { collectionPageQuery, viewerCollectionPageQuery } = await import('../src/library/collections/collection-queries');
 
 test('public collection head describes its locale, card, members and breadcrumb graph', () => {
   const head = collectionPageHead(

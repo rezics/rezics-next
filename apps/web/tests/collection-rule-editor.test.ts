@@ -4,8 +4,8 @@ import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { parseFilter } from '@rezics/filter';
-import { CollectionRuleEditor, RuleEditLink } from '../src/library/collection-rule-editor';
-import { loadCollectionRule, loadRuleChoices, unavailableRuleChoices } from '../src/library/collection-rule-read';
+import { CollectionRuleEditor, RuleEditLink } from '../src/library/collections/editor/rules/collection-rule-editor';
+import { loadCollectionRule, loadRuleChoices, unavailableRuleChoices } from '../src/library/collections/editor/rules/collection-rule-read';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
 import { isSignedInPath } from '../src/session/guard';
@@ -13,7 +13,7 @@ import active from '../src/kernel/recorded/definitions-active.json';
 import release from '../src/kernel/recorded/definitions-release.json';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { submitCollectionRule, validateRuleWrite } = await import('../src/library/collection-rule-actions');
+const { submitCollectionRule, validateRuleWrite } = await import('../src/library/collections/editor/rules/collection-rule-actions');
 const key = '10000000-0000-4000-8000-000000000001';
 const filter = parseFilter({
   and: [

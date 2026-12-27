@@ -3,8 +3,8 @@ import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createContext, useContext, useLayoutEffect, useSyncExternalStore } from 'react';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/library-published-logs.json';
-import type { MyLogsPage } from '../src/library/my-logs';
-import type { MyLogsViewerHistory } from '../src/library/logs-server';
+import type { MyLogsPage } from '../src/library/activity/logs/my-logs';
+import type { MyLogsViewerHistory } from '../src/library/activity/logs/logs-server';
 
 // UNRUN: real mounted presentation/current-viewer regressions. DOM geometry is not layout proof.
 mock.module('@tanstack/react-start', () => start);
@@ -25,16 +25,16 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider, useSearch } =
   await import('@tanstack/react-router');
-const { MyLogsPageView, MyLogsCurrentViewer } = await import('../src/library/my-logs-page');
-const { MyLogsWindowNavigation } = await import('../src/library/my-logs-window-navigation');
-const { myLogsSearch } = await import('../src/library/my-logs');
-const server = await import('../src/library/logs-server');
+const { MyLogsPageView, MyLogsCurrentViewer } = await import('../src/library/activity/logs/my-logs-page');
+const { MyLogsWindowNavigation } = await import('../src/library/activity/logs/my-logs-window-navigation');
+const { myLogsSearch } = await import('../src/library/activity/logs/my-logs');
+const server = await import('../src/library/activity/logs/logs-server');
 const { subjectOf } = await import('../src/library/reads');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale, localizeUrl, deLocalizeUrl } = await import('../src/paraglide/runtime.js');
-const { fullDateTime } = await import('../src/threads/byline');
+const { fullDateTime } = await import('../src/threads/byline-time');
 const { default: userEvent } = await import('@testing-library/user-event');
 const user = userEvent.setup({ document: window.document });
 afterAll(async () => {

@@ -20,6 +20,7 @@
     --muted: var(--wash);
     --ring: var(--primary);
     container-type: inline-size;
+    container-name: connect;
     min-height: 100dvh;
     margin: 0;
     background: var(--paper);
@@ -200,7 +201,7 @@
     cursor: pointer;
     min-height: 28px;
   }
-  .shell [data-slot='button']:not(.entry, .ui-touch-target) {
+  .shell [data-slot='button']:not(.entry, .ui-touch-target, .ui-control-sm, .ui-control) {
     white-space: normal;
     min-height: 30px;
     height: auto;
@@ -239,20 +240,35 @@
   .entry small {
     margin-top: 4px;
   }
-  .record-actions {
+  /* Connect can share a tab with a sets rail. Keep selection inside its list. */
+  .shell [data-slot='selection-bar'] {
     position: sticky;
     z-index: 2;
     top: 0;
-    background: var(--surface);
-    padding-block: 8px;
+    padding: 6px 0;
+    border-top: 0;
     border-bottom: 1px solid var(--line);
   }
-  .record-actions > [role='status'] {
-    flex-basis: 68px;
+  .shell [data-slot='selection-bar'] > [aria-live] {
+    flex: 1 0 68px;
   }
-  .record-actions > .row {
-    gap: 3px;
-    margin-inline-start: auto;
+  .shell [data-slot='selection-bar'] > div {
+    gap: 4px;
+  }
+  @container connect (width < 360px) {
+    .shell [data-slot='selection-bar'] button {
+      padding-inline: 8px;
+    }
+  }
+  @media (width < 48rem), (pointer: coarse) {
+    .shell :is(.listing, .clip-page) label.check {
+      min-width: 44px;
+      min-height: 44px;
+      justify-content: center;
+    }
+    .shell .stack > label.check {
+      min-height: 44px;
+    }
   }
   .record-row :is(.entry, input) {
     scroll-margin-block: 110px;

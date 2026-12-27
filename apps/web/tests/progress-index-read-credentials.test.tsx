@@ -1,7 +1,7 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
-import type { CurrentViewerProgressIndex } from '../src/library/progress-server';
+import type { CurrentViewerProgressIndex } from '../src/library/activity/progress/progress-server';
 import type {
   ProgressFailure,
   ProgressFinishInput,
@@ -9,7 +9,7 @@ import type {
   ProgressRecorded,
   ProgressStarted,
   ProgressStartInput,
-} from '../src/library/progress-reads';
+} from '../src/library/activity/progress/progress-reads';
 import type { EntityPickerProps } from '@rezics/ui/entity-picker';
 
 const { Window } = await import('happy-dom');
@@ -57,11 +57,9 @@ mock.module('../src/session/query', () => ({
   sessionQuery,
   useSession: () => useQuery<Viewer>(sessionQuery).data ?? { state: 'unknown', subject: null, csrfToken: null },
 }));
-mock.module('../src/threads/composer', () => ({
-  csrfHeaders: () => {
-    throw new Error('Use current authority');
-  },
-}));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => {
+  throw new Error('Use current authority');
+});
 mock.module('@rezics/ui/entity-picker', () => ({
   EntityPicker: ({ value }: EntityPickerProps) => <div>{value?.map((item) => item.title).join(', ')}</div>,
 }));
@@ -94,7 +92,7 @@ function command(input: { data: ProgressStartInput | ProgressFinishInput; header
 const choices = mock(() => {
   throw new Error('Recovery must not look up profiles');
 });
-mock.module('../src/library/progress-server', () => ({
+mock.module('../src/library/activity/progress/progress-server', () => ({
   startProgressSession: command,
   finishProgressSession: command,
   readProgressChoices: choices,
@@ -105,14 +103,14 @@ mock.module('../src/library/progress-server', () => ({
   },
 }));
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-const { progressIndexAdmission } = await import('../src/library/progress-index-origin');
+const { progressIndexAdmission } = await import('../src/library/activity/progress/progress-index-origin');
 const buttons = await import('@rezics/ui/shadcn/button');
-const serverFunctions = await import('../src/library/progress-server');
+const serverFunctions = await import('../src/library/activity/progress/progress-server');
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { within, userEvent } = await import('storybook/test');
-const { CurrentViewerProgressIndexPage } = await import('../src/library/progress-page');
+const { CurrentViewerProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale, localizeUrl, deLocalizeUrl } = await import('../src/paraglide/runtime.js');
 const id = (n: number) => `019a1b2c-3d4e-7f00-8a00-${String(n).padStart(12, '0')}`;

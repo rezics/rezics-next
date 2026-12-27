@@ -16,7 +16,7 @@ import {
 } from './bulk-operation-presentation';
 import { OperationItem, OutcomeTitle, itemLabel } from './bulk-operation-item';
 import { OperationSummary } from './bulk-operation-recovery-summary';
-import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
+import { EntryRestoreFeedback, EntryUndoForm } from './shelf/entry-undo';
 import type { BulkUndoOutcome } from './bulk-operation-undo-evidence';
 import { undoOffer, type UndoAttempt, type UndoState } from './bulk-operation-undo';
 

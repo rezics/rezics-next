@@ -3,9 +3,9 @@ import { afterAll, expect, mock, test } from 'bun:test';
 import { act, StrictMode, useLayoutEffect } from 'react';
 import type { ReactNode } from 'react';
 import type { GatedOperation } from '../src/kernel/exposure';
-import type { PublishedLog, PublishedLogPage } from '../src/library/logs-read';
-import type { ProgressDetailOrigin } from '../src/library/progress-session';
-import type { ProgressSessionPage } from '../src/library/progress-reads';
+import type { PublishedLog, PublishedLogPage } from '../src/library/activity/logs/logs-read';
+import type { ProgressDetailOrigin } from '../src/library/activity/progress/progress-session';
+import type { ProgressSessionPage } from '../src/library/activity/progress/progress-reads';
 import { profileSession } from '../src/kernel/fake/progress-profiles';
 import recording from '../src/kernel/recorded/library-published-logs.json';
 
@@ -33,16 +33,15 @@ mock.module('../src/kernel/exposure', () => ({
   Exposure: ({ operation, children }: { operation: GatedOperation; children: ReactNode }) =>
     admitted.has(operation) ? children : null,
 }));
-mock.module('../src/library/logs-server', () => ({ publishProgressLog: publish }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => null }));
+mock.module('../src/library/activity/logs/logs-server', () => ({ publishProgressLog: publish }));
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { ProgressLogs } = await import('../src/library/logs-progress');
+const { ProgressLogs } = await import('../src/library/activity/logs/logs-progress');
 const { subjectOf } = await import('../src/library/reads');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale, deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
-const { fullDateTime } = await import('../src/threads/byline');
+const { fullDateTime } = await import('../src/threads/byline-time');
 const { within } = await import('@testing-library/dom');
 const { default: userEvent } = await import('@testing-library/user-event');
 const originalLocale = getLocale();

@@ -6,7 +6,7 @@ import {
   changePersonalLibraryEntry,
   removePersonalLibraryEntry,
   restorePersonalLibraryEntry,
-} from '../src/library/entries-read';
+} from '../src/library/shelf/entries-read';
 import { libraryEntryFormResponse } from '../src/library/entry-form';
 
 let stack: NativeWebStack;

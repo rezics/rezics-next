@@ -8,9 +8,9 @@ import {
   libraryNavigationEntries,
   libraryNavigationMenuEntries,
   type LibraryDestination,
-} from '../src/library/library-nav';
-import type { BuiltinCollectionRecord } from '../src/library/builtin-collections';
-import type { LibraryPin, LibraryPinsRead } from '../src/library/pins-read';
+} from '../src/library/workspace/library-nav';
+import type { BuiltinCollectionRecord } from '../src/library/workspace/builtin-collections';
+import type { LibraryPin, LibraryPinsRead } from '../src/library/workspace/pins-read';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import collectionRecording from '../src/kernel/recorded/library-collection.json';
@@ -44,7 +44,7 @@ function expectSelectorName(navigation: string, visibleTitle: string) {
   expect(purpose!.textContent).toBe(m.library_nav_selector());
 }
 
-test('desktop rail shows eight shortcuts, keeps unavailable identities and offers one All Collections link', () => {
+test('the rail keeps the supplied order and unavailable identities across the eight-pin disclosure', () => {
   for (const unavailableIndex of [0, 3, 8]) {
     const pins: LibraryPinsRead = {
       state: 'loaded',
@@ -86,11 +86,15 @@ test('desktop rail shows eight shortcuts, keeps unavailable identities and offer
     const html = renderToStaticMarkup(
       createElement(LibraryNavigation, { current: 'collections', pins, collections: [], locale: 'en' }),
     );
-    expect(html.match(/data-library-pin=/g)).toHaveLength(8);
-    expect(html.match(/href="\/en\/library\/collections"/g)).toHaveLength(1);
-    expectSelectorName(html, m.library_more());
-    expect(html).toContain(m.library_nav_all_collections());
-    expect(html).not.toContain(`href="/en/collections/collection-${unavailableIndex}"`);
+    const rail = renderedDocument(html);
+    const rows = [...rail.querySelectorAll<HTMLElement>('[data-library-pin]')];
+    expect(rows.map((row) => row.dataset.libraryPin)).toEqual(pins.pins.map((pin) => pin.collectionId));
+    expect(rows.filter((row) => !row.closest('details'))).toHaveLength(8);
+    expect(rows[8]!.closest('details')?.querySelector('summary')?.textContent).toContain(
+      m.library_workspace_more_pins(),
+    );
+    expect(rows[unavailableIndex]!.querySelector('a, button, [tabindex]')).toBeNull();
+    expect(rail.querySelectorAll('a[href="/en/library/collections"]')).toHaveLength(1);
   }
 });
 
@@ -122,7 +126,6 @@ test('only an explicit pin promotes a state Collection, and an unavailable pin c
   const initial = libraryNavigationEntries('tracked', { state: 'closed' }, collections, 'en');
   expect(initial.primary.map((entry) => entry.id)).toEqual(['tracked', 'continue', 'collections', 'liked']);
   expect(initial.overflow.map((entry) => entry.id)).toEqual(['reading']);
-  expect(initial.tools.map((entry) => entry.id)).toEqual(['exploration', 'insights', 'goals', 'logs', 'follow-counts']);
   const pins: LibraryPinsRead = {
     state: 'loaded',
     revision: 2,
@@ -132,35 +135,21 @@ test('only an explicit pin promotes a state Collection, and an unavailable pin c
       { collectionId: liked.id, target: null },
     ],
   };
-  const model = libraryNavigationEntries({ collectionId: reading.id }, pins, collections, 'en', true);
+  const model = libraryNavigationEntries({ collectionId: reading.id }, pins, collections, 'en');
   expect(model.pinned.map((entry) => entry.id)).toEqual(['reading', 'liked']);
   expect(model.pinned[0]).toMatchObject({ current: true, href: '/en/collections/reading' });
   expect(model.pinned[1]?.href).toBeUndefined();
   expect(model.primary.map((entry) => entry.id)).toEqual(['tracked', 'continue', 'collections']);
   expect(model.overflow).toEqual([]);
-  expect(model.tools.map((entry) => entry.id)).toContain('progress');
-  expect(model.tools.find((entry) => entry.id === 'history')?.href).toBe('/en/library/history?returnTo=%2Fen%2Flibrary');
 });
 
-test('exploration stays reachable independently of reading sessions and collection availability', () => {
-  for (const progressAvailable of [true, false]) {
-    const tools = libraryNavigationMenuEntries('exploration', { state: 'denied' }, [], 'ja', progressAvailable);
-    expect(tools.filter((entry) => entry.type === 'link' && entry.current)).toEqual([
-      { type: 'link', label: m.atlas_entry_exploration(), href: '/ja/library/exploration', current: true },
-    ]);
-  }
-});
-
-test('Shared Library selector accessible name includes actual selected visible title without losing navigation focus or private pin semantics', () => {
+test('the public Collection selector exposes the selected title and purpose in every locale', () => {
   const previousLocale = getLocale;
   try {
     for (const locale of locales) {
       overwriteGetLocale(() => locale);
       const collection = collectionRecording.collection;
       const cases: { current: LibraryDestination; collections: BuiltinCollectionRecord[]; title: string }[] = [
-        { current: 'tracked', collections: [], title: m.library_nav_tracked_entries() },
-        { current: 'continue', collections: [], title: m.library_continue() },
-        { current: 'collections', collections: [], title: m.library_nav_all_collections() },
         { current: { collectionId: collection.id }, collections: [collection], title: collection.title },
         {
           current: { collectionId: 'liked' },
@@ -173,8 +162,7 @@ test('Shared Library selector accessible name includes actual selected visible t
         const html = renderToStaticMarkup(
           createElement(LibraryNavigation, { current, collections, locale, pins: { state: 'closed' } }),
         );
-        expectSelectorName(html, typeof current === 'object' ? title : m.library_more());
-        if (typeof current === 'string') expect(html).toContain(renderToStaticMarkup(title));
+        expectSelectorName(html, title);
       }
     }
   } finally {
@@ -182,45 +170,7 @@ test('Shared Library selector accessible name includes actual selected visible t
   }
 });
 
-test('selected overflow and unavailable pins retain actual titles, current destinations and one shared selector label', () => {
-  const collection = collectionRecording.collection;
-  const pins: LibraryPinsRead = {
-    state: 'loaded',
-    revision: 17,
-    next: 'signed-next-page',
-    pins: [
-      { collectionId: 'unavailable', target: null },
-      ...Array.from({ length: 7 }, (_, index): LibraryPin => ({
-        collectionId: `pin-${index}`,
-        target: { id: `pin-${index}`, title: `Reading list ${index}`, membershipKind: 'curated' },
-      })),
-      { collectionId: collection.id, target: collection },
-    ],
-  };
-  const before = structuredClone(pins);
-  for (const [collectionId, title] of [
-    [collection.id, collection.title],
-    ['unavailable', m.library_pin_unavailable()],
-  ] as const) {
-    const current = { collectionId };
-    const html = renderToStaticMarkup(
-      createElement(LibraryNavigation, { current, pins, collections: [], locale: 'en' }),
-    );
-    expect(html).not.toContain('data-shell-context-navigation');
-    expectSelectorName(html, title);
-    const { primary, pinned, tools, overflow } = libraryNavigationEntries(current, pins, [], 'en');
-    const selected = [...primary, ...pinned, ...tools, ...overflow].filter((entry) => entry.current);
-    expect(selected).toHaveLength(1);
-    expect(selected[0]).toMatchObject({ id: collectionId, label: title });
-    expect(selected[0]!.href).toBe(
-      collectionId === 'unavailable' ? undefined : `/en/collections/${encodeURIComponent(collectionId)}`,
-    );
-    expect(html).not.toContain('href="/en/collections/unavailable"');
-    expect(pins).toEqual(before);
-  }
-});
-
-test('Collection overflow keeps every real Library destination and unavailable pin without adding a mutation', () => {
+test('the public reader menu keeps canonical Collection links and unavailable pins separate from private activity', () => {
   const previousLocale = getLocale;
   const pins: LibraryPinsRead = {
     state: 'loaded',
@@ -243,13 +193,17 @@ test('Collection overflow keeps every real Library destination and unavailable p
     for (const locale of locales) {
       overwriteGetLocale(() => locale);
       const current = { collectionId: collectionRecording.collection.id };
-      const { primary, pinned, tools, overflow } = libraryNavigationEntries(current, pins, collections, locale);
       const entries = libraryNavigationMenuEntries(current, pins, collections, locale);
       const links = entries.filter((entry) => entry.type === 'link');
-      const expected = [...primary, ...pinned, ...tools, ...overflow].filter((entry) => entry.href);
-      expect(links).toHaveLength(expected.length);
-      for (const entry of expected)
-        expect(links).toContainEqual({ type: 'link', label: entry.label, href: entry.href, current: entry.current });
+      const collectionLink = (id: string) => `/${locale}/collections/${encodeURIComponent(id)}`;
+      expect(links.map((entry) => entry.href)).toEqual([
+        `/${locale}/library`,
+        `/${locale}/library/continue`,
+        `/${locale}/library/collections`,
+        collectionLink('liked'),
+        ...pins.pins.filter((pin) => pin.target).map((pin) => collectionLink(pin.collectionId)),
+        collectionLink(current.collectionId),
+      ]);
       expect(links.filter((entry) => entry.current)).toEqual([
         {
           type: 'link',
@@ -258,8 +212,6 @@ test('Collection overflow keeps every real Library destination and unavailable p
           current: true,
         },
       ]);
-      expect(links.map((entry) => entry.href)).toContain(`/${locale}/library/logs`);
-      expect(links.map((entry) => entry.href)).toContain(`/${locale}/library/follow-counts`);
       expect(entries.filter((entry) => entry.type !== 'link')).toEqual([
         {
           type: 'item',
@@ -269,20 +221,6 @@ test('Collection overflow keeps every real Library destination and unavailable p
           onSelect: expect.any(Function),
         },
       ]);
-      expect(
-        renderToStaticMarkup(createElement(LibraryNavigationNotice, { pins: { state: 'unavailable' } })),
-      ).toContain(renderToStaticMarkup(m.library_pin_read_failed()));
-      expect(renderToStaticMarkup(createElement(LibraryNavigationNotice, { pins: { state: 'preparing' } }))).toContain(
-        renderToStaticMarkup(m.library_navigation_loading()),
-      );
-      expect(renderToStaticMarkup(createElement(LibraryNavigationNotice, { pins: { state: 'denied' } }))).toContain(
-        renderToStaticMarkup(m.library_pin_denied()),
-      );
-      expect(
-        renderToStaticMarkup(
-          createElement(LibraryNavigationNotice, { pins: { state: 'closed', platformClosed: true } }),
-        ),
-      ).toContain(renderToStaticMarkup(m.library_subject_closed()));
     }
     expect({ pins, collections }).toEqual(before);
   } finally {
@@ -300,6 +238,8 @@ test('navigation notices keep pin precedence and distinguish empty, preparing an
         [{ pins: empty }, null],
         [{ pins: { state: 'closed' } }, null],
         [{ pins: { state: 'preparing' } }, m.library_navigation_loading()],
+        [{ pins: { state: 'unavailable' } }, m.library_pin_read_failed()],
+        [{ pins: { state: 'closed', platformClosed: true } }, m.library_subject_closed()],
         [{ pins: empty, collectionsState: 'preparing' }, m.library_navigation_loading()],
         [{ pins: empty, collectionsState: 'unavailable' }, m.library_collections_unavailable()],
         [{ pins: empty, collectionsState: 'error' }, m.library_collections_unavailable()],

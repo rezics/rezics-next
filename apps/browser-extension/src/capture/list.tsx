@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { SelectionBar } from '@rezics/ui/selection-bar';
+import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -202,50 +204,59 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
               <Expand aria-hidden /> Open in tab
             </a>
           )}
-          <Button size="icon-sm" variant="ghost" aria-label="Refresh saved clips" onClick={() => refresh(version + 1)}>
+          <Button
+            size="icon-sm"
+            className="ui-touch-target"
+            variant="ghost"
+            aria-label="Refresh saved clips"
+            onClick={() => refresh(version + 1)}
+          >
             <RefreshCw />
           </Button>
         </div>
       </div>
       <div className="clip-shelf">
         <div className="stack">
-          <div className="row clip-tools">
-            <div className="search">
-              <Search size={16} aria-hidden />
-              <Input
-                ref={search}
-                type="search"
-                aria-label="Search saved clips"
-                placeholder="Search clips"
-                maxLength={4096}
-                value={query}
-                onChange={(e) => filter(filters, e.currentTarget.value)}
+          <ListToolbar
+            label="Find saved clips"
+            className="clip-tools"
+            filters={
+              <>
+                <div className="search">
+                  <Search size={16} aria-hidden />
+                  <Input
+                    ref={search}
+                    type="search"
+                    aria-label="Search saved clips"
+                    placeholder="Search clips"
+                    maxLength={4096}
+                    value={query}
+                    onChange={(e) => filter(filters, e.currentTarget.value)}
+                  />
+                </div>
+                <ToolbarButton
+                  label="Filters"
+                  icon={<SlidersHorizontal />}
+                  compact
+                  aria-expanded={expanded}
+                  aria-pressed={filtered}
+                  onClick={() => expand(!expanded)}
+                />
+              </>
+            }
+            actions={
+              <ToolbarButton
+                className="clip-set-toggle"
+                label="Sets"
+                icon={<Folders />}
+                aria-label="Research sets"
+                title="Research sets"
+                aria-expanded={sets}
+                aria-pressed={sets}
+                onClick={() => browse(!sets)}
               />
-            </div>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label="Filters"
-              title="Filters"
-              aria-expanded={expanded}
-              aria-pressed={filtered}
-              onClick={() => expand(!expanded)}
-            >
-              <SlidersHorizontal />
-            </Button>
-            <Button
-              className="clip-set-toggle"
-              size="sm"
-              variant="ghost"
-              aria-label="Research sets"
-              title="Research sets"
-              aria-expanded={sets}
-              aria-pressed={sets}
-              onClick={() => browse(!sets)}
-            >
-              <Folders aria-hidden /> Sets
-            </Button>
-          </div>
+            }
+          />
           {expanded && (
             <div className="clip-filters">
               <ChoiceField
@@ -295,27 +306,42 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
         </div>
         <div className="stack clip-results">
           {!!ids.length && (
-            <div className="clip-status">
-              {set && (
-                <strong dir="auto">
-                  {set.name}
-                  {!unchanged(selection) && ' · Unsaved changes'}
-                </strong>
+            <SelectionBar
+              ariaLabel="Selected clips"
+              count={ids.length}
+              label={(count) => (
+                <>
+                  <strong>{count} selected</strong>
+                  {!!hidden && !loading && <small>{hidden} selected elsewhere</small>}
+                </>
               )}
-              <div className="row justify-between">
-                <span role="status">{ids.length} selected</span>
-                <div className="row">
-                  <Button size="sm" variant="ghost" onClick={() => choose([])}>
-                    Clear
-                  </Button>
-                  <Button size="sm" ref={reviewButton} onClick={() => start(selection)}>
-                    Review <ArrowRight aria-hidden />
-                  </Button>
-                </div>
-              </div>
-              {!!hidden && !loading && <small>{hidden} selected elsewhere</small>}
-              {ids.length === setLimit && <small>Selection full. Remove a clip to add another.</small>}
-            </div>
+              statusMessage={
+                (set || ids.length === setLimit) && (
+                  <>
+                    {set && (
+                      <strong dir="auto">
+                        {set.name}
+                        {!unchanged(selection) && ' · Unsaved changes'}
+                      </strong>
+                    )}
+                    {ids.length === setLimit && <small>Selection full. Remove a clip to add another.</small>}
+                  </>
+                )
+              }
+              bottomOffset="auto"
+              actions={null}
+              moreLabel="More actions"
+              primaryAction={
+                <Button size="sm" className="ui-control-sm" ref={reviewButton} onClick={() => start(selection)}>
+                  Review <ArrowRight aria-hidden />
+                </Button>
+              }
+              cancelLabel="Clear"
+              onCancel={() => {
+                choose([]);
+                search.current?.focus();
+              }}
+            />
           )}
           {outside && !loading && !!entries.length && !error && (
             <div className="row">
@@ -407,6 +433,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
           {(!!history.length || result?.next) && (
             <div className="row justify-between">
               <Button
+                className="ui-control-sm"
                 variant="outline"
                 size="sm"
                 disabled={!history.length || loading}
@@ -416,6 +443,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
               </Button>
               <span>Page {history.length + 1}</span>
               <Button
+                className="ui-control-sm"
                 variant="outline"
                 size="sm"
                 disabled={!result?.next || loading}

@@ -286,6 +286,9 @@ export function EditorTouchBar({
 
   if (!isCurrent()) return null;
 
+  // Fit the block picker, four marks and both pinned controls at 320px without shrinking touch targets.
+  const dockSpacing = docked && 'max-[22rem]:gap-0 max-[22rem]:px-0';
+
   function blockPicker(kind: 'blocks' | 'insert') {
     const insert = kind === 'insert';
     const title = insert ? insertLabel : labels.blocks;
@@ -358,15 +361,20 @@ export function EditorTouchBar({
             '@container/tools flex min-h-10 min-w-0 items-center gap-1 bg-popover px-1 text-popover-foreground',
             'pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11',
             docked
-              ? 'fixed inset-x-0 z-40 border-t border-border'
+              ? 'fixed inset-x-0 z-40 border-t border-border max-[22rem]:gap-0 max-[22rem]:px-0.75'
               : embedded
                 ? 'rounded-t-2xl bg-transparent'
                 : 'rounded-lg border border-border',
           )}
         >
-          <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain px-1 py-1">
+          <div
+            className={cn(
+              'flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain px-1 py-1',
+              dockSpacing,
+            )}
+          >
             {!compact && blockCommands.length ? blockPicker('blocks') : null}
-            <div className={cn('flex shrink-0 items-center gap-0.5', !compact && 'border-s ps-1')}>
+            <div className={cn('flex shrink-0 items-center gap-0.5', !compact && 'border-s ps-1', dockSpacing)}>
               {formatCommands.map((command) => commandButton(command))}
             </div>
             {compact ? null : (

@@ -5,7 +5,7 @@ import { acceptLanguage, kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import { captureEntryRestoreCredential, originalEntryRestoreCredential } from './entry-restore-credential';
-import { loadCollectionDestination } from './collection-read';
+import { loadCollectionDestination } from './collections/reader/collection-read';
 import { captureFilteredAdd, type FilteredAddCapture, type FilteredAddPort } from './bulk-filtered-add';
 import { sendFilteredAdd, type FilteredAddCommand, type FilteredAddResult } from './bulk-filtered-add-native';
 import { readBulkOperation } from './bulk-operation-recovery-server';

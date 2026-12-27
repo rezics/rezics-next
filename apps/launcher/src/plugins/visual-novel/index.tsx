@@ -7,7 +7,7 @@ import {
   type VisualNovelSettings,
   type VisualNovelSettingsPatch,
 } from '@rezics/launcher-contract';
-import type { ReadingIndex } from '../../renderer/library-model';
+import type { ReadingIndex } from '../../renderer/library/model/library-model';
 import { ReadingProgress } from './reading-progress';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';

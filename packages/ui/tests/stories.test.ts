@@ -17,7 +17,6 @@ const compositions = [
   'entity-picker',
   'gallery',
   'icon-picker',
-  'layout-select',
   'list-presentation',
   'list-row',
   'locale',
@@ -49,6 +48,7 @@ const compositions = [
   'tombstone',
   'toolbar',
   'undo-toast',
+  'view-menu',
   'withheld',
 ].map((name) => `src/components/${name}.stories.tsx`);
 

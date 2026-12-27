@@ -7,8 +7,8 @@ import { useCallback, useId, useState } from 'react';
 import { bundledLocalImports, type LocalImportOptions, type LocalImportPaths } from '../plugins/builtin-plugins';
 import type { DesktopApi, Picker } from '../shared/desktop';
 import { Failure, Pending, useAction } from './actions';
-import { LibraryImport } from './library-import';
-import { useImportCollection, type ImportLibrary } from './import-collection';
+import { LibraryImport } from './library/imports/library-import';
+import { useImportCollection, type ImportLibrary } from './library/collections/import-collection';
 import { InstallSourceField, InstanceNameField, InstanceSubjectField, PathField } from './instance-fields';
 
 const gameKinds = [

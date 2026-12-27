@@ -15,7 +15,7 @@ import {
   logsReturnTrigger,
   logsReturnVisitFromState,
   readLogsReturn,
-} from '../src/library/logs-return';
+} from '../src/library/activity/logs/logs-return';
 
 const locale = 'en';
 const subject = 'owner-session';

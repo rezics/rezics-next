@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { usePublicationNoteDraftNavigation } from '../publication-note-draft-navigation';
-import type { ProgressSessionPage, ProgressSessionView, ProgressSnapshot } from '../progress-reads';
-import { progressDecimalIssue } from '../progress-decimal-input';
+import type { ProgressSessionPage, ProgressSessionView, ProgressSnapshot } from '../activity/progress/progress-reads';
+import { progressDecimalIssue } from '../activity/progress/progress-decimal-input';
 import { collectEdits, sameCommand, sessionHasIndependentMeasures, type IndependentVisit } from './contract';
 import {
   acknowledgeIndependentRetry,
@@ -17,7 +17,7 @@ import {
   stageIndependentReview,
   submitIndependentVisit,
 } from './controller';
-import { recordProgressSession } from '../progress-server';
+import { recordProgressSession } from '../activity/progress/progress-server';
 import { bindMeasureCommand, outcomeFromResult, retryOriginal, type MeasureSender } from './commands';
 import { IndependentMeasuresEditor } from './editor';
 import { IndependentMeasuresReview } from './review';

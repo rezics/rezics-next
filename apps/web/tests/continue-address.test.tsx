@@ -3,14 +3,14 @@ import { afterAll, expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
-import { continueAddress, continueNewestHref } from '../src/library/continue-address';
-import { nativeContinueSource, presentContinuePage } from '../src/library/continue-adapter';
+import { continueAddress, continueNewestHref } from '../src/library/continue/continue-address';
+import { nativeContinueSource, presentContinuePage } from '../src/library/continue/continue-adapter';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-const { readContinueEntries, loadContinueState } = await import('../src/library/continue-read');
+const { readContinueEntries, loadContinueState } = await import('../src/library/continue/continue-read');
 const { Route } = await import('../src/routes/library/continue');
-const { ContinueSection } = await import('../src/library/continue');
+const { ContinueSection } = await import('../src/library/continue/continue');
 const { m } = await import('../src/paraglide/messages.js');
 afterAll(() => mock.restore());
 

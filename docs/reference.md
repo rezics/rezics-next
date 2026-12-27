@@ -25,7 +25,7 @@ Use [large-data acceptance](areas/performance.md#large-data-acceptance) for capa
 
 **What does a count or comparison cover?**
 
-[Index & Analytics](entity-analysis.md), [filtered lists](filtered-lists.md), [Benchmarks](benchmarks.md) · [Collection comparison](../apps/web/src/library/collection-comparison/README.md), [operational insights](../apps/web/src/insights/README.md)
+[Index & Analytics](entity-analysis.md), [filtered lists](filtered-lists.md), [Benchmarks](benchmarks.md) · [Collection comparison](../apps/web/src/library/collections/collection-comparison/README.md), [operational insights](../apps/web/src/insights/README.md)
 
 **What does this query include?**
 

@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
 import type { Release } from '../src/subject/definitions';
-import { collectionFilterAddress } from '../src/library/collection-filter-params';
+import { collectionFilterAddress } from '../src/library/collections/reader/collection-filter-params';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => ({
@@ -16,8 +16,8 @@ mock.module('@tanstack/react-start/server', () => ({
 mock.module('cloudflare:workers', () => ({ env: { COLLECTION_FILTERS: true } }));
 const transport = await import('../src/kernel/client');
 const definitions = await import('../src/subject/definitions');
-const { CollectionMemberOccurrenceDetails } = await import('../src/library/collection-member-details');
-const { readCollectionPage } = await import('../src/library/collection-queries');
+const { CollectionMemberOccurrenceDetails } = await import('../src/library/collections/reader/collection-member-details');
+const { readCollectionPage } = await import('../src/library/collections/collection-queries');
 const types = ['example:VN', 'example:Anime', 'schema:Book'];
 const properties = ['example:playTime', 'example:episodes', 'schema:wordCount'];
 const release: Release = {

@@ -1,4 +1,4 @@
-import type { ProgressSnapshot } from '../progress-reads';
+import type { ProgressSnapshot } from '../activity/progress/progress-reads';
 import {
   applySnapshot,
   collectEdits,

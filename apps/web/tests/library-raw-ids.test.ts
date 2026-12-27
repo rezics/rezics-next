@@ -10,12 +10,12 @@ import {
   loadPersonalLibrary,
   presentLibraryStateLabels,
   removePersonalLibraryEntry,
-} from '../src/library/entries-read';
-import { progressView } from '../src/library/progress-label';
-import { progressSessionProfile } from '../src/library/progress-profile';
+} from '../src/library/shelf/entries-read';
+import { progressView } from '../src/library/activity/progress/progress-label';
+import { progressSessionProfile } from '../src/library/activity/progress/progress-profile';
 import definitionsRecording from '../src/kernel/recorded/definitions-release.json';
 import type { Release } from '../src/subject/definitions';
-import { loadProgressIndex, startProgress } from '../src/library/progress-reads';
+import { loadProgressIndex, startProgress } from '../src/library/activity/progress/progress-reads';
 import { loadSubjectLibrarySlot } from '../src/library/subject-slot';
 
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000011';

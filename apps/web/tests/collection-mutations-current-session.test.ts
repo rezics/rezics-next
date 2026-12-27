@@ -58,7 +58,7 @@ mock.module('@tanstack/react-start/server', () => ({
 }));
 const { env: sessionEnv } = await import('cloudflare:workers');
 const kernel = await import('../src/kernel/client');
-const { pinCollection, unpinCollection } = await import('../src/library/pins-actions');
+const { pinCollection, unpinCollection } = await import('../src/library/workspace/pins-actions');
 const { applySubjectLibraryMutation } = await import('../src/library/subject-slot-mutation');
 const addMember = () => applySubjectLibraryMutation(currentRequest, sessionEnv, member);
 const writes = [() => pinCollection({ data: pin }), () => unpinCollection({ data: pin }), addMember];

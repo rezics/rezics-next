@@ -1,4 +1,4 @@
-import { savedQueryReturnTo as savedQueryDirectoryReturn } from '../library/saved-query-management/return-to';
+import { savedQueryReturnTo as savedQueryDirectoryReturn } from '../library/collections/editor/saved-query-management/return-to';
 
 const localOrigin = 'https://rezics.invalid';
 const locales = '(?:en|zh-Hant|zh-Hans|ja|ko|fr|de|es)';

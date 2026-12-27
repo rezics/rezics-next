@@ -1,9 +1,9 @@
-import { editionNames } from './library-model';
+import { editionNames } from './library/model/library-model';
 import type { Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useState } from 'react';
-import { GameIcon, instanceMetadata } from './installed-games';
+import { GameIcon, instanceMetadata } from './library/shelf/installed-games';
 
 export function InstallationPicker({ games, choose }: { games: Instance[]; choose(id: string): void }) {
   const [query, setQuery] = useState('');

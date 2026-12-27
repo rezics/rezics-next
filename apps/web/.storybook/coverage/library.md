@@ -31,7 +31,7 @@ authorization or browser behavior.
 
 ## Library Collections
 
-[My collections](../../src/library/mine-collections-page.tsx) offers Library when the shelf is admitted.
+[My collections](../../src/library/collections/directory/mine-collections-page.tsx) offers Library when the shelf is admitted.
 Without shelf access the destination is Search subjects. The member in ListRefused has shelf access.
 
 | Route | Outcome | Viewer | Story |
@@ -132,41 +132,42 @@ Shortcut patterns supply the links directly in a guest preview. Use the Library 
 
 | Route | Outcome | Viewer | Story |
 | --- | --- | --- | --- |
-| apps/web/src/routes/library/index.tsx | Resume a saved chapter or inspect progress alongside tracked books | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#MixedShelf |
-| apps/web/src/routes/library/index.tsx | Browse a large shelf in table view | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#MemberLarge |
-| apps/web/src/routes/library/index.tsx | Review a shelf filtered by status and type | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#MemberFiltered |
-| apps/web/src/routes/library/index.tsx | Open the personal shelf and select entries | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#SignedIn |
-| apps/web/src/routes/library/index.tsx | First use, no Continue rows, with a link to browse | member | apps/web/src/stories/library/personal-library/library-page-states.stories.tsx#Empty |
-| apps/web/src/routes/library/index.tsx | Twelve entries | member | apps/web/src/stories/library/personal-library/library-page-states.stories.tsx#LongContent |
-| apps/web/src/routes/library/index.tsx | Entries request fails with 503 | member | apps/web/src/stories/library/personal-library/library-page-states.stories.tsx#Unavailable |
-| apps/web/src/routes/library/index.tsx | Entries request fails with 500 | member | apps/web/src/stories/library/personal-library/library-page-states.stories.tsx#Error |
-| apps/web/src/routes/library/index.tsx | Sorted shelf is preparing in the shelf region | member | apps/web/src/stories/library/personal-library/library-personal-library.stories.tsx#ChronologicalPreparing |
-| apps/web/src/routes/library/index.tsx | Sorted shelf read denied in the shelf region | member | apps/web/src/stories/library/personal-library/library-personal-library.stories.tsx#ChronologicalDenied |
-| apps/web/src/routes/library/index.tsx | Sorted shelf unavailable in the shelf region | member | apps/web/src/stories/library/personal-library/library-personal-library.stories.tsx#ChronologicalUnavailable |
-| apps/web/src/routes/library/index.tsx | Selection, titles and actions disappear on sign-out in the shelf region | member signing out | apps/web/src/stories/library/entries/library-patterns.stories.tsx#ViewerRetired |
-| apps/web/src/routes/library/index.tsx | After selecting on the routed shelf, a refused read retires the selection | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#SelectionRefused |
-| apps/web/src/routes/library/index.tsx | Open the exact progress session and return focus to the shelf | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#OwnerProgressRoundTrip |
-| apps/web/src/routes/library/index.tsx | Use the shelf with progress withheld | member | apps/web/src/stories/library/personal-library/library-entries.stories.tsx#OwnerProgressWithheld |
-| apps/web/src/routes/library/index.tsx | Switch between table, grid and list | member | apps/web/src/stories/library/entries/library-patterns.stories.tsx#EntryPresentations |
-| apps/web/src/routes/library/index.tsx | Small grid | member | apps/web/src/stories/library/entries/library-patterns.stories.tsx#SmallEntryGrid |
-| apps/web/src/routes/library/index.tsx | Medium grid | member | apps/web/src/stories/library/entries/library-patterns.stories.tsx#MediumEntryGrid |
-| apps/web/src/routes/library/index.tsx | Large grid | member | apps/web/src/stories/library/entries/library-patterns.stories.tsx#LargeEntryGrid |
-| apps/web/src/routes/library/index.tsx | Change grid density | member | apps/web/src/stories/library/entries/library-patterns.stories.tsx#EntryGridSizes |
-| apps/web/src/routes/library/index.tsx | Clear the state filter | member | apps/web/src/stories/library/entries/library-patterns.stories.tsx#StateFilterActive |
-| apps/web/src/routes/library/index.tsx | Select entries | member | apps/web/src/stories/library/entries/library-patterns.stories.tsx#SelectionMode |
-| apps/web/src/routes/library/index.tsx | Find destinations for recorded states | member | apps/web/src/stories/library/entries/library-patterns.stories.tsx#ProfileStateDestinations |
-| apps/web/src/routes/library/index.tsx | Open a progress session with no tracked entries | member | apps/web/src/stories/library/personal-library/library-page-states.stories.tsx#ContinuePresent |
-| apps/web/src/routes/library/index.tsx | No pinned shortcuts | guest preview | apps/web/src/stories/library/collections/library-collection-shortcuts-patterns.stories.tsx#None |
-| apps/web/src/routes/library/index.tsx | Three pinned shortcuts | guest preview | apps/web/src/stories/library/collections/library-collection-shortcuts-patterns.stories.tsx#Some |
-| apps/web/src/routes/library/index.tsx | Overflow beyond the shortcut limit | guest preview | apps/web/src/stories/library/collections/library-collection-shortcuts-patterns.stories.tsx#Many |
-| apps/web/src/routes/library/index.tsx | Everything and Liked Collections | member | apps/web/src/stories/library/personal-library/library-page-states.stories.tsx#EverythingAndLiked |
-| apps/web/src/routes/library/index.tsx | Pinned Collections | member | apps/web/src/stories/library/personal-library/library-page-states.stories.tsx#PinnedCollections |
-| apps/web/src/routes/library/index.tsx | Pins unavailable | member | apps/web/src/stories/library/personal-library/library-page-states.stories.tsx#PinsUnavailable |
+| apps/web/src/routes/library/index.tsx | Resume a saved chapter or inspect progress alongside tracked books | member | apps/web/src/stories/library/shelf/library-entries.stories.tsx#MixedShelf |
+| apps/web/src/routes/library/index.tsx | Inspect a shelf record, choose another book in the current list and return to the first trigger | member | apps/web/src/stories/library/shelf/library-entries.stories.tsx#ShelfRecord |
+| apps/web/src/routes/library/index.tsx | Browse a large shelf in table view | member | apps/web/src/stories/library/shelf/library-entries.stories.tsx#MemberLarge |
+| apps/web/src/routes/library/index.tsx | Review a shelf filtered by status and type | member | apps/web/src/stories/library/shelf/library-entries.stories.tsx#MemberFiltered |
+| apps/web/src/routes/library/index.tsx | Open the personal shelf and select entries | member | apps/web/src/stories/library/shelf/library-entries.stories.tsx#SignedIn |
+| apps/web/src/routes/library/index.tsx | First use, no Continue rows, with a link to browse | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Empty |
+| apps/web/src/routes/library/index.tsx | Twelve entries | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#LongContent |
+| apps/web/src/routes/library/index.tsx | Entries request fails with 503 | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Unavailable |
+| apps/web/src/routes/library/index.tsx | Entries request fails with 500 | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Error |
+| apps/web/src/routes/library/index.tsx | Sorted shelf is preparing in the shelf region | member | apps/web/src/stories/library/shelf/library-personal-library.stories.tsx#ChronologicalPreparing |
+| apps/web/src/routes/library/index.tsx | Sorted shelf read denied in the shelf region | member | apps/web/src/stories/library/shelf/library-personal-library.stories.tsx#ChronologicalDenied |
+| apps/web/src/routes/library/index.tsx | Sorted shelf unavailable in the shelf region | member | apps/web/src/stories/library/shelf/library-personal-library.stories.tsx#ChronologicalUnavailable |
+| apps/web/src/routes/library/index.tsx | Selection, titles and actions disappear on sign-out in the shelf region | member signing out | apps/web/src/stories/library/shelf/library-patterns.stories.tsx#ViewerRetired |
+| apps/web/src/routes/library/index.tsx | After selecting on the routed shelf, a refused read retires the selection | member | apps/web/src/stories/library/shelf/library-entries.stories.tsx#SelectionRefused |
+| apps/web/src/routes/library/index.tsx | Open the exact progress session and return focus to the shelf | member | apps/web/src/stories/library/shelf/library-entries.stories.tsx#OwnerProgressRoundTrip |
+| apps/web/src/routes/library/index.tsx | Use the shelf with progress withheld | member | apps/web/src/stories/library/shelf/library-entries.stories.tsx#OwnerProgressWithheld |
+| apps/web/src/routes/library/index.tsx | Switch between table, grid and list | member | apps/web/src/stories/library/shelf/library-patterns.stories.tsx#EntryPresentations |
+| apps/web/src/routes/library/index.tsx | Small grid | member | apps/web/src/stories/library/shelf/library-patterns.stories.tsx#SmallEntryGrid |
+| apps/web/src/routes/library/index.tsx | Medium grid | member | apps/web/src/stories/library/shelf/library-patterns.stories.tsx#MediumEntryGrid |
+| apps/web/src/routes/library/index.tsx | Large grid | member | apps/web/src/stories/library/shelf/library-patterns.stories.tsx#LargeEntryGrid |
+| apps/web/src/routes/library/index.tsx | Change grid density | member | apps/web/src/stories/library/shelf/library-patterns.stories.tsx#EntryGridSizes |
+| apps/web/src/routes/library/index.tsx | Clear the state filter | member | apps/web/src/stories/library/shelf/library-patterns.stories.tsx#StateFilterActive |
+| apps/web/src/routes/library/index.tsx | Select entries | member | apps/web/src/stories/library/shelf/library-patterns.stories.tsx#SelectionMode |
+| apps/web/src/routes/library/index.tsx | Find destinations for recorded states | member | apps/web/src/stories/library/shelf/library-patterns.stories.tsx#ProfileStateDestinations |
+| apps/web/src/routes/library/index.tsx | Open a progress session with no tracked entries | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#ContinuePresent |
+| apps/web/src/routes/library/index.tsx | No pinned shortcuts | guest preview | apps/web/src/stories/library/workspace/library-collection-shortcuts-patterns.stories.tsx#None |
+| apps/web/src/routes/library/index.tsx | Three pinned shortcuts | guest preview | apps/web/src/stories/library/workspace/library-collection-shortcuts-patterns.stories.tsx#Some |
+| apps/web/src/routes/library/index.tsx | Overflow beyond the shortcut limit | guest preview | apps/web/src/stories/library/workspace/library-collection-shortcuts-patterns.stories.tsx#Many |
+| apps/web/src/routes/library/index.tsx | Everything and Liked Collections | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#EverythingAndLiked |
+| apps/web/src/routes/library/index.tsx | Pinned Collections | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#PinnedCollections |
+| apps/web/src/routes/library/index.tsx | Pins unavailable | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#PinsUnavailable |
 | apps/web/src/routes/library/index.tsx | No pins | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryNoPins |
 | apps/web/src/routes/library/index.tsx | Three pins | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryThreePins |
 | apps/web/src/routes/library/index.tsx | Nine pins | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryNinePins |
 | apps/web/src/routes/library/index.tsx | Unavailable pin target | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryUnavailablePin |
-| apps/web/src/routes/library/index.tsx | Inspect shortcut limits and full destinations in the navigation region | member | apps/web/src/stories/library/personal-library/library-navigation-patterns.stories.tsx#SelectorOpen |
+| apps/web/src/routes/library/index.tsx | Inspect shortcut limits and full destinations in the navigation region | member | apps/web/src/stories/library/workspace/library-navigation-patterns.stories.tsx#SelectorOpen |
 | apps/web/src/routes/library/collections.tsx | Open the Collection selector from the routed shelf | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#SelectorOpen |
 
 ## Continue
@@ -188,66 +189,66 @@ The shelf shows a summary. These examples supply the Continue region with positi
 
 | Route | Outcome | Viewer | Story |
 | --- | --- | --- | --- |
-| apps/web/src/routes/library/progress.$id.tsx | Read the recorded Kokoro position with updates unavailable | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#SignedIn |
-| apps/web/src/routes/library/progress.$id.tsx | Session exists with no changes | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#EmptyChanges |
-| apps/web/src/routes/library/progress.$id.tsx | Twelve changes | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#LongContent |
-| apps/web/src/routes/library/progress.$id.tsx | Inspect original cursor values and zero position with recording unavailable | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#OriginalCursorHistoryRoute |
-| apps/web/src/routes/library/progress.$id.tsx | Reset stale changes without losing the units position | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#StaleChangesRecovery |
-| apps/web/src/routes/library/progress.$id.tsx | Correction refused after review, original amount still readable in the editor region | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#DeclaredRecordingRefused |
-| apps/web/src/routes/library/progress.$id.tsx | Retry the same change after the reply is lost | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#NativeFailureRecovery |
-| apps/web/src/routes/library/progress.$id.tsx | Session request fails with 503 | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#Unavailable |
-| apps/web/src/routes/library/progress.$id.tsx | Session request fails with 500 | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#Error |
-| apps/web/src/routes/library/progress.$id.tsx | Lose access to a private session on editor refresh and find the link back to progress | member | apps/web/src/stories/library/progress/library-progress-session.stories.tsx#SessionAccessLost |
+| apps/web/src/routes/library/progress.$id.tsx | Read the recorded Kokoro position with updates unavailable | member | apps/web/src/stories/library/activity/progress/library-progress-session.stories.tsx#SignedIn |
+| apps/web/src/routes/library/progress.$id.tsx | Session exists with no changes | member | apps/web/src/stories/library/activity/progress/library-progress-session.stories.tsx#EmptyChanges |
+| apps/web/src/routes/library/progress.$id.tsx | Twelve changes | member | apps/web/src/stories/library/activity/progress/library-progress-session.stories.tsx#LongContent |
+| apps/web/src/routes/library/progress.$id.tsx | Inspect original cursor values and zero position with recording unavailable | member | apps/web/src/stories/library/activity/progress/library-progress-session.stories.tsx#OriginalCursorHistoryRoute |
+| apps/web/src/routes/library/progress.$id.tsx | Reset stale changes without losing the units position | member | apps/web/src/stories/library/activity/progress/library-progress-session.stories.tsx#StaleChangesRecovery |
+| apps/web/src/routes/library/progress.$id.tsx | Correction refused after review, original amount still readable in the editor region | member | apps/web/src/stories/library/activity/progress/library-progress-session.stories.tsx#DeclaredRecordingRefused |
+| apps/web/src/routes/library/progress.$id.tsx | Retry the same change after the reply is lost | member | apps/web/src/stories/library/activity/progress/library-progress-session.stories.tsx#NativeFailureRecovery |
+| apps/web/src/routes/library/progress.$id.tsx | Session request fails with 503 | member | apps/web/src/stories/library/activity/progress/library-progress-session.stories.tsx#Unavailable |
+| apps/web/src/routes/library/progress.$id.tsx | Session request fails with 500 | member | apps/web/src/stories/library/activity/progress/library-progress-session.stories.tsx#Error |
+| apps/web/src/routes/library/progress.$id.tsx | Lose access to a private session on editor refresh and find the link back to progress | member | apps/web/src/stories/library/activity/progress/library-progress-session.stories.tsx#SessionAccessLost |
 
 ## Progress overview
 
-Compare the first three visits at `/library/progress?state=active`. The [current viewer](../../src/library/progress-server.ts)
-and [filtered read](../../src/library/progress-reads.ts) distinguish a refusal from a sign-in prompt, a temporary
+Compare the first three visits at `/library/progress?state=active`. The [current viewer](../../src/library/activity/progress/progress-server.ts)
+and [filtered read](../../src/library/activity/progress/progress-reads.ts) distinguish a refusal from a sign-in prompt, a temporary
 failure and an empty result. Feature access and list permission are separate decisions. ActiveAccessLost is a
 hidden interaction that starts with a readable list. A filter with no matches still allows earlier sessions
 in other states.
 
 | Route | Outcome | Viewer | Story |
 | --- | --- | --- | --- |
-| apps/web/src/routes/library/progress.index.tsx | Read the active edition of The Glass Observatory and choose a session action | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#ActiveSessionReturn |
-| apps/web/src/routes/library/progress.index.tsx | Return to the Library after a 403 hides all progress and actions | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#ActiveSessionsRefused |
-| apps/web/src/routes/library/progress.index.tsx | Retry a temporary 503 with Active still selected | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#WorkDiscoveryRecovery |
-| apps/web/src/routes/library/progress.index.tsx | Lose access on Refresh and see the previous session and More disappear | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#ActiveAccessLost |
-| apps/web/src/routes/library/progress.index.tsx | Find the sign-in prompt in the progress region | signed out | apps/web/src/stories/library/progress/library-progress-discovery.stories.tsx#SignedOut |
-| apps/web/src/routes/library/progress.index.tsx | Progress feature withheld for a single work | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#ExposureClosed |
-| apps/web/src/routes/library/progress.index.tsx | Filter all sessions to Active, continue to Kokoro and return from detail | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#OwnerDiscovery |
-| apps/web/src/routes/library/progress.index.tsx | No matches for the selected filters in the list region | member | apps/web/src/stories/library/progress/library-progress-discovery.stories.tsx#NoMatches |
-| apps/web/src/routes/library/progress.index.tsx | Clear an empty Completed filter and return to all sessions | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#EmptyStateFilter |
-| apps/web/src/routes/library/progress.index.tsx | No sessions at all on the unfiltered owner list | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#NoSessions |
-| apps/web/src/routes/library/progress.index.tsx | Open Kokoro from a single-work list and return to its recorded position | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#SignedIn |
-| apps/web/src/routes/library/progress.index.tsx | Selected work has no sessions | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#Empty |
-| apps/web/src/routes/library/progress.index.tsx | Return from an empty later page with the subject still selected | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#FilteredLaterPageEmpty |
-| apps/web/src/routes/library/progress.index.tsx | Inspect a long supplied title with an unknown unit in the list region | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#UnknownUnitLongTitles |
-| apps/web/src/routes/library/progress.index.tsx | Single-work read fails with 503 | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#Unavailable |
-| apps/web/src/routes/library/progress.index.tsx | Single-work read fails with 500 | member | apps/web/src/stories/library/progress/library-progress.stories.tsx#Error |
+| apps/web/src/routes/library/progress.index.tsx | Read the active edition of The Glass Observatory and choose a session action | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#ActiveSessionReturn |
+| apps/web/src/routes/library/progress.index.tsx | Return to the Library after a 403 hides all progress and actions | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#ActiveSessionsRefused |
+| apps/web/src/routes/library/progress.index.tsx | Retry a temporary 503 with Active still selected | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#WorkDiscoveryRecovery |
+| apps/web/src/routes/library/progress.index.tsx | Lose access on Refresh and see the previous session and More disappear | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#ActiveAccessLost |
+| apps/web/src/routes/library/progress.index.tsx | Find the sign-in prompt in the progress region | signed out | apps/web/src/stories/library/activity/progress/library-progress-discovery.stories.tsx#SignedOut |
+| apps/web/src/routes/library/progress.index.tsx | Progress feature withheld for a single work | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#ExposureClosed |
+| apps/web/src/routes/library/progress.index.tsx | Filter all sessions to Active, continue to Kokoro and return from detail | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#OwnerDiscovery |
+| apps/web/src/routes/library/progress.index.tsx | No matches for the selected filters in the list region | member | apps/web/src/stories/library/activity/progress/library-progress-discovery.stories.tsx#NoMatches |
+| apps/web/src/routes/library/progress.index.tsx | Clear an empty Completed filter and return to all sessions | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#EmptyStateFilter |
+| apps/web/src/routes/library/progress.index.tsx | No sessions at all on the unfiltered owner list | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#NoSessions |
+| apps/web/src/routes/library/progress.index.tsx | Open Kokoro from a single-work list and return to its recorded position | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#SignedIn |
+| apps/web/src/routes/library/progress.index.tsx | Selected work has no sessions | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#Empty |
+| apps/web/src/routes/library/progress.index.tsx | Return from an empty later page with the subject still selected | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#FilteredLaterPageEmpty |
+| apps/web/src/routes/library/progress.index.tsx | Inspect a long supplied title with an unknown unit in the list region | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#UnknownUnitLongTitles |
+| apps/web/src/routes/library/progress.index.tsx | Single-work read fails with 503 | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#Unavailable |
+| apps/web/src/routes/library/progress.index.tsx | Single-work read fails with 500 | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#Error |
 
-apps/web/src/stories/library/progress/library-progress.stories.tsx#LongContent supplies different work IDs to a
+apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#LongContent supplies different work IDs to a
 single-work request. Use it only for row density. It cannot establish that filtering or an owner-wide read works.
 
 ## Operation detail
 
 | Route | Outcome | Viewer | Story |
 | --- | --- | --- | --- |
-| apps/web/src/routes/library/operations/$id.tsx | Inspect applied, conflicting and failed removals in the report region and find Undo | owner | apps/web/src/stories/library/entries/library-bulk-operation-recovery.stories.tsx#RemovalReport |
-| apps/web/src/routes/library/operations/$id.tsx | Access refused in the report region | supplied without read access | apps/web/src/stories/library/entries/library-bulk-operation-recovery.stories.tsx#ForbiddenAddress |
-| apps/web/src/routes/library/operations/$id.tsx | An old report no longer matches the selected operation | supplied owner view | apps/web/src/stories/library/entries/library-bulk-operation-recovery.stories.tsx#RetiredAddress |
-| apps/web/src/routes/library/operations/$id.tsx | The report has expired | supplied owner view | apps/web/src/stories/library/entries/library-bulk-operation-recovery.stories.tsx#ExpiredReport |
+| apps/web/src/routes/library/operations/$id.tsx | Inspect applied, conflicting and failed removals in the report region and find Undo | owner | apps/web/src/stories/library/shelf/library-bulk-operation-recovery.stories.tsx#RemovalReport |
+| apps/web/src/routes/library/operations/$id.tsx | Access refused in the report region | supplied without read access | apps/web/src/stories/library/shelf/library-bulk-operation-recovery.stories.tsx#ForbiddenAddress |
+| apps/web/src/routes/library/operations/$id.tsx | An old report no longer matches the selected operation | supplied owner view | apps/web/src/stories/library/shelf/library-bulk-operation-recovery.stories.tsx#RetiredAddress |
+| apps/web/src/routes/library/operations/$id.tsx | The report has expired | supplied owner view | apps/web/src/stories/library/shelf/library-bulk-operation-recovery.stories.tsx#ExpiredReport |
 
 ## Undo an operation
 
 | Route | Outcome | Viewer | Story |
 | --- | --- | --- | --- |
-| apps/web/src/routes/library/operations/$id_.undo.tsx | Identify restorable receipts and retry an uncertain attempt in the Undo region | owner with restore access | apps/web/src/stories/library/entries/library-bulk-operation-undo.stories.tsx#ReviewAndRetry |
-| apps/web/src/routes/library/operations/$id_.undo.tsx | Review an uncertain attempt after restore permission is lost | supplied read-only view | apps/web/src/stories/library/entries/library-bulk-operation-undo.stories.tsx#RetiredWriteAdmission |
-| apps/web/src/routes/library/operations/$id_.undo.tsx | A status change has no eligible removal to undo | supplied owner view | apps/web/src/stories/library/entries/library-bulk-operation-undo.stories.tsx#WrongOperationAction |
-| apps/web/src/routes/library/operations/$id_.undo.tsx | Follow Undo from a report, restore its eligible removal and return to the same operation | owner with restore access | apps/web/src/stories/library/entries/library-bulk-operation-recovery.stories.tsx#RestoreFromReport |
+| apps/web/src/routes/library/operations/$id_.undo.tsx | Identify restorable receipts and retry an uncertain attempt in the Undo region | owner with restore access | apps/web/src/stories/library/shelf/library-bulk-operation-undo.stories.tsx#ReviewAndRetry |
+| apps/web/src/routes/library/operations/$id_.undo.tsx | Review an uncertain attempt after restore permission is lost | supplied read-only view | apps/web/src/stories/library/shelf/library-bulk-operation-undo.stories.tsx#RetiredWriteAdmission |
+| apps/web/src/routes/library/operations/$id_.undo.tsx | A status change has no eligible removal to undo | supplied owner view | apps/web/src/stories/library/shelf/library-bulk-operation-undo.stories.tsx#WrongOperationAction |
+| apps/web/src/routes/library/operations/$id_.undo.tsx | Follow Undo from a report, restore its eligible removal and return to the same operation | owner with restore access | apps/web/src/stories/library/shelf/library-bulk-operation-recovery.stories.tsx#RestoreFromReport |
 
-Open [EligibleRemoval](../../src/stories/library/entries/library-bulk-operation-recovery.stories.tsx) to try
+Open [EligibleRemoval](../../src/stories/library/shelf/library-bulk-operation-recovery.stories.tsx) to try
 the routed visit. Only the applied personal removal has a deletion receipt. Restoring it preserves the
 original operation history. A Collection placement or a status change cannot supply that receipt.
 The separate region examples reuse an operation ID with different targets and receipts.
@@ -261,15 +262,15 @@ and supplies a revision only to the owner. The owner's refusal and recovery exam
 
 | Route | Outcome | Viewer | Story |
 | --- | --- | --- | --- |
-| apps/web/src/routes/logs/$id.tsx | Read the public log and follow the credit | guest | apps/web/src/stories/library/published-logs/library-log.stories.tsx#SignedOut |
-| apps/web/src/routes/logs/$id.tsx | Read the public snapshot | member | apps/web/src/stories/library/published-logs/library-log.stories.tsx#SignedIn |
-| apps/web/src/routes/logs/$id.tsx | Read a retained note with a deleted author | guest | apps/web/src/stories/library/published-logs/library-log.stories.tsx#DeletedAuthor |
-| apps/web/src/routes/logs/$id.tsx | A withdrawn log leads to the missing page | guest | apps/web/src/stories/library/published-logs/library-log.stories.tsx#Withdrawn |
-| apps/web/src/routes/logs/$id.tsx | The public read is refused without exposing the title | guest | apps/web/src/stories/library/published-logs/library-log.stories.tsx#Refused |
-| apps/web/src/routes/logs/$id.tsx | Retry a temporary failure and read without a Delete action | guest | apps/web/src/stories/library/published-logs/library-log.stories.tsx#UnavailableRecovery |
-| apps/web/src/routes/logs/$id.tsx | Open the later log without a work or note | owner | apps/web/src/stories/library/published-logs/library-my-logs.stories.tsx#Owner |
-| apps/web/src/routes/logs/$id.tsx | Read the full long note, cancel withdrawal and return to the list | owner | apps/web/src/stories/library/published-logs/library-my-logs.stories.tsx#Long |
-| apps/web/src/routes/logs/$id.tsx | Read a long public note without owner controls and return from the credit | guest | apps/web/src/stories/library/published-logs/library-log.stories.tsx#LongPublicNote |
-| apps/web/src/routes/logs/$id.tsx | A refused read removes owner controls and closes an open withdrawal choice | owner | apps/web/src/stories/library/published-logs/library-log.stories.tsx#OwnerReadRefused |
-| apps/web/src/routes/logs/$id.tsx | Sign out before confirming withdrawal and return to a read-only log if checking access fails | owner | apps/web/src/stories/library/published-logs/library-log.stories.tsx#OwnerReadUnavailable |
-| apps/web/src/routes/logs/$id.tsx | Recover owner controls after a temporary read failure without resuming withdrawal | owner | apps/web/src/stories/library/published-logs/library-log.stories.tsx#OwnerReadRecovery |
+| apps/web/src/routes/logs/$id.tsx | Read the public log and follow the credit | guest | apps/web/src/stories/library/activity/logs/library-log.stories.tsx#SignedOut |
+| apps/web/src/routes/logs/$id.tsx | Read the public snapshot | member | apps/web/src/stories/library/activity/logs/library-log.stories.tsx#SignedIn |
+| apps/web/src/routes/logs/$id.tsx | Read a retained note with a deleted author | guest | apps/web/src/stories/library/activity/logs/library-log.stories.tsx#DeletedAuthor |
+| apps/web/src/routes/logs/$id.tsx | A withdrawn log leads to the missing page | guest | apps/web/src/stories/library/activity/logs/library-log.stories.tsx#Withdrawn |
+| apps/web/src/routes/logs/$id.tsx | The public read is refused without exposing the title | guest | apps/web/src/stories/library/activity/logs/library-log.stories.tsx#Refused |
+| apps/web/src/routes/logs/$id.tsx | Retry a temporary failure and read without a Delete action | guest | apps/web/src/stories/library/activity/logs/library-log.stories.tsx#UnavailableRecovery |
+| apps/web/src/routes/logs/$id.tsx | Open the later log without a work or note | owner | apps/web/src/stories/library/activity/logs/library-my-logs.stories.tsx#Owner |
+| apps/web/src/routes/logs/$id.tsx | Read the full long note, cancel withdrawal and return to the list | owner | apps/web/src/stories/library/activity/logs/library-my-logs.stories.tsx#Long |
+| apps/web/src/routes/logs/$id.tsx | Read a long public note without owner controls and return from the credit | guest | apps/web/src/stories/library/activity/logs/library-log.stories.tsx#LongPublicNote |
+| apps/web/src/routes/logs/$id.tsx | A refused read removes owner controls and closes an open withdrawal choice | owner | apps/web/src/stories/library/activity/logs/library-log.stories.tsx#OwnerReadRefused |
+| apps/web/src/routes/logs/$id.tsx | Sign out before confirming withdrawal and return to a read-only log if checking access fails | owner | apps/web/src/stories/library/activity/logs/library-log.stories.tsx#OwnerReadUnavailable |
+| apps/web/src/routes/logs/$id.tsx | Recover owner controls after a temporary read failure without resuming withdrawal | owner | apps/web/src/stories/library/activity/logs/library-log.stories.tsx#OwnerReadRecovery |

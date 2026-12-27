@@ -2,8 +2,8 @@ import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
 import { prepareExpectedReader, validExpectedReader } from '../session/expected-reader';
-import { kernelHeaders } from './collection-records';
-import { changePersonalLibraryEntry, libraryEntryStateWrite, removePersonalLibraryEntry } from './entries-read';
+import { kernelHeaders } from './collections/collection-records';
+import { changePersonalLibraryEntry, libraryEntryStateWrite, removePersonalLibraryEntry } from './shelf/entries-read';
 import type { SubjectLibraryMutation, SubjectLibraryMutationResponse, SubjectSlotEntry } from './subject-slot';
 
 function problemCode(value: unknown): string | undefined {

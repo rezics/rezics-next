@@ -19,22 +19,20 @@ export function useGalleryNavigation(query: AtlasQuery, ready: boolean) {
   const router = useRouter();
   const { identity } = useAtlasSession();
   const root = useRef<HTMLDivElement>(null);
+  const exploration = useRef<HTMLAnchorElement>(null);
   useLayoutEffect(() => {
     const list = root.current;
     if (!list || !ready || currentAtlasSession().identity !== identity) return;
-    restoreHistoryReturnFocus(
-      router,
-      'atlas-gallery',
-      list,
-      identity,
-      (key) =>
-        Array.from(list.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key]')).find(
-          (link) => link.dataset.historyReturnKey === key,
-        ) ?? list,
+    restoreHistoryReturnFocus(router, 'atlas-gallery', list, identity, (key) =>
+      key === 'exploration'
+        ? (exploration.current ?? undefined)
+        : (Array.from(list.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key]')).find(
+            (link) => link.dataset.historyReturnKey === key,
+          ) ?? list),
     );
   });
   function open(event: MouseEvent<HTMLAnchorElement>) {
-    if (!ready || currentAtlasSession().identity !== identity) {
+    if ((!ready && event.currentTarget !== exploration.current) || currentAtlasSession().identity !== identity) {
       event.preventDefault();
       return;
     }
@@ -57,10 +55,10 @@ export function useGalleryNavigation(query: AtlasQuery, ready: boolean) {
     });
     void router.navigate({ href: destination }).finally(stop);
   }
-  return { root, open };
+  return { root, open, exploration };
 }
 
-export function useGalleryReturn(atlas: AtlasCard) {
+export function useGalleryReturn(atlas: AtlasCard | 'exploration') {
   const router = useRouter();
   const { identity } = useAtlasSession();
   const current = returns.get(router);
@@ -68,7 +66,7 @@ export function useGalleryReturn(atlas: AtlasCard) {
     !current ||
     current.identity !== identity ||
     current.key !== router.history.location.state.__TSR_key ||
-    current.row !== atlas.id + '/' + atlas.revision ||
+    current.row !== (atlas === 'exploration' ? 'exploration' : atlas.id + '/' + atlas.revision) ||
     current.destination !== router.history.location.href
   )
     return;

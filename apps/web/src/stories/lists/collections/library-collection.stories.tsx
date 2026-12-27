@@ -1,4 +1,4 @@
-import { memberPageLabel } from '../../../library/collection-page-trail';
+import { memberPageLabel } from '../../../library/collections/directory/collection-page-trail';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { installProfileAccessFixture } from '../../account/profile/profile-access-fixture';
 import { collectionItemCount } from '../../../shell/collection-item-count';
@@ -16,7 +16,7 @@ import {
 import { displayTypeLabel } from '../../../subject/definitions';
 import { pickText } from '@rezics/composition';
 import { defaultCoverRatio, parseListPresentation } from '@rezics/ui/cover';
-import { CollectionReadMembers } from '../../../library/collection-reading';
+import { CollectionReadMembers } from '../../../library/collections/reader/collection-reading';
 import { subjectOf, type CollectionMember } from '../../../library/reads';
 import { getLocale } from '../../../paraglide/runtime.js';
 import collectionRecording from '../../../kernel/recorded/library-collection.json';
@@ -179,7 +179,7 @@ async function compactCollectionReady(context: { canvasElement: HTMLElement }) {
     const filter = within(toolbar!).getByRole('button', { name: m.collection_filters() }).getBoundingClientRect();
     for (const control of [
       within(toolbar!).getByRole('button', { name: (name) => name.startsWith(m.rw_collections_page_order()) }),
-      within(toolbar!).getByRole('combobox', { name: m.library_layout() }),
+      ...within(within(toolbar!).getByRole('group', { name: m.library_layout() })).getAllByRole('button'),
     ]) {
       await expect(control).toBeVisible();
       await expect(control).toBeEnabled();
@@ -522,7 +522,11 @@ export const CollectionFollowerCount: Story = {
     await variantReady(context, variants.CuratorPublicMany.title);
     await expect(history.location.href).toBe(origin);
     await waitFor(() => expect(context.canvasElement.querySelector(`#${countOccurrence}`)).toBeVisible());
-    await expect(canvas.getByRole('combobox', { name: m.library_layout() })).toHaveTextContent(m.library_layout_grid());
+    await expect(
+      within(canvas.getByRole('group', { name: m.library_layout() })).getByRole('button', {
+        name: m.library_layout_grid(),
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
     await expect(canvas.getByRole('button', { name: m.library_collection_actions() })).toBeVisible();
   },
 };
@@ -560,11 +564,12 @@ export const DestinationOverflow: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(trigger).toHaveFocus());
     const toolbar = within(context.canvasElement.querySelector<HTMLElement>('[data-slot="collection-toolbar"]')!);
-    const layout = toolbar.getByRole('combobox', { name: m.library_layout() });
-    await expect(layout).toHaveTextContent(m.library_layout_list());
-    await userEvent.click(layout);
-    const popup = await document.findByRole('listbox');
-    await userEvent.click(within(popup).getByRole('option', { name: m.library_layout_grid() }));
+    const layout = toolbar.getByRole('group', { name: m.library_layout() });
+    await expect(within(layout).getByRole('button', { name: m.library_layout_list() })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await userEvent.click(within(layout).getByRole('button', { name: m.library_layout_grid() }));
     await waitFor(() =>
       expect(context.canvasElement.querySelector('[data-collection-members]')).toHaveAttribute(
         'data-collection-layout',

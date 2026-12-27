@@ -18,7 +18,7 @@ import {
   type RecoveryReview,
   type RecoveryStatus,
 } from '../src/library/archive-collection-recovery/contract';
-import type { CollectionTypeOption } from '../src/library/collection-presentation';
+import type { CollectionTypeOption } from '../src/library/collections/collection-presentation';
 import { makeReviewBody, reviewOccurrences } from '../src/library/archive-collection-recovery/selection';
 import type { ReceivingCollectionReadback } from '../src/library/archive-collection-recovery/readback';
 import { emptyReceivingReadWindow } from '../src/library/archive-collection-recovery/receiving-window';

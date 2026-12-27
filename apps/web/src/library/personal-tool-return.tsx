@@ -3,7 +3,7 @@ import { ArrowLeftIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ShellPathLink } from '../shell/path-link';
-import { shelfHref, type ShelfSearch } from './shelf-params';
+import { shelfHref, type ShelfSearch } from './shelf/shelf-params';
 
 export const personalToolLink =
   'ui-control inline-flex items-center gap-2 rounded-sm text-sm font-medium hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';

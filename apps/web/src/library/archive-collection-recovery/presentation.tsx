@@ -1,8 +1,8 @@
 import { ResourceDetails } from '../../resource-details';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
-import type { CollectionTypeOption } from '../collection-presentation';
-import { ReleasedTypeChoices } from '../collection-presentation-review/type-options';
+import type { CollectionTypeOption } from '../collections/collection-presentation';
+import { ReleasedTypeChoices } from '../collections/editor/collection-presentation-review/type-options';
 
 import { EvidenceDetails } from '../archive-progress-recovery/review';
 import type { RecoveryPresentationChoice, RecoveryPresentationEvidence, RecoveryStatus } from './contract';

@@ -47,6 +47,11 @@ The sidebar can group by collection or game type, or show a single alphabetical 
 view and extension layouts are saved per workspace. **All** and other mixed libraries share the workspace
 search and layout across sections. Open a collection there to use its game controls.
 
+Select a collection name to open its games. Use the arrow beside the name to browse its members
+without changing the shelf. Opening one group closes the previous preview. In a narrow window,
+**Library sidebar** opens this same list. Opening a destination closes the sidebar. Use **Ctrl+F**
+to focus search, including when the sidebar is closed.
+
 Collection counts, cover mosaics and reading shortcuts show games in the current workspace.
 Editing a collection, its filters or its cover changes it across workspaces. **Add existing instances**
 in a collection can select games from the entire library. Adding a game to a collection leaves its
@@ -59,8 +64,8 @@ each type. **No grouping** removes the headings and applies the order across the
 the shelf leaves the sidebar groups alone. An extension layout supplies its own order and grouping.
 When installations share a title, compare their local IDs in the sidebar, game grid or list and game details.
 Generated artwork follows the installation across renames. Several games can use the same illustration.
-Games appear in batches of 60. Returning from a game restores focus to it in the current sort
-order. Use **Show previous games** or **Show more games** to expand around that position.
+Games appear in batches of 60. Switching between **Cover grid** and **List view** keeps the loaded
+games, current order and filters. Returning from a game restores focus to it in the current sort order. Use **Show previous games** or **Show more games** to expand around that position.
 Restoring from the device-wide archive opens the game in the current workspace if it belongs there,
 or in the full library otherwise. Collection membership survives restoration. If a game stops matching
 the current search or collection while open, going back clears that selection to reveal the game.
@@ -112,8 +117,10 @@ active game providers. The Host checks any [edition markers](extension-sdk.md#re
 for these candidates without sending executable paths to the renderer. A manual membership lookup uses
 an instance ID set. A dynamic collection scans the local games when its inputs change. The sidebar orders
 by title and stable ID. Bounded rendering keeps artwork and controls proportional to the visible page.
-The grid starts at 60 games. The sidebar initially expands groups until about 180 rows are visible.
-Players can expand other groups and request more rows independently. Overlapping views share pending
+The shelf starts at 60 games. One sidebar collection preview shows up to eight installations.
+A game-type group or the alphabetical list starts with up to 60. Previous and next controls extend
+the sidebar independently of the shelf. A game opened from an overlapping collection retains its
+source, and each row uses the installation ID. Overlapping views share pending
 cover reads. The browser profile stores selected, resized cover images in IndexedDB. Steam cache imports
 leave an existing custom image in place. Editing rewrites one checked document. Archiving hides matching references. Restore reveals the same
 membership. Removing a custom collection takes its rules and membership out of that document.

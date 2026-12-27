@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError } from '../../session/reading-policy';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential } from '../../session/request';
-import { loadProgressSession, type ProgressSessionPage, type ProgressSessionView } from '../progress-reads';
+import { loadProgressSession, type ProgressSessionPage, type ProgressSessionView } from '../activity/progress/progress-reads';
 import {
   draftsFrom,
   INDEPENDENT_MEASURE_SEAM,

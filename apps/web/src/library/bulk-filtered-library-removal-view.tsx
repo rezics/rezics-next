@@ -7,7 +7,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { useCollectionOwnerCurrent } from './collection-owner-current';
+import { useCollectionOwnerCurrent } from './collections/collection-owner-current';
 import { bulkOperationUndoHref } from './bulk-operation-undo';
 import { filteredRemovalTransport } from './bulk-filtered-library-removal-server';
 import {

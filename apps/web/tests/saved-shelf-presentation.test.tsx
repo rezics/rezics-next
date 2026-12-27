@@ -24,8 +24,8 @@ mock.module('cloudflare:workers', () => ({
 
 test('native shelf defaults resolve within limits, URL choices win, and replaced viewers retire the snapshot', async () => {
   const { resolveShelfPresentation, unsupportedShelfColumns, unsupportedShelfSorts } =
-    await import('../src/library/shelf-preferences');
-  const { shelfColumnIds, shelfDisplay, shelfHref, validateShelfSearch } = await import('../src/library/shelf-params');
+    await import('../src/library/shelf/shelf-preferences');
+  const { shelfColumnIds, shelfDisplay, shelfHref, validateShelfSearch } = await import('../src/library/shelf/shelf-params');
   const { parsePreferenceChange, shelfPreferenceColumns } = await import('../src/settings/preferences');
   const { ShelfPreferenceSnapshotOwner } = await import('../src/settings/shelf-preferences-current');
   const idempotencyKey = '0192f3a0-6c1e-7b2a-9d4e-000000000799';
@@ -278,8 +278,8 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
     const { SettingsSessionContext, SettingsSessionOwner } = await import('../src/settings/settings-session-owner');
     const { sessionQuery } = await import('../src/session/query');
     const { resolveShelfPresentation, unsupportedShelfColumns, unsupportedShelfSorts } =
-      await import('../src/library/shelf-preferences');
-    const { validateShelfSearch } = await import('../src/library/shelf-params');
+      await import('../src/library/shelf/shelf-preferences');
+    const { validateShelfSearch } = await import('../src/library/shelf/shelf-params');
     const { m } = await import('../src/paraglide/messages.js');
     const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
     const { createRoot } = await import('react-dom/client');
@@ -326,7 +326,7 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
     const movie = 'https://schema.org/Movie';
     const absent = 'https://types.example/retired';
     let typesMode: 'unavailable' | 'loaded' | 'empty' | 'late' = 'unavailable';
-    let resolveTypes: ((value: import('../src/library/shelf-types-read').ShelfTypesCurrentRead) => void) | undefined;
+    let resolveTypes: ((value: import('../src/library/shelf/shelf-types-read').ShelfTypesCurrentRead) => void) | undefined;
     let browsing = false;
     let wrong: 'subject' | 'locale' | 'cursor' | undefined;
     const typeCursors: (string | undefined)[] = [];
@@ -358,7 +358,7 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
     const readTypes = async (cursor?: string) => {
       typeCursors.push(cursor);
       return typesMode === 'late'
-        ? new Promise<import('../src/library/shelf-types-read').ShelfTypesCurrentRead>((resolve) => {
+        ? new Promise<import('../src/library/shelf/shelf-types-read').ShelfTypesCurrentRead>((resolve) => {
             resolveTypes = resolve;
           })
         : typeResult(cursor);

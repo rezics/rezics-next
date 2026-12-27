@@ -160,7 +160,7 @@ example covers only the first change of authority.
   `#Inline` `#SheetOrDialog` `#HistoricalClose`
 - [Copy note reader](../../apps/web/src/stories/library/copies/copy-note-reader.stories.tsx)
   `#ExactNote` `#SeparatePhysicalCopies` `#UnresolvedHistory` `#RetiredCurrentKind` `#KeyboardReading`
-- [Entry removal journey](../../apps/web/src/stories/library/entries/entry-removal-journey.stories.tsx)
+- [Entry removal journey](../../apps/web/src/stories/library/shelf/entry-removal-journey.stories.tsx)
   `#RemovalAndUndo` `#OccupiedRecovery` `#StaleRecovery` `#ExpiredRecovery` `#RestoredFullText`
   `#UnavailableResult` `#ClosedResult` `#RemovedWithoutReceipt`
 - [Library copies patterns](../../apps/web/src/stories/library/copies/library-copies-patterns.stories.tsx)
@@ -170,14 +170,14 @@ example covers only the first change of authority.
   `#ManyCopies` `#None` `#OneCopy` `#LongContent` `#UnsupportedProfile` `#KnownHistoricalLabels`
   `#UnknownFormat` `#ExactCapturedStatusEdit` `#EmptyLaterPage` `#DeniedDetail` `#InventoryRefused` `#Unavailable`
   `#Error` `#RequiredReleaseUnavailable` `#HeadRenamedPairRetired`
-- [Library entries](../../apps/web/src/stories/library/personal-library/library-entries.stories.tsx)
+- [Library entries](../../apps/web/src/stories/library/shelf/library-entries.stories.tsx)
   `#SignedIn` `#ExposureOpen` `#ExposureClosed` `#StateFilterCleared` `#FilteredEmpty`
   `#UndoAfterShelfRemoval` `#RestoreOccupied` `#RestoreStale` `#RestoreExpired` `#UndoRestored`
   `#SelectedLabelChoice` `#TypeSelected` `#TypeNoMatch` `#TypePickerUnavailable` `#SelectedLoadedPage`
   `#ChosenColumns` `#SelectionRefused`
-- [Removal report and Undo](../../apps/web/src/stories/library/entries/library-bulk-operation-recovery.stories.tsx)
+- [Removal report and Undo](../../apps/web/src/stories/library/shelf/library-bulk-operation-recovery.stories.tsx)
   `#EligibleRemoval` `#RestoreFromReport`
-- [Library entry undo](../../apps/web/src/stories/library/entries/library-entry-undo.stories.tsx)
+- [Library entry undo](../../apps/web/src/stories/library/shelf/library-entry-undo.stories.tsx)
   `#NoJavaScriptUndo`
 - [Library label shelf](../../apps/web/src/stories/library/labels/library-label-shelf.stories.tsx)
   `#Hidden` `#ThreeWorks` `#FortyWorks` `#Empty` `#ShelfActions` `#RetainedUndo` `#Unavailable`
@@ -187,13 +187,13 @@ example covers only the first change of authority.
   `#RenameConflict` `#LiteralPrefix` `#SparsePrefix` `#EmptyPrefix` `#LaterPagePrefix`
   `#UnconfirmedChange` `#Unavailable` `#Preparing` `#Capacity` `#PickerPages` `#PickerCancelAndReopen`
   `#CapacityRetainsDraft` `#RenameSelected` `#DeleteConfirmation`
-- [Library page states](../../apps/web/src/stories/library/personal-library/library-page-states.stories.tsx)
+- [Library page states](../../apps/web/src/stories/library/shelf/library-page-states.stories.tsx)
   `#EverythingAndLiked` `#ContinuePresent` `#ContinueAbsent` `#PinnedCollections` `#Empty`
   `#LongContent` `#Unavailable` `#Error`
-- [Library patterns](../../apps/web/src/stories/library/entries/library-patterns.stories.tsx)
+- [Library patterns](../../apps/web/src/stories/library/shelf/library-patterns.stories.tsx)
   `#EntryPresentations` `#SmallEntryGrid` `#MediumEntryGrid` `#LargeEntryGrid` `#StateFilterActive`
   `#SelectionMode` `#ViewerRetired`
-- [Library personal library](../../apps/web/src/stories/library/personal-library/library-personal-library.stories.tsx)
+- [Library personal library](../../apps/web/src/stories/library/shelf/library-personal-library.stories.tsx)
   `#SelectedPartialOutcomes` `#SelectedUnknownRecovered` `#SelectedNoCommonState`
   `#SelectedLabelPartialOutcomes` `#ChronologicalOrder` `#ChronologicalDenied` `#ContinueUnavailable`
 
@@ -206,12 +206,12 @@ example covers only the first change of authority.
   `#Unavailable` `#Denied` `#Navigation` `#Loading`
 - [Library continue](../../apps/web/src/stories/library/continue/library-continue.stories.tsx)
   `#SavedUpdates` `#BranchingSequels` `#ChooseSequelEdition` `#Unavailable`
-- [Library progress session](../../apps/web/src/stories/library/progress/library-progress-session.stories.tsx)
+- [Library progress session](../../apps/web/src/stories/library/activity/progress/library-progress-session.stories.tsx)
   `#ProfileUnits` `#EmptyChanges` `#CompletedAmountHistory` `#SparseHistory` `#RetiredPair`
   `#HistoricScalar` `#Unavailable` `#UnresolvedUnit` `#WithheldSummaries` `#SignedIn`
   `#ProfileUnitsRecordingUnavailable` `#DeclaredRecordingRefused` `#LongContent`
   `#OriginalHistoryUnknownMeaning` `#Error` `#OpaqueCursor` `#SessionAccessLost`
-- [Library progress](../../apps/web/src/stories/library/progress/library-progress.stories.tsx)
+- [Library progress](../../apps/web/src/stories/library/activity/progress/library-progress.stories.tsx)
   `#SignedIn` `#FilteredLaterPageEmpty` `#UnknownUnitLongTitles` `#Unavailable`
   `#ExplicitVersionChoice` `#UnsupportedProfile` `#UnknownUnitDetailsOpen` `#ExposureOpen`
   `#ExposureClosed` `#Empty` `#Error` `#ActiveSessionReturn` `#ActiveSessionsRefused`
@@ -223,12 +223,12 @@ example covers only the first change of authority.
   `#JournalWriteDenied` `#AcceptedWithoutReadback` `#ConflictingRevision`
   `#ConflictRefreshUnavailable` `#HistoryUnavailable` `#ReopenWithDraft` `#AlreadyReopened`
   `#OccurrenceRetirementReview`
-- [Progress history reader recovery](../../apps/web/src/stories/library/progress/progress-history-reader-recovery.stories.tsx)
+- [Progress history reader recovery](../../apps/web/src/stories/library/activity/progress/progress-history-reader-recovery.stories.tsx)
   `#ShortZeroDuplicatesAndLifecycle` `#FirstPageEmpty` `#LaterEmptyIndependentRecovery`
   `#SparseFirstPageWithContinuation` `#AbsentOperation` `#RetiredCurrentAuthority`
-- [Progress index historical meaning](../../apps/web/src/stories/library/progress/progress-index-historical-meaning.stories.tsx)
+- [Progress index historical meaning](../../apps/web/src/stories/library/activity/progress/progress-index-historical-meaning.stories.tsx)
   `#MissingHistoricalMeaning` `#ExactValuesByKeyboard` `#KnownUnitUnchanged`
-- [Progress log reader recovery](../../apps/web/src/stories/library/progress/progress-log-reader-recovery.stories.tsx)
+- [Progress log reader recovery](../../apps/web/src/stories/library/activity/progress/progress-log-reader-recovery.stories.tsx)
   `#LaterPageEmpty`
 
 ### Follows, feeds and public logs
@@ -244,11 +244,11 @@ example covers only the first change of authority.
 - [Library following](../../apps/web/src/stories/library/following/library-following.stories.tsx)
   `#SignedIn` `#Empty` `#HiddenTarget` `#UnfollowFailure` `#Unavailable` `#Error` `#UnfollowMenu`
   `#InactivePage` `#AfterLastUnfollow` `#FirstListRecovery`
-- [Library log](../../apps/web/src/stories/library/published-logs/library-log.stories.tsx)
+- [Library log](../../apps/web/src/stories/library/activity/logs/library-log.stories.tsx)
   `#SignedIn` `#SignedOut` `#Refused` `#Withdrawn` `#UnavailableRecovery`
-- [Library logs patterns](../../apps/web/src/stories/library/published-logs/library-logs-patterns.stories.tsx)
+- [Library logs patterns](../../apps/web/src/stories/library/activity/logs/library-logs-patterns.stories.tsx)
   `#Snapshot` `#ConfirmDelete` `#Deleted` `#Restored` `#RestoreRefused`
-- [Library my logs](../../apps/web/src/stories/library/published-logs/library-my-logs.stories.tsx)
+- [Library my logs](../../apps/web/src/stories/library/activity/logs/library-my-logs.stories.tsx)
   `#Owner` `#Empty` `#LaterEmptyRecovery` `#Long` `#UnknownSubject` `#Denied` `#Unavailable`
   `#Preparing` `#NewestPage` `#Restarted` `#SignedOut`
 - [Library private follow counts](../../apps/web/src/stories/library/following/library-private-follow-counts.stories.tsx)
@@ -266,11 +266,11 @@ example covers only the first change of authority.
   `#ReceivingCollectionPages` `#ReceivingCollectionFailedPage` `#ReceivingCollectionSparsePage`
   `#ReceivingCollectionEmptyPage` `#ReceivingCollectionDenied` `#ReceivingCollectionUnavailable`
   `#ExpiredRestart`
-- [Archive entry recovery](../../apps/web/src/stories/library/personal-library/archive-entry-recovery.stories.tsx)
+- [Archive entry recovery](../../apps/web/src/stories/library/shelf/archive-entry-recovery.stories.tsx)
   `#UploadReady` `#InterruptedUpload` `#ChooseBook` `#PopulatedReview` `#UnsupportedEvidence`
   `#SparseContinuation` `#UnknownApplicationRecovery` `#CompletedResult` `#MatchPrivateNote`
   `#RestorePrivateNote`
-- [Archive progress recovery](../../apps/web/src/stories/library/progress/archive-progress-recovery.stories.tsx)
+- [Archive progress recovery](../../apps/web/src/stories/library/activity/progress/archive-progress-recovery.stories.tsx)
   `#UploadReady` `#PopulatedReview` `#UnsupportedEvidence` `#ChooseBook` `#SparseContinuation`
   `#UnknownApplicationRecovery` `#CompletedResult` `#InterruptedRemoval`
 - [Personal anilist import](../../apps/web/src/stories/library/imports/personal-anilist-import.stories.tsx)

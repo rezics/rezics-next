@@ -4,7 +4,7 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
-import type { LibraryPinsRead } from '../src/library/pins-read';
+import type { LibraryPinsRead } from '../src/library/workspace/pins-read';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -33,8 +33,8 @@ test('Pinned Collection items distinguish a namesake while preserving unavailabl
     await import('@tanstack/react-router');
   const { LibraryQueryProvider } = await import('./helpers/library-query');
   const { sessionQuery } = await import('../src/session/query');
-  const { MineCollectionsPageView } = await import('../src/library/mine-collections-page');
-  const actions = await import('../src/library/pins-actions');
+  const { MineCollectionsPageView } = await import('../src/library/collections/directory/mine-collections-page');
+  const actions = await import('../src/library/workspace/pins-actions');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
   const previousLocale = getLocale;

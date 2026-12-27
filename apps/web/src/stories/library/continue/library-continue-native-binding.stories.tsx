@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { presentContinuePage, type NativeContinuePage } from '../../../library/continue-adapter';
-import { ContinueSection } from '../../../library/continue';
+import { presentContinuePage, type NativeContinuePage } from '../../../library/continue/continue-adapter';
+import { ContinueSection } from '../../../library/continue/continue';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PatternStory } from '../../page';

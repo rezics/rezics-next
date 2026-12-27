@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import type { Entry } from '@rezics/vault';
+import { SortMenu } from '@rezics/ui/sort-selector';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Pagination } from '@rezics/ui/shadcn/pagination';
@@ -52,6 +53,37 @@ export function searchIndex(groups: Groups, org: OrganizationView, shared: Organ
   return (row: Entry) => index.get(row.id) ?? '';
 }
 
+export function useItemOrder(first: () => void) {
+  const [sort, setSort] = useState<'title' | 'vault'>('title');
+  const [direction, setDirection] = useState<'asc' | 'desc'>('asc');
+  function sortMenu(label: string, count: number, multipleVaults = false) {
+    if (count < 2) return null;
+    const title = { value: 'title', label: items.title } as const;
+    return (
+      <SortMenu<'title' | 'vault'>
+        label={label}
+        value={sort}
+        options={multipleVaults || sort === 'vault' ? [title, { value: 'vault', label: 'Vault' }] : [title]}
+        onValueChange={(field) => {
+          first();
+          setSort(field);
+        }}
+        direction={{
+          label: 'Direction',
+          ascending: 'A to Z',
+          descending: 'Z to A',
+          value: direction,
+          onValueChange: (value) => {
+            first();
+            setDirection(value);
+          },
+        }}
+      />
+    );
+  }
+  return { sort, direction, sortMenu };
+}
+
 export function useItemList(size: number) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
@@ -68,16 +100,19 @@ export function useItemList(size: number) {
     const index = Math.min(page, Math.max(0, Math.ceil(items.length / size) - 1));
     return items.slice(index * size, (index + 1) * size);
   }
+  function showPage(next: number) {
+    setPage(next);
+    const region = search.current?.closest('section, main');
+    region?.scrollTo(0, 0);
+    region?.scrollIntoView({ block: 'start' });
+  }
   function controls(total: number) {
     const pages = Math.ceil(total / size);
     if (pages <= 1) return null;
     const index = Math.min(page, pages - 1);
     function go(next: number) {
-      setPage(next);
       search.current?.focus({ preventScroll: true });
-      const region = search.current?.closest('section, main');
-      region?.scrollTo(0, 0);
-      region?.scrollIntoView({ block: 'start' });
+      showPage(next);
     }
     return (
       <Pagination aria-label={items.results} className="items-center gap-3 py-4">
@@ -134,7 +169,7 @@ export function useItemList(size: number) {
   }
   return {
     search,
-    first: () => setPage(0),
+    first: () => showPage(0),
     query: query.trim().toLocaleLowerCase(),
     update,
     clear,

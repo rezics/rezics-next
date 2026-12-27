@@ -6,9 +6,9 @@ import {
   type SearchLibraryActionHost,
   type SearchLibraryActionPort,
 } from '../search/library-action-port';
-import { useCollectionOwnerCurrent } from './collection-owner-current';
+import { useCollectionOwnerCurrent } from './collections/collection-owner-current';
 import { FollowTargetControl } from './follow-target-control';
-import { SaveQueryLink } from './save-query';
+import { SaveQueryLink } from './collections/editor/rules/save-query';
 
 function LibraryFollowTarget(props: SearchFollowTargetProps) {
   return <FollowTargetControl {...props} />;

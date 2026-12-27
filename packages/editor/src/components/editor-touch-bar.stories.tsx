@@ -132,6 +132,14 @@ export const FormatSelection: Story = {
 };
 
 export const KeepsFocus: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Focus the document at 320 CSS pixels. The docked row shows the block picker and all four marks before Insert and Hide keyboard. Use Alt+F10 and the arrow keys to reach the later commands, then Escape to resume editing.',
+      },
+    },
+  },
   beforeEach() {
     const matchMedia = window.matchMedia;
     window.matchMedia = (query) => matchMedia.call(window, query === '(pointer: coarse)' ? '(min-width: 0px)' : query);

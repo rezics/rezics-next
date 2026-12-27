@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { progressDecimalIssue, progressLocatorIssue } from '../src/library/progress-decimal-input';
+import { progressDecimalIssue, progressLocatorIssue } from '../src/library/activity/progress/progress-decimal-input';
 
 test('fixed decimal input keeps the native lexical, whitespace, exact bounds and precision rules', () => {
   const rules = { min: '0.255', max: '999999999999.123456', step: 'any' };

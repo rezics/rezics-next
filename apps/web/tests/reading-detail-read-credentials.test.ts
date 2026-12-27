@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { QueryClient } from '@tanstack/react-query';
-import { ReadingAuthority } from '../src/library/reading-detail-current-origin';
+import { ReadingAuthority } from '../src/library/activity/progress/reading-detail-current-origin';
 import { sessionQuery } from '../src/session/query';
 import { viewerExposureLifetime, viewerExposureQuery } from '../src/kernel/viewer-exposure';
 

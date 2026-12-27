@@ -1,4 +1,4 @@
-import { memberPageLabel } from '../../../library/collection-page-trail';
+import { memberPageLabel } from '../../../library/collections/directory/collection-page-trail';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { exactCollectionShare, exactCollectionShareFixture } from '../../../kernel/fake/collection-exact-share';

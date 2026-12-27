@@ -1,7 +1,7 @@
 import { SavedQueryConditionInput } from '../../../search/saved-query-condition-input';
 import { createFileRoute } from '@tanstack/react-router';
-import { SavedQueryEditor } from '../../../library/saved-query-editor/editor';
-import { readCollectionRule } from '../../../library/collection-rule-actions';
+import { SavedQueryEditor } from '../../../library/collections/editor/rules/saved-query-editor/editor';
+import { readCollectionRule } from '../../../library/collections/editor/rules/collection-rule-actions';
 import { requireSignedIn } from '../../../session/guard';
 import { pageHead } from '../../../shell/head';
 import { pageHeadContext } from '../../../shell/head-context';

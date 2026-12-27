@@ -8,7 +8,7 @@ const destination = collection.collection;
 let authority = true;
 let preparing = true;
 let confirmations = 0;
-mock.module('../src/library/collection-owner-current', () => ({
+mock.module('../src/library/collections/collection-owner-current', () => ({
   useCollectionOwnerCurrent: () => ({
     subject: destination.curatorAccountId,
     admitted: true,
@@ -19,7 +19,7 @@ mock.module('../src/library/collection-owner-current', () => ({
     credential: () => 'csrf',
   }),
 }));
-mock.module('../src/library/collection-move-chooser', () => ({
+mock.module('../src/library/collections/editor/collection-move-chooser', () => ({
   CollectionMoveChooser: ({ onChange }: { onChange: (choice: { destination: typeof destination }) => void }) => (
     <button type="button" onClick={() => onChange({ destination })}>
       Choose destination

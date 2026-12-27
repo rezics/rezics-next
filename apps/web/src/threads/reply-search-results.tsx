@@ -1,6 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Pagination, PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
-import { VisitedPages } from '../library/shelf-pagination';
+import { VisitedPages } from '../library/shelf/shelf-pagination';
 import { ExternalLinkIcon } from 'lucide-react';
 import { useId, useRef, type Ref, type SyntheticEvent } from 'react';
 import { m } from '../paraglide/messages.js';

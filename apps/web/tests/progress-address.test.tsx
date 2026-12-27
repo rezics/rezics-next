@@ -10,8 +10,8 @@ import {
   progressAddressIssue,
   correctProgressAddress,
   ProgressAddressError,
-} from '../src/library/progress-address';
-import { loadProgressIndex, loadProgressSession } from '../src/library/progress-reads';
+} from '../src/library/activity/progress/progress-address';
+import { loadProgressIndex, loadProgressSession } from '../src/library/activity/progress/progress-reads';
 import type { SessionEnv } from '../src/session/client';
 import { m } from '../src/paraglide/messages.js';
 
@@ -314,7 +314,7 @@ const routeSpy = spyOn(router, 'useRouter').mockReturnValue({
     return Promise.resolve();
   },
 } as unknown as ReturnType<typeof router.useRouter>);
-const { ProgressAddressCorrection } = await import('../src/library/progress-address-correction');
+const { ProgressAddressCorrection } = await import('../src/library/activity/progress/progress-address-correction');
 afterAll(async () => {
   routeSpy.mockRestore();
   restoreDomGlobals();

@@ -4,7 +4,7 @@ import {
   editPublication,
   publicationDraft,
   settlePublication,
-} from '../src/library/logs-publication';
+} from '../src/library/activity/logs/logs-publication';
 
 test('uncertain publication preserves the explicit public note and original identity until resolved', () => {
   const draft = publicationDraft('chosen-session');

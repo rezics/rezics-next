@@ -50,7 +50,7 @@ export const Column: Story = {
     docs: {
       description: {
         story:
-          'Edit and save a Column draft, browse its saved versions, inspect and compare an earlier exact body, review a copy into the working draft, then return to editing. The local fixture supports save and history; native article publication is unavailable and the publication panel explains that limit.',
+          'Inspect the exact UTC save time, then edit a Column draft. At phone width, use Preview and Write to check the return to the same text. Save the draft, open Version history and compare a previous version before reviewing a copy. The local fixture supports save and history. The publication panel explains why native article publication is unavailable.',
       },
     },
   },

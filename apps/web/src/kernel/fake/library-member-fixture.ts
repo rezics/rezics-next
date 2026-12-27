@@ -229,6 +229,7 @@ function largeEntries(originals: MemberEntry[], count = largeShelfCount): Member
 /** An explicit opt-in leaves recordings and private lifetime regression fixtures unchanged. */
 export function createMemberShelfFixture() {
   let state: MemberShelfState | null = null;
+  let collectionCount = 0;
   let titlePrepared = false;
   let population: MemberEntry[] = [];
   const current = (request: Request) => {
@@ -346,9 +347,14 @@ export function createMemberShelfFixture() {
         states.map((bucket) => [
           bucket,
           {
-            total: bucket === 'collections' ? 0 : all.filter((row) => bucket === 'all' || row.state === bucket).length,
+            total:
+              bucket === 'collections'
+                ? collectionCount
+                : all.filter((row) => bucket === 'all' || row.state === bucket).length,
             shown:
-              bucket === 'collections' ? 0 : selected.filter((row) => bucket === 'all' || row.state === bucket).length,
+              bucket === 'collections'
+                ? collectionCount
+                : selected.filter((row) => bucket === 'all' || row.state === bucket).length,
           },
         ]),
       ),
@@ -571,8 +577,9 @@ export function createMemberShelfFixture() {
           activeProgressSession: null,
         });
     },
-    select(next: MemberShelfState | null) {
+    select(next: MemberShelfState | null, collections = 0) {
       state = next;
+      collectionCount = collections;
       titlePrepared = false;
       const original = next === null || next === 'first-use' ? [] : memberEntries();
       population =

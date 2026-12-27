@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { progressDefaultUnit } from '../src/library/progress-default-unit.ts';
+import { progressDefaultUnit } from '../src/library/activity/progress/progress-default-unit.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { progressFormChoices } from '../src/library/progress-profile.ts';
+import { progressFormChoices } from '../src/library/activity/progress/progress-profile.ts';
 
 test('default progress units follow only published supported declarations', () => {
   expect(progressDefaultUnit(['schema:Book'])).toBe('page');

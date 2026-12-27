@@ -11,8 +11,8 @@ import { ChoiceField } from '@rezics/ui/choice-field';
 import type { LibraryStateChoice } from './profiles';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { useCollectionOwnerCurrent } from './collection-owner-current';
-import { libraryEntryStateWrite } from './shelf-params';
+import { useCollectionOwnerCurrent } from './collections/collection-owner-current';
+import { libraryEntryStateWrite } from './shelf/shelf-params';
 import { readBulkOperation } from './bulk-operation-recovery-server';
 import {
   captureFilteredStatusCommand,

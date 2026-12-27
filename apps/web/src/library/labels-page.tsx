@@ -25,7 +25,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/u
 import { ChevronRightIcon, EllipsisIcon, LockKeyholeIcon, PlusIcon, LoaderCircleIcon } from 'lucide-react';
 import type { manageLabel } from './labels-actions';
 import type { LabelInput, LabelsPage, LabelFeedback, LabelResult } from './labels-read';
-import { shelfHref } from './shelf-params';
+import { shelfHref } from './shelf/shelf-params';
 import type { LibraryLabelSummary } from './subject-labels.ts';
 import type { ManagementGuard } from './management-current-origin';
 import type { GatedOperation } from '../kernel/exposure';

@@ -7,7 +7,7 @@ import type {
   CollectionMetadataHistoryPage as Page,
   CollectionMetadataHistoryRead as Read,
   CollectionMetadataHistorySource as Source,
-} from '../src/library/collection-metadata-history';
+} from '../src/library/collections/editor/collection-metadata-history';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -16,8 +16,8 @@ const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/collections/collection' });
 const restoreDomGlobals = installReactGlobals(window);
 const { createRoot } = await import('react-dom/client');
-const { CollectionMetadataHistory } = await import('../src/library/collection-metadata-history-view');
-const { CollectionMetadataEditor } = await import('../src/library/collection-editor');
+const { CollectionMetadataHistory } = await import('../src/library/collections/editor/collection-metadata-history-view');
+const { CollectionMetadataEditor } = await import('../src/library/collections/editor/collection-editor');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const locale = getLocale();
@@ -315,7 +315,7 @@ test('page replacement and curator, viewer, session, locale or visit retirement 
 
 test('an unavailable supplier stays distinct from empty history and revision one is not addressed', async () => {
   const { readCollectionMetadataHistoryPage, readCollectionMetadataHistoryChange } =
-    await import('../src/library/collection-commands');
+    await import('../src/library/collections/collection-commands');
   await expect(
     readCollectionMetadataHistoryPage({ data: { collectionId: 'collection', cursor: 'opaque+/=?%25', limit: 25 } }),
   ).resolves.toEqual({ state: 'unavailable' });

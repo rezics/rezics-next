@@ -18,7 +18,7 @@ import { productHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
-import { ListsStart } from '../../library/collection-lists-start';
+import { ListsStart } from '../../library/collections/collection-lists-start';
 import { PublicCollectionDiscoveryPage } from '../../library/public-collection-discovery/page';
 import { publicCollectionDiscoveryQueryOptions } from '../../library/public-collection-discovery/query';
 import {

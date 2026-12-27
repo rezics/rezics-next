@@ -1,11 +1,11 @@
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { createCollection, readNewCollection } from '../collection-edit';
-import type { CollectionTypeOption } from '../collection-presentation';
+import { createCollection, readNewCollection } from '../collections/editor/collection-edit';
+import type { CollectionTypeOption } from '../collections/collection-presentation';
 import type { CapturedChooserTarget } from './model';
 
-const NewCollectionForm = lazy(async () => ({ default: (await import('../new-collection-form')).NewCollectionForm }));
+const NewCollectionForm = lazy(async () => ({ default: (await import('../collections/editor/new-collection-form')).NewCollectionForm }));
 
 /** Reuse the full editor and leave adding the Subject to its own explicit review. */
 export function SubjectCollectionCreation({

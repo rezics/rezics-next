@@ -3,7 +3,7 @@ import { ClassificationWindows } from '../../ratings/own-classifications/window-
 import { personalToolLink } from '../../library/personal-tool-return';
 import { ArrowLeftIcon } from 'lucide-react';
 import { createFileRoute, Link, useLocation } from '@tanstack/react-router';
-import { useHistoryCurrentOrigin } from '../../library/history-current-origin';
+import { useHistoryCurrentOrigin } from '../../library/activity/history-current-origin';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { pageHead } from '../../shell/head';
@@ -14,7 +14,7 @@ import {
   readOwnClassificationsForViewer,
   prepareOwnClassificationsVisit,
 } from '../../ratings/own-classifications/actions';
-import { useLibraryWorkspaceAdmission } from '../../library/library-workspace-admission';
+import { useLibraryWorkspaceAdmission } from '../../library/workspace/library-workspace-admission';
 import { OwnVotesDeparture, type OwnVotesDepartureControl } from '../../ratings/own-votes/departure';
 import { useClassificationAddress } from '../../ratings/own-classifications/address';
 import { ClassificationsReader } from '../../ratings/own-classifications/reader';

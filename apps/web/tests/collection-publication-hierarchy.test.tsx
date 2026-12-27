@@ -2,7 +2,7 @@ import { closeResourceDetails, openResourceDetails } from './support/resource-de
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
-import type { PublicationInput, PublicationPage, PublicationResult } from '../src/library/collection-publication';
+import type { PublicationInput, PublicationPage, PublicationResult } from '../src/library/collections/editor/publication/collection-publication';
 
 // UNRUN: supplied-data rendering and controlled command outcomes for controller integration.
 // These cases establish neither native publication nor phone/browser layout evidence.
@@ -18,7 +18,7 @@ async function mount(locale: 'en' | 'de' = 'en') {
   mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
   mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
   const { createRoot } = await import('react-dom/client');
-  const { CollectionPublicationPageView } = await import('../src/library/collection-publication-page');
+  const { CollectionPublicationPageView } = await import('../src/library/collections/editor/publication/collection-publication-page');
   const { publicationExample } = await import('../src/kernel/fake/collection-publication');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');

@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ProgressPicker, type ProgressPickerSubject } from '../../library/progress-picker';
+import { ProgressPicker, type ProgressPickerSubject } from '../../library/activity/progress/progress-picker';
 import { readerSessionSource } from '../../reader/lifetime';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';

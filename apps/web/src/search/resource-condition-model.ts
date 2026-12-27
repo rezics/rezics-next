@@ -1,5 +1,5 @@
 import type { RealmPickerSource } from '../community/realm-picker';
-import type { CollectionPickerSource } from '../library/collection-picker';
+import type { CollectionPickerSource } from '../library/collections/collection-picker';
 import type { FilterDocument } from '@rezics/filter';
 import type { ConditionIssue } from './condition-editor-model';
 

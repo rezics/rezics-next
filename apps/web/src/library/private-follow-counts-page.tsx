@@ -2,7 +2,7 @@ import { IdentifierDetail } from '../resource-identifier';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { SyntheticEvent } from 'react';
-import { usePrivateReportOrigin, usePrivateReportPayload } from './private-report-current-origin';
+import { usePrivateReportOrigin, usePrivateReportPayload } from './activity/statistics/private-report-current-origin';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ArrowLeftIcon, ArrowRightIcon, RefreshCwIcon } from 'lucide-react';

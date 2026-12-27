@@ -128,7 +128,7 @@ export const decisions: Decision[] = [
         name: 'ResponsiveDialog',
         use: 'Keep one draft and focus as the desktop dialog becomes a phone sheet.',
         example: 'overlays-responsive-dialog--draft',
-        caller: 'apps/web/src/library/collection-filters.tsx',
+        caller: 'apps/web/src/library/collections/reader/collection-filters.tsx',
       },
       {
         name: 'Dialog',
@@ -148,7 +148,7 @@ export const decisions: Decision[] = [
       {
         name: 'ListToolbar',
         use: 'Keep the result scope, filters, order, view and selection command together.',
-        caller: 'apps/web/src/library/entries-page.tsx',
+        caller: 'apps/web/src/library/shelf/entries-page.tsx',
         example: 'actions-toolbars--organize-books',
       },
       {
@@ -160,7 +160,7 @@ export const decisions: Decision[] = [
       {
         name: 'SelectionBar',
         use: 'Keep the selected count, primary action and exit available while scrolling or resizing.',
-        caller: 'apps/web/src/library/shelf-view.tsx',
+        caller: 'apps/web/src/library/shelf/shelf-view.tsx',
         example: 'actions-shelf-selection--selection',
       },
       {
@@ -181,7 +181,7 @@ export const decisions: Decision[] = [
       {
         name: 'SortMenu',
         use: 'Apply a field immediately. Offer a direction or grouping only when the result supports it.',
-        caller: 'apps/web/src/library/entries-current.tsx',
+        caller: 'apps/web/src/library/shelf/entries-current.tsx',
         example: 'actions-toolbars--sort-and-group',
       },
       {
@@ -200,22 +200,50 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Choose a list layout',
+    terms: ['list layout', 'view', 'view menu', 'cover size', 'grid', 'list', 'view pair'],
     rule: 'packages/ui/README.md#list-presentation',
     related: 'Try in Collections',
     example: 'pages-collections-showcase--books',
     choices: [
       {
-        name: 'LayoutSelect',
-        caller: 'apps/web/src/library/collection-reading-toolbar.tsx',
-        use: 'Let readers switch between the views a page supports.',
-        example: 'data-display-shelves-layout-select--collection-layout',
+        name: 'ViewMenu',
+        caller: 'apps/web/src/library/shelf/entries-current.tsx',
+        use: 'Choose one of several presentations directly. Group independent display settings under Show.',
+        example: 'data-display-shelf-page--configurable',
+      },
+      {
+        name: 'ViewPair',
+        caller: 'apps/web/src/library/collections/reader/collection-reading-toolbar.tsx',
+        use: 'Switch directly between two views of the same results.',
+        example: 'data-display-shelves-view-pair--collection-layout',
       },
       {
         name: 'MemberReadingItem',
-        caller: 'apps/web/src/library/collection-reading.tsx',
+        caller: 'apps/web/src/library/collections/reader/collection-reading.tsx',
         label: 'Inspect a grid member',
         use: 'Show a collection in a list or grid with Inspect on each entry.',
         example: 'data-display-list-presentation--collection-reading-grid',
+      },
+    ],
+  },
+  {
+    task: 'Browse a Library sidebar',
+    terms: ['library rail', 'library sidebar', 'collection disclosure', 'source list'],
+    rule: 'packages/ui/README.md#library-navigation',
+    related: 'Inspect a collection without leaving the shelf',
+    example: 'pages-library-entries--mixed-shelf',
+    choices: [
+      {
+        name: 'LibraryRailGroup',
+        caller: 'apps/web/src/library/workspace/collection-rail.tsx',
+        use: 'Open a Collection by its name and disclose members independently.',
+        example: 'data-display-shelves-library-rail--browse-collection',
+      },
+      {
+        name: 'LibraryRailItem',
+        caller: 'apps/web/src/library/shelf/received-entry-reading/source-list.tsx',
+        use: 'Keep the current row, visual, secondary label and commands together in the source list.',
+        example: 'data-display-shelves-library-rail--browse-collection',
       },
     ],
   },
@@ -462,6 +490,8 @@ export function findDecisions(words: string[], entries?: (decision: Decision) =>
 // The primary component owns the story. Point secondary exports to the particular
 // example that exercises them, without adding stories or new sidebar tags.
 export const shownIn: Readonly<Record<string, string>> = {
+  '@rezics/ui/library-rail': 'data-display-shelves-library-rail--browse-collection',
+  '@rezics/ui/view-menu': 'data-display-shelves-view-pair--collection-layout',
   '@rezics/ui/short-identifier': 'design-foundations-overview--edition-identifiers',
   '@rezics/ui/choice-controls': 'design-foundations-overview--foundations',
   '@rezics/ui/star-rating': 'forms-rating--quarter-stars',

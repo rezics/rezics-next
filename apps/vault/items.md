@@ -50,6 +50,10 @@ items with attached files. Choose **Save filter** to keep the search and optiona
 a personal tag, a favorite or a login without a visible passkey. Results reflect current access
 in this vault. An absent passkey says nothing about the site’s support for passkeys.
 
+With two or more results, choose **Title** to switch between **A to Z** and **Z to A**.
+The list returns to the first page and keeps folders ahead of items. Saved filters keep
+the matching criteria only.
+
 Open any readable item and choose **Organize** to mark it as a favorite, assign a personal
 folder or apply several tags. This works with read-only shares and offline. **Folders** and
 **Tags** open your personal lists first. To change a label for the team, choose **Shared**.
@@ -77,7 +81,9 @@ Shared labels require the vault owner’s destruction code. Earlier exports may 
 Choose **Authenticator** or bookmark the web app with `#authenticator` appended to its address.
 Unlock once to see standalone codes and codes attached to logins and other items in your vaults.
 Search by account, site, vault or folder. Select the digits to copy the current code. Open the
-account name to edit its source item. **Back to Authenticator** keeps the search and filters.
+account name to edit its source item. Choose **Title** beside the account count to reverse the
+order across all matching pages or sort by **Vault** when browsing across vaults.
+**Back to Authenticator** keeps the search, filters and order.
 
 Choose **Folders** to browse or move a folder. Its Authenticator shortcut includes subfolders.
 From Authenticator, select a vault and use **New folder** to create a folder under the current

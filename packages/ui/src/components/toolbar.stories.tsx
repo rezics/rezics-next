@@ -8,7 +8,7 @@ import { Checkbox } from '../shadcn/checkbox.tsx';
 import { Textarea } from '../shadcn/textarea.tsx';
 import { settled, withSurface } from '../stories/support.tsx';
 import { Cover } from './cover.tsx';
-import { Menu } from './menu.tsx';
+import { ViewPair } from './view-menu.tsx';
 import { SelectionBar } from './selection-bar.tsx';
 import { SortMenu } from './sort-selector.tsx';
 import { ActionBar, ListToolbar, ToolbarButton } from './toolbar.tsx';
@@ -102,21 +102,14 @@ function ReadingList() {
           />
         }
         view={
-          <Menu
-            title="View"
-            trigger={<ToolbarButton label="View" icon={grid ? <LayoutGridIcon /> : <ListIcon />} disclosure />}
-            entries={[
-              {
-                type: 'radio',
-                label: 'Layout',
-                value: grid ? 'grid' : 'list',
-                options: [
-                  { value: 'list', label: 'List' },
-                  { value: 'grid', label: 'Grid' },
-                ],
-                onValueChange: (value) => setGrid(value === 'grid'),
-              },
+          <ViewPair<'list' | 'grid'>
+            label="View"
+            value={grid ? 'grid' : 'list'}
+            options={[
+              { value: 'list', label: 'List', icon: <ListIcon /> },
+              { value: 'grid', label: 'Grid', icon: <LayoutGridIcon /> },
             ]}
+            onValueChange={(value) => setGrid(value === 'grid')}
           />
         }
       />
@@ -289,8 +282,24 @@ export const SortAndGroup: Story = {
       await userEvent.click(option);
       await waitFor(() => expect(option).not.toBeInTheDocument());
     };
-    await openSort();
-    await change('Title');
+    const panel = await openSort();
+    if (sheet) {
+      const current = within(panel).getByRole('radio', { name: 'Date added' });
+      current.focus();
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+      await expect(within(panel).getByRole('radio', { name: 'Author' })).toHaveFocus();
+      await expect(current).toBeChecked();
+      await userEvent.keyboard('{ArrowUp}{Enter}');
+      await waitFor(() => expect(panel).not.toBeInTheDocument());
+      const sorted = canvas.getByRole('button', { name: 'Sort by Title A to Z' });
+      await expect(sorted).toHaveFocus();
+      const checked = await openSort();
+      await userEvent.click(within(checked).getByText('Title'));
+      await waitFor(() => expect(checked).not.toBeInTheDocument());
+      await expect(sorted).toHaveFocus();
+    } else {
+      await change('Title');
+    }
     await openSort();
     await change('Z to A');
     await openSort();

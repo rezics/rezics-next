@@ -44,7 +44,7 @@ mock.module('../src/kernel/exposure', () => ({
   Exposure: ({ children }: { children: ReactNode }) => createElement(Fragment, null, children),
   useOperation: allowed,
 }));
-mock.module('../src/library/library-workspace-admission', () => ({
+mock.module('../src/library/workspace/library-workspace-admission', () => ({
   useLibraryWorkspaceAdmission: () => ({ store: { allowed } }),
 }));
 
@@ -54,7 +54,7 @@ let startResult: { ok: true; id: string } | { ok: false; reason: string } = { ok
 let recordResult:
   | { ok: true; session: { id: string; revision: number; amount: string } }
   | { ok: false; reason: string } = { ok: false, reason: 'conflict' };
-mock.module('../src/library/progress-server', () => ({
+mock.module('../src/library/activity/progress/progress-server', () => ({
   startProgressSession: async (input: { data: unknown; headers: unknown }) => {
     startCalls.push(input);
     return startResult;

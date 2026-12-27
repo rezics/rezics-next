@@ -3,7 +3,7 @@ import {
   progressStartDraftChanged,
   progressStartDraftNavigationContext,
   type ProgressStartDraft,
-} from '../src/library/progress-start-draft-navigation';
+} from '../src/library/activity/progress/progress-start-draft-navigation';
 
 const loaded: ProgressStartDraft = {
   subjectId: 'subject-a',

@@ -2,14 +2,14 @@ import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { parseListPresentation } from '@rezics/ui/cover';
-import { CollectionMemberDetails } from '../src/library/collection-member-row';
+import { CollectionMemberDetails } from '../src/library/collections/reader/collection-member-row';
 import {
   collectionMemberRatio,
   collectionPageAddress,
   readCollectionTypeOptions,
   type CollectionListPresentations,
-} from '../src/library/collection-presentation';
-import { collectionFilterAddress } from '../src/library/collection-filter-params';
+} from '../src/library/collections/collection-presentation';
+import { collectionFilterAddress } from '../src/library/collections/reader/collection-filter-params';
 import { subjectOf, type CollectionMember } from '../src/library/reads';
 import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import recording from '../src/kernel/recorded/library-collection-members.json';
@@ -22,7 +22,7 @@ import collection from '../src/kernel/recorded/library-collection.json';
 import { routes as pageRoutes, setCollectionStoryMode } from '../src/kernel/fake/collection-page-stories';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
-const { CollectionReadMembers } = await import('../src/library/collection-reading');
+const { CollectionReadMembers } = await import('../src/library/collections/reader/collection-reading');
 
 const presentations: CollectionListPresentations = {
   'schema:Book': parseListPresentation(definitions.release.types['schema:Book'].listPresentation)!,
@@ -180,7 +180,7 @@ test('an unlabelled author reference stays absent while a supplied publication y
 });
 
 test('unset presentation stays mixed and exact member hints do not follow a parent or Collection Type', async () => {
-  const { collectionPresentationOf } = await import('../src/library/collection-presentation');
+  const { collectionPresentationOf } = await import('../src/library/collections/collection-presentation');
   expect(collectionPresentationOf({ presentationKind: 'schema:Book', presentationKindSource: 'mixed' })).toMatchObject({
     presentationKind: null,
     presentationKindSource: 'mixed',
@@ -228,8 +228,8 @@ test('grid/list and predicate addresses retain view state and reset only invalid
 });
 
 test('native order and reorder preserve duplicate Subject occurrences and later-page boundaries', async () => {
-  const { reorderCollectionMembers } = await import('../src/library/collection-presentation');
-  const { buildCollectionMemberEditPlan } = await import('../src/library/collection-editor');
+  const { reorderCollectionMembers } = await import('../src/library/collections/collection-presentation');
+  const { buildCollectionMemberEditPlan } = await import('../src/library/collections/editor/collection-editor');
   const initial = [0, 1, 2].map((index) => ({ ...book, id: `occurrence-${index}`, subjectId: book.subject!.id }));
   const desired = reorderCollectionMembers(initial, initial[2]!.id, null, true);
   expect(desired.map((member) => member.id)).toEqual(['occurrence-2', 'occurrence-0', 'occurrence-1']);
@@ -246,8 +246,8 @@ test('native order and reorder preserve duplicate Subject occurrences and later-
 
 test('presentation choice distinguishes automatic, released owner choice and retained unavailable identity without layout semantics', async () => {
   const { presentationTypeChoice, presentationChoiceState, presentationChanges } =
-    await import('../src/library/collection-presentation-review/model');
-  const { CollectionPresentationFields } = await import('../src/library/collection-editor');
+    await import('../src/library/collections/editor/collection-presentation-review/model');
+  const { CollectionPresentationFields } = await import('../src/library/collections/editor/collection-editor');
   const { m } = await import('../src/paraglide/messages.js');
   const options = [{ id: 'schema:Book', label: 'Released book label' }];
   expect(

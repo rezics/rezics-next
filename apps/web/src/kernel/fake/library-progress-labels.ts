@@ -1,5 +1,5 @@
 import { chooseLabel, languageRanges, type LibraryProfile, type LibraryProgressUnit } from '@rezics/definitions';
-import type { NativeProgressPresentation } from '../../library/progress-reads';
+import type { NativeProgressPresentation } from '../../library/activity/progress/progress-reads';
 import definitions from '../recorded/definitions-release.json';
 
 const profiles = definitions.release.libraryProfiles;

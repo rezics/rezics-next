@@ -65,8 +65,10 @@ function enterSelection(canvasElement: HTMLElement) {
 async function selectAllControl(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   if (window.matchMedia('(max-width: 767px)').matches) {
+    const before = window.history.state;
     await userEvent.click(canvas.getByRole('button', { name: 'More' }));
     const more = await screen.findByRole('dialog', { name: 'More' });
+    await expect(window.history.state).toEqual(before);
     return within(more).getByRole('button', { name: 'All' });
   }
   return canvas.getByRole('button', { name: 'All' });

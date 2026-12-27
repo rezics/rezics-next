@@ -1,9 +1,9 @@
 import { expect, mock, test } from 'bun:test';
 import type { LibraryProfile } from '@rezics/definitions';
-import type { NativeProgressPresentation, NativeProgressSession } from '../src/library/progress-reads';
+import type { NativeProgressPresentation, NativeProgressSession } from '../src/library/activity/progress/progress-reads';
 import type { Release } from '../src/subject/definitions';
 import type { ProgressSessionJournal } from '@rezics/progress';
-import type { JournalCommandResult } from '../src/library/private-diary/occurrence-server';
+import type { JournalCommandResult } from '../src/library/activity/private-diary/occurrence-server';
 
 // Use the installed editor's DOM dependency; no browser, server or native authority is simulated here.
 const { Window } = await import('happy-dom');
@@ -123,7 +123,9 @@ test('Record and correct exact progress and a selected-field journal with retain
   }));
   mock.module('@tanstack/react-start/server', () => ({ getRequest: () => request, setResponseHeader: () => {} }));
   mock.module('cloudflare:workers', () => ({ env: {} }));
+  const { hasValidSessionCookie } = await import('../src/session/request');
   mock.module('../src/session/request', () => ({
+    hasValidSessionCookie,
     prepareSession: async () => {},
     viewerCredential: () => 'Bearer recording-owner',
     sessionSubject: () => 'owner',
@@ -138,7 +140,7 @@ test('Record and correct exact progress and a selected-field journal with retain
     nameSubjectTypes: async () => {},
   }));
 
-  const { progressSessionProfile } = await import('../src/library/progress-profile');
+  const { progressSessionProfile } = await import('../src/library/activity/progress/progress-profile');
   const supplied = progressSessionProfile(release, 'Journey', 'scalar_amount', 'segment-x', 'en');
   const presentation: NativeProgressPresentation = {
     meaning: 'known',
@@ -190,7 +192,7 @@ test('Record and correct exact progress and a selected-field journal with retain
   const journalWrites: JournalCommand[] = [];
   let resolveJournal: ((result: JournalCommandResult) => void) | undefined;
   let refuse = false;
-  mock.module('../src/library/private-diary/occurrence-server', () => ({
+  mock.module('../src/library/activity/private-diary/occurrence-server', () => ({
     readOccurrenceJournal: async () => ({ kind: 'ready', viewer: 'owner', csrfToken: 'recording-csrf', journal }),
     correctOccurrenceJournal: async ({ data }: { data: JournalCommand }): Promise<JournalCommandResult> => {
       journalWrites.push(data);
@@ -218,8 +220,8 @@ test('Record and correct exact progress and a selected-field journal with retain
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
-  const { ProgressSessionPage } = await import('../src/library/progress-session');
-  const { readProgressSession } = await import('../src/library/progress-server');
+  const { ProgressSessionPage } = await import('../src/library/activity/progress/progress-session');
+  const { readProgressSession } = await import('../src/library/activity/progress/progress-server');
   const { m } = await import('../src/paraglide/messages.js');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });

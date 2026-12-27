@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../threads/composer';
 import { displayLibraryTitle } from './title';
-import type { ShelfMutationLease, ShelfRow } from './shelf-rows';
-import type { ShelfRemovalIdentity } from './shelf-selection';
+import type { ShelfMutationLease, ShelfRow } from './shelf/shelf-rows';
+import type { ShelfRemovalIdentity } from './shelf/shelf-selection';
 import {
   bulkLibraryRemovalReviewMatches,
   captureBulkLibraryRemovalPreview,

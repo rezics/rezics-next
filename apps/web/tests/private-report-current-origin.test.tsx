@@ -3,7 +3,7 @@ import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import definitions from '../src/kernel/recorded/definitions-release.json';
-import type { CurrentLabelShelfData, LabelShelfInput } from '../src/library/label-shelf-read';
+import type { CurrentLabelShelfData, LabelShelfInput } from '../src/library/shelf/label-shelf-read';
 import type { FollowCountsPage } from '../src/library/private-follow-counts';
 
 // UNRUN: composed source regressions. Native, browser and original acceptance proof remain deferred.
@@ -80,9 +80,9 @@ const { createRootRoute, createRoute, createRouter, createMemoryHistory, Outlet,
   await import('@tanstack/react-router');
 const { createRoot } = await import('react-dom/client');
 const { renderToStaticMarkup } = await import('react-dom/server');
-const shelf = spyOn(await import('../src/library/entries-page'), 'LabelShelfPage');
-const { CurrentLabelShelf } = await import('../src/library/label-shelf-current');
-const { loadCurrentLabelShelfPage } = await import('../src/library/label-shelf-read');
+const shelf = spyOn(await import('../src/library/shelf/entries-page'), 'LabelShelfPage');
+const { CurrentLabelShelf } = await import('../src/library/shelf/label-shelf-current');
+const { loadCurrentLabelShelfPage } = await import('../src/library/shelf/label-shelf-read');
 const { PrivateFollowCountsPage } = await import('../src/library/private-follow-counts-page');
 const { loadPrivateFollowCounts, followCountsSearch } = await import('../src/library/private-follow-counts');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');

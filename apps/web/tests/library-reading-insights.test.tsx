@@ -5,10 +5,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { browserObservation, ReaderNavigationContext } from '../src/reader/lifetime';
 import { viewerExposureQuery } from '../src/kernel/viewer-exposure';
-import { ReadingInsightsView } from '../src/library/reading-insights/page';
-import { useInsightsReading, type InsightsReader } from '../src/library/reading-insights/current';
-import { readingInsightsExample } from '../src/library/reading-insights/story-values';
-import { libraryNavigationEntries, libraryNavigationMenuEntries } from '../src/library/library-nav';
+import { ReadingInsightsView } from '../src/library/activity/statistics/reading-insights/page';
+import { useInsightsReading, type InsightsReader } from '../src/library/activity/statistics/reading-insights/current';
+import { readingInsightsExample } from '../src/library/activity/statistics/reading-insights/story-values';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
 
@@ -110,24 +109,19 @@ test('healthy zero, unknown installation coverage and independent panel failure 
   expect(page.querySelector('a[href*="year=2026&month=unallocated"]')).not.toBeNull();
 });
 
-test('Insights is reachable from both navigation models in all eight locales', () => {
+test('Insights identifies Statistics and retains the selected year in the goal link in every locale', () => {
   const before = getLocale();
   try {
     for (const locale of locales) {
       overwriteGetLocale(() => locale);
-      const pins = { state: 'loaded' as const, pins: [], next: null, revision: 1 };
-      const desktop = libraryNavigationEntries('insights', pins, [], locale).tools.find(
-        (entry) => entry.id === 'insights',
+      const page = markup();
+      expect(page.querySelector('h1')?.textContent).toBe(m.library_insights_title());
+      expect(
+        page.querySelector(`nav[aria-label="${m.library_workspace_activity()}"] [aria-current="page"]`)?.textContent,
+      ).toBe(m.library_activity_statistics());
+      expect(page.querySelector(`a[href="/${locale}/library/goals?year=2026"]`)?.textContent).toBe(
+        m.library_yearly_goal_title(),
       );
-      expect(desktop).toMatchObject({
-        current: true,
-        href: `/${locale}/library/insights`,
-        label: m.library_insights_title(),
-      });
-      expect(libraryNavigationMenuEntries('insights', pins, [], locale)).toContainEqual(
-        expect.objectContaining({ type: 'link', href: desktop!.href, current: true }),
-      );
-      expect(markup().querySelector('h1')?.textContent).toBe(m.library_insights_title());
     }
   } finally {
     overwriteGetLocale(() => before);

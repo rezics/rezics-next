@@ -2,9 +2,9 @@ import { createKernelClient, type Kernel } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
-import type { PersonalLibraryEntry } from './entries-read';
-import type { ShelfRemovalIdentity } from './shelf-selection';
-import { shelfRemovalSelectionSignature } from './shelf-selection';
+import type { PersonalLibraryEntry } from './shelf/entries-read';
+import type { ShelfRemovalIdentity } from './shelf/shelf-selection';
+import { shelfRemovalSelectionSignature } from './shelf/shelf-selection';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
 

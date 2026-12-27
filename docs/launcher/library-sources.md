@@ -72,7 +72,7 @@ The [main process](../../apps/launcher/src/main/library-cloud.ts) holds the acco
 directory page and one continuation per directory and result page. The renderer receives single-use
 handles in place of native cursors. Edits invalidate previous selection handles. A read requires a
 selected ID. A Collection can enter the selection only through the current picker page or a saved
-profile. The [panel](../../apps/launcher/src/renderer/library-cloud.tsx) indexes active installations
+profile. The [panel](../../apps/launcher/src/renderer/library/sources/library-cloud.tsx) indexes active installations
 by Subject ID on this device. Matching costs one pass over installations plus the displayed results and
 their matches. Names, launch paths, local associations and member lists stay out of the profile.
 
@@ -97,7 +97,7 @@ Review conflicts under **Data and sync**. Reload after saving to see the latest 
 again. A replay receipt may precede another device's changes.
 
 [Main process fixtures](../../apps/launcher/src/main/library-cloud.test.ts) cover selection boundaries,
-continuations, rename, failed sources, teardown and replay. [Panel fixtures](../../apps/launcher/src/renderer/library-cloud.test.tsx)
+continuations, rename, failed sources, teardown and replay. [Panel fixtures](../../apps/launcher/src/renderer/library/sources/library-cloud.test.tsx)
 exercise the ordered review and local matching across relinks. For packaged qualification, save a mixed
 selection on one device, rename a Collection and reopen on another device with two editions. Change
 the order concurrently, interrupt an upload and withdraw read permission during paging. Confirm the

@@ -1,6 +1,6 @@
 import recorded from '../recorded/library-collection-members.json';
 import { subjectOf } from '../../library/reads';
-import type { PublicationPage, PublicationResult } from '../../library/collection-publication';
+import type { PublicationPage, PublicationResult } from '../../library/collections/editor/publication/collection-publication';
 import type { FakeRoute } from '../fake-modules';
 
 /** Consumer render examples from recorded summaries, not a native ready/empty/publication provider. */

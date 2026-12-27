@@ -3,7 +3,7 @@ import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MappingPanel } from '../src/library/archive-progress-recovery/mapping-panel';
-import type { ProgressChoices } from '../src/library/progress-profile';
+import type { ProgressChoices } from '../src/library/activity/progress/progress-profile';
 import { archiveBase64, ProgressRecoveryJourney } from '../src/library/archive-progress-recovery/controller';
 import { progressRecoveryNative, type Review, type ReviewInput } from '../src/library/archive-progress-recovery/native';
 import type { ProgressRecoveryPort as Port } from '../src/library/archive-progress-recovery/native';

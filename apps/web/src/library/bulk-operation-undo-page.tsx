@@ -3,11 +3,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { viewerExposureLifetime } from '../kernel/viewer-exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { csrfHeaders } from '../threads/composer';
-import { bulkOperationRead, usePrivateReportOrigin } from './private-report-current-origin';
+import { bulkOperationRead, usePrivateReportOrigin } from './activity/statistics/private-report-current-origin';
 import { readBulkOperation } from './bulk-operation-recovery-server';
 import { prepareBulkOperationUndo } from './bulk-operation-undo-server';
 import { receiveUndoEvidence } from './bulk-operation-undo-evidence';
-import { restorePersonalLibraryEntryAction } from './entries-actions';
+import { restorePersonalLibraryEntryAction } from './shelf/entries-actions';
 import { BulkOperationUndo, type UndoAttempt, type UndoState } from './bulk-operation-undo';
 import { BulkOperationUndoView } from './bulk-operation-undo-view';
 

@@ -3,15 +3,15 @@ import { SavedQueryConditionInput } from '../src/search/saved-query-condition-in
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { act, StrictMode, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
-import type { RulePage, RuleChoicePage } from '../src/library/collection-rule-read';
-import type { RuleWrite } from '../src/library/collection-rule-actions';
-import type { CollectionWriteResult } from '../src/library/collection-records';
+import type { RulePage, RuleChoicePage } from '../src/library/collections/editor/rules/collection-rule-read';
+import type { RuleWrite } from '../src/library/collections/editor/rules/collection-rule-actions';
+import type { CollectionWriteResult } from '../src/library/collections/collection-records';
 import type {
   PublicationAddress,
   PublicationInput,
   PublicationPage,
   PublicationResult,
-} from '../src/library/collection-publication';
+} from '../src/library/collections/editor/publication/collection-publication';
 
 // UNRUN: composed regressions for the actual scoped observation contract and owning pages.
 // Controlled BFF responses do not establish native, browser or whole-Goal completion.
@@ -81,7 +81,7 @@ mock.module('@tanstack/react-start', () => ({
     return chain;
   },
 }));
-mock.module('../src/library/collection-rule-actions', () => ({
+mock.module('../src/library/collections/editor/rules/collection-rule-actions', () => ({
   readCollectionRule: () => {
     const call = deferred<RulePage>();
     ruleReads.push(call);
@@ -113,11 +113,11 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
 const { sessionQuery } = await import('../src/session/query');
 const { readViewerExposure, viewerExposureLifetime, viewerExposureQuery } =
   await import('../src/kernel/viewer-exposure');
-const { CollectionRuleCurrent } = await import('../src/library/collection-rule-current');
-const { CollectionPublicationPage } = await import('../src/library/collection-publication-page');
-const { unavailableRuleChoices } = await import('../src/library/collection-rule-read');
+const { CollectionRuleCurrent } = await import('../src/library/collections/editor/rules/collection-rule-current');
+const { CollectionPublicationPage } = await import('../src/library/collections/editor/publication/collection-publication-page');
+const { unavailableRuleChoices } = await import('../src/library/collections/editor/rules/collection-rule-read');
 const { collectionPublicationQuery, readCollectionPublication, publishSelectedCollection } =
-  await import('../src/library/collection-publication');
+  await import('../src/library/collections/editor/publication/collection-publication');
 const { publicationExample } = await import('../src/kernel/fake/collection-publication');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');

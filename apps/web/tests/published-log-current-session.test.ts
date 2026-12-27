@@ -6,7 +6,7 @@ import {
   loadPublishedLog,
   publishProgressLog,
   restorePublishedLog,
-} from '../src/library/logs-read';
+} from '../src/library/activity/logs/logs-read';
 import type { SessionEnv } from '../src/session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../src/session/request';
 

@@ -3,7 +3,7 @@ import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { act, useLayoutEffect } from 'react';
 import * as start from '../.storybook/react-start';
-import type { MyLogsViewerHistory } from '../src/library/logs-server';
+import type { MyLogsViewerHistory } from '../src/library/activity/logs/logs-server';
 import type { SessionEnv } from '../src/session/client';
 import recording from '../src/kernel/recorded/library-published-logs.json';
 
@@ -61,7 +61,7 @@ const restoreDomGlobals = installLayoutGlobals(window, {
   PointerEvent: window.PointerEvent,
   scrollTo: () => {},
 });
-const server = await import('../src/library/logs-server');
+const server = await import('../src/library/activity/logs/logs-server');
 const kernel = await import('../src/kernel/client');
 const definitions = await import('../src/subject/definitions');
 const { prepareSession, sessionSubject } = await import('../src/session/request');

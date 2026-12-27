@@ -5,9 +5,9 @@ import { act, StrictMode, type ReactNode } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { isPlatformClosedError } from '../src/kernel/platform-closed';
-import type { CurrentViewerProgressIndex } from '../src/library/progress-server';
+import type { CurrentViewerProgressIndex } from '../src/library/activity/progress/progress-server';
 import type { SessionEnv } from '../src/session/client';
-import type { ProgressPickerSubject } from '../src/library/progress-picker';
+import type { ProgressPickerSubject } from '../src/library/activity/progress/progress-picker';
 
 // UNRUN: focused mounted/deferred regressions for controller execution. No native/browser proof.
 const { Window } = await import('happy-dom');
@@ -214,20 +214,22 @@ mock.module('../src/subject/definitions', () => ({
   },
 }));
 mock.module('../src/session/query', () => ({ sessionQuery: { queryKey: ['session'] }, useSession: () => browser }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': browser.csrfToken }) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'x-csrf-token': browser.csrfToken ?? '',
+}));
 mock.module('../src/kernel/exposure', () => ({
   operationIsAdmitted: () => admitted,
   useOperation: () => admitted,
   Exposure: ({ children }: { children: ReactNode }) => (admitted ? children : null),
 }));
-mock.module('../src/library/history-current-origin', () => ({
+mock.module('../src/library/activity/history-current-origin', () => ({
   useHistoryAddress: (path: string, cursor: string | null | undefined, addressLocale: string) => ({
     key: JSON.stringify([path, cursor, addressLocale]),
     isCurrent: () => true,
   }),
 }));
 const pickers: { label?: string; change: (value: ProgressPickerSubject[]) => unknown }[] = [];
-mock.module('../src/library/progress-picker', () => ({
+mock.module('../src/library/activity/progress/progress-picker', () => ({
   pickerSubject: (subject: { id: string; type: string; label: string; typeLabel?: string }) => ({
     id: subject.id,
     type: subject.type,
@@ -289,18 +291,18 @@ mock.module('@rezics/ui/shadcn/button', () => ({
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createRoot, hydrateRoot } = await import('react-dom/client');
 const { userEvent, within } = await import('storybook/test');
-const { progressFormChoices } = await import('../src/library/progress-profile');
+const { progressFormChoices } = await import('../src/library/activity/progress/progress-profile');
 const { renderToString } = await import('react-dom/server');
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider, useLocation } =
   await import('@tanstack/react-router');
-const { CurrentViewerProgressIndexPage } = await import('../src/library/progress-page');
-const { readProgressIndex, readCurrentViewerProgressIndex } = await import('../src/library/progress-server');
-const { progressIndexAdmission, progressIndexSession } = await import('../src/library/progress-index-origin');
+const { CurrentViewerProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
+const { readProgressIndex, readCurrentViewerProgressIndex } = await import('../src/library/activity/progress/progress-server');
+const { progressIndexAdmission, progressIndexSession } = await import('../src/library/activity/progress/progress-index-origin');
 const {
   progressIndexReturnSelectionFromLocationState,
   progressIndexSelectionLocationState,
   progressReturnContextFromLocationState,
-} = await import('../src/library/progress-start-draft-navigation');
+} = await import('../src/library/activity/progress/progress-start-draft-navigation');
 const { prepareSession } = await import('../src/session/request');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');

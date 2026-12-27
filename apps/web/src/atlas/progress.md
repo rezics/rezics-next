@@ -24,7 +24,8 @@ Book, Narrata story or Library reading session.
   can remain in the comparison copy until the next successful sync. **Clear this browser** removes both
   local copies and stops sync. The online copy stays available. Use this control before leaving a shared
   browser. Signing out withdraws the controls for that Account but leaves its browser data on the device.
-- **Library → Exploration** lists the reader's own trips and offers **Resume exploring**. A return selects
+- Open **Exploration** from the [Atlas gallery](gallery.md) or the playthrough menu.
+  The private Library page lists the reader’s trips and offers **Resume exploring**. A return selects
   the playthrough on the device. No playthrough ID or note goes into the address. The Library reads the
   current Atlas, or the original Post revision and occurrence, before offering a destination. For an Atlas, Resume pins that revision and requests the first saved target
   with a disclosed binding on the opening date and branch. Shared targets use the first eligible sheet in

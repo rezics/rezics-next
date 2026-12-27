@@ -4,14 +4,14 @@ import { act, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/library-collection.json';
 import recordedMembers from '../src/kernel/recorded/library-collection-members.json';
-import type { CollectionWriteResult } from '../src/library/collection-edit';
-import type { EditableCollectionPage } from '../src/library/collection-load';
+import type { CollectionWriteResult } from '../src/library/collections/editor/collection-edit';
+import type { EditableCollectionPage } from '../src/library/collections/reader/collection-load';
 
 test('curated draft departure preserves loaded edits and selection; revert, save and retirement release it', async () => {
   mock.module('cloudflare:workers', () => ({ env: {} }));
   mock.module('@tanstack/react-start', () => start);
   mock.module('@tanstack/react-start/server', () => start);
-  mock.module('../src/library/collection-current-admission', () => ({
+  mock.module('../src/library/collections/reader/collection-current-admission', () => ({
     useCollectionCurrentAdmission: () => ({
       owner: 1,
       current: () => true,
@@ -20,8 +20,8 @@ test('curated draft departure preserves loaded edits and selection; revert, save
       csrf: () => 'original-csrf',
     }),
   }));
-  mock.module('../src/library/pins-current', () => ({ useCurrentLibraryNavigation: () => ({}) }));
-  mock.module('../src/library/pin-control', () => ({
+  mock.module('../src/library/workspace/pins-current', () => ({ useCurrentLibraryNavigation: () => ({}) }));
+  mock.module('../src/library/workspace/pin-control', () => ({
     usePinControlActions: () => ({ entries: [], notice: '' }),
     PinControlNotice: () => null,
   }));
@@ -73,7 +73,7 @@ test('curated draft departure preserves loaded edits and selection; revert, save
   const sessions = await import('../src/session/query');
   spyOn(sessions, 'useSession').mockReturnValue({ state: 'signed-in', subject: 'owner', csrfToken: 'original-csrf' });
   const { m } = await import('../src/paraglide/messages.js');
-  const editors = await import('../src/library/collection-editor');
+  const editors = await import('../src/library/collections/editor/collection-editor');
   let metadata!: ComponentProps<typeof editors.CollectionMetadataEditor>,
     members!: ComponentProps<typeof editors.CollectionMemberList>;
   const OriginalMetadata = editors.CollectionMetadataEditor,
@@ -86,13 +86,13 @@ test('curated draft departure preserves loaded edits and selection; revert, save
     members = props;
     return <OriginalMembers {...props} />;
   });
-  const edits = await import('../src/library/collection-edit');
+  const edits = await import('../src/library/collections/editor/collection-edit');
   const update = spyOn(edits, 'updateCollection');
   const note = spyOn(edits, 'updateMemberNote').mockResolvedValue({ ok: true, id: 'member' });
   const move = spyOn(edits, 'moveCollectionMember').mockResolvedValue({ ok: true, id: 'member' });
   const remove = spyOn(edits, 'removeCollectionMember');
   const { subjectOf } = await import('../src/library/reads');
-  const { CollectionPage } = await import('../src/library/collection-page');
+  const { CollectionPage } = await import('../src/library/collections/reader/collection-page');
   const page: EditableCollectionPage = {
     ...recording.collection,
     id: 'alpha',
@@ -394,7 +394,7 @@ test('presentation draft returns, cancels and hands off to the existing Save cap
   const sessions = await import('../src/session/query');
   spyOn(sessions, 'useSession').mockReturnValue({ state: 'signed-in', subject: 'owner', csrfToken: 'original-csrf' });
   const { m } = await import('../src/paraglide/messages.js');
-  const editors = await import('../src/library/collection-editor');
+  const editors = await import('../src/library/collections/editor/collection-editor');
   let metadata!: ComponentProps<typeof editors.CollectionMetadataEditor>;
   let presentation!: ComponentProps<typeof editors.CollectionPresentationFields>;
   const OriginalMetadata = editors.CollectionMetadataEditor,
@@ -407,7 +407,7 @@ test('presentation draft returns, cancels and hands off to the existing Save cap
     presentation = props;
     return <OriginalPresentation {...props} />;
   });
-  const edits = await import('../src/library/collection-edit');
+  const edits = await import('../src/library/collections/editor/collection-edit');
   let finish!: (result: CollectionWriteResult) => void;
   const update = spyOn(edits, 'updateCollection').mockImplementation(
     () =>
@@ -419,7 +419,7 @@ test('presentation draft returns, cancels and hands off to the existing Save cap
     move = spyOn(edits, 'moveCollectionMember'),
     remove = spyOn(edits, 'removeCollectionMember');
   const { subjectOf } = await import('../src/library/reads');
-  const { CollectionPage } = await import('../src/library/collection-page');
+  const { CollectionPage } = await import('../src/library/collections/reader/collection-page');
   const page: EditableCollectionPage = {
     ...recording.collection,
     id: 'presentation',

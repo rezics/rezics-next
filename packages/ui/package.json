@@ -18,6 +18,7 @@
     "./hooks/*": "./src/hooks/*.tsx",
     "./lib/*": "./src/lib/*.tsx",
     "./list-row": "./src/components/list-row.tsx",
+    "./library-rail": "./src/components/library-rail/index.tsx",
     "./file-dropzone": "./src/patterns/file-dropzone.tsx",
     "./choice-controls": "./src/patterns/choice-controls.tsx",
     "./choice-field": "./src/patterns/choice-field.tsx",

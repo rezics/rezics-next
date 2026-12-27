@@ -3,8 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ProgressRow } from '@rezics/ui/progress-row';
 import definitionsRecording from '../src/kernel/recorded/definitions-release.json';
-import { progressSessionProfile } from '../src/library/progress-profile';
-import { progressView, type ProgressLabelInput } from '../src/library/progress-label';
+import { progressSessionProfile } from '../src/library/activity/progress/progress-profile';
+import { progressView, type ProgressLabelInput } from '../src/library/activity/progress/progress-label';
 import type { Release } from '../src/subject/definitions';
 
 const recordedRelease = definitionsRecording.release as unknown as Release;
@@ -33,7 +33,7 @@ test('one shared progress formatter uses the localized unit forms and shares', a
   expect(progressView(amount('episode', '3', '12', 'zh-Hans'), 'zh-Hans')?.text).toBe('3/12集');
   expect(progressView(amount('page', '118', null, 'zh-Hans'), 'zh-Hans')?.text).toBe('118页');
 
-  const { parseUnitBatch } = await import('../src/library/progress-reads');
+  const { parseUnitBatch } = await import('../src/library/activity/progress/progress-reads');
   const sparse = parseUnitBatch('1,3,7');
   expect(sparse).toEqual({ ok: true, ids: ['1', '3', '7'] });
   if (!sparse.ok) throw new Error('Expected the sparse unit IDs');
@@ -108,7 +108,7 @@ test('the retained Continue presentation fixture preserves every recorded active
   );
   expect(storySessions.flatMap(({ progressSessions }) => progressSessions)).toHaveLength(active.length);
   const { recordedContinueSessions } = await import('../src/kernel/fake/library-continue');
-  const { continueProgress } = await import('../src/library/continue-read');
+  const { continueProgress } = await import('../src/library/continue/continue-read');
   const presented = recordedContinueSessions('en');
   const bySubject = new Map(presented.map((session) => [session.subjectId, session]));
   const rows = active.map((entry) => {

@@ -84,12 +84,16 @@ Within the selected watch kind, filter the current page by disclosed title or sh
 Publication titles include the displayed place label. Keep the filter local while paging through the same kind.
 Switching kind resets it. A page without matches keeps the original paging controls.
 
-For several removals, select individual subscriptions or all visible removable rows. Review the ordered list
-and confirm before sending anything. Changing the filter, page, kind or Settings section clears the
-selection. Each selected subscription gets a separate key and the revision from that page. Send one DELETE
-at a time while the same viewer, credential, advice and visit remain current. Stop at the first missing or
-negative receipt. Show confirmed and unsent counts separately. Only the unresolved command can be retried,
-with its original key. Neither refresh nor retry resumes the remaining selection.
+For several removals, select individual subscriptions or all visible removable rows. The page selection
+button reflects whether all are selected. Review and Clear stay available in the selection bar. Escape
+from review returns focus to Review. Clearing returns focus to the page selection button.
+
+Review the ordered list and confirm before sending anything. Changing the filter, page, kind or Settings
+section clears the selection. Each selected subscription gets a separate key and the revision from that
+page. Send one DELETE at a time while the same viewer, credential, advice and visit remain current.
+Stop at the first missing or negative receipt. Show confirmed and unsent counts separately.
+Only the unresolved command can be retried with its original key. Neither refresh nor retry resumes
+the remaining selection.
 
 Selecting all while only part of the visible page is selected includes the remaining removable rows.
 A later page can return directly to the first page. If the original subscription was replaced, changed,

@@ -3,18 +3,18 @@ import { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
 import type { Locale } from '../src/paraglide/runtime.js';
-import { currentShelfWorkContext, prepareShelfWorkContext } from '../src/library/shelf-work-context/context';
+import { currentShelfWorkContext, prepareShelfWorkContext } from '../src/library/shelf/shelf-work-context/context';
 import {
   contextExampleRelease,
   shelfContextExamples,
   shelfExampleId,
-} from '../src/library/shelf-work-context/examples';
-import { ShelfWorkContextView } from '../src/library/shelf-work-context/view';
+} from '../src/stories/library/shelf/work-context-examples';
+import { ShelfWorkContextView } from '../src/library/shelf/shelf-work-context/view';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { shelfEditionPeers } from '../src/library/received-entry-reading/edition';
-import { ReceivedEntryReader } from '../src/library/received-entry-reading/view';
-import type { ShelfRow } from '../src/library/shelf-rows';
-import { shelfHref } from '../src/library/shelf-params';
+import { shelfEditionPeers } from '../src/library/shelf/received-entry-reading/edition';
+import { ReceivedEntryReader } from '../src/library/shelf/received-entry-reading/view';
+import type { ShelfRow } from '../src/library/shelf/shelf-rows';
+import { shelfHref } from '../src/library/shelf/shelf-params';
 import { displayLibraryTitle } from '../src/library/title';
 import { subjectHref } from '../src/subject/subject-href';
 import * as start from '../.storybook/react-start';
@@ -34,6 +34,7 @@ function readingHtml(entry: ReturnType<typeof shelfContextExamples>[number], loc
       isCurrent: () => true,
       progressAdmitted: true,
       close: () => {},
+      position: { index: 0, count: 1, choose: () => {} },
       openProgress: () => {},
     }),
   );
@@ -110,7 +111,7 @@ test('actual label shelf list, grid and table retain context, state and progress
   const exposure = await import('../src/kernel/exposure');
   const admission = spyOn(exposure, 'useOperation').mockReturnValue(false);
   try {
-    const { LabelShelfEntries } = await import('../src/library/shelf-view');
+    const { LabelShelfEntries } = await import('../src/library/shelf/shelf-view');
     const label = { id: shelfExampleId(800), name: 'Adaptations' };
     const entries = shelfContextExamples('en').map((entry, index) => {
       const row = { ...entry, id: shelfExampleId(900 + index), labelId: label.id };
@@ -183,8 +184,7 @@ test('received Entry reading keeps supplied dates, active Progress and exact Wor
     const title = displayLibraryTitle(entry.subject!.label, locale).text;
     const work = subjectHref({ id: entry.subject!.id, label: title }, locale).href;
 
-    expect(output).toContain('role="dialog"');
-    expect(output).toContain('aria-modal="false"');
+    expect(output).toContain('aria-labelledby="entry-reading-test-title"');
     expect(output).toContain(`href="${work}"`);
     expect(output).toContain('data-received-entry-progress-destination');
     expect(output).toContain(m.library_entry_reading_state_heading({}, options));
@@ -197,7 +197,7 @@ test('received Entry reading keeps supplied dates, active Progress and exact Wor
     expect(output.match(/0\.50/g)).toHaveLength(1);
     expect(output).toContain('pages');
     expect(output).toContain(m.library_entry_reading_context_heading({}, options));
-    expect(output).toContain(m.library_entry_reading_close({}, options));
+    expect(output).toContain(m.library_workspace_return({ title: m.library_workspace_shelf({}, options) }, options));
   }
 });
 
@@ -283,6 +283,7 @@ test('an uncertain state action leaves the last received value as the reader sta
       isCurrent: () => true,
       progressAdmitted: true,
       close: () => {},
+      position: { index: 0, count: 1, choose: () => {} },
       openProgress: () => {},
     }),
   );

@@ -1,5 +1,5 @@
 import type { CopyRemoveResult, CopyWriteResult } from '../copies-read';
-import type { ProgressFailure, ProgressRecorded, ProgressRecordInput, ProgressStarted } from '../progress-reads';
+import type { ProgressFailure, ProgressRecorded, ProgressRecordInput, ProgressStarted } from '../activity/progress/progress-reads';
 
 export type GuardedSender<Input, Result> = (input: { data: Input; headers: HeadersInit }) => Promise<Result>;
 

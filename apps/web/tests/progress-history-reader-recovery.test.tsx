@@ -1,8 +1,8 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, Fragment, StrictMode, useState, type ReactNode } from 'react';
-import type { ProgressDetailOrigin } from '../src/library/progress-session';
-import type { ProgressChange, ProgressSessionPage as Page } from '../src/library/progress-reads';
+import type { ProgressDetailOrigin } from '../src/library/activity/progress/progress-session';
+import type { ProgressChange, ProgressSessionPage as Page } from '../src/library/activity/progress/progress-reads';
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://rezics.test/en/library/progress', width: 1280, height: 900 });
@@ -31,14 +31,16 @@ const unexpectedRequest = mock(() => {
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
 mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': 'csrf' }) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'x-csrf-token': 'csrf',
+}));
 mock.module('../src/kernel/exposure', () => ({
   useOperation: (operation: string) => admitted.has(operation),
   operationIsAdmitted: (operation: string) => admitted.has(operation),
   Exposure: ({ operation, children }: { operation: string; children: ReactNode }) =>
     admitted.has(operation) ? <Fragment>{children}</Fragment> : null,
 }));
-mock.module('../src/library/progress-server', () => ({
+mock.module('../src/library/activity/progress/progress-server', () => ({
   readProgressSession: unexpectedRequest,
   recordProgressSession: unexpectedRequest,
   finishProgressSession: unexpectedRequest,
@@ -48,7 +50,7 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
   await import('@tanstack/react-router');
 const { within, userEvent } = await import('storybook/test');
-const { ProgressSessionPage } = await import('../src/library/progress-session');
+const { ProgressSessionPage } = await import('../src/library/activity/progress/progress-session');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale, getLocale, deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
 

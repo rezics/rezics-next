@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { websiteSignInHref, websiteAccountSwitchHref } from '../src/session/return-target';
-import { readEntryPage } from '../src/library/entries-read';
-import { shelfHref, shelfSort, validateShelfSearch } from '../src/library/shelf-params';
-import { resolveShelfPresentation, unsupportedShelfSorts } from '../src/library/shelf-preferences';
+import { readEntryPage } from '../src/library/shelf/entries-read';
+import { shelfHref, shelfSort, validateShelfSearch } from '../src/library/shelf/shelf-params';
+import { resolveShelfPresentation, unsupportedShelfSorts } from '../src/library/shelf/shelf-preferences';
 
 test('title URLs retain native intent across filters and display changes, with an explicit first-page restart', () => {
   const search = validateShelfSearch({

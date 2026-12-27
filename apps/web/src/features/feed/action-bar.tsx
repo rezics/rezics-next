@@ -1,3 +1,4 @@
+import { ActionBar } from '@rezics/ui/toolbar';
 import { AccountActionDialog } from '../../session/account-action-dialog';
 import { pillClass } from './pill-class';
 import { websiteSignInHref } from '../../session/return-target';
@@ -485,94 +486,96 @@ function ActionVisit({
   return (
     <div
       data-slot="feed-action-bar"
-      className={cn(
-        'relative z-10 flex w-full min-w-0 flex-wrap items-center',
-        layout === 'detail' ? '@container/feed-actions gap-x-1 gap-y-0.5' : 'gap-x-3 gap-y-2',
-      )}
+      className={cn('relative z-10 w-full min-w-0', layout === 'detail' && '@container/feed-actions')}
     >
-      {reaction || unavailableReaction ? (
-        <div className="flex min-w-0 max-w-full flex-wrap items-center" data-slot="feed-reaction-cluster">
-          <VoteControl
-            reaction={reaction}
-            signedIn={signedIn}
-            href={href}
-            locale={locale}
-            signInAllowed={unavailableReaction === 'sign-in'}
-          />
-        </div>
-      ) : null}
-      {actions}
-      {viewerReactionUnavailable ? (
-        <p role="status" className="basis-full text-sm text-muted-foreground">
-          {m.subject_community_viewer_reaction_unavailable({}, options)}
-        </p>
-      ) : null}
-      {(moderation || activeOverflow || (layout !== 'engagement' && !overflowPending && entries.length > 0)) && (
-        <div
-          className={cn('flex min-w-0 max-w-full flex-wrap items-start justify-end gap-2', !comment && 'ms-auto')}
-          data-slot="feed-action-menu"
-        >
-          {overflowPending
-            ? null
-            : (activeOverflow ??
-              (layout === 'engagement' || !entries.length ? null : (
-                <ContentActionMenu
-                  title={m.report_more({}, options)}
-                  contentTitle={title}
-                  entries={entries}
-                  triggerRef={menuButton}
-                />
-              )))}
-          {moderation}
-        </div>
-      )}
-      {reactionStatus ? (
-        <div data-slot="feed-reaction-admission" className="basis-full min-w-0 text-sm text-muted-foreground">
-          <p>
-            {reactionStatus === 'denied'
-              ? m.reaction_forbidden({}, options)
-              : m.feed_action_votes_unavailable({}, options)}
+      <ActionBar
+        label={m.library_entry_actions({ title }, options)}
+        className={layout === 'detail' ? 'gap-x-1 gap-y-0.5' : 'gap-x-3 gap-y-2'}
+      >
+        {reaction || unavailableReaction ? (
+          <div className="flex min-w-0 max-w-full flex-wrap items-center" data-slot="feed-reaction-cluster">
+            <VoteControl
+              reaction={reaction}
+              signedIn={signedIn}
+              href={href}
+              locale={locale}
+              signInAllowed={unavailableReaction === 'sign-in'}
+            />
+          </div>
+        ) : null}
+        {actions}
+        {viewerReactionUnavailable ? (
+          <p role="status" className="basis-full text-sm text-muted-foreground">
+            {m.subject_community_viewer_reaction_unavailable({}, options)}
           </p>
-          {reactionStatus === 'unavailable' && onRetry ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className={actionClass}
-              disabled={pageBusy}
-              onClick={() => {
-                if (!pageBusy && isCurrent()) onRetry();
-              }}
-            >
-              {m.subject_section_retry({}, options)}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-      {feedback ? (
-        <div className={cn('basis-full min-w-0 space-y-2 text-sm', comment && 'pe-3')}>
-          <p id={descriptionId} role="status">
-            {feedback === 'copied'
-              ? m.report_copy_success({}, options)
-              : m.report_copy_recovery_description({}, options)}
-          </p>
-          {feedback === 'manual' ? (
-            <>
-              <label htmlFor={fieldId}>{m.report_copy_recovery_link_label({}, options)}</label>
-              <ShareLinkField
-                id={fieldId}
-                ref={field}
-                value={manualUrl}
-                aria-describedby={descriptionId}
-                onDismiss={closeRecovery}
-              />
-              <Button type="button" variant="outline" className="ui-control" onClick={closeRecovery}>
-                {m.report_copy_recovery_close({}, options)}
+        ) : null}
+        {(moderation || activeOverflow || (layout !== 'engagement' && !overflowPending && entries.length > 0)) && (
+          <div
+            className={cn('flex min-w-0 max-w-full flex-wrap items-start justify-end gap-2', !comment && 'ms-auto')}
+            data-slot="feed-action-menu"
+          >
+            {overflowPending
+              ? null
+              : (activeOverflow ??
+                (layout === 'engagement' || !entries.length ? null : (
+                  <ContentActionMenu
+                    title={m.report_more({}, options)}
+                    contentTitle={title}
+                    entries={entries}
+                    triggerRef={menuButton}
+                  />
+                )))}
+            {moderation}
+          </div>
+        )}
+        {reactionStatus ? (
+          <div data-slot="feed-reaction-admission" className="basis-full min-w-0 text-sm text-muted-foreground">
+            <p>
+              {reactionStatus === 'denied'
+                ? m.reaction_forbidden({}, options)
+                : m.feed_action_votes_unavailable({}, options)}
+            </p>
+            {reactionStatus === 'unavailable' && onRetry ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={actionClass}
+                disabled={pageBusy}
+                onClick={() => {
+                  if (!pageBusy && isCurrent()) onRetry();
+                }}
+              >
+                {m.subject_section_retry({}, options)}
               </Button>
-            </>
-          ) : null}
-        </div>
-      ) : null}
+            ) : null}
+          </div>
+        ) : null}
+        {feedback ? (
+          <div className={cn('basis-full min-w-0 space-y-2 text-sm', comment && 'pe-3')}>
+            <p id={descriptionId} role="status">
+              {feedback === 'copied'
+                ? m.report_copy_success({}, options)
+                : m.report_copy_recovery_description({}, options)}
+            </p>
+            {feedback === 'manual' ? (
+              <>
+                <label htmlFor={fieldId}>{m.report_copy_recovery_link_label({}, options)}</label>
+                <ShareLinkField
+                  id={fieldId}
+                  ref={field}
+                  value={manualUrl}
+                  aria-describedby={descriptionId}
+                  onDismiss={closeRecovery}
+                />
+                <Button type="button" variant="outline" className="ui-control" onClick={closeRecovery}>
+                  {m.report_copy_recovery_close({}, options)}
+                </Button>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+      </ActionBar>
     </div>
   );
 }

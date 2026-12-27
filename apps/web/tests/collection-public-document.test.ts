@@ -1,18 +1,18 @@
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { loadEditableCollectionPage } from '../src/library/collection-load';
+import { loadEditableCollectionPage } from '../src/library/collections/reader/collection-load';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { renderedDocument } from './support/rendered-document';
 import { m } from '../src/paraglide/messages.js';
-import { collectionPublicItemList } from '../src/library/collection-public-document';
+import { collectionPublicItemList } from '../src/library/collections/reader/collection-public-document';
 import { locales } from '../src/paraglide/runtime.js';
 import collection from '../src/kernel/recorded/library-collection.json';
 import members from '../src/kernel/recorded/library-collection-members.json';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.com' } }));
-const { collectionPageHead } = await import('../src/library/collection-page-head');
-const { CollectionExport } = await import('../src/library/collection-export');
+const { collectionPageHead } = await import('../src/library/collections/reader/collection-page-head');
+const { CollectionExport } = await import('../src/library/collections/reader/collection-export');
 const context = { origin: 'https://rezics.com', locale: 'en', path: '/collections/public-list' } as const;
 
 async function publicPage() {

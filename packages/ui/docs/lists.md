@@ -53,7 +53,7 @@ from `@rezics/ui/list-presentation` and the `ListPresentation` type from `@rezic
 or square 1:1; `keyFacts` selects up to four ordered unique effective property CURIEs. The renderer never invents
 inherited hints or fact values. The caller supplies already available, localized facts as content or card metadata.
 
-Use `MemberListRow` for the [Library presentation preview](../../../apps/web/src/library/collection-presentation-review/loaded-preview.tsx).
+Use `MemberListRow` for the [Library presentation preview](../../../apps/web/src/library/collections/editor/collection-presentation-review/loaded-preview.tsx).
 It composes `ContentItem` with a decorative cover, a linked heading, supplied metadata and an independent trailing
 control. The caller supplies localized facts and links. For search matches and credits use `SearchResultRow`
 from `@rezics/ui/search-result`. For other linked summaries see [Content items](#content-items).
@@ -98,8 +98,10 @@ the order, current window and selection.
 
 | Operation | Control | Caller |
 | --- | --- | --- |
-| Apply one order immediately | `SortMenu` from [sort-selector](../src/components/sort-selector.tsx). Supply fields and optional direction and grouping. The menu separates the two radio groups and opens Group by as a submenu. The same choices open in a sheet on touch. | [Library](../../../apps/web/src/library/entries-current.tsx) and [installed games](../../../apps/launcher/src/renderer/installed-games.tsx) |
+| Apply one order immediately | `SortMenu` from [sort-selector](../src/components/sort-selector.tsx). Supply fields and optional direction and grouping. The menu separates the two radio groups and opens Group by as a submenu. The same choices open in a sheet on touch. | [Library](../../../apps/web/src/library/shelf/entries-current.tsx) and [installed games](../../../apps/launcher/src/renderer/library/shelf/installed-games.tsx) |
 | Follow order links or mix scopes | `SortSelector` and `SortOption` from the same entry. Keep anchors, modified clicks and explicit headings for local choices. | [Discussions](../../../apps/web/src/threads/discussion-sort.tsx) and [Following](../../../apps/web/src/features/pages/home-feed.tsx) |
+| Switch between two views | [ViewPair](../src/components/view-menu.tsx) shows two named icon buttons in the supplied order. Give the active choice its value, or pass `undefined` while an extension controls the presentation. | [Collection reader](../../../apps/web/src/library/collections/reader/collection-reading-toolbar.tsx) and [directory](../../../apps/web/src/library/collections/directory/collection-browser.tsx) |
+| Choose a view with multiple presets | [ViewMenu](../src/components/view-menu.tsx) shows one radio group. Supply `show` for independent fields and `reset` for explicit presentation overrides. Keep display preferences in settings. | [Tracked entries](../../../apps/web/src/library/shelf/entries-current.tsx) |
 | Commit order with dependent fields | Keep a labelled disclosure and a single form. Show the applied choice on the trigger until submission. | [Search](../../../apps/web/src/search/search-regions/results.tsx) |
 | Reverse a visible column | Use a sortable header and `aria-sort`. Keep the same state when the column is hidden or the reader changes layout. | [ShelfTable](../src/components/shelf-table.tsx) |
 
@@ -124,8 +126,10 @@ Library and Collection routes. Their owner document covers membership, route sta
   that fit, headers stay above the rows. Supply `--shelf-header-top` for a sticky page header. Narrow shelves
   move labelled dates beneath the work. `ShelfColumnPicker` changes the caller's column visibility and order. [Table columns](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-table-columns--reorder-and-show)
 - `ShelfTabs`, `ShelfTypeChips` and `ShelfToolbar` take caller-owned options and report changes.
-  Filter, Sort and View open independently at both widths. View contains layout, density and table columns.
-  Use `LayoutSelect` alone for a bounded set of layouts.
+  Filter, Sort and View open independently at both widths. `shelfViewOptions` offers large, medium and small
+  covers, followed by List and Table. Choosing a cover size commits grid and size together. List and Table
+  retain the last cover size. Table can expose an independent column picker under Show. Reset view clears
+  layout, size and field overrides while keeping the order, filters and position.
   [Toolbar](https://storybook.rezics.com/ui/?path=/story/data-display-shelf-page--configurable)
 - `ShelfEmpty` displays supplied copy and recovery actions for a new shelf, an empty status or a filtered result.
   `SelectionBar` keeps secondary actions in the phone More sheet when the caller supplies them.

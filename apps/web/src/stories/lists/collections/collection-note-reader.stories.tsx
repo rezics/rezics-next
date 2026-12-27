@@ -2,14 +2,14 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import recorded from '../../../kernel/recorded/library-collection-members.json';
-import { CollectionMemberList } from '../../../library/collection-editor';
-import { CollectionNoteReader } from '../../../library/collection-note-reader';
-import { CollectionReadMembers } from '../../../library/collection-reading';
+import { CollectionMemberList } from '../../../library/collections/editor/collection-editor';
+import { CollectionNoteReader } from '../../../library/collections/reader/collection-note-reader';
+import { CollectionReadMembers } from '../../../library/collections/reader/collection-reading';
 import { subjectOf, type CollectionMember } from '../../../library/reads';
 import { m } from '../../../paraglide/messages.js';
 import { readingGroupMembers } from '../../../kernel/fixtures/collection-showcase';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { copyCollectionMemberReference } from '../../../library/collection-member-details';
+import { copyCollectionMemberReference } from '../../../library/collections/reader/collection-member-details';
 import { Button } from '@rezics/ui/shadcn/button';
 
 const meta = {

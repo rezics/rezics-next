@@ -1,4 +1,4 @@
-import { memberPageLabel } from '../../../library/collection-page-trail';
+import { memberPageLabel } from '../../../library/collections/directory/collection-page-trail';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { useCallback } from 'react';
@@ -153,7 +153,6 @@ export const WindowNavigation: Story = {
   args: { dataset: 'sparse' },
   play: async ({ args, canvasElement, step }) => {
     const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
     async function nextWindow() {
       const more = await canvas.findByRole('link', { name: memberPageLabel(m.library_next_page()) });
       more.focus();
@@ -162,9 +161,9 @@ export const WindowNavigation: Story = {
     }
 
     async function chooseLayout(label: string) {
-      await userEvent.click(canvas.getByRole('combobox', { name: m.library_layout() }));
-      const menu = await body.findByRole('listbox');
-      await userEvent.click(within(menu).getByRole('option', { name: label }));
+      const views = () => within(canvas.getByRole('group', { name: m.library_layout() }));
+      await userEvent.click(views().getByRole('button', { name: label }));
+      await waitFor(() => expect(views().getByRole('button', { name: label, pressed: true })).toHaveFocus());
     }
 
     await step('Read 100 rows and distinguish two occurrences of one publication', async () => {

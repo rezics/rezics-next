@@ -6,7 +6,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { RealmPicker, type RealmChoice } from '../community/realm-picker';
-import { CollectionPicker, type CollectionChoice } from '../library/collection-picker';
+import { CollectionPicker, type CollectionChoice } from '../library/collections/collection-picker';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourcePicker, type ResourceChoice, type PickerSource } from '../resource-picker';

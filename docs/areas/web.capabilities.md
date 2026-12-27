@@ -347,8 +347,8 @@ Choose the module closest to the operation. For shared route ownership see
 | --- | --- |
 | Shared navigation and Subject purchase entry | [Shell navigation](../../apps/web/src/shell/README.md#navigation-contributions), [purchase slot](../../apps/web/src/features/pages/overview.md#subject-purchase-entry-slot) |
 | Composed member continuation | [Page composition](../../apps/web/src/features/pages/lists.md#composed-member-continuation) |
-| Collection placement and containing-Collection return | [Placement](../../apps/web/src/library/collection-placement-journey.md), [Subject Collections](../../apps/web/src/library/subject-collection-journey.md) |
-| Library shelves, native preferences, active progress and descriptive facts | [Library](../../apps/web/src/library/README.md), [Progress index](../../apps/web/src/library/progress-index-windows.md), [episode checklist](../library/episode-progress.md) |
+| Collection placement and containing-Collection return | [Placement](../../apps/web/src/library/collections/editor/collection-placement-journey.md), [Subject Collections](../../apps/web/src/library/subject-collection-journey.md) |
+| Library shelves, native preferences, active progress and descriptive facts | [Library](../../apps/web/src/library/README.md), [Progress index](../../apps/web/src/library/activity/progress/progress-index-windows.md), [episode checklist](../library/episode-progress.md) |
 | Export, archive recovery and personal list import | [Private export](../../apps/web/src/library/private-export/README.md), [entry/labels](../../apps/web/src/library/archive-entry-recovery.md), [Collections](../../apps/web/src/library/archive-collection-recovery.md), [imports](../../apps/web/src/library/personal-list-import/review-and-retry.md) |
 | Commerce reader lifetimes, offer/Edition review, sales and buyer return | [Creator reading](../../apps/web/src/checkout/creator-sale-reading.md), [buyer history](../../apps/web/src/checkout/buyer-history-navigation.md) |
 | Realm members, current bans, claim review and My Realms | [Members](../../apps/web/src/community/members/README.md), [bans](../../apps/web/src/community/realm-ban-lifetime.md), [claims](../../apps/web/src/community/realm-claim-current-review.md), [My Realms](../../apps/web/src/community/my-realms-lifetime.md) |
@@ -373,8 +373,8 @@ Use [public scope](../scope.md) before scheduling acceptance.
 <!-- prettier-ignore -->
 | Journey | Detailed owner |
 | --- | --- |
-| Saved query create, reopen, owner management and explicit publication | [Saved-query directory](../../apps/web/src/library/saved-query-directory.md#save-and-reopen-a-query), [results](../../apps/web/src/library/saved-query-results.md) |
-| Common advanced facets and retained operands | [Library filters](../../apps/web/src/library/collections.md#collection-filters) |
+| Saved query create, reopen, owner management and explicit publication | [Saved-query directory](../../apps/web/src/library/collections/directory/saved-query-directory.md#save-and-reopen-a-query), [results](../../apps/web/src/library/collections/reader/saved-query-results.md) |
+| Common advanced facets and retained operands | [Library filters](../../apps/web/src/library/collections/README.md#collection-filters) |
 | Reviewed resource scopes, selected labels and rating populations | [Scope editor](../../apps/web/src/search/resource-condition-editor.md), [Search](../../apps/web/src/search/criteria.md#filters-and-condition-authoring), [rating population](../../apps/web/src/search/rating-population.md) |
 | Pins, opening, slow mode and watch | [Pins](../../apps/web/src/threads/board-pins.md), [reading](../../apps/web/src/threads/navigation.md#publication-reading-and-return), [slow mode](../../apps/web/src/threads/slow-mode.md), [place watch](../../apps/web/src/threads/board-watch.md) and [thread watch](../../apps/web/src/threads/actions.md#thread-watch) |
 | Following inspection and public discovery | [Following](../../apps/web/src/library/following-reading/README.md), [Collection directory](../../apps/web/src/library/public-collection-discovery.md), [mixed discovery](../../apps/web/src/search/discovery-public-results.md) |

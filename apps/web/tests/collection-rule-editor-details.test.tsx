@@ -5,10 +5,10 @@ import { SavedQueryConditionInput } from '../src/search/saved-query-condition-in
 import { expect, test } from 'bun:test';
 import { act, StrictMode, type ComponentProps } from 'react';
 import type { FilterDocument } from '@rezics/filter';
-import { CollectionRuleEditor } from '../src/library/collection-rule-editor';
-import type { RuleChoices, RulePage } from '../src/library/collection-rule-read';
-import type { RuleWrite } from '../src/library/collection-rule-actions';
-import type { CollectionWriteResult } from '../src/library/collection-records';
+import { CollectionRuleEditor } from '../src/library/collections/editor/rules/collection-rule-editor';
+import type { RuleChoices, RulePage } from '../src/library/collections/editor/rules/collection-rule-read';
+import type { RuleWrite } from '../src/library/collections/editor/rules/collection-rule-actions';
+import type { CollectionWriteResult } from '../src/library/collections/collection-records';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
 

@@ -2,7 +2,7 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
-import type { ContinueEntry, ContinueResult, ContinueView } from '../src/library/continue-source';
+import type { ContinueEntry, ContinueResult, ContinueView } from '../src/library/continue/continue-source';
 
 // UNRUN: default mounted hook and presentation regressions for the integration gate.
 const { Window } = await import('happy-dom');
@@ -12,7 +12,7 @@ const restoreDomGlobals = installLayoutGlobals(window, { HTMLButtonElement: wind
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('../src/kernel/exposure', () => ({ useOperation: () => false }));
 const { createRoot } = await import('react-dom/client');
-const { ContinueSection, useContinueRefresh } = await import('../src/library/continue');
+const { ContinueSection, useContinueRefresh } = await import('../src/library/continue/continue');
 
 type Deferred<T> = {
   promise: Promise<T>;

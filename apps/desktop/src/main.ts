@@ -37,6 +37,7 @@ import {
   shellStateChannel,
 } from './shell-bridge';
 import {
+  productsPath,
   workspaceForKey,
   workspaceLocale,
   workspaces,
@@ -259,10 +260,37 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
     const href = workspaceUrl(origins.webOrigin, path, source.locale);
     if (target === 'new' && current) {
       // Let the native menu return focus to its owner before showing the new window.
-      setImmediate(() => openProductWindow(href));
+      setImmediate(() => loadWorkspace(createProductWindow(), href));
     } else if (target === 'current' && source.popup) {
-      void source.popup.loadURL(href).catch(() => {});
+      loadWorkspace(source.popup, href);
     } else openMainWindow(href);
+  }
+
+  // Only the main window has the shell's recovery view. Retry the menu destination
+  // in the same window, even if sign-in redirected the failed request.
+  function loadWorkspace(popup: BrowserWindow, href: string) {
+    void popup.loadURL(href).catch(async (error: NodeJS.ErrnoException) => {
+      if (popup.isDestroyed() || error.code === 'ERR_ABORTED') return;
+      const contents = popup.webContents;
+      const failed = contents.getURL();
+      const stillFailed = () => !contents.isDestroyed() && !admittedPages.has(contents) && contents.getURL() === failed;
+      if (!stillFailed()) return;
+      const back = contents.navigationHistory.canGoBack();
+      const choice = await dialog
+        .showMessageBox(popup, {
+          title: 'REZICS Desktop',
+          type: 'warning',
+          message: 'This workspace could not load.',
+          detail: 'Check your connection and try again.',
+          buttons: ['Try Again', back ? 'Go Back' : 'Close Window'],
+          cancelId: 1,
+        })
+        .catch(() => undefined);
+      if (!choice || !stillFailed() || contents.isLoadingMainFrame()) return;
+      if (choice.response === 0) loadWorkspace(popup, href);
+      else if (back) contents.navigationHistory.goBack();
+      else popup.close();
+    });
   }
 
   function setStartup(focused: Electron.BaseWindow | undefined, key?: WorkspaceKey) {
@@ -273,7 +301,10 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
     } else delete next.startup;
     if (!persist(next)) {
       setMenu();
-      dialog.showErrorBox('REZICS Desktop', 'The startup choice could not be saved.');
+      dialog.showErrorBox(
+        'REZICS Desktop',
+        'Your startup choice could not be saved. The previous choice still applies.',
+      );
     }
   }
 
@@ -355,7 +386,12 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
         ],
       }),
     );
-    const accessKey = (label: string) => (process.platform === 'win32' ? `&${label}` : label);
+    const menuLabel = (label: string) => (process.platform === 'win32' ? label : label.replace('&', ''));
+    const destinations = (target: 'current' | 'new') =>
+      workspaces.map<Electron.MenuItemConstructorOptions>(({ label, path }) => ({
+        label: menuLabel(label),
+        click: (_item, window) => openWorkspace(window, path, target),
+      }));
     const menu: Electron.MenuItemConstructorOptions[] = [
       {
         label: 'File',
@@ -387,31 +423,27 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
       },
       { role: 'editMenu' },
       {
-        label: accessKey('Workspace'),
+        label: menuLabel('&Workspace'),
         submenu: [
-          ...workspaces.map<Electron.MenuItemConstructorOptions>(({ label, path }) => ({
-            label: accessKey(label) + ' in This Window',
-            click: (_item, window) => openWorkspace(window, path, 'current'),
-          })),
+          { label: 'Open in This Window', enabled: false },
           {
-            label: 'Open in ' + accessKey('New Window'),
-            submenu: workspaces.map<Electron.MenuItemConstructorOptions>(({ label, path }) => ({
-              label: accessKey(label),
-              click: (_item, window) => openWorkspace(window, path, 'new'),
-            })),
+            label: menuLabel('All &Products'),
+            click: (_item, window) => openWorkspace(window, productsPath, 'current'),
           },
+          ...destinations('current'),
           { type: 'separator' },
+          { label: menuLabel('Open in &New Window'), submenu: destinations('new') },
           {
-            label: accessKey('At Startup'),
+            label: menuLabel('&At Startup'),
             submenu: [
               {
-                label: accessKey('Resume Reading or Open Home'),
+                label: menuLabel('&Resume Reading or Open Home'),
                 type: 'radio',
                 checked: !state.startup,
                 click: (_item, window) => setStartup(window),
               },
               ...workspaces.map<Electron.MenuItemConstructorOptions>(({ label, key }) => ({
-                label: accessKey(label),
+                label: menuLabel(label),
                 type: 'radio',
                 checked: state.startup?.key === key,
                 click: (_item, window) => setStartup(window, key),
@@ -480,7 +512,7 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
     return remaining.length === pins.length || updatePins(remaining, concealed ? pin : undefined);
   }
 
-  function openProductWindow(href: string, parent?: BrowserWindow) {
+  function createProductWindow(parent?: BrowserWindow) {
     const popup = new BrowserWindow({
       ...(parent ? { parent } : {}),
       icon,
@@ -490,9 +522,7 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
       webPreferences: productPreferences,
     });
     guardProductContents(popup.webContents, popup);
-    void popup.loadURL(href).catch(() => {
-      if (!popup.isDestroyed() && !popup.webContents.getURL()) popup.close();
-    });
+    return popup;
   }
 
   function guardProductContents(contents: Electron.WebContents, window: BrowserWindow) {
@@ -529,7 +559,10 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
         if (window.isDestroyed() || contents.isDestroyed() || !isTrustedNavigation(contents.getURL(), websiteOnly)) {
           return;
         }
-        openProductWindow(url, window);
+        const popup = createProductWindow(window);
+        void popup.loadURL(url).catch(() => {
+          if (!popup.isDestroyed() && !popup.webContents.getURL()) popup.close();
+        });
       });
       return { action: 'deny' };
     });

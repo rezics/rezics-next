@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { createYearlyGoalVisit, type YearlyGoalSender } from '../src/library/yearly-goal-current';
-import { readYearlyGoal, writeYearlyGoal } from '../src/library/yearly-goal-native';
-import type { YearlyGoalCommand } from '../src/library/yearly-goal-page';
-import type { YearlyGoalDispatch } from '../src/library/yearly-goal-server';
+import { createYearlyGoalVisit, type YearlyGoalSender } from '../src/library/activity/statistics/yearly-goal-current';
+import { readYearlyGoal, writeYearlyGoal } from '../src/library/activity/statistics/yearly-goal-native';
+import type { YearlyGoalCommand } from '../src/library/activity/statistics/yearly-goal-page';
+import type { YearlyGoalDispatch } from '../src/library/activity/statistics/yearly-goal-server';
 import { nativeYearlyGoalSnapshot } from './yearly-goal.native-fixture';
 
 const authorization = 'Bearer original-owner';

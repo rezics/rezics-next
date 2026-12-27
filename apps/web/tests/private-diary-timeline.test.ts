@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { chronologicalGroups, recordedDayLabel } from '../src/library/private-diary/timeline';
+import { chronologicalGroups, recordedDayLabel } from '../src/library/activity/private-diary/timeline';
 
 test('date grouping preserves native order, duplicate occurrences and adjacent boundaries', () => {
   const rows = [

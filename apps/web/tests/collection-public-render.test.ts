@@ -3,7 +3,7 @@ import { createKernelClient } from '@rezics/client';
 import { dehydrate, QueryClient } from '@tanstack/react-query';
 import { isNotFound } from '@tanstack/react-router';
 import type { SessionEnv } from '../src/session/client';
-import { collectionRenderPolicy, loadEditableCollectionPage } from '../src/library/collection-load';
+import { collectionRenderPolicy, loadEditableCollectionPage } from '../src/library/collections/reader/collection-load';
 import { cachePublicPage, duringPublicCacheRender, recordPublicPageCachePolicy } from '../src/security/page-cache';
 
 // The conditional fixture has no nonce attributes; current HTML is still normalized before its ETag.
@@ -24,8 +24,8 @@ afterEach(() => {
 });
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.com' } }));
-const { collectionPageHead } = await import('../src/library/collection-page-head');
-const { collectionPageQuery } = await import('../src/library/collection-queries');
+const { collectionPageHead } = await import('../src/library/collections/reader/collection-page-head');
+const { collectionPageQuery } = await import('../src/library/collections/collection-queries');
 const { Route } = await import('../src/routes/collections/$id');
 const { feed } = await import('../src/sitemap/feeds/collections');
 

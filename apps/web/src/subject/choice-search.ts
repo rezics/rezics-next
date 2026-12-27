@@ -3,16 +3,20 @@ import { classifySubjectInput } from './pasted-reference';
 import { searchContentSubjects } from '../threads/content-subject-search';
 import { lookupSubjectPreviews } from './preview-lookup';
 
+export type SubjectChoice = EntityPickerSubject & { type?: string };
+
 /** Only an admitted Subject preview can turn a pasted link or exact ID into an option. */
 export async function searchSubjectChoices(
   text: string,
   signal: AbortSignal,
   subjectType?: string,
-): Promise<EntityPickerSubject[]> {
-  const exact = classifySubjectInput(text, location.origin);
-  if (exact.kind === 'name') return searchContentSubjects(text, signal, subjectType);
+  isCurrent?: () => boolean,
+): Promise<SubjectChoice[]> {
+  const exact = classifySubjectInput(text, globalThis.location?.origin ?? 'https://rezics.com');
+  if (exact.kind === 'name') return searchContentSubjects(text, signal, subjectType, isCurrent);
   if (exact.kind === 'invalid') return [];
   const record = (await lookupSubjectPreviews([exact.subjectId], signal)).get(exact.subjectId);
   if (!record || (subjectType && !record.types.includes(subjectType))) return [];
-  return [{ ...record, id: exact.subjectId, typeLabel: record.typeLabel ?? '' }];
+  const primary = record.types[0];
+  return [{ ...record, id: exact.subjectId, ...(primary ? { type: primary } : {}), typeLabel: record.typeLabel ?? '' }];
 }

@@ -8,7 +8,7 @@ select the order. [Card figures](../features/pages/public-rating-figure.tsx) sta
 
 ## Choose and apply an order
 
-The [Collection toolbar](../library/collection-reading-toolbar.tsx) opens a new search over the
+The [Collection toolbar](../library/collections/reader/collection-reading-toolbar.tsx) opens a new search over the
 whole Collection, separate from finding a row on the current page. Start with one Collection
 ID and no member-page cursor, notes, filters or occurrence order. The [Realm home](../community/realm-home-actions.tsx)
 offers a standard rating search outside its discussion. Both entries use the [existing gates](advanced-admission.ts).

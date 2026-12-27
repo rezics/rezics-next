@@ -4,11 +4,11 @@ import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { BookReadActionContext } from '../books/reader/book-read-action-context';
 import { SavedChapterLink } from '../books/reader/saved-chapter-link';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
-import type { LibraryRestoreInput, LibraryRestoreReceipt } from './entries-read';
+import type { LibraryRestoreInput, LibraryRestoreReceipt } from './shelf/entries-read';
 import type { SubjectLabelStep } from './subject-label-step';
 import { SubjectLabelMore } from './subject-labels.tsx';
 import { labelReadMessage, SubjectLabelReadNotice } from './subject-labels.tsx';
-import { EntryUndoForm, EntryRemoveForm, EntryRestoreFeedback } from './entry-undo';
+import { EntryUndoForm, EntryRemoveForm, EntryRestoreFeedback } from './shelf/entry-undo';
 import { refreshWorkAudience } from './mine-following-refresh';
 import { Exposure, operationIsAdmitted, useOperation } from '../kernel/exposure';
 import { undoToast } from '@rezics/ui/undo-toast';
@@ -34,7 +34,7 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { SubjectLabelNotice } from './subject-labels.tsx';
 import { subjectHref } from '../subject/subject-href';
-import { shelfHref } from './shelf-params';
+import { shelfHref } from './shelf/shelf-params';
 import { subjectProgressEntryLocationState, subjectSlotReturnTo } from './subject-slot-return-context';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import { useSession } from '../session';
@@ -120,7 +120,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { entryTargetScope, libraryEntryTitle } from './entry-title';
-import { visibilityLabel } from './collection-visibility-field';
+import { visibilityLabel } from './collections/editor/collection-visibility-field';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 export { useSubjectLibraryObservation } from './subject-library-current-origin';
 

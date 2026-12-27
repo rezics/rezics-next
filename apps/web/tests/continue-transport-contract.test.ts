@@ -3,7 +3,7 @@ import { createKernelClient } from '@rezics/client';
 import { createFakeKernelFetch, createRecordedKernelFetch } from '../src/kernel/fake';
 import { setContinueStorySize } from '../src/kernel/fake/library-continue';
 import sessions from '../src/kernel/recorded/library-continue-progress-sessions.json';
-import { nativeContinueSource } from '../src/library/continue-adapter';
+import { nativeContinueSource } from '../src/library/continue/continue-adapter';
 
 afterEach(() => setContinueStorySize(6));
 

@@ -24,7 +24,7 @@ test('failed edge reads recover through exact retry, retire confirmed keys and r
   const unsettled: boolean[] = [];
   const boundary = { id: 'mounted-owner', lifetime: {} };
   mock.module('../src/kernel/exposure', () => ({ useOperation: () => true }));
-  mock.module('../src/library/history-current-origin', () => ({
+  mock.module('../src/library/activity/history-current-origin', () => ({
     assertHistoryCurrent: () => {},
     useHistoryAddress: () => ({ key: 'address', isCurrent: () => true }),
     useHistoryCurrentOrigin: () => ({

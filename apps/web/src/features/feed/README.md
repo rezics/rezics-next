@@ -140,7 +140,9 @@ native branch only after the source schema, disclosure, ordering, and generated-
 
 `FeedActionBar` is the shared Reaction Bar for Home, Realm and Space, Board, Subject conversations, and thread
 detail. Its Storybook entry is `Feeds/Items/Reaction Bar` with the existing `patterns-feed-action-bar` IDs. The
-feed supplies it in `ContentItem.actions`. Direct contribution votes reuse the same `ThreadReactions` controls.
+feed supplies it in `ContentItem.actions`. Its `ActionBar` groups commands for a single post. Keep the replies link
+and individual vote and save states with that post when the feed order changes. Direct contribution votes reuse
+the same `ThreadReactions` controls.
 
 Replies in a thread use a flat, compact row with a labelled Reply action below the text.
 Feed cards use 32 px pills, 16 px icons and 12 px gaps. Detail groups actions with 4 px gaps. Upvote, score, and downvote share one pill. The comments
@@ -148,7 +150,7 @@ pill shows a bubble and the available numeric count. Save uses the bookmark icon
 Vote, comments and Save extend their hit areas for coarse pointers. Library, watch, moderation and the composer
 retain their own controls and destinations.
 
-Let the engagement bar fill its row. Only detail needs inline size containment to adapt its labels.
+Let the engagement bar fill its row. Detail uses the outer row width to adapt its labels.
 Forcing a content-sized bar under containment collapses it to zero and strands each action on a separate line.
 Subject cards use the same public replies link for placed and mixed threads. Mixed cards have no reaction
 watermark, so their available public count does not enable voting. Copy Link shares the canonical thread

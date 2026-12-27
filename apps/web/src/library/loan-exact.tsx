@@ -8,7 +8,7 @@ import { SessionRecoveryPage } from '../session';
 import { PageHeading } from '../shell/page-heading';
 import { LibrarySignInLink } from './page-status';
 import { useSession } from './application';
-import { useLibraryWorkspaceAdmission } from './library-workspace-admission';
+import { useLibraryWorkspaceAdmission } from './workspace/library-workspace-admission';
 import { LoanControls } from './loan-controls';
 import { LoanFacts, LoanIdentity, LoanReferences } from './loan-reading';
 import { readExactLoanCurrent } from './loans-actions';

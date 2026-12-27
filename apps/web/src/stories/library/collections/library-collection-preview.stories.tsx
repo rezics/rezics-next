@@ -3,14 +3,14 @@ import { Description, Primary, Stories, Title } from '@storybook/addon-docs/bloc
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { CollectionPresentationFields } from '../../../library/collection-editor';
+import { CollectionPresentationFields } from '../../../library/collections/editor/collection-editor';
 import { collectionStoryMembers } from '../../../kernel/fake/collection-stories';
 import { subjectOf } from '../../../library/reads';
 import { pickText } from '@rezics/composition';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { parseListPresentation } from '@rezics/ui/cover';
 import definitions from '../../../kernel/recorded/definitions-release.json';
-import { CollectionPreview, type CollectionBrowseRecord } from '../../../library/collection-browser';
+import { CollectionPreview, type CollectionBrowseRecord } from '../../../library/collections/directory/collection-browser';
 import { recordedBrowseCollection } from './recorded-browse-collection';
 import { PatternStory } from '../../page';
 import { m } from '../../../paraglide/messages.js';

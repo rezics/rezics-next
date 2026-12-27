@@ -1,4 +1,5 @@
 import { Menu } from '@rezics/ui/menu';
+import { ActionBar } from '@rezics/ui/toolbar';
 import { GoogleDocs } from './google';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -130,13 +131,14 @@ export function Review({
     );
   return (
     <div className="stack conversation-review">
-      <header className="row review-actions">
-        <Button variant="ghost" size="sm" autoFocus={!returning} onClick={back}>
+      <ActionBar label={c.title} className="review-actions">
+        <Button className="ui-control-sm" variant="ghost" size="sm" autoFocus={!returning} onClick={back}>
           <ArrowLeft />
           {backLabel}
         </Button>
         <Button
           autoFocus={returning}
+          className="ui-control-sm"
           size="sm"
           aria-label={'Preview ' + included.size + (included.size === 1 ? ' message' : ' messages')}
           onClick={() => {
@@ -156,7 +158,7 @@ export function Review({
             {error}
           </p>
         )}
-      </header>
+      </ActionBar>
       <div>
         <h1 dir="auto">{c.title}</h1>
         <p>

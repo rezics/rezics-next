@@ -9,7 +9,7 @@ import { websiteSignInHref } from '../../session/return-target';
 import { getLocale } from '../../paraglide/runtime.js';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { KnowledgePrivatePage } from '../../knowledge/private-page';
-import { ProgressPicker, type ProgressPickerSubject } from '../../library/progress-picker';
+import { ProgressPicker, type ProgressPickerSubject } from '../../library/activity/progress/progress-picker';
 import { m } from '../../paraglide/messages.js';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';

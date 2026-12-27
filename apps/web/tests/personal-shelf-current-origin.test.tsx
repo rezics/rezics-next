@@ -2,17 +2,17 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
 import * as start from '../.storybook/react-start';
-import type { PersonalLibraryCurrentRead, PersonalContinueRead } from '../src/library/personal-library-server';
-import type { LibraryMutationResult, PersonalLibraryEntry } from '../src/library/entries-read';
+import type { PersonalLibraryCurrentRead, PersonalContinueRead } from '../src/library/shelf/personal-library-server';
+import type { LibraryMutationResult, PersonalLibraryEntry } from '../src/library/shelf/entries-read';
 import {
   captureReceivedEntryVisit,
   receivedEntryObservation,
   receivedEntryVisitIsCurrent,
   type ReceivedEntryReadSource,
-} from '../src/library/received-entry-reading/current';
-import type { ShelfOrigin } from '../src/library/personal-shelf-origin';
-import type { ShelfSearch } from '../src/library/shelf-params';
-import type { ShelfRow } from '../src/library/shelf-rows';
+} from '../src/library/shelf/received-entry-reading/current';
+import type { ShelfOrigin } from '../src/library/shelf/personal-shelf-origin';
+import type { ShelfSearch } from '../src/library/shelf/shelf-params';
+import type { ShelfRow } from '../src/library/shelf/shelf-rows';
 
 // Mocked DOM coverage for controller integration with the installed Library application boundary.
 mock.module('@tanstack/react-start', () => start);
@@ -109,13 +109,13 @@ async function mount(initial?: PersonalLibraryCurrentRead) {
     await import('@tanstack/react-router');
   const { LibraryApplicationBoundary } = await import('../src/session/library-application');
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-  const { PersonalLibraryCurrent } = await import('../src/library/personal-library-current');
-  const server = await import('../src/library/personal-library-server');
-  const actions = await import('../src/library/entries-actions');
+  const { PersonalLibraryCurrent } = await import('../src/library/shelf/personal-library-current');
+  const server = await import('../src/library/shelf/personal-library-server');
+  const actions = await import('../src/library/shelf/entries-actions');
   const labelActions = await import('../src/library/subject-slot-actions');
   const labelReader = await import('../src/library/labels-actions');
-  const page = await import('../src/library/entries-page');
-  const rows = await import('../src/library/shelf-rows');
+  const page = await import('../src/library/shelf/entries-page');
+  const rows = await import('../src/library/shelf/shelf-rows');
   const labels = await import('../src/library/subject-labels.tsx');
   const toast = await import('@rezics/ui/undo-toast');
   const { m } = await import('../src/paraglide/messages.js');

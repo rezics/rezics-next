@@ -102,7 +102,7 @@ new tab without changing play. The diagram never needs a complete publication gr
 
 **Read full chapter** opens the exact chapter and language on screen. **Interactive reading**
 by the chapter title returns to play. The [same-tab link](reading-link.tsx) keeps the
-[Library return](../../library/reading.md#show-the-saved-publication) for the same Book and Subject.
+[Library return](../../library/activity/README.md#show-the-saved-publication) for the same Book and Subject.
 The [reading address](../../narrata/reading-address.ts) retains the originating Contents page only
 for the same placement. A different placement or release can still return to the work or catalogue.
 Changing the reading language in play updates the address and preserves the visit across refresh.

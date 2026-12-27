@@ -15,7 +15,7 @@ mock.module('@tanstack/react-start/server', () => ({
 }));
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { loadShelfSummaryCurrent, validShelfSummary, validateShelfSummaryInput, shelfSummarySource } =
-  await import('../src/library/shelf-summary-read');
+  await import('../src/library/shelf/shelf-summary-read');
 const zero = () => ({
   tabs: Object.fromEntries(
     ['all', 'in_progress', 'planned', 'completed', 'paused', 'dropped', 'collections'].map((key) => [

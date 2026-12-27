@@ -3,7 +3,7 @@ import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDownIcon, ChevronRight, EyeIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { LibraryKinds, libraryKindLink } from './library-kinds';
+import { LibraryKinds, libraryKindLink } from './workspace/library-kinds';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { audienceLabel, type RecordAudience } from './record-audience';

@@ -5,7 +5,7 @@ import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import { ChevronDownIcon, EyeIcon, RefreshCwIcon, Rss } from 'lucide-react';
-import { libraryKindLink } from '../library-kinds';
+import { libraryKindLink } from '../workspace/library-kinds';
 import { recordHref } from '../record-links';
 import { PersonalToolReturn, personalToolLink } from '../personal-tool-return';
 import { PageHeading } from '../../shell/page-heading';
@@ -96,10 +96,15 @@ export function FollowingWorkspace({
         <PersonalToolReturn locale={locale} />
         <div className="flex flex-wrap items-center gap-2">
           {showLinks ? (
-            <Link className={personalToolLink} to="/feeds">
-              <Rss className="size-4" aria-hidden />
-              {m.feeds_title()}
-            </Link>
+            <>
+              <a className={personalToolLink} href={`/${locale}/library/follow-counts`}>
+                {m.library_follow_counts_heading()}
+              </a>
+              <Link className={personalToolLink} to="/feeds">
+                <Rss className="size-4" aria-hidden />
+                {m.feeds_title()}
+              </Link>
+            </>
           ) : null}
           {onRefresh ? (
             <Button
@@ -176,14 +181,11 @@ export function FollowingWorkspace({
           {windowNavigation}
         </div>
       </div>
-      {showLinks && (
-        <footer className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-2 text-muted-foreground">
-          {showDirectory ? <FollowingDirectoryLinks kind={kind} locale={locale} /> : null}
-          <a className={personalToolLink} href={`/${locale}/library/follow-counts`}>
-            {m.library_follow_counts_heading()}
-          </a>
+      {showLinks && showDirectory ? (
+        <footer className="mt-6 border-t pt-2 text-muted-foreground empty:hidden">
+          <FollowingDirectoryLinks kind={kind} locale={locale} />
         </footer>
-      )}
+      ) : null}
     </article>
   );
 }

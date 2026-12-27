@@ -1,4 +1,4 @@
-import type { ProgressFailure, ProgressRecorded, ProgressRecordInput } from '../progress-reads';
+import type { ProgressFailure, ProgressRecorded, ProgressRecordInput } from '../activity/progress/progress-reads';
 import {
   INDEPENDENT_MEASURE_SEAM,
   operandsFor,

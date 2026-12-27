@@ -6,7 +6,7 @@ import { IndependentMeasuresReadout } from '../independent-measures/editor';
 import { measureValueKind } from '../independent-measures/contract';
 import { EpisodeChecklistEditor } from '../episode-checklist/editor';
 import { preparingVisit } from '../episode-checklist/controller';
-import type { ProgressChoices } from '../progress-profile';
+import type { ProgressChoices } from '../activity/progress/progress-profile';
 
 import { ProgressRecoveryJourney, type Snapshot } from './controller';
 import type { ReviewInput } from './native';

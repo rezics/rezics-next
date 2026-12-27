@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Suspense } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { CollectionPage } from '../../../library/collection-page';
-import { collectionPageQuery, readCollectionPage } from '../../../library/collection-queries';
-import { CollectionFilters } from '../../../library/collection-filters';
+import { CollectionPage } from '../../../library/collections/reader/collection-page';
+import { collectionPageQuery, readCollectionPage } from '../../../library/collections/collection-queries';
+import { CollectionFilters } from '../../../library/collections/reader/collection-filters';
 import {
   completePendingCollectionSave,
   collectionStoryDestinationId,

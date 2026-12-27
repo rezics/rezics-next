@@ -12,7 +12,7 @@ import {
 } from '../src/library/private-follow-counts';
 import { PrivateFollowCountsPageView } from '../src/library/private-follow-counts-page';
 import { privateFollowCountsHref } from '../src/library/private-follow-counts-link';
-import { LibraryNavigation } from '../src/library/library-nav';
+import { LibraryNavigation } from '../src/library/workspace/library-nav';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
 

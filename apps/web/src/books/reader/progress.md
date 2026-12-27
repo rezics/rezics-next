@@ -3,7 +3,7 @@
 [Hosted Book reader](README.md)
 
 Use a passage bookmark for a quotation, a checkpoint for a particular reading
-position and [Library progress](../../library/reading.md) for what a person reports.
+position and [Library progress](../../library/activity/README.md) for what a person reports.
 A server bookmark must stay attached to the admitted text. Private positions
 cannot appear in a shared link.
 
@@ -29,7 +29,7 @@ Other chapters and translations show only the reader's bookmark names. Selecting
 entry and checks present access to the exact frozen chapter and language before navigating. The block
 position stays in memory for that navigation. An inaccessible bookmark can still be removed by its owner.
 
-[Account bookmarks in Library](../../library/reading.md#account-bookmarks) also finds a passage without
+[Account bookmarks in Library](../../library/activity/README.md#account-bookmarks) also finds a passage without
 first opening its release. Share the exact pair and bookmark ID resolver with Tools. Recheck the reader
 before and after chapter admission. Only a matching live chapter can consume the incoming block focus.
 A failed or offline visit cancels it. The chapter URL alone opens no private position.

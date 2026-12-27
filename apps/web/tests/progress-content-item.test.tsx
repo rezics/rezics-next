@@ -6,7 +6,7 @@ import type {
   ProgressFinishInput,
   ProgressIndex,
   ProgressRecorded,
-} from '../src/library/progress-reads';
+} from '../src/library/activity/progress/progress-reads';
 
 // UNRUN: composed presentation assertions for controller execution; no browser or native proof.
 const { Window } = await import('happy-dom');
@@ -43,7 +43,9 @@ const unexpectedRead = () => {
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
 mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': 'csrf' }) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'x-csrf-token': 'csrf',
+}));
 // Supply admission and transport boundaries; render the installed ContentItem, cover, progress, menu and buttons.
 mock.module('../src/kernel/exposure', () => ({
   useOperation: (operation: string) => admitted.has(operation),
@@ -52,7 +54,7 @@ mock.module('../src/kernel/exposure', () => ({
   Exposure: ({ operation, children }: { operation: string; children: ReactNode }) =>
     admitted.has(operation) ? <Fragment>{children}</Fragment> : null,
 }));
-mock.module('../src/library/progress-server', () => ({
+mock.module('../src/library/activity/progress/progress-server', () => ({
   finishProgressSession: finish,
   startProgressSession: unexpectedRead,
   readProgressChoices: unexpectedRead,
@@ -65,7 +67,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
   await import('@tanstack/react-router');
 const { within } = await import('@testing-library/dom');
 const { default: userEvent } = await import('@testing-library/user-event');
-const { ProgressIndexPage } = await import('../src/library/progress-page');
+const { ProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { subjectHref } = await import('../src/subject/subject-href');

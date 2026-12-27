@@ -50,7 +50,9 @@ export function SelectionBar({
         {primaryAction}
         {hasSecondaryActions &&
           (mobile ? (
+            // A command can retire this whole selection, including its sheet.
             <Menu
+              closeOnNavigation
               title={moreLabel}
               content={actions}
               trigger={

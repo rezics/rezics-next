@@ -1,14 +1,14 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
-import { shelfHref, shelfSort, validateShelfSearch } from '../src/library/shelf-params';
+import { shelfHref, shelfSort, validateShelfSearch } from '../src/library/shelf/shelf-params';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 afterAll(() => mock.restore());
-const { readEntryPage } = await import('../src/library/entries-read');
-const { resolveShelfPresentation } = await import('../src/library/shelf-preferences');
+const { readEntryPage } = await import('../src/library/shelf/entries-read');
+const { resolveShelfPresentation } = await import('../src/library/shelf/shelf-preferences');
 
 test('priority addresses default to rank 1 first and retain the exact filtered continuation in either direction', () => {
   expect(shelfSort({ orderBy: 'priority' })).toEqual({ orderBy: 'priority', direction: 'asc' });

@@ -7,7 +7,7 @@ import { importActionClass } from '../../features/import-review/controls';
 import { importLibraryShelfHref, importLibraryWorkHref } from './navigation';
 import type { ImportLibraryRow } from './presentation';
 import { ImportLibraryVote } from './vote';
-import type { ShelfLayout, ShelfSize } from '../shelf-params';
+import type { ShelfLayout, ShelfSize } from '../shelf/shelf-params';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {

@@ -331,7 +331,7 @@ test(
         await create.waitFor();
         await main.getByRole('heading', { name: own.library_collections_empty!, exact: true }).waitFor();
         expect(await create.count()).toBe(1);
-        expect(await main.locator('[data-slot="layout-select"]').count()).toBe(0);
+        expect(await main.locator('[data-slot="view-pair"]').count()).toBe(0);
       } finally {
         await context.close();
       }

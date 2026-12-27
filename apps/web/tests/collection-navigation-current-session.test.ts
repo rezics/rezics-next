@@ -4,7 +4,7 @@ import * as start from '../.storybook/react-start';
 import type { SessionEnv } from '../src/session/client';
 import { newCsrfToken } from '../src/session/csrf';
 import { prepareSession, sessionSubject, viewerCredential } from '../src/session/request';
-import { loadMineCollectionsForOwner, loadMineCollectionsPage } from '../src/library/mine-collections';
+import { loadMineCollectionsForOwner, loadMineCollectionsPage } from '../src/library/collections/directory/mine-collections';
 
 const origin = 'https://site.test';
 const csrfToken = newCsrfToken();
@@ -66,8 +66,8 @@ mock.module('@tanstack/react-start/server', () => ({
   setResponseHeader: (name: string, value: string) => responseHeaders.set(name, value),
 }));
 const { loadLibraryNavigation, readLibraryNavigationPage, readLibraryPins, readLibraryPinsPage } =
-  await import('../src/library/pins-read');
-const { readMineCollectionsPage } = await import('../src/library/mine-collections-route');
+  await import('../src/library/workspace/pins-read');
+const { readMineCollectionsPage } = await import('../src/library/collections/directory/mine-collections-route');
 const signedOut = { signedIn: false, collections: [], next: null };
 const closedOrigin8 = { sessionSubject: null, credentialAgrees: false, requestedLimit: 8 };
 const closedOrigin100 = { ...closedOrigin8, requestedLimit: 100 as const };

@@ -1,7 +1,7 @@
 import type { Instance } from '@rezics/launcher-contract';
 import { Progress } from '@rezics/ui/shadcn/progress';
 import { Button } from '@rezics/ui/shadcn/button';
-import { readingMetadata, type ReadingIndex } from '../../renderer/library-model';
+import { readingMetadata, type ReadingIndex } from '../../renderer/library/model/library-model';
 
 export function ReadingProgress({
   instance,

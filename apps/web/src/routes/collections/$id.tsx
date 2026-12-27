@@ -2,30 +2,30 @@ import { createFileRoute, isNotFound, isRedirect, Navigate, useRouter } from '@t
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import * as v from 'valibot';
-import { CollectionPage } from '../../library/collection-page';
-import { collectionPageHead } from '../../library/collection-page-head';
-import { DynamicCollectionPage } from '../../library/dynamic-collection-page';
-import type { DynamicCollectionPage as DynamicCollectionPageData } from '../../library/dynamic-collection';
+import { CollectionPage } from '../../library/collections/reader/collection-page';
+import { collectionPageHead } from '../../library/collections/reader/collection-page-head';
+import { DynamicCollectionPage } from '../../library/collections/reader/dynamic-collection-page';
+import type { DynamicCollectionPage as DynamicCollectionPageData } from '../../library/collections/reader/dynamic-collection';
 import {
   collectionRequestVariant,
   collectionResultMatches,
   type CollectionPageResult,
   type CollectionReadAddress,
-} from '../../library/collection-load';
+} from '../../library/collections/reader/collection-load';
 import {
   collectionPageQuery,
   viewerCollectionPageQuery,
   readCollectionPage,
   readDynamicCollectionMembers,
-} from '../../library/collection-queries';
+} from '../../library/collections/collection-queries';
 import { m } from '../../paraglide/messages.js';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { sessionQuery, useSession } from '../../session/query';
 import { useOperationAdmission } from '../../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
-import { directoryForCollection } from '../../library/mine-collections-return';
-import { CollectionAccessState } from '../../library/collection-access';
+import { directoryForCollection } from '../../library/collections/directory/mine-collections-return';
+import { CollectionAccessState } from '../../library/collections/collection-access';
 import { Button } from '@rezics/ui/shadcn/button';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -42,8 +42,9 @@ import {
   savedQueryResultsWindowScope,
   stageSavedQueryResultsWindowMove,
   type ResultsWindowMove,
-} from '../../library/saved-query-results-windows';
-import { isOrdinarySavedQuery, savedQueryDirectoryReturn } from '../../library/saved-query-results';
+} from '../../library/collections/reader/saved-query-results-windows';
+import { admittedDirectoryReturn } from '../../library/collections/editor/saved-query-management/return-to';
+import { isOrdinarySavedQuery } from '../../library/collections/reader/saved-query-results';
 
 export const Route = createFileRoute('/collections/$id')({
   staticData: { publicCache: true, readingWindowSearch: /^(?:(?:cursor|type|layout)$|[frl]\.)/ },
@@ -56,7 +57,7 @@ export const Route = createFileRoute('/collections/$id')({
     );
     const filters: Record<string, string | string[]> = {};
     const returnTo =
-      typeof search.returnTo === 'string' ? savedQueryDirectoryReturn(search.returnTo, getLocale()) : undefined;
+      typeof search.returnTo === 'string' ? admittedDirectoryReturn(search.returnTo, getLocale()) : undefined;
     for (const [key, value] of Object.entries(search))
       if (key === 'type' && typeof value === 'string' && value.length <= 128) filters[key] = value;
       else if (

@@ -9,7 +9,7 @@ import {
   parseLaunchLink,
   parseSubjectLink,
 } from '../src/protocol';
-import { workspaceLocale, workspaces, workspaceUrl } from '../src/workspace-menu';
+import { productsPath, workspaceLocale, workspaces, workspaceUrl } from '../src/workspace-menu';
 
 const webOrigin = 'https://rezics.com';
 const authOrigin = 'https://auth.rezics.com';
@@ -44,7 +44,7 @@ test('workspace commands carry only a supported locale from the current Website'
 });
 
 test('workspace destinations stay outside pasted and registered links', () => {
-  for (const { path } of workspaces) {
+  for (const path of [productsPath, ...workspaces.map((workspace) => workspace.path)]) {
     for (const link of [webOrigin + path, app + '/fr' + path]) {
       expect(parseLaunchLink(link, webOrigin)).toBeUndefined();
     }

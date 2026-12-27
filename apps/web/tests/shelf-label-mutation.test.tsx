@@ -1,8 +1,8 @@
 import { installDomGlobals } from './support/dom-globals.ts';
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, spyOn, test } from 'bun:test';
 import { act, createContext, createElement } from 'react';
-import type { PersonalLibraryEntry } from '../src/library/entries-read';
-import type { ShelfOrigin } from '../src/library/personal-shelf-origin';
+import type { PersonalLibraryEntry } from '../src/library/shelf/entries-read';
+import type { ShelfOrigin } from '../src/library/shelf/personal-shelf-origin';
 import type { SubjectLabelMutationInput, SubjectLabelMutationResult } from '../src/library/subject-labels.ts';
 
 test('selected removal keeps later selection separate, preserves personal facts and recovers with exact CAS and key', async () => {
@@ -17,12 +17,12 @@ test('selected removal keeps later selection separate, preserves personal facts 
   });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const context = createContext<ShelfOrigin | null>(null);
-  mock.module('../src/library/personal-shelf-origin', () => ({ PersonalShelfOrigin: context }));
+  mock.module('../src/library/shelf/personal-shelf-origin', () => ({ PersonalShelfOrigin: context }));
   mock.module('../src/kernel/exposure', () => ({ useOperation: () => true }));
   mock.module('../src/session/query', () => ({ useSession: () => ({ state: 'signed-in', subject: 'owner' }) }));
-  mock.module('../src/threads/composer', () => ({ csrfHeaders: () => new Headers() }));
+  spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => new Headers());
   mock.module('@rezics/ui/undo-toast', () => ({ undoToast() {} }));
-  mock.module('../src/library/entries-actions', () => ({
+  mock.module('../src/library/shelf/entries-actions', () => ({
     deletePersonalLibraryEntry() {
       throw new Error('must not delete an entry');
     },
@@ -60,7 +60,7 @@ test('selected removal keeps later selection separate, preserves personal facts 
       return answer;
     },
   }));
-  const { useShelfRows, shelfMutationLease } = await import('../src/library/shelf-rows');
+  const { useShelfRows, shelfMutationLease } = await import('../src/library/shelf/shelf-rows');
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div');
   const root = createRoot(host as unknown as HTMLElement);

@@ -4,9 +4,9 @@ import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import type { MenuProps } from '@rezics/ui/menu';
 import * as start from '../.storybook/react-start';
-import type { MineCollectionsViewerPage } from '../src/library/mine-collections-route';
-import type { MineCollectionsSearch } from '../src/library/mine-collections-address';
-import type { PinMutation } from '../src/library/pins-actions';
+import type { MineCollectionsViewerPage } from '../src/library/collections/directory/mine-collections-route';
+import type { MineCollectionsSearch } from '../src/library/collections/directory/mine-collections-address';
+import type { PinMutation } from '../src/library/workspace/pins-actions';
 
 // Hydrate the actual My Collections route, with controlled native request handling.
 let serverReads = true;
@@ -84,7 +84,7 @@ test('The default My Collections route immediately retires private collections a
   const restoreDomGlobals = installLayoutGlobals(window, { scrollTo: window.scrollTo.bind(window) });
   const query = await import('../src/kernel/query');
   mock.module('../src/kernel/query', () => ({ ...query, personalRead: { ...query.personalRead, enabled: true } }));
-  const reads = await import('../src/library/mine-collections-route');
+  const reads = await import('../src/library/collections/directory/mine-collections-route');
   const nativeCalls: Request[] = [];
   const native = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const call = new Request(input, init);
@@ -178,7 +178,7 @@ test('The default My Collections route immediately retires private collections a
   const { createRootRoute, createRouter, createMemoryHistory, RouterContextProvider } =
     await import('@tanstack/react-router');
   const menu = await import('@rezics/ui/menu');
-  const actions = await import('../src/library/pins-actions');
+  const actions = await import('../src/library/workspace/pins-actions');
   const { m } = await import('../src/paraglide/messages.js');
   const { sessionQuery } = await import('../src/session/query');
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');

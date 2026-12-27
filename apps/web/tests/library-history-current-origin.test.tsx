@@ -3,9 +3,9 @@ import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act, startTransition, Suspense, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { MineFollowingRead } from '../src/library/mine-following-actions';
-import type { MyLogsViewerHistory } from '../src/library/logs-server';
+import type { MyLogsViewerHistory } from '../src/library/activity/logs/logs-server';
 import type { CurrentFollowState, FollowWriteInput, FollowWriteResult } from '../src/library/follow-records';
-import { PrivateDiaryWindowNavigation } from '../src/library/private-diary/window-navigation';
+import { PrivateDiaryWindowNavigation } from '../src/library/activity/private-diary/window-navigation';
 
 // Mounted reader regressions with controlled transport completion.
 const { Window } = await import('happy-dom');
@@ -42,7 +42,7 @@ mock.module('../src/library/mine-following-actions', () => ({
     return call.promise;
   },
 }));
-mock.module('../src/library/logs-server', () => ({
+mock.module('../src/library/activity/logs/logs-server', () => ({
   readMyPublishedLogHistoryForViewer: ({ data }: { data: { cursor?: string } }) => {
     const call = { ...deferred<MyLogsViewerHistory>(), cursor: data.cursor ?? null, locale: getLocale() };
     logs.push(call);
@@ -69,7 +69,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
   await import('@tanstack/react-router');
 const { createRoot } = await import('react-dom/client');
 const { CurrentViewerMineFollowingPage } = await import('../src/library/mine-following-page');
-const { MyLogsCurrentViewer } = await import('../src/library/my-logs-page');
+const { MyLogsCurrentViewer } = await import('../src/library/activity/logs/my-logs-page');
 const { FollowTargetControl, followStateQuery } = await import('../src/library/follow-target-control');
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 const { sessionQuery } = await import('../src/session/query');

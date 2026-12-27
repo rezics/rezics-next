@@ -3,7 +3,7 @@ import type { Preview } from '@storybook/react-vite';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { LocaleProvider } from '@rezics/ui/locale';
 import '../src/renderer/styles.css';
-import '../src/renderer/library.css';
+import '../src/renderer/library/library.css';
 import '../src/renderer/appearance.css';
 import './preview.css';
 

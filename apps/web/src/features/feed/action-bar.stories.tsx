@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, screen, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { ThreadCardMenu, ThreadCardSave, FeedCardHeader } from './thread-card-menu';
 import { FeedActionBar } from './action-bar';
 import type { FeedReaction } from './vote-control';
@@ -160,9 +160,9 @@ export const VoteAndReplyInteraction: Story = {
       'href',
       discussionHref(),
     );
-    await expect(canvas.getByRole('button', { name: m.favorites_save() })).toBeVisible();
+    await expect(await canvas.findByRole('button', { name: m.favorites_save() })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: `${m.report_more()}: ${cardTitle()}` }));
-    await expect(await screen.findByText(m.thread_reading_share())).toBeVisible();
+    await waitFor(() => expect(screen.getByText(m.thread_reading_share())).toBeVisible());
     await userEvent.keyboard('{Escape}');
   },
 };
@@ -259,11 +259,11 @@ export const KeyboardActions: Story = {
     up.focus();
     await userEvent.keyboard('{Enter}');
     await expect(up).toHaveAttribute('aria-pressed', 'true');
-    const menu = canvas.getByRole('button', { name: `${m.report_more()}: ${longTitle}` });
-    menu.focus();
+    const menu = () => canvas.getByRole('button', { name: `${m.report_more()}: ${longTitle}` });
+    menu().focus();
     await userEvent.keyboard('{Enter}');
-    await expect(await screen.findByText(m.thread_reading_share())).toBeVisible();
+    await waitFor(() => expect(screen.getByText(m.thread_reading_share())).toBeVisible());
     await userEvent.keyboard('{Escape}');
-    await expect(menu).toHaveFocus();
+    await waitFor(() => expect(menu()).toHaveFocus());
   },
 };

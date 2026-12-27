@@ -269,7 +269,6 @@ function StudioWorkbenchVisit({
   const bookDocument = input.profile.kind === 'book' && canvas === 'document' && selected;
   const postBook = Boolean(bookDocument && !manuscriptHref);
   const readOnlyDocument = Boolean((bookDocument || publishedDiscussion) && !selected?.source.permissions.edit);
-  const viewButtonClass = postBook ? 'max-sm:min-h-11 max-sm:min-w-11' : 'ui-control rounded-4xl px-3';
   const previewAction =
     view === 'preview'
       ? readOnlyDocument
@@ -885,7 +884,7 @@ function StudioWorkbenchVisit({
         {!localProgress &&
         (state.busy ||
           (state.result !== 'article-published' &&
-            !(postBook && state.result === 'saved') &&
+            !(canvas === 'document' && selected && state.result === 'saved') &&
             !(chapterLanguageOwner && state.published) &&
             state.message)) ? (
           <p role="status">{state.busy || state.message}</p>
@@ -1190,15 +1189,12 @@ function StudioWorkbenchVisit({
             >
               <ActionBar
                 label={documentTitle}
-                className={cn(
-                  'studio-document-toolbar has-[h2:focus-visible]:outline-2 has-[h2:focus-visible]:outline-ring',
-                  postBook && 'py-1!',
-                )}
+                className="studio-document-toolbar py-1! has-[h2:focus-visible]:outline-2 has-[h2:focus-visible]:outline-ring"
               >
                 {view === 'write' && !historyOpen && !readOnlyDocument ? (
                   <ScrolledTitle key={postId} canvas={writingCanvas} title={selected.title} />
                 ) : null}
-                <div className={postBook ? 'min-w-0 flex-[1_0_6rem]' : 'min-w-0 flex-1'}>
+                <div className="min-w-0 flex-[1_0_6rem]">
                   <h2 ref={editorHeading} tabIndex={-1} className={historyOpen ? 'studio-toolbar-current' : 'sr-only'}>
                     {documentTitle}
                   </h2>
@@ -1222,34 +1218,28 @@ function StudioWorkbenchVisit({
                       m.studio_workspace_unsaved({}, options)
                     ) : publishedDiscussion ? (
                       m.studio_workspace_published_document({}, options)
-                    ) : postBook ? (
+                    ) : (
                       <span className="max-sm:text-xs">
                         {m.studio_workspace_saved({}, options)}{' '}
                         <ActivityTime value={selected.source.revision.savedAt} locale={locale} inspect />
                       </span>
-                    ) : (
-                      m.studio_workspace_saved_at(
-                        { savedAt: fullDateTime(selected.source.revision.savedAt, locale) },
-                        options,
-                      )
                     )}
                   </p>
                 </div>
-                <div className={postBook ? 'flex min-w-0 flex-wrap items-center gap-1' : 'studio-toolbar-actions'}>
+                <div className="flex min-w-0 flex-wrap items-center gap-1">
                   <div
                     role="group"
-                    className={postBook ? 'flex min-w-0 flex-wrap items-center gap-1' : 'studio-action-row'}
+                    className="flex min-w-0 flex-wrap items-center gap-1"
                     aria-label={m.studio_workspace_views({}, options)}
                   >
                     {!historyOpen ? (
                       <ToolbarButton
-                        className={viewButtonClass}
-                        icon={!postBook ? null : view === 'write' ? <Eye /> : readOnlyDocument ? <X /> : <PenLine />}
-                        compact={postBook}
+                        className="max-sm:min-h-11 max-sm:min-w-11"
+                        icon={view === 'write' ? <Eye /> : readOnlyDocument ? <X /> : <PenLine />}
+                        compact
                         label={previewAction}
                         key="preview"
                         type="button"
-                        variant={postBook ? 'ghost' : 'outline'}
                         aria-controls={`${id}-canvas`}
                         disabled={view === 'write' && Boolean(selected.snapshotPending || selected.uploading)}
                         onClick={() => {
@@ -1261,9 +1251,9 @@ function StudioWorkbenchVisit({
                     ) : null}
                     {!historyOpen && view === 'write' ? <TrialActions /> : null}
                     <ToolbarButton
-                      className={viewButtonClass}
-                      icon={!postBook ? null : historyOpen ? <X /> : <History />}
-                      compact={postBook}
+                      className="max-sm:min-h-11 max-sm:min-w-11"
+                      icon={historyOpen ? <X /> : <History />}
+                      compact
                       label={historyOpen ? copy.closeHistory : m.studio_workspace_versions({}, options)}
                       key="history"
                       type="button"

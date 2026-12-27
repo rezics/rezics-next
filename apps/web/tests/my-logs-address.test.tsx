@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { loadMyPublishedLogs } from '../src/library/logs-read';
-import { MyLogsPageView } from '../src/library/my-logs-page';
-import { myLogsSearch } from '../src/library/my-logs';
+import { loadMyPublishedLogs } from '../src/library/activity/logs/logs-read';
+import { MyLogsPageView } from '../src/library/activity/logs/my-logs-page';
+import { myLogsSearch } from '../src/library/activity/logs/my-logs';
 import { m } from '../src/paraglide/messages.js';
 
 test('malformed published-log positions render a localized newest link and cannot become a reader request', async () => {

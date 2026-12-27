@@ -1,4 +1,4 @@
-import type { CollectionBrowseRecord } from '../../../library/collection-browser';
+import type { CollectionBrowseRecord } from '../../../library/collections/directory/collection-browser';
 import { collectionStoryMembers } from '../../../kernel/fake/collection-stories';
 import { subjectOf } from '../../../library/reads';
 import recording from '../../../kernel/recorded/library-collection.json';

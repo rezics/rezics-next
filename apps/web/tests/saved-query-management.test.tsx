@@ -1,16 +1,16 @@
 import { expect, mock, test } from 'bun:test';
 import { act, createContext, useContext, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import type { CollectionWriteResult } from '../src/library/collection-edit';
-import type { ManagedSavedQuery } from '../src/library/saved-query-management/controller';
-import type { DynamicCollectionPage } from '../src/library/dynamic-collection';
+import type { CollectionWriteResult } from '../src/library/collections/editor/collection-edit';
+import type { ManagedSavedQuery } from '../src/library/collections/editor/saved-query-management/controller';
+import type { DynamicCollectionPage } from '../src/library/collections/reader/dynamic-collection';
 import { m } from '../src/paraglide/messages.js';
-import { savedQueryReturnTo } from '../src/library/saved-query-management/return-to';
+import { savedQueryReturnTo } from '../src/library/collections/editor/saved-query-management/return-to';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { captureCollectionCommand, captureCollectionDelete, captureCollectionUpdate } =
-  await import('../src/library/collection-commands');
-const { SavedQueryManagementController } = await import('../src/library/saved-query-management/controller');
+  await import('../src/library/collections/collection-commands');
+const { SavedQueryManagementController } = await import('../src/library/collections/editor/saved-query-management/controller');
 
 let admissionOperations: string[] = [];
 let csrfOperations: string[] = [];
@@ -19,7 +19,7 @@ let csrfReply: (operation: string) => string | null = () => null;
 mock.module('../src/session/query', () => ({
   useSession: () => ({ state: 'signed-in', subject: 'alice', csrfToken: 'csrf-original' }),
 }));
-mock.module('../src/library/collection-current-admission', () => ({
+mock.module('../src/library/collections/reader/collection-current-admission', () => ({
   useCollectionCurrentAdmission: () => ({
     owner: 1,
     observed: () => true,
@@ -33,7 +33,7 @@ mock.module('../src/library/collection-current-admission', () => ({
     },
   }),
 }));
-mock.module('../src/library/saved-query-publication', () => ({ SavedQueryPublicationAction: () => null }));
+mock.module('../src/library/collections/editor/publication/saved-query-publication', () => ({ SavedQueryPublicationAction: () => null }));
 type DialogRoot = { open: boolean; onOpenChange: (open: boolean) => void; children: ReactNode };
 type DialogButton = { children: ReactNode; disabled?: boolean; onClick?: () => void };
 const dialogOpenChange = createContext<(open: boolean) => void>(() => {});
@@ -61,7 +61,7 @@ mock.module('@rezics/ui/shadcn/alert-dialog', () => ({
   AlertDialogTitle: dialogPart,
 }));
 
-const { SavedQueryManagement } = await import('../src/library/saved-query-management');
+const { SavedQueryManagement } = await import('../src/library/collections/editor/saved-query-management');
 
 function ownerPage(changes: Partial<ManagedSavedQuery> = {}): ManagedSavedQuery {
   return {

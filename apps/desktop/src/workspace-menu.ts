@@ -1,13 +1,23 @@
 import { isSubjectLocale, isTrustedNavigation } from './protocol';
 
+export const productsPath = '/products';
+
+// Match Web's productPaths in chooser order. Desktop keys and Windows access keys
+// belong to the native menu and stay stable when a product gets a new name.
 export const workspaces = [
-  { key: 'knowledge', label: 'Knowledge', path: '/knowledge' },
-  { key: 'studio', label: 'Studio', path: '/studio' },
-  { key: 'conversations', label: 'Conversations', path: '/studio/conversations' },
+  { key: 'knowledge', label: 'Notes (&Knowledge)', path: '/knowledge' },
+  { key: 'studio', label: '&Studio', path: '/studio' },
+  { key: 'conversations', label: 'Dialogue (&Conversations)', path: '/studio/conversations' },
+  { key: 'research', label: 'R&esearch', path: '/knowledge/research' },
+  { key: 'compare', label: 'Co&mpare', path: '/catalogue/compare' },
+  { key: 'cite', label: 'C&ite', path: '/cite' },
+  { key: 'lists', label: '&Lists', path: '/collections' },
+  { key: 'rank', label: 'Rank (&Boards)', path: '/rank' },
+  { key: 'worlds', label: '&Worlds', path: '/atlases' },
 ] as const;
 
 export type WorkspaceKey = (typeof workspaces)[number]['key'];
-export type WorkspacePath = (typeof workspaces)[number]['path'];
+export type WorkspacePath = (typeof workspaces)[number]['path'] | typeof productsPath;
 
 export function workspaceForKey(key: unknown) {
   return workspaces.find((workspace) => workspace.key === key);

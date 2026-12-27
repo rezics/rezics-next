@@ -6,7 +6,7 @@ import {
   loadMyPublishedLogs,
   loadPublishedLog,
   publishProgressLog,
-} from '../src/library/logs-read.ts';
+} from '../src/library/activity/logs/logs-read.ts';
 import type { SessionEnv } from '../src/session/client.ts';
 import { newCsrfToken } from '../src/session/csrf.ts';
 import type { SessionStore } from '../src/session/store.ts';

@@ -139,7 +139,7 @@ conflict requires refresh for the remaining units, without resending the accepte
 Mounted examples use the same session and edition across `pages-library-entries--mixed-shelf` and
 `pages-library-progress-session--native-units`. The latter story group also covers partial conflict,
 interrupted refresh and a lost acknowledgement. The consumer is in
-`apps/web/src/library/independent-measures/` and `apps/web/src/library/progress-session.tsx`.
+`apps/web/src/library/independent-measures/` and `apps/web/src/library/activity/progress/progress-session.tsx`.
 
 Decision: The installed native `retired` state stays unavailable at the Web read/receipt adapter until its owner delivers a retired-session presentation; existing lifecycle states retain their meaning.
 

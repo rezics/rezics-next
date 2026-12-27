@@ -30,14 +30,14 @@ const { createRootRoute, createRoute, createMemoryHistory, createRouter, Outlet,
   await import('@tanstack/react-router');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
-const { LibraryPresentationBoundary } = await import('../src/library/shelf-preferences-current');
-const { DisplayControls } = await import('../src/library/entries-current');
-const { ShelfTypes } = await import('../src/library/shelf-types');
-const { shelfHref } = await import('../src/library/shelf-params');
+const { LibraryPresentationBoundary } = await import('../src/library/shelf/shelf-preferences-current');
+const { DisplayControls } = await import('../src/library/shelf/entries-current');
+const { ShelfTypes } = await import('../src/library/shelf/shelf-types');
+const { shelfHref } = await import('../src/library/shelf/shelf-params');
 const { browserObservation } = await import('../src/reader/lifetime/index');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-const { SHELF_TYPES_LIMIT } = await import('../src/library/shelf-types-read');
+const { SHELF_TYPES_LIMIT } = await import('../src/library/shelf/shelf-types-read');
 import type { ShelfPreferenceSnapshot } from '../src/settings/shelf-preferences-current';
 import type { ShelfPreferences } from '../src/settings/preferences';
 type BoundaryData = ComponentProps<typeof LibraryPresentationBoundary>['data'];
@@ -106,7 +106,6 @@ function routeDataContext() {
             data-cursor={presentation.search.cursor ?? ''}
           >
             <DisplayControls
-              inline
               locale="en"
               type={presentation.intent.type}
               state={presentation.intent.state}
@@ -198,7 +197,7 @@ function searchParams(href: string) {
 }
 
 test('mounted Library boundary resolves saved scopes, carries deliberate URL choices, and restores only display defaults', async () => {
-  const reads = await import('../src/library/shelf-types-read');
+  const reads = await import('../src/library/shelf/shelf-types-read');
   const readTypes = spyOn(reads, 'readShelfTypesCurrent').mockResolvedValue({
     sessionSubject: accountId,
     authorizationAgrees: true,
@@ -290,7 +289,16 @@ test('mounted Library boundary resolves saved scopes, carries deliberate URL cho
         cursor: 'native-cursor',
       },
     });
-    await act(async () => button(visit.host, m.library_layout_grid())!.click());
+    const openView = async () => {
+      await act(async () => button(visit.host, m.library_view())!.click());
+      await tick();
+      return document.querySelector<HTMLElement>('[data-slot="view-options"]')!;
+    };
+    const views = await openView();
+    const small = [...views.querySelectorAll('label')].find(
+      (label) => label.textContent === m.library_view_small_covers(),
+    );
+    await act(async () => small!.querySelector<HTMLElement>('[role="radio"]')!.click());
     await tick();
     expect(visit.router.state.location.search).toMatchObject({
       type: creativeWork,
@@ -320,15 +328,18 @@ test('mounted Library boundary resolves saved scopes, carries deliberate URL cho
     expect(current(visit.host)?.dataset.layout).toBe('grid');
     expect(current(visit.host)?.dataset.layoutSource).toBe('url');
 
-    const defaults = [...visit.host.querySelectorAll('a')].find(
-      (node) => node.textContent?.trim() === m.library_shelf_restore_defaults(),
-    )!;
-    expect(searchParams(defaults.href)).toEqual({ type: book, state: 'planned' });
-    await act(async () => visit.router.navigate({ to: '/library', search: searchParams(defaults.href) as never }));
+    const reset = button(await openView(), m.library_view_reset())!;
+    await act(async () => reset.click());
     await tick();
+    expect(visit.router.state.location.search).toEqual({
+      type: book,
+      state: 'planned',
+      orderBy: 'finishedAt',
+      direction: 'asc',
+    });
     expect(current(visit.host)?.dataset.layout).toBe('table');
     expect(current(visit.host)?.dataset.layoutSource).toBe('type');
-    expect(current(visit.host)?.dataset.sort).toBe('personalScore:asc');
+    expect(current(visit.host)?.dataset.sort).toBe('finishedAt:asc');
   } finally {
     readTypes.mockRestore();
     await visit.close();

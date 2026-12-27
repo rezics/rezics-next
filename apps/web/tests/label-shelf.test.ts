@@ -4,8 +4,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 import type { LabelsPage } from '../src/library/labels-read';
-const { loadCurrentLabelShelfPage, loadLabelShelfPage } = await import('../src/library/label-shelf-read');
-const { LabelShelfPage } = await import('../src/library/entries-page');
+const { loadCurrentLabelShelfPage, loadLabelShelfPage } = await import('../src/library/shelf/label-shelf-read');
+const { LabelShelfPage } = await import('../src/library/shelf/entries-page');
 const { LabelsPageView } = await import('../src/library/labels-page');
 const {
   admitLabelShelfWindow,
@@ -13,8 +13,8 @@ const {
   hasPreviousLabelShelfWindow,
   previousLabelShelfWindow,
   stageLabelShelfWindow,
-} = await import('../src/library/label-shelf-window-navigation');
-const { shelfDisplay, shelfHref, validateShelfSearch } = await import('../src/library/shelf-params');
+} = await import('../src/library/shelf/label-shelf-window-navigation');
+const { shelfDisplay, shelfHref, validateShelfSearch } = await import('../src/library/shelf/shelf-params');
 const { subjectHref } = await import('../src/subject/subject-href');
 
 const labelId = '0192f3a0-6c1e-7b2a-9d4e-000000000801';

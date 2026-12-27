@@ -1,7 +1,7 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
-import type { PublicationInput, PublicationPage, PublicationResult } from '../src/library/collection-publication';
+import type { PublicationInput, PublicationPage, PublicationResult } from '../src/library/collections/editor/publication/collection-publication';
 
 // UNRUN: composed shared-item assertions for integration. Controlled submit results are not native proof.
 test('Publication uses shared candidate items while preserving exact selected IDs independent controls and uncertain submission', async () => {
@@ -16,7 +16,7 @@ test('Publication uses shared candidate items while preserving exact selected ID
   mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
   mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
   const { createRoot } = await import('react-dom/client');
-  const { CollectionPublicationPageView } = await import('../src/library/collection-publication-page');
+  const { CollectionPublicationPageView } = await import('../src/library/collections/editor/publication/collection-publication-page');
   const { publicationExample } = await import('../src/kernel/fake/collection-publication');
   const { subjectHref } = await import('../src/subject/subject-href');
   const { m } = await import('../src/paraglide/messages.js');

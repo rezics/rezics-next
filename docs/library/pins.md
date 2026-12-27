@@ -1,10 +1,9 @@
 # Library pins
 
-This document owns the private ordered pin preference used by the Library sidebar and phone Collection selector.
-[Destinations and actions](visits.md#destinations-and-actions) owns navigation;
-[viewer actions](../viewer-actions.md) owns action discovery. Pins are the first independent delivery: curated pins
-must work before built-in integration is complete. Continue and the common Everything, state and Liked runtime
-remain separately required. This adoption and its native cases add no runtime, schema or product implementation.
+This document owns the private ordered pin preference used by the Library rail and phone chooser.
+[Destinations and actions](visits.md#destinations-and-actions) owns navigation and
+[viewer actions](../viewer-actions.md) owns action discovery. Use the same ordered list for curated
+Collections, saved dynamic Collections and admitted built-ins.
 
 ## Owner and effects
 
@@ -65,6 +64,11 @@ personal witnesses. A rename is visible on the next pin read without changing th
 or ordinarily concealed unreadable target yields null while preserving the owner's stored ID. Denied targets leak
 no title, owner or private key. Genuine dependency unavailability, readiness and deadline failures propagate as their
 native failure; they never become null or a successful partial page.
+
+Show a pin once in its native position, including when the directory returns the same Collection.
+An unavailable target keeps its ID and has no title link or disclosure. Expanding an available
+pin starts a [separately authorized member read](../../apps/web/src/library/admission.md#collection-shortcut-reads).
+Keep those rows outside the pin preference. Moving or removing a pin stays with the owner directory.
 
 One pin request uses bounded server reads for only its returned limit at the request's native time T. Release the
 owner pin connection before visiting target homes. Do not make one HTTP call per pin or join SQL across partitions.

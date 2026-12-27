@@ -4,7 +4,7 @@ import { act, StrictMode, useState } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import definitions from '../src/kernel/recorded/definitions-release.json';
-import type { ShelfSearch } from '../src/library/shelf-params';
+import type { ShelfSearch } from '../src/library/shelf/shelf-params';
 
 // UNRUN: focused server/default-composition regressions for integration, using the existing DOM/Query fixture.
 // These assertions are separate from deferred native, browser and whole-Goal acceptance.
@@ -53,7 +53,7 @@ mock.module('@tanstack/react-start/server', () => ({
 }));
 mock.module('cloudflare:workers', () => ({ env }));
 afterAll(() => mock.restore());
-const readers = await import('../src/library/shelf-types-read');
+const readers = await import('../src/library/shelf/shelf-types-read');
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -137,7 +137,7 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
   const { sessionQuery } = await import('../src/session/query');
   const { LibraryApplicationBoundary } = await import('../src/session/library-application');
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-  const { ShelfTypes } = await import('../src/library/shelf-types');
+  const { ShelfTypes } = await import('../src/library/shelf/shelf-types');
   const { m } = await import('../src/paraglide/messages.js');
   const { createRoot } = await import('react-dom/client');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });

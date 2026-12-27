@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { FeedCardHeader } from './thread-card-menu';
 import { cn } from '@rezics/ui/utils';
 import { bookReadLink } from '../../books/reader/book-link';
-import { continueProgress } from '../../library/continue-source';
-import { shelfProgress } from '../../library/progress-label';
+import { continueProgress } from '../../library/continue/continue-source';
+import { shelfProgress } from '../../library/activity/progress/progress-label';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { PostImageGallery } from '../../threads/post-image-gallery';
@@ -121,7 +121,7 @@ export function homeFeedItemPresentation(
       'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] wrap-anywhere [--action-fill:transparent]',
       '[&_[data-content-item-slot=context]]:mb-0 [&_[data-content-item-slot=preview]]:mt-1.5 [&_[data-content-item-slot=metadata]]:mt-1',
       '[&_[data-content-item-slot=title]]:text-[15px] [&_[data-content-item-slot=title]]:text-foreground [&_[data-content-item-slot=title]]:font-medium',
-      '[&_:has(>[data-content-item-slot=actions])]:mt-1.5 @max-[22rem]/content-item:[&_[data-slot=feed-action-bar]]:gap-x-1',
+      '[&_:has(>[data-content-item-slot=actions])]:mt-1.5 @max-[22rem]/content-item:[&_[data-slot=feed-action-bar]>[data-slot=action-bar]]:gap-x-1',
       !hasIdentity && '[&_[data-content-item-slot=preview]]:mt-0',
     ),
     context: (heading) => {

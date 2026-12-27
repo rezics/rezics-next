@@ -9,7 +9,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import type { ContinueEntry, ContinueResult } from '../src/library/continue-source';
+import type { ContinueEntry, ContinueResult } from '../src/library/continue/continue-source';
 import {
   CONTINUE_WINDOW_MAX_PREDECESSORS,
   CONTINUE_WINDOW_QUERY_KEY,
@@ -18,9 +18,9 @@ import {
   continueWindowPrevious,
   continueWindowVisit,
   stageContinueWindow,
-} from '../src/library/continue-window-navigation';
+} from '../src/library/continue/continue-window-navigation';
 import { sessionQueryKey } from '../src/session/browser-state';
-import { continueCursorHref, continueNewestHref } from '../src/library/continue-address';
+import { continueCursorHref, continueNewestHref } from '../src/library/continue/continue-address';
 import { m } from '../src/paraglide/messages.js';
 import { parseSearch, stringifySearch } from '../src/router-search';
 
@@ -43,10 +43,10 @@ const readContinueEntries = mock(async (input: { data: { cursor?: unknown } }) =
 });
 mock.module('../src/kernel/exposure', () => ({ prepareExposure: async () => {}, useOperation: () => true }));
 mock.module('../src/session/guard', () => ({ requireSignedIn: async () => {} }));
-mock.module('../src/library/pins-current', () => ({ useCurrentLibraryNavigation: () => ({ data: undefined }) }));
-mock.module('../src/library/library-nav', () => ({ CurrentLibraryNavigation: () => null }));
-mock.module('../src/library/hosted-checkpoint-books', () => ({ HostedCheckpointBooks: () => null }));
-mock.module('../src/library/continue-read', () => ({ readContinueEntries }));
+mock.module('../src/library/workspace/pins-current', () => ({ useCurrentLibraryNavigation: () => ({ data: undefined }) }));
+mock.module('../src/library/workspace/library-nav', () => ({ LibraryNavigation: () => null }));
+mock.module('../src/library/continue/hosted-checkpoint-books', () => ({ HostedCheckpointBooks: () => null }));
+mock.module('../src/library/continue/continue-read', () => ({ readContinueEntries }));
 mock.module('../src/shell/head-context', () => ({
   pageHeadContext: (path: string) => ({ origin: window.location.origin, locale: 'en', path }),
 }));

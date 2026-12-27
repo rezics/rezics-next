@@ -375,7 +375,11 @@ export function SettingsWatchesOwner({
     <WatchesSection key="watches" io={io} initialReturn={localReturn.receipt} onVisitTarget={visitWatchTarget} />
   );
   const muted = <MutedDiscussionsSection key="muted" io={mutedDiscussionsIO} requested={mutedFirst} />;
-  return <div className="space-y-6">{mutedFirst ? [muted, watches] : [watches, muted]}</div>;
+  return (
+    <div className="space-y-6 has-[[data-slot=selection-bar]]:pb-36">
+      {mutedFirst ? [muted, watches] : [watches, muted]}
+    </div>
+  );
 }
 
 function SettingsSections({

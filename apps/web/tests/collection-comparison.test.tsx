@@ -3,13 +3,13 @@ import { afterAll, expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CollectionMember } from '../src/library/reads';
-import { collectionComparisonFacts, collectionComparisonHref } from '../src/library/collection-comparison/model';
+import { collectionComparisonFacts, collectionComparisonHref } from '../src/library/collections/collection-comparison/model';
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
-const { CollectionReadMembers } = await import('../src/library/collection-reading');
-const { CollectionMemberOccurrenceDetails } = await import('../src/library/collection-member-details');
-const { CollectionMemberList } = await import('../src/library/collection-editor');
+const { CollectionReadMembers } = await import('../src/library/collections/reader/collection-reading');
+const { CollectionMemberOccurrenceDetails } = await import('../src/library/collections/reader/collection-member-details');
+const { CollectionMemberList } = await import('../src/library/collections/editor/collection-editor');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const source = `/en/collections/${id(1)}?cursor=two&layout=grid&type=work&f.genre=fiction&l.genre=Fiction`;
 const members: CollectionMember[] = [2, 3].map((n) => ({

@@ -5,7 +5,7 @@ import { LibraryQueryProvider } from './helpers/library-query';
 import { QueryClient } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
 import type { ConsolidationTransport, ReviewPage, SelectedAssignment } from '../src/library/label-consolidation/client';
-import type { LabelShelfEntry } from '../src/library/label-shelf-read';
+import type { LabelShelfEntry } from '../src/library/shelf/label-shelf-read';
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library', width: 390, height: 844 });
@@ -36,11 +36,11 @@ mock.module('@rezics/ui/shadcn/dialog', () => ({
 const { createRoot } = await import('react-dom/client');
 const { flushSync } = await import('react-dom');
 const { ConsolidationWorkspace } = await import('../src/library/label-consolidation/workspace');
-const { LabelShelfEntries } = await import('../src/library/shelf-view');
+const { LabelShelfEntries } = await import('../src/library/shelf/shelf-view');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { consolidationEnvelope } = await import('../src/library/label-consolidation/envelope');
-const { usePrivateReportOrigin } = await import('../src/library/private-report-current-origin');
+const { usePrivateReportOrigin } = await import('../src/library/activity/statistics/private-report-current-origin');
 const { ConsolidationReview } = await import('../src/library/label-consolidation/review');
 const { ConsolidationVisit } = await import('../src/library/label-consolidation/visit');
 const { m } = await import('../src/paraglide/messages.js');

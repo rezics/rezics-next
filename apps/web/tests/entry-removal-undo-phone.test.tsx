@@ -2,7 +2,7 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
-import type { LibraryRestoreResult, ReloadedLibraryEntry } from '../src/library/entries-read';
+import type { LibraryRestoreResult, ReloadedLibraryEntry } from '../src/library/shelf/entries-read';
 
 // UNRUN: mounted/native-shaped regressions authored for receiving integration.
 // happy-dom supplies interaction semantics, never physical target or wrapping proof.
@@ -47,7 +47,7 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
   const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
     await import('@tanstack/react-router');
   const { EntryRemoveForm, EntryUndoForm, EntryRestoreFeedback, EntryFormPage } =
-    await import('../src/library/entry-undo');
+    await import('../src/library/shelf/entry-undo');
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
@@ -318,7 +318,7 @@ test('native document POST consumes the actual removal field set then the suppli
   const { libraryEntryFormResponse } = await import('../src/library/entry-form');
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const { EntryRemoveForm } = await import('../src/library/entry-undo');
+  const { EntryRemoveForm } = await import('../src/library/shelf/entry-undo');
   const { Window } = await import('happy-dom');
   const window = new Window();
   const calls: Request[] = [];

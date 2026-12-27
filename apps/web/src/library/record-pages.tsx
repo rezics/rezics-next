@@ -3,7 +3,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Pagination, PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
 import { m } from '../paraglide/messages.js';
-import { PageChoice } from './shelf-pagination';
+import { PageChoice } from './shelf/shelf-pagination';
 import { useRecordVisit } from './record-visit';
 
 // The route remounts for each reader, locale and filter. Only the server supplies the next cursor.

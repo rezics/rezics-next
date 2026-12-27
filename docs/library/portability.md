@@ -46,7 +46,7 @@ unresolved outcomes for recovery. Journal changes require their own review.
 
 ## Collection exports
 
-The [Web export reader](../../apps/web/src/library/collection-export-request.ts) captures the
+The [Web export reader](../../apps/web/src/library/collections/reader/collection-export-request.ts) captures the
 reader, provenance, address, revision and ordered population. A complete first window must fit one
 native page. Reject malformed or noncanonical addresses before native reads. Larger populations,
 later pages and filtered curated lists stay unavailable without durable preparation. A displayed

@@ -10,7 +10,7 @@ import {
   setLibraryProgressStoryMode,
 } from '../src/kernel/fake/library-progress-story';
 import { profileSessionId } from '../src/kernel/fake/progress-profiles';
-import { loadProgressSession, type ProgressSessionPage } from '../src/library/progress-reads';
+import { loadProgressSession, type ProgressSessionPage } from '../src/library/activity/progress/progress-reads';
 import type { SessionEnv } from '../src/session/client';
 
 const origin = 'https://progress-story.test';

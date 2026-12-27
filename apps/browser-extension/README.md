@@ -46,6 +46,15 @@ and [Scripts stories](../browser-scripts/src/stories/).
 Use the [catalogue config](.storybook/main.ts) for review and the extension manifests for packaging.
 Check actual browser grants, workers, isolated worlds and external handoffs with the installed clients.
 
+## Working with a selection
+
+In [Conversations](src/library.tsx), **Select all** covers all matches, including later pages. **Manage**
+reviews the selection before saving, exporting or removing records. Select exactly two to **Compare** them.
+In the [clip library](src/capture/list.tsx), **Select page** adds the current page to an ordered set of up
+to 32 clips. **Review** opens that order. Changing a filter keeps earlier choices in both lists.
+The selection bar stays above its own rows so the set directory remains usable alongside the clips.
+**Clear** returns focus to the conversations heading or the clip search.
+
 ## Ownership
 
 | Change | Entry |

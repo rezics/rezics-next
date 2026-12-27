@@ -6,7 +6,7 @@ import type {
   PublicationInput,
   PublicationPage,
   PublicationResult,
-} from '../../src/library/collection-publication';
+} from '../../src/library/collections/editor/publication/collection-publication';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

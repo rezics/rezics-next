@@ -40,7 +40,8 @@ export type NavigationMenuOpener = (source: HTMLButtonElement) => void;
 
 export interface MenuProps {
   entries?: MenuEntry[] | undefined;
-  content?: ReactNode;
+  /** Allow custom commands to finish the interaction with the same focus and sheet handling as native entries. */
+  content?: ReactNode | ((close: () => void) => ReactNode);
   trigger: ReactElement;
   title: string;
   /** Context for an opener obscured by the phone sheet. */
@@ -178,7 +179,9 @@ export function Menu({
     if (returnFocus.current !== null) cancelAnimationFrame(returnFocus.current);
     returnFocus.current = null;
   };
-  const navigationVisit = closeOnNavigation ? (navigationAddress ?? content) : undefined;
+  const navigationVisit = closeOnNavigation
+    ? (navigationAddress ?? (typeof content === 'function' ? undefined : content))
+    : undefined;
   useLayoutEffect(
     () => () => {
       secondaryTrigger.current = null;
@@ -230,6 +233,9 @@ export function Menu({
     if (restoreFocus) {
       const opener = secondary ?? triggerRef.current;
       const owner = document.activeElement;
+      // Reset can remove its own row during the exit transition. The outgoing dialog then
+      // receives focus until it disappears. A different focused control still takes precedence.
+      const outgoing = owner?.closest('[role="dialog"]');
       returnFocus.current = requestAnimationFrame(() => {
         returnFocus.current = null;
         const active = document.activeElement;
@@ -237,7 +243,7 @@ export function Menu({
           !openRef.current &&
           opener?.isConnected &&
           (secondary ? !secondary.disabled && !secondary.closest('[inert],[hidden]') : triggerRef.current === opener) &&
-          (active === owner || active === document.body)
+          (active === owner || active === document.body || (active === outgoing && !owner?.isConnected))
         )
           opener.focus();
       });
@@ -345,6 +351,7 @@ export function Menu({
     openingRef.current = false;
     close();
   };
+  const panel = typeof content === 'function' ? content(closeAfterSelection) : content;
   const select = (entry: MenuEntry) => {
     if (entry.type === 'item' || entry.type === 'destructive') {
       if (!entry.keepOpen) closeAfterSelection();
@@ -401,9 +408,9 @@ export function Menu({
           initialFocus
           finalFocus={false}
           onClickCapture={closeAfterNavigation}
-          className="max-h-[var(--available-height)] w-max min-w-[min(16rem,var(--available-width))] max-w-[min(32rem,var(--available-width))] overflow-x-hidden overflow-y-auto overscroll-contain [&:has(>.ui-menu-list)]:p-1"
+          className="max-h-[var(--available-height)] w-max min-w-[min(16rem,var(--available-width))] max-w-[min(32rem,var(--available-width))] overflow-x-hidden overflow-y-auto overscroll-contain [&:has(>.ui-menu-list)]:p-1 [&:has(>[data-slot=view-options])]:min-w-[min(12rem,var(--available-width))] [&:has(>[data-slot=view-options])]:p-1"
         >
-          {content}
+          {panel}
         </dropdown.PopoverContent>
       )}
     </Popover>
@@ -466,7 +473,7 @@ export function Menu({
           }}
           physicalNavigationHost={physicalNavigationHost}
           closeAfterNavigation={closeAfterNavigation}
-          content={content}
+          content={panel}
           entries={entries}
           openSubmenu={(entry) => {
             setStack((value) => [...value, entry]);

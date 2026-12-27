@@ -3,15 +3,15 @@ import { expect, test } from 'bun:test';
 import { mountDiscovery } from './support/discovery-dom';
 import { act, useState, type ComponentProps } from 'react';
 import type { FilterDocument } from '@rezics/filter';
-import type { CollectionFacetRequest } from '../src/library/collection-facet-values';
-import { readCollectionFilterParams } from '../src/library/collection-filter-params';
+import type { CollectionFacetRequest } from '../src/library/collections/reader/collection-facet-values';
+import { readCollectionFilterParams } from '../src/library/collections/reader/collection-filter-params';
 import type { FacetState, RequestedFacet } from '../src/search/refinement/request';
 import { refinementProperties } from '../src/search/refinement/model';
 import { m } from '../src/paraglide/messages.js';
 
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { Refinement } = await import('../src/search/refinement/refinement');
-const { collectionFacetRequest } = await import('../src/library/collection-facet-values');
+const { collectionFacetRequest } = await import('../src/library/collections/reader/collection-facet-values');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 
 test('Collection readers keep exact facet scope, page count-free values, retain selections, and retire late pages', async () => {

@@ -1,6 +1,6 @@
 import { m } from '../paraglide/messages.js';
 import { selectionIdentity, type SelectionIdentityItem } from './selection-identity';
-import type { ShelfWorkContext } from './shelf-work-context/context';
+import type { ShelfWorkContext } from './shelf/shelf-work-context/context';
 import {
   groupSelectionResults,
   selectionResultStates,

@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useState, type ReactNode } from 'react';
 import type { FilterDocument } from '@rezics/filter';
 import { Field } from '@rezics/ui/shadcn/field';
 import { RealmPicker, type RealmChoice } from '../community/realm-picker';
-import { CollectionPicker, type CollectionChoice } from '../library/collection-picker';
+import { CollectionPicker, type CollectionChoice } from '../library/collections/collection-picker';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { localizedLabel } from './results';

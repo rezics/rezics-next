@@ -5,7 +5,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { BookOpen, BookPlus, Tags, ChartNoAxesCombined, FileText, MessageSquarePlus, FilePenLine } from 'lucide-react';
 import { creatorEntryCopy } from '../studio/creator-entry-copy';
 import { contextsNavigation } from '../features/contexts/navigation';
-import { myLogsNavigation } from '../library/my-logs';
+import { myLogsNavigation } from '../library/activity/logs/my-logs';
 import { zonesNavigation } from '../features/zones/manage/navigation';
 import { catalogueNavigation } from '../features/catalogue/navigation';
 import { importReviewNavigation } from '../features/import-review/navigation';

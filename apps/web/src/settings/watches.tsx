@@ -1,3 +1,5 @@
+import { ListToolbar } from '@rezics/ui/toolbar';
+import { SelectionBar } from '@rezics/ui/selection-bar';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import {
@@ -131,6 +133,7 @@ function OwnedWatches({
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
 
   const rows = useRef<HTMLUListElement>(null);
+  const selectPage = useRef<HTMLButtonElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
   const progress = useRef<HTMLParagraphElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -557,65 +560,86 @@ function OwnedWatches({
           {state.read === 'ready' ? (
             <>
               {state.rows.length > 0 || filtered ? (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                  <Input
-                    type="search"
-                    className="min-w-0 flex-1 basis-56"
-                    aria-label={m.settings_watches_filter_title()}
-                    placeholder={m.settings_watches_filter_title()}
-                    value={filter.title}
-                    disabled={filter.unavailable || state.write === 'sending'}
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={1024}
-                    onChange={(event) => changeFilter(event.currentTarget.value, false)}
-                  />
-                  <label className="flex min-h-10 items-center gap-2">
-                    <Checkbox
-                      checked={filter.unavailable}
-                      disabled={state.write === 'sending'}
-                      onCheckedChange={(checked) => changeFilter('', checked)}
-                    />
-                    {m.settings_watches_filter_unavailable()}
-                  </label>
-                  {filtered ? (
-                    <p role="status" className="text-muted-foreground">
-                      {m.settings_watches_filter_count({ shown: visible.length, total: state.rows.length })}
-                    </p>
-                  ) : null}
-                </div>
+                <ListToolbar
+                  label={m.settings_watches_filter_title()}
+                  className="gap-x-4 gap-y-2 text-sm"
+                  filters={
+                    <>
+                      <Input
+                        type="search"
+                        className="min-w-0 flex-1 basis-56"
+                        aria-label={m.settings_watches_filter_title()}
+                        placeholder={m.settings_watches_filter_title()}
+                        value={filter.title}
+                        disabled={filter.unavailable || state.write === 'sending'}
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={1024}
+                        onChange={(event) => changeFilter(event.currentTarget.value, false)}
+                      />
+                      <label className="flex min-h-10 items-center gap-2">
+                        <Checkbox
+                          checked={filter.unavailable}
+                          disabled={state.write === 'sending'}
+                          onCheckedChange={(checked) => changeFilter('', checked)}
+                        />
+                        {m.settings_watches_filter_unavailable()}
+                      </label>
+                      {filtered ? (
+                        <p role="status" className="text-muted-foreground">
+                          {m.settings_watches_filter_count({ shown: visible.length, total: state.rows.length })}
+                        </p>
+                      ) : null}
+                    </>
+                  }
+                  actions={
+                    selection.available &&
+                    visible.length > 0 && (
+                      <Button
+                        type="button"
+                        ref={selectPage}
+                        variant="outline"
+                        aria-pressed={selection.selected.length === visible.length}
+                        className={controlClass}
+                        onClick={selection.toggleAll}
+                      >
+                        {filtered
+                          ? m.settings_watches_filter_select({ count: visible.length })
+                          : m.settings_watches_batch_all()}
+                      </Button>
+                    )
+                  }
+                />
               ) : null}
-              {selection.available && visible.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={controlClass}
-                    onClick={selection.toggleAll}
-                  >
-                    {selection.selected.length === visible.length
-                      ? m.settings_watches_batch_clear()
-                      : filtered
-                        ? m.settings_watches_filter_select({ count: visible.length })
-                        : m.settings_watches_batch_all()}
-                  </Button>
-                  {selection.selected.length > 0 && selection.selected.length < visible.length ? (
-                    <Button type="button" variant="ghost" className={controlClass} onClick={selection.clear}>
-                      {m.settings_watches_batch_clear()}
+              {selection.available && selection.selected.length > 0 && (
+                <SelectionBar
+                  ariaLabel={m.settings_watches_heading()}
+                  count={selection.selected.length}
+                  label={(count) => (
+                    <>
+                      {state.kind === 'thread' ? m.settings_watches_thread() : m.settings_watches_board()}
+                      <span className="sr-only"> {m.library_collection_selection_count({ count })}</span>
+                    </>
+                  )}
+                  actions={null}
+                  primaryAction={
+                    <Button
+                      type="button"
+                      ref={reviewButton}
+                      className={controlClass}
+                      onClick={() => selection.review(true)}
+                    >
+                      {m.settings_watches_batch_review({ count: selection.selected.length })}
                     </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    ref={reviewButton}
-                    variant="outline"
-                    className={controlClass}
-                    disabled={!selection.selected.length}
-                    onClick={() => selection.review(true)}
-                  >
-                    {m.settings_watches_batch_review({ count: selection.selected.length })}
-                  </Button>
-                </div>
-              ) : null}
+                  }
+                  cancelLabel={m.settings_watches_batch_clear()}
+                  onCancel={() => {
+                    selection.clear();
+                    selectPage.current?.focus();
+                  }}
+                  moreLabel={m.library_selection_more()}
+                />
+              )}
               {(state.cursor !== null || state.next !== null) && (
                 <Pagination
                   aria-label={m.settings_watches_heading()}
@@ -692,7 +716,7 @@ function OwnedWatches({
               ) : (
                 <ul
                   ref={rows}
-                  className="scroll-mt-32 divide-y divide-border [&_a]:scroll-mt-32 [&_button]:scroll-mt-32"
+                  className="scroll-mt-32 divide-y divide-border [&_a]:scroll-mt-32 [&_button]:scroll-mt-32 [&_button]:scroll-mb-36 [&_a]:scroll-mb-36"
                   onClickCapture={guardPage}
                   onAuxClickCapture={guardPage}
                   onContextMenuCapture={guardPage}
@@ -850,7 +874,7 @@ function OwnedWatches({
               )}
               <div className="flex flex-wrap gap-3">
                 <Button
-                  className={controlClass}
+                  className={`${controlClass} scroll-mb-36`}
                   variant="outline"
                   disabled={readWaiting || state.write === 'sending'}
                   onClick={(event) => {

@@ -48,7 +48,7 @@ mock.module('../src/library/bulk-operation-undo-server', () => ({
     };
   },
 }));
-mock.module('../src/library/entries-actions', () => ({
+mock.module('../src/library/shelf/entries-actions', () => ({
   restorePersonalLibraryEntryAction: async (input: (typeof sends)[number]) => {
     sends.push(input);
     return acknowledge ? restored : { ok: false, reason: 'unavailable' };

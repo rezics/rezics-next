@@ -6,7 +6,7 @@ import {
   completedBookPositions,
   type CollectionViewerFact,
   type CollectionViewerMember,
-} from '../src/library/collection-viewer/model';
+} from '../src/library/collections/reader/collection-viewer/model';
 
 function member(id: string, type = 'schema:Book', displayedId = 'book'): CollectionViewerMember {
   return {
@@ -89,7 +89,7 @@ test('the mounted finished-books switch keeps numbering and resets with the curr
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document });
   const { createRoot } = await import('react-dom/client');
-  const { CollectionReadMembers } = await import('../src/library/collection-reading');
+  const { CollectionReadMembers } = await import('../src/library/collections/reader/collection-reading');
   const { m } = await import('../src/paraglide/messages.js');
   const host = document.createElement('div');
   document.body.append(host);

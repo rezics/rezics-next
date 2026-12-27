@@ -50,7 +50,7 @@ async function choices(
       throw new Error('Changed Realm reader');
     return { items: result.realms.map((item) => ({ id: item.realmId, name: item.name })), next: result.next ?? null };
   }
-  const { readMineCollectionsViewerPage } = await import('./mine-collections-route');
+  const { readMineCollectionsViewerPage } = await import('./collections/directory/mine-collections-route');
   const { sessionSubject, page } = await readMineCollectionsViewerPage({ data: { layout: 'rows', ...data }, signal });
   if (sessionSubject !== viewer || !page.signedIn || (page.state && page.state !== 'loaded'))
     throw new Error('Unavailable collection list');

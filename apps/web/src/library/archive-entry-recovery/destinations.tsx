@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { m } from '../../paraglide/messages.js';
 import { lookupSubjectPreviews } from '../../subject/preview-lookup';
-import { readEntryStateChoices } from '../entries-actions';
+import { readEntryStateChoices } from '../shelf/entries-actions';
 import { readImportOccurrences } from '../personal-list-import/server';
 import { occurrenceChoices } from '../occurrence-choices';
 import { progressStateLabel, progressModeLabel } from '../archive-progress-recovery/review';

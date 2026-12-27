@@ -2,9 +2,9 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { expect, test } from 'bun:test';
 import { act, StrictMode, type ComponentProps } from 'react';
-import { CollectionRuleEditor } from '../src/library/collection-rule-editor';
-import { unavailableRuleChoices, type RulePage } from '../src/library/collection-rule-read';
-import type { RuleWrite } from '../src/library/collection-rule-actions';
+import { CollectionRuleEditor } from '../src/library/collections/editor/rules/collection-rule-editor';
+import { unavailableRuleChoices, type RulePage } from '../src/library/collections/editor/rules/collection-rule-read';
+import type { RuleWrite } from '../src/library/collections/editor/rules/collection-rule-actions';
 import { m } from '../src/paraglide/messages.js';
 
 type Props = ComponentProps<typeof CollectionRuleEditor>;

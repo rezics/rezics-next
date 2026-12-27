@@ -3,8 +3,8 @@ import { createKernelClient } from '@rezics/client';
 import type { SessionEnv } from '../src/session/client';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { nativeContinueSource } = await import('../src/library/continue-adapter');
-const { CONTINUE_LIMIT, loadContinueState } = await import('../src/library/continue-read');
+const { nativeContinueSource } = await import('../src/library/continue/continue-adapter');
+const { CONTINUE_LIMIT, loadContinueState } = await import('../src/library/continue/continue-read');
 const { followCountsSearch, loadPrivateFollowCounts } = await import('../src/library/private-follow-counts');
 const { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } = await import('../src/session/request');
 

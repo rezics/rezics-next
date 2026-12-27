@@ -1,9 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '../patterns/choice-controls.tsx';
+import { choiceToggleClass } from '../patterns/choice-controls.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { ToggleGroup, ToggleGroupItem } from '../shadcn/toggle-group.tsx';
 import { Menu } from './menu.tsx';
-import { LayoutGridIcon, ListChecksIcon, ListIcon, ListFilterIcon, TableIcon, XIcon } from 'lucide-react';
+import { ViewMenu, shelfViewOptions } from './view-menu.tsx';
+import { ListChecksIcon, ListFilterIcon, XIcon } from 'lucide-react';
 import { ListToolbar, ToolbarButton } from './toolbar.tsx';
 import { SortMenu } from './sort-selector.tsx';
 
@@ -100,12 +101,10 @@ type Labels = {
   filter: string;
   clearFilters: string;
   removeFilter: string;
-  layout: string;
-  grid: string;
+  show: string;
   list: string;
   table: string;
   controls: string;
-  density: string;
   small: string;
   medium: string;
   large: string;
@@ -124,55 +123,16 @@ type Props = {
   onRemoveFilter: (key: string) => void;
   onClearFilters: () => void;
   layout: Layout;
-  onLayoutChange: (layout: Layout) => void;
   density: Density;
-  onDensityChange: (density: Density) => void;
+  onViewChange: (layout: Layout, density: Density) => void;
   columns?: ReactNode;
   onSelect: () => void;
   count: number;
 };
 
-function ShelfSetting<T extends Layout | Density>({
-  label,
-  options,
-  value,
-  onValueChange,
-  labels,
-}: {
-  label: string;
-  options: readonly T[];
-  value: T;
-  onValueChange: (value: T) => void;
-  labels: Labels;
-}) {
-  return (
-    <div className="grid min-w-0 gap-1.5">
-      <span className="text-sm font-medium wrap-anywhere">{label}</span>
-      <ToggleGroup
-        aria-label={label}
-        value={[value]}
-        onValueChange={([next]) => {
-          const selected = options.find((option) => option === next);
-          if (selected) onValueChange(selected);
-        }}
-        variant="outline"
-        spacing={0}
-        className={choiceGroupClass}
-      >
-        {options.map((option) => (
-          <ToggleGroupItem key={option} value={option} className={choiceItemClass}>
-            {labels[option]}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-    </div>
-  );
-}
-
 /** Apply an order immediately. Keep presentation choices and removable filters independent. */
 export function ShelfToolbar(p: Props) {
   const { labels: l } = p;
-  const ViewIcon = { grid: LayoutGridIcon, list: ListIcon, table: TableIcon }[p.layout];
   const active = p.active.length > 0;
   return (
     <div className="min-w-0 space-y-1">
@@ -210,36 +170,15 @@ export function ShelfToolbar(p: Props) {
           />
         }
         view={
-          <Menu
-            title={l.view}
-            trigger={
-              <ToolbarButton
-                icon={<ViewIcon />}
-                label={l.view}
-                aria-label={`${l.view} ${l[p.layout]}`}
-                compact
-                disclosure
-              />
+          <ViewMenu
+            label={l.view}
+            compact
+            options={shelfViewOptions(l)}
+            value={p.layout === 'grid' ? p.density : p.layout}
+            onValueChange={(next) =>
+              next === 'list' || next === 'table' ? p.onViewChange(next, p.density) : p.onViewChange('grid', next)
             }
-            content={
-              <div className="grid min-w-0 gap-4">
-                <ShelfSetting
-                  labels={l}
-                  label={l.layout}
-                  options={['grid', 'list', 'table']}
-                  value={p.layout}
-                  onValueChange={p.onLayoutChange}
-                />
-                <ShelfSetting
-                  labels={l}
-                  label={l.density}
-                  options={['small', 'medium', 'large']}
-                  value={p.density}
-                  onValueChange={p.onDensityChange}
-                />
-                {p.layout === 'table' && p.columns}
-              </div>
-            }
+            show={p.layout === 'table' && p.columns ? { label: l.show, content: p.columns } : undefined}
           />
         }
         actions={<ToolbarButton icon={<ListChecksIcon />} label={l.select} compact onClick={p.onSelect} />}

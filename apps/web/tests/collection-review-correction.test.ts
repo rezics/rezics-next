@@ -10,10 +10,10 @@ import {
   rebaseRemainingCollectionDraft,
   remainingCollectionMemberOperations,
   runCollectionSaveSteps,
-} from '../src/library/collection-member-edit-plan';
-import { CollectionSaveReview, type CollectionSaveCurrentBasis } from '../src/library/collection-save-review/review';
-import { CollectionMemberList, CollectionMetadataEditor } from '../src/library/collection-editor';
-import { loadEditableCollectionPage } from '../src/library/collection-load';
+} from '../src/library/collections/editor/collection-member-edit-plan';
+import { CollectionSaveReview, type CollectionSaveCurrentBasis } from '../src/library/collections/editor/collection-save-review/review';
+import { CollectionMemberList, CollectionMetadataEditor } from '../src/library/collections/editor/collection-editor';
+import { loadEditableCollectionPage } from '../src/library/collections/reader/collection-load';
 import type { SessionEnv } from '../src/session/client';
 import { m } from '../src/paraglide/messages.js';
 import recording from '../src/kernel/recorded/library-collection.json';
@@ -22,7 +22,7 @@ import { subjectOf, type CollectionMember } from '../src/library/reads';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { batchRemoveCollectionMembersRecord, transferCollectionMembersRecord, collectionSelection } =
-  await import('../src/library/collection-commands');
+  await import('../src/library/collections/collection-commands');
 
 const collectionId = recording.collection.id;
 const memberIds = memberRecording.members.slice(0, 2).map((member) => member.id);
@@ -408,7 +408,7 @@ test('selected removal and transfer each send one native request with exact IDs,
 
 test('flat presentation comparisons keep correction focus, Escape and native Save handoff without a write', async () => {
   const { Window } = await import('happy-dom');
-  const { CollectionPresentationFields } = await import('../src/library/collection-editor');
+  const { CollectionPresentationFields } = await import('../src/library/collections/editor/collection-editor');
   const { m } = await import('../src/paraglide/messages.js');
   const window = new Window({ url: 'https://site.test/en/collections/example', width: 320 });
   const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });

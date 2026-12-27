@@ -1,9 +1,9 @@
 import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
-import type { ProgressIndex } from '../src/library/progress-reads';
-import type { ProgressAuthority } from '../src/library/progress-index-origin';
+import type { ProgressIndex } from '../src/library/activity/progress/progress-reads';
+import type { ProgressAuthority } from '../src/library/activity/progress/progress-index-origin';
 
 // UNRUN: composed presentation outcomes; browser geometry and native acceptance remain separate.
 const { Window } = await import('happy-dom');
@@ -30,13 +30,13 @@ afterAll(async () => {
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
 mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({}) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({}));
 mock.module('@rezics/ui/entity-picker', () => ({ EntityPicker: () => null }));
 mock.module('@rezics/ui/menu', () => ({ Menu: ({ trigger }: { trigger: ReactNode }) => trigger }));
 const request = mock(() => {
   throw new Error('Presentation must not request data or dispatch an operation');
 });
-mock.module('../src/library/progress-server', () => ({
+mock.module('../src/library/activity/progress/progress-server', () => ({
   startProgressSession: request,
   finishProgressSession: request,
   readProgressChoices: request,
@@ -53,7 +53,7 @@ const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-const { ProgressIndexPage } = await import('../src/library/progress-page');
+const { ProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale, localizeUrl, deLocalizeUrl } = await import('../src/paraglide/runtime.js');
 

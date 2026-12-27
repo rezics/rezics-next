@@ -1,12 +1,12 @@
 import { prepareExposure } from '../../kernel/exposure';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
-import { progressIndexAddress } from '../../library/progress-address';
+import { progressIndexAddress } from '../../library/activity/progress/progress-address';
 import { createFileRoute, useLocation } from '@tanstack/react-router';
-import { CurrentViewerProgressIndexPage } from '../../library/progress-page';
-import { readCurrentViewerProgressIndex } from '../../library/progress-server';
-import { progressIndexReturnSelectionFromLocationState } from '../../library/progress-start-draft-navigation';
-import { progressIndexWindowRouteState } from '../../library/progress-index-windows';
+import { CurrentViewerProgressIndexPage } from '../../library/activity/progress/progress-page';
+import { readCurrentViewerProgressIndex } from '../../library/activity/progress/progress-server';
+import { progressIndexReturnSelectionFromLocationState } from '../../library/activity/progress/progress-start-draft-navigation';
+import { progressIndexWindowRouteState } from '../../library/activity/progress/progress-index-windows';
 import { subjectProgressEntryReturnFromState, subjectSlotReturnTo } from '../../library/subject-slot-return-context';
 import { displayLibraryTitle } from '../../library/title';
 import { getLocale } from '../../paraglide/runtime.js';

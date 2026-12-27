@@ -1,4 +1,4 @@
-import { SubjectApplicationsEditor } from '../collection-applications';
+import { SubjectApplicationsEditor } from '../collections/collection-applications';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';

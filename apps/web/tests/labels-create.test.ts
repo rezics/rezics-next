@@ -1,11 +1,11 @@
 import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { LabelShelfPageData } from '../src/library/label-shelf-read';
+import type { LabelShelfPageData } from '../src/library/shelf/label-shelf-read';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { LabelShelfPage } = await import('../src/library/entries-page');
+const { LabelShelfPage } = await import('../src/library/shelf/entries-page');
 
 test('a genuinely empty label shelf has one empty message and keeps its name and library navigation', () => {
   const page: LabelShelfPageData = {

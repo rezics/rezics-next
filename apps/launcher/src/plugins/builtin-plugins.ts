@@ -10,8 +10,8 @@ import type {
 } from '@rezics/launcher-contract';
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 import type { DesktopApi, Picker } from '../shared/desktop';
-import type { LibraryState } from '../renderer/library-state';
-import type { ImportCollection } from '../renderer/import-collection';
+import type { LibraryState } from '../renderer/library/model/library-state';
+import type { ImportCollection } from '../renderer/library/collections/import-collection';
 import type { PluginDesktopApi } from '../shared/desktop-commands';
 import { gameFootprintsFrontend } from './game-footprints';
 import { launchDiagnosticsFrontend } from './launch-diagnostics';
@@ -21,7 +21,7 @@ import { visualNovelFrontend } from './visual-novel';
 
 type GamePanelProps<Api> = {
   instances?: readonly Instance[];
-  journals?: import('../renderer/library-model').ReadingIndex | undefined;
+  journals?: import('../renderer/library/model/library-model').ReadingIndex | undefined;
   openPanel?: (instance: Instance, panel: string, focusId?: string) => void;
   context?: WorkbenchContext | undefined;
   api: Api;

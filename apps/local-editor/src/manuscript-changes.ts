@@ -1,0 +1,107 @@
+export type Passage = {
+  line: number;
+  count: number;
+  from: number;
+  to: number;
+  contextFrom: number;
+  contextTo: number;
+};
+
+export type ManuscriptChange = { edits: Passage; external: Passage };
+
+export const comparisonLimit = 2_000_000;
+const maxLines = 80_000;
+const maxDistance = 400;
+const maxPassage = 32_768;
+
+// Include each original line terminator in its identity. A final newline,
+// mixed CR/LF and the BOM must not disappear in a source comparison.
+function lines(source: string, ids: Map<string, number>) {
+  const offsets = [0];
+  const keys: number[] = [];
+  for (const [line] of source.matchAll(/[^\r\n]*(?:\r\n?|\n|$)/g)) {
+    if (!line) break;
+    if (keys.length === maxLines) return null;
+    const id = ids.get(line) ?? ids.size;
+    ids.set(line, id);
+    keys.push(id);
+    offsets.push(offsets[keys.length - 1]! + line.length);
+  }
+  return { offsets, keys };
+}
+
+function passage(offsets: number[], start: number, end: number): Passage {
+  return {
+    line: start + 1,
+    count: end - start,
+    from: offsets[start]!,
+    to: offsets[end]!,
+    contextFrom: offsets[Math.max(0, start - 4)]!,
+    contextTo: offsets[Math.min(offsets.length - 1, end + 4)]!,
+  };
+}
+
+// Myers' furthest-reaching paths. Keep one frontier per edit distance so
+// backtracking visits only the changed lines, even between distant scenes.
+function editsBetween(left: number[], right: number[]) {
+  const center = maxDistance + 1;
+  const frontier = new Int32Array(2 * center + 1);
+  const trace: Int32Array[] = [];
+  let remaining = 1_000_000;
+  function fromAbove(row: Int32Array, k: number, d: number) {
+    return k === -d || (k !== d && row[center + k - 1]! < row[center + k + 1]!);
+  }
+  for (let d = 0; d <= maxDistance; d++) {
+    trace.push(frontier.slice());
+    for (let k = -d; k <= d; k += 2) {
+      let x = fromAbove(frontier, k, d) ? frontier[center + k + 1]! : frontier[center + k - 1]! + 1;
+      let y = x - k;
+      while (x < left.length && y < right.length && left[x] === right[y]) {
+        if (--remaining < 0) return null;
+        x++;
+        y++;
+      }
+      frontier[center + k] = x;
+      if (x !== left.length || y !== right.length) continue;
+
+      const changes: { a: number; b: number; endA: number; endB: number }[] = [];
+      for (let step = d; step > 0; step--) {
+        const row = trace[step]!;
+        const diagonal = x - y;
+        const insert = fromAbove(row, diagonal, step);
+        const previous = diagonal + (insert ? 1 : -1);
+        x = row[center + previous]!;
+        y = x - previous;
+        const endA = x + Number(!insert);
+        const endB = y + Number(insert);
+        const next = changes.at(-1);
+        if (next && next.a === endA && next.b === endB) {
+          next.a = x;
+          next.b = y;
+        } else changes.push({ a: x, b: y, endA, endB });
+      }
+      return changes.reverse();
+    }
+  }
+  return null;
+}
+
+/** A null result requests full text. Never offer an incomplete list of changes. */
+export function manuscriptChanges(edits: string, external: string): ManuscriptChange[] | null {
+  if (edits === external) return [];
+  if (Math.max(edits.length, external.length) > comparisonLimit) return null;
+  const ids = new Map<string, number>();
+  const left = lines(edits, ids);
+  const right = lines(external, ids);
+  if (!left || !right) return null;
+  const ranges = editsBetween(left.keys, right.keys);
+  if (!ranges) return null;
+  const changes = [];
+  for (const { a, b, endA, endB } of ranges) {
+    const edits = passage(left.offsets, a, endA);
+    const external = passage(right.offsets, b, endB);
+    if (edits.to - edits.from > maxPassage || external.to - external.from > maxPassage) return null;
+    changes.push({ edits, external });
+  }
+  return changes;
+}

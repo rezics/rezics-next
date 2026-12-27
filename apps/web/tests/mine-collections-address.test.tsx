@@ -1,7 +1,7 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
-import { admitMineCollectionsAddress as admit } from '../src/library/mine-collections-address';
+import { admitMineCollectionsAddress as admit } from '../src/library/collections/directory/mine-collections-address';
 
 let privateReads = 0;
 const env = {
@@ -57,7 +57,7 @@ afterAll(() => {
 test('router and both server reads admit the same address and malformed input never reads lists or pins', async () => {
   const { Route } = await import('../src/routes/library/collections');
   const { readMineCollectionsViewerPage, readMineCollectionsPage } =
-    await import('../src/library/mine-collections-route');
+    await import('../src/library/collections/directory/mine-collections-route');
   const transport = spyOn(globalThis, 'fetch').mockImplementation(async () => {
     privateReads++;
     throw new Error('Unexpected private read');
@@ -112,7 +112,7 @@ test('router and both server reads admit the same address and malformed input ne
 });
 
 test('saved-address recovery escapes bounded context and offers localized explicit GET correction at the right boundary', async () => {
-  const { MineCollectionsAddressRecovery: Recovery } = await import('../src/library/mine-collections-address-recovery');
+  const { MineCollectionsAddressRecovery: Recovery } = await import('../src/library/collections/directory/mine-collections-address-recovery');
   const cursor = 'opaque+/page==&return_to=https://example.test';
   for (const layout of ['rows', 'previews'] as const) {
     const html = renderToStaticMarkup(

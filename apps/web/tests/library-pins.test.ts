@@ -3,15 +3,15 @@ import { createKernelClient } from '@rezics/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { m } from '../src/paraglide/messages.js';
-import { builtinCollectionDestinations } from '../src/library/builtin-collections';
-import { LibraryNavigation } from '../src/library/library-nav';
+import { builtinCollectionDestinations } from '../src/library/workspace/builtin-collections';
+import { LibraryNavigation } from '../src/library/workspace/library-nav';
 import { PlatformClosedError } from '../src/kernel/platform-closed';
 import { operationIsAdmitted } from '../src/kernel/exposure';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 afterAll(() => mock.restore());
-const { libraryPinsListExposed, loadLibraryNavigation, readLibraryPins } = await import('../src/library/pins-read');
-const { deleteLibraryPin, putLibraryPin } = await import('../src/library/pins-actions');
+const { libraryPinsListExposed, loadLibraryNavigation, readLibraryPins } = await import('../src/library/workspace/pins-read');
+const { deleteLibraryPin, putLibraryPin } = await import('../src/library/workspace/pins-actions');
 
 const collection = (id: string, title: string, builtinKind?: 'everything' | 'liked' | 'state') => ({
   id,
@@ -346,8 +346,8 @@ test('the rail includes eight pins without a second set of shortcuts or a second
   expect(html.match(/data-library-pin=/g)).toHaveLength(8);
   expect(html.match(/href="\/en\/library\/collections"/g)).toHaveLength(1);
   expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-  expect(html).toContain(m.library_nav_selector());
-  expect(html).toContain('aria-current="page"');
+  expect(html).toContain(m.library_pin_pinned_section());
+  expect(html).toContain('href="/en/collections/c7?returnTo=%2Fen%2Flibrary%2Fcollections"');
 });
 
 test('no pins shows only tracked entries and All Collections, while a failed pins read reports unavailable once', () => {

@@ -2,9 +2,9 @@ import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { createFileRoute } from '@tanstack/react-router';
-import { readCollectionWindow } from '../../library/mine-collections-window';
-import { OwnedCollectionDirectory } from '../../library/mine-collections-page';
-import { admitMineCollectionsAddress } from '../../library/mine-collections-address';
+import { readCollectionWindow } from '../../library/collections/directory/mine-collections-window';
+import { OwnedCollectionDirectory } from '../../library/collections/directory/mine-collections-page';
+import { admitMineCollectionsAddress } from '../../library/collections/directory/mine-collections-address';
 import { m } from '../../paraglide/messages.js';
 
 export const Route = createFileRoute('/library/collections')({

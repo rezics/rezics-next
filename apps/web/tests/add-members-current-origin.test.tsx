@@ -4,7 +4,7 @@ import { act, startTransition, StrictMode, Suspense } from 'react';
 import type { EntityPickerProps, EntityPickerSubject } from '@rezics/ui/entity-picker';
 import * as start from '../.storybook/react-start';
 import members from '../src/kernel/recorded/library-collection-members.json';
-import type { CollectionWriteResult } from '../src/library/collection-edit';
+import type { CollectionWriteResult } from '../src/library/collections/editor/collection-edit';
 
 // The picker fixture and controlled BFF results do not prove native authorization or browser behavior.
 mock.module('@tanstack/react-start', () => start);
@@ -100,8 +100,8 @@ async function mountForm() {
   await router.load();
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { sessionQuery } = await import('../src/session/query');
-  const edits = await import('../src/library/collection-edit');
-  const { CollectionAddMembers } = await import('../src/library/collection-add-members');
+  const edits = await import('../src/library/collections/editor/collection-edit');
+  const { CollectionAddMembers } = await import('../src/library/collections/editor/collection-add-members');
   const { m } = await import('../src/paraglide/messages.js');
   const host = document.createElement('div');
   document.body.append(host);

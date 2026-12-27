@@ -21,6 +21,8 @@ import { FormFields } from '@rezics/ui/form-layout';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
+import { Eye, PenLine } from 'lucide-react';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
@@ -328,25 +330,37 @@ export function NativeDraftComposer({
           {m.studio_workspace_private_help({}, options)}
         </p>
       </header>
-      <div className="studio-document-toolbar studio-action-row">
-        <Button
-          className="ui-control"
-          type="button"
-          variant="outline"
-          disabled={view.mode === 'write' && !previewReady}
-          onClick={() => {
-            if (!current()) return;
-            const live = currentForm.current;
-            if (view.mode === 'preview') changeView('write');
-            else if (live.snapshot === 'ready' && hasDocumentContent(live.body)) changeView('preview');
-          }}
-        >
-          {view.mode === 'preview' ? m.studio_workspace_write({}, options) : m.studio_workspace_preview({}, options)}
-        </Button>
-        <Button className="ui-control" type="submit" disabled={!ready}>
-          {m.studio_account_create({}, options)}
-        </Button>
-      </div>
+      <ActionBar label={m.studio_account_create({}, options)} className="studio-document-toolbar py-1!">
+        {atRisk && !(view.mode === 'preview' && previewReady) && (!ownsCommand || form.snapshot !== 'ready') ? (
+          <p className="studio-help min-w-0 flex-[1_1_4.75rem] max-sm:text-xs!" role="status">
+            {form.snapshot === 'invalid'
+              ? m.studio_workspace_snapshot_error({}, options)
+              : form.snapshot === 'pending'
+                ? m.studio_workspace_snapshot_pending({}, options)
+                : m.studio_workspace_unsaved({}, options)}
+          </p>
+        ) : null}
+        <div className="ms-auto flex min-w-0 items-center gap-1">
+          <ToolbarButton
+            compact
+            icon={view.mode === 'preview' ? <PenLine /> : <Eye />}
+            className="max-sm:min-h-11 max-sm:min-w-11"
+            label={
+              view.mode === 'preview' ? m.studio_workspace_write({}, options) : m.studio_workspace_preview({}, options)
+            }
+            disabled={view.mode === 'write' && !previewReady}
+            onClick={() => {
+              if (!current()) return;
+              const live = currentForm.current;
+              if (view.mode === 'preview') changeView('write');
+              else if (live.snapshot === 'ready' && hasDocumentContent(live.body)) changeView('preview');
+            }}
+          />
+          <Button className="ui-control h-auto min-w-0 whitespace-normal" type="submit" disabled={!ready}>
+            {m.studio_account_create({}, options)}
+          </Button>
+        </div>
+      </ActionBar>
       {submission ? (
         <section
           className="studio-stack min-w-0 border-t border-border pt-4"
@@ -436,15 +450,6 @@ export function NativeDraftComposer({
             wideVisitKey={previewVisitKey}
           />
         </StudioDraftPreview>
-      ) : null}
-      {atRisk && !(view.mode === 'preview' && previewReady) && (!ownsCommand || form.snapshot !== 'ready') ? (
-        <p className="studio-help" role="status">
-          {form.snapshot === 'invalid'
-            ? m.studio_workspace_snapshot_error({}, options)
-            : form.snapshot === 'pending'
-              ? m.studio_workspace_snapshot_pending({}, options)
-              : m.studio_workspace_unsaved({}, options)}
-        </p>
       ) : null}
       <RealmPicker
         key={generation}

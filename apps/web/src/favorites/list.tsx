@@ -1,3 +1,4 @@
+import { SelectionBar } from '@rezics/ui/selection-bar';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { useContinuousList } from '@rezics/ui/hooks/use-continuous-list';
@@ -164,6 +165,7 @@ export function FavoritesList({
     </p>
   ) : null;
   const [actions, setActions] = useState<string>();
+  const selectionTrigger = useRef<HTMLButtonElement>(null);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const progress = moves?.progress;
@@ -176,7 +178,7 @@ export function FavoritesList({
   useLayoutEffect(() => {
     setSelecting(false);
     setSelected((previous) => (previous.length ? [] : previous));
-  }, [linkVisit, moves?.visit, filters, editing, updating, loading]);
+  }, [linkVisit, moves?.visit, filters, sort, editing, updating, loading]);
   const region = useRef<HTMLDivElement>(null);
   const edge = useRef<HTMLDivElement>(null);
   useContinuousList({
@@ -273,37 +275,47 @@ export function FavoritesList({
       </>
     );
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' });
+  const copyLinks =
+    linkVisit && !progress && !editing && !loading && !updating && targets.length > 0 ? (
+      <SelectedFavoriteLinks
+        key={JSON.stringify(selected)}
+        targets={targets}
+        total={chosen.length}
+        current={linkVisit}
+      />
+    ) : null;
+  const moveToTop =
+    moves && (progress ? progress.phase === 'uncertain' : chosen.length > 0 && chosen.every(movable)) ? (
+      <Button
+        type="button"
+        className="ui-control max-sm:px-2"
+        disabled={loading || editing}
+        title={progress ? undefined : m.favorites_batch_move({ count: chosen.length })}
+        onClick={() =>
+          moves.submit(selected, () => {
+            moving.current = true;
+          })
+        }
+      >
+        {progress ? m.favorites_batch_resume() : m.favorites_move_first()}
+      </Button>
+    ) : null;
   return (
-    <div ref={region} className="mx-auto w-full min-w-0 max-w-3xl space-y-4 pb-8 wrap-anywhere">
+    <div
+      ref={region}
+      className={`mx-auto w-full min-w-0 max-w-3xl space-y-4 wrap-anywhere ${chosen.length ? 'pb-40 has-[textarea]:pb-80' : 'pb-8'}`}
+    >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <PageHeading ref={heading} tabIndex={-1}>
           {m.favorites_heading()}
         </PageHeading>
         {!editing && (
-          <div className="ms-auto flex flex-wrap items-center justify-end gap-3">
-            <a
-              className="ui-control inline-flex items-center text-sm font-medium underline underline-offset-4"
-              href={recordHref(getLocale(), { kind: 'favorites', audience: 'all' })}
-            >
-              {m.saved_manage_audience()}
-            </a>
-            {canSelect && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={updating || loading}
-                className="ui-control max-sm:px-2"
-                title={selecting ? m.action_cancel() : m.library_selection_start()}
-                aria-pressed={selecting}
-                onClick={() => {
-                  setSelecting(!selecting);
-                  setSelected([]);
-                }}
-              >
-                {selecting ? m.action_cancel() : m.favorites_select()}
-              </Button>
-            )}
-          </div>
+          <a
+            className="ui-control inline-flex items-center text-sm font-medium underline underline-offset-4"
+            href={recordHref(getLocale(), { kind: 'favorites', audience: 'all' })}
+          >
+            {m.saved_manage_audience()}
+          </a>
         )}
       </div>
       <p className="text-sm text-muted-foreground">{m.favorites_links_private()}</p>
@@ -376,6 +388,25 @@ export function FavoritesList({
                 }
               />
             }
+            actions={
+              canSelect && (
+                <Button
+                  type="button"
+                  ref={selectionTrigger}
+                  variant={selecting ? 'default' : 'outline'}
+                  disabled={updating || loading}
+                  className="ui-control max-sm:px-2"
+                  title={selecting ? m.action_cancel() : m.library_selection_start()}
+                  aria-pressed={selecting}
+                  onClick={() => {
+                    setSelecting(!selecting);
+                    setSelected([]);
+                  }}
+                >
+                  {m.favorites_select()}
+                </Button>
+              )
+            }
           />
           <div className="flex flex-wrap items-center justify-between gap-2 empty:hidden">
             {filtered && (
@@ -400,7 +431,10 @@ export function FavoritesList({
         </fieldset>
       ) : null}
       {!visible.some((entry) => entry.id === attempt) && error}
-      <div aria-busy={loading || undefined}>
+      <div
+        aria-busy={loading || undefined}
+        className={selecting ? '[&_button]:scroll-mb-40 [&_a]:scroll-mb-40' : undefined}
+      >
         {visible.length ? (
           <ul className="divide-y divide-border border-y border-border">
             {visible.map((entry, index) => (
@@ -494,56 +528,36 @@ export function FavoritesList({
           </p>
         )}
       </div>
-      {(progress || chosen.length > 0) && (
+      {progress ? (
         <div className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 flex flex-wrap items-center gap-2 border-t border-border bg-background py-2 text-sm">
-          {progress && (
-            <p role={progress.phase === 'moving' ? 'status' : 'alert'}>
-              {m.favorites_batch_progress({ count: progress.confirmed, total: progress.ids.length })}{' '}
-              {progress.phase === 'uncertain' && m.favorites_batch_uncertain()}
-              {progress.phase === 'stopped' && m.favorites_batch_stopped()}
-            </p>
-          )}
-          {linkVisit && !progress && !editing && !loading && !updating && targets.length > 0 && (
-            <SelectedFavoriteLinks
-              key={JSON.stringify(selected)}
-              targets={targets}
-              total={chosen.length}
-              current={linkVisit}
-            />
-          )}
-          {moves && (progress ? progress.phase === 'uncertain' : chosen.every(movable)) && (
-            <Button
-              type="button"
-              className="ui-control max-sm:px-2"
-              disabled={loading || editing}
-              title={progress ? undefined : m.favorites_batch_move({ count: selected.length })}
-              onClick={() =>
-                moves.submit(selected, () => {
-                  moving.current = true;
-                })
-              }
-            >
-              {progress ? m.favorites_batch_resume() : m.favorites_move_first() + ' (' + selected.length + ')'}
-            </Button>
-          )}
-          {progress?.phase !== 'moving' && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="ui-control max-sm:px-2"
-              onClick={() => {
-                if (progress) moves?.dismiss();
-                else {
-                  setSelected([]);
-                  setSelecting(false);
-                }
-              }}
-            >
-              {progress ? m.favorites_batch_finish() : m.action_cancel()}
+          <p role={progress.phase === 'moving' ? 'status' : 'alert'}>
+            {m.favorites_batch_progress({ count: progress.confirmed, total: progress.ids.length })}{' '}
+            {progress.phase === 'uncertain' && m.favorites_batch_uncertain()}
+            {progress.phase === 'stopped' && m.favorites_batch_stopped()}
+          </p>
+          {moveToTop}
+          {progress.phase !== 'moving' && (
+            <Button type="button" variant="ghost" className="ui-control max-sm:px-2" onClick={() => moves?.dismiss()}>
+              {m.favorites_batch_finish()}
             </Button>
           )}
         </div>
-      )}
+      ) : chosen.length > 0 ? (
+        <SelectionBar
+          ariaLabel={m.favorites_heading()}
+          count={chosen.length}
+          label={(count) => m.library_collection_selection_count({ count })}
+          primaryAction={copyLinks ?? moveToTop}
+          actions={copyLinks && moveToTop}
+          moreLabel={m.library_selection_more()}
+          cancelLabel={m.action_cancel()}
+          onCancel={() => {
+            setSelected([]);
+            setSelecting(false);
+            selectionTrigger.current?.focus();
+          }}
+        />
+      ) : null}
       <div ref={edge} className="min-h-px">
         {continuation?.failed ? (
           <p role="alert">

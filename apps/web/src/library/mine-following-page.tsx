@@ -32,7 +32,7 @@ import {
   useHistoryCurrentOrigin,
   useHistoryReadOrigin,
   type HistoryOrigin,
-} from './history-current-origin';
+} from './activity/history-current-origin';
 import { readMineFollowingForViewer, type MineFollowingRead } from './mine-following-actions';
 import { PERSONAL_DIRECTORY_CURSOR_LIMITS, personalDirectoryAddress } from './personal-directory-address';
 import type { FollowState } from './follow-records';

@@ -96,7 +96,13 @@ export function categoryMatches(row: Entry, category: LibraryFilter['category'])
 }
 
 export type Result = { item: string; title: string; entry?: Entry; label?: Label; scope: Scope; count?: number };
-export function browse(lib: Library, filter: Filter, category: LibraryFilter['category'], query: string) {
+export function browse(
+  lib: Library,
+  filter: Filter,
+  category: LibraryFilter['category'],
+  query: string,
+  direction: 'asc' | 'desc',
+) {
   const { groups, personal, conflicts, children } = lib;
   const { scope, index, label } = location(lib, filter);
   const org = lib[scope];
@@ -149,8 +155,10 @@ export function browse(lib: Library, filter: Filter, category: LibraryFilter['ca
       });
       if (entry) results.push({ item, title: entry.value.title, entry, scope });
     }
+  const order = direction === 'asc' ? 1 : -1;
   results.sort(
-    (a, b) => Number(!!b.label) - Number(!!a.label) || a.title.localeCompare(b.title) || a.item.localeCompare(b.item),
+    (a, b) =>
+      Number(!!b.label) - Number(!!a.label) || order * (a.title.localeCompare(b.title) || a.item.localeCompare(b.item)),
   );
   return { results, counts };
 }

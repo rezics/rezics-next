@@ -1,7 +1,7 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { act } from 'react';
-import type { LibraryPinsRead } from '../src/library/pins-read';
+import type { LibraryPinsRead } from '../src/library/workspace/pins-read';
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
@@ -36,7 +36,7 @@ const restoreDomGlobals = installDomGlobals(globals);
 const { createRoot } = await import('react-dom/client');
 const { within, waitFor } = await import('@testing-library/dom');
 const { default: userEvent } = await import('@testing-library/user-event');
-const { LibraryNavigation } = await import('../src/library/library-nav');
+const { LibraryNavigation } = await import('../src/library/workspace/library-nav');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const originalLocale = getLocale();
@@ -84,7 +84,7 @@ afterAll(() => {
 });
 
 test.each([390, 1280])(
-  'one Library surface at %ipx reads exact supplied destinations and returns focus',
+  'the public reader keeps canonical Collection links and returns focus after dismissal at %ipx',
   async (width) => {
     window.happyDOM.setWindowSize({ width, height: 900 });
     setLocale('en', { reload: false });
@@ -95,13 +95,14 @@ test.each([390, 1280])(
         <LibraryNavigation current={{ collectionId: currentId }} pins={pins} collections={[]} locale="en" />,
       ),
     );
-    const trigger = within(host).getByRole('button');
+    const trigger = within(host).getByRole('button', {
+      name: `${pins.pins[8]!.target!.title} ${m.library_nav_selector()}`,
+    });
     trigger.focus();
     await act(async () => user.keyboard('{Enter}'));
     await frames();
     const surface = await within(document.body).findByRole('dialog', { name: m.library_nav_selector() });
     expect(document.querySelectorAll('[data-library-navigation]')).toHaveLength(1);
-    expect(surface.querySelectorAll('[data-library-pin-shortcuts] [data-library-pin]')).toHaveLength(3);
     const destinations = [...surface.querySelectorAll('a')].map((link) => link.href);
     expect(new Set(destinations).size).toBe(destinations.length);
     expect(
@@ -126,7 +127,7 @@ test.each([390, 1280])(
     await act(async () => user.tab());
     expect(document.activeElement).toBe(within(surface).getByRole('link', { name: pins.pins[6]!.target!.title! }));
     const current = within(surface).getByRole('link', { name: pins.pins[8]!.target!.title! });
-    expect(current.closest('li')!.querySelector('svg')).not.toBeNull();
+    expect(current.closest('details')?.open).toBe(true);
     current.focus();
     await act(async () => user.keyboard('{Escape}'));
     await waitFor(() => expect(document.activeElement).toBe(trigger));
@@ -139,7 +140,8 @@ test.each([390, 1280])(
     );
     const unavailableCurrent = reopened.querySelector('[data-library-destination="pin-5"]')!;
     expect(unavailableCurrent.getAttribute('aria-current')).toBe('page');
-    expect(unavailableCurrent.querySelector('svg')).not.toBeNull();
+    expect(unavailableCurrent.getAttribute('aria-disabled')).toBe('true');
+    expect(trigger.textContent).toContain(m.library_pin_unavailable());
     expect(reopened.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
     // Follow the real href without asking Happy DOM to navigate to another document.
     const destination = within(reopened).getByRole('link', { name: m.library_nav_all_collections() });
@@ -168,43 +170,67 @@ test.each([390, 1280])(
 );
 
 test.each([390, 1280])(
-  'the personal page exposes each pin once and keeps tools separate from state filters at %ipx',
+  'the private rail keeps each source disclosure independent of the active shelf at %ipx',
   async (width) => {
     window.happyDOM.setWindowSize({ width, height: 900 });
     setLocale('en', { reload: false });
     const user = userEvent.setup({ document });
     root = createRoot(host);
     const state = { id: 'reading', membershipKind: 'dynamic', builtinKind: 'state', builtinLabels: { en: 'Reading' } };
+    const collections = [...Array.from({ length: 8 }, (_, i) => ({ id: `list-${i}`, title: `List ${i}` })), state];
     const currentHref = '/en/library?type=schema%3ABook&state=planned&cursor=private';
     await act(async () =>
       root!.render(
-        <LibraryNavigation current="tracked" currentHref={currentHref} pins={pins} collections={[state]} locale="en" />,
+        <LibraryNavigation
+          besideTitle
+          current="tracked"
+          currentHref={currentHref}
+          pins={pins}
+          collections={collections}
+          locale="en"
+        />,
       ),
     );
-    const trigger = within(host).getByRole('button', {
-      name: `${width === 390 ? m.library_nav_tracked_entries() : m.library_more()} ${m.library_nav_selector()}`,
+    const trigger = within(host).queryByRole('button', {
+      name: `${m.library_nav_tracked_entries()} ${m.library_nav_selector()}`,
     });
-    expect(host.querySelectorAll('[data-library-pin]')).toHaveLength(width === 390 ? 0 : 8);
-    expect(host.querySelector('[data-library-destination="reading"]')).toBeNull();
-    trigger.focus();
-    await act(async () => user.keyboard('{Enter}'));
-    await frames();
-    const menu = await within(document.body).findByRole('dialog', { name: m.library_nav_selector() });
-    const shortcuts = width === 390 ? menu : host;
-    expect(shortcuts.querySelectorAll('[data-library-pin-shortcuts] [data-library-pin]')).toHaveLength(
-      width === 390 ? 3 : 8,
-    );
-    const current = shortcuts.querySelector('a[aria-current="page"]')!;
-    expect(current.getAttribute('href')).toBe(currentHref);
+    expect(Boolean(trigger)).toBe(width === 390);
+    if (trigger) {
+      trigger.focus();
+      await act(async () => user.keyboard('{Enter}'));
+      await frames();
+    }
+    const sources = trigger
+      ? await within(document.body).findByRole('dialog', { name: m.library_nav_selector() })
+      : within(host).getByRole('navigation', { name: m.library_nav_sidebar_label() });
+    const rail = within(sources);
+    expect(
+      rail.getByRole('link', { name: m.library_nav_tracked_entries(), current: 'page' }).getAttribute('href'),
+    ).toBe(currentHref);
     expect(document.querySelectorAll('a[href*="cursor=private"]')).toHaveLength(1);
     expect(document.querySelectorAll('a[href="/en/library/collections"]')).toHaveLength(1);
-    expect(document.querySelectorAll('[data-library-pin]')).toHaveLength(9);
-    expect(within(menu).getByRole('link', { name: 'Reading' }).getAttribute('href')).toBe('/en/collections/reading');
-    expect(within(menu).getByRole('link', { name: m.library_insights_title() }).getAttribute('href')).toBe(
-      '/en/library/insights',
+
+    const morePins = rail.getByText(m.library_workspace_more_pins());
+    const moreCollections = rail.getByText(m.library_workspace_more_collections());
+    expect(morePins.closest('details')?.open).toBe(false);
+    expect(moreCollections.closest('details')?.open).toBe(false);
+    await act(async () => user.click(morePins));
+    expect(morePins.closest('details')?.open).toBe(true);
+    expect(moreCollections.closest('details')?.open).toBe(false);
+    const pin = rail.getByRole('link', { name: pins.pins[8]!.target!.title! });
+    expect(pin.getAttribute('href')).toBe(
+      `/en/collections/${encodeURIComponent(currentId)}?returnTo=%2Fen%2Flibrary%2Fcollections`,
     );
-    expect(within(menu).queryByRole('link', { name: m.library_progress_heading() })).toBeNull();
-    await act(async () => user.keyboard('{Escape}'));
-    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    await act(async () => user.click(moreCollections));
+    expect(morePins.closest('details')?.open).toBe(true);
+    expect(moreCollections.closest('details')?.open).toBe(true);
+    expect(rail.getByRole('link', { name: 'Reading' }).getAttribute('href')).toBe(
+      '/en/collections/reading?returnTo=%2Fen%2Flibrary%2Fcollections',
+    );
+    expect(sources.querySelector('a[href^="/en/library/progress"], a[href^="/en/library/logs"]')).toBeNull();
+    if (trigger) {
+      await act(async () => user.keyboard('{Escape}'));
+      await waitFor(() => expect(document.activeElement).toBe(trigger));
+    }
   },
 );

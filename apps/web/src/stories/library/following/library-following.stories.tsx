@@ -170,10 +170,9 @@ export const AccountAndSubject: Story = {
       `/${getLocale()}/search?kinds=account`,
     );
     await expect(article.querySelectorAll('[data-follow-target]')).toHaveLength(1);
-    await expect(within(article).getByRole('link', { name: m.library_follow_counts_heading() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/library/follow-counts`,
-    );
+    const counts = within(article).getByRole('link', { name: m.library_follow_counts_heading() });
+    await expect(counts).toHaveAttribute('href', `/${getLocale()}/library/follow-counts`);
+    await expect(counts.compareDocumentPosition(kinds) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const inspect = view.getByRole('button', { name: m.following_reading_inspect_target({ title: action }) });
     inspect.focus();
     await userEvent.keyboard('{Enter}');

@@ -6,8 +6,8 @@ import { prepareExpectedReader, validExpectedReader, type ExpectedReader } from 
 import { parseFilter } from '@rezics/filter';
 import type { KernelClient } from '@rezics/client';
 import type { FilterDocument } from '@rezics/filter';
-import { loadDynamicMembers } from './collection-load';
-import { loadMineCollectionsForOwner, MineCollectionsReadError } from './mine-collections';
+import { loadDynamicMembers } from './collections/reader/collection-load';
+import { loadMineCollectionsForOwner, MineCollectionsReadError } from './collections/directory/mine-collections';
 import type { LibrarySubject } from './reads';
 
 export type LibraryMatchPage =

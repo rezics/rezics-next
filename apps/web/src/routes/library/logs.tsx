@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { MyLogsCurrentViewer } from '../../library/my-logs-page';
-import { myLogsSearch } from '../../library/my-logs';
-import { readMyPublishedLogHistoryForViewer } from '../../library/logs-server';
+import { MyLogsCurrentViewer } from '../../library/activity/logs/my-logs-page';
+import { myLogsSearch } from '../../library/activity/logs/my-logs';
+import { readMyPublishedLogHistoryForViewer } from '../../library/activity/logs/logs-server';
 import { m } from '../../paraglide/messages.js';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';

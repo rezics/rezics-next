@@ -34,7 +34,7 @@ note private even when they share a link. The new save and the change in order u
 
 ## Share a particular occurrence
 
-The [point read](../../src/library/collection-public-reading/guide-start-query.ts) always omits credentials.
+The [point read](../../src/library/collections/reader/collection-public-reading/guide-start-query.ts) always omits credentials.
 Even a signed-in recipient can see only the currently disclosed placement and curator note.
 
 | Route | Decision | Viewer | Story |
@@ -109,7 +109,7 @@ In this example, remove **author** to keep the keywords and word count on the fi
 | apps/web/src/routes/collections/$id.tsx | Conceal a private query | Guest | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#Denied |
 | apps/web/src/routes/collections/$id.tsx | Leave a rule draft and return to the same results page | Query owner | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#OwnerReady |
 | apps/web/src/routes/collections/$id.tsx | Read results without permission to edit the rule | Query owner | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#OwnerWithoutRuleGrant |
-| apps/web/src/routes/library/index.tsx | Find Everything and Liked shortcuts | Library owner | apps/web/src/stories/library/personal-library/library-page-states.stories.tsx#EverythingAndLiked |
+| apps/web/src/routes/library/index.tsx | Find Everything and Liked shortcuts | Library owner | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#EverythingAndLiked |
 | apps/web/src/routes/library/collections.tsx | Open an exact post from Liked and return with focus | Library owner | apps/web/src/stories/library/collections/library-collections.stories.tsx#ReturnToLikedPost |
 | apps/web/src/routes/collections/$id.tsx | Recognize an empty Everything list | Guest pattern, display only | apps/web/src/stories/lists/collections/dynamic-collection-page-recovery.stories.tsx#FirstEverythingEmpty |
 | apps/web/src/routes/collections/$id.tsx | Recognize an empty state list | Guest pattern, display only | apps/web/src/stories/lists/collections/dynamic-collection-page-recovery.stories.tsx#FirstStateEmpty |
@@ -151,7 +151,7 @@ uses a recorded title. It cannot demonstrate readback of the submitted title.
 - [New Collection](../../src/routes/collections/new.tsx) redirects a guest to sign in with a return address.
   [Suspension](../../../../services/kernel/src/access/accounts-contract.md) invalidates the previous session
   and blocks sign-in. Test loss of access in a mounted visit. There is no ordinary suspended editor.
-- The [owner’s built-in Favorites address](../../src/library/collection-load.ts) redirects to `/favorites`.
+- The [owner’s built-in Favorites address](../../src/library/collections/reader/collection-load.ts) redirects to `/favorites`.
   Another reader can browse disclosed public records separately.
 - [Zone sources](../../../../docs/scope.md#public-systems) require platform grants. The editor owns the
   mounting decision. In the simulated visit, one public Collection supplies every book in Field Notes.
@@ -171,7 +171,7 @@ uses a recorded title. It cannot demonstrate readback of the submitted title.
 | --- | --- | --- |
 | Shared `/settings#shelf`, recover a Shelf layout save and read the stored version | apps/web/src/stories/account/preferences/settings-shelf-defaults.stories.tsx#SaveLayoutReadback | `pages-account-settings-shelf-defaults--save-layout-readback` |
 | Web `/knowledge/new`, privately create a notebook and document and read its exact head, or withhold commands without the grants | apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#SignedInCreate, apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#CreateNotGranted | `pages-knowledge-create-entry--signed-in-create`, `pages-knowledge-create-entry--create-not-granted` |
-| Web `/library/insights`, open a genuine empty year, retry the private overview and withhold it after refusal | apps/web/src/stories/library/progress/reading-insights-route.stories.tsx#OpenEmptyYear, apps/web/src/stories/library/progress/reading-insights-route.stories.tsx#RetryRead, apps/web/src/stories/library/progress/reading-insights-route.stories.tsx#DeniedReader | `pages-library-reading-insights-route--open-empty-year`, `pages-library-reading-insights-route--retry-read`, `pages-library-reading-insights-route--denied-reader` |
+| Web `/library/insights`, open a genuine empty year, retry the private overview and withhold it after refusal | apps/web/src/stories/library/activity/statistics/reading-insights-route.stories.tsx#OpenEmptyYear, apps/web/src/stories/library/activity/statistics/reading-insights-route.stories.tsx#RetryRead, apps/web/src/stories/library/activity/statistics/reading-insights-route.stories.tsx#DeniedReader | `pages-library-reading-insights-route--open-empty-year`, `pages-library-reading-insights-route--retry-read`, `pages-library-reading-insights-route--denied-reader` |
 | Auth `/device`, signed-out return, explicit approval, missing platform grant and recovery from a stale review | apps/auth/src/stories/account/security/device-authorization.stories.tsx#SignedOut, apps/auth/src/stories/account/security/device-authorization.stories.tsx#GrantedApproval, apps/auth/src/stories/account/security/device-authorization.stories.tsx#MissingGrant, apps/auth/src/stories/account/security/device-authorization.stories.tsx#StaleReviewRecovery | `pages-account-device-authorization--signed-out`, `pages-account-device-authorization--granted-approval`, `pages-account-device-authorization--missing-grant`, `pages-account-device-authorization--stale-review-recovery` |
 | Shared `/settings#account`, recover the initial session read and recheck the session after an unconfirmed sign-out POST | apps/web/src/stories/account/settings/installed-settings-recovery.stories.tsx#RetryInitialSession, apps/web/src/stories/account/settings/installed-settings-recovery.stories.tsx#ReviewSessionAfterSignOutPost | `pages-account-settings-installed-recovery--retry-initial-session`, `pages-account-settings-installed-recovery--review-session-after-sign-out-post` |
 

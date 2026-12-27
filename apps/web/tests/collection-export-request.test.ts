@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import recordedSubject from '../src/kernel/recorded/subject.json';
-import { loadEditableCollectionPage } from '../src/library/collection-load';
+import { loadEditableCollectionPage } from '../src/library/collections/reader/collection-load';
 import type { SessionEnv } from '../src/session/client';
 import { loadSubject } from '../src/subject/load-subject';
 import {
@@ -9,10 +9,10 @@ import {
   CollectionExportAttempt,
   finishCollectionExport,
   validateCollectionExportCapture,
-} from '../src/library/collection-export-request';
+} from '../src/library/collections/reader/collection-export-request';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.com' } }));
-const { loadCollectionExport } = await import('../src/library/collection-export-read');
+const { loadCollectionExport } = await import('../src/library/collections/reader/collection-export-read');
 const context = { origin: 'https://rezics.com', locale: 'en' } as const;
 const request = new Request('https://rezics.com/collections/list');
 const members = ['one', 'two'].map((id) => ({

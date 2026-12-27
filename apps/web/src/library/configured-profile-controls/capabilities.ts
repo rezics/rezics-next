@@ -11,7 +11,7 @@ import {
   type ManualProgressMeasure,
 } from '../profiles';
 import { copyProfileState, type CopyProfile } from '../copies-profiles';
-import { progressInputRules, type ProgressInputRules } from '../progress-profile';
+import { progressInputRules, type ProgressInputRules } from '../activity/progress/progress-profile';
 
 export const MANGA_SERIES_TYPE = 'schema:ComicSeries';
 export const MANGA_VOLUME_TYPE = 'schema:PublicationVolume';

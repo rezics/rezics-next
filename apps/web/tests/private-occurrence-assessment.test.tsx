@@ -1,11 +1,11 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
-import type { ProgressSessionView } from '../src/library/progress-reads';
+import type { ProgressSessionView } from '../src/library/activity/progress/progress-reads';
 import type {
   JournalReadResult,
   JournalCommandResult,
   LifecycleResult,
-} from '../src/library/private-diary/occurrence-server';
+} from '../src/library/activity/private-diary/occurrence-server';
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/library/progress/exact', width: 390 });
 const names = [
@@ -76,19 +76,19 @@ const read = mock(async ({ data }: { data: { sessionId: string } }): Promise<Jou
 }));
 let finish!: (result: JournalCommandResult) => void;
 const write = mock(
-  (_input: Parameters<typeof import('../src/library/private-diary/occurrence-server').correctOccurrenceJournal>[0]) =>
+  (_input: Parameters<typeof import('../src/library/activity/private-diary/occurrence-server').correctOccurrenceJournal>[0]) =>
     new Promise<JournalCommandResult>((resolve) => {
       finish = resolve;
     }),
 );
 let finishLifecycle!: (result: LifecycleResult) => void;
 const lifecycle = mock(
-  (_input: Parameters<typeof import('../src/library/private-diary/occurrence-server').changeOccurrenceLifecycle>[0]) =>
+  (_input: Parameters<typeof import('../src/library/activity/private-diary/occurrence-server').changeOccurrenceLifecycle>[0]) =>
     new Promise<LifecycleResult>((resolve) => {
       finishLifecycle = resolve;
     }),
 );
-mock.module('../src/library/private-diary/occurrence-server', () => ({
+mock.module('../src/library/activity/private-diary/occurrence-server', () => ({
   readOccurrenceJournal: read,
   correctOccurrenceJournal: write,
   changeOccurrenceLifecycle: lifecycle,
@@ -98,7 +98,7 @@ const { LibraryQueryProvider } = await import('./helpers/library-query');
 const { QueryClient } = await import('@tanstack/react-query');
 const { createBrowserHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { PrivateOccurrenceControls } = await import('../src/library/private-diary/occurrence-detail');
+const { PrivateOccurrenceControls } = await import('../src/library/activity/private-diary/occurrence-detail');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 function session(id: string): ProgressSessionView {

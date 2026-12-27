@@ -1,3 +1,4 @@
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
@@ -348,40 +349,46 @@ function CatalogueReview({
     >
       <header className="space-y-3 border-b pb-4">
         <CatalogueReturn queue={queue} />
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-          <h1 id="catalogue-reports-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            {m.moderation_reports_heading()}
-          </h1>
-          {!locked ? refresh : null}
-          {onSelectKind && !exact ? (
-            <div role="group" aria-label={m.moderation_scope_label()} className="flex min-w-0 flex-wrap gap-2">
-              {(['subject', 'account', 'manuscript'] as const).map((kind) => (
-                <Button
-                  key={kind}
-                  type="button"
-                  variant={kind === targetKind ? 'secondary' : 'ghost'}
-                  aria-label={{
-                    subject: m.catalogue_reports_subject_reports,
-                    account: m.catalogue_reports_account_reports,
-                    manuscript: m.catalogue_reports_manuscript_reports,
-                  }[kind]()}
-                  aria-pressed={kind === targetKind}
-                  disabled={unsettled || appealUnresolved}
-                  className={control}
-                  onClick={() => {
-                    if (kind !== targetKind) onSelectKind(kind);
-                  }}
-                >
-                  {{
-                    subject: m.moderation_workbench_triage_target_subject,
-                    account: m.staff_nav_account,
-                    manuscript: m.decision_manuscript,
-                  }[kind]()}
-                </Button>
-              ))}
-            </div>
-          ) : null}
-        </div>
+        <ListToolbar
+          label={m.moderation_reports_heading()}
+          className="gap-3"
+          scope={
+            <h1 id="catalogue-reports-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              {m.moderation_reports_heading()}
+            </h1>
+          }
+          filters={
+            onSelectKind && !exact ? (
+              <div role="group" aria-label={m.moderation_scope_label()} className="flex min-w-0 flex-wrap gap-2">
+                {(['subject', 'account', 'manuscript'] as const).map((kind) => (
+                  <Button
+                    key={kind}
+                    type="button"
+                    variant={kind === targetKind ? 'secondary' : 'ghost'}
+                    aria-label={{
+                      subject: m.catalogue_reports_subject_reports,
+                      account: m.catalogue_reports_account_reports,
+                      manuscript: m.catalogue_reports_manuscript_reports,
+                    }[kind]()}
+                    aria-pressed={kind === targetKind}
+                    disabled={unsettled || appealUnresolved}
+                    className={control}
+                    onClick={() => {
+                      if (kind !== targetKind) onSelectKind(kind);
+                    }}
+                  >
+                    {{
+                      subject: m.moderation_workbench_triage_target_subject,
+                      account: m.staff_nav_account,
+                      manuscript: m.decision_manuscript,
+                    }[kind]()}
+                  </Button>
+                ))}
+              </div>
+            ) : null
+          }
+          actions={!locked ? refresh : null}
+        />
       </header>
       {page.reports.length === 0 ? (
         <div className="space-y-4">

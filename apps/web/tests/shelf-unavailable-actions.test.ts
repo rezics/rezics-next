@@ -81,8 +81,8 @@ test('Unavailable shelf items keep bounded usable management actions', async () 
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
-  const { loadLabelShelfPage } = await import('../src/library/label-shelf-read');
-  const { LabelShelfPage } = await import('../src/library/entries-page');
+  const { loadLabelShelfPage } = await import('../src/library/shelf/label-shelf-read');
+  const { LabelShelfPage } = await import('../src/library/shelf/entries-page');
   const { submitSubjectLabelForm } = await import('../src/library/subject-slot-form-action');
   const { m } = await import('../src/paraglide/messages.js');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

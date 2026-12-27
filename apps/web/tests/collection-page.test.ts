@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { EditableCollectionPage } from '../src/library/collection-load';
+import type { EditableCollectionPage } from '../src/library/collections/reader/collection-load';
 import recording from '../src/kernel/recorded/library-collection.json';
 import memberRecording from '../src/kernel/recorded/library-collection-members.json';
 import { subjectOf } from '../src/library/reads';
@@ -15,11 +15,11 @@ import subjectRecording from '../src/kernel/recorded/subject.json';
 import { parseListPresentation } from '@rezics/ui/cover';
 import { pickText } from '@rezics/composition';
 import { renderedDocument } from './support/rendered-document';
-import { CollectionPresentationFields } from '../src/library/collection-editor';
+import { CollectionPresentationFields } from '../src/library/collections/editor/collection-editor';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
-const { CollectionPage } = await import('../src/library/collection-page');
+const { CollectionPage } = await import('../src/library/collections/reader/collection-page');
 
 const page: EditableCollectionPage = {
   ...recording.collection,

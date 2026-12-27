@@ -1,3 +1,4 @@
+import { ActionBar } from '@rezics/ui/toolbar';
 import { clickDownloadLink } from '../shell/local-download';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -168,7 +169,7 @@ export function PortableWritingControls({
           void select(file);
         }}
       />
-      <div className="flex min-w-0 flex-wrap gap-2">
+      <ActionBar label={m.thread_portable_heading()} className="gap-2">
         <Button
           type="button"
           variant="outline"
@@ -201,7 +202,7 @@ export function PortableWritingControls({
             {m.thread_portable_export_raw()}
           </Button>
         ) : null}
-      </div>
+      </ActionBar>
       {state.reading ? (
         <div className="space-y-2">
           <p role="status">{m.thread_portable_reading()}</p>

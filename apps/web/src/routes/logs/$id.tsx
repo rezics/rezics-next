@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { CurrentPublishedLog } from '../../library/log-current';
-import { readPublishedLogCurrent } from '../../library/logs-server';
+import { CurrentPublishedLog } from '../../library/activity/logs/log-current';
+import { readPublishedLogCurrent } from '../../library/activity/logs/logs-server';
 import { m } from '../../paraglide/messages.js';
 
 export const Route = createFileRoute('/logs/$id')({

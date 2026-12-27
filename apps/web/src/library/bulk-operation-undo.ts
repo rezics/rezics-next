@@ -1,6 +1,6 @@
 import type { BulkOperation, OperationAddress, ReadFailure } from './bulk-operation-recovery-native';
 import type { BulkUndoOutcome, BulkUndoRead } from './bulk-operation-undo-evidence';
-import type { LibraryRestoreInput, LibraryRestoreResult } from './entries-read';
+import type { LibraryRestoreInput, LibraryRestoreResult } from './shelf/entries-read';
 
 export function bulkOperationUndoHref(locale: string, id: string) {
   return `/${encodeURIComponent(locale)}/library/operations/${encodeURIComponent(id)}/undo`;

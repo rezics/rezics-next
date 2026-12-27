@@ -1,6 +1,6 @@
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { Identifier } from './identifier';
-import { editionNames } from './library-model';
+import { editionNames } from './library/model/library-model';
 import { InstallationFilters, matchesInstallation, type InstallationFilter } from './installation-filter';
 import type { Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';

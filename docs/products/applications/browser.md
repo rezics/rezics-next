@@ -21,13 +21,30 @@ in the text. To name it, fill in **Title** and choose **Save** or press
 **Ctrl+S**. If another tab changed the note, **Save a copy** keeps your draft
 separately.
 
+## Take one note to Web Notes and back
+
+In **Knowledge → Export**, expand similar titles to compare their text. Select
+one saved note and choose **Review selection → Save .txt**. The file contains
+only the body. Check for private details before sharing any download. Files
+are unencrypted. Linked resources, permissions and browsing history stay here.
+
+Sign in to [Web Notes](../personal/knowledge.md) and choose **Import & export →
+Import files**. Pick the text file, review it and select it. Leave the filename
+option off and choose **Save page (1)**. Web Notes keeps the first line in the
+body and normalizes Windows line endings.
+
+As a guest on the web, choose **Keep a copy → Download .txt** before leaving.
+In Browser, open the destination workspace and choose **Knowledge → Import**.
+Pick a UTF-8 `.txt` file up to 2 MiB. Check the preview and choose
+**Review selection → Import 1 → Open copy**. You get one editable, untitled
+note with all the blank lines and dividers. Edits leave the file and the
+original note alone. Switching workspaces cancels a pending review.
+
 ## Take notes to another device
 
-In **Knowledge → Export**, select the saved notes you want and choose
-**Review selection**. Expand similar entries to check the full text. Choose
-**Save text** for reading or **Save backup** to restore editable notes later.
-Both files contain unencrypted titles and text. Check for private details
-before sharing. References and file permissions stay on this device.
+In **Knowledge → Export**, select the notes and choose **Review selection**.
+For several notes, **Save text** combines titles and writing for reading.
+Choose **Save backup** to keep titles and restore the notes separately.
 
 Move the JSON backup to the other device. In the destination workspace, choose
 **Knowledge → Import**. Picking the file opens a preview. Review the selection

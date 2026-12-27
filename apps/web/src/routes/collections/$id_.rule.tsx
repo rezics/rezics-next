@@ -1,13 +1,13 @@
 import { SavedQueryConditionInput } from '../../search/saved-query-condition-input';
 import { createFileRoute } from '@tanstack/react-router';
-import { CollectionRuleCurrent } from '../../library/collection-rule-current';
-import { readCollectionRule } from '../../library/collection-rule-actions';
+import { CollectionRuleCurrent } from '../../library/collections/editor/rules/collection-rule-current';
+import { readCollectionRule } from '../../library/collections/editor/rules/collection-rule-actions';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { savedQueryRuleReturn, savedQueryRuleReturnLimit } from '../../library/saved-query-results';
+import { savedQueryRuleReturn, savedQueryRuleReturnLimit } from '../../library/collections/reader/saved-query-results';
 
 // Non-nested file routing keeps the private definition out of the public Collection reader's loader/cache.
 export const Route = createFileRoute('/collections/$id_/rule')({

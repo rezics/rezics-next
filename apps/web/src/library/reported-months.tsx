@@ -2,8 +2,8 @@ import { ResourceDetails } from '../resource-details';
 import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import type { ReportedYearSummary } from './private-diary/native';
-import { reportPresentation } from './private-diary/presentation';
+import type { ReportedYearSummary } from './activity/private-diary/native';
+import { reportPresentation } from './activity/private-diary/presentation';
 
 export function monthName(month: number) {
   return new Intl.DateTimeFormat(getLocale(), { month: 'long', timeZone: 'UTC' }).format(

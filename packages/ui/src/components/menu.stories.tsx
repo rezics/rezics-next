@@ -344,15 +344,13 @@ const toolbarLabels = {
   filter: 'Filter by an especially long list of translated statuses and categories',
   clearFilters: 'Clear every selected filter from this collection',
   removeFilter: 'Remove this selected filter from the current collection',
-  layout: 'Choose the presentation layout for the collection',
-  grid: 'Cover grid presentation',
+  show: 'Show',
   list: 'Detailed list presentation',
   table: 'Tabular collection presentation',
   controls: 'Shelf controls',
-  density: 'Choose the amount of information shown for each item',
-  small: 'Small amount of detail',
-  medium: 'Medium amount of detail',
-  large: 'Large amount of detail',
+  small: 'Small covers',
+  medium: 'Medium covers',
+  large: 'Large covers',
   select: 'Select items in this collection',
   view: 'View layout and display options',
   items: 'items in this collection',
@@ -441,9 +439,11 @@ function ShelfToolbarFormStory() {
           onRemoveFilter={() => {}}
           onClearFilters={() => {}}
           layout={layout}
-          onLayoutChange={setLayout}
           density={density}
-          onDensityChange={setDensity}
+          onViewChange={(nextLayout, nextDensity) => {
+            setLayout(nextLayout);
+            setDensity(nextDensity);
+          }}
           onSelect={() => {}}
           count={128}
         />
@@ -578,7 +578,7 @@ const customFormRegression: Story['play'] = async ({ canvasElement }) => {
     Object.defineProperty(browser, 'matchMedia', { configurable: true, writable: true, value: coarseMatchMedia });
     await userEvent.click(canvas.getByRole('button', { name: new RegExp(toolbarLabels.view) }));
     const phoneSheet = await settled(await screen.findByRole('dialog', { name: toolbarLabels.view }));
-    await expect(within(phoneSheet).getByRole('group', { name: toolbarLabels.layout })).toBeVisible();
+    await expect(within(phoneSheet).getByRole('radiogroup', { name: toolbarLabels.view })).toBeVisible();
     // Let the sheet finish ignoring the pointer that opened it.
     await new Promise<void>((resolve) =>
       browser.requestAnimationFrame(() => browser.requestAnimationFrame(() => resolve())),
@@ -654,17 +654,16 @@ export const ShelfToolbarViewForms: Story = {
       return settled(await screen.findByRole('dialog', { name: toolbarLabels.view }));
     };
     const view = await open();
-    const layout = within(view).getByRole('group', { name: toolbarLabels.layout });
-    const density = within(view).getByRole('group', { name: toolbarLabels.density });
-    await userEvent.click(within(layout).getByRole('button', { name: toolbarLabels.list }));
-    await userEvent.click(within(density).getByRole('button', { name: toolbarLabels.large }));
-    await userEvent.keyboard('{Escape}');
+    await expect(within(view).getByRole('radio', { name: toolbarLabels.medium })).toBeChecked();
+    await userEvent.click(within(view).getByRole('radio', { name: toolbarLabels.list }));
     await waitFor(() => expect(view).not.toBeInTheDocument());
-    await waitFor(() => expect(canvas.getByRole('button', { name: new RegExp(toolbarLabels.list) })).toHaveFocus());
+    await waitFor(() => expect(canvas.getByRole('button', { name: toolbarLabels.view })).toHaveFocus());
     const reopened = await open();
-    for (const name of [toolbarLabels.list, toolbarLabels.large]) {
-      await expect(within(reopened).getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
-    }
+    await expect(within(reopened).getByRole('radio', { name: toolbarLabels.list })).toBeChecked();
+    await userEvent.click(within(reopened).getByRole('radio', { name: toolbarLabels.large }));
+    await waitFor(() => expect(reopened).not.toBeInTheDocument());
+    const grid = await open();
+    await expect(within(grid).getByRole('radio', { name: toolbarLabels.large })).toBeChecked();
     await userEvent.keyboard('{Escape}');
   },
 };

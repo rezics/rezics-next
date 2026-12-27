@@ -17,7 +17,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 import { ConfirmAction } from '../../renderer/confirm-action';
 import { useConnection } from '../../renderer/launcher-mode';
-import { CoverEditor, GameArt } from '../../renderer/library-covers';
+import { CoverEditor, GameArt } from '../../renderer/library/shelf/library-covers';
 
 type Details = VisualNovelCatalogDetails;
 type Props = { api: VisualNovelCatalogDesktopApi; instance: Instance };

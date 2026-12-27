@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { parseFilter } from '@rezics/filter';
-import { useCollectionOwnerCurrent } from '../src/library/collection-owner-current';
+import { useCollectionOwnerCurrent } from '../src/library/collections/collection-owner-current';
 import { createLibrarySearchActionHost } from '../src/library/search-action-binding';
-import { SaveQueryLink } from '../src/library/save-query';
+import { SaveQueryLink } from '../src/library/collections/editor/rules/save-query';
 import { isolatedSearchLibraryActionHost } from '../src/search/library-action-port';
 import { searchSavedQuerySelection } from '../src/search/saved-query-selection';
 

@@ -285,7 +285,7 @@ specific example, including any action needed to reveal the component.
 The [package inventory](../../../packages/ui/docs/maintenance.md#inventory-and-local-review) reads export targets
 at UI startup and joins them to the served story index. Restart the UI preview after adding or renaming
 exports. Set the story's `component` when possible, and keep a companion file such as
-`src/components/layout-select.stories.tsx` for a generic implementation that lacks a component path.
+`src/components/view-menu.stories.tsx` for a generic implementation that lacks a component path.
 Check the comparison, ordinary caller and links at both widths after a move.
 
 Open **Design Foundations** after Overview in Web for links to the shared examples and the pages that use them.
@@ -388,7 +388,7 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 | ----------------- | ------------------------------------------------------------------------ |
 | Anime discovery | `apps/web/src/stories/zones/discovery/anime.stories.tsx` |
 | Work encyclopedia | `apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx` |
-| Personal shelf | `apps/web/src/stories/library/personal-library/library-entries.stories.tsx` |
+| Personal shelf | `apps/web/src/stories/library/shelf/library-entries.stories.tsx` |
 | Studio home and My books | `apps/web/src/stories/content/studio/studio-entry.stories.tsx` |
 | Write chapters | `apps/web/src/stories/content/studio/studio-manuscript.stories.tsx` |
 | Installed games | `apps/launcher/src/renderer/installed-games.stories.tsx` |

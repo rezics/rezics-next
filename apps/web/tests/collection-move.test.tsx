@@ -33,11 +33,11 @@ for (const name of [
   });
 }
 const { createRoot } = await import('react-dom/client');
-const reads = await import('../src/library/collection-move-read');
-const destinationReads = await import('../src/library/collection-read');
-const { CollectionMoveChooser } = await import('../src/library/collection-move-chooser');
-import type { CollectionMoveChoice } from '../src/library/collection-move-chooser';
-const { transferCollectionMembersRecord } = await import('../src/library/collection-commands');
+const reads = await import('../src/library/collections/editor/collection-move-read');
+const destinationReads = await import('../src/library/collections/reader/collection-read');
+const { CollectionMoveChooser } = await import('../src/library/collections/editor/collection-move-chooser');
+import type { CollectionMoveChoice } from '../src/library/collections/editor/collection-move-chooser';
+const { transferCollectionMembersRecord } = await import('../src/library/collections/collection-commands');
 const { m } = await import('../src/paraglide/messages.js');
 const request = new Request('https://site.test/collection');
 let nativeRevision = 7,

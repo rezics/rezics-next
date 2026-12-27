@@ -1,3 +1,4 @@
+import { ActionBar } from '@rezics/ui/toolbar';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { serializeDocument } from '@rezics/document';
 import { OpeningLinks } from './opening-links';
@@ -200,44 +201,43 @@ function ThreadReaderTools(props: ReadingContextProps & { mute: ReactNode }) {
   const session = useSession();
   const { origin, directoryReturn, subjectReturn } = readingDestinations(props);
   return (
-    <div
-      data-slot="thread-reader-actions"
-      className="flex min-w-0 flex-wrap items-center gap-3 [overflow-wrap:anywhere]"
-    >
-      {mute}
-      {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
-        <FavoriteButton
-          source={title || m.threads_untitled()}
-          guestHref={
-            publicationReturnCurrent && session.state === 'signed-out'
-              ? threadLocation(getLocale(), { id: page.thread.id, title })
-              : undefined
-          }
+    <div data-slot="thread-reader-actions">
+      <ActionBar label={m.conversation_reader_tools()} className="gap-3 wrap-anywhere">
+        {mute}
+        {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
+          <FavoriteButton
+            source={title || m.threads_untitled()}
+            guestHref={
+              publicationReturnCurrent && session.state === 'signed-out'
+                ? threadLocation(getLocale(), { id: page.thread.id, title })
+                : undefined
+            }
+          />
+        ) : null}
+        {publicationReturnCurrent && page.thread.firstPost.availability === 'available' ? (
+          <ThreadUnread
+            target={{
+              thread: { id: page.thread.id, title },
+              placeReturn: origin,
+              pollReturn: directoryReturn,
+              subjectReturn,
+            }}
+          />
+        ) : null}
+        <DiscussionPositionEntry
+          thread={{ id: page.thread.id, title }}
+          placeReturn={origin}
+          pollReturn={directoryReturn}
+          subjectReturn={subjectReturn}
         />
-      ) : null}
-      {publicationReturnCurrent && page.thread.firstPost.availability === 'available' ? (
-        <ThreadUnread
-          target={{
-            thread: { id: page.thread.id, title },
-            placeReturn: origin,
-            pollReturn: directoryReturn,
-            subjectReturn,
-          }}
-        />
-      ) : null}
-      <DiscussionPositionEntry
-        thread={{ id: page.thread.id, title }}
-        placeReturn={origin}
-        pollReturn={directoryReturn}
-        subjectReturn={subjectReturn}
-      />
-      {publicationReturnCurrent ? (
-        <SavedDiscussions
-          returnFor={(id) =>
-            id === page.thread.id ? { placeReturn: origin, pollReturn: directoryReturn, subjectReturn } : undefined
-          }
-        />
-      ) : null}
+        {publicationReturnCurrent ? (
+          <SavedDiscussions
+            returnFor={(id) =>
+              id === page.thread.id ? { placeReturn: origin, pollReturn: directoryReturn, subjectReturn } : undefined
+            }
+          />
+        ) : null}
+      </ActionBar>
     </div>
   );
 }

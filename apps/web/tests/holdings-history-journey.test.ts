@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { loadCopiesPage, removeCopy, restoreCopy } from '../src/library/copies-read';
-import { loadProgressSession } from '../src/library/progress-reads';
-import { progressView } from '../src/library/progress-label';
-import { deletePublishedLog, loadPublishedLog, restorePublishedLog } from '../src/library/logs-read';
+import { loadProgressSession } from '../src/library/activity/progress/progress-reads';
+import { progressView } from '../src/library/activity/progress/progress-label';
+import { deletePublishedLog, loadPublishedLog, restorePublishedLog } from '../src/library/activity/logs/logs-read';
 import { deletionEvidence } from '../src/library/copies-receipt';
 
 const copyId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';

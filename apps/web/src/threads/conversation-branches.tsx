@@ -1,3 +1,4 @@
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -465,36 +466,42 @@ export function ConversationBranches({
     >
       {commentHeader?.(first?.anchorId)}
       {beforeReplies}
-      <div className="comment-tools">
-        {(complete ? readableReplies.length > 1 : onStreamOrder && readableReplies.length > 0) && findPage ? (
-          <PageSort<PageOrder>
-            scope={m.search_sort_label()}
-            compact
-            orders={complete ? ['best', 'new', 'oldest'] : ['new', 'oldest']}
-            order={complete ? visit.order : streamOrder}
-            onChange={(order) => {
-              if (!ownsVisit()) return;
-              if (!complete) {
-                if (order !== 'best' && order !== streamOrder) onStreamOrder?.(order);
-                return;
-              }
-              setVisit((previous) => ({ ...previous, order, focus: null }));
-            }}
-          />
-        ) : null}
-        {current && replySearchViewer !== undefined ? (
-          <ReplySearch
-            key={JSON.stringify([visit.generation, findKey, replySearchViewer])}
-            thread={thread}
-            viewerId={replySearchViewer}
-            locale={getLocale()}
-            isCurrent={ownsVisit}
-            placeReturn={placeReturn}
-            pollReturn={pollReturn}
-            subjectReturn={subjectReturn}
-          />
-        ) : null}
-      </div>
+      <ListToolbar
+        label={m.thread_posts_heading()}
+        className="comment-tools flex-nowrap gap-2"
+        sort={
+          (complete ? readableReplies.length > 1 : onStreamOrder && readableReplies.length > 0) && findPage ? (
+            <PageSort<PageOrder>
+              scope={m.search_sort_label()}
+              compact
+              orders={complete ? ['best', 'new', 'oldest'] : ['new', 'oldest']}
+              order={complete ? visit.order : streamOrder}
+              onChange={(order) => {
+                if (!ownsVisit()) return;
+                if (!complete) {
+                  if (order !== 'best' && order !== streamOrder) onStreamOrder?.(order);
+                  return;
+                }
+                setVisit((previous) => ({ ...previous, order, focus: null }));
+              }}
+            />
+          ) : null
+        }
+        actions={
+          current && replySearchViewer !== undefined ? (
+            <ReplySearch
+              key={JSON.stringify([visit.generation, findKey, replySearchViewer])}
+              thread={thread}
+              viewerId={replySearchViewer}
+              locale={getLocale()}
+              isCurrent={ownsVisit}
+              placeReturn={placeReturn}
+              pollReturn={pollReturn}
+              subjectReturn={subjectReturn}
+            />
+          ) : null
+        }
+      />
       {first ? (
         <ConversationTool
           key={findKey ?? visit.generation}

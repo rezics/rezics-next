@@ -8,8 +8,8 @@ import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { PersonalLibraryPage } = await import('../src/library/entries-page');
-const { DisplayControls } = await import('../src/library/entries-current');
+const { PersonalLibraryPage } = await import('../src/library/shelf/entries-page');
+const { DisplayControls } = await import('../src/library/shelf/entries-current');
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 
 test('the empty filtered shelf names its state and offers a localized way back to all entries', async () => {
@@ -53,31 +53,38 @@ test('the empty filtered shelf names its state and offers a localized way back t
   }
 });
 
-test('layout and size links keep the shelf window and identify selected choices without scripts', async () => {
+test('view links commit a preset in one visit and keep the shelf window without scripts', async () => {
+  const sort = { orderBy: 'title', direction: 'asc', titlePrefix: 'K' } as const;
   const route = createRootRoute({
     component: () =>
       createElement(DisplayControls, {
         locale: 'en',
         state: 'planned',
         cursor: 'opaque+/==',
-        display: { layout: 'grid', size: 'm' },
+        filterSort: sort,
+        display: { layout: 'grid', size: 'm', sizeExplicit: true, columns: 'title,status', columnsExplicit: true },
       }),
   });
   const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/en/library'] }) });
   await router.load();
   const document = renderedDocument(renderToStaticMarkup(createElement(RouterProvider, { router })));
-  for (const [label, field, value, selected] of [
-    [m.library_layout_grid(), 'layout', 'grid', true],
-    [m.library_layout_list(), 'layout', 'list', false],
-    [m.library_layout_table(), 'layout', 'table', false],
-    [m.library_size_small(), 'size', 's', false],
-    [m.library_size_medium(), 'size', 'm', true],
-    [m.library_size_large(), 'size', 'l', false],
+  for (const [label, view, selected] of [
+    [m.library_layout_list(), { layout: 'list', size: 'm' }, false],
+    [m.library_layout_table(), { layout: 'table', size: 'm' }, false],
+    [m.library_view_small_covers(), { layout: 'grid', size: 's' }, false],
+    [m.library_view_medium_covers(), { layout: 'grid', size: 'm' }, true],
+    [m.library_view_large_covers(), { layout: 'grid', size: 'l' }, false],
+    [m.library_view_reset(), null, false],
   ] as const) {
     const link = [...document.querySelectorAll('a')].find((link) => link.textContent === label)!;
     expect(link.getAttribute('aria-current')).toBe(selected ? 'page' : null);
     const url = new URL(link.getAttribute('href')!, 'https://site.test');
     expect(url.pathname).toBe('/en/library');
-    expect(Object.fromEntries(url.searchParams)).toEqual({ state: 'planned', cursor: 'opaque+/==', [field]: value });
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      state: 'planned',
+      cursor: 'opaque+/==',
+      ...sort,
+      ...(view ? { ...view, columns: 'title,status' } : {}),
+    });
   }
 });

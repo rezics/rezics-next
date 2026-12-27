@@ -2,7 +2,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { SubjectLabelReview } from './choice';
-import { shelfHref } from '../shelf-params';
+import { shelfHref } from '../shelf/shelf-params';
 import { LabelRelationship } from './relationship';
 
 const actionClass = 'ui-control min-w-0';

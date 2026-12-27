@@ -1,6 +1,6 @@
 import { nativeBodyTarget } from '@rezics/reader/languages';
 import { sameReadingTarget, type CheckpointAddress } from '../../books/reader/checkpoint-api';
-import type { HostedCheckpointPage } from '../../library/hosted-checkpoint-source';
+import type { HostedCheckpointPage } from '../../library/continue/hosted-checkpoint-source';
 import type { FakeRoute } from '../fake-modules';
 import { releaseStoryChapter, type ReleaseStoryEdition } from './hosted-book-release-story';
 import { prepareAtlasEditions, prepareNumberedChapters, savedStoryChapter } from './book-catalogue-stress';

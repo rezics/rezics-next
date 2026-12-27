@@ -1,5 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, Fragment, StrictMode, useLayoutEffect, useState, type ReactNode } from 'react';
 import type {
   ProgressFailure,
@@ -7,7 +7,7 @@ import type {
   ProgressRecorded,
   ProgressRecordInput,
   ProgressSessionPage as Page,
-} from '../src/library/progress-reads';
+} from '../src/library/activity/progress/progress-reads';
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://rezics.test/en/library/progress', width: 1280, height: 900 });
@@ -53,14 +53,16 @@ function command(kind: string, { data }: { data: ProgressRecordInput | ProgressF
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
 mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': 'csrf' }) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'x-csrf-token': 'csrf',
+}));
 // Grant exposure only; mount the real editor, router, forms, menu and dialog.
 mock.module('../src/kernel/exposure', () => ({
   useOperation: () => true,
   operationIsAdmitted: () => true,
   Exposure: ({ children }: { children: ReactNode }) => <Fragment>{children}</Fragment>,
 }));
-mock.module('../src/library/progress-server', () => ({
+mock.module('../src/library/activity/progress/progress-server', () => ({
   recordProgressSession: (input: { data: ProgressRecordInput }) => command('record', input),
   finishProgressSession: (input: { data: ProgressFinishInput }) => command('finish', input),
   readProgressSession: ({ data }: { data: (typeof histories)[number]['data'] }) => {
@@ -77,7 +79,7 @@ const { createBrowserHistory, createRootRoute, createRoute, createRouter, Router
   await import('@tanstack/react-router');
 const { within } = await import('@testing-library/dom');
 const { default: userEvent } = await import('@testing-library/user-event');
-const { ProgressSessionPage } = await import('../src/library/progress-session');
+const { ProgressSessionPage } = await import('../src/library/activity/progress/progress-session');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import type { GatedOperation } from '../kernel/exposure';
 import { sessionQuery } from '../session';
-import { useLibraryWorkspaceAdmission, type LibraryWorkspaceAdmission } from './library-workspace-admission';
+import { useLibraryWorkspaceAdmission, type LibraryWorkspaceAdmission } from './workspace/library-workspace-admission';
 
 export type ManagementGuard = {
   isCurrent: (operation?: GatedOperation) => boolean;

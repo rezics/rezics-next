@@ -6,7 +6,7 @@ import { requestLocale } from '../../kernel/client';
 import { readRelease } from '../../subject/definitions';
 import type { SessionEnv } from '../../session/client';
 import { copiesSubjectId } from '../copies-query';
-import { loadProgressSession, type ProgressSessionPage } from '../progress-reads';
+import { loadProgressSession, type ProgressSessionPage } from '../activity/progress/progress-reads';
 import { loadConfiguredLibraryVisit, type ConfiguredLibraryVisit, type ConfiguredVisitInput } from './visit';
 
 function visitInput(input: unknown): ConfiguredVisitInput {

@@ -314,8 +314,11 @@ export function GalleryContent({
           ))}
           {!signedOut ? (
             <a
+              ref={navigation.exploration}
+              data-history-return-key="exploration"
               className={buttonVariants({ variant: 'ghost', className: control })}
               href={localizeHref('/library/exploration')}
+              onClick={navigation.open}
             >
               {m.atlas_entry_exploration()}
             </a>

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { ClipOptions, defaults, ExportPreview } from './export';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ActionBar } from '@rezics/ui/toolbar';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowLeft, ArrowUpRight, Check as Saved, LocateFixed, Save, Trash2 } from 'lucide-react';
@@ -91,8 +92,9 @@ export function Editor({
   return (
     <div className="stack clip-editor">
       <header className="clip-status">
-        <div className="row justify-between">
+        <ActionBar label={value.title.trim() || 'Untitled clip'} className="justify-between">
           <Button
+            className="ui-control-sm"
             ref={backButton}
             autoFocus
             variant="ghost"
@@ -108,7 +110,12 @@ export function Editor({
             {fromReview ? 'Back to review' : value.revision ? 'Saved clips' : 'Back'}
           </Button>
           {dirty ? (
-            <Button size="sm" disabled={busy || !value.title.trim()} onClick={() => void run(save)}>
+            <Button
+              size="sm"
+              className="ui-control-sm"
+              disabled={busy || !value.title.trim()}
+              onClick={() => void run(save)}
+            >
               <Save aria-hidden />
               {value.revision ? 'Save changes' : duplicate ? 'Save another copy' : 'Save on device'}
             </Button>
@@ -118,7 +125,7 @@ export function Editor({
               Saved on device
             </span>
           )}
-        </div>
+        </ActionBar>
         {duplicate && !confirm && (
           <div className="notice" role="status">
             <strong>Already saved</strong>

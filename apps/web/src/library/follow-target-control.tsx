@@ -8,7 +8,7 @@ import {
   useHistoryAddress,
   useHistoryCurrentOrigin,
   type HistoryOrigin,
-} from './history-current-origin';
+} from './activity/history-current-origin';
 import { readCurrentFollowState, readFollowState, setFollow } from './follow-actions';
 import { FollowSignIn } from './follow-sign-in';
 import { FollowControl, type FollowControlProps } from './follow-control';

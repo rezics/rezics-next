@@ -1,9 +1,11 @@
+import { shelfArtwork } from '../fixtures/library-artwork';
 import { recordedProgressPresentation } from './library-progress-labels';
 import entriesRecording from '../recorded/library-continue-entries.json';
+import shelfRecording from '../recorded/library-entries.json';
 import sessionsRecording from '../recorded/library-continue-progress-sessions.json';
 import homePageRecording from '../recorded/home-page.json';
-import type { ProgressMode } from '../../library/progress-reads';
-import type { NativeContinuePage } from '../../library/continue-adapter';
+import type { ProgressMode } from '../../library/activity/progress/progress-reads';
+import type { NativeContinuePage } from '../../library/continue/continue-adapter';
 import { prepareMeasuredProgressPreview } from './library-progress-interface';
 import { recordedBookState } from './library-entry-states.ts';
 import type { KernelRecording } from '../fake.ts';
@@ -81,7 +83,9 @@ export function prepareIndependentSession(presentation?: 'measures') {
 }
 
 let storySize: number | 'unavailable' = 6;
-export function setContinueStorySize(size: number | 'unavailable'): void {
+let illustratedShelf = false;
+export function setContinueStorySize(size: number | 'unavailable', options?: { illustratedShelf?: boolean }): void {
+  illustratedShelf = options?.illustratedShelf === true;
   storySize = size === 'unavailable' ? size : Math.max(0, Math.min(6, Math.floor(size)));
 }
 
@@ -141,6 +145,20 @@ const summaries = new Map<string, NativeSummary>(
   ),
 );
 
+// Separate recordings have their own entry keys. Associate artwork only through their common book header.
+const illustratedCovers = new Map(
+  entriesRecording.libraryEntries.map((entry) => {
+    const book = shelfRecording.libraryEntries.find((row) => row.subject.id === entry.subject?.id);
+    return [entry.subjectId, book ? shelfArtwork(book.subjectId) : null] as const;
+  }),
+);
+
+function continueSummary(subjectId: string) {
+  const subject = summaries.get(subjectId);
+  if (!subject || !illustratedShelf) return subject ?? null;
+  return { ...subject, cover: subject.cover ?? illustratedCovers.get(subject.id) ?? null };
+}
+
 function continueResponse(request: Request): KernelRecording {
   const headers = { 'cache-control': 'private, no-store', vary: 'Authorization, Accept-Language' };
   const problem = (status: number, code: string): KernelRecording => ({ status, code, headers });
@@ -170,7 +188,7 @@ function continueResponse(request: Request): KernelRecording {
   return {
     status: 200,
     subjects:
-      view === 'BASIC' ? rows : rows.map((row) => ({ ...row, subject: summaries.get(String(row.subjectId)) ?? null })),
+      view === 'BASIC' ? rows : rows.map((row) => ({ ...row, subject: continueSummary(String(row.subjectId)) })),
     next: null,
     headers,
   };

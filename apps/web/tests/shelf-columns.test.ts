@@ -83,8 +83,8 @@ test('a reader chooses personal Library table columns on the actual page and ret
   mock.module('cloudflare:workers', () => ({ env: sessionEnv }));
   const { libraryStateOptions } = await import('../src/library/profiles');
   const { m } = await import('../src/paraglide/messages.js');
-  const { shelfColumnIds } = await import('../src/library/shelf-params');
-  const { shelfColumnLabel } = await import('../src/library/shelf-columns');
+  const { shelfColumnIds } = await import('../src/library/shelf/shelf-params');
+  const { shelfColumnLabel } = await import('../src/library/shelf/shelf-columns');
   const { Route } = await import('../src/routes/library/index');
   const { sessionQuery } = await import('../src/session/query');
   const { QueryClient } = await import('@tanstack/react-query');
@@ -201,13 +201,25 @@ test('a reader chooses personal Library table columns on the actual page and ret
     expect(node).toBeDefined();
     await act(async () => node.click());
   };
+  const openView = async () => {
+    await click(button(m.library_view()));
+    return document.querySelector<HTMLElement>('[role="dialog"][aria-label="' + m.library_view() + '"]')!;
+  };
   const openPicker = async () => {
-    await click(button(m.library_shelf_tools()));
-    return document.querySelector<HTMLElement>('[role="dialog"][aria-label="' + m.library_shelf_tools() + '"]')!;
+    const view = await openView();
+    const show = view.querySelector('summary')!;
+    expect(show.textContent).toBe(m.library_view_show());
+    await click(show);
+    return view;
+  };
+  const chooseView = async (label: string) => {
+    const view = await openView();
+    const choice = Array.from(view.querySelectorAll('label')).find((node) => node.textContent === label);
+    await click(choice!.querySelector<HTMLElement>('[role="radio"]')!);
   };
   const toggle = async (column: string) => {
     const picker =
-      document.querySelector<HTMLElement>('[role="dialog"][aria-label="' + m.library_shelf_tools() + '"]') ??
+      document.querySelector<HTMLElement>('[role="dialog"][aria-label="' + m.library_view() + '"]') ??
       (await openPicker());
     const label = Array.from(picker.querySelectorAll('label')).find(
       (node) => node.textContent === shelfColumnLabel(column as never),
@@ -299,14 +311,12 @@ test('a reader chooses personal Library table columns on the actual page and ret
     expect(reads()).toHaveLength(2);
     expect(new URL(reads()[1]!.url).search).toBe(initialQuery);
     const reloadedRequests = requests.length;
-    const views = await openPicker();
-    await click(button(m.library_layout_list(), views));
+    await chooseView(m.library_layout_list());
     expect(host.querySelector('table')).toBeNull();
-    expect(views.querySelector('legend')).toBeNull();
-    await click(button(m.library_layout_grid(), views));
-    await click(button(m.library_size_small(), views));
-    await click(button(m.library_layout_table(), views));
-    await close();
+    await chooseView(m.library_view_small_covers());
+    expect(search().get('layout')).toBe('grid');
+    expect(search().get('size')).toBe('s');
+    await chooseView(m.library_layout_table());
     expect(search().get('columns')).toBe('title,status');
     expect(search().get('cursor')).toBe('native-current');
     expect(headers()).toEqual([m.library_column_title(), m.library_column_status(), m.library_column_actions()]);

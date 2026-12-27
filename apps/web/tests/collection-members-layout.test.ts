@@ -5,9 +5,9 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { renderToString } from 'react-dom/server';
 import { renderedDocument } from './support/rendered-document';
 import { m } from '../src/paraglide/messages.js';
-import type { EditableCollectionPage } from '../src/library/collection-load';
-import { collectionPageAddress } from '../src/library/collection-presentation';
-import { collectionComparisonReturnState } from '../src/library/collection-comparison/return';
+import type { EditableCollectionPage } from '../src/library/collections/reader/collection-load';
+import { collectionPageAddress } from '../src/library/collections/collection-presentation';
+import { collectionComparisonReturnState } from '../src/library/collections/collection-comparison/return';
 import { collectionMemberReturnAddress } from '../src/subject/collection-return';
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
 import {
@@ -15,13 +15,12 @@ import {
   collectionPositionScope,
   collectionPositionScopeFromAddress,
   collectionReadingPageKey,
-} from '../src/library/collection-public-reading/position';
+} from '../src/library/collections/reader/collection-public-reading/position';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({}) }));
-const { collectionPageQuery } = await import('../src/library/collection-queries');
+const { collectionPageQuery } = await import('../src/library/collections/collection-queries');
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
-const { CollectionPage } = await import('../src/library/collection-page');
+const { CollectionPage } = await import('../src/library/collections/reader/collection-page');
 
 const collectionId = 'reading-shelf';
 const stamp = '2026-10-29T12:00:00.000Z';

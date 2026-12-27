@@ -8,7 +8,7 @@ import * as start from '../.storybook/react-start';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import type { PublicCollectionSummary } from '../src/search/discovery';
 import type { CollectionMember } from '../src/library/reads';
-import type { EditableCollectionPage } from '../src/library/collection-load';
+import type { EditableCollectionPage } from '../src/library/collections/reader/collection-load';
 import { getLocale, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 
@@ -31,10 +31,10 @@ const restoreDomGlobals = installLayoutGlobals(window, {
 });
 const { readPublicCollectionPage } = await import('../src/search/public-collection-directory/read');
 const { PublicCollectionDiscoveryPage } = await import('../src/library/public-collection-discovery/page');
-const { CollectionPage } = await import('../src/library/collection-page');
-const { CollectionReadMembers } = await import('../src/library/collection-reading');
-const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page');
-const { NewCollectionForm } = await import('../src/library/new-collection-form');
+const { CollectionPage } = await import('../src/library/collections/reader/collection-page');
+const { CollectionReadMembers } = await import('../src/library/collections/reader/collection-reading');
+const { DynamicCollectionPage } = await import('../src/library/collections/reader/dynamic-collection-page');
+const { NewCollectionForm } = await import('../src/library/collections/editor/new-collection-form');
 const { subjectVisitReturn } = await import('../src/features/pages/subject-visit-navigation');
 const members: CollectionMember[] = [1, 2, 3].map((n) => ({
   id: id(n + 10),
@@ -155,8 +155,8 @@ test('current native actions govern create/add/reorder; review precedes sending 
     await import('@tanstack/react-router');
   const { sessionQuery } = await import('../src/session/query');
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-  const { libraryNavigationQuery } = await import('../src/library/pins-read');
-  const edits = await import('../src/library/collection-edit');
+  const { libraryNavigationQuery } = await import('../src/library/workspace/pins-read');
+  const edits = await import('../src/library/collections/editor/collection-edit');
   const suggestions = await import('../src/threads/content-subject-search');
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } },

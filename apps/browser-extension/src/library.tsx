@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { SelectionBar } from '@rezics/ui/selection-bar';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -13,7 +15,6 @@ import {
   RefreshCw,
   Search,
   Trash2,
-  X,
 } from 'lucide-react';
 import type { ConversationFormat, ConversationImport } from '@rezics/conversation-export';
 import { identify, recordDetails, type Summary, type RecordItem } from './library-store';
@@ -405,24 +406,40 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
           }
         }}
       >
-        <div className="row" hidden={managing}>
-          <h2 ref={listTitle} tabIndex={-1} className="grow">
-            Conversations · {matches.length}
-          </h2>
-          {!!rows.size && (
-            <Button size="sm" variant="outline" aria-expanded={importing} onClick={() => showImport(!importing)}>
-              Import
-            </Button>
-          )}
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Refresh locally saved items"
-            onClick={() => void act(refresh)}
-          >
-            <RefreshCw />
-          </Button>
-        </div>
+        {!managing && (
+          <ListToolbar
+            label="Conversation library"
+            scope={
+              <h2 ref={listTitle} tabIndex={-1}>
+                Conversations · {matches.length}
+              </h2>
+            }
+            actions={
+              <>
+                {!!rows.size && (
+                  <Button
+                    size="sm"
+                    className="ui-control-sm"
+                    variant="outline"
+                    aria-expanded={importing}
+                    onClick={() => showImport(!importing)}
+                  >
+                    Import
+                  </Button>
+                )}
+                <Button
+                  className="ui-touch-target"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Refresh locally saved items"
+                  onClick={() => void act(refresh)}
+                >
+                  <RefreshCw />
+                </Button>
+              </>
+            }
+          />
+        )}
         <div hidden={managing || (!!rows.size && !importing)}>
           <ImportBox read={read} busy={busy} />
         </div>
@@ -461,39 +478,48 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
                   </Check>
                 )}
                 {!!selected.size && (
-                  <div className="row record-actions">
-                    <div className="grow" role="status">
-                      <strong>{selected.size} selected</strong>
-                      {outside > 0 && <small>{outside} outside search</small>}
-                    </div>
-                    <div className="row">
-                      {selected.size === 2 && (
-                        <Button size="sm" variant="outline" ref={compareButton} onClick={compare}>
-                          Compare
+                  <SelectionBar
+                    ariaLabel="Selected conversations"
+                    count={selected.size}
+                    label={(count) => (
+                      <>
+                        <strong>{count} selected</strong>
+                        {outside > 0 && <small>{outside} outside search</small>}
+                      </>
+                    )}
+                    bottomOffset="auto"
+                    actions={null}
+                    moreLabel="More actions"
+                    primaryAction={
+                      <>
+                        {selected.size === 2 && (
+                          <Button
+                            size="sm"
+                            className="ui-control-sm"
+                            variant="outline"
+                            ref={compareButton}
+                            onClick={compare}
+                          >
+                            Compare
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          className="ui-control-sm"
+                          ref={manageButton}
+                          onClick={() => {
+                            selectedPage(0);
+                            showSelected(true);
+                            window.scrollTo(0, 0);
+                          }}
+                        >
+                          Manage
                         </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        ref={manageButton}
-                        onClick={() => {
-                          selectedPage(0);
-                          showSelected(true);
-                          window.scrollTo(0, 0);
-                        }}
-                      >
-                        Manage
-                      </Button>
-                      <Button
-                        size="icon-sm"
-                        variant="ghost"
-                        aria-label="Clear selection"
-                        title="Clear selection"
-                        onClick={() => leaveSelection(true)}
-                      >
-                        <X />
-                      </Button>
-                    </div>
-                  </div>
+                      </>
+                    }
+                    cancelLabel="Clear"
+                    onCancel={() => leaveSelection(true)}
+                  />
                 )}
               </>
             )}

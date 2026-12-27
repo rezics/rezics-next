@@ -21,7 +21,7 @@ import type {
 } from './contract';
 import { kernelArchiveCollectionRecoveryPort } from './native';
 import { refreshRelease } from '../../subject/definitions';
-import { readCollectionTypeOptions } from '../collection-presentation';
+import { readCollectionTypeOptions } from '../collections/collection-presentation';
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

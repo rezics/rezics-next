@@ -4,7 +4,7 @@ import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useSession } from './application';
 import { sessionQueryKey } from '../session/browser-state';
-import { useLibraryWorkspaceAdmission } from './library-workspace-admission';
+import { useLibraryWorkspaceAdmission } from './workspace/library-workspace-admission';
 import { personalRead } from '../session/reading-policy';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';

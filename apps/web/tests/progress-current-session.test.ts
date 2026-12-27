@@ -8,7 +8,7 @@ import {
   startProgress,
   type NativeProgressSession,
   type ProgressMode,
-} from '../src/library/progress-reads';
+} from '../src/library/activity/progress/progress-reads';
 import type { SessionEnv } from '../src/session/client';
 import { prepareSession, viewerCredential } from '../src/session/request';
 

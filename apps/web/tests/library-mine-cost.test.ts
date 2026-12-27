@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
-import { loadMineCollectionsPage } from '../src/library/mine-collections';
+import { loadMineCollectionsPage } from '../src/library/collections/directory/mine-collections';
 import { loadMineFollowingPage, unfollowFollow } from '../src/library/mine-following';
 
 const scales = [1, 10, 100];

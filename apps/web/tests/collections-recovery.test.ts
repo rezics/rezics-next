@@ -3,8 +3,8 @@ import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
-import type { MineCollectionsViewerPage } from '../src/library/mine-collections-route';
-import type { MineCollectionsSearch } from '../src/library/mine-collections-address';
+import type { MineCollectionsViewerPage } from '../src/library/collections/directory/mine-collections-route';
+import type { MineCollectionsSearch } from '../src/library/collections/directory/mine-collections-address';
 
 test('The ordinary Collections page offers one honest next step for signed-out empty preparing denied and failed reads and recovers without misrepresenting pins or losing the requested view', async () => {
   const { Window } = await import('happy-dom');
@@ -88,7 +88,7 @@ test('The ordinary Collections page offers one honest next step for signed-out e
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
   const { Route } = await import('../src/routes/library/collections');
-  const { MineCollectionsPageView } = await import('../src/library/mine-collections-page');
+  const { MineCollectionsPageView } = await import('../src/library/collections/directory/mine-collections-page');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
   const { requireSignedIn } = await import('../src/session/guard');
   const { m } = await import('../src/paraglide/messages.js');

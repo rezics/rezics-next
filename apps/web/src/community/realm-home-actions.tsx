@@ -1,3 +1,4 @@
+import { ActionBar } from '@rezics/ui/toolbar';
 import { classificationDestination } from './realm-community/managed-address';
 import { useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -158,60 +159,62 @@ export function RealmHomeActions({
   // focus and confirmation mounted through that independent transition.
   return (
     <>
-      <div
-        className="flex min-w-0 flex-wrap items-start justify-start gap-2 @3xl/realm:justify-end"
-        data-slot="community-home-actions"
-      >
-        {startDiscussion()}
-        {session === 'signed-in' && discussion?.current() && discussion.observation.viewer.state === 'member' && (
-          <Link
-            to="/search/realm-author"
-            search={{ realm: targetId, scope: 'self' }}
-            preload={false}
-            className={directoryLinkClass}
-            onClick={guardDiscussion}
-            onAuxClick={guardDiscussion}
-            onContextMenu={guardDiscussion}
-          >
-            {m.my_realms_contributions()}
-          </Link>
-        )}
-        {templateMode !== 'off' ? (
-          <Link
-            to="/templates"
-            search={{ scope: 'realm', realmId: targetId }}
-            preload={false}
-            className={directoryLinkClass}
-          >
-            {m.tpl_gallery_title()}
-          </Link>
-        ) : null}
-        {memberHome && searchAdmitted && (
-          <a
-            href={`/${locale}/search?${new URLSearchParams({ sort: 'rating', ratingPopulation: targetId })}`}
-            className={directoryLinkClass}
-          >
-            {m.search_realm_top_rated()}
-          </a>
-        )}
-        {memberHome && (
-          <a href={atlasListHref({ scope: 'realm', realmId: targetId })} className={directoryLinkClass}>
-            {m.atlas_gallery_title()}
-          </a>
-        )}
-        {session === 'signed-in' ? (
-          <Follow targetId={targetId} {...(panelTarget ? { panelTarget } : {})} renderAction={controls} />
-        ) : (
-          controls(
-            session === 'signed-out'
-              ? {
-                  following: false,
-                  entry: { type: 'link', label: m.library_follow(), href: websiteSignInHref(returnTo) },
-                }
-              : emptyFollow,
-          )
-        )}
-        {membership}
+      <div data-slot="community-home-actions" className="min-w-0">
+        <ActionBar
+          label={m.library_entry_actions({ title: panelTarget || m.following_kind_realm() })}
+          className="@container-normal items-start gap-2 @3xl/realm:justify-end"
+        >
+          {startDiscussion()}
+          {session === 'signed-in' && discussion?.current() && discussion.observation.viewer.state === 'member' && (
+            <Link
+              to="/search/realm-author"
+              search={{ realm: targetId, scope: 'self' }}
+              preload={false}
+              className={directoryLinkClass}
+              onClick={guardDiscussion}
+              onAuxClick={guardDiscussion}
+              onContextMenu={guardDiscussion}
+            >
+              {m.my_realms_contributions()}
+            </Link>
+          )}
+          {templateMode !== 'off' ? (
+            <Link
+              to="/templates"
+              search={{ scope: 'realm', realmId: targetId }}
+              preload={false}
+              className={directoryLinkClass}
+            >
+              {m.tpl_gallery_title()}
+            </Link>
+          ) : null}
+          {memberHome && searchAdmitted && (
+            <a
+              href={`/${locale}/search?${new URLSearchParams({ sort: 'rating', ratingPopulation: targetId })}`}
+              className={directoryLinkClass}
+            >
+              {m.search_realm_top_rated()}
+            </a>
+          )}
+          {memberHome && (
+            <a href={atlasListHref({ scope: 'realm', realmId: targetId })} className={directoryLinkClass}>
+              {m.atlas_gallery_title()}
+            </a>
+          )}
+          {session === 'signed-in' ? (
+            <Follow targetId={targetId} {...(panelTarget ? { panelTarget } : {})} renderAction={controls} />
+          ) : (
+            controls(
+              session === 'signed-out'
+                ? {
+                    following: false,
+                    entry: { type: 'link', label: m.library_follow(), href: websiteSignInHref(returnTo) },
+                  }
+                : emptyFollow,
+            )
+          )}
+          {membership}
+        </ActionBar>
       </div>
       {session === 'unavailable' ? (
         <Button className="ui-control" type="button" variant="outline" onClick={() => window.location.reload()}>

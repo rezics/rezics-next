@@ -8,7 +8,7 @@ import {
   progressPairLabel,
   progressDisplay,
   progressSessionProfile,
-} from '../src/library/progress-profile.ts';
+} from '../src/library/activity/progress/progress-profile.ts';
 
 const profile: LibraryProfile = {
   id: 'profile-test',
