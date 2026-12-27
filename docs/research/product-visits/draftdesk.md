@@ -3,7 +3,7 @@
 [Current contract](../../../apps/web/src/studio/manuscript-workspace.md#prepare-a-reading-copy)
 
 **Use Studio for a one-off plain-text reading copy of a placed manuscript.** Keep a
-separate compilation tool when a writer needs reusable editions, print layout or a
+separate compilation tool when a writer needs reusable editions, press-ready layout or a
 selection of research notes. The decisive question for this visit is whether a writer
 can take chapters 12 and 14 together and withhold 13 without editing the Book.
 
@@ -43,7 +43,7 @@ or run a competitor’s application.
 
 1. **Resume draft** can return an unplaced translation. Check its saved text or stay in
    the editor if changes are pending. Open **Chapter drafts** or the original Book and
-   choose **Export .txt**. A document list follows recent changes. The
+   choose **Export & print**. A document list follows recent changes. The
    [export reader](../../../apps/web/src/studio/manuscript-export-job.ts) follows the
    author’s outline and verifies the pinned sources. Saving alone cannot change that order.
 2. Set the byline and optional chapter language. Inspect the whole outline or a range.
@@ -70,7 +70,9 @@ build with explicit per-document rules and a layout preview is the stronger choi
 Demand for recurring editions would justify revisiting saved selections
 bound to occurrence and revision, with a review of every change before reuse.
 
-The [operation limits](../../../apps/web/src/studio/manuscript-contract.md#cost-and-authority)
+For a private print run, [compare the physical pages](pageproof.md) using the same selection.
+
+The [operation limits](../../../apps/web/src/studio/manuscript-contract.md#export-cost-and-authority)
 apply before individual exclusions. A large draft can require a smaller initial range.
 A discussion source, withheld placement or unsupported passage cannot be silently
 converted into text. The mounted samples exercise synthetic private data. They give

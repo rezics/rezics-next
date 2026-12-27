@@ -100,7 +100,7 @@ phrase and a thirteenth match beyond the first page.
 ## Export a private manuscript
 
 In Studio (`/studio`), open your original Book. Save the opening and any chapter edits, then update the draft
-outline to use the versions you want. Return to the Book or **Chapter drafts** and choose **Export .txt**.
+outline to use the versions you want. Return to the Book or **Chapter drafts** and choose **Export & print**.
 Only placed chapters are included. The export never saves an editor buffer, changes visibility or publishes.
 
 1. Add an optional byline. Keep each chapter’s default language or enter a code to require that exact language
@@ -126,10 +126,29 @@ until explicitly excluded or corrected. An unavailable part, invalid range or un
 preparation. An interrupted read can resume in the open dialog. A changed outline or opening requires
 a fresh review. Closing discards the prepared copy and progress. It cannot remove downloaded files.
 
-### Cost and authority
+### Print a paper proof
+
+Choose **Paper proof** from the checked chapters. The section picker moves through the opening,
+chapters and source notes. It changes only what you are reading. **Print proof** checks the Book
+again and sends the entire reviewed selection to the browser’s print dialog. Choose a private
+printer or save a local PDF where supported. Studio cannot confirm the destination or undo a print.
+**Change selection** keeps your checks and resets the layout. Close to discard the review.
+
+The [proof](manuscript-proof.tsx) sets the same plain text in a 12 pt serif face on A5 with
+20 mm margins. **Larger type** requests 14 pt. Each chapter starts on a new page with any
+preceding part titles. The screen adapts to your width. Use print preview to check page numbers,
+line breaks and facing pages. Disable browser headers and footers to keep the address off the page.
+Fonts, paper, margins, scale, counters and blank pages depend on the browser and print driver.
+
+For a left-bound book starting on the right, a chapter starting on page four needs one blank
+before it to open on the right. Cancel printing, choose that chapter, check **Blank page before
+chapter** and preview again. Count from the first physical page, including blanks. Check again
+after changing type or print settings. [Worked comparison](../../../../docs/research/product-visits/pageproof.md)
+
+### Export cost and authority
 
 The [export job](manuscript-export-job.ts) checks the original Book and viewer on entry, on continuation,
-before presenting the review and again before download. It walks pinned outline pages in preorder, including
+before presenting the review and again before download or print. It walks pinned outline pages in preorder, including
 unavailable positions. Chapter 21 can require another page. A range ending at chapter 521 walks through that
 chapter even if the selection starts at 517. It reads the manuscript bodies within the initial scope and the exact saved
 opening. Unchecking a chapter later cannot undo that read. An alternate language can require one extra lookup per placement. The
@@ -145,8 +164,15 @@ Shortest-first sorts the matching rows without changing the source order. File c
 text once per preview and the preview mounts up to 6,000 UTF-16 units at a time. The same Blob goes
 to download after the owner check.
 
+Paper uses the same immutable review and checked positions. It shows one section at a time and
+mounts the full print document only on an authorized print request. The browser must lay out
+all pages together. A proof stops above 512 selected rows including opening and parts, 2 MiB of
+compiled text or 24,000 line break characters including the source notes. A small file of short
+lines can still produce many pages. Narrow the range or use the text file. No separate manuscript
+read, stored selection, publishing grant or print service is involved.
+
 [Mounted examples](../stories/content/studio/studio-manuscript-export.stories.tsx) cover a private Book,
-a later missing chapter, interruption, 521 chapters and a changed outline between review and download.
+a missing pin, interruption, 521 chapters, a multi-page proof and an order change before delivery.
 
 ## Confirmed erasure
 
