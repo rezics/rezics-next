@@ -16259,6 +16259,7 @@
   "software_alt_system": "OS",
   "software_alt_task": "用途や機能",
   "software_choice_blocked": "選択する前にバージョン、アプリ、指定ライセンスの出典、ファイル情報の矛盾を確認してください。",
+  "software_choice_changed": "保存したリリースとファイルの関連を確認できません。もう一度選択してください。",
   "software_choice_check": "説明 · 対応状況は要確認",
   "software_choice_clear": "ファイルの選択を解除",
   "software_choice_cpu": "CPU アーキテクチャ",

@@ -16259,6 +16259,7 @@
   "software_alt_system": "Betriebssystem",
   "software_alt_task": "Aufgabe oder Funktion",
   "software_choice_blocked": "Vor der Auswahl Version, Anwendung, Quelle der gewünschten Lizenz und Dateikonflikte prüfen.",
+  "software_choice_changed": "Die gespeicherte Zuordnung der Datei zu dieser Version ließ sich nicht bestätigen. Wähle erneut.",
   "software_choice_check": "Beschreibung · Unterstützung prüfen",
   "software_choice_clear": "Dateiauswahl aufheben",
   "software_choice_cpu": "CPU-Architektur",

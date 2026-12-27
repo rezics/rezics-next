@@ -16259,6 +16259,7 @@
   "software_alt_system": "作業系統",
   "software_alt_task": "用途或功能",
   "software_choice_blocked": "選擇前請檢查版本、應用程式、所需授權條款的來源及檔案資訊衝突。",
+  "software_choice_changed": "無法確認先前儲存的版本與檔案之間的關聯。請重新選擇。",
   "software_choice_check": "說明 · 支援情況待查證",
   "software_choice_clear": "清除檔案選擇",
   "software_choice_cpu": "CPU 架構",

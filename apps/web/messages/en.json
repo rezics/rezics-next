@@ -16259,6 +16259,7 @@
   "software_alt_system": "Operating system",
   "software_alt_task": "Task or feature",
   "software_choice_blocked": "Check the release version, application, requested license source and file conflicts before choosing.",
+  "software_choice_changed": "The saved link between this release and file could not be confirmed. Choose again.",
   "software_choice_check": "Description · verify support",
   "software_choice_clear": "Clear file choice",
   "software_choice_cpu": "CPU architecture",

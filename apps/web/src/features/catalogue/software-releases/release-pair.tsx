@@ -153,7 +153,11 @@ export function FileChoice({
         <>
           {file && (
             <p role="status" tabIndex={-1}>
-              {withdrawn.has(file.id) ? m.software_file_unavailable({}, o) : m.software_file_missing({}, o)}
+              {withdrawn.has(file.id)
+                ? m.software_file_unavailable({}, o)
+                : decision
+                  ? m.software_choice_changed({}, o)
+                  : m.software_file_missing({}, o)}
             </p>
           )}
           <p className="text-sm text-muted-foreground">{m.software_pair_pick_file({}, o)}</p>

@@ -16259,6 +16259,7 @@
   "software_alt_system": "Système d’exploitation",
   "software_alt_task": "Tâche ou fonctionnalité",
   "software_choice_blocked": "Vérifiez la version, l’application, la source de la licence demandée et les conflits de fichier avant de choisir.",
+  "software_choice_changed": "Le lien enregistré entre cette version et le fichier n’a pas pu être confirmé. Choisissez à nouveau.",
   "software_choice_check": "Description · prise en charge à vérifier",
   "software_choice_clear": "Annuler le choix du fichier",
   "software_choice_cpu": "Architecture du processeur",
