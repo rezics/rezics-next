@@ -24,6 +24,11 @@ test('only unrelated native statements can be unresolved during Book filter repa
   const unresolved = (id: string) => ({ indexed: null, statement: { property: { id } } });
   const unrelated = unresolved('schema:illustrator');
   expect(hasDispatchableRepairCoverage([unrelated], scope)).toBe(true);
+  const publication = { ...scope, capture: { ...capture, populationCoverage: 'intrinsic-v2' as const } };
+  const genre = unresolved('schema:genre');
+  expect(hasDispatchableRepairCoverage([genre], scope)).toBe(true);
+  expect(hasDispatchableRepairCoverage([genre], publication)).toBe(false);
+  expect(hasDispatchableRepairCoverage([unrelated], publication)).toBe(true);
   for (const key of [...capture.overflowProperties!, 'schema:name', 'schema:alternateName', 'schema:inLanguage']) {
     expect(hasDispatchableRepairCoverage([unrelated, unresolved(key)], scope)).toBe(false);
   }
