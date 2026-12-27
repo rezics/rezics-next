@@ -1,3 +1,5 @@
+import { managedAddress, managedHref, sharedManagedHref } from './realm-community/managed-address';
+import { linkedSubjectAddress, classificationHref } from './realm-community/linked-subject-address';
 import { useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
 import { BellIcon, MessageSquareIcon, PlusIcon, UserPlusIcon } from 'lucide-react';
@@ -20,6 +22,19 @@ import type { CommunityVisitApplication } from './contract/visit';
 export type RealmFollowSession = 'unknown' | 'unavailable' | 'signed-out' | 'signed-in';
 
 const emptyFollow = { following: false, entry: null };
+
+export function discussionStartReturn(returnTo: string, realmId: string, locale: string, privateVisit: boolean) {
+  const home = `/${locale}${realmHomePath(realmId)}`;
+  const { searchParams, hash } = new URL(returnTo, 'https://rezics.invalid');
+  if (hash || searchParams.get('view') !== 'classification') return home;
+  const managed = managedAddress(searchParams);
+  if (managed) return privateVisit ? managedHref(home, managed) : sharedManagedHref(home, managed);
+  if (searchParams.has('source')) return home;
+  const linked = linkedSubjectAddress(searchParams);
+  if (linked.expired) return home;
+  const { directoryCursor, threadCursor, ...selection } = linked;
+  return classificationHref(home, privateVisit ? linked : selection);
+}
 
 export function RealmHomeActions({
   targetId,
@@ -64,7 +79,7 @@ export function RealmHomeActions({
   function startDiscussion() {
     if (!discussion?.current()) return null;
     const { viewer, actions } = discussion.observation;
-    const home = `/${locale}${realmHomePath(targetId)}`;
+    const home = discussionStartReturn(returnTo, targetId, locale, session === 'signed-in');
     const label = (
       <>
         <PlusIcon aria-hidden="true" />

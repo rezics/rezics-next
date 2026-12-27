@@ -1,5 +1,6 @@
+import { readDiscussionForm, realmWithForm, optionId } from './helpers/discussion-form';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { fromMarkdown, fromPlainText } from '@rezics/document';
 import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
@@ -8,6 +9,7 @@ import { admittedOwnDraftAction, type OwnDraftReader, type OwnDraftWriteInput } 
 import type { RevisedPost } from '../src/threads/actions';
 import { accountId, footnoteDocument, identity, mountOwnDrafts, row, selected } from './own-drafts-fixture';
 
+mock.module('../src/threads/discussion-form-transport', () => ({ readDiscussionForm }));
 test('native command advice belongs to the selected author, resource and revision', () => {
   const entry = row();
   for (const action of ['edit', 'publish', 'erase'] as const) {
@@ -94,7 +96,13 @@ test('erase review retries the same uncertain intent and readback does not claim
 test('server and browser footnotes survive explicit source submission and later current readback', async () => {
   const mediaId = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
   const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000012';
-  const entry = row({ mediaIds: [mediaId], subjectIds: [subjectId], language: 'ja', licence: 'CC-BY-4.0' });
+  const entry = row({
+    board: { ...row().board, realmId: realmWithForm },
+    mediaIds: [mediaId],
+    subjectIds: [subjectId],
+    language: 'ja',
+    licence: 'CC-BY-4.0',
+  });
   const body = fromMarkdown(
     '## Published current body\n\n> Current quotation\n\n- Current list item\n\nBefore >!Current secret!< after.\n\n```ts\nconst current = true;\n```\n\nSee [^Current-1].\n\n[^Current-1]: Current citation',
     'blocks',
@@ -170,6 +178,7 @@ test('server and browser footnotes survive explicit source submission and later 
     expect(fixture.host.textContent).toContain(shortenIdentifier(subjectId));
     expect(fixture.host.textContent).toContain('ja');
     await fixture.click('Save changes');
+    expect(writes[0]).not.toHaveProperty('classification');
     expect(writes[0]).toMatchObject({
       action: 'save',
       postId: entry.id,
@@ -198,10 +207,15 @@ test('server and browser footnotes survive explicit source submission and later 
     await fixture.click('Inspect draft privately');
     expect(fixture.host.textContent).toContain('Footnote Browser-1');
     await fixture.click('Use browser-saved body in editor');
+    const send = fixture.host.querySelector<HTMLButtonElement>('button[value="publish"]')!;
+    expect(send.disabled).toBe(true);
+    await act(async () => fixture.host.querySelector<HTMLElement>('label[for$="' + optionId + '"]')!.click());
+    expect(send.disabled).toBe(false);
     await fixture.click('Publish');
     expect(writes).toHaveLength(2);
     expect(writes[1]).toMatchObject({
       action: 'publish',
+      classification: { policyRevision: 7, choices: [optionId] },
       postId: entry.id,
       threadId: entry.threadId,
       revisionId: entry.revisionId,

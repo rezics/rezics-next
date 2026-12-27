@@ -1,4 +1,5 @@
 import { afterAll, expect, mock, test } from 'bun:test';
+import { discussionForm } from './helpers/discussion-form';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 
@@ -44,6 +45,7 @@ mock.module('../src/kernel/client', () => ({
           return Response.json({ realm: { realmId, title: 'Readers', state: 'active' } });
         if (url.pathname === `/v1/publication-places/${realmId}/threads`)
           return Response.json({ placeId: realmId, pinnedThreads: [], threads: [], next: null });
+        if (url.pathname === `/v1/realms/${realmId}/discussionForm`) return Response.json(discussionForm(realmId));
         if (url.pathname === `/v1/realms/${realmId}/discussionSubjects`) {
           if (discoveryStatus === 403) return Response.json({ code: 'denied' }, { status: discoveryStatus });
           if (discoveryStatus === 400) return Response.json({ code: 'invalid_cursor' }, { status: discoveryStatus });
@@ -119,4 +121,21 @@ test('the Subject read passes both positions intact and distinguishes cursor exp
   discoveryStatus = 403;
   expect(await readDiscussionSubjects({ data })).toEqual({ kind: 'denied', refreshExposure: true });
   expect(reads).toHaveLength(3);
+});
+
+test('the posting form requires the exact prepared account without reading the managed directory', async () => {
+  const { readDiscussionForm } = await import('../src/threads/discussion-form-transport');
+  const data = { realmId, accountId: subject, locale };
+  reads.length = 0;
+  activeSubject = 'replacement';
+  expect(await readDiscussionForm({ data })).toEqual({ kind: 'unavailable' });
+  expect(reads).toHaveLength(0);
+  activeSubject = subject;
+  expect(await readDiscussionForm({ data })).toEqual({ kind: 'ready', page: discussionForm(realmId) });
+  expect(reads).toHaveLength(1);
+  const request = reads[0]!;
+  expect(new URL(request.url).pathname).toBe('/v1/realms/' + realmId + '/discussionForm');
+  expect(new URL(request.url).search).toBe('');
+  expect(request.headers.get('authorization')).toBe('Bearer prepared-reader');
+  expect(cacheControl).toBe('private, no-store');
 });

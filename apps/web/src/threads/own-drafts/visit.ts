@@ -78,6 +78,7 @@ export const ownDraftNativeCommandTransport: OwnDraftCommandTransport = {
         licence: input.licence,
         subjectIds: [...input.subjectIds],
         visibility: input.visibility,
+        ...(input.visibility === 'published' && input.classification ? { classification: input.classification } : {}),
         idempotencyKey: input.idempotencyKey,
       },
       headers: { 'X-CSRF-Token': csrfToken },
@@ -87,6 +88,7 @@ export const ownDraftNativeCommandTransport: OwnDraftCommandTransport = {
   },
   write(input, csrfToken, signal) {
     const data = {
+      ...(input.action === 'publish' && input.classification ? { classification: input.classification } : {}),
       postId: input.postId,
       body: input.body,
       revisionId: input.revisionId,

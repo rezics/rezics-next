@@ -1,3 +1,4 @@
+import { useDiscussionForm } from '../threads/discussion-form';
 import { RevisionReference } from './version-reference';
 import { RealmName, type RealmChoice } from '../community/realm-picker';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
@@ -145,7 +146,7 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
   const options = { locale: getLocale() };
   const heading = useDecisionFocus();
   const confirmationId = useId();
-  const [confirmed, setConfirmed] = useState(false);
+  const [consent, setConsent] = useState<{form:object | undefined} | null>(null);
   const isCurrent = useCallback(() => controller.snapshot().review === review, [controller, review]);
   const snapshot = review.articleSnapshot!;
   const labels = snapshot.licence === 'LicenseRef-rezics-terms' && presentation?.licenceLabel === undefined
@@ -154,6 +155,11 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
   const sending = state.operation === 'publish';
   const unresolved = controller.hasUnresolvedCommand();
   const blocked = Boolean(state.operation) || unresolved;
+  const form = useDiscussionForm({
+    realmId:snapshot.realm?.id, accountId:snapshot.realm?.accountId ?? '',
+    current:()=>controller.current() && isCurrent(), disabled:blocked, promotion:true,
+  });
+  const confirmed = consent !== null && consent.form === form.observation && form.ready;
   const selected = state.selected;
   const unsaved = selected?.dirty || selected?.snapshotPending || selected?.invalid || selected?.uploading;
   const title = review.entries[0]!.title.trim() || m.own_drafts_no_title({}, options);
@@ -196,6 +202,7 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
           </dl>
           <ExactVersionFacts exact={review.entries[0]!.document} />
         </ResourceDetails>
+        {form.control}
         {sending ? (
           <p role="status">{m.studio_article_sending({}, options)}</p>
         ) : unresolved ? (
@@ -218,8 +225,8 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
               <Checkbox
                 id={confirmationId}
                 checked={confirmed}
-                disabled={blocked}
-                onCheckedChange={(checked) => setConfirmed(checked)}
+                disabled={blocked || !form.ready}
+                onCheckedChange={(checked) => setConsent(checked && form.ready ? {form:form.observation} : null)}
               />
               <span>{m.studio_account_confirm({}, options)}</span>
             </label>
@@ -236,7 +243,7 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
             className={control}
             disabled={!confirmed || blocked || Boolean(unsaved)}
             onClick={() => {
-              if (isCurrent()) void controller.publish();
+              if (confirmed && isCurrent()) void controller.publish(form.classification);
             }}
           >
             {m.studio_release_publish_article({}, options)}

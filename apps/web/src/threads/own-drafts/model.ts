@@ -1,3 +1,4 @@
+import type { OpeningClassification } from '../opening-classification';
 import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { CurrentPost, EditFailure, RevisedPost, ThreadCreated, WriteFailure } from '../actions';
@@ -27,6 +28,7 @@ export type OwnDraftSelection = Readonly<{
 export type OwnDraftWriteAction = 'save' | 'publish';
 export type OwnDraftWriteInput = Readonly<{
   action: OwnDraftWriteAction;
+  classification?: OpeningClassification;
   title?: string;
   postId: string;
   threadId: string;
@@ -45,6 +47,7 @@ export type OwnDraftStudioCreateInput = Readonly<{
   idempotencyKey: string;
 }>;
 export type OwnDraftStudioRevisionInput = Readonly<{
+  classification?: OpeningClassification;
   postId: string;
   body: DocumentSnapshot;
   revisionId: string;

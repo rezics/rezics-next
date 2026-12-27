@@ -1,3 +1,4 @@
+import { readDiscussionForm, realmWithForm, optionId } from './helpers/discussion-form';
 import { deferReviewRatings } from './helpers/review-rating-reader';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { fromPlainText } from '@rezics/document';
@@ -11,6 +12,7 @@ import type { startThread } from '../src/threads/actions';
 import type { SessionEnv } from '../src/session/client';
 
 // Exercise the real QueryClient, admission adapter, reader preparation and composition.
+mock.module('../src/threads/discussion-form-transport', () => ({ readDiscussionForm }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -645,6 +647,7 @@ test('the receiving thread command keeps the primary subject separate from addit
     subjectId: id(2),
     subjectIds: [id(3)],
     title: 'Direct opening',
+    classification: { policyRevision: 7, choices: [optionId] },
     idempotencyKey: crypto.randomUUID(),
     body: fromPlainText('A response in the same Realm.'),
     mediaIds: [id(4)],
@@ -666,6 +669,7 @@ test('the receiving thread command keeps the primary subject separate from addit
     subjectId: draft.subjectId,
     subjectIds: draft.subjectIds,
     mediaIds: draft.mediaIds,
+    classification: draft.classification,
     body: draft.body,
     visibility: 'published',
   });
@@ -980,3 +984,35 @@ test('the discussion composer publishes a poll without fabricated commentary', a
     client.clear();
   }
 }, 15_000);
+
+test('a required Realm assignment gates a direct publication and stays frozen through an uncertain retry', async () => {
+  const client = await queryClientWith(ownerA);
+  const { page } = await preparePage(client, { placeId: realmWithForm, preparedSubject: ownerA.subject });
+  const browser = await mountCompositions(client, [{ key: 'classified', page }]);
+  const { m } = await import('../src/paraglide/messages.js');
+  try {
+    await browser.render();
+    const choice = () => browser.host.querySelector<HTMLElement>('label[for$="' + optionId + '"]');
+    await browser.settle(() => !!choice() && !!browser.editor());
+    await browser.fill('Parallel editions', 'An opening about two translations.');
+    await browser.submit();
+    expect(browser.writes).toHaveLength(0);
+    await act(async () => browser.user.click(choice()!));
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 1);
+    const original = browser.writes[0]!;
+    expect(original.data).toMatchObject({ classification: { policyRevision: 7, choices: [optionId] }, subjectIds: [] });
+    await act(async () => original.work.resolve({ ok: false, reason: 'unavailable' }));
+    const retry = () =>
+      Array.from(browser.host.querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === m.thread_recovery_retry_original(),
+      );
+    await browser.settle(() => !!retry());
+    await act(async () => browser.user.click(retry()!));
+    await browser.settle(() => browser.writes.length === 2);
+    expect(browser.writes[1]!.data).toEqual(original.data);
+  } finally {
+    await browser.dispose();
+    client.clear();
+  }
+});

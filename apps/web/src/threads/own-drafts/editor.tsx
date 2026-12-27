@@ -1,3 +1,4 @@
+import { useDiscussionForm } from '../discussion-form';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
@@ -57,6 +58,16 @@ export function OwnDraftEditor({
   useLayoutEffect(() => {
     if (current()) sourceHeading.current?.focus();
   }, []);
+  const allowPublish =
+    lockedThread !== entry.threadId && !!admittedOwnDraftAction(entry, identity.accountId, 'publish');
+  const publication = useDiscussionForm({
+    realmId:
+      allowPublish && entry.kind === 'discussion' && entry.documentKind === 'opening' ? entry.board.realmId : null,
+    accountId: identity.accountId,
+    current,
+    promotion: true,
+    disabled: !!uncertain,
+  });
   const body = source === 'browser' ? browserWriting?.payload.body : selection.post.body;
   if (!body) return null;
   const mediaIds = source === 'server' ? entry.mediaIds : [];
@@ -117,6 +128,9 @@ export function OwnDraftEditor({
         const result = await commands.write(
           {
             action: writeAction,
+            ...(writeAction === 'publish' && publication.classification
+              ? { classification: publication.classification }
+              : {}),
             postId: entry.id,
             threadId: entry.threadId,
             body: next,
@@ -165,6 +179,7 @@ export function OwnDraftEditor({
         initialTitle={initialTitle}
         initialMediaIds={mediaIds}
         ownDraftContext={{
+          publication,
           previewContext: [
             ...(initialTitle === undefined ? [entry.title ?? m.own_drafts_no_title()] : []),
             entry.board.title ?? m.own_drafts_board_unavailable(),
@@ -179,7 +194,7 @@ export function OwnDraftEditor({
         revisionId={selection.revision}
         idempotencyKey={key.current}
         containerId={entry.threadId}
-        allowPublish={lockedThread !== entry.threadId && !!admittedOwnDraftAction(entry, identity.accountId, 'publish')}
+        allowPublish={allowPublish}
         onCancel={onCancel}
         onRevisionReplacement={onRevisionReplacement}
         onSubmit={submit('save')}
