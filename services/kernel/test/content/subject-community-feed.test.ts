@@ -115,6 +115,7 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     const inherited = await world.checked('POST', '/v1/threads', {
       ...opening,
       title: 'General Realm discussion',
+      body: fromPlainText('A discussion of the missing pages.'),
       placeId: realmId,
     });
     for (const contribution of [review, question, newer, inherited])
@@ -273,12 +274,16 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     // A discussion supplied by the community can match without an opening link. Questions still need one.
     const phrase = 'missing chapter in this printing';
     const post = await replyTo(inherited.thread.id, fromPlainText(phrase));
-    async function searchReplies(path: string, selection: { kind: 'all' | 'question' } | { query: string }) {
+    async function searchSelection(
+      path: string,
+      selection: { kind: 'all' | 'question' } | { query: string },
+      criteria: { phrase: string; includeOpenings?: boolean } = { phrase },
+    ) {
       const matches: SelectionSearchPage['matches'] = [];
       const cursors = new Set<string>();
       let cursor: string | undefined;
       for (;;) {
-        const input = { selection, phrase, ...(cursor ? { cursor } : {}) };
+        const input = { selection, ...criteria, ...(cursor ? { cursor } : {}) };
         const page = await world.checked('POST', path, input, 200);
         expect(page.coverage).toBe('current');
         matches.push(...page.matches);
@@ -289,8 +294,8 @@ test('Subject community merges direct and Realm activity and keeps each reading 
         cursor = page.nextCursor;
       }
     }
-    const search = (kind: 'all' | 'question') => searchReplies(`${feed}-search`, { kind });
-    const board = (query: string) => searchReplies(`/v1/publication-places/${realmId}/discussion-search`, { query });
+    const search = (kind: 'all' | 'question') => searchSelection(`${feed}-search`, { kind });
+    const board = (query: string) => searchSelection(`/v1/publication-places/${realmId}/discussion-search`, { query });
     const expectedReply = {
       threadId: inherited.thread.id,
       postId: post.id,
@@ -301,6 +306,29 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     expect(await search('question')).toEqual([]);
     expect(await board('General Realm')).toMatchObject([expectedReply]);
     expect(await board('Direct')).toEqual([]);
+
+    // Only the opening body can preserve a match across a later title change.
+    const suggestions = await searchSelection(
+      `${feed}-search`,
+      { kind: 'all' },
+      { phrase: 'discussion', includeOpenings: true },
+    );
+    expect(suggestions).toEqual([
+      {
+        kind: 'opening',
+        threadId: inherited.thread.id,
+        title: inherited.thread.title,
+        postId: inherited.thread.firstPost.id,
+        revisionId: inherited.thread.firstPost.revisionId,
+        excerpt: 'A discussion of the missing pages.',
+      },
+      {
+        kind: 'title',
+        threadId: discussion.thread.id,
+        title: discussion.thread.title,
+        excerpt: 'Direct discussion',
+      },
+    ]);
 
     await world.checked('PUT', config, { revision, sourceRealmIds: [], officialRealmId: realmId }, 200);
     await world.checked('GET', `${feed}?limit=3&cursor=${cursor}`, undefined, 400);

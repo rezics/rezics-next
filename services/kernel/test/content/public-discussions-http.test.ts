@@ -381,6 +381,7 @@ test('a reader finds a late nested reply in the fifth discussion selected by sec
       ],
     });
     const match = found.matches[0]!;
+    if (match.kind !== 'reply') throw new Error('Expected a reply with a Post location');
     expect(match.excerpt).not.toContain('concealed detail');
     const thread = '/v1/threads/' + match.threadId;
     const location = await w.checked('GET', thread + '/posts/' + match.postId + '/location', undefined, 200, viewer);
@@ -418,11 +419,14 @@ test('a reader finds a late nested reply in the fifth discussion selected by sec
       { selection, phrase: 'cache recovery', includeOpenings: true },
       200,
     );
-    expect(suggestions.matches).toMatchObject([
-      { kind: 'opening', threadId: first.id, postId: first.firstPost.id, revisionId: first.firstPost.revisionId },
+    expect(suggestions.matches).toEqual([
+      {
+        kind: 'title',
+        threadId: first.id,
+        title: 'x'.repeat(511) + '🦊',
+        excerpt: expect.stringContaining('Cache recovery'),
+      },
     ]);
-    expect(suggestions.matches[0].title).toBe('x'.repeat(511) + '🦊');
-    expect(suggestions.matches[0].excerpt).toContain('Cache recovery');
     const byTitle = await w.checked('GET', realm + '/discussionClassifications?query=cache%20recovery', undefined, 200);
     expect(byTitle.discussions.map((row: { id: string }) => row.id)).toEqual([first.id]);
 
@@ -466,7 +470,7 @@ test('a reader finds a late nested reply in the fifth discussion selected by sec
       },
       31 + 12 + 1,
     );
-    expect(continued.matches.map((match) => match.postId)).toEqual(attempts);
+    expect(continued.matches.map((match) => (match.kind === 'reply' ? match.postId : null))).toEqual(attempts);
     expect((await w.checked('POST', managed, { ...query, cursor: expired }, 400)).code).toBe('invalid_cursor');
   } finally {
     await w.close();
