@@ -479,7 +479,7 @@ test('a continued Subject search asks for openings only when the selected discus
     const host = document.body.appendChild(document.createElement('main'));
     const root = createRoot(host);
     const { client } = feedClient({
-      feed: { entries: [], next: 'more' },
+      feed: { entries: [], entry, next: 'more' },
       realms: { realms: [], next: null },
     });
     const search = spyOn(transport, 'searchSubject').mockResolvedValue({

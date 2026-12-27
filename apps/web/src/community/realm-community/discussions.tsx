@@ -12,7 +12,11 @@ import { browserObservation, browserSessionOwner, useReaderVisit } from '../../r
 import { useSession } from '../../session/query';
 import { PageHeading } from '../../shell/page-heading';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
-import { discussionFilters, type DiscussionFiltersValue } from '../../threads/discussion-filter-values';
+import {
+  canSearchBoardReplies,
+  discussionFilters,
+  type DiscussionFiltersValue,
+} from '../../threads/discussion-filter-values';
 import { DiscussionFilters } from '../../threads/discussion-filters';
 import { DiscussionActions } from '../../threads/discussion-actions';
 import { DiscussionRows } from '../../threads/discussion-rows';
@@ -133,7 +137,7 @@ function RealmWindow({ realmId, search }: RealmList) {
   const href = (order = sort, next?: string) => realmDiscussionsHref(locale, realmId, order, next, filters);
   const returnHref = href(sort, cursor);
   const filterHref = (next: DiscussionFiltersValue) => realmDiscussionsHref(locale, realmId, sort, undefined, next);
-  const replyOrigin = !viewer || session.csrfToken ? rowOrigin : undefined;
+  const replyOrigin = canSearchBoardReplies(filters) && (!viewer || session.csrfToken) ? rowOrigin : undefined;
   const replies = useDiscussionReplyRecovery({
     filters,
     href: filterHref,
@@ -257,6 +261,7 @@ function RealmWindow({ realmId, search }: RealmList) {
         >
           {replyOrigin && page.state === 'ready' ? (
             <SelectionSearch
+              intent="replies"
               initialText={replies.initialText}
               key={replyOrigin.key}
               read={(request) =>

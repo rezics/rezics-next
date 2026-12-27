@@ -5,7 +5,7 @@ export function subjectReplyStatus(value: unknown) {
   return subjectReplyStatuses.find((status) => status === value);
 }
 
-/** Both the feed and private reply search use this selection. The Realm only chooses where to publish. */
+/** Both the feed and private search use this selection. The Realm only chooses where to publish. */
 export function subjectDiscussionSelection(
   view: 'discussion' | 'questions',
   sort: 'newest' | 'oldest' | 'active' | undefined,

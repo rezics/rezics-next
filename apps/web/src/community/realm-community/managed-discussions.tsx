@@ -409,8 +409,9 @@ function Results({
           href={sharedManagedHref(path, query)}
         />
       </DiscussionToolbar>
-      {replySearch ? (
+      {replySearch && query.replyStatus !== 'no-replies' ? (
         <SelectionSearch
+          intent="replies"
           key={replySearch.key}
           read={(request) =>
             searchManagedDiscussions({
@@ -621,7 +622,7 @@ function ManagedDiscussions({ realm, params, coverSrc, onPrivateRead }: Props & 
     href: () => managedHref(path, remaining),
     returnHref: managedHref(path, query),
     reader,
-    origin: replySearch,
+    origin: query?.replyStatus === 'no-replies' ? undefined : replySearch,
     loading: updating || !settled,
   });
   const navigation = useDiscoveryNavigation(owner, request ? resultCurrent : current, settled, 'classification');

@@ -2,13 +2,14 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { XIcon } from 'lucide-react';
-import { useCallback, useId, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ComponentProps, type SyntheticEvent } from 'react';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import { sessionCsrfToken } from '../reader/lifetime';
 import { ConversationInspection } from './conversation-presentation';
 import { discussionQueryLimit } from './discussion-filter-values';
 import { replySearchTerm } from './reply-search-page';
+import { normalizeReplyText } from './reply-search-projection';
 import { firstReplyPosition, ReplySearchResults, type ReplyPosition, type SelectionPage } from './reply-search-results';
 import type { SelectionSearchReader, SelectionSearchResult } from './selection-search-read';
 
@@ -16,22 +17,25 @@ type Props = {
   viewerId: string | null;
   locale: string;
   read: SelectionSearchReader;
+  intent: 'replies' | 'openings' | 'all';
   isCurrent(): boolean;
   placeReturn?: string | undefined;
-  subjectReturn?: string | ((hit: { threadId: string }) => string | undefined) | undefined;
+  subjectReturn?: ComponentProps<typeof ReplySearchResults>['subjectReturn'];
   initialText?: string | undefined;
   onResume?: (() => void) | undefined;
   scope?: 'selection' | 'place';
 };
 
+function searchTitle({ intent, scope }: Props) {
+  if (intent === 'openings') return m.rcm_search();
+  if (intent === 'replies') return m.thread_search_replies();
+  return scope === 'place' ? m.selection_search_place() : m.selection_search_answers();
+}
+
 /** One mounted selection owns private text, excerpts and previous positions. Closing retires all three. */
 export function SelectionSearch(props: Props) {
   const [open, setOpen] = useState(!!props.initialText && !props.onResume);
-  const title = props.onResume
-    ? props.scope === 'place'
-      ? m.selection_search_place()
-      : m.selection_search_answers()
-    : m.thread_search_replies();
+  const title = searchTitle(props);
   const [recovered, setRecovered] = useState(props.initialText);
   function toggle(value: boolean) {
     if (!value) setRecovered(undefined);
@@ -61,6 +65,7 @@ function SearchWindow({
   locale,
   isCurrent,
   read,
+  intent,
   initialText,
   label,
   close,
@@ -142,7 +147,7 @@ function SearchWindow({
               viewerId,
               locale,
               phrase: text,
-              includeOpenings: !!onResume,
+              includeOpenings: intent !== 'replies',
               ...(position.cursor ? { cursor: position.cursor } : {}),
             },
             signal,
@@ -158,7 +163,13 @@ function SearchWindow({
     pending.current = null;
     if (!current() || result.state === 'denied' || (viewerId && token !== sessionCsrfToken())) return retire();
     if (result.state !== 'ready') return setPage({ position, result });
-    const { matches, nextCursor: next, coverage } = result.page;
+    const { nextCursor: next, coverage } = result.page;
+    // Prefer the readable title when it contains the phrase. A long title can match beyond its label.
+    const matches = result.page.matches.map((hit) =>
+      hit.kind === 'title' && normalizeReplyText(hit.title).toLowerCase().includes(query)
+        ? { ...hit, excerpt: hit.title }
+        : hit,
+    );
     if (next && (next === position.cursor || position.previous.includes(next)))
       return setPage({ position, result: { state: 'expired' } });
     setPage({ position, result: { state: 'ready', matches, next, coverage } });
@@ -177,7 +188,7 @@ function SearchWindow({
           void search(firstReplyPosition);
         }}
       >
-        <Label htmlFor={id}>{onResume ? m.selection_search_phrase() : m.gapreplysearch_field()}</Label>
+        <Label htmlFor={id}>{intent === 'replies' ? m.gapreplysearch_field() : m.selection_search_phrase()}</Label>
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <Input
@@ -216,7 +227,7 @@ function SearchWindow({
           </Button>
         </div>
         <p id={id + '-hint'} className="text-sm text-muted-foreground">
-          {onResume ? m.selection_search_writer_hint() : m.selection_search_hint()}
+          {intent === 'all' ? m.selection_search_writer_hint() : m.selection_search_hint()}
         </p>
       </form>
       <ReplySearchResults

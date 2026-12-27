@@ -1325,7 +1325,7 @@
   "selection_search_place": "Rechercher dans les discussions précédentes de cet espace",
   "selection_search_phrase": "Texte à rechercher",
   "selection_search_writer_hint": "Recherchez dans les titres, les messages d’ouverture et les réponses. Seul le texte ci-dessus est envoyé au lancement de la recherche. Les résultats s’ouvrent dans un nouvel onglet.",
-  "selection_search_hint": "Parcourez toutes les réponses qui correspondent à vos filtres, page par page. Les spoilers sont exclus. Le texte recherché ne figure pas dans les liens partagés.",
+  "selection_search_hint": "Parcourez les résultats filtrés page par page. Les spoilers sont exclus. Le texte recherché ne figure pas dans les liens partagés.",
   "board_discussion_search_restart_help": "Cette page n’est plus disponible. Relancez la même recherche pour afficher les résultats actuels.",
   "board_discussion_search_scope": "Messages d’ouverture",
   "board_discussion_search_sparse": "Aucun résultat sur cette page. Consultez la page suivante.",

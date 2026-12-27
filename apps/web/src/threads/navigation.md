@@ -35,8 +35,8 @@ include an Open queue, a locked duplicate, a question with a workaround and a lo
 Global discussions open at `/discussions`. Realm discussions open from Realm Home. Both enter the ordinary
 Thread route. Both feeds show the current order in a single shared sort selector. Each menu item keeps its route and filters.
 Keep Start and the notification bell beside the heading. Group secondary actions in More. Show opening
-search and question filters on demand. A filtered address always exposes its form and reset. Reply search
-has a separate scope and remains independently reachable. Show a single question state and a compact byline.
+search and question filters on demand. A filtered address always exposes its form and reset. Offer
+separate reply search unless the selection excludes replies. Show a single question state and a compact byline.
 Global keeps the place visible above title, author and excerpt rows. On a phone the excerpt can wrap to
 two lines. Both listings offer New, Hot, Latest visible activity and Oldest, opening search and a question status selector
 when Content supplies that projection. Opening searches accept up to 256 UTF-16 code units. Changing the order
@@ -258,9 +258,15 @@ The order and status stay with the list when opening a hit. A question can show 
 revision below its opening while the latest reply and a private search lead to different posts.
 [Compare two readers of the same question](../stories/subjects/community/composed-discussion-review.stories.tsx).
 
-A submitted title or opening phrase narrows the eligible discussions. Searching replies
-adds a separate condition on those discussions. When an opening search misses, **Search
-replies instead** removes just the opening phrase, starts at the beginning and offers
+With **No visible replies**, choose [**Search titles and opening posts**](../stories/book/works/dream-of-the-red-chamber.stories.tsx)
+on a Subject. The private search starts at the beginning of the selection. A title match opens
+the current Thread. A match in the opening body also offers **Open matched version**.
+Returning targets the opening or question on the original page when present. Boards and Realm
+classifications keep their existing opening search and omit both reply actions under this filter.
+
+A submitted title or opening phrase narrows the eligible discussions. When the selection allows
+replies, searching them adds a separate condition on those discussions. After an opening search
+misses, **Search replies instead** removes just the opening phrase, starts at the beginning and offers
 the same text privately. Check the filters and submit. The [Global example](../stories/community/discussions/global-discussions.stories.tsx)
 keeps the accepted-answer filter. History retains the original opening query.
 
@@ -268,11 +274,11 @@ The [publication and Subject sources](../../../../services/kernel/src/content/di
 use publication order for traversal, even when returning to a changing ranking. The
 [Realm selection](../../../../services/kernel/src/content/managed-search.md) uses its
 own ordered source. Each step can stop inside a long conversation. Follow **Next page**
-after a short or empty window. A result offers the current Post and the exact matching
+after a short or empty window. A reply match offers the current Post and the exact matching
 revision. Open either in another tab. A Subject link returns to the originating window,
 using its specific row when present. A Thread beyond that window returns to the feed.
 
-The reply phrase, excerpts and search positions live in the current visit. Closing,
+The private phrase, excerpts and search positions live in the current visit. Closing,
 editing the query or changing the reader drops them and cancels pending reads. Opening
 the result repeats current access checks. Saving or sharing the discussion list carries
 only its own selection.

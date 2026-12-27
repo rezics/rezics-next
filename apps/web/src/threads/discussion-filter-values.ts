@@ -6,6 +6,10 @@ export type DiscussionFiltersValue = {
   questionStatus?: BoardQuestionStatus;
 };
 
+export function canSearchBoardReplies(filters: DiscussionFiltersValue) {
+  return filters.questionStatus !== 'no-public-replies';
+}
+
 // Leave room for the native cursor and encoded listing address on Thread and revision links.
 export const discussionQueryLimit = 256;
 
