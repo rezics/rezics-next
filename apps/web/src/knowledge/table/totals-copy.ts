@@ -8,7 +8,8 @@ export const totalsCopy = {
     known: 'Known',
     missing: 'Blank',
     scope: 'All matching records across every page, regardless of selection.',
-    hint: 'Choose a number to inspect its records. A dash means no known counts.',
+    hint: 'Choose a number to inspect its records.',
+    dash: 'A dash means no known counts.',
     outside: 'Outside this breakdown',
   },
   'zh-Hans': {
@@ -18,7 +19,8 @@ export const totalsCopy = {
     known: '已填',
     missing: '空白',
     scope: '包含所有页的匹配记录，不受勾选影响。',
-    hint: '选择数字查看对应记录。横线表示没有已知数值。',
+    hint: '选择数字查看对应记录。',
+    dash: '横线表示没有已知数值。',
     outside: '已不在此明细中',
   },
   'zh-Hant': {
@@ -28,7 +30,8 @@ export const totalsCopy = {
     known: '已填',
     missing: '空白',
     scope: '包含所有頁面的相符紀錄，不受勾選影響。',
-    hint: '選擇數字查看對應紀錄。橫線表示沒有已知數值。',
+    hint: '選擇數字查看對應紀錄。',
+    dash: '橫線表示沒有已知數值。',
     outside: '已不在此明細中',
   },
   de: {
@@ -38,7 +41,8 @@ export const totalsCopy = {
     known: 'Ausgefüllt',
     missing: 'Leer',
     scope: 'Alle Treffer auf allen Seiten, unabhängig von der Auswahl.',
-    hint: 'Zahl wählen, um zugehörige Einträge zu sehen. Ein Strich bedeutet, dass Zahlen fehlen.',
+    hint: 'Zahl wählen, um zugehörige Einträge zu sehen.',
+    dash: 'Ein Strich bedeutet, dass Zahlen fehlen.',
     outside: 'Außerhalb dieser Aufschlüsselung',
   },
   fr: {
@@ -48,7 +52,8 @@ export const totalsCopy = {
     known: 'Renseignés',
     missing: 'Vides',
     scope: 'Tous les résultats de toutes les pages, indépendamment de la sélection.',
-    hint: 'Choisissez un nombre pour voir les fiches correspondantes. Un tiret indique qu’aucun nombre n’est connu.',
+    hint: 'Choisissez un nombre pour voir les fiches correspondantes.',
+    dash: 'Un tiret indique qu’aucun nombre n’est connu.',
     outside: 'Hors de ce détail',
   },
   es: {
@@ -58,7 +63,8 @@ export const totalsCopy = {
     known: 'Con datos',
     missing: 'Vacíos',
     scope: 'Todos los resultados de todas las páginas, independientemente de la selección.',
-    hint: 'Elige un número para ver sus registros. Una raya indica que no hay cantidades conocidas.',
+    hint: 'Elige un número para ver sus registros.',
+    dash: 'Una raya indica que no hay cantidades conocidas.',
     outside: 'Fuera de este desglose',
   },
   ja: {
@@ -68,7 +74,8 @@ export const totalsCopy = {
     known: '入力済み',
     missing: '空欄',
     scope: '選択に関係なく、全ページの該当記録を集計します。',
-    hint: '数値を選ぶと該当する記録を確認できます。横線は数値が未入力の状態です。',
+    hint: '数値を選ぶと該当する記録を確認できます。',
+    dash: '横線は数値が未入力の状態です。',
     outside: 'この内訳の対象外',
   },
   ko: {
@@ -78,7 +85,8 @@ export const totalsCopy = {
     known: '입력됨',
     missing: '빈칸',
     scope: '선택 여부와 관계없이 모든 페이지의 일치하는 기록을 포함합니다.',
-    hint: '숫자를 선택하면 해당 기록을 볼 수 있습니다. 대시는 입력된 수량이 없음을 뜻합니다.',
+    hint: '숫자를 선택하면 해당 기록을 볼 수 있습니다.',
+    dash: '대시는 입력된 수량이 없음을 뜻합니다.',
     outside: '이 내역에서 제외됨',
   },
 } satisfies Record<Locale, Record<string, string>>;

@@ -4,7 +4,7 @@ import { noteKind } from './note-review';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { knowledgeActionLink } from '../workspace';
 import { m } from '../../paraglide/messages.js';
-import { optionLabel, propertyLabel } from './labels';
+import { answerLabel, optionLabel, propertyLabel } from './labels';
 import { groupValue } from './totals';
 import { stages, withAnswer, type Property, type Study, type View } from './records';
 import type { TableCopy } from './copy';
@@ -72,13 +72,13 @@ export function StudyViews({
     if (!fields.length) return null;
     return (
       <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        {fields.map(({ key, name }) => (
-          <div className="min-w-0" key={key}>
+        {fields.map((field) => (
+          <div className="min-w-0" key={field.key}>
             <dt className="inline text-muted-foreground">
-              <bdi>{propertyLabel(name, copy)}</bdi> ·{' '}
+              <bdi>{propertyLabel(field.name, copy)}</bdi> ·{' '}
             </dt>
             <dd className="inline font-medium">
-              <bdi>{row.answers?.[key]}</bdi>
+              <bdi>{answerLabel(field, row.answers?.[field.key])}</bdi>
             </dd>
           </div>
         ))}

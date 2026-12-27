@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import { knowledgeControl } from '../workspace';
-import { propertyLabel } from './labels';
+import { answerLabel, propertyLabel } from './labels';
 import { AnswerFields } from './answers';
 import { totalsCopy } from './totals-copy';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -175,9 +175,9 @@ export function describeView(view: View, properties: Property[], copy: TableCopy
   const summary = [
     view.status && copy[view.status],
     view.year,
-    ...properties.map(({ key, name, type }) =>
-      view.where[key] !== undefined
-        ? `${propertyLabel(name, copy)} ${type === 'count' ? '≥' : type === 'text' ? '~' : '='} ${view.where[key]}`
+    ...properties.map((field) =>
+      view.where[field.key] !== undefined
+        ? `${propertyLabel(field.name, copy)} ${field.type === 'count' ? '≥' : field.type === 'text' ? '~' : '='} ${answerLabel(field, view.where[field.key])}`
         : '',
     ),
     view.sort && `${sorts.find((s) => s.value === view.sort)?.label} ${view.descending ? '↓' : '↑'}`,
