@@ -1,5 +1,6 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { identityPeers } from '@rezics/ui/short-identifier';
+import { LocationChanges } from '../plugins/local-game-settings';
 import { Identifier } from './identifier';
 import { editionNames } from './library/model/library-model';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -10,6 +11,7 @@ import { Failure, Pending, useAction, useRemote } from './actions';
 import type { CloudProps } from './cloud-props';
 
 const steps: Record<AgentAction, string> = {
+  repair: 'Save these locations for this installation',
   link: 'Link this installation to the selected Subject',
   favorite: 'Add this installation to local Favorites',
   backup: 'Back up its current saves locally',
@@ -21,18 +23,19 @@ const states: Record<AgentState, string> = {
   running: 'Applying the approved plan…',
   done: 'Plan complete',
   blocked: 'Paused. Review the remaining steps before allowing a retry.',
-  stale: 'The game, collection or Subject changed. Withdraw this offer and review a new match.',
+  stale: 'This plan needs a new review. Withdraw the offer and check the current details.',
   withdrawn: 'Offer withdrawn',
   expired: 'Offer expired',
 };
 
-export function CloudPanel({ api, instance, instances, accountId, openGame }: CloudProps) {
+export function CloudPanel({ api, instance, instances, accountId, openGame, overlaySession }: CloudProps) {
   const [query, setQuery] = useState('');
   const [library, setLibrary] = useState(false);
   const operation = useAction();
   const read = useRemote(useCallback(() => api.readAgentReview(), [api]));
   const offer = read.data?.offer;
   const plan = offer?.plan;
+  const overlay = offer?.available.includes('overlay');
   const target = instances.find((game) => game.id === offer?.instanceId);
   const edition = target ? editionNames(instances).get(target.id) : undefined;
   const peers = identityPeers(
@@ -65,6 +68,23 @@ export function CloudPanel({ api, instance, instances, accountId, openGame }: Cl
       <h2>Agent review</h2>
       <Failure error={read.error} retry={read.reload} />
       {!read.data && read.pending && <Pending>Checking for a plan…</Pending>}
+      {read.data && !offer && instance && overlaySession && (
+        <div className="grid gap-2">
+          <p>
+            Let local agents read Overlay status and recovery advice for the game session started at{' '}
+            {new Date(overlaySession.startedAt).toLocaleTimeString()}. Access lasts up to ten minutes and ends with this
+            session. Agents can’t change settings or open Overlay.
+          </p>
+          <Button
+            className="justify-self-start"
+            variant="outline"
+            disabled={operation.pending}
+            onClick={() => run(() => api.offerAgentOverlay(instance.id, overlaySession.sessionId))}
+          >
+            Share Overlay status
+          </Button>
+        </div>
+      )}
       {read.data &&
         !offer &&
         (instance?.kind === 'visual-novel' ? (
@@ -93,9 +113,11 @@ export function CloudPanel({ api, instance, instances, accountId, openGame }: Cl
               </Button>
             </div>
           </>
-        ) : (
-          <p>Select an installed visual novel to offer it to an agent.</p>
-        ))}
+        ) : instance?.kind === 'local' && !instance.openSource && !overlaySession ? (
+          <p>To offer a repair, open the game’s Settings, choose a new program and select Review locations.</p>
+        ) : !overlaySession ? (
+          <p>Select a visual novel to propose a match or a running game to share its Overlay status.</p>
+        ) : null)}
       {offer && (
         <>
           <div className="section-heading">
@@ -105,14 +127,16 @@ export function CloudPanel({ api, instance, instances, accountId, openGame }: Cl
               </strong>
               {edition && <span className="muted">{edition}</span>}
               {!target && <Identifier value={offer.instanceId} label="Installation" />}
-              <span>
-                Previous link ·{' '}
-                {previous?.title ??
-                  (offer.previous ? <Identifier value={offer.previous} label="Previous link" /> : 'None')}{' '}
-                {previous && peers.has(previous.id) && (
-                  <Identifier value={previous.id} peers={peers.get(previous.id)} label="Previous link" />
-                )}
-              </span>
+              {!!offer.matches.length && (
+                <span>
+                  Previous link ·{' '}
+                  {previous?.title ??
+                    (offer.previous ? <Identifier value={offer.previous} label="Previous link" /> : 'None')}{' '}
+                  {previous && peers.has(previous.id) && (
+                    <Identifier value={previous.id} peers={peers.get(previous.id)} label="Previous link" />
+                  )}
+                </span>
+              )}
             </div>
             {target && (
               <Button variant="outline" onClick={() => openGame(target.id)}>
@@ -121,24 +145,33 @@ export function CloudPanel({ api, instance, instances, accountId, openGame }: Cl
             )}
           </div>
           <p className="muted">Offer ends at {new Date(offer.expiresAt).toLocaleTimeString()}.</p>
-          {!plan && (
-            <p>
-              Ask the agent to run <code>agent-discover</code> and propose a match with <code>agent-plan</code>.
+          {overlay ? (
+            <p role="status">
+              Sharing only this session’s Overlay status. Ask the agent to use <code>agent-discover</code> and{' '}
+              <code>agent-overlay</code>.
             </p>
+          ) : !plan ? (
+            <p>
+              Ask the agent to run <code>agent-discover</code> and propose {offer.repair ? 'this repair' : 'a match'}{' '}
+              with <code>agent-plan</code>.
+            </p>
+          ) : null}
+          {offer.repair && <LocationChanges {...offer.repair} instanceId={offer.instanceId} />}
+          {!!offer.matches.length && (
+            <ul className="rows" aria-label="Public matches">
+              {offer.matches.map(({ id, title }) => (
+                <li key={id} className="row-item row-content">
+                  <div className="row-text wrap-anywhere">
+                    <strong>
+                      {plan?.subjectId === id && 'Proposed · '}
+                      <bdi>{title}</bdi>
+                    </strong>
+                    {peers.has(id) && <Identifier value={id} peers={peers.get(id)} label="Match" />}
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
-          <ul className="rows" aria-label="Public matches">
-            {offer.matches.map(({ id, title }) => (
-              <li key={id} className="row-item row-content">
-                <div className="row-text wrap-anywhere">
-                  <strong>
-                    {plan?.subjectId === id && 'Proposed · '}
-                    <bdi>{title}</bdi>
-                  </strong>
-                  {peers.has(id) && <Identifier value={id} peers={peers.get(id)} label="Match" />}
-                </div>
-              </li>
-            ))}
-          </ul>
           {plan && (
             <>
               <p role="status">{states[plan.state]}</p>
@@ -149,9 +182,11 @@ export function CloudPanel({ api, instance, instances, accountId, openGame }: Cl
                 <p>
                   Installation <Identifier value={offer.instanceId} full label="Installation" />
                 </p>
-                <p>
-                  Proposed game <Identifier value={plan.subjectId} full label="Proposed game" />
-                </p>
+                {plan.subjectId && (
+                  <p>
+                    Proposed game <Identifier value={plan.subjectId} full label="Proposed game" />
+                  </p>
+                )}
                 {offer.previous && (
                   <p>
                     Previous game <Identifier value={offer.previous} full label="Previous game" />
@@ -171,6 +206,12 @@ export function CloudPanel({ api, instance, instances, accountId, openGame }: Cl
                   </li>
                 ))}
               </ol>
+              {offer.repair && plan.state === 'stale' && (
+                <p>Close the game and check the program and folders in Settings before offering the repair again.</p>
+              )}
+              {offer.repair && plan.state === 'done' && (
+                <p>Locations saved. Check the game’s save history before playing.</p>
+              )}
               {plan.state === 'blocked' && (
                 <p>
                   Check the connection, account permissions and game status. Close the game for backups. A retry skips
@@ -199,7 +240,7 @@ export function CloudPanel({ api, instance, instances, accountId, openGame }: Cl
               disabled={operation.pending || plan?.state === 'running'}
               onClick={() => run(() => api.withdrawAgentGame(offer.offerId))}
             >
-              {plan?.state === 'done' ? 'Finish' : 'Withdraw offer'}
+              {overlay ? 'Stop sharing' : plan?.state === 'done' ? 'Finish' : 'Withdraw offer'}
             </Button>
           </div>
           {canApprove && target?.id !== instance?.id && <p>Select the offered installation above to approve.</p>}

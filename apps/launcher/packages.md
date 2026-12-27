@@ -52,4 +52,4 @@ Start with [extension commands](../../docs/launcher/commands.md).
 `extension-debug`. `extension-prepare` tests a packed asset and prepares a local release for review.
 It does not upload the result. `dev-extension` watches a local manifest. Review any expanded permissions
 before restarting. `extension-mcp` serves schema, validation and offline fixtures over standard I/O.
-Use the separate `agent-mcp` server for player-reviewed visual novel plans.
+Use the separate `agent-mcp` server for [player-reviewed operations](../../docs/launcher/commands.md#player-reviewed-agent-commands).

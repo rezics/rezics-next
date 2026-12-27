@@ -327,7 +327,9 @@ folder, save content, journal or local title goes to the agent.
 ### Use the player MCP server
 
 Configure an absolute executable and the desktop profile in a trusted local MCP client. The same
-stdio protocol and frame limit apply. Use the [four reviewed tools](commands.md#player-reviewed-agent-commands).
+stdio protocol and frame limit apply. The [reviewed tools](commands.md#player-reviewed-agent-commands)
+also support a [player-selected local repair](local-game.md#offer-a-repair) or
+[read-only Overlay status](commands.md#read-overlay-status) for one shared session.
 Do not give an agent shell access, a profile directory as a workspace, or the general host script
 command to perform this workflow. Those capabilities would give the caller other ways to operate the profile.
 

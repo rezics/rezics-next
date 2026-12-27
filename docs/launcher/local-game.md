@@ -34,6 +34,22 @@ match a backup's location type. To restore a default-location backup after choos
 clear the override first. To restore a custom-location backup, choose its intended custom folder.
 Check the destination in the restore preview before continuing.
 
+## Offer a repair
+
+To use a local agent, connect your desktop account and close the game. In **Settings**, choose a
+different executable and adjust the working and save folders if needed. Save any unrelated edits
+separately. Choose **Review locations** and check the installation ID and paths. **Save settings**
+still works directly, including offline.
+
+1. Expand **Repair with a local agent** and choose **Offer repair and open Agent review**.
+   Local clients can propose just this repair for ten minutes. Only Launcher shows the paths.
+2. Have the agent [discover the offer and propose the repair](commands.md#local-repair).
+   Confirm the installation and locations in **Agent review**. Choose **Approve plan** to let
+   the agent apply it once, or **Withdraw offer** to decline.
+3. Check for **Plan complete** and open the game to check its save history. If the selection,
+   files or settings changed, withdraw the stale offer and review the new locations in Settings.
+   After a lost connection, check the current paths before offering another repair.
+
 ## Associate an installation
 
 In **Settings**, choose **Installed from** for this installation and optionally link the game to its REZICS
