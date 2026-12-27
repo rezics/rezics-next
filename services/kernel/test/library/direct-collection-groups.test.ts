@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test';
-import { resumeCollection, settleCollection } from '../../src/library/direct-collection-groups.ts';
+import {
+  collectionPoints,
+  resumeCollection,
+  resumeOutput,
+  settleCollection,
+  settleOutput,
+} from '../../src/library/direct-collection-groups.ts';
 
 const id = (value: number, route = 0) =>
   `00000000-0000-7000-8000-${route.toString(16).padStart(4, '0')}${value.toString(16).padStart(8, '0')}`;
@@ -41,4 +47,22 @@ test('a stale frontier, missing live reference or repeated occurrence cannot cer
   const after = resumeCollection(first.next, 'cut', 0);
   expect(() => settleCollection('cut', 0, after, 1, [ref], [true])).toThrow();
   expect(() => settleCollection('cut', 0, null, 1, [{ ...ref, member: null }], [false])).toThrow();
+});
+
+test('a sealed frontier follows retained keys across reversed whole-query originals and proves raw exhaustion', () => {
+  const key = (n: number) => ({ terminal: id(1, 3), original: id(5 - n, 4), occurrence: id(n, 2) });
+  const first = settleOutput('cut', 4, null, 2, [key(1), key(2)], true, [false, false]);
+  expect(first.witnesses).toEqual([]);
+  const after = resumeOutput(first.next, 'cut', 4);
+  expect(after).toMatchObject({ consumed: 2, occurrence: key(2).occurrence, emitted: false });
+  const next = settleOutput('cut', 4, after, 1, [key(3)], true, [true]);
+  expect(collectionPoints(next.witnesses, null)).toEqual([key(3)]);
+  expect(() => collectionPoints(next.witnesses, 0)).toThrow();
+  expect(settleOutput('cut', 4, resumeOutput(next.next, 'cut', 4), 1, [key(4)], false, [true])).toEqual({
+    witnesses: [],
+    next: null,
+  });
+  expect(() => settleOutput('cut', 4, after, 1, [key(3)], false, [true])).toThrow();
+  expect(() => settleOutput('cut', 4, after, 1, [key(2)], true, [true])).toThrow();
+  expect(() => resumeOutput(first.next, 'other', 4)).toThrow();
 });

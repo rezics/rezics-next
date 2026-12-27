@@ -161,9 +161,13 @@ test('a larger curated visitor seek preserves owner overflow and consistent mapp
     const list = { ...manual, visibility };
     expect(admitPopulation(list, full, 100, false, 151)).toEqual({ manual: true, count: 150, expanded: true });
     fails(() => admitPopulation(list, full, 100, false, 150), 'unsupported_query');
-    expect(admitPopulation(list, full, 100, true, 151).overflow).toBe(true);
+    const shared = { ...admission, memberCount: 12_000 };
+    expect(admitPopulation(list, shared, 100, false, 151, true).visitor).toBe(true);
+    expect(admitPopulation(list, shared, 100, true, 151, true).overflow).toBe(true);
+    expect(admitPopulation(list, full, 100, false, 151, true).expanded).toBe(true);
+    fails(() => admitPopulation(list, shared, 100, false, 151), 'unsupported_query');
   }
-  fails(() => admitPopulation(manual, full, 100, false, 151), 'unsupported_query');
+  fails(() => admitPopulation(manual, full, 100, false, 151, true), 'unsupported_query');
   const rows = Array.from({ length: 100 }, (_, i) => same(String(i)));
   rows[0] = { ...same('alias'), terminal: 'result' };
   const append = (original: string, terminal: string) =>
@@ -190,6 +194,13 @@ test('a sealed visitor pays both lookaheads and keeps selected keys separate fro
       transactionId: 'tx',
     },
   } as const;
+  const large = { ...list, outputPublication: { ...list.outputPublication, members: '12000' } };
+  expect(admitPopulation(large, admission, 100, true, 150, true)).toEqual({
+    manual: false,
+    count: 12000,
+    visitor: true,
+  });
+  expect(admitPopulation({ ...large, curatorAccountId: null }, admission, 100, false, 150, true).visitor).toBe(true);
   const bound = visitorWindow(151, 600, true);
   expect(bound).toBe(150);
   expect(visitorWindow(151, 600, false)).toBe(151);

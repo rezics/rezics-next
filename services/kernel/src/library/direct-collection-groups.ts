@@ -6,13 +6,14 @@ import { unavailable } from './direct-collection-proof.ts';
 type Frontier = CollectionWitness & { emitted: boolean };
 type Reference = CollectionWitness & { driver: number; member: string | null };
 
-function valid({ terminal, original, occurrence }: CollectionWitness, route: number) {
-  return routeOf(terminal) !== null && routeOf(original) !== null && routeOf(occurrence) === route;
+function valid({ terminal, original, occurrence }: CollectionWitness, route: number | null) {
+  const home = routeOf(occurrence);
+  return (
+    routeOf(terminal) !== null && routeOf(original) !== null && home !== null && (route === null || home === route)
+  );
 }
 
-/** Only the versioned, owner-held episode supplies this internal frontier. It is never a client cursor. */
-export function resumeCollection(after: string | null, source: string, route: number): Frontier | null {
-  if (after === null) return null;
+function frontierFields(after: string) {
   if (typeof after !== 'string' || Buffer.byteLength(after) > 2048) unavailable();
   let fields: unknown;
   try {
@@ -21,6 +22,13 @@ export function resumeCollection(after: string | null, source: string, route: nu
     unavailable();
   }
   if (!Array.isArray(fields) || fields.length !== 5) unavailable();
+  return fields;
+}
+
+/** Only a versioned server-side order supplies this internal frontier. It is never a client cursor. */
+export function resumeCollection(after: string | null, source: string, route: number): Frontier | null {
+  if (after === null) return null;
+  const fields = frontierFields(after);
   const [basis, terminal, original, occurrence, emitted] = fields;
   const frontier = { terminal, original, occurrence, emitted };
   if (basis !== source) throw new ProblemError('stale_cursor');
@@ -28,12 +36,15 @@ export function resumeCollection(after: string | null, source: string, route: nu
   return frontier;
 }
 
-export function collectionPoints(witnesses: readonly CollectionWitness[], route: number) {
+/** A curated occurrence belongs to its Collection. A sealed occurrence is the retained Subject key. */
+export function collectionPoints(witnesses: readonly CollectionWitness[], route: number | null) {
   if (!Array.isArray(witnesses) || witnesses.length > 100) unavailable();
   const terminals = new Set<string>();
+  const occurrences = new Set<string>();
   return witnesses.map(({ terminal, original, occurrence }) => {
     const point = { terminal, original, occurrence };
-    if (!valid(point, route) || terminals.has(terminal)) unavailable();
+    if (!valid(point, route) || terminals.has(terminal) || occurrences.has(occurrence)) unavailable();
+    occurrences.add(occurrence);
     terminals.add(terminal);
     return point;
   });
@@ -76,5 +87,62 @@ export function settleCollection(
     rows.length === limit && last
       ? JSON.stringify([source, last.terminal, last.original, last.occurrence, last.emitted])
       : null;
+  return { witnesses, next };
+}
+
+type OutputFrontier = Pick<Frontier, 'terminal' | 'occurrence' | 'emitted'> & { consumed: number };
+
+/** The sealed order uses the retained output key, which may differ from the supporting original. */
+export function resumeOutput(after: string | null, source: string, count: number): OutputFrontier | null {
+  if (after === null) return null;
+  const fields = frontierFields(after);
+  const [basis, terminal, occurrence, emitted, consumed] = fields;
+  if (basis !== source) throw new ProblemError('stale_cursor');
+  if (
+    routeOf(terminal) === null ||
+    routeOf(occurrence) === null ||
+    typeof emitted !== 'boolean' ||
+    !Number.isSafeInteger(consumed) ||
+    consumed <= 0 ||
+    consumed >= count
+  )
+    unavailable();
+  return { terminal, occurrence, emitted, consumed };
+}
+
+export function settleOutput(
+  source: string,
+  count: number,
+  after: OutputFrontier | null,
+  limit: number,
+  rows: readonly CollectionWitness[],
+  more: boolean,
+  readable: readonly boolean[],
+) {
+  const consumed = (after?.consumed ?? 0) + rows.length;
+  const expectedMore = consumed < count;
+  if (
+    rows.length > limit ||
+    readable.length !== rows.length ||
+    consumed > count ||
+    more !== expectedMore ||
+    (more && rows.length !== limit)
+  )
+    unavailable();
+  const witnesses: CollectionWitness[] = [];
+  let last = after;
+  for (const [index, row] of rows.entries()) {
+    const { terminal, occurrence } = row;
+    if (
+      !valid(row, null) ||
+      typeof readable[index] !== 'boolean' ||
+      (last && (terminal < last.terminal || (terminal === last.terminal && occurrence <= last.occurrence)))
+    )
+      unavailable();
+    const emitted = last?.terminal === terminal && last.emitted;
+    if (!emitted && readable[index]) witnesses.push(row);
+    last = { terminal, occurrence, emitted: emitted || readable[index]!, consumed };
+  }
+  const next = more && last ? JSON.stringify([source, last.terminal, last.occurrence, last.emitted, consumed]) : null;
   return { witnesses, next };
 }
