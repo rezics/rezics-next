@@ -12602,6 +12602,7 @@
   "music_pressing_slots": "打开曲目可核对来源。碟号仅为曲目表中的标注。",
   "music_trackorder_choose": "查看另一个版本并选择它进行比较。",
   "music_trackorder_collision": "曲名相同，录音 ID 不同",
+  "music_trackorder_empty": "至少一个版本没有可见曲目，无法确认缺少哪些录音。",
   "music_trackorder_gap": "部分条目无法比较。",
   "music_trackorder_limit": "已达到比较上限。打开版本继续查看。",
   "music_trackorder_loaded": "可见曲目 · {count}",

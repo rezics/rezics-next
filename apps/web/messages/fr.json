@@ -12602,6 +12602,7 @@
   "music_pressing_slots": "Ouvrez une piste pour vérifier ses sources. Les indications de disque décrivent uniquement cette entrée.",
   "music_trackorder_choose": "Vérifiez une autre édition et sélectionnez-la pour la comparaison.",
   "music_trackorder_collision": "Même titre, identifiants d’enregistrement différents",
+  "music_trackorder_empty": "Au moins une édition ne présente aucune piste visible. Impossible de confirmer les enregistrements manquants.",
   "music_trackorder_gap": "Certaines entrées n’ont pas pu être comparées.",
   "music_trackorder_limit": "Limite de comparaison atteinte. Ouvrez l’édition pour continuer.",
   "music_trackorder_loaded": "Pistes visibles · {count}",

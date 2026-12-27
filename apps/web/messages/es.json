@@ -12602,6 +12602,7 @@
   "music_pressing_slots": "Abre una pista para consultar sus fuentes. Las etiquetas de disco solo describen la entrada.",
   "music_trackorder_choose": "Comprueba otra edición y selecciónala para comparar.",
   "music_trackorder_collision": "Mismo título, distintos ID de grabación",
+  "music_trackorder_empty": "Alguna edición no tiene pistas visibles. No se puede confirmar qué grabaciones faltan.",
   "music_trackorder_gap": "No se pudieron comparar algunas entradas.",
   "music_trackorder_limit": "Se alcanzó el límite. Abre la edición para seguir leyendo.",
   "music_trackorder_loaded": "Pistas visibles · {count}",

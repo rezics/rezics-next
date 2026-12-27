@@ -128,6 +128,18 @@ export function align(left: Entry[], right: Entry[]) {
       }
     }
   }
+  // Show an unambiguous title collision side by side without counting it as a recording match.
+  for (const group of groups.values()) {
+    const row = group.left[0];
+    if (group.left.length !== 1 || group.right.length || !row?.recording || !row.named) continue;
+    const candidates = labels[1].get(row.title);
+    if (labels[0].get(row.title)?.size !== 1 || candidates?.size !== 1) continue;
+    const [id] = candidates;
+    const other = id && groups.get(id);
+    if (!other || other.left.length || other.right.length !== 1) continue;
+    group.right = other.right;
+    groups.delete(id);
+  }
   return Array.from(groups.values(), (group) => {
     const collision = (row: Entry, others: Map<string, Set<string>>) => {
       const ids = others.get(row.title);
@@ -138,10 +150,16 @@ export function align(left: Entry[], right: Entry[]) {
       group.right.some((entry) => collision(entry, labels[0]));
     const a = group.left[0],
       b = group.right[0];
-    const shared = !!(a && b);
+    const shared = !!(a?.recording && a.recording === b?.recording);
     const repeated = group.left.length > 1 || group.right.length > 1;
-    const renamed = !!(a?.named && b?.named && !repeated && a.title !== b.title);
-    const moved = !!(a?.position && b?.position && !repeated && a.position !== b.position);
+    const names = new Set(group.left.filter((entry) => entry.named).map((entry) => entry.title));
+    const rightNames = new Set(group.right.filter((entry) => entry.named).map((entry) => entry.title));
+    const renamed =
+      shared &&
+      names.size > 0 &&
+      rightNames.size > 0 &&
+      (names.size !== rightNames.size || [...names].some((name) => !rightNames.has(name)));
+    const moved = shared && !!(a?.position && b?.position && !repeated && a.position !== b.position);
     const changed =
       !shared ||
       repeated ||

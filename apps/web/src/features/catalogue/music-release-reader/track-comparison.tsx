@@ -166,6 +166,7 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
   }, []);
   const groups = align(a.list.entries, b.list.entries);
   const complete = settled(a.list) && settled(b.list);
+  const empty = complete && (!a.list.entries.length || !b.list.entries.length);
   const visible = differences ? groups.filter((group) => group.changed) : groups;
   const tracks = (side: Side, entries = side.list.entries) => (
     <Tracks entries={entries} edition={side.edition} letter={side === a ? 'A' : 'B'} visit={props} />
@@ -194,9 +195,11 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
         <SideHeading side={b} letter="B" visit={props} />
       </div>
       <p role="status" className="font-medium">
-        {complete
-          ? m.music_trackorder_summary({ count: groups.filter((group) => group.shared).length }, o)
-          : m.music_trackorder_partial({}, o)}
+        {empty
+          ? m.music_trackorder_empty({}, o)
+          : complete
+            ? m.music_trackorder_summary({ count: groups.filter((group) => group.shared).length }, o)
+            : m.music_trackorder_partial({}, o)}
       </p>
       {!!groups.length && (
         <>
@@ -206,7 +209,7 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
               type="button"
               size="sm"
               className="ui-control-sm"
-              variant={differences ? 'secondary' : 'outline'}
+              variant={differences ? 'default' : 'outline'}
               aria-pressed={differences}
               onClick={() => {
                 setNative(false);
@@ -219,7 +222,7 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
               type="button"
               size="sm"
               className="ui-control-sm"
-              variant={native ? 'secondary' : 'outline'}
+              variant={native ? 'default' : 'outline'}
               aria-pressed={native}
               onClick={() => {
                 setDifferences(false);
@@ -241,14 +244,16 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
                 const side = group.left.length ? 'A' : 'B';
                 const status = group.shared
                   ? m.music_trackorder_same({}, o)
-                  : !item.recording
-                    ? m.music_trackorder_unresolved({}, o)
-                    : complete
-                      ? m.music_trackorder_only({ side }, o)
-                      : m.music_trackorder_seen({ side }, o);
+                  : group.left.length && group.right.length
+                    ? undefined
+                    : !item.recording
+                      ? m.music_trackorder_unresolved({}, o)
+                      : complete && !empty
+                        ? m.music_trackorder_only({ side }, o)
+                        : m.music_trackorder_seen({ side }, o);
                 return (
-                  <li key={item.recording ?? item.statement} className="py-2">
-                    <p className="text-muted-foreground">
+                  <li key={item.recording ?? item.statement} className={group.changed && !empty ? 'py-2' : 'py-1'}>
+                    <p className={group.changed && !empty ? 'text-muted-foreground' : 'sr-only'}>
                       {[
                         status,
                         group.moved && m.music_trackorder_moved({}, o),
