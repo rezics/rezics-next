@@ -85,3 +85,6 @@ for a different account were refused. In a fresh fixture without the saved sessi
 reported unavailable and did not offer to create a replacement. In a supplemental visit I
 withdrew the progress grant through the fixture’s page context after losing a reply.
 The retry and import controls disappeared. Restoring the grant returned to a blank picker.
+With progress downloaded before withdrawal, I could reopen the reordered CSV and check
+the first session without retrying the write. I then saved the other screening. The new
+progress file contained two session references and the original skip.
