@@ -161,6 +161,22 @@ URL. Its identity survives a date edit. The file contains no prompt, discussion,
 attendees or alarm. A saved copy does not synchronise or send an RSVP.
 [When a club needs a meeting service](../research/product-visits/clubagenda.md)
 
+#### A calendar for selected readings
+
+In **Reading dates**, check up to 12 entries across date pages, then **Review plan**.
+Choices last until dismissal or navigation. Review and download each check the
+[public schedule](../../apps/web/src/library/collections/reader/collection-public-reading/reading-plan.ts)
+again. Download stops for a changed selection or a failed read. Review a moved date,
+retry an interruption or uncheck an unavailable reading. The file uses the same
+all-day event per occurrence as the individual download, ordered by day.
+
+Opt in at download to remember one plan per guide in this browser. Anyone using it
+can compare or forget that plan. Keep only selected IDs, titles, chapters and days,
+the comparison range and visible occurrence IDs in it. **Compare saved plan**
+offers newly visible readings separately. A skipped reading is not a new one.
+Replacement needs another explicit choice. Forgetting leaves imported events intact.
+[What an imported calendar can miss](../research/product-visits/clubcalendar.md)
+
 #### Evidence behind the schedule
 
 - [Bookclubs meeting setup](https://help.bookclubs.com/support/solutions/articles/39000026565-how-to-create-a-book-club-meet)
