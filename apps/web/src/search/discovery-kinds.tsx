@@ -132,6 +132,7 @@ export function DiscoveryKinds({
   onSelectionChange?: ((selected: string[]) => void) | undefined;
 }) {
   const [continuation, setContinuation] = useState<Kinds>();
+  const [retained, setRetained] = useState<Kinds['values']>([]);
   const [localChosen, setChosen] = useState(() => new Set(selected));
   const chosen = onSelectionChange ? new Set(selected) : localChosen;
   const [stopped, setStopped] = useState(false);
@@ -196,14 +197,15 @@ export function DiscoveryKinds({
     if (target?.isConnected) target.focus();
   });
   const values = refused || needsRefresh ? [] : [...initial.values, ...(continuation?.values ?? [])];
+  const loaded = new Set(values.map((kind) => kind.id));
+  const outside = retained.filter(({ id }) => chosen.has(id) && !loaded.has(id));
   const optionsById = namedKinds(
-    { values, omitted: needsRefresh || refused ? [] : initial.omitted },
+    refused || needsRefresh ? undefined : { values: [...values, ...outside], omitted: initial.omitted },
     [...chosen],
     locale,
   );
-  const loaded = new Set(values.map((kind) => kind.id));
   const next = continuation ? continuation.next : initial.next;
-  const restartable = !refused && !needsRefresh && (stopped || continuations.limited || continuation?.next === null);
+  const atBoundary = !refused && !needsRefresh && (stopped || continuations.limited || continuation?.next === null);
   const canRetryCursor =
     !refused &&
     !needsRefresh &&
@@ -213,6 +215,8 @@ export function DiscoveryKinds({
 
   function restart(source: HTMLButtonElement) {
     const action = beginFocusAction(source);
+    // Keep the names of selected types when their checkboxes leave this directory page.
+    setRetained([...outside, ...(continuation?.values ?? []).filter(({ id }) => chosen.has(id))]);
     continuations.restart();
     setContinuation(undefined);
     setStopped(false);
@@ -413,6 +417,41 @@ export function DiscoveryKinds({
             );
           })}
         </ul>
+        {atBoundary && (
+          <div className="space-y-2 pt-3">
+            <p role="status" className="text-sm text-muted-foreground">
+              {stopped
+                ? m.result_kind_window_progress({}, options)
+                : continuations.limited
+                  ? m.result_kind_window_limit({}, options)
+                  : m.result_kind_window_end({}, options)}
+            </p>
+            {(continuation || stopped) && (
+              <Button
+                ref={restartButton}
+                type="button"
+                variant="outline"
+                className="h-auto min-h-9 max-w-full whitespace-normal"
+                disabled={!hydrated || status === 'loading'}
+                onClick={(event) => restart(event.currentTarget)}
+              >
+                {m.result_kind_window_restart({}, options)}
+              </Button>
+            )}
+          </div>
+        )}
+        {next && !atBoundary && !refused && !needsRefresh && !canRetryCursor && (
+          <Button
+            ref={moreButton}
+            type="button"
+            variant="outline"
+            className="mt-3"
+            disabled={!hydrated || status === 'loading' || waiting}
+            onClick={(event) => void more(event.currentTarget)}
+          >
+            {m.discovery_more_kinds({}, options)}
+          </Button>
+        )}
       </details>
       {status && (
         <p
@@ -423,26 +462,6 @@ export function DiscoveryKinds({
         </p>
       )}
       {waiting && <p className="text-sm text-muted-foreground">{m.search_recovery_wait({}, options)}</p>}
-      {restartable && (
-        <>
-          <p role="status" className="text-sm text-muted-foreground">
-            {stopped
-              ? m.result_kind_window_progress({}, options)
-              : continuations.limited
-                ? m.result_kind_window_limit({}, options)
-                : m.result_kind_window_end({}, options)}
-          </p>
-          <Button
-            ref={restartButton}
-            type="button"
-            variant="outline"
-            disabled={!hydrated || status === 'loading'}
-            onClick={(event) => restart(event.currentTarget)}
-          >
-            {m.result_kind_window_restart({}, options)}
-          </Button>
-        </>
-      )}
       {needsRefresh && onRefresh && (
         <Button
           ref={refreshButton}
@@ -463,17 +482,6 @@ export function DiscoveryKinds({
           onClick={(event) => void more(event.currentTarget)}
         >
           {m.result_kind_retry({}, options)}
-        </Button>
-      )}
-      {next && !restartable && !refused && !needsRefresh && !canRetryCursor && (
-        <Button
-          ref={moreButton}
-          type="button"
-          variant="outline"
-          disabled={!hydrated || status === 'loading' || waiting}
-          onClick={(event) => void more(event.currentTarget)}
-        >
-          {m.discovery_more_kinds({}, options)}
         </Button>
       )}
     </section>

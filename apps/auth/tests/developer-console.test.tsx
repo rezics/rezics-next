@@ -71,11 +71,95 @@ test('a completion for a different account cannot acknowledge retirement or expo
   await click(m.auth_inventory_reload());
   expect(text()).toContain('replacement');
   expect(text()).toContain(messages.unknown);
+  expect(text()).not.toContain(messages.checkChange);
   expect(calls).toEqual([
     { action: 'list' },
     { action: 'retire', account_id: 'owner', client_id: client.client_id },
     { action: 'list' },
   ]);
+});
+
+test('a list read locates the exact client after a lost reply without acknowledging retirement', async () => {
+  const sibling = {
+    ...client,
+    client_id: 'app-d26277e0-d93e-4574-b510-3a2b878cd02a',
+    redirect_uri: 'https://reader.example.com/alternate',
+  };
+  const actions: Command['action'][] = [];
+  await render(
+    <DeveloperConsole
+      request={async ({ action }) => {
+        actions.push(action);
+        if (action !== 'list') return { kind: 'unavailable' };
+        const apps: Client[] = actions.length === 1 ? [client, sibling] : [sibling, { ...client, status: 'retired' }];
+        return { kind: 'ready', inventory: { account_id: 'owner', apps } };
+      }}
+    />,
+  );
+  await click(messages.retire);
+  await confirmChange(messages.retire);
+  expect(text()).not.toContain(client.name);
+  await click(m.auth_inventory_reload());
+  const notice = host.querySelector('[role="alert"]')!;
+  expect(document.activeElement).toBe(notice);
+  expect(notice.textContent).toContain(messages.compare.retire);
+  expect(notice.closest('li')?.textContent).toContain(client.client_id);
+  expect(notice.closest('li')?.textContent).not.toContain(sibling.client_id);
+  expect(text()).not.toContain(messages.saved);
+  await click(m.auth_security_target_return_dismiss());
+  expect(text()).not.toContain(messages.unknown);
+  expect(text()).not.toContain(messages.saved);
+  const departure = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(departure);
+  expect(departure.defaultPrevented).toBe(true);
+  expect(actions).toEqual(['list', 'retire', 'list']);
+});
+
+test.each(['switch', 'denied', 'signedOut'] as const)(
+  'the comparison cannot return after %s even when the original publisher reappears',
+  async (boundary) => {
+    let result: Result = first;
+    await render(
+      <DeveloperConsole request={async ({ action }) => (action === 'list' ? result : { kind: 'unavailable' })} />,
+    );
+    await click(messages.retire);
+    await confirmChange(messages.retire);
+    result = boundary === 'switch' ? replacement : { kind: boundary };
+    await click(m.auth_inventory_reload());
+    expect(text()).not.toContain(messages.checkChange);
+    expect(text()).not.toContain(client.client_id);
+    result = first;
+    await tick(() => {
+      window.dispatchEvent(new Event('pagehide'));
+      const restore = new Event('pageshow');
+      Object.defineProperty(restore, 'persisted', { value: true });
+      window.dispatchEvent(restore);
+    });
+    expect(text()).toContain(client.client_id);
+    expect(text()).toContain(messages.unknown);
+    expect(text()).not.toContain(messages.checkChange);
+  },
+);
+
+test('an unconfirmed registration never picks a new client from a matching name and callback', async () => {
+  let result: Result = { kind: 'ready', inventory: { account_id: 'owner', apps: [] } };
+  await render(
+    <DeveloperConsole request={async ({ action }) => (action === 'list' ? result : { kind: 'unavailable' })} />,
+  );
+  await click(messages.newApp);
+  field('name').value = client.name;
+  field('redirect_uri').value = client.redirect_uri;
+  await click(messages.create);
+  expect(text()).not.toContain(client.name);
+  expect(text()).not.toContain(client.redirect_uri);
+  result = first;
+  await click(m.auth_inventory_reload());
+  const notice = host.querySelector('[role="alert"]')!;
+  expect(notice.textContent).toContain(messages.checkRegistration);
+  expect(notice.textContent).not.toContain(client.name);
+  expect(notice.textContent).not.toContain(client.redirect_uri);
+  expect(notice.closest('li')).toBeNull();
+  expect(text()).not.toContain(messages.saved);
 });
 
 test('return during review submission clears client details and ignores the late confirmation without replay', async () => {
@@ -123,6 +207,7 @@ test('return during review submission clears client details and ignores the late
   );
   expect(text()).toContain('replacement');
   expect(text()).toContain(messages.unknown);
+  expect(text()).not.toContain(messages.checkChange);
   expect(text()).not.toContain(client.client_id);
   expect(calls).toEqual([
     { action: 'list' },
