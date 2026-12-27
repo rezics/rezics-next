@@ -3674,6 +3674,7 @@
   "curation_loading_editor": "Cargando editor…",
   "curation_new_intent": "Publicar borrador revisado",
   "curation_no_active_profile": "No hay un perfil de presentación activo disponible.",
+  "curation_opening_unavailable": "El editor de presentación no está disponible temporalmente. Inténtalo de nuevo.",
   "curation_page_settings": "Configuración de la página",
   "curation_partial": "El perfil se ha publicado, pero la activación no está confirmada.",
   "curation_placeholder": "Los datos de la página aparecen cuando se muestra esta página.",
