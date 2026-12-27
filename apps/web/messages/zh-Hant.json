@@ -10846,7 +10846,7 @@
   "library_report_access": "如果有存取權限，連結會開啟記錄的章節。§ 表示內容區塊。報告不包含章節內文。",
   "library_report_missing": "書籤已刪除。",
   "library_report_changed": "段落已變更。請檢查原位置。",
-  "library_report_recheck": "來源已變更。下載前請查看更新後的報告。",
+  "library_report_recheck": "來源已變更。請查看更新後的報告。",
   "library_report_limit": "報告已滿（{count} 項）。請先移除一項再新增。",
   "library_passage_back": "返回帳號書籤",
   "library_passage_current": "目前書名",

@@ -10846,7 +10846,7 @@
   "library_report_access": "如果有访问权限，链接会打开记录的章节。§ 表示内容块。报告不包含章节正文。",
   "library_report_missing": "书签已删除。",
   "library_report_changed": "段落已更改。请检查原位置。",
-  "library_report_recheck": "来源已更改。下载前请查看更新后的报告。",
+  "library_report_recheck": "来源已更改。请查看更新后的报告。",
   "library_report_limit": "报告已满（{count} 项）。请先移除一项再添加。",
   "library_passage_back": "返回账号书签",
   "library_passage_current": "当前书名",

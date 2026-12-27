@@ -10846,7 +10846,7 @@
   "library_report_access": "Links öffnen das erfasste Kapitel bei bestehendem Zugriff. § markiert den Block. Der Kapiteltext fehlt bewusst.",
   "library_report_missing": "Lesezeichen entfernt.",
   "library_report_changed": "Die Textstelle hat sich geändert. Prüfe die ursprüngliche Position.",
-  "library_report_recheck": "Eine Quelle hat sich geändert. Prüfe den aktualisierten Bericht vor dem Herunterladen.",
+  "library_report_recheck": "Eine Quelle hat sich geändert. Prüfe den aktualisierten Bericht.",
   "library_report_limit": "Der Bericht ist voll ({count}). Entferne zuerst einen Eintrag.",
   "library_passage_back": "Zurück zu den Konto-Lesezeichen",
   "library_passage_current": "Aktueller Buchtitel",
