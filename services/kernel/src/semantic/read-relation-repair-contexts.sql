@@ -11,6 +11,7 @@ WITH scope AS NOT MATERIALIZED (
   WHERE (relation_context_slot.route, relation_context_slot.subject_id, relation_context_slot.slot_id) =
         (scope.route, scope.subject_id, scope.slot_id)
     AND context_id > scope.after_context
+    AND context_id <= COALESCE(:through::nullable(uuid), 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)
   ORDER BY context_id LIMIT (SELECT page_size FROM scope)
 ), resolved AS MATERIALIZED (
   SELECT registered.context_id,

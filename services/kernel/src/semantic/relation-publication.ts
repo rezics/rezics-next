@@ -57,6 +57,8 @@ type RelationOrigin = {
   securityRevision: number;
   /** Local visibility changes leave the Global base untouched. */
   localCredit?: { through: string; action: 'withdraw' | 'restore' };
+  /** A null registration end means that only the Global cut is needed. */
+  globalVisibility?: { through: string | null; action: 'withdraw' | 'restore' };
 };
 type RelationOriginInput = RelationOrigin & {
   changes: (Pick<RelationRepairChange, 'property' | 'statement' | 'target' | 'present'> & {
@@ -123,7 +125,7 @@ export async function lockRelationPublicationSources(
   tx: CommandTransaction,
   source: Pick<RelationPublicationSource, 'subject' | 'slot'>,
   candidates: readonly string[],
-  localAbsence?: string,
+  absence?: string,
 ): Promise<void> {
   const ids = [...new Set(candidates)];
   if (!ids.length) return;
@@ -133,7 +135,7 @@ export async function lockRelationPublicationSources(
     subject_id: source.subject,
     slot_id: source.slot,
     candidates: ids,
-    local_absence: localAbsence ?? null,
+    absence: absence ?? null,
   });
   if (rows.length !== ids.length) throw new RelationPublicationSourceUnavailableError();
 }
@@ -143,6 +145,7 @@ export function readRelationPublicationSources(
   client: Pick<PoolClient, 'query'>,
   source: Pick<RelationPublicationSource, 'subject' | 'slot'>,
   candidates: readonly string[],
+  pending?: { revision: number; restoreSecurity: number | null },
 ) {
   if (candidates.length > 100) throw new RangeError('Relation publication source reads accept a bounded page');
   return readRepairCandidates.run(client, {
@@ -150,6 +153,8 @@ export function readRelationPublicationSources(
     subject_id: source.subject,
     slot_id: source.slot,
     candidates: [...candidates],
+    source_revision: pending?.revision ?? null,
+    restore_security: pending?.restoreSecurity == null ? null : String(pending.restoreSecurity),
   });
 }
 
@@ -210,6 +215,7 @@ export async function recordRelationPublication(
     revision,
     securityRevision,
     ...(source.localCredit && { localCredit: source.localCredit }),
+    ...(source.globalVisibility && { globalVisibility: source.globalVisibility }),
     changes: changes.map(
       ({ property, statement, target, present, project_outbound, filter_value, outbound_order }) => ({
         property,
@@ -229,6 +235,7 @@ export async function recordRelationPublication(
     slot,
     publication_id: transactionId,
     dirty_keys: changes.length,
+    global_visibility: !!source.globalVisibility,
     origin_input: originInput,
   });
   if (recorded !== null) return { publication_id: transactionId, slot_id: slot };
@@ -279,16 +286,20 @@ export function relationPublicationSource(
   )
     return null;
   const retained = publication.origin_input as RelationOriginInput | null;
-  // Local visibility markers never contain copy payloads. Validate their
+  // Candidate visibility markers never contain copy payloads. Validate their
   // one-candidate scope before planning either mirror, even after minimization.
-  const credit = retained?.localCredit;
+  const visibility = retained?.localCredit ?? retained?.globalVisibility;
+  const present = retained?.globalVisibility?.action === 'restore';
   if (
     retained &&
-    credit &&
-    (routeOf(credit.through) === null ||
-      !['withdraw', 'restore'].includes(credit.action) ||
+    visibility &&
+    ((retained.localCredit && retained.globalVisibility) ||
+      (visibility.through === null ? !retained.globalVisibility : routeOf(visibility.through) === null) ||
+      !['withdraw', 'restore'].includes(visibility.action) ||
       retained.changes.length !== publication.dirty_keys ||
-      retained.changes.some((change) => change.present || change.statement !== retained.changes[0]!.statement))
+      retained.changes.some(
+        (change) => change.present !== present || change.statement !== retained.changes[0]!.statement,
+      ))
   )
     return null;
   if (mayHaveMinimizedRelationPublication(envelope)) {
@@ -297,7 +308,7 @@ export function relationPublicationSource(
     if (route === null || partitionOf(route) !== envelope.partition || routeOf(retained.slot) !== route) return null;
     return {
       ...retained,
-      ...(credit?.action !== 'withdraw' && { needsPayloads: true as const }),
+      ...(visibility?.action !== 'withdraw' && { needsPayloads: true as const }),
       changes: retained.changes.map((change) => ({ ...change, relation: true, slot_id: retained.slot })),
     };
   }
@@ -330,7 +341,7 @@ export function relationPublicationSource(
   }
   if (!root?.context_repair || changes.length !== publication.dirty_keys) return null;
   if (
-    credit &&
+    visibility &&
     retained &&
     (root.subject !== retained.subject ||
       root.context_repair.slot_id !== retained.slot ||
@@ -338,7 +349,7 @@ export function relationPublicationSource(
       root.security_revision !== retained.securityRevision ||
       changes.some(
         (change, i) =>
-          change.present ||
+          change.present !== present ||
           change.statement !== retained.changes[i]!.statement ||
           change.property !== retained.changes[i]!.property ||
           change.target !== retained.changes[i]!.target ||
@@ -349,8 +360,9 @@ export function relationPublicationSource(
   )
     return null;
   return {
-    ...(credit && { localCredit: credit }),
-    ...(credit?.action === 'restore' && { needsPayloads: true as const }),
+    ...(retained?.localCredit && { localCredit: retained.localCredit }),
+    ...(retained?.globalVisibility && { globalVisibility: retained.globalVisibility }),
+    ...(visibility?.action === 'restore' && { needsPayloads: true as const }),
     subject: root.subject,
     slot: root.context_repair.slot_id,
     revision: root.revision,
@@ -417,18 +429,22 @@ export function relationPublicationMemberKeys(
   return keys;
 }
 
-async function readPublicationCandidateState(
-  pool: Pool,
-  source: RelationPublicationSource,
-  withdrawn: ReadonlySet<string>,
-) {
+async function readPublicationCandidateState(pool: Pool, source: RelationPublicationSource, withdrawn: Set<string>) {
   const candidates = [...new Set(source.changes.map(({ statement }) => statement))].filter((id) => !withdrawn.has(id));
+  const visibility = source.localCredit ?? source.globalVisibility;
   let withheld = false;
   for (let offset = 0; offset < candidates.length; offset += 100) {
-    const states = await readRelationPublicationSources(pool, source, candidates.slice(offset, offset + 100));
+    const states = await readRelationPublicationSources(pool, source, candidates.slice(offset, offset + 100), {
+      revision: source.revision,
+      restoreSecurity: visibility?.action === 'restore' ? source.securityRevision : null,
+    });
+    // Skip superseded copies only on this step. A later proven absence owns
+    // removal. Never record supersession as physical minimization.
+    for (const state of states) if (state.superseded) withdrawn.add(state.candidate_id!);
     const terminal = states.find(({ state }) => state === 'withdrawn');
     if (terminal) return { candidate: terminal.candidate_id, withheld };
-    withheld ||= states.some(({ state }) => state === 'withheld');
+    if (visibility && (states.length !== 1 || !states[0]!.retained)) return;
+    withheld ||= states.some(({ state, superseded }) => state === 'withheld' && !superseded);
   }
   return { withheld };
 }
@@ -611,6 +627,7 @@ export async function stepRelationPublication(
     if (work.phase === 'armed' || work.phase === 'projected') {
       const pending = work.withdrawal as RelationWithdrawal | null;
       const observed = pending ? undefined : await readPublicationCandidateState(pool, source, withdrawn);
+      if (!pending && !observed) return 'waiting';
       const candidate = observed?.candidate;
       const withdrawal = pending ?? (candidate ? { candidate, inbound: false, after: null, page: null } : null);
       // Historical receivers are outside the direct sparse footprint.
@@ -618,7 +635,13 @@ export async function stepRelationPublication(
         return sparseDispatch
           ? 'waiting'
           : progress(await stepRelationWithdrawal(pool, source, attempt, work, withdrawal));
-      if (sparseDispatch && !source.localCredit && observed?.withheld && (work.phase === 'armed' || work.repair_page))
+      if (
+        sparseDispatch &&
+        !source.localCredit &&
+        !source.globalVisibility &&
+        observed?.withheld &&
+        (work.phase === 'armed' || work.repair_page)
+      )
         return 'withheld';
     }
     switch (work.phase) {
@@ -636,10 +659,9 @@ export async function stepRelationPublication(
       case 'projected': {
         if (work.repair_exhausted) return progress(await transition('settling'));
         if (!work.repair_page) {
-          const page =
-            source.localCredit && withdrawn.has(source.changes[0]!.statement)
-              ? null
-              : await repair.plan(source, work.after_context);
+          const page = source.changes.every(({ statement }) => withdrawn.has(statement))
+            ? null
+            : await repair.plan(source, work.after_context);
           return progress(
             page !== undefined &&
               (await commit((tx) =>

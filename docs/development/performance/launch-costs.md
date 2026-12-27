@@ -26,13 +26,14 @@ After Global replaces an author, delete and restore the old candidate. Vary pass
 registrations, edited Contexts and current pins separately. Check immediate disclosure
 and [both mirrors after interrupted delivery](../../../services/kernel/test/semantic/local-credit-withdrawal.test.ts).
 
-A positioned Book author with one unfiltered target, five-digit revision and single-digit
-security version takes 3,500 bytes to remove and 3,499 to restore. [Packing](../../../services/kernel/src/semantic/link-changes.ts)
+For a Book author with one unfiltered target, five-digit revision and single-digit
+security version, two fixed 1,508-byte keys cost 3,500 bytes per removal and 3,499 per
+restore in the original event shape. [Packing](../../../services/kernel/src/semantic/link-changes.ts)
 18 per event, 17,983 pins plus the decision exceed the 1,000-event limit.
 Retrying the same expansion cannot commit.
 The [local path](../../../services/kernel/src/semantic/docs/relations.md#withdrawing-a-candidate-selected-by-a-context)
 switches at nine edited Contexts. That example now needs one 688-byte link event.
-Global membership, expansion and full provenance can still require the full walk.
+Local resolution needing expansion or full provenance can still require the full walk.
 
 For E edits and D edge keys including filters, [delivery](../../../services/kernel/src/semantic/links.ts)
 takes B = max(1, min(64, floor(64/D))) edits per page. P = ceil(E/B) pages need P+1 seeks.
@@ -41,6 +42,31 @@ With H delivery pages each for arming and settlement, allow 2P + 2H + 6 steps be
 sparse scans, redirects or retries. At D = 1 the example takes 281 pages and at most
 35,966 writes. Include reconstruction, receiving checks, replay of the frozen page and
 terminal history minimization.
+
+## Withdrawing a Global credit
+
+Take one Edition contributor with position “1” and a detailed role. Each explicit
+slot suppression adds two local keys, unfiltered and role-filtered. With those original
+fixed-width keys and revision widths, [synchronous packing](../../../services/kernel/src/semantic/link-changes.ts)
+would need 1,167 link events at 10,500 suppressions, including two Global changes.
+
+The [writer](../../../services/kernel/src/semantic/slots.ts) seeks the last registration
+and at most nine addresses. Through eight it keeps the inline reads. On overflow
+it checks disclosure and records one versioned publication. The example takes one
+1,013-byte withdrawal event or 1,011-byte restore event including id, plus 746 or 743
+JSON bytes for the pending origin. Charge the decision, receipt and Page work separately.
+
+Use the same B and step count as for local pins, with registrations in place of edits.
+[At most 16 qualifiers](../../../packages/definitions/src/validate.ts) allow one base key,
+up to 16 filter values and at most one extra character key per candidate.
+Withdrawal seeks addresses only. Restore reads retained policy, latest selections
+and rejections. At D = 2, B = 32 and P = 329. Allow 330 page seeks and 668 steps
+for two receiving homes. At most 42,004 directional membership writes include four
+Global writes. Before and after delivery probe both directions for each page plus
+the Global keys, at most 86,640 membership probes here. Each full frozen plan takes
+2,271 JSON bytes. Charge lost acknowledgements by the [interrupted cut or page](../../../services/kernel/test/semantic/local-credit-withdrawal.test.ts)
+including renewed source checks and up to 132 directional probes per pass. Count
+physical tombstones, custody and terminal minimization separately.
 
 ## An author removes their own posts
 

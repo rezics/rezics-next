@@ -424,8 +424,10 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   // selection. All suppressions must be reinstalled on restore.
   scopes.length = 0;
   await withQueryAccounting(accounting, () => request('POST', `${candidatePath}/${replacement}:restoreDeleted`, {}));
-  expect(selector()).toHaveLength(1);
-  expect(selector()[0]).not.toContain('semantic.adoption');
+  expect(selector()).toHaveLength(2);
+  expect(selector()[0]).toContain('ORDER BY context_id DESC LIMIT 1');
+  expect(selector()[1]).toContain('INSERT INTO semantic.relation_publication');
+  expect(selector().every((sql) => !sql.includes('semantic.adoption'))).toBe(true);
   await layer(selectedLayer);
 
   const notice = { notice: { complaint: 'Contribution review', received_at: f.clock().toISOString(), scope: '/' } };
@@ -498,10 +500,12 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     }
   }
 
+  const beforeRankChange = await latestOrigin();
+  expect(beforeRankChange.position).toBeGreaterThan(origin.position);
   scopes.length = 0;
   await withQueryAccounting(accounting, () => select(GLOBAL_CONTEXT, 'replace', replacement, 'preferred'));
   expect(scopes.some((sql) => sql.includes('semantic.relation_context_slot'))).toBe(false);
-  expect(await latestOrigin()).toEqual(origin);
+  expect(await latestOrigin()).toEqual(beforeRankChange);
   expect(
     (await candidates(GLOBAL_CONTEXT)).candidates.find((row: { id: string }) => row.id === replacement)?.rank,
   ).toBe('preferred');

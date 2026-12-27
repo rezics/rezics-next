@@ -116,7 +116,7 @@ import {
 import readRepairPayloads from './read-relation-repair-payloads.sql';
 import readRepairContexts from './read-relation-repair-contexts.sql';
 import readLocalReplacements from './relation-context-replacements.sql';
-import supersededRestore from './local-credit-restore-superseded.sql';
+import visibilityContexts from './relation-visibility-contexts.sql';
 import {
   pendingMergeSources,
   readRelatedLinkCoverage,
@@ -357,7 +357,7 @@ function newestOutboundChanges(envelopes: readonly RelationProjectionInput[]): M
 
 type RelationProjectionClaim = RelationPublication & {
   source?: Pick<RelationPublicationSource, 'subject' | 'slot'>;
-  localAbsence?: string;
+  absence?: { statement: string; global: boolean };
   authorizeSources?: RepairProjectedRelation['authorizeSources'];
   authorizeSparseDispatch?: RelationPublicationAttempt['authorizeSparseDispatch'];
 };
@@ -370,16 +370,20 @@ async function requireProjectionSources(
   if (publication?.authorizeSparseDispatch && !(await publication.authorizeSparseDispatch(tx)))
     throw new RelationPublicationSourceUnavailableError();
   if (!publication?.source || !changes.length) return;
-  const absence = publication.localAbsence;
+  const absence = publication.absence;
   if (
     absence &&
     changes.some(
-      (row) => row.present || !row.context_id || row.context_id === GLOBAL_CONTEXT || row.statementId !== absence,
+      (row) =>
+        row.present ||
+        !row.context_id ||
+        (!absence.global && row.context_id === GLOBAL_CONTEXT) ||
+        row.statementId !== absence.statement,
     )
   )
-    throw new Error('A local credit withdrawal only admits absences for its candidate');
+    throw new Error('A visibility withdrawal only admits scoped absences for its candidate');
   const ids = [...new Set(changes.map(({ statementId }) => statementId))];
-  await lockRelationPublicationSources(tx, publication.source, ids, absence);
+  await lockRelationPublicationSources(tx, publication.source, ids, absence?.statement);
   if (publication.authorizeSources && !(await publication.authorizeSources(tx, publication.source, ids)))
     throw new RelationPublicationSourceUnavailableError();
 }
@@ -1112,7 +1116,7 @@ async function unappliedRelationChanges(
       const matches = change.present
         ? member !== undefined &&
           member.suppressed === (change.suppressed ?? false) &&
-          (key.context !== GLOBAL_CONTEXT ||
+          ((key.context !== GLOBAL_CONTEXT && !source.globalVisibility) ||
             (member.revision === source.revision && member.securityRevision === securityRevision))
         : member === undefined;
       if (!matches) {
@@ -1123,6 +1127,12 @@ async function unappliedRelationChanges(
     }
   }
   return [...unapplied].map(([change, receiver]) => ({ change, receiver }));
+}
+
+function visibilityAbsence(source: RelationPublicationSource): Pick<RelationProjectionClaim, 'absence'> {
+  return (source.localCredit ?? source.globalVisibility)?.action === 'withdraw'
+    ? { absence: { statement: source.changes[0]!.statement, global: !!source.globalVisibility } }
+    : {};
 }
 
 /** Apply one isolated Global cut and observe its actual membership on both receiving homes. */
@@ -1138,15 +1148,28 @@ async function applyGlobalRelationCut(
   if (!changes.length) return true;
   const delivery = await repair.readPayloads(source, changes);
   if (!delivery) return false;
-  await applyRelationProjection(pool, [repairInput(envelope, source, delivery)], {
+  const remaining = () =>
+    withReadTransaction(pool, async (client) => {
+      const terminals = await relationPublicationTargets(client, { ...source, changes });
+      return unappliedRelationChanges(client, source, terminals, delivery);
+    });
+  // A lost acknowledgement may leave either direction installed. Avoid
+  // overwriting that receipt when retrying a visibility cut.
+  const missing = source.globalVisibility ? await remaining() : undefined;
+  if (missing?.length === 0) return true;
+  const input = repairInput(
+    envelope,
+    source,
+    missing?.map(({ change }) => change) ?? delivery,
+    missing?.map(({ receiver }) => receiver),
+  );
+  await applyRelationProjection(pool, [input], {
     ...attempt,
     source: { subject: source.subject, slot: source.slot },
+    ...visibilityAbsence(source),
     ...(source.needsPayloads ? { authorizeSources: repair.authorizeSources } : {}),
   });
-  return withReadTransaction(pool, async (client) => {
-    const terminals = await relationPublicationTargets(client, { ...source, changes });
-    return (await unappliedRelationChanges(client, source, terminals, changes)).length === 0;
-  });
+  return (await remaining()).length === 0;
 }
 
 async function currentRelationRepairSources(
@@ -1221,24 +1244,11 @@ export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairP
     return withReadTransaction(pool, async (client) => {
       const changes = source.changes.filter(({ statement }) => !withdrawn.has(statement));
       const candidates = [...new Set(changes.map(({ statement }) => statement))];
-      if (source.localCredit?.action !== 'withdraw' && !(await authorizeSources(client, source, candidates))) {
-        // A later native withdrawal owns removal of every previously sent
-        // page. Never infer supersession from lost authority or a missing row.
-        if (
-          source.localCredit?.action === 'restore' &&
-          (
-            await supersededRestore.run(client, {
-              route: routeOf(source.subject)!,
-              subject_id: source.subject,
-              slot_id: source.slot,
-              candidate_id: candidates[0]!,
-              security_revision: String(source.securityRevision),
-            })
-          )?.candidate_id === candidates[0]
-        )
-          return [];
+      if (
+        (source.localCredit ?? source.globalVisibility)?.action !== 'withdraw' &&
+        !(await authorizeSources(client, source, candidates))
+      )
         return;
-      }
       const terminals = await relationPublicationTargets(client, { ...source, changes });
       const overlay = page.contexts.flatMap(({ context, membership }) =>
         source.changes.flatMap((change, index) =>
@@ -1300,12 +1310,34 @@ export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairP
           }
           return page;
         }
+        if (source.globalVisibility?.through === null) return null;
+        if (source.globalVisibility?.action === 'withdraw') {
+          // Suppressions disappear with their Global base. A replacement may
+          // still select this candidate, but cannot keep a hidden local pin.
+          const rows = await visibilityContexts.run(client, {
+            route,
+            subject_id: source.subject,
+            slot_id: source.slot,
+            after: afterContext ?? NIL_UUID,
+            through: source.globalVisibility.through,
+            page_size: pageSize,
+          });
+          if (!rows.length) return null;
+          return {
+            through: rows.at(-1)!.context_id!,
+            contexts: rows.map(({ context_id }) => ({
+              context: context_id!,
+              membership: 'A'.repeat(source.changes.length),
+            })),
+          };
+        }
         const contexts = await readRepairContexts.run(client, {
           route,
           subject_id: source.subject,
           slot_id: source.slot,
           property: source.changes[0]!.property,
           after: afterContext ?? NIL_UUID,
+          through: source.globalVisibility?.through ?? null,
           candidates,
           page_size: pageSize,
         });
@@ -1358,7 +1390,7 @@ export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairP
         {
           ...attempt,
           source: { subject: source.subject, slot: source.slot },
-          ...(source.localCredit?.action === 'withdraw' && { localAbsence: source.changes[0]!.statement }),
+          ...visibilityAbsence(source),
           ...(source.needsPayloads ? { authorizeSources } : {}),
         },
       );
