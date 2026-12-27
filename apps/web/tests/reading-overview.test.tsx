@@ -308,7 +308,10 @@ test('Questions is available only on the matching Subject with a ready Global di
     expect(html).not.toContain('data-slot="count"');
     expect(html).not.toContain('/threads/');
   }
-  const scoped = { ...discussion.context, place: { kind: 'realm' as const, id: realm, title: 'Library' } };
+  const scoped = {
+    ...discussion.context,
+    place: { kind: 'realm' as const, id: realm, title: 'Library', visibility: 'public' as const },
+  };
   expect(render(base, { ...community, regions: { discussion: { ...discussion, context: scoped } } })).not.toContain(
     '/questions',
   );

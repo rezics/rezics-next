@@ -245,6 +245,7 @@ export function communityThreadPage(
   place = GLOBAL,
   entry?: unknown,
   realmTitle = 'Selected Realm',
+  visibility: 'public' | 'protected' = 'public',
 ) {
   const context = {
     subject: {
@@ -260,6 +261,7 @@ export function communityThreadPage(
             id: place,
             title: realmTitle,
             headRevisionId: id('97'),
+            visibility,
           },
     kind,
   };
@@ -308,14 +310,15 @@ export function communityFeedRecording(
   request: Request,
   subject: { id: string; label: string },
   threads: readonly NativeCommunityThread[],
-  dedicated?: { id: string; title: string },
+  dedicated?: { id: string; title: string; visibility: 'public' | 'protected' },
 ) {
   const search = new URL(request.url).searchParams;
   const kind = search.get('kind') ?? 'all';
   const limit = Math.max(1, Math.min(20, Number(search.get('limit')) || 20));
   const matching = threads.flatMap((thread) => {
     const direct = thread.subjectIds.includes(subject.id);
-    const realm = !thread.question && thread.placeId === dedicated?.id;
+    const place = thread.placeId === dedicated?.id ? dedicated : undefined;
+    const realm = !thread.question && !!place;
     const rowKind = thread.question ? 'question' : thread.kind;
     if ((!direct && !realm) || (kind !== 'all' && rowKind !== kind)) return [];
     const shared = thread.id === id('91') && thread.subjectIds.includes(communitySubject.id);
@@ -332,8 +335,16 @@ export function communityFeedRecording(
         kind: rowKind,
         source: realm ? (direct ? 'both' : 'realm') : 'direct',
         thread,
-        context: communityThreadPage(thread.kind, subject, [], null, thread.placeId, undefined, dedicated?.title)
-          .context,
+        context: communityThreadPage(
+          thread.kind,
+          subject,
+          [],
+          null,
+          thread.placeId,
+          undefined,
+          place?.title,
+          place?.visibility,
+        ).context,
         publishedAt: thread.createdAt,
         ...(thread.kind === 'discussion' ? { activity } : {}),
       },

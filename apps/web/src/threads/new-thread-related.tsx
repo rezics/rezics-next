@@ -129,7 +129,7 @@ export function RelatedDiscussions(props: Comparison & Origin) {
   const selection = params.has('sort') ? { ...filters, sort: discussionSort(params.get('sort')) } : filters;
   const sample =
     (!!title || !!props.subjectIds.length) &&
-    visibility !== 'protected' &&
+    (placeId === PAGE_GLOBAL_CONTEXT || visibility === 'public') &&
     !Object.keys(filters).length &&
     (!props.returnTo || !!returnTo);
   return (

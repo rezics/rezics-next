@@ -1715,6 +1715,22 @@ function SubjectThreadEntrySchema() {
     ),
   );
 }
+function subjectThreadPlaceSchema() {
+  return t.Union([
+    t.Object({ kind: t.Literal('global'), id: ContentIdSchema }, closed),
+    t.Object(
+      {
+        kind: t.Literal('realm'),
+        id: ContentIdSchema,
+        title: t.String(),
+        headRevisionId: ContentIdSchema,
+        visibility: t.Union([t.Literal('public'), t.Literal('protected')]),
+      },
+      closed,
+    ),
+  ]);
+}
+
 function subjectThreadPublicationEntrySchema() {
   const request = {
     subjectId: ContentIdSchema,
@@ -1733,18 +1749,7 @@ function subjectThreadPublicationEntrySchema() {
   const observations = t.Object(
     {
       subject: source,
-      place: t.Union([
-        t.Object({ kind: t.Literal('global'), id: ContentIdSchema }, closed),
-        t.Object(
-          {
-            kind: t.Literal('realm'),
-            id: ContentIdSchema,
-            title: t.String(),
-            headRevisionId: ContentIdSchema,
-          },
-          closed,
-        ),
-      ]),
+      place: subjectThreadPlaceSchema(),
       policy: t.Object({ initial: source, final: source }, closed),
       access: t.Object({ initial: t.Array(source, { maxItems: 1 }), final: t.Array(source, { maxItems: 1 }) }, closed),
     },
@@ -1840,18 +1845,7 @@ export function SubjectThreadsResponseSchema() {
               },
               closed,
             ),
-            place: t.Union([
-              t.Object({ kind: t.Literal('global'), id: ContentIdSchema }, closed),
-              t.Object(
-                {
-                  kind: t.Literal('realm'),
-                  id: ContentIdSchema,
-                  title: t.String(),
-                  headRevisionId: ContentIdSchema,
-                },
-                closed,
-              ),
-            ]),
+            place: subjectThreadPlaceSchema(),
             kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
           },
           closed,
