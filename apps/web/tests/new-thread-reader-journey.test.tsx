@@ -16,7 +16,8 @@ const loadForm = mock(readDiscussionForm);
 mock.module('../src/threads/discussion-form-transport', () => ({ readDiscussionForm: loadForm }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-mock.module('cloudflare:workers', () => ({ env: {} }));
+const serverEnv: Partial<SessionEnv> = {};
+mock.module('cloudflare:workers', () => ({ env: serverEnv }));
 afterAll(() => mock.restore());
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
@@ -188,7 +189,7 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
     createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
+  const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch', 'Request', '__rezicsStoryContext'] });
 
   const [{ createRoot }, router, { QueryClientProvider }, { setLocale }, actions, { NewThreadComposition }] =
     await Promise.all([
@@ -339,7 +340,7 @@ async function queryClientWith(
   return client;
 }
 
-test('the public discussion check hides a private same-title thread and keeps the unsent question', async () => {
+test('the local comparison reads public openings as the writer and keeps the unsent question', async () => {
   const [{ m }, { threadLocation }, kernel] = await Promise.all([
     import('../src/paraglide/messages.js'),
     import('../src/threads/thread-href'),
@@ -362,6 +363,10 @@ test('the public discussion check hides a private same-title thread and keeps th
     subject: { id: topic, label: 'Reading order', kind: 'discussion' },
   });
   const browser = await mountCompositions(client, [{ key: 'question', page: original.page }]);
+  const session = preparedSession(ownerA.subject);
+  Object.assign(serverEnv, session.env);
+  start.setStoryRequestContext({ visitor: 'Signed In', accountId: ownerA.subject, url: '/en/compose' });
+  const release = start.prepareStoryServerRequests();
   const requests: { request: Request; credentials: RequestCredentials | undefined }[] = [];
   const kernelRead = spyOn(kernel, 'kernelClient').mockImplementation((_locale, authorization) =>
     createKernelClient('https://kernel.test', {
@@ -400,7 +405,7 @@ test('the public discussion check hides a private same-title thread and keeps th
       limit: '20',
     });
     expect(request.headers.has('cookie')).toBe(false);
-    expect(request.headers.has('authorization')).toBe(false);
+    expect(request.headers.get('authorization')).toBe(`Bearer server-access-${ownerA.subject}`);
     expect(credentials).toBe('omit');
     expect(request.cache).toBe('no-store');
     expect(request.redirect).toBe('manual');
@@ -424,9 +429,20 @@ test('the public discussion check hides a private same-title thread and keeps th
     await act(async () => button(m.thread_related_continue())!.click());
     expect(browser.window.document.activeElement).toBe(browser.title());
     expect(links()).toHaveLength(0);
+
+    // The cookie now identifies someone else, before the browser has observed the switch.
+    const replacement = preparedSession(ownerB.subject);
+    Object.assign(serverEnv, replacement.env);
+    await act(async () => button(m.thread_related_check())!.click());
+    await browser.settle(() => !!button(m.board_directory_retry()));
+    expect(replacement.reads()).toBe(1);
+    expect(requests).toHaveLength(1);
+    expect(links()).toHaveLength(0);
     expect(browser.writes).toHaveLength(0);
     expect(browser.navigation).toHaveLength(0);
   } finally {
+    release();
+    for (const key of Object.keys(serverEnv)) Reflect.deleteProperty(serverEnv, key);
     kernelRead.mockRestore();
     await browser.dispose();
     client.clear();
@@ -1219,7 +1235,7 @@ async function mountModelFilter() {
   if (viewer.state !== 'signed-in') throw new Error('Missing writer');
   client.setQueryData(viewerExposureQuery(viewer.observation).queryKey, {
     subject: ownerA.subject,
-    admitted: ['realm.discussion_classifications'],
+    admitted: ['realm.discussion_classifications', 'realm.discussion_search'],
   });
   const model = { id: id(115), type: 'rezics:AIModel', name: 'Translation model' };
   const ready = {

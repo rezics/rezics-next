@@ -1,8 +1,11 @@
 import type { PublicationThreadsResponse } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import { readWithin } from '../kernel/read-deadline';
+import type { SessionEnv } from '../session/client';
+import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { receiveBoardQuestions, type BoardQuestionStatus } from './board-question-status';
 import { isPublicationScopeId } from './publication-scope';
 
@@ -72,7 +75,7 @@ function publicOpenings(page: PublicationThreadsResponse, placeId: string): Rela
   return [...rows.values()];
 }
 
-// Only the place crosses this boundary. Read one anonymous window, even for a signed-in writer.
+// Only the place belongs in the GET address. The reader header can reject a changed session.
 export const readRelatedDiscussions = createServerFn({ method: 'GET' })
   .validator((placeId: string) => {
     if (!isPublicationScopeId(placeId)) throw new TypeError('Invalid publication place');
@@ -80,17 +83,24 @@ export const readRelatedDiscussions = createServerFn({ method: 'GET' })
   })
   .handler(async ({ data: placeId }): Promise<RelatedDiscussion[] | null> => {
     setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest();
+    const writer = request.headers.get('x-rezics-reader');
+    if (!writer || request.headers.has('authorization')) return null;
     try {
       return await readWithin(
         async (signal) => {
-          const result = await kernelClient()['publication-places']({ placeId }).threads.get({
+          if (await prepareSession(request, env as Partial<SessionEnv>)) return null;
+          const authorization = viewerCredential(request);
+          if (!authorization || sessionSubject(request) !== writer) return null;
+          signal.throwIfAborted();
+          const result = await kernelClient(undefined, authorization)['publication-places']({ placeId }).threads.get({
             query: { kind: 'discussion', sort: 'active', limit },
             fetch: { signal, credentials: 'omit', cache: 'no-store', redirect: 'manual' },
           });
           if (result.error || result.status !== 200 || !result.data) return null;
           return publicOpenings(result.data, placeId);
         },
-        getRequest().signal,
+        request.signal,
         3_000,
       );
     } catch {
