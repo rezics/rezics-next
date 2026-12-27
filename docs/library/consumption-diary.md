@@ -153,6 +153,21 @@ compact (256 UTF-8 bytes, language 64); opening detail uses the full existing na
 are optional display, never authority for a session write. Missing current profile means unavailable/unsupported
 recording advice at detail according to the existing accepted-meaning owner; it never guesses historical meaning.
 
+### Film journal
+
+A visible diary summary with current primary type `schema:Movie` includes `film: true`.
+Omission leaves the ordinary diary presentation in place. This display hint says nothing
+about the session's accepted profile or whether a linked version is a verified cut.
+[Web viewing comparison](../../apps/web/src/library/activity/private-diary/README.md#comparing-viewings-of-a-film)
+uses only disclosed completed sessions with the same retained work ID on one page. A repeat
+at row 26 belongs to the next page. The journal can separately open Progress
+discovery for that subject and completed state, 20 rows per explicit page across periods.
+
+The same summary batch makes at most 50 constant type comparisons and adds at most
+600 encoded bytes (`,"film":true` per displayed summary) inside the existing response bound.
+Web groups at most 25 rows in one pass and renders at most one comparison per film.
+It retains no other pages and makes no additional reads until a person chooses a session.
+
 ## Native bounds and scenarios
 
 The owner index is `(route, account_id, started_at DESC, session_id DESC)`. Initial and continuation statements use

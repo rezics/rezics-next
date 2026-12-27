@@ -48,6 +48,32 @@ The local guide has phone/desktop and light/dark stories for current identity, m
 denied, unavailable and current-read replacement. The mounted language chooser updates all guide copy without a reload
 or a required preference write.
 
+## Finding a task and returning
+
+[GitHub Primer navigation](https://primer.style/product/ui-patterns/navigation/#responsive-sidebar-navigation-patterns)
+describes an index that gives way to a detail page on a phone. Its
+[NavList guidance](https://primer.style/product/components/nav-list/accessibility/) calls for named groups,
+complete labels at narrow widths and keyboard access to each destination.
+[Primer React](https://github.com/primer/react/blob/main/packages/react/src/NavList/NavList.tsx#L66-L83)
+uses the heading ID to name the navigation landmark. The console can reference its existing page heading
+without repeating the title.
+
+Use Account home as that index. Keep task descriptions in the link, align the arrows with the disclosure
+and leave room around the focused row. A permanent settings sidebar would repeat independent destinations
+beside a single handle form. Organization creation keeps its Security return and separate account comparison
+link. On automated-account creation, keep Retry separate from the fixed Security and Account exits. The
+developer console groups the directory and guide links so they can wrap together below the Account return.
+The guide sits beside the workspace on wide screens.
+
+Follow [Web settings](../web/src/settings/account-data-export.tsx) for standalone links and visible keyboard
+outlines. [Local Editor](../local-editor/src/manuscript-outline.tsx) also lets controls grow with the label.
+Use the [shared control sizes](../../packages/ui/README.md#control-sizes) and keep Account navigation rows at
+least 44 pixels tall. The existing interface font and system light and dark palettes come from
+[Maia Neutral](../../packages/ui/src/styles.css).
+
+The comparison covers public design guidance and mounted browser views with synthetic data. It makes no
+claim about GitHub’s signed-in settings, native hosts or live account operations.
+
 ## Platform administration
 
 1. Sign in as a [platform governor](../../services/kernel/src/access/management-contract.md#platform-administration).

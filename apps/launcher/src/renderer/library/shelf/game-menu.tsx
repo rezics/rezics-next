@@ -48,8 +48,8 @@ export function GameMenu({
           <Button
             ref={trigger}
             variant="ghost"
-            size="icon-xs"
-            className={favorite ? undefined : 'rail-game-actions'}
+            size={favorite ? 'icon-sm' : 'icon-xs'}
+            className={favorite ? 'ui-touch-target' : 'ui-touch-target text-muted-foreground'}
             aria-label={(favorite ? 'Options for ' : 'Game options for ') + label}
             title="Game options"
           />

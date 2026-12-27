@@ -6,7 +6,7 @@ import { fantasyBookCondition } from '../../../kernel/fake/search-link';
 import { prepareTideArchive } from '../../../kernel/fake/book-catalogue-stress';
 import { prepareBookVisit } from '../../support/book-showcase-story';
 import { bookEditions, bookSeries, editionSpecs, seriesVolumes } from '../../../kernel/fixtures/book-showcase';
-import { reviewGenres, reviewId, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
+import { reviewBooks, reviewGenres, reviewId, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { filterApplicationCopy } from '../../../search/filter-application-copy';
@@ -324,6 +324,7 @@ export const GlassAlmanacReturn: Story = {
       expect(filters).toHaveTextContent(
         m.search_book_tag_required({ tag: stargazing.label + ' · ' + stargazing.scheme.label }),
       );
+      expect(canvas.queryByText(m.rw_catalogue_change(), { selector: 'summary' })).toBeNull();
       expect(filters).toHaveTextContent(m.search_book_characters() + ' ≥ 1,000,000');
       expect(filters).toHaveTextContent(m.search_book_chapters() + ' ≥ 100');
       if (withExclusion) expect(filters).toHaveTextContent(excluded);
@@ -381,6 +382,98 @@ const illustrated = {
   art: 106,
 };
 const paperback = { ...winter, id: reviewId(1846), description: 'Paperback' };
+
+// The translated title matches the search independently of the parent work.
+const sourceWork = {
+  ...reviewBooks[1]!,
+  id: reviewId(1867),
+  labels: { en: 'Across the Alps', fr: 'Le cartographe sous la neige' },
+  cover: null,
+  description: 'An expedition crosses the Alps with an unfinished map.',
+  year: 2009,
+};
+const winterPrintings = [
+  'First English translation',
+  'Library binding',
+  'Large print',
+  'Revised translation',
+  'Annotated school edition',
+  'Pocket edition',
+  illustrated.description,
+  paperback.description,
+].map((description, index) => ({
+  ...winter,
+  id: reviewId(1870 + index),
+  cover: null,
+  creator: sourceWork.creator!,
+  color: index === 7 ? '#5e3741' : winter.color,
+  description,
+  year: Math.min(2011 + index, 2017),
+  exampleOfWork: { id: sourceWork.id, labels: sourceWork.labels },
+}));
+
+function prepareWinter() {
+  selectBookListReview({
+    catalogue: [
+      {
+        ...reviewBooks[0]!,
+        id: reviewId(1868),
+        cover: null,
+        labels: winter.labels,
+        description: 'A cartographer searches for a lost village in the snow.',
+      },
+      {
+        ...reviewLiterary[0]!,
+        id: reviewId(1869),
+        cover: null,
+        labels: { en: 'Winter Stories' },
+        description: 'Three journeys across the frozen sea.',
+      },
+      ...winterPrintings,
+      sourceWork,
+    ],
+  });
+  return () => selectBookListReview(undefined, false);
+}
+
+export const WinterCatalogue: Story = {
+  name: 'Find a printing among works, series and editions',
+  render: () => (
+    <BookResultsReturn
+      path="/search?q=Winter&syntax=advanced&f.type=schema%3ABook&f.type=schema%3ABookSeries&f.type=bf%3AInstance&language=en&language=ja"
+      prepare={prepareWinter}
+    />
+  ),
+};
+
+export const WinterTypeReturn: Story = {
+  ...WinterCatalogue,
+  tags: ['!dev', '!autodocs', 'interaction'],
+  globals: { locale: 'en' },
+  play: async ({ canvasElement, userEvent }) => {
+    const { router } = await waitFor(() => bookVisit(canvasElement));
+    const page = within(await searchStoryResults(canvasElement));
+    await userEvent.click(await page.findByRole('link', searchPageAction(m.search_window_next())));
+    await page.findByText('Paperback');
+    const mixed = router.state.location.publicHref;
+    await userEvent.click(page.getByText(m.rw_catalogue_change(), { selector: 'summary' }));
+    const choices = within(page.getByRole('navigation', { name: m.rw_catalogue_change() }));
+    const edition = choices.getByText(m.books_catalogue_edition_hint()).closest('a')!;
+    edition.focus();
+    await userEvent.keyboard('{Enter}');
+    await page.findByText('First English translation');
+    const params = new URLSearchParams(router.state.location.searchStr);
+    expect(params.getAll('type')).toEqual(['bf:Instance']);
+    expect(params.has('f.type')).toBe(false);
+    expect(params.has('cursor')).toBe(false);
+    expect(params.get('q')).toBe('Winter');
+    expect(params.get('syntax')).toBe('advanced');
+    expect(params.getAll('language')).toEqual(['en', 'ja']);
+    router.history.back();
+    await page.findByText('Paperback');
+    expect(router.state.location.publicHref).toBe(mixed);
+  },
+};
 
 function prepareEditions() {
   selectBookListReview({ editions: [illustrated, paperback] });

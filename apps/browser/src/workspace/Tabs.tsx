@@ -331,13 +331,19 @@ export function Tabs({
             Moved {isSplit(moved.tab) ? 'split' : 'tab'} to <bdi className="font-semibold">{destination.name}</bdi>
           </span>
           {destination.id !== space.id && (
-            <Button variant="outline" size="sm" onClick={() => run(() => selectSpace(destination.id))}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="ui-control-sm"
+              onClick={() => run(() => selectSpace(destination.id))}
+            >
               Switch
             </Button>
           )}
           <Button
             variant="ghost"
             size="sm"
+            className="ui-control-sm"
             onClick={() =>
               run(async () => {
                 await moveWorkspaceTab(moved.tab, destination.id, moved.from.id, space.id);
@@ -348,7 +354,13 @@ export function Tabs({
           >
             Undo
           </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => setMoved(undefined)}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="ui-touch-target"
+            aria-label="Dismiss"
+            onClick={() => setMoved(undefined)}
+          >
             <X />
           </Button>
         </div>
@@ -457,7 +469,7 @@ export function Tabs({
                     <Button
                       variant="ghost"
                       id={'workspace-tab-' + tab.id}
-                      className="row-main"
+                      className="row-main ui-touch-target"
                       onClick={() => run(() => chrome.tabs.update(tab.id, { active: true }))}
                     >
                       <Icon />

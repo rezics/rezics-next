@@ -1163,13 +1163,13 @@ function GameWorkspace({
           <Button
             title="Collections and cover"
             aria-label="Collections and cover"
-            className="max-sm:size-8 max-sm:p-0"
+            className="max-md:size-11 max-md:p-0"
             variant="outline"
             size="sm"
             onClick={() => library.setDialog({ type: 'manage', game: instance })}
           >
             <FolderKanban />
-            <span className="max-sm:hidden">Collections and cover</span>
+            <span className="max-md:hidden">Collections and cover</span>
           </Button>
         </div>
       </div>

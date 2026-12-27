@@ -57,7 +57,7 @@ export function LocalLibrary({
   const outside =
     current && library.index.groups.find((group) => group.id === current.id)?.games.length !== current.games.length;
   const existingAction = addExisting && (
-    <Button variant="outline" size="sm" onClick={addExisting}>
+    <Button className="ui-control-sm" variant="outline" size="sm" onClick={addExisting}>
       <Plus /> Add existing
     </Button>
   );
@@ -116,7 +116,7 @@ export function LocalLibrary({
       {filtered && (
         <div className="active-filter">
           <span>{filter.query?.trim() ? 'Results for “' + filter.query.trim() + '”' : 'Filtered games'}</span>
-          <Button size="sm" variant="ghost" onClick={() => library.change({})}>
+          <Button className="ui-control-sm" size="sm" variant="ghost" onClick={() => library.change({})}>
             Clear filters
           </Button>
         </div>
@@ -184,11 +184,11 @@ export function LocalLibrary({
                 : 'Bring a game from this computer or open a collection to get started.'}
             </p>
             <div className="actions">
-              <Button onClick={() => create('local')}>
+              <Button className="ui-control" onClick={() => create('local')}>
                 <Upload />
                 Import a game
               </Button>
-              <Button variant="outline" onClick={support}>
+              <Button className="ui-control" variant="outline" onClick={support}>
                 Game support
               </Button>
             </div>
@@ -224,7 +224,11 @@ export function LocalLibrary({
                 {existingAction}
               </>
             ) : current?.mode === 'dynamic' ? (
-              <Button variant="outline" onClick={() => library.setDialog({ type: 'rules', id: current.id })}>
+              <Button
+                className="ui-control"
+                variant="outline"
+                onClick={() => library.setDialog({ type: 'rules', id: current.id })}
+              >
                 Edit filters
               </Button>
             ) : (

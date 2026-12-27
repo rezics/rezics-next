@@ -37,6 +37,7 @@ export function Distribution({ release }: { release: Release }) {
         <div className="tools">
           <Button
             size="sm"
+            className="ui-control-sm"
             variant="outline"
             disabled={!digest}
             onClick={() => {
@@ -50,14 +51,19 @@ export function Distribution({ release }: { release: Release }) {
             Copy details
           </Button>
           <a
-            className="link"
+            className="link ui-touch-target"
             target="_blank"
             rel="noreferrer"
             href={'https://rezics.com/en/search?type=rezics%3APackage&q=' + encodeURIComponent(release.name)}
           >
             Find package <ArrowUpRight size={15} />
           </a>
-          <a className="link" target="_blank" rel="noreferrer" href="https://rezics.com/en/catalogue/new">
+          <a
+            className="link ui-touch-target"
+            target="_blank"
+            rel="noreferrer"
+            href="https://rezics.com/en/catalogue/new"
+          >
             Create in Catalogue <ArrowUpRight size={15} />
           </a>
         </div>

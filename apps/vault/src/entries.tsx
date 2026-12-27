@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Entry, Scope, View } from '@rezics/vault';
 import { liveItem } from '@rezics/vault/view';
-import { Organize } from './organization';
+import { Organize, type ItemChoice } from './organization';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Details } from './details';
 import { PasswordChange, type PasswordAction } from './login-password';
@@ -62,6 +62,7 @@ export function ItemDetails({
   profile,
   groups,
   versions,
+  choice,
   follow,
   edit,
 }: {
@@ -69,6 +70,7 @@ export function ItemDetails({
   profile: string;
   groups: Groups;
   versions: Entry[];
+  choice?: ItemChoice;
   follow: (item: string) => void;
   edit: (draft: Draft) => void;
 }) {
@@ -92,7 +94,7 @@ export function ItemDetails({
           <PasswordChange {...password} close={() => manage(undefined)} />
         )}
       {target && scope && (scope === 'personal' || writable(view, profile)) && (
-        <Organize view={view} row={target} scope={scope} close={() => select(undefined)} />
+        <Organize view={view} row={target} choice={choice} scope={scope} close={() => select(undefined)} />
       )}
       {loading || missing ? (
         <ReadStatus retry={loading && !failed ? undefined : retry} />
@@ -103,6 +105,7 @@ export function ItemDetails({
           </div>
           <Details
             add={edit}
+            choice={choice}
             manage={manage}
             organize={(scope) => select({ scope, vault: view.directory.id, item })}
             key={item}

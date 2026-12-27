@@ -116,7 +116,7 @@ export function Community({ busy, accept }: { busy: boolean; accept: (source: st
     );
   }
   return (
-    <section className="narrow space-y-5">
+    <section className="narrow">
       <h1>Community releases</h1>
       <p>
         Find a public Package Release by name or paste a REZICS release link. Only the search text or release ID goes to
@@ -143,7 +143,7 @@ export function Community({ busy, accept }: { busy: boolean; accept: (source: st
             set(undefined);
           }}
         />
-        <Button type="submit" disabled={disabled || !query}>
+        <Button type="submit" className="ui-control" disabled={disabled || !query}>
           Search REZICS
         </Button>
       </form>
@@ -158,7 +158,7 @@ export function Community({ busy, accept }: { busy: boolean; accept: (source: st
       {rows?.map((row) => (
         <div className="line" key={row.id}>
           <span className="min-w-0 wrap-anywhere">
-            <a className="link" href={web + '/en/subjects/' + row.id} target="_blank" rel="noreferrer">
+            <a className="link ui-touch-target" href={web + '/en/subjects/' + row.id} target="_blank" rel="noreferrer">
               {row.label || 'Package Release'}
             </a>{' '}
             {(!row.label || ties.has(row.id)) && <ReleaseReference id={row.id} peers={ties.get(row.id)} />}
@@ -166,6 +166,7 @@ export function Community({ busy, accept }: { busy: boolean; accept: (source: st
           <Button
             variant="outline"
             size="sm"
+            className="ui-control-sm"
             disabled={disabled}
             onClick={() =>
               void run(async () => {
@@ -189,16 +190,26 @@ export function Community({ busy, accept }: { busy: boolean; accept: (source: st
             enabling a script.
           </p>
           <div className="tools">
-            <a className="link" href={web + '/en/subjects/' + receipt.packageId} target="_blank" rel="noreferrer">
+            <a
+              className="link ui-touch-target"
+              href={web + '/en/subjects/' + receipt.packageId}
+              target="_blank"
+              rel="noreferrer"
+            >
               Package and discussions
             </a>
-            <a className="link" href={web + '/en/subjects/' + receipt.id} target="_blank" rel="noreferrer">
+            <a
+              className="link ui-touch-target"
+              href={web + '/en/subjects/' + receipt.id}
+              target="_blank"
+              rel="noreferrer"
+            >
               Release · revision {receipt.revision}
             </a>
           </div>
           {receipt.sources.map((s, i) => (
             <div key={i} className="space-y-2">
-              <a className="link break-all" href={s.url} target="_blank" rel="noreferrer">
+              <a className="link ui-touch-target break-all" href={s.url} target="_blank" rel="noreferrer">
                 {s.url}
               </a>
               <p className="break-all">
@@ -206,6 +217,7 @@ export function Community({ busy, accept }: { busy: boolean; accept: (source: st
               </p>
               <Button
                 variant="outline"
+                className="ui-control"
                 disabled={disabled}
                 onClick={() =>
                   void run(async () => {

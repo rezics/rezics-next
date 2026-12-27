@@ -47,7 +47,7 @@
   padding: 7px 5px;
   font-size: 12px;
   font-weight: 620;
-  background: var(--top);
+  background: var(--card);
 }
 .appearance-row [data-slot='radio-group'] label:hover {
   border-color: var(--tint);
@@ -78,7 +78,7 @@
   background:
     linear-gradient(to right, #1a579f3b 22%, transparent 22%),
     linear-gradient(to bottom, #38578f35 6px, transparent 6px),
-    linear-gradient(115deg, #fcfdff var(--split), #1b2431 var(--split));
+    linear-gradient(115deg, white var(--split), oklch(0.145 0 0) var(--split));
 }
 .theme-sample[data-theme-preview='light'] {
   --split: 100%;

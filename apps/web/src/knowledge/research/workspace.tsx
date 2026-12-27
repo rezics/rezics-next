@@ -20,6 +20,7 @@ import { knowledgePublicDisclosure } from '../public-read';
 import { sharedSourceLimit } from '../public-reference';
 import {
   checkSource,
+  checkVersions,
   duplicate,
   exactSource,
   publicSource,
@@ -27,6 +28,7 @@ import {
   researchHref,
   sharedSources,
   type Source,
+  type VersionCheck,
 } from './evidence';
 import { SourceLookup } from './lookup';
 import { findingLabels, ResearchSource } from './source';
@@ -81,17 +83,20 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const [notice, setNotice] = useState(initial === null ? m.research_broken() : '');
   const [claim, setClaim] = useState('');
   const [conclusion, setConclusion] = useState('');
-  const [review, setReview] = useState(false);
+  const [review, setReview] = useState<VersionCheck[] | null>(null);
 
   const visit = useRef(0);
   const panel = useRef<HTMLElement>(null);
   const target = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    if (!target.current) return;
-    const node = panel.current?.querySelector<HTMLElement>(target.current);
-    target.current = null;
+  function focus(selector: string) {
+    const node = panel.current?.querySelector<HTMLElement>(selector);
     node?.focus({ preventScroll: true });
     node?.scrollIntoView({ block: 'center' });
+  }
+  useLayoutEffect(() => {
+    if (!target.current) return;
+    focus(target.current);
+    target.current = null;
   });
 
   const writing = [
@@ -114,6 +119,8 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const canContinue =
     checked && writable && !!claim.trim() && !!conclusion.trim() && sources.every((row) => row.finding);
   const revisionPeers = sources.flatMap((s) => (s.document ? [s.document.revisionId] : []));
+  for (const version of review ?? [])
+    if (version.state === 'different') revisionPeers.push(version.request.revisionId!);
 
   useLayoutEffect(() => {
     const id = ++visit.current;
@@ -132,7 +139,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
 
   function change(next: Source[]) {
     setSources(next);
-    setReview(false);
+    setReview(null);
     setNotice('');
   }
 
@@ -144,7 +151,15 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
       reviewing || index === i ? { request, comment, ...(finding ? { finding } : {}) } : rows[i]!,
     );
     change(pending);
-    const next = await Promise.all(pending.map((row, i) => (reviewing || index === i ? checkSource(row) : row)));
+    const versions = reviewing ? await checkVersions(rows) : null;
+    if (visit.current !== id) return;
+    const next = await Promise.all(
+      pending.map((row, i) => {
+        const version = versions?.[i];
+        if (version?.state === 'current') return { ...row, document: version.document };
+        return reviewing || index === i ? checkSource(row) : row;
+      }),
+    );
     if (visit.current !== id) return;
     // A refusal can also change the disclosure of a citing source we already display.
     // Re-admit only affected parents once, without following any new references.
@@ -207,7 +222,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
     }
     if (changed !== -1) setNotice(m.research_changed());
     if (reviewing && failed === -1 && changed === -1) {
-      setReview(true);
+      setReview(versions);
       setRemoved(null);
       target.current = '[data-review]';
     } else {
@@ -322,7 +337,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
               className={knowledgeControl}
               variant="outline"
               onClick={() => {
-                setReview(false);
+                setReview(null);
                 target.current = '[data-source="1"]';
               }}
             >
@@ -363,14 +378,15 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
             {sources.map((source, i) => (
               <ResearchSource
                 key={JSON.stringify([i, source.request.documentId, source.request.revisionId])}
-                source={source}
                 number={i + 1}
                 revisionPeers={revisionPeers}
-                review={review}
+                sources={sources}
+                onJump={(number) => focus('[data-source="' + number + '"]')}
+                version={review?.[i]}
                 writable={writable}
                 onRemove={() => remove(i)}
                 onRetry={() => void check(sources, i)}
-                onAdd={!full && !review ? add : undefined}
+                onAdd={!full ? add : undefined}
                 onSelect={(block) => select(i, block)}
                 onComment={(comment) => update(i, { ...source, comment })}
                 onAssess={(finding) => update(i, { ...source, finding })}

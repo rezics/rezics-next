@@ -1,21 +1,11 @@
 @scope (.scripts-app) {
   :scope {
-    --ink: light-dark(#172d32, #edf6f4);
-    --surface: light-dark(#fff, #132322);
-    --primary: var(--teal);
-    --primary-foreground: var(--surface);
-    --ring: var(--teal);
-    --background: var(--surface);
-    --foreground: var(--ink);
-    --teal: light-dark(#08675e, #67e1d0);
-    --quiet: light-dark(#55666f, #abbcbe);
-    --wash: light-dark(#f3f7f7, #192124);
     --caution: light-dark(#fff2dd, #44311c);
     --positive: light-dark(#dbf5e9, #103f35);
     --negative: light-dark(#ffe5e1, #542828);
     min-height: 100dvh;
-    background: var(--surface);
-    color: var(--ink);
+    background: var(--background);
+    color: var(--foreground);
     font-size: 14px;
     line-height: 1.55;
   }
@@ -57,35 +47,39 @@
   .brand span {
     font-weight: 560;
   }
-  .brand svg,
-  .link,
-  strong,
-  .success,
-  [data-overlay='visible'] svg {
-    color: var(--teal);
+  strong {
+    color: var(--foreground);
   }
   nav {
     flex: 1;
     gap: clamp(12px, 2.2vw, 28px);
   }
   nav a {
+    align-content: center;
+    text-align: center;
     padding-block: 7px;
-    color: var(--quiet);
+    color: var(--muted-foreground);
     font-weight: 600;
     border-bottom: 2px solid transparent;
   }
   nav a:hover,
   nav a[aria-current] {
-    color: var(--teal);
+    color: var(--foreground);
     border-bottom-color: currentColor;
   }
   .link {
     width: fit-content;
     gap: 4px;
+  }
+  .link,
+  .other-failure a {
+    color: var(--destination);
     font-weight: 650;
     text-underline-offset: 3px;
   }
-  .link:hover {
+  .link:hover,
+  .link:not(:has(svg)),
+  .other-failure a {
     text-decoration: underline;
   }
   main {
@@ -104,12 +98,12 @@
     top: 12px;
   }
   h1,
-  .review h2 {
+  .review > header h2 {
     font-size: 22px;
     letter-spacing: -0.035em;
     font-weight: 760;
   }
-  .review header h2 {
+  .review > header h2 {
     font-size: 26px;
   }
   h2,
@@ -120,25 +114,35 @@
   p,
   dd,
   .byline {
-    color: var(--quiet);
+    color: var(--muted-foreground);
   }
   aside ul {
     display: grid;
     gap: 4px;
-    max-height: 68vh;
+    max-height: max(200px, calc(100dvh - 240px));
     overflow-y: auto;
     padding: 4px;
     margin: -4px;
   }
   aside li {
-    display: flex;
-    gap: 12px;
-    padding: 12px;
+    padding: 10px 12px;
     overflow-wrap: anywhere;
   }
-  aside li svg {
-    flex-shrink: 0;
-    margin-top: 2px;
+  .version {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  .comparison {
+    display: grid;
+    gap: 4px;
+    background: var(--caution);
+    padding: 12px 16px;
+    border-radius: 12px;
+  }
+  .comparison p,
+  .notice,
+  .notice p {
+    color: var(--foreground);
   }
   aside li :is(strong, p),
   .byline {
@@ -165,9 +169,6 @@
   .site-list {
     grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
   }
-  .site-list [data-slot='field'] {
-    min-height: 32px;
-  }
   pre,
   dt,
   textarea.editor {
@@ -176,7 +177,7 @@
   }
   pre,
   textarea.editor {
-    background: var(--wash);
+    background: var(--muted);
     border-radius: 12px;
     padding: 16px;
     white-space: pre-wrap;
@@ -208,9 +209,6 @@
     gap: 4px 14px;
     padding-block: 6px;
   }
-  dt {
-    color: var(--teal);
-  }
   .narrow {
     margin: 0 auto;
     max-width: 810px;
@@ -231,13 +229,14 @@
     padding: 12px 16px;
   }
   .success {
+    flex-wrap: nowrap;
     background: var(--positive);
+  }
+  .success svg {
+    flex-shrink: 0;
   }
   .notice {
     background: var(--caution);
-  }
-  .notice p {
-    color: var(--ink);
   }
   .empty {
     margin-block: 48px;
@@ -257,12 +256,10 @@
     padding-block: 8px;
     border-block-start: 1px solid var(--border);
   }
-  .other-failure a {
-    color: var(--teal);
-    font-weight: 650;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
+  .brand:focus-visible,
+  nav a:focus-visible,
+  .link:focus-visible,
+  pre:focus-visible,
   .review [tabindex='-1']:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 3px;
@@ -273,15 +270,11 @@
 
   .review header h2 + label {
     width: auto;
-    min-height: 40px;
     background: transparent;
   }
   .notice,
   .success {
     overflow-wrap: anywhere;
-  }
-  .review h2 {
-    font-size: 20px;
   }
 
   @media (max-width: 880px) {
@@ -306,37 +299,47 @@
       position: static;
     }
 
-    nav a,
-    .site-list [data-slot='field'] {
-      min-height: 44px;
-    }
     .browser[data-detail='true'] aside,
     .browser[data-detail='false'] .review {
       display: none;
     }
     .back {
       display: flex;
-      min-height: 40px;
-    }
-    .review :is(button, .tools a, .cancel) {
-      min-height: 40px;
     }
     aside ul {
       max-height: none;
     }
     nav {
       font-size: 13px;
-      gap: 4px 10px;
+      gap: 4px;
       justify-content: space-between;
     }
     .mast .frame {
       gap: 6px;
+      padding-block: 8px;
     }
     .brand {
       font-size: 15px;
     }
     main {
       padding-top: 14px;
+    }
+  }
+  @media (width < 24rem) {
+    .mast .frame {
+      width: calc(100% - 16px);
+    }
+    .mast .tools svg {
+      display: none;
+    }
+    .mast .tools button {
+      padding-inline: 8px;
+    }
+  }
+  @media (width < 22rem) {
+    nav {
+      font-size: 12px;
+      gap: 2px;
     }
   }
 }

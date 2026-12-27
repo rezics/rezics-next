@@ -1,7 +1,7 @@
 import { type Ref, useEffect, useMemo, useRef, useState } from 'react';
 import { diffLines } from 'diff';
 import { ArrowLeft, ArrowUpRight, Download, Pencil, RefreshCw, ShieldCheck } from 'lucide-react';
-import { grants } from '@rezics/browser-sdk';
+import { grants, type Request } from '@rezics/browser-sdk';
 import type { ReleaseRef } from '@rezics/distribution/solver';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { ActionBar } from '@rezics/ui/toolbar';
@@ -24,6 +24,10 @@ import { bundledNamespace, latest, sameRelease, type Release } from './release';
 import type { ManagerState, Edit, Installation } from './catalogue';
 import { Distribution } from './distribution';
 import { useManagerServices } from './services';
+
+function hostNames(sites: string[]) {
+  return sites.map((site) => site.slice(8, -2)).join(', ');
+}
 
 export function href(page: string, release: Release) {
   return '#' + page + '/' + encodeURIComponent(release.packageId) + '/' + release.version;
@@ -56,6 +60,8 @@ type ReviewProps = {
   title: string;
   heading: Ref<HTMLHeadingElement>;
   state: ManagerState;
+  inbox: Request[];
+  outside: boolean;
   release: Release;
   busy: boolean;
   result?: StartResult;
@@ -110,12 +116,12 @@ function Remove({
   const label = installed ? 'Uninstall' : 'Delete release';
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger disabled={busy} render={<Button variant="ghost" />}>
+      <AlertDialogTrigger disabled={busy} render={<Button variant="ghost" className="ui-control" />}>
         {label}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogTitle>
-          {label} · {release.name} {release.version}
+          {label} · {release.name} {release.version} ({release.namespace})
         </AlertDialogTitle>
         <AlertDialogDescription>
           {installed
@@ -123,9 +129,10 @@ function Remove({
             : 'The local source will be removed. Download a copy first if you want to keep it.'}
         </AlertDialogDescription>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel className="ui-control">Cancel</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
+            className="ui-control"
             onClick={() => {
               setOpen(false);
               submit({ type: installed ? 'uninstall' : 'delete', release });
@@ -144,6 +151,8 @@ export function Review({
   title,
   heading,
   state,
+  inbox,
+  outside,
   release,
   submit,
   busy,
@@ -162,6 +171,10 @@ export function Review({
   const installed = entry && versions.find((row) => sameRelease(entry, row));
   const selected = installed === release ? entry : undefined;
   const previous = installed !== release ? installed : undefined;
+  const update = selected && newest !== release ? newest : undefined;
+  const alternatives = versions.filter((row) => row !== release && row !== installed && row !== update);
+  const pending = entry ? inbox.filter((item) => item.installation === entry.channel).length : 0;
+  const removedSites = previous?.sites.filter((site) => !release.sites.includes(site)) ?? [];
   const [sites, setSites] = useState(selected?.sites ?? []);
   const changed =
     !selected || selected.sites.length !== sites.length || selected.sites.some((site) => !sites.includes(site));
@@ -179,13 +192,18 @@ export function Review({
     outcome.current?.closest('header')?.scrollIntoView({ block: 'nearest' });
   }, [result]);
   const apply = (chosen: string[], enabled: boolean) => submit({ type: 'apply', release, sites: chosen, enabled });
-  const missing =
-    previous &&
-    [...previous.sites, ...previous.grants].filter((item) => ![...release.sites, ...release.grants].includes(item));
+  const lostSites = entry?.sites.filter((site) => !sites.includes(site)) ?? [];
+  const removedGrants = previous?.grants.filter((grant) => !release.grants.includes(grant)) ?? [];
+  const versionLinks = alternatives.map((row) => (
+    <a key={row.version} className="link ui-touch-target" href={href(page, row)}>
+      {row.version}
+      {row === newest && ' · Latest'}
+    </a>
+  ));
   return (
     <article className="review">
       <header>
-        <a className="link back" href={'#' + page}>
+        <a className="link back ui-touch-target" href={'#' + page}>
           <ArrowLeft size={16} />
           Back to {title}
         </a>
@@ -194,7 +212,7 @@ export function Review({
             {release.name}
           </h2>
           {selected && (
-            <FieldLabel>
+            <FieldLabel className="ui-control-lg">
               <Switch
                 checked={selected.enabled}
                 disabled={busy || (!selected.enabled && (!selected.sites.length || !available))}
@@ -225,13 +243,14 @@ export function Review({
             {(status.failed || (!selected.sites.length && available)) && (
               <div className="tools">
                 {status.failed && (
-                  <Button size="sm" variant="outline" disabled={busy} onClick={retry}>
+                  <Button size="sm" className="ui-control-sm" variant="outline" disabled={busy} onClick={retry}>
                     <RefreshCw />
                     Retry start
                   </Button>
                 )}
                 <Button
                   size="sm"
+                  className="ui-control-sm"
                   variant="ghost"
                   onClick={() => {
                     access.current?.focus({ preventScroll: true });
@@ -244,6 +263,7 @@ export function Review({
             )}
           </div>
         )}
+        {outside && <p role="status">This script is outside the current {title} filters.</p>}
         {other && (
           <div className="other-failure" role="status">
             <a href={href('installed', other)} onClick={clearSearch}>
@@ -251,34 +271,47 @@ export function Review({
             </a>{' '}
             could not start.
             {otherFailures.length > 1 && (
-              <a className="link" href="#installed" onClick={clearSearch}>
+              <a className="link ui-touch-target" href="#installed" onClick={clearSearch}>
                 {otherFailures.length - 1} more in Installed
               </a>
             )}
           </div>
         )}
-        {(!selected || versions.length > 1) && (
-          <div className="tools">
-            {!selected && (
+        {previous && entry ? (
+          <div className="comparison">
+            <div className="tools">
               <b>
-                {previous ? 'Reviewing' : 'Version'} {release.version}
+                {versions.indexOf(release) < versions.indexOf(previous) ? 'Update' : 'Downgrade'} to {release.version}
               </b>
-            )}
-            {versions
-              .filter((row) => row !== release)
-              .map((row) =>
-                selected && row === newest ? (
-                  <a key={row.version} className="link" href={href(page, row)}>
-                    Review update to {row.version} <ArrowUpRight size={15} />
-                  </a>
-                ) : (
-                  <a key={row.version} className="link" href={href(page, row)}>
-                    {row.version}
-                    {row === installed && status && ' · Installed · ' + status.label}
-                  </a>
-                ),
-              )}
+              <a className="link ui-touch-target" href={href(page, previous)}>
+                {previous.version} · Installed ·{' '}
+                {entry.enabled && available && !status?.failed ? 'Enabled' : status?.label}
+              </a>
+            </div>
+            <p>
+              Replacing {previous.version} clears saved script values and {pending || 'any'} pending{' '}
+              {pending === 1 ? 'request' : 'requests'}. Choose sites again.{' '}
+              {!entry.enabled && 'The script stays disabled.'}
+            </p>
           </div>
+        ) : update ? (
+          <a className="link ui-touch-target" href={href(page, update)}>
+            Review update to {update.version} <ArrowUpRight size={15} />
+          </a>
+        ) : (
+          !selected && (
+            <b>
+              Version {release.version}
+              {release === newest && ' · Latest'}
+            </b>
+          )
+        )}
+        {alternatives.length > 1 ? (
+          <NativeDisclosure label={`Other versions (${alternatives.length})`}>
+            <div className="tools">{versionLinks}</div>
+          </NativeDisclosure>
+        ) : (
+          alternatives.length === 1 && <div className="tools">Other version {versionLinks}</div>
         )}
       </header>
 
@@ -330,14 +363,20 @@ export function Review({
                   disabled={busy}
                   onCheckedChange={(on) => setSites(on ? [...sites, site] : sites.filter((item) => item !== site))}
                 />
-                <FieldLabel htmlFor={site}>
+                <FieldLabel className="ui-control-sm" htmlFor={site}>
                   {site.slice(8, -2)}
-                  {previous && !previous.sites.includes(site) && <strong>New</strong>}
+                  {previous &&
+                    (entry?.sites.includes(site) ? (
+                      <strong>Saved</strong>
+                    ) : (
+                      !previous.sites.includes(site) && <strong>New</strong>
+                    ))}
                 </FieldLabel>
               </Field>
             ))}
           </div>
         </FieldSet>
+        {removedSites.length > 0 && <p>No longer requested · {hostNames(removedSites)}</p>}
         <div>
           <h3>Script permissions</h3>
           {release.grants.length === 0 ? (
@@ -355,16 +394,26 @@ export function Review({
               ))}
             </dl>
           )}
-          {missing && missing.length > 0 && <p>Removed from this version — {missing.join(', ')}</p>}
-          {previous && (
-            <p className="notice">
-              Replacing {previous.version} clears saved script values and pending requests. Select sites again.
+          {removedGrants.length > 0 && (
+            <p>
+              Permissions removed in {release.version} · {removedGrants.join(', ')}
             </p>
           )}
         </div>
+        {previous && (
+          <div className="comparison" aria-live="polite">
+            <b>
+              {release.name} · {release.namespace} · {previous.version} → {release.version}
+            </b>
+            <p>{sites.length ? `Selected sites · ${hostNames(sites)}` : 'No sites selected yet.'}</p>
+            {lostSites.length > 0 && <p>Will lose access · {hostNames(lostSites)}</p>}
+            <p>Saved values and pending requests will be cleared.</p>
+          </div>
+        )}
         <FormActions>
           {(changed || !selected) && (
             <Button
+              className="ui-control"
               disabled={
                 busy ||
                 (!sites.length && !selected) ||
@@ -385,7 +434,7 @@ export function Review({
           )}
           {previous && (
             <a
-              className={buttonVariants({ variant: 'outline', className: 'cancel' })}
+              className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
               href={busy ? undefined : href(page, previous)}
               aria-disabled={busy}
             >
@@ -393,12 +442,17 @@ export function Review({
             </a>
           )}
           {(selected ? changed : !previous && sites.length > 0) && (
-            <Button variant="outline" disabled={busy} onClick={() => setSites(selected?.sites ?? [])}>
+            <Button
+              variant="outline"
+              className="ui-control"
+              disabled={busy}
+              onClick={() => setSites(selected?.sites ?? [])}
+            >
               Cancel
             </Button>
           )}
           {selected && !changed && selected.sites.length > 0 && (
-            <Button variant="outline" disabled={busy} onClick={() => apply([], false)}>
+            <Button variant="outline" className="ui-control" disabled={busy} onClick={() => apply([], false)}>
               Revoke all sites
             </Button>
           )}

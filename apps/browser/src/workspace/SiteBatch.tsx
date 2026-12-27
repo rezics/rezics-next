@@ -96,6 +96,7 @@ export function SiteBatch({ space, tabs, mode }: { space: Workspace; tabs: chrom
     <>
       <Button
         size="sm"
+        className="ui-control-sm"
         variant="outline"
         onClick={() => {
           setNotice('');
@@ -175,6 +176,7 @@ export function SiteBatch({ space, tabs, mode }: { space: Workspace; tabs: chrom
                 <Button
                   variant="ghost"
                   size="sm"
+                  className="ui-control-sm"
                   type="button"
                   disabled={busy}
                   onClick={() => select(selected.length ? [] : links.slice(0, limit))}

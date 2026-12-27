@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { satteri, type SatteriResolvedOptions } from '@astrojs/markdown-satteri';
 import starlight from '@astrojs/starlight';
+import { pageTheme } from '@rezics/brand-tools/native-page';
 import { defineConfig } from 'astro/config';
 import { directory, documentLink, upstream } from './src/documents';
 import { products } from './src/products';
@@ -53,6 +54,7 @@ export default defineConfig({
     starlight({
       title: 'REZICS Handbook',
       logo: { src: '../../packages/ui/brand/rezics.svg' },
+      head: [{ tag: 'style', content: pageTheme('attribute') }],
       customCss: ['./src/handbook.css'],
       // Display embedded document and query examples as plain text.
       expressiveCode: { shiki: { langAlias: { painless: 'txt', markdown: 'txt' } } },

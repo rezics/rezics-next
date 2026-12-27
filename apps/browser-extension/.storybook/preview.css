@@ -18,6 +18,13 @@
   min-height: 100dvh;
   overflow-wrap: anywhere;
 }
+.browser-demo:has(.connect-app) {
+  --demo-ink: var(--foreground);
+  --demo-paper: var(--muted);
+  --demo-face: var(--background);
+  --demo-muted: var(--muted-foreground);
+  --demo-rule: var(--border);
+}
 .browser-demo[data-workspace='true'] {
   --demo-ink: var(--foreground);
   --demo-face: var(--background);
