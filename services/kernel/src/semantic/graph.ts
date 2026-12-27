@@ -2,7 +2,9 @@ import type { Pool, PoolClient } from 'pg';
 import { releaseDigest, type Release } from '@rezics/definitions';
 import { linkPageBinding } from './link-page-binding.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { encodeCursor } from '../tokens/cursor.ts';
+import { linkCursor } from './link-cursor.ts';
+import { statementAudience } from './statement-disclosure.ts';
+import type { LinkKey } from './link-window.ts';
 import { routeOf, partitionOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
 import { withReadTransaction } from './read.ts';
@@ -180,6 +182,7 @@ export async function listSubjectGraph(
     const edgeKeys = new Set<string>();
     const truncated: TruncatedExpansion[] = [];
     let cursorRelease = options.releasePin;
+    let cursorAudience: Awaited<ReturnType<typeof statementAudience>> | undefined;
     let remaining = EDGE_LIMIT;
 
     for (let currentDepth = 1; currentDepth <= options.depth; currentDepth++) {
@@ -198,12 +201,14 @@ export async function listSubjectGraph(
         const selected = rows.slice(0, pageCapacity);
         if (row.fetched_count > selected.length) {
           const last = selected.at(-1);
-          const after = last ? [last.orderKey, last.other ?? NIL_UUID, last.statement] : ['', NIL_UUID, NIL_UUID];
+          const after: LinkKey = last
+            ? [last.orderKey, last.other ?? NIL_UUID, last.statement]
+            : ['', NIL_UUID, NIL_UUID];
           truncated.push({
             node: row.node,
             property: row.property,
             direction: row.direction,
-            cursor: encodeCursor(
+            cursor: await linkCursor(
               ring,
               linkPageBinding(
                 row.direction,
@@ -211,8 +216,9 @@ export async function listSubjectGraph(
                 options.languages,
                 (cursorRelease ??= releaseDigest(options.release)),
               ),
-              { epoch: row.epoch, after },
-            ),
+              (cursorAudience ??= await statementAudience(client)),
+              row.epoch,
+            ).write(after),
           });
         }
         for (const entry of selected) {

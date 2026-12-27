@@ -7,7 +7,8 @@ import type { Capture, Population } from '../support/growth.ts';
 import { capture, checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { KERNEL_POOL_MAX } from '../../src/database/pool.ts';
-import { encodeCursor } from '../../src/tokens/cursor.ts';
+import { linkCursor } from '../../src/semantic/link-cursor.ts';
+import { linkPageBinding } from '../../src/semantic/link-page-binding.ts';
 import { createSubject, readSubject } from '../../src/semantic/subject.ts';
 import { activeRelease, bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { isRelationProperty, itemFacts, type Fact } from '../../src/semantic/item.ts';
@@ -553,27 +554,17 @@ function assertPlans(raw: Capture, scale: number): void {
   );
 }
 
-function middleCursor(size: number): string {
+function middleCursor(size: number) {
   const after = Math.floor(size / 2) - 1;
   const key = labelOrderKey({ en: `Author ${String(after).padStart(4, '0')}` });
   const target = people[after]!;
   const statementId = relationFacts[after]!.statement_id!;
-  return encodeCursor(
+  return linkCursor(
     tokenRing,
-    {
-      operation: 'subject.relations',
-      parameters: {
-        subject: anchor,
-        property: 'schema:author',
-        context: GLOBAL_CONTEXT,
-        filter: arc,
-        type: null,
-        language: null,
-        release: bundledDigest,
-      },
-    },
-    { epoch: 1, after: [key, target, statementId] },
-  );
+    linkPageBinding('out', { subject: anchor, property: 'schema:author', filter: arc }, [], bundledDigest),
+    { viewer_account: '00000000-0000-0000-0000-000000000000', viewer_moderator: false },
+    1,
+  ).write([key, target, statementId]);
 }
 
 async function actualHead(database: GrowthDatabase): Promise<SessionComponent> {
@@ -723,7 +714,7 @@ test('A subject read examines the same rows whatever the number of relations it 
 
 async function operation(database: GrowthDatabase, scale: number) {
   // These fixture callbacks isolate source cost; native Auth/API discovery has separate acceptance.
-  const pageCursor = middleCursor(scale);
+  const pageCursor = await middleCursor(scale);
   const subject = await readSubject(
     database.pool,
     anchor,

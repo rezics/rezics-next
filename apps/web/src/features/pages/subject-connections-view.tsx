@@ -566,7 +566,9 @@ function ConnectionsReading({
                       Array.isArray(section.body[current?.stream.direction === 'in' ? 'links' : 'relations']) &&
                       (section.body[current?.stream.direction === 'in' ? 'links' : 'relations'] as unknown[]).length > 0
                         ? m.subject_relation_unavailable({}, o)
-                        : m.subject_relation_empty_page({}, o)}
+                        : next
+                          ? m.public_read_sparse({}, o)
+                          : m.subject_relation_empty_page({}, o)}
                     </p>
                   )}
                   {characterKind && <p className="text-sm text-muted-foreground">{m.character_work_window({}, o)}</p>}

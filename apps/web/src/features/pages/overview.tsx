@@ -687,7 +687,11 @@ function LinkSection(
       locale={value.locale}
     >
       {listed.items.length === 0 && (
-        <p role="status">{m.subject_relation_empty_page({}, { locale: value.locale as never })}</p>
+        <p role="status">
+          {section.ok && typeof section.body.next === 'string'
+            ? m.public_read_sparse({}, { locale: value.locale as never })
+            : m.subject_relation_empty_page({}, { locale: value.locale as never })}
+        </p>
       )}
       {castWindowReady && listed.items.length > 0 ? (
         <WorkCastWindow

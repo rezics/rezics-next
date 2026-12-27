@@ -21,9 +21,15 @@ Relation-growth fixtures validate full subjects against released Definitions wit
 Related rows keep the original key and an authorized one-hop survivor summary. Probe unknown identities,
 then unseen targets on the same snapshot. Both ends must be visible. Only Summary supplies labels.
 
-Graph links and ordinary lists use [one continuation binding](../link-page-binding.ts). The signature covers the
-direction, Subject, Context, selected release, languages, property, type, filter and inverse qualifier selection.
-The next request rechecks live access. [Graph Context](../../../test/semantic/graph-context.test.ts) tests accepted
+Graph links and ordinary lists use [one continuation binding](../link-page-binding.ts). The
+[timed encrypted cursor](../link-cursor.ts) covers the reader, moderator scope, direction, Subject,
+Context, release, languages, property, type, filter and inverse qualifier. The epoch must match.
+Page size can change when opening a graph branch. Raw positions can include withheld keys.
+Each resume rechecks current Access and disclosure. A key whose JSON string exceeds 96 bytes
+uses the exact statement and endpoint with its sort-key digest. For a long property in a
+cross-property page, the encrypted position also carries the unique projection locator. On resume
+look up at most two projection keys, then one owner or moderator locator if necessary. Reject
+a missing or changed position as stale. [Graph Context](../../../test/semantic/graph-context.test.ts) tests accepted
 continuations and rejects a changed language. [Graph summaries](../../../test/semantic/graph-summaries.test.ts)
 compare the native batch with the wrapped authorization path on the same 501 nodes and 500 edges.
 
@@ -32,9 +38,31 @@ The derived read budget, SQL controls, byte inputs, partition checkouts and plan
 
 ## Context relation page
 
-- Touches: one next-key seek in each selected layer (Context and Global) per visited cursor tuple, merged in one partition. A complete disclosed page can establish its count. Each candidate carries its payload, so forward pages need no separate hydration probe. Only the two candidates are sorted before choosing the next tuple. Context wins an equal tuple, and both layers then advance strictly beyond it. Active suppression rows override Global keys; relay tombstones do not override them. Merge and key-change continuations include Context in their keys.
-- Bound: rows O(s + suppressions in the page's range); independent of Global's and the Context's totals elsewhere.
-- Both candidate probes, including repeated lookahead from the unconsumed layer, count toward physical work. Suppressed tuples advance the cursor without spending the visible page limit or its sentinel; exhaustion requires both layer seeks to be empty. The final result sort contains only the visible page. Seeks retain PostgreSQL C collation and the `(order_key, target-or-source UUID, statement UUID)` cursor. No planner control is required.
+Let V be the candidate limit (page size, or four times that with a type filter). The
+[shared merge](../link-window.ts) consumes at most B = V + 64 distinct keys. A backward
+window keeps B = V. A qualified Character visit keeps B = V = 20. Each present range
+reads at most B + 1 keys before any cross-layer sort. Global alone can use V + 1 live
+keys. The Context merge keeps at most B + 1 winners out of two ranges. For the same
+key a present Context relation wins even if it suppresses Global. A relay tombstone
+does not override. Non-relation keys in the forward range cost a slot and never mask
+a relation. Compare the existing C order, other UUID (including NIL) and statement UUID.
+For cross-property inverse reads the property replaces the order key.
+
+An account adds one [private window](../private-links.sql) of at most B + 1 undisclosed
+locators, within the owner's range or across owners under the moderator grant. Check only
+those locators against current adoption heads, candidate lifecycle and visible endpoints.
+Four partial indexes cover both moderator directions and both cross-property audiences.
+Each undisclosed record adds three index entries, two moderator and one owner cross-property.
+The caller merges up to 2(B + 1) rows with O(B log B) comparison work.
+Each equal tuple advances once. The earlier of the selection and raw boundaries governs
+progress. Never consume the first unreturned match. Even an empty window can carry
+`next`. Exhaustion requires no remaining candidate in any input.
+
+A Context detail property uses V = 12 and B = 76, plus the separate twelve Global
+diagnostics. Keep every current preview position ahead of deprecated alternatives.
+Only exhaustion proves spare room. Start the dedicated stream at the beginning.
+The [aggregate rule](../aggregate-disclosure.md) applies even on a caught-up page.
+
 - Native cursor regression: `test/semantic/links-projection.test.ts`: `native relation seeks merge equal keys, skip suppressions and exhaust every cursor and filter`. Command and Access regression: `test/semantic/links.test.ts`: `command-created community suppressions preserve forward and inverse page continuations`.
 - Growth check: `test/semantic/growth-reads.test.ts`: `semantic covering reads use unforced indexed access as their populations grow` captures both native directions, Global and community overlays, and first and middle pages.
 - Growth check: `test/semantic/context-relations.test.ts`: `a Context relation page examines rows bounded by the page and the Context's own changes in its range`, scales `[16, 128, 1024]` Context changes outside the page's property range; forward and inverse page rows stay flat.
@@ -55,11 +83,14 @@ The derived read budget, SQL controls, byte inputs, partition checkouts and plan
 
 ## Inverse page
 
-- Touches: one index range on the anchor's partition (`s + 1` rows, or at most `4s + 1` under a type filter), one pending-merge index probe for the scanned holder ids, one counter probe, and the shared subject-summary reads for holders on the page. Type counts add a separate sample of at most 1,000 index rows.
-- Bound: rows O(s) (O(s + 1,000) with type counts), blocks O(s + log N), summary statements O(partitions touched), independent of in-degree. For i ≤ s returned holders, the summary fill adds O(i × (labels + 65)) rows and O(i × (labels + 65) log N) blocks in bounded per-partition reads; selected-cover costs are derived below. Access authorization retains its existing per-related-subject cost. Subjects without a visible summary are omitted without changing counts.
+Apply the range limits above, one pending-merge probe for scanned holders and the shared
+summary reads for admitted rows. For i returned holders, summary fill adds O(i × (labels + 65))
+rows and O(i × (labels + 65) log N) blocks in bounded per-partition reads. Authorization remains
+per related Subject. Omit undisclosed rows and unproved counts. No separate count sample runs.
+
 - [Incoming-credit checks](../../../test/semantic/growth-current-credit-pages.test.ts) hold the unrelated catalogue
   fixed while credited holders grow from 64 to 512 to 4,096. The [joint growth check](../../../test/semantic/growth-inverse-pages.test.ts)
-  also adds 500 unrelated Books per holder. Each test opens the first author page and follows signed
+  also adds 500 unrelated Books per holder. Each test opens the first author page and follows encrypted
   continuations to the translator midpoint at every scale. Both 25-credit windows compare canonical
   ids, order, current statement ids, roles and parts.
 
@@ -89,13 +120,16 @@ Each settled visit reads pending members once, regardless of the number of holde
 
 ## Forward relation page
 
-- Touches: one holder-local ordered index range (`s + 1` rows, or at most `4s + 1` under a type filter), one count probe, and shared subject-summary reads for page targets. Type counts add a separate sample of at most 1,000 index rows. Unresolved values carry a null summary; targets without a visible summary are omitted while counts stay unchanged.
+The bounded holder ranges above supply candidates for current proofs. Shared summaries
+cover admitted page targets. Unresolved values carry a null summary. Omit targets without
+a visible summary and omit unproved counts.
+
 - Bound: summary statement cost is O(partitions touched), using the shared summary read's bounded statement multiplier; rows and blocks grow with the page and the bounded summary projection. Access authorization retains its existing per-related-subject cost.
 - Growth check: `test/semantic/relation-page-summaries.test.ts`: `a relation page's summaries are bounded by partitions touched`.
 
 ## Graph read
 
-The graph signs a truncated branch using the same [page selection](../link-page-binding.ts)
+The graph encrypts a truncated branch using the same [page selection](../link-page-binding.ts)
 as the receiving link or relation reader. The release, property, direction and requested
 languages must still match when the visitor resumes. The next page runs its own current
 Access and disclosure checks. See the [Global graph continuation test](../../../test/semantic/graph-context.test.ts).

@@ -133,6 +133,7 @@ import readSubjectStatement from './read-subject.sql';
 import readHiddenStatement from './subject-read-hidden.sql';
 import { requireRelationRanges } from './relation-receiver-coverage.ts';
 import listOutboundLinks from './list-outbound-links-by-property.sql';
+import { linkScanLimit, linkWindow, outboundKey } from './link-window.ts';
 import readPropertySources from './read-subject-property-sources.sql';
 import readSourceMembers from './source-records-members.sql';
 import {
@@ -1652,6 +1653,7 @@ async function disclosedTargets(
 }
 
 type RelationPreview = {
+  suppressed?: boolean;
   slot: string;
   statement: string;
   target: string | null;
@@ -1661,19 +1663,7 @@ type RelationPreview = {
 };
 
 function selectRelationPreview(preview: readonly RelationPreview[]): RelationPreview[] {
-  return [...preview]
-    .sort((a, b) =>
-      a.order_key < b.order_key
-        ? -1
-        : a.order_key > b.order_key
-          ? 1
-          : (a.target ?? NIL_UUID) < (b.target ?? NIL_UUID)
-            ? -1
-            : (a.target ?? NIL_UUID) > (b.target ?? NIL_UUID)
-              ? 1
-              : a.statement.localeCompare(b.statement),
-    )
-    .slice(0, 12);
+  return linkWindow<RelationPreview>(preview, [], outboundKey, 12, 12).rows;
 }
 
 function relationPreviewCandidates(
@@ -2100,6 +2090,7 @@ async function readSubjectNative(
             relationPreviewCandidates(subjectId, property, selected, context, defaults, release);
           const readProperty = async (property: string) => {
             const globalPreview = globalPages.get(property) ?? [];
+            const rawLimit = linkScanLimit(12);
             const preview =
               context === GLOBAL_SUBJECT_CONTEXT
                 ? globalPreview
@@ -2112,15 +2103,8 @@ async function readSubjectNative(
                     after_order: '',
                     after_target: NIL_UUID,
                     after_statement: NIL_UUID,
-                    page_limit: 13,
-                  })) as {
-                    slot: string;
-                    statement: string;
-                    target: string | null;
-                    external: string | null;
-                    value: 'value' | 'somevalue' | 'novalue';
-                    order_key: string;
-                  }[]);
+                    page_limit: rawLimit + 1,
+                  })) as RelationPreview[]);
             // Resolution describes omitted Global slots too. Keep that diagnostic at
             // the same bounded Global preview it used before Context projection rows.
             if (context !== GLOBAL_SUBJECT_CONTEXT) {
@@ -2129,21 +2113,23 @@ async function readSubjectNative(
                 if (view.resolution) resolution[property] = view.resolution;
               }
             }
-            const privatePage = await privateLinks(client, { subject: subjectId, property, limit: 13 });
+            const privatePage = await privateLinks(client, { subject: subjectId, property, limit: rawLimit + 1 });
             const privatePreview = privatePage.entries.map((row) => ({
-              slot: row.slot_id,
+              slot: row.slot_id ?? NIL_UUID,
+              suppressed: row.suppressed,
               statement: row.candidate_id,
               target: row.target_id,
               external: null,
               value: 'value' as const,
               order_key: row.order_key,
             }));
-            const selected = selectRelationPreview([...preview, ...privatePreview]);
+            const window = linkWindow<RelationPreview>(preview, privatePreview, outboundKey, rawLimit, 12);
+            const selected = window.rows;
             const facts = await currentRelationFacts(client, routeKey, candidatesFor(property, selected), {
               previews: globalRows,
               deprecatedBySelection,
             });
-            return { selected, facts };
+            return { selected, facts, complete: !window.next };
           };
           const group =
             publicGlobal && globalPages.size > 1
@@ -2166,9 +2152,9 @@ async function readSubjectNative(
             // The bulk preview covers all Global relation properties, and this reader has no private links.
             if (publicGlobal && !globalPages.has(property)) continue;
             const groupedSelection = group?.selected.get(property);
-            const { selected, facts: current } =
+            const { selected, facts: current, complete } =
               groupedSelection && groupedFacts
-                ? { selected: groupedSelection, facts: groupedFacts }
+                ? { selected: groupedSelection, facts: groupedFacts, complete: true }
                 : await readProperty(property);
             const start = statementFacts.length;
             for (const entry of selected) {
@@ -2184,7 +2170,8 @@ async function readSubjectNative(
             }
             // Preserve every current preview position, including undisclosed ones. Alternatives
             // use spare space only and go through the same support, source and target checks.
-            if (deprecatedBySelection.size && selected.length < 12) {
+            // A sparse prefix cannot prove that any current position is spare.
+            if (complete && deprecatedBySelection.size && selected.length < 12) {
               let remaining = 12 - selected.length;
               const seen = new Set(selected.map((entry) => entry.statement));
               for (const fact of statementFacts.slice(start)) {

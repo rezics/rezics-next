@@ -8,6 +8,9 @@ import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import deleteMovedAgentLinks from '../../src/semantic/account-agent-reversal-delete-links.sql';
 import { runSemanticCopyCommand } from '../../src/semantic/erasure-producer.ts';
 import listOutboundKeyReemit from '../../src/semantic/list-outbound-key-reemit.sql';
+import { linkCursor } from '../../src/semantic/link-cursor.ts';
+import { linkPageBinding } from '../../src/semantic/link-page-binding.ts';
+import { linkScanLimit } from '../../src/semantic/link-window.ts';
 import listOutboundPage from '../../src/semantic/list-outbound-links-by-property.sql';
 import listInboundPage from '../../src/semantic/list-inbound-links-by-property.sql';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
@@ -235,10 +238,9 @@ test('the relay writes mixed Context layers in one batch per receiver', async ()
       route: targetRoute,
       subject_id: target,
       after_source: zero,
-      scan_limit: 0,
     });
-    expect(forward.map((row) => row.statement)).toEqual([...want]);
-    expect(inverse.filter((row) => !row.metadata_only).map((row) => row.statement)).toEqual([...want]);
+    expect(forward.filter((row) => !row.suppressed).map((row) => row.statement)).toEqual([...want]);
+    expect(inverse.filter((row) => !row.suppressed).map((row) => row.statement)).toEqual([...want]);
   }
   const counts = await admin.query<{ forward: number; inverse: number }>(
     `SELECT (SELECT value::integer FROM semantic.outbound_link_count WHERE route=$1 AND subject_id=$2
@@ -556,7 +558,7 @@ test('native relation seeks merge equal keys, skip suppressions and exhaust ever
         ...key,
         context: contextId,
         filter: filterValue,
-        // More suppressions than a complete page must be traversed before its first visible key.
+        // Several complete raw windows can precede the first visible key.
         suppressed: contextId !== GLOBAL_CONTEXT && index < 35,
         // Interleave Context-only and Global-only keys after the suppression prefix, plus a local tombstone.
         present:
@@ -587,7 +589,7 @@ test('native relation seeks merge equal keys, skip suppressions and exhaust ever
        type text,suppressed boolean,present boolean)`,
     [route, anchor, JSON.stringify(rows), randomUUID()],
   );
-  // These must never enter the requested property/filter/relation range.
+  // Non-relations can spend a raw slot but must never become admitted candidates.
   await admin.query(
     `INSERT INTO semantic.outbound_link(route,subject_id,property,filter_value,order_key,target_subject_id,statement_id,
        slot_id,relation,source_revision,value,present,recorded_transaction_id)
@@ -631,21 +633,16 @@ test('native relation seeks merge equal keys, skip suppressions and exhaust ever
               filter_value: filterValue,
               after_order: after[0]!,
               after_statement: after[2]!,
-              page_limit: pageLimit,
-              scan_limit: 0,
+              page_limit: linkScanLimit(pageLimit) + 1,
             };
-            const page =
+            const raw =
               direction === 'outbound'
                 ? await listOutboundPage.run(pool, { ...parameters, after_target: after[1]! })
-                : (await listInboundPage.run(pool, { ...parameters, after_source: after[1]! }))
-                    .filter((row) => !row.metadata_only)
-                    .map(({ property, subject, statement, type, order_key }) => ({
-                      property,
-                      subject,
-                      statement,
-                      type,
-                      order_key,
-                    }));
+                : await listInboundPage.run(pool, { ...parameters, after_source: after[1]! });
+            const page = raw
+              .filter((row) => !row.suppressed)
+              .slice(0, pageLimit)
+              .map(({ suppressed: _, ...row }) => row);
             const expected = visible
               .filter((row) => compare(tuple(row), after) > 0)
               .slice(0, pageLimit)
@@ -672,3 +669,45 @@ test('native relation seeks merge equal keys, skip suppressions and exhaust ever
     }
   }
 }, 60_000);
+
+test('a compact suppressed boundary requires the same reader, grant and exact projected key', async () => {
+  const route = nextPartition++ << 4;
+  const subject = newId(route);
+  const source = newId(route);
+  const context = newId(route);
+  const statement = newId(route);
+  const order = '0' + '界'.repeat(256);
+  const property = 'ex:' + 'p'.repeat(120);
+  const inserted = await admin.query<{ locator: string }>(
+    `INSERT INTO semantic.inbound_link(route,subject_id,context_id,property,order_key,source_subject_id,
+        statement_id,source_revision,present,suppressed,recorded_transaction_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,1,true,true,$8) RETURNING erasure_key::text AS locator`,
+    [route, subject, context, property, order, source, statement, randomUUID()],
+  );
+  const ring = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(6)]]) };
+  const binding = linkPageBinding('in', { subject, context, property }, [], null);
+  const owner = { viewer_account: newId(route), viewer_moderator: false };
+  const cursor = linkCursor(ring, binding, owner, 1);
+  const token = await cursor.write([order, source, statement]);
+  expect(token.length).toBeLessThanOrEqual(360);
+  const client = await pool.connect();
+  try {
+    expect(await cursor.read(client, token)).toEqual([order, source, statement]);
+    const all = linkCursor(ring, linkPageBinding('in', { subject, context, property: null }, [], null), owner, 1);
+    const cross = await all.write([property, source, statement], inserted.rows[0]!.locator);
+    expect(await all.read(client, cross)).toEqual([property, source, statement]);
+    for (const other of [{ ...owner, viewer_account: newId(route) }, { ...owner, viewer_moderator: true }]) {
+      await expect(linkCursor(ring, binding, other, 1).read(client, token)).rejects.toMatchObject({ reason: 'invalid' });
+    }
+    await admin.query(
+      `UPDATE semantic.inbound_link SET order_key = '1'
+       WHERE route = $1 AND subject_id = $2 AND context_id = $3 AND statement_id = $4`,
+      [route, subject, context, statement],
+    );
+    await expect(cursor.read(client, token)).rejects.toMatchObject({ reason: 'stale' });
+    // A property-ordered page is independent of this within-property reorder.
+    expect(await all.read(client, cross)).toEqual([property, source, statement]);
+  } finally {
+    client.release();
+  }
+});

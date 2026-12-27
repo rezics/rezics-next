@@ -30,7 +30,7 @@ export function linkPageBinding(
   if (direction === 'out')
     return {
       operation: 'subject.relations',
-      parameters: { ...common, context: selection.context ?? '00000000-0000-0000-0000-000000000000' },
+      parameters: { ...common, context: selection.context ?? GLOBAL_SUBJECT_CONTEXT },
     };
   const context = selection.context ?? GLOBAL_SUBJECT_CONTEXT;
   return {

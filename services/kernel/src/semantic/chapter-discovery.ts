@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { deflateRawSync, inflateRawSync } from 'node:zlib';
+import { uuidBytes } from '../route/contract.ts';
 import canonicalize from 'canonicalize';
 import type {
   ChapterFacetPage,
@@ -10,7 +10,7 @@ import type {
 } from '@rezics/composition/chapter-discovery';
 import { prepareChapterPublication } from '../content/chapter-discovery.ts';
 import { ProblemError } from '../http/problem.ts';
-import { decodeListCursor, encodeListCursor, LIST_CURSOR_BOUNDS } from '../tokens/list-cursor.ts';
+import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import { contains, evaluate, type Choice, type Match } from './chapter-discovery-match.ts';
 import {
   chapters,
@@ -27,6 +27,21 @@ type Facet = ChapterFacetQuery['facets'][number];
 const profile = 'search';
 const preparedWindows = 4;
 
+// Two encrypted seeks have no reliable compression ratio. Pack only native
+// UUIDs, at most 22 witnesses of 48 bytes each across the three facet budgets.
+function packWitness({ holder, statement, volume }: Locator) {
+  const ids = volume ? [holder, statement, volume] : [holder, statement];
+  return Buffer.concat(ids.map(uuidBytes)).toString('base64url');
+}
+
+function unpackWitness(value: string): Locator {
+  const bytes = Buffer.from(value, 'base64url');
+  if (bytes.length !== 32 && bytes.length !== 48) throw new ProblemError('invalid_request');
+  const id = (offset: number) =>
+    bytes.toString('hex', offset, offset + 16).replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5');
+  return { holder: id(0), statement: id(16), ...(bytes.length === 48 ? { volume: id(32) } : {}) };
+}
+
 /** Preserve the native ordered seeks and at most one page of supporting locators.
  * No labels, decisions, chapter bodies or previously accepted assertions are retained.
  * Every continuation passes through the same subject and statement readers. */
@@ -40,19 +55,20 @@ function continuations(reader: DiscoveryReader, method: 'search' | 'facets', que
   return {
     binding,
     async write(state: Checkpoint) {
-      const encoded = deflateRawSync(JSON.stringify(state)).toString('base64url');
-      const { maxKeyBytes, maxAfterBytes } = LIST_CURSOR_BOUNDS[profile];
-      if (encoded.length > maxAfterBytes) throw new ProblemError('unsupported_query');
-      const after = [encoded.slice(0, maxKeyBytes), encoded.slice(maxKeyBytes)];
-      return encodeListCursor(tokens, binding, { epoch: 1, after }, clock(), { profile });
+      const { witnesses, ...frontier } = state;
+      const after = [JSON.stringify(frontier), witnesses?.map(packWitness).join('.') ?? ''];
+      return encodeListCursor(tokens, binding, { epoch: 2, after }, clock(), { profile });
     },
     async read(token: string, individual?: typeof binding) {
       let result = await decodeListCursor(tokens, binding, token, clock(), { profile });
       // A completed facet can also be advanced in the first slot of a combined request.
       if (!result.ok && individual) result = await decodeListCursor(tokens, individual, token, clock(), { profile });
-      if (!result.ok || result.epoch !== 1) throw new ProblemError('invalid_request');
-      const body = inflateRawSync(Buffer.from(result.after.join(''), 'base64url'), { maxOutputLength: 16384 });
-      return JSON.parse(body.toString('utf8')) as Checkpoint;
+      if (!result.ok || result.epoch !== 2) throw new ProblemError('invalid_request');
+      const [frontier, witnesses] = result.after;
+      if (typeof frontier !== 'string' || typeof witnesses !== 'string') throw new ProblemError('invalid_request');
+      const state = JSON.parse(frontier) as Checkpoint;
+      if (witnesses) state.witnesses = witnesses.split('.').map(unpackWitness);
+      return state;
     },
   };
 }

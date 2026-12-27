@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { encodeCursor } from '../../src/tokens/cursor.ts';
+import { linkCursor } from '../../src/semantic/link-cursor.ts';
+import { linkPageBinding } from '../../src/semantic/link-page-binding.ts';
 import { itemFacts, type Fact } from '../../src/semantic/item.ts';
 import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -204,23 +205,21 @@ test('aggregate disclosure checks examine only bounded page candidates as foreig
     async operation(_database, scale) {
       const middle = Math.floor((scale - 2) / 2);
       const cursorFor = (type: string | null) =>
-        encodeCursor(
+        linkCursor(
           ring,
-          { operation: 'subject.links', parameters: { subject: target, property, filter: null, type, language: null } },
-          {
-            epoch: 1,
-            after: [
-              labelOrderKey({ en: labels[middle]! }),
-              sources[middle]!,
-              facts[middle]!.find((row) => row.kind === 'statement')!.statement_id!,
-            ],
-          },
-        );
+          linkPageBinding('in', { subject: target, property, ...(type ? { type } : {}) }, [], bundledDigest),
+          { viewer_account: fixture.editor, viewer_moderator: true },
+          1,
+        ).write([
+          labelOrderKey({ en: labels[middle]! }),
+          sources[middle]!,
+          facts[middle]!.find((row) => row.kind === 'statement')!.statement_id!,
+        ]);
       for (const [name, query] of [
         ['first', ''],
-        ['deep', `&cursor=${encodeURIComponent(cursorFor(null))}`],
+        ['deep', `&cursor=${encodeURIComponent(await cursorFor(null))}`],
         ['typed-first', '&type=schema:Book'],
-        ['typed-deep', `&type=schema:Book&cursor=${encodeURIComponent(cursorFor('schema:Book'))}`],
+        ['typed-deep', `&type=schema:Book&cursor=${encodeURIComponent(await cursorFor('schema:Book'))}`],
       ] as const) {
         const page = await fixture.inverse(target, `&limit=3${query}`);
         expect(page.links.length).toBeGreaterThan(0);

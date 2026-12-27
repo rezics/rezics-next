@@ -761,11 +761,9 @@ test('semantic covering reads use unforced indexed access as their populations g
       after_order: start ? String(start - 1).padStart(8, '0') : '',
       after_statement: afterStatement,
       page_limit: 26,
-      scan_limit: 0,
     };
     const expected: string[] = [];
     for (let ordinal = start; ordinal < scale && expected.length < 26; ordinal++) {
-      if (selectedContext !== GLOBAL_CONTEXT && ordinal < 12) continue;
       expected.push(String(ordinal).padStart(8, '0'));
     }
     expect(expected).toHaveLength(26);
@@ -779,13 +777,14 @@ test('semantic covering reads use unforced indexed access as their populations g
       subject_id: target,
       after_source: start ? holder : nil,
     });
-    expect(outbound.map((row) => row.order_key)).toEqual(expected);
-    expect(inbound).toHaveLength(expected.length + 1);
-    expect(inbound.at(-1)).toMatchObject({ metadata_only: true, scan_capped: false, subject: null, order_key: null });
-    const visible = inbound.filter((row) => !row.metadata_only);
-    expect(visible.map((row) => row.order_key)).toEqual(expected);
+    for (const rows of [outbound, inbound]) {
+      expect(rows.map((row) => row.order_key)).toEqual(expected);
+      expect(rows.map((row) => row.suppressed)).toEqual(
+        expected.map((order) => selectedContext !== GLOBAL_CONTEXT && Number(order) < 12),
+      );
+    }
     expect(outbound.every((row) => row.target === target)).toBe(true);
-    expect(visible.every((row) => row.subject === holder)).toBe(true);
+    expect(inbound.every((row) => row.subject === holder)).toBe(true);
   };
   const indexedScales = new Set<number>();
   const report = await checkGrowth(db, {
