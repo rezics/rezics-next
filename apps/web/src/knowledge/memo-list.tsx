@@ -114,9 +114,11 @@ export function MemoRows({
   const [address, setAddress] = useState<MemoPosition>(() => initial ?? firstMemos());
   const searchable = list.kind === 'active' && operations.can('search');
   const filtering = searchable && Object.keys(address.filters).length > 0;
-  const journal = searchable && !!toggle && !!address.beforeJournal;
+  const timeline = !!toggle;
+  const journal = searchable && timeline && !!address.beforeJournal;
   const canRead = operations.can('read');
   const canRestore = list.kind === 'trashed' && operations.can('restore');
+  const heading = useRef<HTMLHeadingElement>(null);
   const change = (next: MemoPosition) => {
     if (!operations.current()) return;
     setAddress(next);
@@ -134,7 +136,11 @@ export function MemoRows({
     if (page && operations.current()) remember?.(address);
   }, [address, page, operations, remember]);
   const failure = typeof result === 'string' ? result : undefined;
-  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    // A short loading state can collapse the phone timeline. Leave the editor alone if focus moved on.
+    const target = heading.current;
+    if (timeline && page && target && document.activeElement === target) target.scrollIntoView({ block: 'start' });
+  }, [page, timeline]);
   const kind = list.kind;
   const historyId = list.kind === 'history' ? list.memoId : undefined;
   const title =
@@ -197,7 +203,7 @@ export function MemoRows({
   return (
     <section className="min-w-0" aria-label={title}>
       <div className="flex flex-wrap items-center gap-x-1 pb-1">
-        <h2 ref={heading} tabIndex={-1} className="mr-auto scroll-mt-24 text-base font-semibold">
+        <h2 ref={heading} tabIndex={-1} className="mr-auto scroll-mt-28 text-base font-semibold">
           {title}
         </h2>
         {journal && writeToday && (
