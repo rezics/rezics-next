@@ -83,10 +83,16 @@ button {
   padding-inline: 1.375rem;
 }
 #cancel,
+#downloads,
 #back {
   color: inherit;
   background: transparent;
   border-color: light-dark(#bac2ce, #667180);
+}
+@media (max-width: 32rem) {
+  #recovery .actions button {
+    width: 100%;
+  }
 }
 button:disabled {
   background: light-dark(#e4e8ee, #363c46);

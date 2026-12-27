@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import {
   backChannel,
   cancelLinkChannel,
+  downloadsChannel,
   openLinkChannel,
   pasteChannel,
   retryChannel,
@@ -13,6 +14,7 @@ import {
 const desktop: DesktopShell = {
   back: () => ipcRenderer.invoke(backChannel),
   retry: () => ipcRenderer.invoke(retryChannel),
+  downloads: () => ipcRenderer.invoke(downloadsChannel),
   paste: () => ipcRenderer.invoke(pasteChannel),
   openLink: (link) => ipcRenderer.invoke(openLinkChannel, link),
   cancelLink: () => ipcRenderer.invoke(cancelLinkChannel),
