@@ -17,6 +17,7 @@ export function collectionProjection(
   predicate: Predicate,
   global: boolean,
   spoilerThreshold?: number,
+  displayProperties?: readonly string[],
 ): CollectionCandidateProjection | undefined {
   if (!source.readCollectionCandidates) return;
   const properties = new Set(['schema:name', 'schema:alternateName', 'schema:inLanguage']);
@@ -40,6 +41,13 @@ export function collectionProjection(
       return;
     keyword = leaf.values[0]!;
   }
+  // The ready page can request scalar card facts on the same current packet.
+  // An item or relation still needs full Source and separate target disclosure.
+  for (const property of displayProperties ?? []) {
+    const definition = release.release.properties[property];
+    if (!definition || definition.relation || definition.datatype === 'wikibase-item') return;
+    properties.add(property);
+  }
   return {
     activation: { digest: release.digest, head: release.head },
     properties: [...properties],
@@ -56,6 +64,7 @@ export async function collectionOpening(
   predicate: Predicate,
   global: boolean,
   spoilerThreshold?: number,
+  displayProperties?: readonly string[],
 ) {
   if (
     !source.readCollectionCandidates ||
@@ -64,7 +73,7 @@ export async function collectionOpening(
     ids.length > COLLECTION_CANDIDATE_BATCH
   )
     return;
-  const projection = collectionProjection(source, release, predicate, global, spoilerThreshold);
+  const projection = collectionProjection(source, release, predicate, global, spoilerThreshold, displayProperties);
   if (!projection) return;
   const { keyword } = projection;
   const page = await source.readCollectionCandidates(ids, projection, deadline);

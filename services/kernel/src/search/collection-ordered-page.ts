@@ -41,17 +41,42 @@ export function orderedCollectionIdentity(
     )
     .digest('base64url');
   const basis = canonicalize([...scope, commitment])!;
+  return resumeOrder(page, 'ordered', basis, observation, generation);
+}
+
+/** The same anonymous principal can have many independent visits. Commit the
+ * complete page request and visit secret before crossing the storage boundary. */
+export function visitorCollectionIdentity(
+  page: Page,
+  nonce: string,
+  collectionId: string,
+  current: string,
+  generation: number,
+) {
+  const { cursors, binding } = page.options;
+  const key = cursors.keys.get(cursors.current);
+  if (!key || key.byteLength < 32) throw new TypeError('Missing Collection commitment key');
+  if (!/^[0-9a-f]{64}$/.test(nonce)) changed();
+  const commit = (purpose: string, values: readonly unknown[]) =>
+    createHmac('sha256', key)
+      .update(canonicalize(['search.collection.visit.v1', cursors.current, purpose, ...values])!)
+      .digest('hex');
+  const basis = commit('request', [nonce, collectionId, binding]);
+  return resumeOrder(page, 'visitor', basis, commit('observation', [basis, current]), generation);
+}
+
+function resumeOrder(page: Page, mode: 'ordered' | 'visitor', basis: string, observation: string, generation: number) {
   const digest = createHash('sha256')
     .update(canonicalize([basis, observation])!)
     .digest('hex');
   const cursor = page.cursor;
-  const identity = { basis, observation, digest, generation };
+  const identity = { mode, basis, observation, digest, generation };
   if (!cursor) return { ...identity, episode: undefined, count: undefined, delivered: 0, after: null };
   const [tag, episode, count, delivered, after, previous] = cursor.after;
   if (
     cursor.generation !== generation ||
     cursor.after.length !== 6 ||
-    tag !== 'ordered' ||
+    tag !== mode ||
     previous !== digest ||
     typeof episode !== 'string' ||
     !episode ||
@@ -155,7 +180,7 @@ export async function seekCollectionPage(
           binding,
           {
             generation,
-            after: ['ordered', turn.episode, turn.count, position, rows.at(-1)!.terminal, digest],
+            after: [identity.mode, turn.episode, turn.count, position, rows.at(-1)!.terminal, digest],
           },
           now,
         );

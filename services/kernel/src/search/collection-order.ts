@@ -57,6 +57,7 @@ export function collectionWindow(slots: number, relevance: boolean) {
 export type CollectionOrderInput = {
   source: SubjectSource;
   termsDeadline?: number;
+  displayProperties?: readonly string[];
   requirePacket?: boolean;
   prepared?: ReturnType<typeof orderedSelectionInputs>;
   filter?: FilterDocument;
@@ -132,7 +133,7 @@ async function select(
   const read = (partition: number, keys: readonly string[]) => (reader ?? unready()).read(partition, keys);
   // A terms snapshot covers labels, aliases, descriptions and language fallback across homes.
   // Keep display facts on the full reader when no projection deadline was supplied.
-  const useTerms = predicate.useTerms(input.order.kind === 'global');
+  const useTerms = !input.displayProperties?.length && predicate.useTerms(input.order.kind === 'global');
   const terms =
     ids.length && input.termsDeadline !== undefined && useTerms
       ? await reader?.readCandidateTerms?.(ids, input.termsDeadline)
@@ -148,6 +149,7 @@ async function select(
           predicate,
           input.order.kind === 'global',
           spoilerThreshold,
+          input.displayProperties,
         );
   const snapshots = terms ?? projection?.page.snapshots;
   if (input.requirePacket && ids.length && !snapshots) unready();

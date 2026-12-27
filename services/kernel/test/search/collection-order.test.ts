@@ -17,6 +17,7 @@ import {
   sealedCollectionScores,
   seekCollectionPage,
   verifyCollectionPage,
+  visitorCollectionIdentity,
 } from '../../src/search/collection-ordered-page.ts';
 import { createCurrentTextMatcher } from '../../src/search/disclosure/current-text.ts';
 import { admitSearchRequest, requiresAdvancedSearch } from '../../src/search/request.ts';
@@ -217,6 +218,37 @@ test('simple prepared text uses guarded terms while only a bare local code can i
   expect(dependencies()).toEqual({ properties: new Set(), statements: false, foreign: false });
   expect(dependencies(local)).toEqual({ properties: new Set(['schema:inLanguage']), statements: true, foreign: false });
   expect(dependencies({ or: [local, filter] }).foreign).toBeTrue();
+});
+
+test('anonymous Collection orders require the same visit on Next and store only opaque commitments', async () => {
+  const nonce = 'ab'.repeat(32);
+  const binding = { ...options.binding, principal: 'anonymous' };
+  const first = await openCollectionPage({ ...options, binding });
+  const identify = (page: typeof first, visit = nonce, observation = 'private-cut') =>
+    visitorCollectionIdentity(page, visit, id(10), observation, 1);
+  const current = identify(first);
+  expect(current.basis).toMatch(/^[0-9a-f]{64}$/);
+  expect(current.observation).toMatch(/^[0-9a-f]{64}$/);
+  expect(identify(first, 'cd'.repeat(32)).basis).not.toBe(current.basis);
+  const signed = await openCollectionPage(options);
+  expect(identify(signed).basis).not.toBe(current.basis);
+  const cut = { basis: 'live', validUntil: options.now + 5000 };
+  const turn: OrderedCollectionRead = {
+    kind: 'ready',
+    episode: id(11),
+    count: 3,
+    watermark: 'checked',
+    seek: async () =>
+      [a, b].map((terminal) => ({ terminal, original: terminal, occurrence: id(12), key: Buffer.of(1) })),
+    retire: async () => {},
+    finish: async () => {},
+    validateThrough: async () => {},
+  };
+  const { next } = await seekCollectionPage(first, current, turn, cut);
+  const second = await openCollectionPage({ ...options, binding, cursor: next! });
+  expect(identify(second).after).toBe(b);
+  expect(() => identify(second, 'cd'.repeat(32))).toThrow();
+  expect(() => identify(second, nonce, 'changed')).toThrow();
 });
 
 test('sealed order preserves zero, missing names and equal scores across an exact page boundary', async () => {
