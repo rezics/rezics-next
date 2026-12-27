@@ -9,11 +9,29 @@ Preview runs on this device. Expand a row to inspect the text, date and warnings
 | Markdown or text | Each UTF-8 `.md`, `.markdown` or `.txt` file makes one memo. A combined reading export is also one memo. |
 | [Notes JSON](memo-portability.md) | One file up to 8 MiB with up to ten separate saved bodies. |
 
-New copies are private and dated when saved. To keep a source line, check **Append filename and
-original date if known**. This adds visible text at the end, including the exported creation time
-when available. File modification time never substitutes for creation time. Keep the originals.
-Comments and archived entries become ordinary active memos. Attachments, link relationships,
-ownership, history, pins, tags, location and sharing settings stay out of the copies.
+Each copy is private. By default only the current writing travels. Notes JSON retains its Text
+snapshot, including formatting. Comments and archived entries become ordinary active memos.
+Attachments, link relationships, ownership, history, location and sharing settings stay out of
+the copies. Keep the original files.
+
+## Choose what to keep
+
+The choices apply to unsaved entries across pages. You can save one group, then change the
+choices for the next group. Saved entries show what went into each copy.
+
+- **Keep tags and pins** uses the reviewed labels and pin from Notes JSON or Memos metadata.
+  Expand a row to pin or unpin the copy. Open **Tags** to remove or replace labels. Save includes
+  a valid tag still in the field. If the field has an error, correct it or turn the option off.
+  The editor accepts 12 distinct tags of up to 48 characters each. It normalizes spacing and
+  Unicode, and ignores case for duplicates. The preview shows how many source tags it skipped,
+  with up to six examples. An invalid pin starts off. The body remains available throughout.
+- **Use original dates** sets the capture date used for ordering and date filters. Notes uses
+  the exported original capture, or the creation time if the original field is absent. Memos
+  uses its creation time. Invalid or future dates are flagged and omitted. A missing or unusable
+  capture falls back to the date of this import. File modification time is never used. The
+  service still records the actual creation time and starts a new history.
+- **Append filename and original date if known** adds a visible line to the text. This choice
+  is independent of the capture date used for search.
 
 [Review](memo-import.tsx) starts with nothing selected. Matching text across the files is flagged
 even when the names or formatting differ. **Compare with recent memos** optionally reads one page
@@ -41,11 +59,16 @@ Choose up to 128 loose files. Text and individual archive records allow 1 MiB ea
 The [writing codec](../threads/portable-writing.ts) handles ordinary Markdown up to 64 KiB.
 Larger Markdown or markup with images, link targets or unsupported structure stays literal with
 a warning. Notes JSON must contain validated Text snapshots without mention or link targets.
+For each record the reader examines the first 128 source tags, each at most 96 UTF-16 code
+units, and keeps the first 12 eligible labels in order. The skipped count includes everything
+outside these bounds. The reader accepts UTC source dates and uses millisecond precision for
+the optional capture field.
 
 A single pass indexes trimmed text for duplicate review. Only one ten-row page and one expanded
 body are mounted. [Saving](memo-import-visit.ts) uses the admitted owner's ordinary private
 [create operation](../../../../services/kernel/src/content/knowledge-contract.md#private-memo-operations)
 with a 2 MiB canonical limit per memo. Each request has its own key. The exact pending intent,
-source selection and results live only in the current visit. The
-[mounted example](../stories/content/knowledge/knowledge-memo-import.stories.tsx) opens synthetic
-files with a duplicate, an attachment and a second page. Its first save loses the response.
+tag drafts, choices and results live only in the current visit. The
+[mounted examples](../stories/content/knowledge/knowledge-memo-import.stories.tsx) cover a
+duplicate, an attachment, a second page and a Notes file with an invalid pin, malformed date
+and excess tags. The first save loses its response.

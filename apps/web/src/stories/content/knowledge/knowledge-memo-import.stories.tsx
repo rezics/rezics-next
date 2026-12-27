@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fromMarkdown } from '@rezics/document';
 import { userEvent, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { knowledgeCreateAccount } from '../../../kernel/fake/knowledge-create-entry';
 import { prepareMemos } from '../../../kernel/fake/knowledge-memos';
+import { memoPortableVersion } from '../../../knowledge/memo-portable-format';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 
@@ -41,6 +43,7 @@ function files() {
     state: 'NORMAL',
     visibility: 'PUBLIC',
     pinned: true,
+    tags: ['Sketches', 'Trips/Rail'],
     contentPath: 'memos/Pine17.md',
     attachments: [
       {
@@ -67,21 +70,71 @@ function files() {
   ];
 }
 
-export const ReviewLocalFiles: Story = {
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      accountId={knowledgeCreateAccount}
-      credentialMode="session"
-      path="/knowledge"
-      prepareFixture={prepare}
-    />
-  ),
-  play: async ({ canvas, canvasElement }) => {
-    const screen = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await canvas.findByRole('button', { name: m.notes_transfer_title() }));
-    await userEvent.click(await screen.findByText(m.notes_transfer_import()));
-    await userEvent.upload(await screen.findByLabelText(m.notes_import_choose(), { selector: 'input' }), files());
-    await screen.findByText(m.notes_import_totals({ total: 11, saved: 0 }));
-  },
-};
+function notes() {
+  const memo = (text: string) => ({
+    memoId: crypto.randomUUID(),
+    versionId: crypto.randomUUID(),
+    revisionId: crypto.randomUUID(),
+    createdAt: '2025-07-03T17:20:00.000Z',
+    savedAt: '2025-07-04T08:45:00.000Z',
+    body: fromMarkdown(text, 'text'),
+  });
+  const memos = [
+    {
+      ...memo('Take the **river path** at dawn.\n\n- Pack a pencil\n- Sketch the *old bridge*'),
+      originalCapturedAt: '2024-10-10T06:00:00.000Z',
+      tags: ['Field notes', 'Bridges'],
+      pinned: true,
+    },
+    {
+      ...memo('Ask the station keeper about the last ferry.'),
+      originalCapturedAt: '2024-02-31T06:00:00.000Z',
+      tags: ['Research', 'research', null, 'A very long tag from my former notebook that needs a shorter name'],
+      pinned: 'yes',
+    },
+    {
+      ...memo('Index the drawings from the summer trip.'),
+      tags: [
+        'Art',
+        'Summer',
+        'Travel',
+        'Trains',
+        'Bridges',
+        'Pencil',
+        'Map',
+        'Trees',
+        'Prints',
+        'Ferry',
+        'Boats',
+        'Rail',
+        'Routes',
+      ],
+      pinned: false,
+    },
+  ];
+  return [new File([JSON.stringify({ version: memoPortableVersion, memos })], 'Sketchbook.json')];
+}
+
+function review(choose: () => File[], total: number): Story {
+  return {
+    render: () => (
+      <PageStory
+        visitor="Signed In"
+        accountId={knowledgeCreateAccount}
+        credentialMode="session"
+        path="/knowledge"
+        prepareFixture={prepare}
+      />
+    ),
+    play: async ({ canvas, canvasElement }) => {
+      const screen = within(canvasElement.ownerDocument.body);
+      await userEvent.click(await canvas.findByRole('button', { name: m.notes_transfer_title() }));
+      await userEvent.click(await screen.findByText(m.notes_transfer_import()));
+      await userEvent.upload(await screen.findByLabelText(m.notes_import_choose(), { selector: 'input' }), choose());
+      await screen.findByText(m.notes_import_totals({ total, saved: 0 }));
+    },
+  };
+}
+
+export const ReviewLocalFiles = review(files, 11);
+export const ReviewNotesJson = review(notes, 3);
