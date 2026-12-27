@@ -195,8 +195,7 @@ export async function runAutomation(
       return { value: await core.listInstances() };
     case 'import-local-game': {
       const input = record(argument);
-      const value = await core.importInstance({
-        kind: 'local',
+      const value = await core.importLocalGame({
         name: text(input.name, 120),
         executable: text(input.executable, 32_767),
         ...('workingDirectory' in input && { workingDirectory: text(input.workingDirectory, 32_767) }),

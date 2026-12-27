@@ -121,7 +121,7 @@ export function createDesktopRpc(
     }
     if (fields.saveDirectory !== undefined) input.saveDirectory = chosen(fields.saveDirectory, 'saveDirectory');
     if (fields.renpySaveName !== undefined) input.renpySaveName = text(fields.renpySaveName, 160);
-    const instance = await core.importInstance(input);
+    const instance = kind === 'local' ? await core.importLocalGame(input) : await core.importInstance(input);
     selected.clear();
     return instance;
   }
