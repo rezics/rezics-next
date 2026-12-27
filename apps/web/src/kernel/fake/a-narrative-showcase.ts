@@ -5,8 +5,9 @@ import { catalogueExamples } from './catalogue-showcase';
 // Reuse the published catalogue fixture so each volume opens its own twelve chapters.
 // Only these stories enrich its otherwise sparse Subject records with art and credits.
 export type ArcInterruption = 'invalid' | 'withheld' | 'unavailable';
-let visit: { interruption: ArcInterruption | undefined; interrupted: boolean } | undefined;
-export function prepareNarrativeShowcase(interruption?: ArcInterruption) {
+type Interruption = ArcInterruption | 'chapters';
+let visit: { interruption: Interruption | undefined; interrupted: boolean } | undefined;
+export function prepareNarrativeShowcase(interruption?: Interruption) {
   const current = { interruption, interrupted: false };
   visit = current;
   return () => {
@@ -36,14 +37,18 @@ const chapters = [
   item(402, 'schema:Chapter', 'A Ticket for Kiri'),
   item(403, 'schema:Chapter', 'Extra · A Night at the Depot'),
 ];
+const season = item(404, 'schema:TVSeason', 'After the Last Tram · Season 1');
+const laterChapters = Array.from({ length: 23 }, (_, i) => item(405 + i, 'schema:Chapter', 'Station ' + (i + 3)));
 const collected = () =>
   chapters.slice(0, 2).map((chapter, index) => fact('rezics:chapter', chapter.id, [position(index + 1)]));
 const series = {
   ...item(1, mangaCatalogueStress.type, mangaCatalogueStress.label, [
     ...publication(),
     date('2021-08-19'),
+    fact('rezics:crossMediaCounterpart', season.id),
     ...collected(),
     fact('rezics:chapter', chapters[2]!.id, [snak('schema:position', '2.5')]),
+    ...laterChapters.map((chapter, index) => fact('rezics:chapter', chapter.id, [position(index + 3)])),
     fact('wdt:P2635', {
       amount: `+${mangaCatalogueStress.volumeCount * mangaCatalogueStress.chaptersPerVolume}`,
       unit: 'http://www.wikidata.org/entity/Q1980247',
@@ -76,6 +81,9 @@ const volumes = Array.from({ length: mangaCatalogueStress.volumeCount }, (_, ind
       date(`${2021 + Math.floor(index / 2)}-${index % 2 ? '12' : '08'}-19`),
       fact('wdt:P179', series.id, [position(number)]),
       ...(index === 0 ? collected() : []),
+      ...(index === 1
+        ? laterChapters.slice(10, 22).map((chapter, i) => fact('rezics:chapter', chapter.id, [position(i + 1)]))
+        : []),
       ...(index === 0
         ? [
             synopsis(
@@ -110,6 +118,8 @@ const items = [
   arc,
   ...volumes,
   ...chapters,
+  ...laterChapters,
+  season,
   item(21, 'schema:Person', 'Rei Miyata'),
   item(22, 'schema:Person', 'Noa Hara'),
   item(23, 'schema:Organization', 'Lantern Press'),
@@ -125,6 +135,18 @@ export const routes = catalogueRoutes({
   items,
   // Recovery visits split the same disclosed works across two pages and interrupt only the first continuation.
   listing: (subject, query) => {
+    if (visit?.interruption === 'chapters') {
+      if (
+        subject === series &&
+        query.get('property') === 'rezics:chapter' &&
+        query.has('cursor') &&
+        !visit.interrupted
+      ) {
+        visit.interrupted = true;
+        return { status: 503 };
+      }
+      return;
+    }
     if (!visit?.interruption || subject !== arc || query.get('property') !== 'rezics:storyArc') return;
     if (query.has('cursor') && !visit.interrupted) {
       visit.interrupted = true;

@@ -38,6 +38,8 @@ import {
 } from './navigation';
 import { useNativeContents } from '../../../books/reader/native-contents';
 import { contextHref } from '../../pages/context-navigation';
+import type { Locale } from '../../../paraglide/runtime.js';
+import { MangaContinuation } from './continuation';
 import { VolumeTile } from './volume-tile';
 import { VolumeContents } from '../../../books/reader/volume-contents';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
@@ -333,9 +335,31 @@ export function MangaReader({
     url.searchParams.set('cursor', cursor);
     return mangaSelectedAddress(`${url.pathname}${url.search}`, row.occurrence);
   };
-  if (view === 'overview' && related && !retired && !originKey && !visibleGroups.length && !parents.length) return null;
+  const continuation =
+    view === 'overview' &&
+    !retired &&
+    related &&
+    propertyLabels?.['rezics:chapter'] &&
+    observation.context === subject.context ? (
+      <MangaContinuation
+        subject={subject}
+        label={title.text}
+        rows={rows}
+        related={propertyLabels['rezics:crossMediaCounterpart'] ? related : {}}
+        scope={{
+          locale: locale as Locale,
+          context: subject.context,
+          realm: observation.realm,
+          spoiler: reader.spoilerLevel,
+        }}
+        link={Link}
+      />
+    ) : null;
+  if (view === 'overview' && related && !retired && !originKey && !visibleGroups.length && !parents.length)
+    return continuation;
   return (
     <WorkReadingProvider port={port}>
+      {continuation}
       <section
         id="manga-reader"
         data-slot="manga-reader"
