@@ -165,7 +165,7 @@ function Preparation({
               .filter(Boolean)
               .join(' · '),
           })}
-          {changed && <> {m.collection_session_reassigned()}</>}
+          {changed && <span className="block">{m.collection_session_reassigned()}</span>}
         </p>
       )}
       <label className="grid gap-1">
