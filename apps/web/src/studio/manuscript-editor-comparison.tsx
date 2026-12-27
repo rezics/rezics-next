@@ -4,9 +4,10 @@ import { useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { boundedHistoryText } from '../threads/revision-history-summary';
-import type { ManuscriptView } from './manuscript-contract';
+import { writingDeskCopy } from './writing-desk-copy';
+import type { ManuscriptInput, ManuscriptView } from './manuscript-contract';
 
-function firstTextChange(source: ManuscriptView, head: ManuscriptView) {
+function firstTextChange(source: ManuscriptInput, head: ManuscriptView) {
   const before = documentTextOutsideSpoilers(source.body).join('\n');
   const after = documentTextOutsideSpoilers(head.body).join('\n');
   if (before === after) return null;
@@ -32,7 +33,7 @@ function firstTextChange(source: ManuscriptView, head: ManuscriptView) {
 }
 
 /** Match stable top-level identities as in Studio's revision summary. Insertions alone do not move retained blocks. */
-function changes(source: ManuscriptView, head: ManuscriptView) {
+function changes(source: ManuscriptInput, head: ManuscriptView) {
   const schema = schemaForProfile('blocks');
   const previous = new Map((source.body.doc.content ?? []).map((node, index) => [node.attrs!.id, { node, index }]));
   let last = -1;
@@ -60,16 +61,17 @@ export function ManuscriptComparison({
   locale,
   current,
 }: {
-  source: ManuscriptView;
+  source: ManuscriptInput | ManuscriptView;
   head: ManuscriptView;
   locale: Locale;
   current: () => boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const working = !('revisionId' in source);
+  const [open, setOpen] = useState(working);
   const options = { locale };
   const active = current();
   const diff = useMemo(
-    () => (active && open && source.sha256 !== head.sha256 ? changes(source, head) : null),
+    () => (active && open && (!('sha256' in source) || source.sha256 !== head.sha256) ? changes(source, head) : null),
     [active, open, source, head],
   );
   if (!active) return null;
@@ -85,12 +87,21 @@ export function ManuscriptComparison({
     { label: m.studio_comparison_removed({}, options), count: diff?.removed },
   ];
   const versions = [
-    { view: source, label: m.studio_revision_selected({}, options), passage: excerpt?.before },
-    { view: head, label: m.knowledge_private_native_version({}, options), passage: excerpt?.after },
+    {
+      view: source,
+      label: working ? m.studio_workspace_unsaved({}, options) : m.studio_revision_selected({}, options),
+      passage: excerpt?.before,
+    },
+    {
+      view: head,
+      label: working ? m.studio_revision_current({}, options) : m.knowledge_private_native_version({}, options),
+      passage: excerpt?.after,
+    },
   ];
   return (
     <NativeDisclosure
-      label={m.studio_comparison_heading({}, options)}
+      open={open}
+      label={working ? writingDeskCopy[locale].compare : m.studio_comparison_heading({}, options)}
       onToggle={(event) => setOpen(event.currentTarget.open && current())}
     >
       {open ? (
@@ -121,7 +132,7 @@ export function ManuscriptComparison({
           </ul>
           <div className="studio-comparison">
             {versions.map(({ view, label, passage }) => (
-              <div key={view.revisionId} className="grid min-w-0 content-start gap-2">
+              <div key={label} className="grid min-w-0 content-start gap-2">
                 <h4 className="font-medium">{label}</h4>
                 <p className="whitespace-pre-wrap">{view.title}</p>
                 {source.licence !== head.licence ? (

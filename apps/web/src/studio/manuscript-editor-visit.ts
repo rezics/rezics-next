@@ -150,6 +150,15 @@ export class ManuscriptEditorVisit {
   private receipt: ManuscriptReceipt | null = null;
   // Only a confirmed root append can advance the draft without changing the placement under edit.
   private appendedHead: string | undefined;
+  private placedOccurrence: string | undefined;
+  /** The location, unlike the document ID, describes a particular use of a chapter. */
+  returnPlacement() {
+    const { placed } = this.state;
+    if (placed && this.placedOccurrence) return { occurrenceId: this.placedOccurrence, revisionId: placed.revisionId };
+    const placement = this.selection.kind === 'chapter' && this.selection.placement;
+    if (!placement || placement.translation) return null;
+    return { occurrenceId: placement.occurrenceId, revisionId: this.appendedHead ?? placement.revisionId };
+  }
   get outlineAdvanced() {
     return this.appendedHead !== undefined;
   }
@@ -244,11 +253,12 @@ export class ManuscriptEditorVisit {
     }
   }
 
-  private async head(catalogueId: string, documentId: string): Promise<StudioResult<ManuscriptView>> {
-    const result = await this.ports.native.readDocument(
-      { ...this.address, catalogueId, documentId },
-      this.request.signal,
-    );
+  private async head(
+    catalogueId: string,
+    documentId: string,
+    signal = this.signal,
+  ): Promise<StudioResult<ManuscriptView>> {
+    const result = await this.ports.native.readDocument({ ...this.address, catalogueId, documentId }, signal);
     if (!result.ok) return result;
     const view = result.value;
     if (
@@ -412,6 +422,41 @@ export class ManuscriptEditorVisit {
     }
   };
 
+  /** A failed conditional save never changes its baseline until the author reviews the new one. */
+  compareLatest = async (snapshot: EditorState, signal: AbortSignal) => {
+    const { saved } = snapshot;
+    const active = () => this.isCurrent() && !signal.aborted && this.state === snapshot;
+    if (
+      !saved ||
+      !active() ||
+      snapshot.phase !== 'editing' ||
+      snapshot.error?.kind !== 'stale' ||
+      !snapshot.dirty ||
+      snapshot.uploading ||
+      snapshot.snapshot !== 'ready'
+    )
+      return null;
+    const result = await this.head(saved.catalogueId, saved.documentId, AbortSignal.any([signal, this.signal])).catch(
+      () => null,
+    );
+    if (!active()) return null;
+    if (!result?.ok) {
+      if (result && (result.error.kind === 'denied' || result.error.kind === 'withdrawn')) this.dispose();
+      return null;
+    }
+    const latest = result.value;
+    // A missing title requires the separate erased-title review in a freshly opened editor.
+    if (latest.revisionId === saved.revisionId || !latest.title) return null;
+    return {
+      latest,
+      keepWorking: () => {
+        if (!active()) return;
+        this.receipt = null;
+        this.update({ saved: latest, error: null, acknowledged: false, openingResult: null });
+      },
+    };
+  };
+
   canSave = () => {
     const { phase, dirty, working, snapshot, error } = this.state;
     return (
@@ -452,7 +497,12 @@ export class ManuscriptEditorVisit {
   };
 
   retryWithdrawalDetails = async (review: OpeningReview) => {
-    if (!this.isCurrent() || review.action !== 'withdraw' || this.state.phase !== 'review' || this.state.review !== review)
+    if (
+      !this.isCurrent() ||
+      review.action !== 'withdraw' ||
+      this.state.phase !== 'review' ||
+      this.state.review !== review
+    )
       return;
     await this.prepareOpening('withdraw', review.base);
   };
@@ -646,6 +696,7 @@ export class ManuscriptEditorVisit {
         if (result.value.catalogueId !== base.catalogueId || result.value.revisionId === expectedRevisionId)
           return uncertain();
         this.command = null;
+        this.placedOccurrence = occurrenceId;
         this.update({ phase: 'placed', placed: { revisionId: result.value.revisionId, title }, review: null });
         if (command.kind === 'repin') void this.refreshNavigation(result.value.revisionId, data.body.target);
         return;

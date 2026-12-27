@@ -78,10 +78,13 @@ state and, for revoke, the exact receipt ID. Whole-release preparation is unchan
 
 ## Private Book release preparation
 
-Book Studio freezes the admitted catalogue, exact draft and known release (including proven absence) at
-explicit review, prepares the whole draft or an explicit selection in bounded interruptible steps, and seals only
-native candidate readiness.
-The existing release stays current. Resume changes in place to “Pause after this step” so a keyboard user can
+Choose **Prepare the whole Book** and review the exact draft and latest release record. A record can
+describe a withdrawal. **Use these exact versions** fixes the catalogue, draft and expected release
+for this preparation. Choose **Start whole-draft preparation** or prepare an explicit selection.
+The new stage starts paused. Choose **Resume preparation** to advance through the saved sources.
+Only a candidate with complete coverage offers **Seal private candidate**. Activation is separate.
+
+**Resume preparation** changes in place to **Pause after this step** so a keyboard user can
 pause while an advance is waiting for its reply. The issued step settles and the loop stops before sending another.
 If the author moves focus while waiting, the phase update preserves that choice.
 An ambiguous command retains its exact body, step and key in memory for replay. Only the stage locator is added to

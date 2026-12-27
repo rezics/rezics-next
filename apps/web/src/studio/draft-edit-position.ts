@@ -1,10 +1,20 @@
 import type { EditorEditPosition, EditorEditPositionRestorer } from '@rezics/editor';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type DraftEditPositionScope = Readonly<{ accountId: string; postId: string }>;
+export type DraftEditPositionScope =
+  | Readonly<{ accountId: string; postId: string }>
+  | Readonly<{ accountId: string; authnEpoch: number; catalogueId: string; documentId: string }>;
+
+export function writingDeviceKey(scope: DraftEditPositionScope): string {
+  return JSON.stringify(
+    'postId' in scope
+      ? [scope.accountId, scope.postId]
+      : [scope.accountId, scope.authnEpoch, scope.catalogueId, scope.documentId],
+  );
+}
 
 function storageKey(scope: DraftEditPositionScope): string {
-  return `rezics.studio.edit-position.v1:${JSON.stringify([scope.accountId, scope.postId])}`;
+  return `rezics.studio.edit-position.v1:${writingDeviceKey(scope)}`;
 }
 
 function validPosition(position: unknown): position is EditorEditPosition {
@@ -34,7 +44,7 @@ function readPosition(key: string): EditorEditPosition | null {
   }
 }
 
-/** One device-local caret per admitted account and Post, with no draft bytes or revision data. */
+/** One device-local caret per admitted account and document, with no draft bytes or revision data. */
 export function useDraftEditPosition(scope: DraftEditPositionScope | null, isCurrent: () => boolean) {
   const key = scope === null ? null : storageKey(scope);
   const latest = useRef({ key, isCurrent });

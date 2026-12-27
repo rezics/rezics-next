@@ -78,6 +78,7 @@ type Scenario =
   | 'returning-author'
   | 'conflict'
   | 'first-save-changed'
+  | 'interrupted'
   | 'many'
   | 'trial'
   | 'trial-opening'
@@ -105,7 +106,7 @@ type Scenario =
   | 'changed-outline';
 
 /** One original book, bounded pages and separate document and outline revisions per visit. */
-async function manuscriptResponses(scenario: Scenario, offset = 0) {
+async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = opening.title) {
   const catalogueId = bookId(offset);
   const catalogue = cataloguePath(catalogueId);
   const documents = `${manuscripts}/${catalogueId}/documents`;
@@ -175,9 +176,9 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
         catalogueId,
         scenario === 'conflict'
           ? { ...opening, title: 'The Island Line · A winter on the last ferry route across the strait' }
-          : opening,
+          : { ...opening, title: bookTitle },
       ],
-      [id(73), chapter],
+      [id(73 + offset), chapter],
     ] as const) {
       await save(
         documentId,
@@ -667,6 +668,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
     await write(73, chapter.title, chapter.text + ' One ticket bore my name. The other was blank.');
   }
   rememberStructure();
+  let lostDraft: { key: string; bytes: string; receipt: ManuscriptReceipt } | undefined;
   let lostOpening: { key: string; receipt: ManuscriptReceipt } | undefined;
   let lostReceipt: { key: string; revisionId: string } | undefined;
   const prepare = manuscriptPreparations(items, inspectRelease, () => id(++sequence));
@@ -1004,9 +1006,17 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
       if (method === 'GET')
         return page([...versions.entries()].filter(([key]) => key !== catalogueId).map(([, history]) => history[0]!));
       if (method === 'POST' && (scenario === 'returning-author' || manyPlaced || versions.size <= 20)) {
-        const draft = v.parse(manuscriptInput, await request.json());
+        const bytes = await request.text();
+        const key = headers.get('idempotency-key');
+        if (lostDraft && lostDraft.key === key)
+          return lostDraft.bytes === bytes ? Response.json(lostDraft.receipt, { status: 201 }) : stale();
+        const draft = v.parse(manuscriptInput, JSON.parse(bytes));
         const documentId = id(++sequence);
         const receipt = await save(documentId, draft);
+        if (scenario === 'interrupted' && key && !lostDraft) {
+          lostDraft = { key, bytes, receipt: target(versions.get(documentId)![0]!) };
+          return Response.json({}, { status: 503 });
+        }
         if (advanceFirstSave) {
           advanceFirstSave = false;
           await save(documentId, { ...draft, body: fromPlainText('The second ticket was a return.', 'blocks') });
@@ -1075,7 +1085,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0) {
   };
 }
 
-export function prepareManuscript(scenario: Scenario, { allowNewBook = false } = {}) {
+export function prepareManuscript(scenario: Scenario, { allowNewBook = false, library = false } = {}) {
   return () => {
     const respond = manuscriptResponses(scenario);
     // A returning writer can start a separate book without replacing the original or its chapters.
@@ -1084,6 +1094,20 @@ export function prepareManuscript(scenario: Scenario, { allowNewBook = false } =
     const newId = bookId(offset);
     const prefixes = [inventory, cataloguePath(catalogueId), manuscripts];
     if (additional) prefixes.push(cataloguePath(newId));
+    const shelves = new Map<string, ReturnType<typeof manuscriptResponses>>();
+    if (library) {
+      for (let index = 0; index < 20; index++) {
+        const title =
+          index < 2
+            ? 'A house on the estuary'
+            : index === 2
+              ? 'Letters from the Society for the Preservation of Disused Harbour Lights and Other Coastal Landmarks'
+              : 'The coast road · ' + (20 - index);
+        const offset = (index + 2) * 10_000;
+        shelves.set(bookId(offset), manuscriptResponses('saved', offset, title));
+        prefixes.push(cataloguePath(bookId(offset)));
+      }
+    }
     let unavailable = true;
     const previous = globalThis.fetch;
     const recorded = new Proxy(previous, {
@@ -1105,6 +1129,31 @@ export function prepareManuscript(scenario: Scenario, { allowNewBook = false } =
         if (url.origin === storyKernelOrigin && prefixes.some((prefix) => url.pathname.startsWith(prefix))) {
           const request = new Request(input, init);
           const { pathname } = url;
+          if (library) {
+            if (request.method === 'GET' && pathname === inventory) {
+              const cursor = url.searchParams.get('cursor');
+              if (cursor === 'middle') return Response.json({ ...binding, items: [], nextCursor: 'older' });
+              if (!cursor) {
+                const rows = await Promise.all(
+                  Array.from(shelves.values(), async (handler) => {
+                    const page = await (await handler)(request);
+                    return ((await page.json()) as HostedOwnerInventory).items[0]!;
+                  }),
+                );
+                return Response.json({ ...binding, items: rows, nextCursor: 'middle' });
+              }
+              if (cursor !== 'older') return missing();
+              url.searchParams.delete('cursor');
+            }
+            for (const [book, handler] of shelves) {
+              if (
+                pathname === inventory + '/' + book ||
+                pathname.startsWith(manuscripts + '/' + book + '/') ||
+                pathname.startsWith(cataloguePath(book))
+              )
+                return (await handler)(request);
+            }
+          }
           const next = await additional;
           if (
             next &&
@@ -1116,9 +1165,10 @@ export function prepareManuscript(scenario: Scenario, { allowNewBook = false } =
             return next(request);
           }
           const current = await respond;
-          const response = await current(request);
+          const read = library && pathname === inventory ? new Request(url, request) : request;
+          const response = await current(read);
           if (!next || !response.ok || request.method !== 'GET' || pathname !== inventory) return response;
-          const inventoryResponse = await next(request);
+          const inventoryResponse = await next(read);
           const extra = (await inventoryResponse.json()) as HostedOwnerInventory;
           if (!extra.items.length) return response;
           const page = (await response.json()) as HostedOwnerInventory;

@@ -9,17 +9,32 @@ of the first public release plan.
 
 ## Start a manuscript
 
-1. Open **Studio**, choose **Works** and select **New book**. Enter the title and opening
-   text. Check the licence and add any Subject references you want readers to explore.
-   Save the private book.
+1. Choose **Create** → **New book**, or select **New book** on the Studio overview
+   or in **Works**. Enter the title and opening text. Check the licence and add any
+   Subject references you want readers to explore. Choose **Create private book**.
 2. Choose **New chapter**, write a scene and select **Save draft**. The saved chapter
    appears in **Chapter drafts**, even if you leave before putting it in the book.
 3. Choose **Review addition to outline**. Check the text and licence. You can give the
    chapter a different title in the table of contents. Confirm to add that saved version
    to the end of the outline.
 
-Use **Organize** to arrange the outline. When you are ready for readers, go to
-[Book publishing](publishing.md). Saving and organizing leave the current release alone.
+After adding a chapter, choose **New chapter** to keep writing or **Resume draft** to
+revise that chapter. **Preview** shows your working text. Saving a revision leaves the
+outline unchanged until you review and confirm the new version. Use **Edit outline** to
+arrange chapters. When you are ready for readers, review the opening’s visibility and follow
+[Book publishing](publishing.md).
+
+## Pick up where you left off
+
+In **Overview**, look for the last manuscript you opened on this device. Choose **Resume draft**,
+then **Resume editing here** to return to the passage you edited. If the outline changed,
+reselect the placement in the table of contents before replacing it. In longer lists under
+**Works** and **Chapter drafts**, filter titles on the page and continue to the next page to look further.
+
+If a save is interrupted, keep the editor open. Copy your writing for safekeeping and choose
+**Retry the same operation**. If another session saved a different version, choose **Compare with
+latest draft**. **Keep my version for editing** lets you revise your local copy. Check both versions
+before you choose **Save draft**, which replaces the reviewed draft with your edits.
 
 ## Write and try a Gamebook
 
