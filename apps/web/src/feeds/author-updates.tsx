@@ -100,6 +100,7 @@ export function AuthorUpdates() {
     const last = returns.get(router);
     return last?.owner === owner && last.key === router.history.location.state.__TSR_key ? last : undefined;
   });
+  const [initialMarked, setInitialMarked] = useState(false);
   const inboxVisit = resume && 'inbox' in resume ? resume : undefined;
   const [position, move] = useState<InboxPosition>(() => inboxVisit?.inbox ?? { offset: 0, scans: {} });
   const [selected, select] = useState(() => {
@@ -153,6 +154,8 @@ export function AuthorUpdates() {
     void directory.refetch();
   }
   function switchTo(id: string) {
+    if (resume && 'queue' in resume) returns.delete(router);
+    setInitialMarked(false);
     setInput('');
     setHandle('');
     setInvalid(false);
@@ -289,7 +292,12 @@ export function AuthorUpdates() {
             authors={directory.data}
             resume={resume && 'queue' in resume && returns.get(router) === resume ? resume : undefined}
             remember={(visit) => returns.set(router, visit)}
-            refresh={refresh}
+            initialMarked={initialMarked}
+            refresh={(marked) => {
+              returns.delete(router);
+              setInitialMarked(marked);
+              refresh();
+            }}
           />
         ) : (
           <IssueInbox
