@@ -21,14 +21,16 @@ so an expired attempt cannot overwrite a successor frontier. Due discovery re-en
 revision; only a claim, an advance, or expired-lease recovery changes that dispatchable frontier. Ordinary Subject
 repairs can run up to four independently bounded repair steps per delivery before yielding the queue.
 The same four-turn limit applies to ordinary population with an active Subject alias.
-When native inventory observes no alias, a progressing stock Subject publication can run up to
-64 turns per delivery. After the fourth, another turn requires fresh evidence of a cold target
-from the last committed native step or advancing fence drain. This hint only controls scheduling.
-It cannot authorize alias changes or prove coverage. Twice the longest turn must still
-fit inside the first two seconds of the delivery. This limits new starts. Each turn claims and
-commits its own revision, checks the target, and runs the same metered native operation under
-the original deadline and one-second handoff reserve. Interruption leaves a discoverable
-committed successor. Source progress keeps its existing scheduling rules.
+A cold Subject publication or a prepared repair can run up to 64 turns per delivery. After
+the fourth, twice the longest turn must fit inside the first two seconds of the delivery.
+Publication requires fresh evidence of a cold target from its last committed step or
+advancing fence drain. It commits a separate revision per turn. A prepared repair can
+hold its lease only while the same job commits enrollment, a facet repair page or a
+settlement advance. Recovery resumes the durable native frontier when the lease expires.
+A retry or a handoff to the Book value builder gets its own revision. Each continuation
+checks the target again and spends its own bounded allowance under the original deadline
+with one second reserved for handoff. Scheduling hints cannot authorize alias changes
+or prove coverage. Source progress keeps its existing scheduling rules.
 Unchanged failure reasons back off from one second up to 30 seconds across restarts. A delayed delivery can resume
 immediately when it observes actual progress. An expired adopted serving build retires its exact input PIT and
 observation through native custody before its scheduler releases the repair locator. Maintenance locators expire after 24 hours; this does

@@ -6189,6 +6189,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             ? {
                 status: 'progress' as const,
                 job: result.repair,
+                ...(work.bootstrap.snapshot === 'prepared' &&
+                  m.enrollmentAdvanced && { preparedAdvanced: true as const }),
                 cost: m.cost,
               }
             : result;
@@ -6355,7 +6357,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             : (await mixedRepairProjection(q, m)).prepareRepair(source.subject, source.position),
         );
       };
-      const progress = () => ({ status: 'progress' as const, job, cost: m.cost });
+      // Beyond adoption, progress follows a saved repair page or a verified settlement advance.
+      const progress = () => ({
+        status: 'progress' as const,
+        job,
+        ...(work.facetPopulation !== undefined && { preparedAdvanced: true as const }),
+        cost: m.cost,
+      });
       let advanced = 0;
       let nextScan: Readonly<{ inputKeys: number; bytes: number }> | undefined;
       const offerScan = (allowance: NonNullable<typeof nextScan>) => {

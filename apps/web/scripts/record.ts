@@ -1010,19 +1010,7 @@ async function recordCommerce(input: {
         ),
         'offer',
       ),
-      'offer-delisted': idOf(
-        await call(
-          'offer delisted',
-          tokens.seller,
-          'POST',
-          '/v1/offers',
-          201,
-          offerBody('The Little Prince: first printing facsimile', 'eur', 2450),
-        ),
-        'offer',
-      ),
     };
-    await call('delist', tokens.seller, 'POST', `/v1/offers/${offers['offer-delisted']}:delist`, 200);
 
     const order = async (offerId: string) => {
       const observed = objectBody(

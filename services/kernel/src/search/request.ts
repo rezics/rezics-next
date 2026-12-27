@@ -41,12 +41,12 @@ export function hasPublicBookSearchShape(request: { filter?: unknown; sort?: unk
   );
 }
 
-/** The original All Books preview only. Check before HTTP-only fields are removed. */
+/** The preview explicitly requests index order. The ordinary Catalogue omits sort. */
 export function isBookTopicSample(request: object): boolean {
   if (!isRecord(request) || !hasPublicBookSearchShape(request)) return false;
   const { filter, sort, descriptions, languages, cursor, text, limit = 20 } = request;
   return (
-    sort === 'id' &&
+    sort === 'name' &&
     descriptions === true &&
     cursor === undefined &&
     text === undefined &&

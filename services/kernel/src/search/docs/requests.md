@@ -62,8 +62,11 @@ binding. Live Access, read-context and release objects stay by identity.
 
 ### Public All Books preview
 
-The [opening preview](../request.ts) uses one exact `schema:Book` Type, ID order, descriptions, a single
-language and up to 20 entries. Only this anonymous request can use spare display slots for topic suggestions.
+The [opening preview](../request.ts) uses one exact `schema:Book` Type, explicit `sort: 'name'`,
+descriptions, a single language and up to 20 entries. The physical title and ID order bounds
+the first page even when the catalogue has many matches. Only this anonymous request can use
+spare display slots for topic suggestions. The ordinary Catalogue omits the explicit sort.
+Text searches, other sort orders and subsequent pages keep their standard facts.
 After the normal card facts, [catalogue completion](../http/catalogue.ts) samples up to four eligible Books
 evenly in admitted order. It reads the first selected keyword and genre link per Book once, without refill.
 A direct, currently disclosed `skos:Concept` with a public label can supply an item in `facts` under

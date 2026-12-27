@@ -11,7 +11,7 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 afterAll(() => mock.restore());
 
-test('Pinned Collection items preserve unavailable targets and independent unpin controls', async () => {
+test('Pinned Collection items distinguish a namesake while preserving unavailable targets and independent controls', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/zh-Hant/library/collections', width: 1280 });
   window.document.documentElement.lang = 'zh-Hant';
@@ -94,7 +94,14 @@ test('Pinned Collection items preserve unavailable targets and independent unpin
         <LibraryQueryProvider client={client}>
           <RouterContextProvider router={router}>
             <MineCollectionsPageView
-              page={{ signedIn: true, collections: [], next: null }}
+              page={{
+                signedIn: true,
+                collections: [
+                  { id: collectionId, title: 'Pinned stories', curator: null },
+                  { id: unavailableId, title: '想讀', curator: null, visibility: 'public' },
+                ],
+                next: null,
+              }}
               pins={pins}
               viewerId="owner"
               pinsOrigin={{ lifetime: {}, isCurrent: () => true }}
@@ -118,7 +125,12 @@ test('Pinned Collection items preserve unavailable targets and independent unpin
     expect([...rows[0]!.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
       '/zh-Hant/collections/reading%20%2F%3F%23%25',
     ]);
+    // The localized state title ties with the public directory row. Only the latter disclosed its audience.
+    const label = '想讀 · state-collection';
+    expect(rows[1]!.querySelector('a')?.getAttribute('aria-label')).toBe(label);
+    expect(rows[1]!.querySelector('button')?.getAttribute('aria-label')).toBe(m.library_pin_actions() + ' · ' + label);
     expect(rows[2]!.querySelector('a')).toBeNull();
+    expect(rows[2]!.querySelector('button')?.getAttribute('aria-label')).toBe(m.library_pin_actions());
 
     const trigger = rows[0]!.querySelector('button')!;
     expect(trigger.closest('[data-slot="list-row-control"]')).not.toBeNull();
