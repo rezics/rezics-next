@@ -58,6 +58,8 @@ export const operationGroups = {
   'realm.public_discussion_classifications': 'realm_discussion_directory',
   'realm.public_discussion_subjects': 'realm_discussion_directory',
   'realm.public_discussion_labels': 'realm_discussion_directory',
+  'realm.book_labels': 'realm_book_labels',
+  'realm.decide_book_label': 'realm_book_labels',
   'thread.list_polls': 'community_poll_directory',
   'provider_review.list': 'provider_review.list',
   'messaging.list': 'messaging',

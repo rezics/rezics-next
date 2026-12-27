@@ -156,6 +156,7 @@ function TagDetails({
 export function WorkTagReadingView({
   model,
   assessment,
+  realmLabels,
   previewHref,
   classification,
   standalone,
@@ -168,6 +169,7 @@ export function WorkTagReadingView({
 }: {
   model: WorkTagProjection;
   assessment?: WorkTagAssessment | undefined;
+  realmLabels?: ReactNode;
   previewHref?: string | undefined;
   classification?: boolean | undefined;
   standalone?: boolean | undefined;
@@ -306,14 +308,18 @@ export function WorkTagReadingView({
         id={id}
         aria-labelledby={heading}
         data-slot="subject-concept-tags"
-        className="min-w-0 space-y-2"
+        className="min-w-0 scroll-mt-36 space-y-2"
       >
-        <Heading id={heading} tabIndex={-1} className={headingStyle}>
+        <Heading id={heading} tabIndex={-1} className={realmLabels ? 'sr-only' : headingStyle}>
           {title}
         </Heading>
-        <p role="status" className="text-sm text-muted-foreground">
-          {message}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          {realmLabels}
+          <p role="status" className="text-sm text-muted-foreground">
+            {realmLabels && <>{m.books_discovery_catalogue({}, o)} · </>}
+            {message}
+          </p>
+        </div>
       </section>
     );
   }
@@ -366,18 +372,21 @@ export function WorkTagReadingView({
             ? m.subject_work_tags_available({ count: model.disclosedCount }, o)
             : title}
         </Heading>
-        {controls.size > 0 && (
-          <Button
-            variant={editing ? 'secondary' : 'outline'}
-            size="sm"
-            type="button"
-            className="ui-control-sm"
-            aria-pressed={editing}
-            onClick={() => move(() => setAssessing(!editing))}
-          >
-            {m.subject_classification_assessment({}, o)}
-          </Button>
-        )}
+        <div className="flex min-w-0 flex-wrap gap-2 empty:hidden">
+          {controls.size > 0 && (
+            <Button
+              variant={editing ? 'secondary' : 'outline'}
+              size="sm"
+              type="button"
+              className="ui-control-sm"
+              aria-pressed={editing}
+              onClick={() => move(() => setAssessing(!editing))}
+            >
+              {m.subject_classification_assessment({}, o)}
+            </Button>
+          )}
+          {realmLabels}
+        </div>
       </div>
       <dl className={classification ? 'grid min-w-0 gap-6' : 'grid min-w-0 gap-4'}>
         {[...facets.entries()].map(([property, facet]) => (

@@ -1,6 +1,8 @@
 import { useMemo, useRef } from 'react';
 import type { WorkTagReadingProps } from '../../pages/semantic-render-port';
 import { contextHref } from '../../pages/context-navigation';
+import { pageText } from '../../pages/shared';
+import { RealmBookLabels } from '../realm-book-labels/entry';
 import { subjectVisitReturn, workTagReturn, workTagReturnHref } from '../../pages/subject-visit-navigation';
 import { projectWorkTags } from './model';
 import { WorkTagReadingView } from './view';
@@ -51,6 +53,11 @@ export function WorkTagReading({
       classification={classification}
       standalone={standalone}
       assessment={assessment}
+      realmLabels={
+        classification && subject.type === 'schema:Book' ? (
+          <RealmBookLabels book={subject.id} title={pageText(subject.labels, locale).text} />
+        ) : null
+      }
       related={related}
       definitions={definitions}
       locale={locale}

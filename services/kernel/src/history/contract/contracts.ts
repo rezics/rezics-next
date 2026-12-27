@@ -263,6 +263,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.commerce.money.observed.v1': personal('buyer', 'creator'),
   'com.rezics.commerce.transactions.recorded.v1': personal('buyer', 'creator'),
   'com.rezics.community.publication.adopted.v1': nonPersonal,
+  'com.rezics.community.book-label.decided.v1': nonPersonal,
   'com.rezics.community.publication.rejected.v1': nonPersonal,
   'com.rezics.community.publication.withdrawn.v1': nonPersonal,
   'com.rezics.community.publication-subject-candidate.projected.v1': nonPersonal,

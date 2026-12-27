@@ -40,3 +40,26 @@ in source order in one column. The preview's spoiler control changes the
 selected public snapshot for that visit. The example provides ODbL 1.0 and
 DbCL 1.0 attribution. The native facet reader uses the current bounded
 classification associations and their validated source evidence.
+
+## Realm labels on Books
+
+On a Book, open **Categories** and choose **Realm labels**. The separate **Assess tags**
+action records a reader’s view of an existing statement. Realm labels use the club’s
+[own decision](../../../../../../services/kernel/src/community/docs/book-labels.md), even with no
+catalogue tags or ballots. Only signed-in readers admitted to the operation see the control.
+
+[Choose a Realm](../../../community/realm-picker.tsx) from My Realms or check its address,
+link or ID. The page’s editorial Context never selects the club. Choose Genre or Topic.
+A manager can search for a Concept by name or paste its ID for an exact review. Check the
+book, Realm, visibility, label type and Concept before confirming. An uncertain response
+offers a retry with the same request. A changed decision requires another review.
+
+Open a label to see the club’s Books with that exact classification. Book links open a separate
+tab. Back returns to the originating label and page when still available. Closing returns
+focus to Realm labels. Each move reloads one private window. The dialog retains up to eight
+previous cursor positions per direction and discards the visit when the reader changes.
+
+In the [Book examples](../../../stories/book/works/realm-book-labels.stories.tsx), open
+`night-ferry` and try the two identically named topics on *The Atlas of Borrowed Days*.
+*A Map Still Unfolding* starts with no catalogue tags and no Realm endorsements. In either
+example, paste `0193b000-0000-7000-8000-000000000963` to review *Night watches*.
