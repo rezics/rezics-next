@@ -1091,6 +1091,7 @@ DECLARE
   deferred_home boolean;
   seeded_name boolean;
   count_visible boolean;
+  edit_tx uuid:=nullif(current_setting('semantic.term_edit',true),'')::uuid;
 BEGIN
   FOR owner IN SELECT route,subject_id,count(*) AS changes FROM changed_labels WHERE kind='label'
     GROUP BY route,subject_id ORDER BY route,subject_id
@@ -1111,6 +1112,18 @@ BEGIN
       deferred_home:=false;
     END IF;
     IF seeded_name THEN
+      extra:=owner.changes;
+    ELSIF TG_TABLE_NAME='term_head' AND TG_OP='INSERT'
+        AND edit_tx IS NOT NULL
+        AND EXISTS (
+          SELECT FROM semantic.subject s JOIN semantic.revision r USING (route,subject_id)
+          WHERE s.route=owner.route AND s.subject_id=owner.subject_id
+            AND r.recorded_transaction_id=edit_tx AND r.kind='terms'
+            AND r.xmin=pg_current_xact_id()::xid AND s.xmin=r.xmin
+            AND s.canonical_name IS NOT DISTINCT FROM semantic.canonical_subject_name_from_heads(s.route,s.subject_id)
+        ) THEN
+      -- A mixed upsert runs UPDATE before INSERT. Both see the final heads.
+      -- Retain each real label's witnesses without rewriting the same Subject.
       extra:=owner.changes;
     ELSE
       PERFORM semantic.refresh_canonical_subject_name(owner.route,owner.subject_id);
@@ -2711,8 +2724,24 @@ END; $$;
 CREATE FUNCTION semantic.capture_term_head() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE batch semantic.fact[];
+DECLARE
+ batch semantic.fact[];
+ edit_tx uuid:=nullif(current_setting('semantic.term_edit',true),'')::uuid;
 BEGIN
+ -- The correction statement writes its heads alongside the facts. The hint
+ -- alone cannot skip capture. Check the native revision and every slot.
+ IF edit_tx IS NOT NULL THEN
+   IF NOT EXISTS (
+     SELECT FROM inserted_facts f
+     WHERE f.recorded_transaction_id<>edit_tx OR (f.kind<>'alias' AND f.log_seq<>1)
+       OR (SELECT true FROM semantic.term_head h JOIN semantic.revision r USING (route,subject_id)
+           WHERE (h.route,h.subject_id,h.kind,h.language)=(f.route,f.subject_id,f.kind,f.language)
+             AND h.slot_id=f.slot_id AND h.active AND h.first_seq=1
+             AND r.recorded_transaction_id=edit_tx AND r.kind='terms'
+             AND r.xmin=pg_current_xact_id()::xid AND h.xmin=r.xmin
+           LIMIT 1) IS NOT TRUE
+   ) THEN RETURN NULL; END IF;
+ END IF;
  FOR batch IN
    WITH arrivals AS (
      SELECT f::semantic.fact AS fact,row_number() OVER () AS position FROM inserted_facts f WHERE kind<>'statement'

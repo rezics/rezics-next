@@ -16,7 +16,7 @@ import { fencedIds, sourceTuple, fenceKey } from './fences.ts';
 import { LINK_KEYS_CHANGED, SUBJECT_REVISED } from './events.ts';
 import { labelOrderKey } from './link-keys.ts';
 import { publicState, recordSubjectPageTransition } from './subject-page-publication-store.ts';
-import { writeFacts, type StoredFact } from './write-facts.ts';
+import { FACT_LIMIT } from './write-facts.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
 import {
   beginSemanticRecordSourceSet,
@@ -28,6 +28,7 @@ import readSupport from './terms-read-support.sql';
 import readCurrent from './terms-read-current.sql';
 import insertRevision from './terms-insert-revision.sql';
 import writeHeads from './terms-write-heads.sql';
+import lockFacts from './terms-lock-facts.sql';
 import copyRoles from './terms-copy-roles.sql';
 import changeCurrentFacts from './change-current-facts.sql';
 
@@ -219,37 +220,33 @@ export async function correctTerms(
         throw new SubjectInputError([{ pointer: '/headers/if-match', code: 'out_of_range' }]);
       const revision = state.revision + 1;
       const kinds = { labels: 'label', descriptions: 'description', aliases: 'alias' } as const;
-      const changed = (kind: string, language: string) =>
-        patched.changes.some((change) => kinds[change.field] === kind && change.languages.includes(language));
-      const oldRows = current.filter((row) => changed(row.kind!, row.language!));
-      const facts: StoredFact[] = [];
-      const heads = patched.changes.flatMap((change) =>
-        change.languages.map((language) => {
-          const kind = kinds[change.field];
+      const heads = patched.changes.flatMap(({ field, languages }) =>
+        languages.map((language) => {
+          const kind = kinds[field];
           const slot = derivedId(TERM_WRITE_NS, `${input.subject}\n${revision}\n${kind}\n${language}`, route);
-          const value = patched.terms[change.field][language];
-          const values = value === undefined ? [] : Array.isArray(value) ? value : [value];
-          values.forEach((body, index) =>
-            facts.push({
-              slot_id: slot,
-              log_seq: index + 1,
-              operation: 'assert',
-              kind,
-              language,
-              property: null,
-              statement_id: null,
-              body,
-              release: null,
-            }),
-          );
-          return { kind, language, slot_id: slot, active: values.length > 0 };
+          const value = patched.terms[field][language];
+          const bodies = value === undefined ? [] : Array.isArray(value) ? value : [value];
+          return { field, kind, language, slot_id: slot, bodies };
         }),
       );
-      const delta = facts.length - oldRows.length;
+      const unit = (kind: string, language: string) => `${kind}:${language}`;
+      const changed = new Set(heads.map((head) => unit(head.kind, head.language)));
+      const oldRows = current.filter((row) => changed.has(unit(row.kind!, row.language!)));
+      const factCount = heads.reduce((count, head) => count + head.bodies.length, 0);
+      if (factCount > FACT_LIMIT) throw new SubjectInputError([{ pointer: '', code: 'out_of_range' }]);
+      const delta = factCount - oldRows.length;
       const sourceSet = await beginSemanticRecordSourceSet(tx);
-      const updated = await changeCurrentFacts.run(tx, { ...parameters, delta });
+      // A label refresh supplies the Subject witnesses. An alias-only edit
+      // has no Page component and still needs the credited-name generation.
+      const labelChanges = patched.changes.find((change) => change.field === 'labels');
+      const updated =
+        labelChanges && delta === 0
+          ? await lockFacts.run(tx, parameters)
+          : await changeCurrentFacts.run(tx, { ...parameters, delta });
       if (!updated) throw new SubjectInputError([{ pointer: '', code: 'out_of_range' }]);
-      const support = listed(await readSupport.run(tx, { ...parameters, entries: heads }));
+      const entries = heads.map(({ kind, language }) => ({ kind, language }));
+      const support = listed(await readSupport.run(tx, { ...parameters, entries }));
+      const byUnit = new Map(support.map((row) => [unit(row.kind!, row.language!), row]));
       await insertRevision.run(tx, {
         ...parameters,
         revision,
@@ -265,51 +262,29 @@ export async function correctTerms(
         transaction_id: transactionId,
         keys: oldRows.map((row) => row.erasure_key!),
       });
-      // Switch heads before inserting facts: their capture trigger may only initialize
-      // original heads, never lose an imported head's immutable Source support.
       await writeHeads.run(tx, { ...parameters, transaction_id: transactionId, heads });
-      await writeFacts(tx, { ...parameters, transaction_id: transactionId, facts });
+      // The head owns the original revision even while inactive. Deletion has
+      // no new version. An entire alias array shares one pair of revisions.
       await appendSemanticRecordSourceSet(tx, sourceSet, {
         sources: [],
-        terms: patched.changes.flatMap((change) =>
-          change.languages.flatMap((language) => {
-            const original = oldRows.find((row) => row.kind === kinds[change.field] && row.language === language);
-            const originalRevision = original?.support_revision ?? null;
-            // Deletion has no new fact. Keep its genuine native support only.
-            const currentRevision = patched.terms[change.field][language] === undefined ? originalRevision : revision;
-            return currentRevision === null
-              ? []
-              : [{ subjectId: input.subject, originalRevision, currentRevision, field: change.field, language }];
-          }),
-        ),
-      });
-      // Inactive imported heads can still supply original provenance on restoration.
-      await appendSemanticRecordSourceSet(tx, sourceSet, {
-        sources: [],
-        terms: support.map((row) => ({
-          subjectId: input.subject,
-          originalRevision: null,
-          currentRevision: row.revision,
-          field: row.kind === 'label' ? 'labels' : row.kind === 'description' ? 'descriptions' : 'aliases',
-          language: row.language,
-        })),
+        terms: heads.flatMap(({ field, kind, language, bodies }) => {
+          const originalRevision = byUnit.get(unit(kind, language))?.revision ?? null;
+          const currentRevision = bodies.length ? revision : originalRevision;
+          return currentRevision === null
+            ? []
+            : [{ subjectId: input.subject, originalRevision, currentRevision, field, language }];
+        }),
       });
       await sealSemanticRecordSourceSet(tx, sourceSet);
       const events: CommandEvent[] = [
         { type: SUBJECT_REVISED, subject: input.subject, data: { id: input.subject, revision, kind: 'terms' } },
       ];
-      const labelChanges = patched.changes.find((change) => change.field === 'labels');
       await recordSubjectPageTransition(tx, {
         subject: { route, id: input.subject },
         changeId: transactionId,
         outbox: events,
         components: (labelChanges?.languages ?? []).map((language) => {
-          const original = oldRows.find((row) => row.kind === 'label' && row.language === language);
-          const source = (original?.source ??
-            support.find((row) => row.kind === 'label' && row.language === language)?.source) as
-            | Source
-            | null
-            | undefined;
+          const source = byUnit.get(unit('label', language))?.source as Source | null | undefined;
           const tuple = source && 'source' in source ? sourceTuple(input.routeKey, source) : null;
           return {
             component: { kind: 'label', key: language },
