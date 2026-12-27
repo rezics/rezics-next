@@ -4340,6 +4340,8 @@ CREATE TABLE search.collection_visit (
     watermark text,
     result_count integer DEFAULT 0 NOT NULL,
     charged_bytes integer DEFAULT 0 NOT NULL,
+    title_page bytea,
+    title_locators text,
     CONSTRAINT collection_visit_binding_check CHECK ((octet_length(binding) = 32)),
     CONSTRAINT collection_visit_charged_bytes_check CHECK (((charged_bytes >= 0) AND (charged_bytes <= 67108864))),
     CONSTRAINT collection_visit_checkpoint_check CHECK ((octet_length(checkpoint) <= 2048)),
@@ -4348,6 +4350,10 @@ CREATE TABLE search.collection_visit (
     CONSTRAINT collection_visit_reader_check CHECK ((octet_length(reader) <= 65536)),
     CONSTRAINT collection_visit_result_count_check CHECK ((result_count >= 0)),
     CONSTRAINT collection_visit_slot_check CHECK (((slot >= 0) AND (slot < 256))),
+    CONSTRAINT collection_visit_title_locators_check CHECK ((octet_length(title_locators) <= 18787)),
+    CONSTRAINT collection_visit_title_mode_check CHECK (((title_page IS NULL) OR ((lease IS NULL) AND (reader IS NULL) AND (result_count <= 101)))),
+    CONSTRAINT collection_visit_title_page_check CHECK ((octet_length(title_page) = 32)),
+    CONSTRAINT collection_visit_title_pair_check CHECK (((title_page IS NULL) = (title_locators IS NULL))),
     CONSTRAINT collection_visit_version_check CHECK ((version >= 0)),
     CONSTRAINT collection_visit_watermark_check CHECK ((octet_length(watermark) <= 2048))
 );
