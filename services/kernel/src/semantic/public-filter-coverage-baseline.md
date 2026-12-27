@@ -423,9 +423,23 @@ requested consumer and a later native enqueue is outstanding, the worker can sta
 enrollment. Earlier unrelated dirt can mask a later native gap in this bounded probe. Serving
 still has to prove the requested scope at capture, START and FINAL.
 
-The pending selector keeps a partial Home ACK with the original repair. A published Book view
-continues to own its named proof. A later baseline replaces receiver rows under the same
-registration. A zero dirty count on the old baseline after this change does not prove settlement.
+The pending selector keeps a partial Home ACK with the original repair.
+
+## Reconciliation after a selected statement changes
+
+The active Book publication can remain discoverable through a settled home zero after a
+different home loses a selected keyword or genre. The same background lookup checks at most
+nine dirty homes on that publication. This includes the existing withdrawal allowance of eight
+homes and one lookahead. The exact registered consumer, pointer, baseline and original ACK
+must agree. The home must have advanced beyond the original generation and privacy position.
+At that position a selection, statement moderation or consent reduction must identify an
+enrolled property in the current owner's log. A whole-Book withdrawal keeps its own proof.
+A change beyond this bounded window can remain masked by earlier unrelated homes.
+
+This evidence lets the worker begin a fresh enrollment. The original capture and repair
+still own any unfinished work. A later baseline replaces receiver rows under the same
+registration, so zero dirty homes on the old baseline cannot establish settlement. The
+ordinary publisher must independently confirm the new receipt and current authority.
 [Native selector cases](../../test/search/discovery-book-withdrawal-scope.test.ts)
 
 ## Preparation cost

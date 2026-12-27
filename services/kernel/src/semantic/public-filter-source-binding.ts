@@ -795,6 +795,7 @@ type PublishedCoverageMode =
   | 'discovery-book-pit'
   | 'discovery-book-attach-only';
 type RankedBookWorkParts = (claim: string) => readonly [string, string] | undefined;
+type ReserveFacet = (client: PoolClient, bootstrap: PublicSourceBootstrap) => Promise<boolean>;
 type RankedBookOpen = Readonly<{
   unopened: boolean;
   cost: PublicFilterCost;
@@ -809,6 +810,7 @@ type NativePreparationInput =
         definition?: PublicFilterSourceDefinition;
         bookRegistrationReplay?: SourceBindingBookRegistrationReplay;
         rankedBookWorkParts?: RankedBookWorkParts;
+        reserveFacet?: ReserveFacet;
       }>)
   | Readonly<{
       bootstrap: string;
@@ -4205,6 +4207,7 @@ export function createNativePublicFilterSourceBinding(
       Readonly<{
         bookRegistrationReplay?: SourceBindingBookRegistrationReplay;
         rankedBookWorkParts?: RankedBookWorkParts;
+        reserveFacet?: ReserveFacet;
       }>,
     context: PublicFilterConsumerContext,
     existing?: Awaited<ReturnType<typeof loadBootstrap>> & {
@@ -4295,9 +4298,8 @@ export function createNativePublicFilterSourceBinding(
       if (usePublishedCoverage && !existing) {
         const mixed = 'representation' in capture;
         if (mixed && usePublishedCoverage === 'reconcile') {
-          // A settled Home baseline cannot acknowledge a newer Account enqueue.
-          // The exact-scope fallback can still find that original through home zero.
-          // Keep published Book custody and let pending originals finish their own ACKs.
+          // A settled home zero can outlive a later Account enqueue or a
+          // selected statement change. Pending originals still own their ACKs.
           const covered = await db.query(mixedReconciliation, [
             consumer.physicalTarget,
             consumer.incarnation,
@@ -4989,20 +4991,44 @@ export function createNativePublicFilterSourceBinding(
             return { status: 'repairing' as const, bootstrapId: '0:' + pending.rows[0].bootstrap, cost };
         }
       }
-      const inserted = existing
-        ? existing.row.bootstrap
-        : (
-            await nativeSourceQuery(db, beginBootstrap, {
-              bootstrap: randomUUID(),
-              read_definition: resolved.definition.readDefinition,
-              request_key: hash(encode({ consumer, snapshot })),
-              consumer: encode(consumer),
-              snapshot_kind: snapshot,
-              mixed: 'representation' in capture,
-            })
-          )[0];
-      if (!inserted) throw new BindingError('configuration_changed');
-      const cut = existing ?? (await loadBootstrap('0:' + inserted, db, resolved.definition));
+      const open = async (client: CommandTransaction) => {
+        const [inserted] = await nativeSourceQuery(client, beginBootstrap, {
+          bootstrap: randomUUID(),
+          read_definition: resolved.definition.readDefinition,
+          request_key: hash(encode({ consumer, snapshot })),
+          consumer: encode(consumer),
+          snapshot_kind: snapshot,
+          mixed: 'representation' in capture,
+        });
+        if (!inserted) throw new BindingError('configuration_changed');
+        return loadBootstrap('0:' + inserted, client, resolved.definition);
+      };
+      const reserve = request.reserveFacet;
+      if (!existing && reserve) {
+        if (snapshot !== 'prepared' || !('facetPopulation' in capture) || registration.registration.partition !== 0)
+          throw new BindingError('binding_mismatch');
+        // A later sibling may have only enough HTTP time to start a cut. Commit its
+        // delivery with that cut before the worker enrolls even the first Access home.
+        return withBoundedCommandConnection(db, deadline, async (client) => {
+          await client.query('BEGIN');
+          const { row, bootstrap } = await open(client);
+          if (
+            row.state !== 'capturing' ||
+            row.held_birth != null ||
+            row.coverage_publication !== null ||
+            row.account_after !== row.coverage_after ||
+            bootstrap.snapshot !== 'prepared' ||
+            row.consumer !== encode(consumer) ||
+            !(await reserve(client, bootstrap))
+          )
+            throw new BindingError('owner_unavailable');
+          checkDeadline({ deadline });
+          await client.query('COMMIT');
+          return { status: 'repairing' as const, bootstrapId: bootstrap.id, cost };
+        });
+      }
+      const cut = existing ?? (await open(db));
+      const inserted = cut.row.bootstrap;
       let keyPageAdvanced = false;
       let committed: Awaited<ReturnType<typeof loadBootstrap>> | undefined;
       let readingCommitted = false;

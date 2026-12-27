@@ -23,6 +23,20 @@ const reading = v.strictObject({
   rank: v.nullable(v.picklist(['normal', 'preferred', 'deprecated'])),
 });
 const candidate = { candidate: uuid, property: v.string(), context: uuid, reading };
+const revisionTermFields = v.pipe(
+  v.array(v.strictObject({ field: v.picklist(termFields), languages: v.array(v.string()) })),
+  v.maxLength(3),
+);
+const termHint = v.object({ kind: v.literal('terms'), terms: revisionTermFields });
+
+/** A partial or unfamiliar hint leaves the original row available without guessing its scope. */
+export function readRevisionTerms(row: unknown) {
+  const result = v.safeParse(termHint, row);
+  if (!result.success || !result.output.terms.length || result.output.terms.some(({ languages }) => !languages.length))
+    return;
+  return result.output.terms;
+}
+
 // Validate the delivered closed wire shape; the generated producer remains the type authority.
 const detailSchema = v.strictObject({
   subject: uuid,
@@ -31,10 +45,7 @@ const detailSchema = v.strictObject({
     v.strictObject({ kind: v.literal('record') }),
     v.strictObject({
       kind: v.literal('terms'),
-      fields: v.pipe(
-        v.array(v.strictObject({ field: v.picklist(termFields), languages: v.array(v.string()) })),
-        v.maxLength(3),
-      ),
+      fields: revisionTermFields,
     }),
     v.strictObject({ kind: v.literal('candidate'), ...candidate }),
     v.strictObject({ kind: v.literal('decision'), ...candidate, head: positive, verdict }),

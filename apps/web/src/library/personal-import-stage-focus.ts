@@ -32,13 +32,14 @@ export function watchStageFocusMovement(tracker: StageFocusTracker): () => void 
   document.addEventListener('pointerdown', moved, true);
   document.addEventListener('keydown', moved, true);
   document.addEventListener('visibilitychange', moved, true);
-  window.addEventListener('blur', moved, true);
+  // Listen for the window losing focus. Unmounting the previous stage blurs its button.
+  window.addEventListener('blur', moved);
   return () => {
     document.removeEventListener('focusin', moved, true);
     document.removeEventListener('pointerdown', moved, true);
     document.removeEventListener('keydown', moved, true);
     document.removeEventListener('visibilitychange', moved, true);
-    window.removeEventListener('blur', moved, true);
+    window.removeEventListener('blur', moved);
   };
 }
 
@@ -84,5 +85,6 @@ export function consumeStageFocusHandoff(
   const focusTarget = handoff.restoreOpener && canFocus(handoff.opener) ? handoff.opener : target;
   focusTarget.focus();
   // Focusing a long region may leave its first item above the viewport.
-  if (focusTarget === target && stage === 'confirm') target.scrollIntoView?.({ block: 'start' });
+  if (focusTarget === target && (stage === 'confirm' || stage === 'review'))
+    target.scrollIntoView?.({ block: 'start' });
 }

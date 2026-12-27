@@ -9,6 +9,7 @@ import type {
   BenchmarkRanking,
   BenchmarkRun,
 } from '@rezics/document/benchmark-tasks';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { originName, Remove, SourceLink } from './evidence-controls';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -16,7 +17,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { SubjectLink, type Labels } from '../subject/public-labels';
-import { columns, date, help, href, link, number, prose, row, type Send } from './shared';
+import { graphemePrefix } from '../threads/prose-prefix';
+import { columns, date, heading, help, href, link, number, prose, row, taskName, type Send } from './shared';
 
 type Model = Pick<BenchmarkRanking, 'releaseId' | 'provider' | 'origin' | 'settings'>;
 export function conditions({ settings }: Model) {
@@ -114,6 +116,44 @@ function Provenance({ evidence, labels }: { evidence: BenchmarkEvidence; labels?
         </div>
       </NativeDisclosure>
     </div>
+  );
+}
+
+/** The output is already visible for text and code. Never reveal a media URL or blind attribution here. */
+function AnswerSummary({
+  side,
+  evidence,
+  labels,
+  output,
+  type,
+}: {
+  side: string;
+  evidence: BenchmarkEvidence | undefined;
+  labels: Labels;
+  output: string;
+  type: BenchmarkDetail['outputType'];
+}) {
+  const preview = type === 'text' || type === 'code' ? graphemePrefix(output, 120) : '';
+  return (
+    <span className="grid min-w-0 gap-1">
+      <span className="font-medium text-foreground">
+        {side}
+        {evidence && (
+          <>
+            {' '}
+            · <bdi>{labels.get(evidence.releaseId) ?? shortenIdentifier(evidence.releaseId)}</bdi> ·{' '}
+            <bdi>{evidence.provider}</bdi> · {originName(evidence.origin)}
+          </>
+        )}
+      </span>
+      {evidence && <span>{conditions(evidence)}</span>}
+      {preview && (
+        <bdi className="line-clamp-2 whitespace-pre-wrap text-foreground">
+          {preview}
+          {preview.length < output.length && '…'}
+        </bdi>
+      )}
+    </span>
   );
 }
 
@@ -217,7 +257,10 @@ export function Answer({ detail, labels, run, send, locked, side }: EntryProps &
       )}
       {run.owned && send && (
         <div>
-          <Remove id={detail.id} entryId={run.id} send={send} locked={locked} />
+          <Remove detail={detail} entry={run} send={send} locked={locked}>
+            <AnswerSummary side={side} evidence={run} labels={labels} output={run.output} type={detail.outputType} />
+            <time dateTime={run.createdAt}>{date(run.createdAt)}</time>
+          </Remove>
         </div>
       )}
     </article>
@@ -236,6 +279,7 @@ export function Battle({ detail, labels, battle, send, locked }: EntryProps & { 
   const reveal = battle.reveal;
   return (
     <article id={'battle-' + battle.id} className="grid min-w-0 gap-4 border-t py-5 scroll-mt-24">
+      <h2 className={heading}>{taskName(battle.task)}</h2>
       <p className={prose} dir="auto">
         {detail.tasks[battle.task]?.input}
       </p>
@@ -292,7 +336,19 @@ export function Battle({ detail, labels, battle, send, locked }: EntryProps & { 
       )}
       {battle.owned && send && (
         <div>
-          <Remove id={detail.id} entryId={battle.id} send={send} locked={locked} />
+          <Remove detail={detail} entry={battle} send={send} locked={locked}>
+            {sides.map((side, index) => (
+              <AnswerSummary
+                key={side}
+                side={index === 0 ? 'A' : 'B'}
+                evidence={reveal?.[side]}
+                labels={labels}
+                output={battle[side]}
+                type={detail.outputType}
+              />
+            ))}
+            <time dateTime={battle.createdAt}>{date(battle.createdAt)}</time>
+          </Remove>
         </div>
       )}
     </article>

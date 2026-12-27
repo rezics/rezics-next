@@ -347935,6 +347935,34 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "terms": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "field": {
+                                  "enum": [
+                                    "labels",
+                                    "descriptions",
+                                    "aliases"
+                                  ],
+                                  "type": "string"
+                                },
+                                "languages": {
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "type": "array"
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "languages"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 3,
+                            "type": "array"
                           }
                         },
                         "required": [
