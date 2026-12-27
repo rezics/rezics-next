@@ -40,7 +40,7 @@ import type { PrivateTransferState } from './transfer-panel';
 import { useKnowledgeLifecycle } from './lifecycle-controller';
 import { KnowledgeLifecyclePanel } from './lifecycle-panel';
 import type { KnowledgeLifecycleOperations } from './lifecycle';
-import { fromPlainText, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
+import { fromPlainText, hasDocumentContent, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
 import type { EditorEditPosition, EditorEditPositionRestorer } from '@rezics/editor';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -863,6 +863,7 @@ function PrivateKnowledgeEditor({
   const [reviewFocus] = useState(createAuthoringNavigationFocus);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const [reviewHead, setReviewHead] = useState<KnowledgePrivateHead | null>(null);
+  const replaceBlock = useRef<((reviewed: DocumentSnapshot, block: DocumentNode) => boolean) | null>(null);
   const recoveredBlock = useRef<string | null>(null);
   useLayoutEffect(() => {
     const id = recoveredBlock.current;
@@ -2810,11 +2811,16 @@ function PrivateKnowledgeEditor({
       ? {
           digest: head.sha256,
           references: draft.references,
-          async apply(body, id, current) {
+          async apply(body, id, current, finish) {
             const address = resumeAddress();
             const valid = () =>
-              active.current && current() && draftRef.current === draft && !editorPendingRef.current &&
-              !commandInFlight.current && !revisionIntentRef.current && !readBusyRef.current;
+              active.current &&
+              current() &&
+              draftRef.current === draft &&
+              !editorPendingRef.current &&
+              !commandInFlight.current &&
+              !revisionIntentRef.current &&
+              !readBusyRef.current;
             if (!address || !valid() || !admitReferenceManifest(body, draft.references)) return false;
             let read;
             try {
@@ -2831,6 +2837,7 @@ function PrivateKnowledgeEditor({
               return false;
             }
             if (result.head.revisionId !== head.revisionId) {
+              finish();
               recoveredBlock.current = id;
               setJump(null);
               setReviewHead(result.head);
@@ -2838,9 +2845,11 @@ function PrivateKnowledgeEditor({
               return true;
             }
             if (result.head.sha256 !== head.sha256) return false;
+            const block = body.doc.content!.find((node) => node.attrs?.id === id);
+            if (!block || !replaceBlock.current?.(draft.body, block)) return false;
+            finish();
             recoveredBlock.current = id;
             setJump(null);
-            setDraft({ ...draft, body });
             setVersionRestored('paragraph');
             setPreview(true);
             return true;
@@ -3206,6 +3215,7 @@ function PrivateKnowledgeEditor({
                 personal={!access.collaborationRole}
                 preview={preview}
                 previewArticle={previewArticle}
+                replaceBlock={replaceBlock}
                 key={editorGeneration}
                 ids={ids}
                 locale={locale}
@@ -3213,7 +3223,10 @@ function PrivateKnowledgeEditor({
                 localSource={localSource}
                 referenceReturn={jump?.panel === 'knowledge-references' && returnControl}
                 disabled={formLocked}
-                onChange={setDraft}
+                onChange={(next) => {
+                  if (versionRestored === 'paragraph') setVersionRestored(false);
+                  setDraft(next);
+                }}
                 onPendingChange={setEditorPending}
                 onSave={() => void submitRevision()}
                 glossaryPaste={
@@ -3398,6 +3411,7 @@ function DocumentDraftFields({
   personal,
   referenceReturn,
   previewArticle,
+  replaceBlock,
   preview,
   ids,
   locale,
@@ -3417,6 +3431,7 @@ function DocumentDraftFields({
   personal: boolean;
   referenceReturn?: React.ReactNode;
   previewArticle?: React.RefObject<HTMLElement | null>;
+  replaceBlock?: React.RefObject<((reviewed: DocumentSnapshot, block: DocumentNode) => boolean) | null>;
   citation?: string | undefined;
   preview?: boolean;
   uploadBinding?: KnowledgeImageUploadBinding | null;
@@ -3518,6 +3533,7 @@ function DocumentDraftFields({
           preset="knowledge"
           {...(personal ? { outlineSections: knowledgeSectionLabels() } : {})}
           key={editorVersion}
+          {...(replaceBlock ? { replaceBlockRef: replaceBlock } : {})}
           value={draft.body}
           {...(preview === undefined
             ? {}

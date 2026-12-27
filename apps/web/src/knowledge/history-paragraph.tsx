@@ -1,4 +1,10 @@
-import { parseDocument, serializeDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+import {
+  parseDocument,
+  serializeDocument,
+  schemaForProfile,
+  type DocumentNode,
+  type DocumentSnapshot,
+} from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -10,7 +16,7 @@ import { knowledgeControl } from './workspace';
 export type ParagraphRecovery = {
   digest: string;
   references: readonly KnowledgeReference[];
-  apply: (body: DocumentSnapshot, id: string, current: () => boolean) => Promise<boolean>;
+  apply: (body: DocumentSnapshot, id: string, current: () => boolean, finish: () => void) => Promise<boolean>;
 };
 
 export function saver(row: KnowledgeHistoryRow, locale: string) {
@@ -65,7 +71,14 @@ export function HistoryParagraph({
   }, [draft, source, current, recovery.references]);
 
   if (base.block.type !== 'paragraph' || earlier.block.type !== 'paragraph') return null;
-  if (!local || JSON.stringify(local.block) !== JSON.stringify(base.block))
+  // Wire keys are canonicalized. Editor snapshots can express the same node in a different key order.
+  const schema = schemaForProfile(draft.profile);
+  if (
+    !local ||
+    local.block.type !== 'paragraph' ||
+    draft.profile !== current.body.profile ||
+    !schema.nodeFromJSON(local.block).eq(schema.nodeFromJSON(base.block))
+  )
     return <p className="text-sm text-muted-foreground">{m.revisiondesk_local({}, options)}</p>;
   if (
     !standalone(earlier.block) ||
@@ -94,10 +107,8 @@ export function HistoryParagraph({
       return;
     }
     setState('checking');
-    const applied = await recovery.apply(next, id, active);
-    if (!active()) return;
-    if (applied) onDone();
-    else setState('failed');
+    const applied = await recovery.apply(next, id, active, onDone);
+    if (!applied && active()) setState('failed');
   }
 
   const peers = [source.revisionId, current.revisionId];
