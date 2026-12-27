@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, shell, WebContentsView } from 'electron';
 import { developmentProfileName } from './development-profile';
-import { admittedExportFilename } from './export-download';
+import { admittedExportFilename, browserExportHelp } from './export-download';
 import { desktopAppId, windowIcon } from './identity';
 import { createOfflineBookHost } from './offline-book-host';
 import { offlineBookFrame, offlineBookScheme } from './offline-book-protocol';
@@ -165,6 +165,7 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
   const admittedPages = new WeakSet<Electron.WebContents>();
   const pendingWorkspaces = new WeakMap<Electron.WebContents, WorkspaceLaunch>();
   const pendingSave = new WeakSet<Electron.WebContents>();
+  const explainedExports = new Set<string>();
   session.defaultSession.on('will-download', (event) => event.preventDefault());
   webSession.on('will-download', (event, item, contents, frame) => {
     if (
@@ -177,14 +178,30 @@ function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => v
       event.preventDefault();
       return;
     }
-    const filename = admittedExportFilename(origins.webOrigin, {
+    const download = {
       initiatorOrigin: item.getInitiatorOrigin(),
       urlChain: item.getURLChain(),
       mediaType: item.getMimeType(),
       filename: item.getFilename(),
-    });
+    };
+    const filename = admittedExportFilename(origins.webOrigin, download);
     if (!filename) {
+      const requested = item.hasUserGesture();
       event.preventDefault();
+      if (!requested || !admittedPages.has(contents) || contents.isLoadingMainFrame()) return;
+      const window = BrowserWindow.getFocusedWindow();
+      if (!window || !window.isVisible() || window.isMinimized()) return;
+      const visible = window === current ? actions?.visibleWebsite() : window.webContents;
+      if (visible !== contents || !contents.isFocused() || contents.focusedFrame !== frame) return;
+      const help = browserExportHelp(origins.webOrigin, frame.url, download);
+      // One native explanation per known action per launch, including across Web windows.
+      if (!help || explainedExports.has(help.message)) return;
+      explainedExports.add(help.message);
+      pendingSave.add(contents);
+      void dialog
+        .showMessageBox(window, { type: 'info', ...help, buttons: ['OK'], defaultId: 0, cancelId: 0 })
+        .catch(() => {})
+        .finally(() => pendingSave.delete(contents));
       return;
     }
     pendingSave.add(contents);

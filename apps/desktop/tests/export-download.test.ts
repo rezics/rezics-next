@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { admittedExportFilename } from '../src/export-download';
+import { admittedExportFilename, browserExportHelp } from '../src/export-download';
 
 const webOrigin = 'https://rezics.com';
 const blobId = '83577696-99a3-4c37-b7ea-65669a58478c';
@@ -30,6 +30,15 @@ test('offers reviewed JSON files without accepting arbitrary names or a differen
     'rezics-passage-notebook.json',
     'rezics-reading-status.json',
     'rezics-personal-notes.json',
+    'rezics-folder-1797816800000.json',
+    'Studio-selection-0a12f34b.json',
+    'rezics-goodreads-progress.json',
+    'citations.rezics.json',
+    'bibliography.csl.json',
+    'conversation.json',
+    'conversation-A.json',
+    'conversation-B.json',
+    'template.rezics-board.json',
     'playtest.json',
     'unsent-writing.rezics.json',
     'unsent-writing.raw-recovery.json',
@@ -39,6 +48,9 @@ test('offers reviewed JSON files without accepting arbitrary names or a differen
     'memos-20260817-010203Z-10.json',
     `knowledge-authoring-${exportId}-${blobId}.json`,
     `knowledge-public-${exportId}-${blobId}.json`,
+    `knowledge-notebook-${exportId}.json`,
+    `manual-${exportId}-${blobId}.json`,
+    `ack-${exportId}-${blobId}.json`,
   ]) {
     expect(admittedExportFilename(webOrigin, { ...library, filename })).toBe(filename);
   }
@@ -48,11 +60,39 @@ test('offers reviewed JSON files without accepting arbitrary names or a differen
     'rezics-study-cards.json.exe',
     '../playtest.json',
     'research-table-private.json',
+    'rezics-folder-1234.json',
+    'Studio-selection-0a12f34x.json',
+    'Studio-selection-0a12f34b.json.exe',
+    'My board.rezics-board.json',
+    'conversation-C.json',
+    `manual-${exportId}.json`,
+    `ack-${exportId}-personal.json`,
     'memos-20260817-010203Z-11.json',
     `knowledge-private-${exportId}-${blobId}.json`,
   ]) {
     expect(admittedExportFilename(webOrigin, { ...library, filename })).toBeUndefined();
   }
+});
+
+test('admits the fixed Rank challenge and answer labels used by Web', async () => {
+  const settings = await Bun.file(new URL('../../web/project.inlang/settings.json', import.meta.url)).json();
+  for (const locale of settings.locales) {
+    const labels = await Bun.file(new URL(`../../web/messages/${locale}.json`, import.meta.url)).json();
+    for (const label of [labels.rank_challenge_action, labels.rank_challenge_answer]) {
+      const filename = label + '.rezics-board.json';
+      expect(admittedExportFilename(webOrigin, { ...library, filename })).toBe(filename);
+    }
+  }
+});
+
+test('only explains known browser exports on the matching product page', () => {
+  const file = { ...library, mediaType: 'text/csv', filename: 'research-records-2026-08-17T01-02-03-004Z.csv' };
+  const table = webOrigin + '/zh-Hant/knowledge?view=table';
+  expect(admittedExportFilename(webOrigin, file)).toBeUndefined();
+  expect(browserExportHelp(webOrigin, table, file)).toBeDefined();
+  expect(browserExportHelp(webOrigin, webOrigin + '/knowledge', file)).toBeUndefined();
+  expect(browserExportHelp(webOrigin, table, { ...file, filename: 'private.csv' })).toBeUndefined();
+  expect(browserExportHelp(webOrigin, table, { ...file, urlChain: [blob, blob] })).toBeUndefined();
 });
 
 test('keeps the baked loopback origin and port exact', () => {

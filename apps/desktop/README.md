@@ -106,16 +106,30 @@ Collection ItemList uses JSON-LD. The following transfers use JSON.
 
 - [Study cards](../web/src/library/continue/study-transfer.tsx), [passage notebook](../web/src/library/passage-notebook/controls.tsx),
   [reading status](../web/src/library/reading-status-transfer.tsx), [private Library](../web/src/library/private-export/README.md)
-  and its selected personal notes.
+  and its selected personal notes. Goodreads [review progress](../web/src/library/personal-goodreads-import/resume.tsx)
+  carries choices for a new review with the same account and a separate CSV.
 - Notes [visitor document](../web/src/knowledge/memo-text-file.ts), [one to ten memos](../web/src/knowledge/memo-export.ts),
-  [research table](../web/src/knowledge/table/files.tsx) and [one document revision](../web/src/knowledge/transfer-visit.ts).
-- Studio [playtest report](../web/src/studio/narrata-report-view.tsx) and the editor's
-  [portable writing and raw recovery](../web/src/threads/portable-writing.ts).
+  [research table](../web/src/knowledge/table/files.tsx), [folder transfer record](../web/src/knowledge/folder-return.tsx),
+  [one document revision](../web/src/knowledge/transfer-visit.ts), [notebook backup](../web/src/knowledge/restore-visit.ts),
+  [manual](../web/src/knowledge/manual-send.tsx) and [acknowledgement](../web/src/knowledge/manual-receive.tsx).
+- Studio [playtest report](../web/src/studio/narrata-report-view.tsx) and [chapter selection](../web/src/studio/manuscript-export.tsx).
+  The editor also supports [portable writing and raw recovery](../web/src/threads/portable-writing.ts).
+- [Dialogue](../web/src/conversations/download.ts) uses a fixed name for a conversation and a separate
+  name for each reviewed side of a comparison.
+- [Cite projects and CSL-JSON](../web/src/features/catalogue/cite/workspace.tsx). Rank uses fixed
+  [challenge and answer labels](../web/src/threads/subject-boards/challenge-model.ts) and a fixed
+  [template filename](../web/src/threads/subject-boards/rank-file.ts). Never match an arbitrary board title.
 
 The dialog suggests the filename and requests overwrite confirmation. Cancellation releases the
 window for another attempt. Web owns the preview, bytes and import checks. In a packaged client,
 cancel a [Study transfer](../../docs/products/applications/desktop.md#move-study-cards-to-another-device),
 retry it, save to a private folder and reopen the file under the same account.
+
+The first user request per launch for a browser-only Cite bibliography, memo template or research
+CSV gets specific recovery guidance. Each notice requires the matching product page, exact object URL,
+name and media type, Chromium user gesture and visible, focused main frame in the active window.
+The notice contains only fixed instructions. It never opens a browser or transfers data.
+Cancelling Save and unrelated blocked downloads stay silent.
 
 ## Restore a window and pin Subjects
 
