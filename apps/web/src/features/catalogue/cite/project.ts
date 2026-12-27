@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { citationId, validOrigin } from './address';
 import { authorsSchema, type Author } from './authors';
 import {
   fitsSource,
@@ -8,16 +9,16 @@ import {
   renderBibliography,
   validLocation,
   type CitationLabels,
-  type Source,
 } from './render';
+import type { Source } from './source';
 
-export type { CitationLabels, Source } from './render';
+export type { CitationLabels } from './render';
+export type { Source } from './source';
 export type { Author } from './authors';
 
 export const maxCitations = 12;
 const maxProjectBytes = 32768;
-// Project IDs are bare hexadecimal references. No address or locale resolution.
-const id = v.pipe(v.string(), v.regex(/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i), v.toLowerCase());
+const id = v.pipe(v.string(), v.regex(citationId), v.toLowerCase());
 const entry = v.strictObject({
   id,
   revision: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
@@ -169,8 +170,7 @@ const english: CitationLabels = {
 export async function prepareCiteExport(input: Uint8Array | CiteSelection, host: CiteHost) {
   const { origin, read, signal = new AbortController().signal, labels = english } = host;
   if (signal.aborted) return { state: 'cancelled' } as const;
-  if (!/^https?:\/\//.test(origin) || !URL.canParse(origin) || new URL(origin).origin !== origin)
-    return { state: 'invalid-origin' } as const;
+  if (!validOrigin(origin)) return { state: 'invalid-origin' } as const;
   let selected: CiteSelection;
   try {
     selected = input instanceof Uint8Array ? await openProject(input) : selectedBibliography(input);

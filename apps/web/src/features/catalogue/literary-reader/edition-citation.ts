@@ -1,12 +1,13 @@
 import { pickLanguage } from '@rezics/composition';
-import { canonicalLanguageKey, type ReleasedRelationDirectionResult } from '@rezics/definitions';
-import { baseLocale } from '../../../paraglide/runtime.js';
+import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
+import { canonicalLanguageKey } from '@rezics/definitions/language';
+import settings from '../../../../project.inlang/settings.json' with { type: 'json' };
 import { LANGUAGE_PROPERTY, languageName, originalLanguage } from '../../../subject/language';
-import type { Reader } from '../../../subject/reader';
+import type { Reader } from '../../../subject/reader-settings';
 import type { Related, Subject } from '../../../subject/read-contract';
-import { timePresentation } from '../../../subject/time-presentation';
-import { isRecord, pageText, type Snak, type Stmt } from '../../pages/shared';
-import { literaryGrain, literarySelected, type LiteraryDefinitions } from './model';
+import { nativeTime } from '../../../subject/native-time';
+import { isRecord, pageText, type Snak, type Stmt } from '../../pages/reading-values';
+import { literaryGrain, literarySelected, type LiteraryDefinitions } from './selection';
 
 export type EditionCitationInput = {
   subject: Subject;
@@ -45,7 +46,7 @@ function primaryEditionLanguage(languages: ReturnType<typeof recordedEditionLang
 function cslEditionLanguage(tag: string | undefined): string | undefined {
   if (!tag) return;
   const { language, region } = new Intl.Locale(tag);
-  if (!/^[a-z]{2}$/u.test(language) || !languageName(language, baseLocale)) return;
+  if (!/^[a-z]{2}$/u.test(language) || !languageName(language, settings.baseLocale)) return;
   return region && /^[A-Z]{2}$/u.test(region) ? `${language}-${region}` : language;
 }
 
@@ -56,8 +57,8 @@ function pageCount(value: unknown): string | undefined {
   return /^\+?[1-9]\d*$/.test(value.amount) ? value.amount.replace(/^\+/, '') : undefined;
 }
 
-function publicationDate(value: unknown, locale: string) {
-  const date = timePresentation(value, locale);
+function publicationDate(value: unknown) {
+  const date = nativeTime(value);
   if (date.state !== 'supported' || !date.structuredDate) return;
   const parts = date.structuredDate.split('-').map(Number);
   if (parts.every(Number.isSafeInteger)) return { 'date-parts': [parts] };
@@ -106,8 +107,7 @@ export function citationFields({ subject, related, definitions, directions, dige
     creditNames,
     values,
     first,
-    published: (locale: string) =>
-      first(values('schema:datePublished', 'time'), (value) => publicationDate(value, locale)),
+    published: () => first(values('schema:datePublished', 'time'), publicationDate),
   };
 }
 
@@ -120,7 +120,7 @@ export function editionCitation(input: EditionCitationInput) {
   const editionLanguages = grain === 'edition' ? recordedEditionLanguages(languageStatements) : [];
   const primaryLanguage = primaryEditionLanguage(editionLanguages);
   const original = grain === 'work' ? originalLanguage(subject) : undefined;
-  const itemLocale = grain === 'edition' ? (primaryLanguage ?? baseLocale) : locale;
+  const itemLocale = grain === 'edition' ? (primaryLanguage ?? settings.baseLocale) : locale;
   const names = (property: string) => {
     const credits = creditNames(property, itemLocale);
     // The catalogue supplies display names, with no reliable given/family split.
@@ -146,7 +146,7 @@ export function editionCitation(input: EditionCitationInput) {
     editor: names('schema:editor'),
     contributor: names('schema:contributor'),
     publisher: publishers.join('; ') || undefined,
-    issued: published(itemLocale),
+    issued: published(),
     language,
     ISBN: grain === 'edition' ? first(values('schema:isbn', 'external-id'), text) : undefined,
     'number-of-pages': grain === 'edition' ? first(values('schema:numberOfPages', 'quantity'), pageCount) : undefined,
