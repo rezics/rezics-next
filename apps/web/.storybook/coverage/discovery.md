@@ -167,7 +167,7 @@ Glass Almanac of the Siege. Eric Lin’s namesake has no chapter count. His pock
 | apps/web/src/routes/search.tsx | Review a large Book search with a genre already selected | member | apps/web/src/stories/discover/search/book-results.stories.tsx#MemberCriteria |
 | apps/web/src/routes/search.tsx | Inspect results already sorted by rating | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#TopRated |
 | apps/web/src/routes/search.tsx | Stage rating order in a form that drops the old cursor | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#SortNavigation |
-| apps/web/src/routes/search.tsx | Open a Series result, follow an ordered Work and return through both selected rows | anonymous | missing |
+| apps/web/src/routes/search.tsx | Open a Series result, follow an ordered Work and return through both selected rows | anonymous | apps/web/src/stories/discover/search/book-results.stories.tsx#SeriesSearchReturn |
 
 The Lantern Ferry fixture answers combined filters with an empty page. The member genre example starts
 with an applied selection and stops before saving. For a series, the guest can already return to volume two

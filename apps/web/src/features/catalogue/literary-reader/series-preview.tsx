@@ -1,6 +1,8 @@
 import { CoverCard } from '@rezics/ui/cover-card';
 import { MetaLine } from '@rezics/ui/meta-line';
-import { useContext, useId } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { useContext, useId, type MouseEvent } from 'react';
+import { canReturnToSeries } from '../../../search/search-window/result-return';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { qualifiedNotes } from '../../../subject/qualified-relations';
@@ -18,6 +20,27 @@ import { literaryGrain, type LiteraryRow } from './model';
 import { literaryAddress, literaryDestination } from './navigation';
 import { useRelatedBookOpen } from './overview';
 import { LiteraryStatus } from './sections';
+
+/** Reuse the Series entry so the next Back reaches its original Search result. */
+export function useSeriesReturn() {
+  const router = useRouter({ warn: false });
+  return (event: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      !router ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
+    const href = event.currentTarget.getAttribute('href');
+    if (!href || !canReturnToSeries(router, href)) return;
+    event.preventDefault();
+    router.history.back();
+  };
+}
 
 /** The series preview reuses the current inverse membership page. Contents owns chapter traversal. */
 export function LiterarySeriesPreview({

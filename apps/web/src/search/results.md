@@ -204,6 +204,11 @@ destination. For a Collection member combine the Collection, occurrence and Subj
 or ambiguous match falls back to Results. A different interaction, reader, request or visit
 cancels restoration.
 
+When the opened Series leads to an ordered Work, retain the Search position across that one
+membership link. **Back to the series** uses the original Series entry only for the matching Work
+visit. Back from that Series restores the ranked title in the filtered results. A direct Work link
+still carries its own volume address.
+
 ## Release child windows
 
 Use the native group order, checkpoint, complete cards, destinations, standalone `workLink` and
