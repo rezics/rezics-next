@@ -310,7 +310,7 @@ export type SummaryReadOptions = {
   publicationDateFor?: ReadonlySet<string>;
   /** Optional inverse-page facts must use the same snapshot as the holder decisions. */
   observeReleaseHolders?: (client: PoolClient, summaries: ReadonlyMap<string, DisplaySummary | null>) => Promise<void>;
-  /** Internal Discovery composition, called only on the successful anonymous Summary snapshot. */
+  /** Internal Book composition, called only on the successful anonymous Summary snapshot. */
   observeBookSummaries?: (
     summaries: ReadonlyMap<string, DisplaySummary | null>,
     lookahead: string | undefined,
@@ -352,6 +352,8 @@ export type SummaryReaderDependencies = {
   actor: Actor;
   deadline: number;
   work?: AccessWorkAccounting;
+  /** A standalone catalogue must still be reading its admitted activation, even for an empty disclosure. */
+  expectedBookRelease?: Readonly<{ digest: string; head: number; stale(): Error }>;
   maySeeCover?: SummaryDependencies['maySeeCover'];
 };
 type SummaryAuthorize = SummaryDependencies['authorize'];
@@ -660,7 +662,7 @@ async function readBookPageSummaries(
         const active = await ports.readActiveRelease(client);
         if (!active) return false;
         const currentPage: BookPageSelection = { limit };
-        const current = await projectSummaries(
+        const { summaries: current } = await projectSummaries(
           ports,
           {
             pool: deps.pool,
@@ -912,6 +914,9 @@ async function readSummaryBatch(
           // for each parameter set. Preserve the caller's planner settings in nested snapshots and larger batches.
           if (!owned && results.size === 1) await client.query('SET LOCAL plan_cache_mode = force_generic_plan');
           const active = 'access' in deps ? await ports.readActiveRelease(client) : null;
+          const expected = 'access' in deps && deps.expectedBookRelease;
+          if (expected && (!active || active.digest !== expected.digest || active.head !== expected.head))
+            throw expected.stale();
           if ('access' in deps && !active) {
             await partitionReadClient(client, 0);
             // A composed shelf must distinguish failed preparation from an
@@ -921,7 +926,7 @@ async function readSummaryBatch(
           }
           const release = 'access' in deps ? active!.release : deps.release;
           const bookOpening = guestBook && active;
-          const summaries = await projectSummaries(
+          const { summaries, activeReleaseHome } = await projectSummaries(
             ports,
             {
               pool: deps.pool,
@@ -942,13 +947,22 @@ async function readSummaryBatch(
             },
           );
           if (observeReleaseHolders) await observeReleaseHolders(client, summaries);
-          if (observeBookSummaries && bookOpening) {
+          if (observeBookSummaries && bookOpening && (!expected || activeReleaseHome)) {
             const allowed = new Set(
               [...summaries].flatMap(([id, summary]) => (summary?.type === 'schema:Book' ? [id] : [])),
             );
             if (allowed.size)
               await withBookSummaryListOpening(
-                { pool: deps.pool, access: deps.access, actor: deps.actor, deadline, client, active, allowed },
+                {
+                  pool: deps.pool,
+                  access: deps.access,
+                  actor: deps.actor,
+                  deadline,
+                  client,
+                  active: { digest: active.digest, release: active.release },
+                  allowed,
+                  ...(expected && active.head !== undefined && { catalogueHead: active.head }),
+                },
                 () => observeBookSummaries(summaries, bookPage?.lookahead, client),
               );
           }
@@ -987,7 +1001,7 @@ async function projectSummaries(
     needsPreparation?: boolean;
     releaseHome?: boolean;
   },
-): Promise<Map<string, DisplaySummary | null>> {
+): Promise<{ summaries: Map<string, DisplaySummary | null>; activeReleaseHome: boolean }> {
   const deps = storage;
   const results = new Map<string, DisplaySummary | null>(ids.map((id) => [id, null]));
   const partitions = new Set<number>(releaseHome ? [0] : []);
@@ -1339,7 +1353,7 @@ async function projectSummaries(
     );
   }
   if (bookPage && lookahead !== undefined) bookPage.lookahead = lookahead;
-  return results;
+  return { summaries: results, activeReleaseHome: releaseHome && homes.get(0)?.writeState === 'active' };
 }
 
 // Native Subject projection and related identity reads moved behind the supplied-port application.
@@ -2802,14 +2816,14 @@ async function readAdmittedSubjectPage(
         };
         // A redirect keeps separate decisions for the requested original and its target.
         // Editions discovered by this projection still get their own decisions.
-        const summaries = active
+        const { summaries } = active
           ? await projectSummaries(
               ports,
               { client, pool, routeKey, deadline, release: active.release, decideBook: decideReferences },
               relatedIds,
               { languages: input.languages },
             )
-          : new Map<string, SubjectSummary | null>();
+          : { summaries: new Map<string, SubjectSummary | null>() };
         return {
           references: Object.fromEntries(Object.entries(references).filter(([id]) => originals?.get(id) === true)),
           summaries,
