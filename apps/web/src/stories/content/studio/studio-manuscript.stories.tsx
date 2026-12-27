@@ -8,6 +8,8 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { workbenchCopy } from '../../../studio/workbench-copy';
 import { bookReleaseCopy } from '../../../studio/book-release-copy';
+import { discoverySettings } from '../../../studio/manuscript-discovery';
+import { openingDiscoveryCopy } from '../../../books/opening-discovery-copy';
 import { manuscriptNative } from '../../../studio/manuscript-actions';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
 import { PageStory } from '../../page';
@@ -75,7 +77,41 @@ function prepareOpeningReferences() {
   };
 }
 
+function prepareDiscovery() {
+  const cleanup = prepareManuscript('opening-update')();
+  const prior = discoverySettings.send;
+  let enabled = false;
+  let version = 0;
+  const send: typeof prior = async (data) => {
+    if (data.catalogueId !== catalogueId) return null;
+    if (data.change) {
+      if (
+        data.change.etag !== JSON.stringify(String(version)) ||
+        data.change.expectedViewer.accountId !== author.accountId
+      )
+        return null;
+      enabled = data.change.enabled;
+      version++;
+    }
+    return {
+      catalogueId,
+      revisionId: data.revisionId,
+      title: opening.title,
+      independent: true,
+      viewer: author,
+      etag: JSON.stringify(String(version)),
+      enabled,
+    };
+  };
+  discoverySettings.send = send;
+  return () => {
+    if (discoverySettings.send === send) discoverySettings.send = prior;
+    cleanup();
+  };
+}
+
 const fixtures = {
+  discovery: prepareDiscovery,
   references: prepareOpeningReferences,
   conflict: prepareManuscript('conflict'),
   firstSave: prepareManuscript('first-save-changed'),
@@ -486,6 +522,22 @@ export const ShareOpening: Story = {
   render: () => <ManuscriptPage scenario="update" />,
   play: async ({ canvasElement }) => {
     await shareOpening(canvasElement);
+  },
+};
+
+export const DiscoverOpening: Story = {
+  name: 'Let first readers find the published title',
+  render: () => <ManuscriptPage scenario="discovery" />,
+  play: async ({ canvasElement }) => {
+    const dialog = await shareOpening(canvasElement);
+    const labels = openingDiscoveryCopy[getLocale()];
+    const catalogue = await dialog.findByRole('link', { name: (name) => name.includes(labels.catalogue) });
+    await expect(new URL(catalogue.getAttribute('href')!, location.origin).searchParams.get('q')).toBe(opening.title);
+    await click(dialog, labels.settings);
+    await click(dialog, labels.enable);
+    await expect(await dialog.findByText(labels.on)).toBeVisible();
+    await click(dialog, labels.disable);
+    await expect(await dialog.findByRole('button', { name: labels.enable })).toBeVisible();
   },
 };
 

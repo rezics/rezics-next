@@ -10,9 +10,12 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { filterApplicationCopy } from '../../../search/filter-application-copy';
 import { PageStory, type PageStoryContext } from '../../page';
 import { openResourceDetails } from '../../support/resource-details';
+import { openingDiscoveryCopy } from '../../../books/opening-discovery-copy';
+import { hostedOpeningHref } from '../../../books/reader/address';
 import { lanternBooks } from './book-namesakes';
 import { searchStoryResults } from './search-results-story';
 
+const independent = ['018f0000-0000-7000-8000-000000000031', '018f0000-0000-7000-8000-000000000032'];
 const as_of = '2026-12-19T00:00:00Z';
 const scheme = { id: '018f0000-0000-7000-8000-000000000011', label: 'Themes' };
 const setting = { id: '018f0000-0000-7000-8000-000000000012', label: 'Settings' };
@@ -48,6 +51,21 @@ function prepareBooks() {
       return Response.json({ subjects, as_of, types: { 'skos:Concept': { en: 'Tag' } } });
     }
     if (url.origin === storyKernelOrigin) {
+      if (url.pathname === '/v1/hostedCatalogues/openings' && request.method === 'GET') {
+        const title = url.searchParams.get('title');
+        if (title !== 'The Lantern Ferry' || request.headers.has('authorization'))
+          return new Response(null, { status: 400 });
+        const cursor = url.searchParams.get('cursor');
+        if (cursor === 'later') return Response.json({ items: [], nextCursor: null });
+        return Response.json({
+          items: independent.map((catalogueId, i) => ({
+            catalogueId,
+            revisionId: '018f0000-0000-7000-8000-00000000004' + i,
+            title,
+          })),
+          nextCursor: 'later',
+        });
+      }
       const item = [...tags, scheme, setting].find(({ id }) => url.pathname === '/v1/subjects/' + id);
       if (item)
         return Response.json({ subject: { id: item.id, labels: { en: item.label }, context: PAGE_GLOBAL_CONTEXT } });
@@ -108,15 +126,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Namesakes: Story = {
-  render: () => (
+function NamesakeResults() {
+  return (
     <PageStory
       prepareSessionOnEntry
       visitor="Signed Out"
       path="/search?q=The+Lantern+Ferry&type=schema%3ABook"
       prepareFixture={prepareBooks}
     />
-  ),
+  );
+}
+
+export const Namesakes: Story = {
+  render: NamesakeResults,
   play: async ({ canvasElement, userEvent }) => {
     const page = within(await searchStoryResults(canvasElement));
     await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
@@ -133,6 +155,22 @@ export const Namesakes: Story = {
     await expect(page.getByRole('button', { name: m.search_edit_criteria() })).toBeVisible();
     await expect(page.getByText(m.search_analysis())).toBeVisible();
     await userEvent.click(options);
+  },
+};
+
+export const OriginalOpenings: Story = {
+  name: 'Original openings alongside same-title catalogue books',
+  render: NamesakeResults,
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(await searchStoryResults(canvasElement));
+    const locale = getLocale();
+    const copy = openingDiscoveryCopy[locale];
+    await userEvent.click(await page.findByRole('button', { name: copy.find }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const links = await dialog.findAllByRole('link', { name: (name) => name.startsWith(copy.read) });
+    await expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      independent.map((id) => hostedOpeningHref(id, locale)),
+    );
   },
 };
 
