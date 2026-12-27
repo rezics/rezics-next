@@ -139,8 +139,13 @@ export function LoansPage({
   const close = () => {
     if (!originating.isCurrent() || !selected) return;
     setSelected({ ...selected, expanded: false });
-    selected.trigger.focus();
   };
+  useLayoutEffect(() => {
+    if (!selected || selected.expanded) return;
+    // Once the panel collapses, bring the binding and the result back alongside the trigger.
+    selected.trigger.closest('li')?.scrollIntoView({ block: 'center' });
+    selected.trigger.focus();
+  }, [selected]);
   const lockChanged = useCallback((value: boolean) => setLocked(value), []);
   const emptyList = !page.items.length && !address.direction && !address.dueThrough && !address.cursor && !page.next;
   const empty =
