@@ -28,14 +28,14 @@ export async function realmBoardWorld(features: { acceptedAnswers?: true } = {})
   );
   const clientId = 'board_reference_' + crypto.randomUUID();
   await registerTestClient(auth.host.service, { clientId, firstParty: true, scopes });
-  async function person() {
+  async function person(withoutScopes: readonly string[] = []) {
     const name = 'board_' + crypto.randomUUID();
     const account = await auth.person(name);
     const signed = await auth.request('/signin', {
       email: `${name}@ordinary.test`,
       password,
       client_id: clientId,
-      scope: scopes,
+      scope: scopes.filter((scope) => !withoutScopes.includes(scope)),
     });
     expect(signed.status).toBe(200);
     const token = await auth.request('/token', {}, cookies(signed));
@@ -78,7 +78,14 @@ export async function realmBoardWorld(features: { acceptedAnswers?: true } = {})
   await checked('POST', '/v1/grants', {
     resource: PLATFORM_RESOURCE,
     subject: { kind: 'account', id: owner.accountId },
-    actions: ['subject:create', 'realm:create', 'context:adopt', 'context:accept', 'statement:propose', 'moderation:hide'],
+    actions: [
+      'subject:create',
+      'realm:create',
+      'context:adopt',
+      'context:accept',
+      'statement:propose',
+      'moderation:hide',
+    ],
     valid: '(,)',
   });
   async function subject(type: string, scheme?: string) {

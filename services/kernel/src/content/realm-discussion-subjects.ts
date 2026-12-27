@@ -6,6 +6,7 @@ import { routeOf } from '../route/route.ts';
 import {
   READ_CLASSIFICATIONS_ACTION,
   classificationLabels,
+  requireClassificationReadScope,
   requireOpenDiscussionDirectory,
 } from './classification-evidence.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
@@ -83,7 +84,7 @@ async function linkedWindow(
   const route = routeOf(realmId);
   if (route === null) throw new ContentNotFoundError();
   if (audience === 'public') await requireOpenDiscussionDirectory(dependencies, context.deadline);
-  else if (actor.kind !== 'account') throw new ProblemError('platform_closed');
+  else requireClassificationReadScope(actor);
   const { subjectId, subjectType } = query;
   if (subjectId && !subjectType) throw new ProblemError('invalid_request');
   if (query.threadCursor && !subjectId) throw new ProblemError('invalid_cursor');

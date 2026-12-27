@@ -26,6 +26,9 @@ test('a Realm without a catalogue can endorse an unclassified Book and withdraw 
     };
     expect((await call('GET', url(genre))).value.code).toBe('platform_closed');
     await checked('POST', '/v1/grants', gate);
+    const reduced = await world.person(['realm:read']);
+    await checked('POST', '/v1/grants', { ...gate, subject: { kind: 'account', id: reduced.accountId } });
+    await checked('GET', url(pair), undefined, 403, { bearer: reduced.bearer });
     const review = await call('GET', url(pair));
     expect(review.response.headers.get('cache-control')).toBe('private, no-store');
     expect(review.value).toMatchObject({

@@ -1,7 +1,7 @@
+import { PlatformClosedError } from '../access/contract/index.ts';
 import { authoritativeTimeValue, type CommandAttempt } from '../command/command.ts';
 import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
 import realmHead from '../community/realm-read.sql';
-import { ProblemError } from '../http/problem-error.ts';
 import type { AccessClient, Actor, Resource } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
@@ -36,13 +36,19 @@ export function requireOpenDiscussionDirectory(
   return admitAnonymousGroups(deps.pool, [DISCUSSION_DIRECTORY_GROUP], deps.clock(), deadline);
 }
 
+// A public Realm may pass an ordinary access check on the anonymous floor.
+// Private operations also demand this scope on the actual signed-in client.
+export function requireClassificationReadScope(actor: Actor) {
+  if (actor.kind !== 'account' || !actor.scopes.includes('realm:read')) throw new PlatformClosedError();
+}
+
 export function classificationGate(
   deps: ContentCommandDependencies,
   actor: Actor,
   deadline: number,
   clientAction: string,
 ) {
-  if (actor.kind !== 'account') throw new ProblemError('platform_closed');
+  requireClassificationReadScope(actor);
   return admitGroup({
     pool: deps.pool,
     access: () => deps.access,

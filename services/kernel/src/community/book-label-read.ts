@@ -53,6 +53,7 @@ export async function readRealmBookLabels(
   query: RealmBookLabelQuery,
   context: { deadline: number; languages: readonly string[] },
 ): Promise<RealmBookLabelPage> {
+  if (!actor.scopes.includes('realm:read')) throw new ProblemError('forbidden');
   const { property, bookId, conceptId, cursor } = query;
   const anchor = bookId ?? conceptId;
   const point = !!bookId && !!conceptId;

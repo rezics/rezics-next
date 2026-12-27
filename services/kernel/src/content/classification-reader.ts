@@ -17,6 +17,7 @@ import {
   disclosedFields,
   prepareClassificationRealm,
   prepareClassificationRead,
+  requireClassificationReadScope,
   requireOpenDiscussionDirectory,
   type ClassificationDependencies,
 } from './classification-evidence.ts';
@@ -198,7 +199,7 @@ async function readClassificationWindow(
   const directory = mode === 'public';
   const form = mode === 'form';
   if (directory) await requireOpenDiscussionDirectory(deps, deadline);
-  else if (actor.kind !== 'account') throw new ProblemError('platform_closed');
+  else requireClassificationReadScope(actor);
   const realm = classificationRealm(realmId);
   const fieldsOnly = query.fieldsOnly === 'yes';
   if ((fieldsOnly || query.threadId) && Object.values(query).filter((value) => value !== undefined).length > 1)

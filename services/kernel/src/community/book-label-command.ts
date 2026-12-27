@@ -49,7 +49,7 @@ function labelAuthorization(
   const access = deriveAccess(deps.access, {
     async prepare(reader, action, resource, context) {
       const attempt = accessCommandAttempt(context);
-      if (!attempt) throw new GrantDeniedError();
+      if (!attempt || reader.kind !== 'account' || !reader.scopes.includes('realm:read')) throw new GrantDeniedError();
       await admitGroup({
         ...deps,
         access: () => deps.access,

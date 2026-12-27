@@ -102,6 +102,17 @@ test('public browsing requires an opening, keeps actual denials and reveals only
     const labels = exact + original.openingRevisionId;
     await guest(labels, 403);
     await w.checked('POST', gate + ':open', undefined, 200);
+    // A grant and a private operation scope do not replace the client scope for this Realm.
+    const reduced = await w.person(['realm:read']);
+    await w.checked('POST', '/v1/grants', {
+      resource: PLATFORM_RESOURCE,
+      subject: { kind: 'account', id: reduced.accountId },
+      actions: ['gate:realm_discussion_classification'],
+      valid: '(,)',
+    });
+    for (const endpoint of [privateDirectory + '?fieldsOnly=yes', realm + '/discussionSubjects']) {
+      await w.checked('GET', endpoint, undefined, 403, { bearer: reduced.bearer });
+    }
     const filtered = directory + '?filters=' + model.id + '&descendants=yes';
     const page = await guest(filtered);
     expect(Object.keys(page).sort()).toEqual([
