@@ -18,7 +18,12 @@ export function dividedSheet(read: (property: SheetProperty, unit: string) => st
   const rows = amount('rezics:spriteRows');
   const width = amount('rezics:pixelWidth');
   const height = amount('rezics:pixelHeight');
+  const cell = tightCellSize(width, height, columns, rows);
+  if (cell) return { columns, rows, width, height, ...cell };
+}
+
+export function tightCellSize(width: number, height: number, columns: number, rows: number) {
   if (![columns, rows, width, height].every((n) => Number.isSafeInteger(n) && n > 0)) return;
   if (width % columns || height % rows) return;
-  return { columns, rows, width, height, cellWidth: width / columns, cellHeight: height / rows };
+  return { cellWidth: width / columns, cellHeight: height / rows };
 }

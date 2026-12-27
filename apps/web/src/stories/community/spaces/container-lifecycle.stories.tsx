@@ -14,7 +14,7 @@ import {
   LifecycleExample,
   type Scenario,
 } from './container-lifecycle-example';
-import { checkSavedReason, removeAndRestore } from './container-lifecycle-controls.stories';
+import { checkSavedReason, removeAndRestore, removeWithReceipt } from './container-lifecycle-controls.stories';
 
 function Example() {
   const adapter = useMemo(() => lifecycleExampleAdapter('active'), []);
@@ -50,6 +50,12 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const RemovalReceipt: Story = {
+  render: () => <Example />,
+  play: async (context) => {
+    await removeWithReceipt(context);
+  },
+};
 export const ManagementJourney: Story = { render: () => <Example />, play: removeAndRestore };
 
 function LifecyclePanel({

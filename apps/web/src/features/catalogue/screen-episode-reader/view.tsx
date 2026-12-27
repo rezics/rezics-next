@@ -12,6 +12,7 @@ import { fieldLabel, PlainLink, type PageLink, type Snak, type Stmt, spoilerLeve
 import { ValueExplanationEntry } from '../value-explanation-entry';
 import { m } from '../../../paraglide/messages.js';
 import { useScreenReadingApplication } from '../screen-reading-application';
+import { wholeScreenNumber } from '../screen-episode-membership';
 import type { ScreenEpisodeEntry, ScreenEpisodeRead } from './read';
 import {
   screenEpisodeContinuationHref,
@@ -26,7 +27,6 @@ import type { ScreenEpisodeVisit } from './visit/owner';
 const actionClass = 'ui-control justify-start text-start';
 
 const rangeSize = 5;
-const wholeNumber = /^[1-9][0-9]{0,5}$/;
 
 /** Only label ranges that the current page explicitly numbers, in the supplied order. */
 function consecutiveEpisodes(entries: ScreenEpisodeEntry[], readerSpoilerLevel: number) {
@@ -38,7 +38,7 @@ function consecutiveEpisodes(entries: ScreenEpisodeEntry[], readerSpoilerLevel: 
         !!entry.statement &&
         spoilerLevel(entry.statement as unknown as Stmt) <= readerSpoilerLevel &&
         !!entry.position &&
-        wholeNumber.test(entry.position) &&
+        wholeScreenNumber.test(entry.position) &&
         (!index || Number(entry.position) === Number(entries[index - 1]!.position) + 1),
     )
   );
@@ -397,7 +397,7 @@ export function ScreenEpisodeList({
                           <div className="min-w-0 flex-1 basis-36 space-y-1">
                             {(!seasonShelf || entry.position !== undefined) && (
                               <p className="flex flex-wrap items-baseline gap-x-1 text-sm text-muted-foreground">
-                                {entry.position && wholeNumber.test(entry.position) ? (
+                                {entry.position && wholeScreenNumber.test(entry.position) ? (
                                   <bdi className="tabular-nums">
                                     {m.screen_episode_reader_numbered({ kind: fallback, position: entry.position }, o)}
                                   </bdi>

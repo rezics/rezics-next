@@ -681,7 +681,7 @@ const harbourAssets = [
     measurement('spriteColumns', 4),
     measurement('spriteRows', 2),
     measurement('frameRate', 10),
-    measurement('frameCount', 8),
+    measurement('frameCount', 6),
   ]),
   ...['1.4.3', '1.3', '2.0'].map((version, index) =>
     subject([412, 413, 422][index]!, 'rezics:PackageRelease', 'Quay lighting runtime · ' + version, [

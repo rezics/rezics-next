@@ -340,15 +340,17 @@ export function HandoffManagement({
           </div>
         </div>
       ) : null}
-      <NativeDisclosure label={m.access_identity_details({}, options)}>
-        <dl className="grid min-w-0 gap-2 text-sm">
-          <IdentifierDetail value={catalogueId} label={common.bookId} locale={locale} />
-          {recipient && <IdentifierDetail value={recipient.id} label={subject} locale={locale} />}
-          {candidate && (
-            <IdentifierDetail value={candidate.id} label={m.access_review_proposed({}, options)} locale={locale} />
-          )}
-        </dl>
-      </NativeDisclosure>
+      {(scope === 'title' || recipient || candidate) && (
+        <NativeDisclosure label={m.access_identity_details({}, options)}>
+          <dl className="grid min-w-0 gap-2 text-sm">
+            {scope === 'title' && <IdentifierDetail value={catalogueId} label={common.bookId} locale={locale} />}
+            {recipient && <IdentifierDetail value={recipient.id} label={subject} locale={locale} />}
+            {candidate && (
+              <IdentifierDetail value={candidate.id} label={m.access_review_proposed({}, options)} locale={locale} />
+            )}
+          </dl>
+        </NativeDisclosure>
+      )}
     </>
   );
 }

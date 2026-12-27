@@ -4,6 +4,7 @@ import { captureProject, readProject } from '@rezics/distribution/project';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { modelFile } from '../../catalogue/changes-and-corrections/asset-intake-files';
 import { incompleteModel, localModels } from '../../catalogue/files-and-evidence/local-models';
+import { beaconSheet } from './local-sprite';
 import { revealSubjectView } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
@@ -527,6 +528,34 @@ export const RecoverLocalModel: Story = {
 export const GlassGlow: Story = { name: 'Particle settings and interactive preview', args: { entry: 'effect' } };
 export const LanternChime: Story = { name: 'Sound effect and waveform', args: { entry: 'chime' } };
 export const LanternMoth: Story = { name: 'Sprite sheet with timing', args: { entry: 'sprite' } };
+
+export const LocalSpriteLoop: Story = {
+  name: 'Loop six cells and inspect the spare artwork',
+  args: { entry: 'sprite' },
+  play: async ({ canvasElement }) => {
+    const preview = await within(canvasElement).findByRole(
+      'button',
+      { name: m.asset_tool_preview() },
+      { timeout: 15_000 },
+    );
+    await userEvent.click(preview);
+    const dialog = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.asset_tool_image() }),
+    );
+    await userEvent.upload(dialog.getByLabelText(m.asset_tool_file()), beaconSheet());
+    const count = await dialog.findByRole('spinbutton', { name: m.asset_media_length() }, { timeout: 15_000 });
+    await expect(count).toHaveValue(8);
+    await userEvent.click(dialog.getByRole('button', { name: m.asset_media_first({ count: 6 }) }));
+    await expect(count).toHaveValue(6);
+    const slider = dialog.getByRole('slider');
+    slider.focus();
+    await userEvent.keyboard('{End}');
+    await expect(slider).toHaveAttribute('aria-valuenow', '8');
+    await expect(dialog.getByText(m.asset_media_outside())).toBeVisible();
+    await expect(dialog.getByRole('button', { name: m.asset_media_cell_png() })).toBeEnabled();
+  },
+};
+
 export const FestivalMod: Story = { name: 'Mod with competing runtime versions', args: { entry: 'mod' } };
 export const LanternDLC: Story = { name: 'DLC with a store listing', args: { entry: 'dlc' } };
 export const SignalSkill: Story = { name: 'Skill, character and item', args: { entry: 'skill' } };

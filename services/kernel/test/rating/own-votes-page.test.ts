@@ -5,6 +5,7 @@ import { SESSION_HEADER } from '../../src/http/request.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
+import * as questions from '../../src/rating/question-directory.ts';
 import * as summaries from '../../src/semantic/summaries.ts';
 import { createOwnVotesReader } from '../../src/rating/own-votes-page.ts';
 import { createOwnCountedVoteReader } from '../../src/rating/own-votes-counted.ts';
@@ -405,10 +406,23 @@ test('Realm questions keep their exact scale and retirement permits withdrawal w
       expectedLifecycleRevision: 1,
     }),
   );
+  // A renamed Realm must not label a question from the other observation.
+  const read = questions.requireRealmQuestionRead;
+  const observation = spyOn(questions, 'requireRealmQuestionRead').mockImplementationOnce(async (...args) => {
+    const title = await read(...args);
+    return 'Former ' + title;
+  });
+  try {
+    expect(await body(await call('GET', pagePath), 503)).toMatchObject({ retryable: true });
+  } finally {
+    observation.mockRestore();
+  }
   const inventory = await body(await call('GET', pagePath));
   const row = inventory.votes.find((row: { questionId: string }) => row.questionId === question.id);
   expect(row).toMatchObject({
+    realmTitle: 'Private figure Realm',
     question: {
+      realmId: fixture.nativeFigures!.realmId,
       label: 'Translation',
       scale: { min: 0, max: 10, displayStep: 2 },
       lifecycle: { state: 'retired' },

@@ -1,3 +1,4 @@
+import { CheckIcon } from 'lucide-react';
 import { ImportDetails, ImportTarget } from './presentation';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -15,6 +16,7 @@ import { VndbProgressReview } from './progress-review';
 import { VndbTargetSearch } from './target';
 import { useVndbVisit } from './visit';
 
+type TargetChoice = EntityPickerSubject | 'native' | null;
 type StateChoice = { id: string; label: string };
 
 function matchStatus(status: VndbRow['match']['status']): string {
@@ -49,17 +51,20 @@ export function VndbRowReview({
           ? 'retain'
           : 'state',
   );
-  const [target, setTarget] = useState<EntityPickerSubject | null>(null);
-  const [nativeChosen, setNativeChosen] = useState(false);
+  const [selection, setSelection] = useState<TargetChoice>(null);
+  const [searchVersion, setSearchVersion] = useState(0);
   const [states, setStates] = useState<StateChoice[]>([]);
   const [stateId, setStateId] = useState('');
   const [replace, setReplace] = useState(false);
   const [loading, setLoading] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<{ targetId: string; baseline: VndbBaseline } | null>(null);
-  const targetId = target?.id ?? (nativeChosen ? row.target?.targetId : null);
+  const target = selection === 'native' ? null : selection;
+  const targetId = selection === 'native' ? row.target?.targetId : selection?.id;
+  // A saved target can be displayed before the reader opens the editor.
+  const matchSelected = !!row.target && targetId === row.target.targetId;
   const displayedTarget = targetId ?? row.decision?.targetId ?? row.target?.targetId ?? null;
   const baseline =
-    row.target && targetId === row.target.targetId
+    matchSelected && row.target
       ? row.target.baseline
       : row.decision && targetId === row.decision.targetId
         ? row.decision.baseline
@@ -73,7 +78,7 @@ export function VndbRowReview({
     setStateId('');
     setSelectedEntry(null);
     setReplace(false);
-    if (nativeChosen && row.target) {
+    if (matchSelected && row.target) {
       setStates(row.target.states.map((item) => ({ id: item.id, label: vndbStateLabel(item) })));
       setLoading(false);
       return () => {
@@ -81,17 +86,6 @@ export function VndbRowReview({
       };
     }
     if (!target) {
-      setLoading(false);
-      return () => {
-        current = false;
-      };
-    }
-    const native =
-      target.id === row.target?.targetId
-        ? row.target.states.map((item) => ({ id: item.id, label: vndbStateLabel(item) }))
-        : null;
-    if (native) {
-      setStates(native);
       setLoading(false);
       return () => {
         current = false;
@@ -123,17 +117,21 @@ export function VndbRowReview({
     return () => {
       current = false;
     };
-  }, [row.target, target, nativeChosen, visit]);
+  }, [row.target, target, matchSelected, visit]);
 
   function selectAction(next: 'state' | 'progress' | 'skip' | 'retain') {
+    if (next === action) return;
     setAction(next);
     setReplace(false);
   }
 
-  function chooseTarget(next: EntityPickerSubject | 'native' | null) {
+  function chooseTarget(next: TargetChoice) {
+    const nextId = next === 'native' ? row.target?.targetId : next?.id;
+    if (nextId && nextId === targetId) return;
     selectAction(hasMinutes ? 'progress' : 'state');
-    setTarget(next === 'native' ? null : next);
-    setNativeChosen(next === 'native');
+    // Choosing the proposed work also retires the picker's previous search text.
+    if (next === 'native') setSearchVersion((version) => version + 1);
+    setSelection(next);
     setStateId('');
   }
 
@@ -153,6 +151,9 @@ export function VndbRowReview({
   const score = row.scoreDecision;
   const savedScore =
     score && 'action' in score && score.status === 'reviewed' && score.targetId === displayedTarget ? score : null;
+
+  const changedMatch =
+    row.decision?.status === 'reviewed' && row.decision.targetId && row.decision.targetId !== displayedTarget;
 
   const stateOptions = [
     { value: null, label: m.library_vndb_state_choose() },
@@ -186,7 +187,11 @@ export function VndbRowReview({
               ) : null}
             </div>
           ) : null}
-          {row.decision && !savedState ? (
+          {changedMatch ? (
+            <p className="text-sm" role="status">
+              {m.library_vndb_match_unsaved()}
+            </p>
+          ) : row.decision && !savedState ? (
             <p className="text-sm" role="status">
               {m.library_vndb_review_status({
                 status:
@@ -212,16 +217,29 @@ export function VndbRowReview({
                 ) : null}
                 <ImportAction
                   type="button"
-                  variant="outline"
-                  disabled={busy}
-                  aria-pressed={nativeChosen}
+                  variant={matchSelected ? 'secondary' : 'outline'}
+                  disabled={busy || matchSelected}
+                  focusableWhenDisabled={matchSelected}
+                  aria-pressed={matchSelected}
                   onClick={() => chooseTarget('native')}
                 >
-                  {row.match.status === 'matched' ? m.library_vndb_use_match() : m.library_vndb_use_reviewed_target()}
+                  {matchSelected ? (
+                    <>
+                      <CheckIcon aria-hidden />
+                      {m.library_vndb_match_selected()}
+                    </>
+                  ) : row.match.status !== 'matched' ? (
+                    m.library_vndb_use_reviewed_target()
+                  ) : savedState && displayedTarget === row.target.targetId && !hasMinutes ? (
+                    m.library_vndb_edit_state()
+                  ) : (
+                    m.library_vndb_use_match()
+                  )}
                 </ImportAction>
               </div>
             ) : null}
             <VndbTargetSearch
+              key={searchVersion}
               needsMatch={!displayedTarget && !hasMinutes}
               disabled={busy}
               value={target}
