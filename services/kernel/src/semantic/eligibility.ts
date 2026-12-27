@@ -1,5 +1,5 @@
 import { appendSql, correlateSql, sqlParameter } from '../database/pg-parameters.ts';
-import { withCompiledPermissionChecks } from '../access/permission.ts';
+import { ordinaryPermissionPoint, withCompiledPermissionChecks } from '../access/permission.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { currentReadSnapshot } from './read.ts';
 import readSubjectIdentity from './read-subject-identity.sql';
@@ -8,7 +8,8 @@ import {
   installBookGlobalRead,
   retainGlobalReadPreparation,
 } from '../access/global-read-preparation.ts';
-import { PlatformClosedError } from '../access/gates/admission.ts';
+import { canObserveGuestSearchGroups, PlatformClosedError } from '../access/gates/admission.ts';
+import { accessEvidenceDeadline } from '../access/evidence-deadline.ts';
 import openingAdmission from '../access/gates/opening-admission.sql';
 import { withManagementReadConnection } from '../access/management-read-connection.ts';
 import { createResourcePublicEligibility, type ResourceEligibility } from '../access/eligibility.ts';
@@ -17,7 +18,12 @@ import type {
   ResourceEligibilityVerifyContext,
 } from '../access/public-eligibility.ts';
 import { addAccessWork, EMPTY_ACCESS_WORK, type AccessWork, type AccessWorkProducer } from '../access/work.ts';
-import { AccessUnavailableError, classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
+import {
+  AccessUnavailableError,
+  classifyUnavailability,
+  requireAccessDeadline,
+  throwAccessUnavailable,
+} from '../access/unavailable.ts';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { nativeQueryValues, nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import { hasPretransactionReadSession, hasQueryAccounting, withBoundedReadConnection } from '../database/pool.ts';
@@ -472,9 +478,53 @@ export async function observeAnonymousBookSearchOpening(
   disclosureClock?: () => Date,
   peers = false,
 ) {
+  return observeSearchOpening(context, groups, at, undefined, companion, disclosureClock, peers);
+}
+
+/** One observation per phase. Search already ran alone before request validation.
+ * Neither the opening nor its clock supplies the final Global decision. */
+export async function observeGuestCollectionSearchOpening(
+  context: AccessContext,
+  access: Access,
+  actor: Actor,
+  phase: 'advanced' | 'repeat',
+  clock: () => Date,
+) {
+  const { pool } = context;
+  const groups = phase === 'advanced' ? (['search_advanced'] as const) : (['search', 'search_advanced'] as const);
+  if (
+    context.work ||
+    context.time ||
+    hasQueryAccounting(pool) ||
+    hasPretransactionReadSession(pool) ||
+    currentReadSnapshot(pool) ||
+    !ordinaryPermissionPoint() ||
+    !canObserveGuestSearchGroups(access, actor, groups, clock)
+  )
+    return;
+  const deadline = accessEvidenceDeadline(context.deadline);
+  const opening = await observeSearchOpening(context, groups, clock(), deadline);
+  function requireLive() {
+    requireAccessDeadline(deadline);
+    if (!ordinaryPermissionPoint() || !canObserveGuestSearchGroups(access, actor, groups, clock))
+      throw new AccessUnavailableError('overloaded');
+  }
+  requireLive();
+  return { eligibility: opening(actor, context), deadline, requireLive };
+}
+
+async function observeSearchOpening(
+  context: AccessContext,
+  groups: readonly ['search_advanced'] | readonly ['search', 'search_advanced'],
+  at: Date,
+  openingDeadline?: number,
+  companion?: BookGlobalCompanion,
+  disclosureClock?: () => Date,
+  peers = false,
+) {
   const instant = at.toISOString();
   const { pool, deadline } = context;
-  const { row, observedAt } = await withManagementReadConnection(pool, deadline, async (client) => {
+  const { row, observedAt } = await withManagementReadConnection(pool, openingDeadline ?? deadline, async (client) => {
     const observedAt = Date.now();
     const { rows } = await client.query<{ open: boolean; kind: string | null; databaseAt: string }>({
       name: 'semantic_book_search_opening_v1',
@@ -508,7 +558,7 @@ export async function observeAnonymousBookSearchOpening(
   return (actor: Actor, request: AccessContext) => {
     const eligibility = globalReadEligibility('subject:read');
     if (request.pool === pool && request.deadline <= deadline) {
-      retainGlobalReadPreparation(actor, request, eligibility, currentContext, clock);
+      retainGlobalReadPreparation(actor, request, eligibility, currentContext, clock, openingDeadline);
       if (actor.kind === 'anonymous') {
         if (group) installBookGlobalRead(eligibility, group);
         else if (!companion) installBookGlobalRead(eligibility, currentBookGlobalRead);

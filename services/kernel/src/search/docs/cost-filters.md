@@ -16,7 +16,20 @@ For 101 identical nonempty titles on First or Next this reduces four figure stat
 and four analyzer requests to two of each. Both phases still request 101 figure keys.
 Distinct labels can require multiple native batches. A failed predicate can move the extra
 onto the page. Retain both packets' negatives and reprove all witnesses, including the extra.
-Count [all other visit work](../../../../../docs/search/filtered-list-cost.md#complete-collection-visits)
+
+For an ordinary anonymous title visit without text, the [route](../http/routes.ts) checks
+Search before validation. After validation it observes Advanced with the Global Context and
+database time. Before settlement and again before delivery it observes **both** gates with
+fresh inputs. Each of the three [observations](../../semantic/eligibility.ts) needs its own
+current Global authorization on the resource connection. This costs seven statements on
+seven checkouts, including the initial Search check. An expired observation cannot be renewed
+in place. Unknown hooks and separately metered Access readers keep independent reads.
+
+At each end the [visitor](../collection-search.ts) with a title source reads the alias
+inventory and then the [physical UUID and current mapping fields](../indices.ts) together.
+Charge four metadata requests plus the analyzer requests, including their transport bytes.
+A changed generation or allocation invalidates the page. Count
+[all other visit work](../../../../../docs/search/filtered-list-cost.md#complete-collection-visits)
 separately.
 
 ## Visitor relevance readers

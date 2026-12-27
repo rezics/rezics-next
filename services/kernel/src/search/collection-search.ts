@@ -77,7 +77,7 @@ type Options = Pick<SearchServiceOptions, 'pool' | 'source' | 'library' | 'clock
   now: number;
   release: CurrentRelationRelease;
   observeRelease(): Promise<CurrentRelationRelease>;
-  index(search: OpenSearch): Promise<{ generation: number; indexUuid: string }>;
+  index(search: OpenSearch, guestTitle: boolean): Promise<{ generation: number; indexUuid: string }>;
   ratingEpoch(): Promise<PublicRatingEpoch>;
 };
 
@@ -341,7 +341,13 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
       attempt.preparing = true;
       work = orderedWork(1000, reservation, population.source.work);
     }
-    const physical = text || !selected ? await options.index(search) : undefined;
+    const guestTitle =
+      actor.kind === 'anonymous' &&
+      population.kind === 'visitor' &&
+      !!population.source.titles &&
+      sort === 'name' &&
+      !text;
+    const physical = text || !selected ? await options.index(search, guestTitle) : undefined;
     const coordinates = physical ?? { generation: release.head, indexUuid: null };
     const index = physical && subjectIndexName(options.prefix, physical.generation);
     const matcher = createCurrentTextMatcher((analyzer, values) =>
@@ -363,7 +369,7 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
       ...(text && { currentText: (subjects) => matcher.matchesTexts(subjects, text) }),
     };
     async function checkCatalogue() {
-      if (physical && !isDeepStrictEqual(physical, await options.index(search))) restart();
+      if (physical && !isDeepStrictEqual(physical, await options.index(search, guestTitle))) restart();
       await options.observeRelease();
     }
     const global = !rank && sort === 'rating' && population.kind !== 'direct' ? await options.ratingEpoch() : undefined;

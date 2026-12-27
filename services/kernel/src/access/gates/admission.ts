@@ -7,6 +7,8 @@ import type { AccessWorkAccounting } from '../work.ts';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import { decideExposure } from '@rezics/access';
+import { accessClock } from '../access-clock.ts';
+import { hasPublicCollectionReader } from '../anonymous-subject-read.ts';
 import { authorizePlatformGate } from '../read-bindings.ts';
 import { parseDelegationReference } from '../delegation-read.ts';
 import type { Access, AccessClient, AccessContext, Actor } from '../../request/access.ts';
@@ -16,12 +18,39 @@ import {
   KNOWLEDGE_COLLABORATION_GATE,
   areExposureGroupsOpen,
   gateAuthorityActions,
+  isExposureGroup,
   isGeoExposureGroup,
   readExplicitExposureGrant,
   readExposure,
   requiresExplicitExposureGrant,
 } from './catalogue.ts';
 import { parseExposure } from './declaration.ts';
+
+/** Only an unchanged ordinary guest can use the temporal open bits alone.
+ * The caller still has to observe every named opening and authorize the resource. */
+export function canObserveGuestSearchGroups(
+  access: Access,
+  actor: Actor,
+  groups: readonly ['search_advanced'] | readonly ['search', 'search_advanced'],
+  clock: () => Date,
+) {
+  return (
+    hasPublicCollectionReader(access, actor) &&
+    accessClock(access) === clock &&
+    groups.every(
+      (group) =>
+        isExposureGroup(group) &&
+        !requiresExplicitExposureGrant(group) &&
+        decideExposure({
+          exposure: { kind: 'gate', group },
+          open: true,
+          actor: 'anonymous',
+          clientScope: false,
+          gateAuthority: false,
+        }).allowed,
+    )
+  );
+}
 
 export async function admitAnonymousGroups(pool: Pool, groups: readonly string[], at: Date, deadline: number) {
   if (!(await areExposureGroupsOpen(pool, groups, at, deadline))) throw new PlatformClosedError();

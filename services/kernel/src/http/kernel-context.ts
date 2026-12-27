@@ -124,7 +124,7 @@ export function prepareKernel(dependencies: KernelDependencies) {
   configureReceiptKeys(dependencies.pool, receiptKeys);
   let composedActions: AccessConfig['actions'] | undefined;
   const accessFactory = typeof dependencies.access === 'function' ? dependencies.access : createAccess;
-  const { resolveAccess, realmRoleReader } = createKernelAccessResolver({
+  const { resolveAccess, realmRoleReader, installedAccess } = createKernelAccessResolver({
     pool: dependencies.pool,
     tokens,
     clock,
@@ -184,6 +184,7 @@ export function prepareKernel(dependencies: KernelDependencies) {
       collectionWorkClient: workClient,
       tokens,
       clock,
+      installedAccess,
       gateAccess: () => resolveAccess({ actions: actionCatalogue(searched), realmRoleReader }),
     });
     return searched;
