@@ -15,7 +15,11 @@ export type ResourceEligibility = { readonly [resourceEligibility]: true };
 export type ResourceIdentity = Readonly<Pick<Resource, 'route' | 'id'>>;
 /** A fixed owner statement on the resource anchor. One row supplies the public
  * floor and owner data. No row vetoes the read, including any private grant. */
-export type ReadEligibilityPoint = <Row>(text: string, values: readonly unknown[]) => Promise<Row | null>;
+export type ReadEligibilityPoint = <Row>(
+  text: string,
+  values: readonly unknown[],
+  projection?: 'identity',
+) => Promise<Row | null>;
 type PreparationClock = { databaseAt: string; observedAt: number };
 type PrepareEligibilityPoint = <Input, Output>(
   client: AccessClient,

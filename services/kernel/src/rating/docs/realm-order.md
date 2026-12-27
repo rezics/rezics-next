@@ -29,7 +29,7 @@ Loss within a local seek refuses it. Either mode or placement changing invalidat
 
 Standalone local reads bracket each window with fresh selection and inventory. The installed
 [private Search page](../../search/realm-rating-native.md#complete-co-located-source) brackets the
-entire operation instead. Each window still reads current Realm head, question, prior and complete
+entire operation instead. Each window still reads current Realm identity, question, prior and complete
 inventory in the same bounded repeatable-read snapshot as the order and routed exact proofs.
 The [compact inventory](../realm-rank-cut.ts) hashes the same ordered union and packs membership
 for the local walks. Point positions come from that snapshot. Both local indexes read one relation
@@ -49,6 +49,9 @@ the unscored phase uses that same name/ID order. The compatibility `page` retain
 The native observation binds the selected population, question measurement identity, revision, publication digest
 and explicit provenance (Global or the owning Realm), current Realm authority/revision, prior eligibility and
 publication generation, the population home's epoch/position and the canonical population observation.
+The [Realm identity](../../community/realm-read-identity.sql) binds the exact head, active state, visibility,
+Context and decimal lifecycle version in both live and durable evidence. Removing and restoring the same head
+invalidates the previous selection, even when the durable comparison omits the population home position.
 Routed reads reobserve all this evidence before and after a complete opening, single-home refill, partition
 inventory or single-home figure proof, including empty requests. Within the opening, each seek checks current Realm and
 question authority and prior state on both sides of its own bounded transaction. That transaction validates
