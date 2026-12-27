@@ -25,20 +25,20 @@ export function canCheckGuide({ zone, configuration, mounts }: ZoneConfiguration
 function pageIndex(page: ZonePage, locale: string) {
   const layout = zoneReadingLayout(page.document);
   const headings = readingSections(layout, locale);
-  const anchors = new Set<string>();
+  const anchors = new Map<string, (typeof headings)[number]>();
   for (const heading of headings) {
-    anchors.add('#' + heading.id);
-    if (validZoneFocus(heading.node)) anchors.add('?focus=' + heading.node);
+    anchors.set('#' + heading.id, heading);
+    if (validZoneFocus(heading.node)) anchors.set('?focus=' + heading.node, heading);
   }
-  return { page, layout, headings, anchors };
+  const proseOnly = [...layout.nodes.values()].every((node) => prose.has(node.type));
+  return { page, layout, headings, anchors, proseOnly };
 }
 
 function anchorState(suffix: string, target: ReturnType<typeof pageIndex>) {
   if (!suffix || target.anchors.has(suffix)) return;
   if (/^#(?:section|zone-heading)-[a-zA-Z0-9_-]+$/.test(suffix)) return 'heading';
   // Other focus locators can target a list, row or subject selected only at read time.
-  if (/^\?focus=[a-zA-Z0-9_-]+$/.test(suffix) && [...target.layout.nodes.values()].every((n) => prose.has(n.type)))
-    return 'heading';
+  if (/^\?focus=[a-zA-Z0-9_-]+$/.test(suffix) && target.proseOnly) return 'heading';
   return 'unchecked';
 }
 
@@ -84,6 +84,7 @@ export function reviewGuide(saved: ZoneConfigurationResponse, pages: ZonePage[],
         suffix,
         rewrite,
         target: target?.page,
+        heading: issue ? undefined : target?.anchors.get(suffix),
         issue,
         alias: !!target && rewrite === undefined && target.page.route !== path,
       };

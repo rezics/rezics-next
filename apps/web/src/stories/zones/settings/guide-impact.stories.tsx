@@ -47,7 +47,16 @@ const pages: ZonePage[] = [
         { type: 'Heading', props: { id: 'title', level: 1, text: 'Your first walk' } },
         { type: 'Heading', props: { id: 'route', level: 2, text: 'By the river' } },
         { type: 'Text', props: { id: 'body', text: 'Meet outside the station at ten.' } },
-        { type: 'Section', props: { id: 'after', title: 'Last bus', moreRoute: 'return', children: [] } },
+        {
+          type: 'Stack',
+          props: {
+            id: 'later',
+            gap: 'sm',
+            children: [
+              { type: 'Section', props: { id: 'after', title: 'Last bus', moreRoute: 'return', children: [] } },
+            ],
+          },
+        },
       ],
     },
   },
@@ -64,6 +73,7 @@ const pages: ZonePage[] = [
           type: 'Stack',
           props: {
             id: 'more',
+            gap: 'md',
             children: [
               {
                 type: 'LinkGrid',

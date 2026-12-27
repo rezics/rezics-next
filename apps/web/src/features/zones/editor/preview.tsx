@@ -1,7 +1,7 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { useEffect, useRef, type RefObject } from 'react';
-import { UI_LOCALES, type CompositionDocument } from '@rezics/composition';
+import { platformRegistry, walkStructuralContent, UI_LOCALES, type CompositionDocument } from '@rezics/composition';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
@@ -52,7 +52,9 @@ export default function SavedPreview({
   const saved = page.document as CompositionDocument;
   const sources = previewSources(saved, page.reads);
   // A static Section also needs the reader’s local path resolver, even with no source reads.
-  const linked = saved.content.some(({ type, props }) => type === 'Section' && !!props.moreRoute);
+  const linked = [...walkStructuralContent(platformRegistry, saved.content)].some(
+    ({ type, props }) => type === 'Section' && !!props.moreRoute,
+  );
   const label = zoneLabel(page.zone, locale);
   const display = new Intl.DisplayNames([locale], { type: 'language' });
   const readers = new Map<string, { title: string; languages: string[] }>();

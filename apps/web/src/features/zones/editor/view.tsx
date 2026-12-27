@@ -327,6 +327,7 @@ export function ZoneConfigurationEditor({
   const page = draft?.configuration.pages[selected] ?? draft?.configuration.pages[0];
   const route = page?.route ?? '';
   const pages = draft?.configuration.pages ?? [];
+  const openReferences = useRef<() => void>(null);
   const review = useMemo(
     () => (saved && draft ? reviewGuide(saved, draft.configuration.pages, locale) : undefined),
     [saved, draft, locale],
@@ -1093,7 +1094,8 @@ export function ZoneConfigurationEditor({
               )}
               {page && review && review.links.length > 0 && (
                 <GuideReferences
-                  key={state.generation + ':' + page.id}
+                  ref={openReferences}
+                  key={state.generation + ':references:' + page.id}
                   review={review}
                   selected={page}
                   disabled={disabled}
@@ -1534,14 +1536,7 @@ export function ZoneConfigurationEditor({
                         variant="link"
                         className="ui-control h-auto px-0 text-start whitespace-normal"
                         disabled={disabled}
-                        onClick={() => {
-                          const details = editor.current?.querySelector<HTMLDetailsElement>('#zone-references');
-                          if (details) {
-                            details.open = true;
-                            details.querySelector('summary')?.focus();
-                            details.scrollIntoView({ block: 'start' });
-                          }
-                        }}
+                        onClick={() => openReferences.current?.()}
                       >
                         {m.zone_links_issues({ count: review.issues.length })}
                       </Button>
