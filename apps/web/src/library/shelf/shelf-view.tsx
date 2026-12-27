@@ -63,7 +63,7 @@ import {
   type ShelfTitleFilter,
   type ShelfSearch,
 } from './shelf-params';
-import { ShelfInventory } from './inventory/dialog';
+import { useShelfInventory } from './inventory/dialog';
 import { shelfColumnLabel } from './shelf-columns';
 import {
   shelfMutationLease,
@@ -401,6 +401,7 @@ function ShelfSelectionBar({
 }) {
   const [chosen, setChosen] = useState('');
   const count = controls.labelTargets.length;
+  const inventory = useShelfInventory(controls.inventory, controls.locale, controls.columns);
   const pageOnly = count > 0 && controls.selected.length === count;
   const canReview = pageOnly || (controls.selected.length > 0 && controls.bulkStatusWriteAdmitted);
   const selectedState = controls.commonStates.some((option) => option.id === chosen) ? chosen : '';
@@ -523,16 +524,9 @@ function ShelfSelectionBar({
             )
           }
           actions={
-            secondaryActions || controls.inventory ? (
+            secondaryActions || inventory ? (
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {controls.inventory && (
-                  <ShelfInventory
-                    key={controls.labelSelectionIdentity}
-                    {...controls.inventory}
-                    locale={controls.locale}
-                    columns={controls.columns}
-                  />
-                )}
+                {inventory?.action}
                 {pageOnly ? <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} /> : null}
                 {canReview ? <ShelfLabelAction controls={controls} /> : null}
                 {canReview || controls.labelWriteAdmitted ? (
@@ -546,6 +540,7 @@ function ShelfSelectionBar({
           moreLabel={m.library_selection_more()}
         />
       ) : null}
+      {inventory?.dialog}
       <SelectionReviewView
         open={reviewOpen}
         onOpenChange={(open) => (open ? openReview() : closeReview())}

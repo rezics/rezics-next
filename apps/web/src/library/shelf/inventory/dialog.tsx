@@ -14,38 +14,47 @@ import { initialOptions, invalidCell, inventoryFile, literal, optional, projecte
 import { inventoryLabels } from './labels';
 
 type Props = Source & { columns: string | undefined; locale: string };
-const size = 4;
+const size = 3;
 
-export function ShelfInventory(props: Props) {
-  const [open, setOpen] = useState(false);
+// The selection bar moves actions into a menu at compact widths. Keep the review outside
+// that replaceable trigger so rotating the device cannot reset private column choices.
+export function useShelfInventory(source: Source | null, locale: string, columns: string | undefined) {
+  const [review, setReview] = useState<Props | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const copy = inventoryLabels(props.locale);
-  return (
-    <>
+  const copy = inventoryLabels(locale);
+  const open = !!source && !!review && review.current();
+  useLayoutEffect(() => {
+    if (!open && review) setReview(null);
+  }, [open, review]);
+  if (!source || !source.targets.length) return null;
+  return {
+    action: (
       <Button
         ref={trigger}
         variant="outline"
         className="ui-control"
         aria-haspopup="dialog"
-        disabled={!props.current()}
-        onClick={() => props.current() && setOpen(true)}
+        disabled={!source.current()}
+        onClick={() => source.current() && setReview({ ...source, locale, columns })}
       >
         <DownloadIcon aria-hidden />
         {copy.start}
       </Button>
+    ),
+    dialog: (
       <ResponsiveDialog
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => !next && setReview(null)}
         finalFocus={() => trigger.current ?? false}
         title={copy.title}
         description={copy.about}
         closeLabel={m.library_loans_close()}
         className="sm:max-w-2xl gap-3"
       >
-        {open && <Preview {...props} />}
+        {open && review && <Preview {...review} />}
       </ResponsiveDialog>
-    </>
-  );
+    ),
+  };
 }
 
 function Preview(props: Props) {
@@ -102,7 +111,7 @@ function Preview(props: Props) {
     <div className="min-w-0 space-y-3 text-sm wrap-anywhere">
       <fieldset disabled={checking} className="min-w-0">
         <legend className="font-medium">{m.library_columns()}</legend>
-        <div className="flex flex-wrap gap-x-4">
+        <div className="grid grid-cols-2 gap-x-3 sm:grid-cols-3">
           {optional.map((key) => (
             <label key={key} className="ui-control flex cursor-pointer items-center gap-2">
               <Checkbox
@@ -131,7 +140,7 @@ function Preview(props: Props) {
             {m.library_selection_count({ count: chosen.length })}
           </span>
           <Button
-            className="ui-control h-auto max-w-full whitespace-normal"
+            className="ui-control"
             focusableWhenDisabled
             disabled={!chosen.length || !!blocked || checking || !props.current()}
             onClick={download}
@@ -156,7 +165,7 @@ function Preview(props: Props) {
           return (
             <li key={id} className="py-2">
               <div className="flex items-start justify-between gap-2">
-                <label className="ui-control flex h-auto min-w-0 cursor-pointer items-center gap-2 font-medium">
+                <label className="ui-control flex min-w-0 cursor-pointer items-center gap-2 font-medium">
                   <Checkbox
                     disabled={checking}
                     checked={included}
@@ -173,7 +182,7 @@ function Preview(props: Props) {
                     href={subjectHref({ id, label: row.title }, locale).href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="ui-touch-target inline-flex shrink-0 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                    className="ui-touch-target inline-flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     <ArrowUpRightIcon className="size-4" aria-hidden />
                     <span className="sr-only">
@@ -184,11 +193,11 @@ function Preview(props: Props) {
               </div>
               <p className="font-mono text-xs text-muted-foreground">{id}</p>
               {included && row && (
-                <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                <dl className="mt-1 grid gap-x-3 gap-y-1 text-xs sm:grid-cols-3">
                   {fields.map((key) => (
                     <div key={key} className="min-w-0">
-                      <dt className="inline text-muted-foreground">{label(key)} </dt>
-                      <dd className="inline whitespace-pre-wrap">
+                      <dt className="inline text-muted-foreground sm:block">{label(key)} </dt>
+                      <dd className="inline whitespace-pre-wrap tabular-nums">
                         <bdi>{literal(row[key]) || '—'}</bdi>
                       </dd>
                     </div>
