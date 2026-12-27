@@ -3,7 +3,7 @@ import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import { Exposure } from '../../kernel/exposure';
-import { EpisodeLink, EpisodeReturn, episodeNames } from './episode-return';
+import { EpisodeLink, type EpisodeName, EpisodeReturn, EpisodeTitle, episodeNames } from './episode-return';
 import { getLocale } from '../../paraglide/runtime.js';
 import { foreignLanguageName } from '../../subject/language';
 import type { ChecklistVisit } from './contract';
@@ -114,7 +114,7 @@ export function EpisodeChecklistEditor({
               <li key={id ?? `redacted:${index}`} className="flex min-w-0 items-center gap-2">
                 {unavailable || !id || row.completed === null ? (
                   <p className="py-3 text-sm [overflow-wrap:anywhere]">
-                    {name?.text ?? m.library_progress_episodes_redacted()}
+                    <EpisodeTitle name={name} />
                     {row.membership === 'detached' ? ` · ${m.library_progress_episodes_detached()}` : ''}
                     {row.completed === false ? ` · ${m.library_progress_episodes_unmarked()}` : ''}
                   </p>
@@ -132,12 +132,20 @@ export function EpisodeChecklistEditor({
                     <span>
                       <bdi lang={row.language}>{row.label || row.ordinal || m.screen_episode_reader_episode()}</bdi>
                       {language && <span className="text-muted-foreground"> · {language}</span>}
-                      {name?.reference && <bdi className="text-muted-foreground"> · {name.reference}</bdi>}
+                      {name?.reference && (
+                        <>
+                          {' '}
+                          ·{' '}
+                          <bdi className="inline-block max-w-full wrap-anywhere text-muted-foreground">
+                            {name.reference}
+                          </bdi>
+                        </>
+                      )}
                       {row.membership === 'detached' ? ` · ${m.library_progress_episodes_detached()}` : ''}
                     </span>
                   </label>
                 )}
-                {catalogue && name && <EpisodeLink row={row} name={name.text} />}
+                {catalogue && name && <EpisodeLink row={row} name={name} />}
               </li>
             );
           })}
@@ -204,7 +212,7 @@ export function EpisodeChecklistReview({
   onCancel,
 }: {
   visit: ChecklistVisit;
-  episodeFacts: ReadonlyMap<string, string>;
+  episodeFacts: ReadonlyMap<string, EpisodeName>;
   busy: boolean;
   clear: boolean;
   onConfirm: () => void;
@@ -221,12 +229,12 @@ export function EpisodeChecklistReview({
         <ul className="space-y-2 text-sm">
           {visit.selection.add.map((id) => (
             <li key={`add:${id}`} className="h-auto break-words">
-              {m.library_progress_episodes_mark()}: {episodeFacts.get(id) ?? m.library_progress_episodes_redacted()}
+              {m.library_progress_episodes_mark()}: <EpisodeTitle name={episodeFacts.get(id)} />
             </li>
           ))}
           {visit.selection.remove.map((id) => (
             <li key={`remove:${id}`} className="h-auto break-words">
-              {m.library_progress_episodes_unmark()}: {episodeFacts.get(id) ?? m.library_progress_episodes_redacted()}
+              {m.library_progress_episodes_unmark()}: <EpisodeTitle name={episodeFacts.get(id)} />
             </li>
           ))}
         </ul>
@@ -239,8 +247,7 @@ export function EpisodeChecklistReview({
         {!clear
           ? [...visit.selection.add, ...visit.selection.remove].map((id) => (
               <p className="text-sm" key={id}>
-                {episodeFacts.get(id) ?? m.library_progress_episodes_redacted()}{' '}
-                <code className="break-all text-xs">{id}</code>
+                <EpisodeTitle name={episodeFacts.get(id)} /> <code className="break-all text-xs">{id}</code>
               </p>
             ))
           : null}
