@@ -30,35 +30,48 @@ function decode(value: unknown, limit: number, min = 1) {
   throw Error('Invalid credential data.');
 }
 
-function relyingParty(rp: string) {
+function siteHost(origin: string) {
+  const url = new URL(origin);
+  if (url.protocol !== 'https:' || url.origin !== origin) throw Error('The website could not be verified.');
+  return url.hostname;
+}
+
+function matchesHost(host: string, rp: string) {
   return (
     typeof rp === 'string' &&
     rp.length <= 253 &&
+    rp.includes('.') &&
+    !/^[0-9.]+$/.test(rp) &&
     /^[a-z0-9.-]+$/.test(rp) &&
     rp
       .split('.')
       .every((label) => label.length > 0 && label.length <= 63 && !label.startsWith('-') && !label.endsWith('-')) &&
-    !!getDomain(rp, { allowPrivateDomains: true })
+    (host === rp || host.endsWith('.' + rp))
   );
 }
 
-export function checkPasskey(key: Passkey, address: string) {
-  if (!key || !relyingParty(key.rpId)) throw Error('Invalid passkey.');
-  checkOrigin(address, key.rpId);
+// Authenticated history keeps its original site binding across suffix list updates.
+export function checkStoredPasskey(key: Passkey, address: string) {
+  if (!key || !matchesHost(siteHost(address), key.rpId)) throw Error('Invalid passkey.');
   decode(key.credentialId, 32, 32);
   decode(key.userHandle, 64);
   decode(key.privateKey, 512, 64);
 }
 
+function requireDomain(rp: string) {
+  if (!getDomain(rp, { allowPrivateDomains: true })) throw Error('The website could not be verified.');
+}
+
+export function checkPasskey(key: Passkey, address: string) {
+  checkStoredPasskey(key, address);
+  requireDomain(key.rpId);
+}
+
 export function checkOrigin(origin: string, rp?: string) {
-  const url = new URL(origin);
-  if (
-    url.protocol !== 'https:' ||
-    url.origin !== origin ||
-    (rp !== undefined && (!relyingParty(rp) || (url.hostname !== rp && !url.hostname.endsWith('.' + rp))))
-  ) {
-    throw Error('The website could not be verified.');
-  }
+  const host = siteHost(origin);
+  if (rp === undefined) return;
+  if (!matchesHost(host, rp)) throw Error('The website could not be verified.');
+  requireDomain(rp);
 }
 
 type Options = {
@@ -93,12 +106,22 @@ export type PasskeyRequest = {
   rpOnly?: boolean;
 };
 
+export function eligiblePasskeySite(request: PasskeyRequest) {
+  if (!request.rpId) return false;
+  try {
+    checkOrigin(request.origin, request.rpId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // An item grant is enough even when the account itself is private. Never
 // accept a historical revision, an unresolved branch or a withdrawn grant.
 export function passkeyHead(view: View, profile: string, revision: string, request: PasskeyRequest) {
+  if (request.kind !== 'get' || !eligiblePasskeySite(request)) return;
   const head = view.heads.find((row) => row.id === revision);
   if (
-    request.kind !== 'get' ||
     !head ||
     head.value.kind !== 'passkey' ||
     head.deleted ||
@@ -173,7 +196,7 @@ async function header(rp: string, creation: boolean, backedUp: boolean) {
 const publicCredential = (id: string) => ({ type: 'public-key', id, rawId: id, authenticatorAttachment: 'platform' });
 
 export async function registerPasskey(request: PasskeyRequest) {
-  if (request.kind !== 'create' || !request.user) throw Error('Missing passkey registration.');
+  if (request.kind !== 'create' || !request.user || !request.rpId) throw Error('Missing passkey registration.');
   checkOrigin(request.origin, request.rpId);
   const id = crypto.getRandomValues(new Uint8Array(32));
   const pair = await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
@@ -234,6 +257,7 @@ function integer(value: Uint8Array) {
 export async function assertPasskey(request: PasskeyRequest, key: Passkey, backedUp: boolean) {
   if (
     request.kind !== 'get' ||
+    !request.rpId ||
     request.rpId !== key.rpId ||
     (request.ids.length && !request.ids.includes(key.credentialId))
   )
