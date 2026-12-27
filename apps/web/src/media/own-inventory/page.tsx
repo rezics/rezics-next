@@ -268,6 +268,28 @@ function containerText(kind: NonNullable<OwnMediaInventoryEntry['container']>['k
   }
 }
 
+function KnowledgeUploadGuidance({ canRetry }: { canRetry: boolean }) {
+  return (
+    <dl className="grid gap-3 @min-[42rem]/media:grid-cols-2 @min-[42rem]/media:gap-6">
+      {canRetry && (
+        <div>
+          <dt className="font-medium">{m.own_media_knowledge_editor_open()}</dt>
+          <dd>
+            {m.own_media_knowledge_processing({
+              retry: m.editor_retry_upload(),
+              dismiss: m.editor_dismiss_upload(),
+            })}
+          </dd>
+        </div>
+      )}
+      <div>
+        <dt className="font-medium">{m.own_media_knowledge_editor_closed()}</dt>
+        <dd>{m.own_media_knowledge_reopen({ knowledge: m.knowledge_navigation_heading() })}</dd>
+      </div>
+    </dl>
+  );
+}
+
 function RemovalConfirmation({
   entry,
   locale,
@@ -319,6 +341,7 @@ function RemovalConfirmation({
           {short && <bdi className="font-mono text-xs">{short}</bdi>}
         </div>
         <p>{description}</p>
+        {entry.purpose === 'knowledge-image' && <p className="mt-2 max-w-prose">{m.own_media_knowledge_remove()}</p>}
       </div>
       {preview ? (
         <Button
@@ -741,6 +764,8 @@ export function OwnMediaInventoryWorkspace({
                 const Icon = fileIcon(entry.purpose);
                 const short = ambiguous.has(entry.id) ? shortenIdentifier(entry.id, ids) : null;
                 const unavailable = entry.collectionPending || entry.takenDown;
+                const processingKnowledge =
+                  entry.purpose === 'knowledge-image' && entry.state === 'uploaded' && !unavailable;
                 const linked = !unavailable && entry.container;
                 const usage = linked ? containerText(linked.kind) : null;
                 const linkProps = {
@@ -839,7 +864,7 @@ export function OwnMediaInventoryWorkspace({
                           {created ? <span>{m.own_media_created({ date: created })}</span> : null}
                           {claimed ? <span>{m.own_media_claimed({ date: claimed })}</span> : null}
                         </div>
-                        {!linked ? (
+                        {!linked && !processingKnowledge ? (
                           <p className="text-muted-foreground">
                             {unavailable ? m.own_media_container_unavailable() : m.own_media_container_withheld()}
                           </p>
@@ -872,7 +897,9 @@ export function OwnMediaInventoryWorkspace({
                         {entry.state === 'reserved' ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_reserved_note()}</p>
                         ) : null}
-                        {entry.state === 'uploaded' ? (
+                        {processingKnowledge ? (
+                          <KnowledgeUploadGuidance canRetry={entry.actions.resume?.mode === 'processing'} />
+                        ) : entry.state === 'uploaded' ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_processing_note()}</p>
                         ) : null}
                         {entry.state === 'available' && !linked ? (
@@ -884,7 +911,7 @@ export function OwnMediaInventoryWorkspace({
                         {entry.state === 'erased' ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_erased_note()}</p>
                         ) : null}
-                        {entry.actions.resume ? (
+                        {entry.actions.resume && !processingKnowledge ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_resume_note()}</p>
                         ) : null}
                         {entry.actions.retry ? (
