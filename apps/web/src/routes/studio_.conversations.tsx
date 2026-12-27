@@ -1,30 +1,41 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link, useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
+import { ArrowLeft } from 'lucide-react';
+import { useLayoutEffect, useState } from 'react';
 import * as v from 'valibot';
-import { readDraft, readPublication, uuid } from '../conversations/actions';
-import { studioHref } from '../conversations/addresses';
+import { readDraft, readPublication, uuid, type Viewer } from '../conversations/actions';
 import { layout, Loading, Read, row, textLink } from '../conversations/common';
-import { ConversationList } from '../conversations/discovery';
+import { Drafts, newPosition } from '../conversations/discovery';
 import { Fork, Studio } from '../conversations/studio';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
+import { browserSessionOwner, type BrowserSessionOwnerSnapshot } from '../session/browser-state';
 import { requireSignedIn } from '../session/guard';
 import { useSession } from '../session/query';
+import { websiteEntryReturn, websiteSignInHref } from '../session/return-target';
 import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
-import { PageHeading } from '../shell/page-heading';
 import { hostedId } from '../studio/hosted-contract';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
+
+// Search-only navigation can remount the workspace. Retain one finder for this
+// browser visit, without writing private terms or cursors to history or URLs.
+const finders = new WeakMap<
+  BrowserSessionOwnerSnapshot,
+  { router: AnyRouter; accountId: string; position: ReturnType<typeof newPosition> }
+>();
 
 const address = v.union([
   v.strictObject({ draftId: hostedId }),
   v.strictObject({ fork: uuid, revisionId: uuid, messageId: v.pipe(v.string(), v.regex(/^[\w-]{1,80}$/)) }),
-  v.strictObject({ create: v.exactOptional(v.literal('1')) }),
+  v.strictObject({ create: v.exactOptional(v.picklist(['1', 'blank'])) }),
 ]);
 export const Route = createFileRoute('/studio_/conversations')({
   staticData: { publicCache: false },
   staleTime: 0,
   gcTime: 0,
   beforeLoad: requireSignedIn,
+  onLeave: () => {
+    finders.delete(browserSessionOwner.getSnapshot());
+  },
   validateSearch: (input: unknown) => v.parse(address, input),
   head: ({ match }) =>
     pageHead({ title: m.conversation_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
@@ -33,51 +44,93 @@ export const Route = createFileRoute('/studio_/conversations')({
 
 function ConversationStudio() {
   const session = useSession();
-  const locale = getLocale();
-  const search = Route.useSearch();
-  if (session.state === 'unknown') return <Loading />;
+  const current = useLocation({ select: (location) => location.publicHref });
+  if (session.state === 'unknown')
+    return (
+      <div className={layout}>
+        <Loading />
+      </div>
+    );
   if (session.state !== 'signed-in' || !session.subject || !session.csrfToken)
-    return <p role="alert">{m.studio_authorization_changed()}</p>;
-  const viewer = { accountId: session.subject, csrf: session.csrfToken };
-  const base = studioHref(locale);
+    return (
+      <div className={layout}>
+        <p role="alert">{m.conversation_workspace_access()}</p>
+        {session.state === 'signed-out' && (
+          <a className={textLink} href={websiteSignInHref(websiteEntryReturn(current))}>
+            {m.account_sign_in()}
+          </a>
+        )}
+      </div>
+    );
+  return <Desk key={session.subject} viewer={{ accountId: session.subject, csrf: session.csrfToken }} />;
+}
+
+function Desk({ viewer }: { viewer: Viewer }) {
+  const router = useRouter();
+  const search = Route.useSearch();
+  const [position, remember] = useState(() => {
+    const recent = finders.get(browserSessionOwner.getSnapshot());
+    return recent?.router === router && recent.accountId === viewer.accountId ? recent.position : newPosition();
+  });
+  useLayoutEffect(() => {
+    const owner = browserSessionOwner.getSnapshot();
+    if (owner.client) finders.set(owner, { router, accountId: viewer.accountId, position });
+  }, [router, viewer.accountId, position]);
+  if (!Object.keys(search).length)
+    return (
+      <div className={layout}>
+        <Drafts accountId={viewer.accountId} position={position} remember={remember} />
+      </div>
+    );
   return (
     <AuthoringDepartureBoundary
       navigationContext={({ pathname, search }) => JSON.stringify([pathname, search])}
-      key={JSON.stringify([viewer, search])}
+      key={JSON.stringify(search)}
     >
       <div className={layout}>
-        <div className={row}>
-          <a className={textLink} href={'/' + locale + '/studio'}>
-            {m.studio_title()}
-          </a>
-          {Object.keys(search).length > 0 && (
-            <a className={textLink} href={base}>
-              {m.conversation_title()}
-            </a>
+        <div className={row + ' justify-between'}>
+          <Link preload={false} className={textLink} to="/studio/conversations" search={{}}>
+            <ArrowLeft aria-hidden className="size-4" />
+            {m.conversation_workspace_drafts()}
+          </Link>
+          {'create' in search && search.create === '1' && (
+            <Link preload={false} className={textLink} to="/studio/conversations" search={{ create: 'blank' }}>
+              {m.conversation_manual()}
+            </Link>
           )}
         </div>
-        <PageHeading>{m.conversation_title()}</PageHeading>
         {'draftId' in search ? (
-          <Read load={(signal) => readDraft({ data: { accountId: viewer.accountId, id: search.draftId }, signal })}>
-            {(draft) => <Studio viewer={viewer} draft={draft} />}
-          </Read>
+          <SavedDraft viewer={viewer} id={search.draftId} />
         ) : 'fork' in search ? (
           <Read
             load={(signal) => readPublication({ data: { id: search.fork, revisionId: search.revisionId }, signal })}
           >
             {(source) => <Fork viewer={viewer} source={source} messageId={search.messageId} />}
           </Read>
-        ) : search.create ? (
-          <Studio viewer={viewer} />
         ) : (
-          <>
-            <a className={textLink} href={base + '?create=1'}>
-              {m.conversation_create()}
-            </a>
-            <ConversationList accountId={viewer.accountId} />
-          </>
+          <Studio viewer={viewer} blank={search.create === 'blank'} />
         )}
       </div>
     </AuthoringDepartureBoundary>
+  );
+}
+
+function SavedDraft({ viewer, id }: { viewer: Viewer; id: string }) {
+  const [withdrawn, reopen] = useState<string>();
+  return (
+    <Read
+      key={withdrawn}
+      pending={m.studio_workspace_opening()}
+      load={(signal) => readDraft({ data: { accountId: viewer.accountId, id }, signal })}
+    >
+      {(draft) => (
+        <Studio
+          viewer={viewer}
+          draft={draft}
+          withdrawn={reopen}
+          showWithdrawal={draft.revisionId === withdrawn && !draft.publicationId}
+        />
+      )}
+    </Read>
   );
 }
