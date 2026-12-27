@@ -123,37 +123,3 @@ export async function readLinkDates(pool: Pool, subjects: readonly string[]) {
   }
   return dates;
 }
-
-/** Installation can race a previous walk past this address. Each committed positive
- * date copy owes one exact recheck. No key value, selection or permission travels. */
-export type DateCopy = {
-  holder: string;
-  target: string | null;
-  statement: string;
-  property: string;
-  filter: string;
-  context: string;
-  suppressed: boolean;
-};
-
-export function installedDate(
-  copy: DateCopy,
-  side: 'inbound' | 'outbound',
-  revision: number,
-  security: number,
-) {
-  const subject = side === 'inbound' ? copy.target! : copy.holder;
-  return {
-    type: LINK_KEYS_CHANGED,
-    subject,
-    data: {
-      subject,
-      direction: side === 'inbound' ? 'holder' : 'target',
-      cause: 'date',
-      installed: copy,
-      revision,
-      security_revision: security,
-      cursor: [],
-    },
-  };
-}

@@ -17,7 +17,9 @@ import { committedOpenApi } from '../support/committed-openapi.ts';
 import { createRealAccess } from './real-access.ts';
 import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { linkProjection, LINKS_CONSUMER } from '../../src/semantic/links.ts';
+import { applyRelationProjection, linkProjection, LINKS_CONSUMER } from '../../src/semantic/links.ts';
+import { LINKS_CHANGED } from '../../src/semantic/events.ts';
+import type { RelationSourceEvent } from '../../src/semantic/relation-publication.ts';
 import { initialLink, initialLinkDependency } from '../../src/semantic/initial-link-page.ts';
 import { confirmInitialDependencies } from '../../src/semantic/subject-page-publication-store.ts';
 import { createSubjectPagePublicationRelay } from '../../src/semantic/subject-page-publication-relay.ts';
@@ -566,6 +568,96 @@ test('a private holder binds the complete original, rejects late roles and survi
     }).catch((e) => e);
     expect(isProjectionCommandDeclined(replay)).toBe(true);
     expect(await installed()).toEqual(rows);
+  } finally {
+    relays.resume();
+  }
+}, 60_000);
+
+test('ordinary installation catches a first rename and restoration replaces a nonzero hidden key', async () => {
+  await relays.pause();
+  try {
+    await realAccess.renew('editor');
+    const tag = await call('POST', '/v1/subjects', {
+      token: 'editor', key: key(), body: { type: 'skos:Concept', labels: { en: 'Before installation' } },
+    });
+    const target = tag.body.subject.id as string;
+    const receiver = partitionOf(routeOf(target)!);
+    const other = await created({ type: 'skos:Concept', labels: { en: 'Other keyword' } });
+    const createHolder = () => work('Two keywords', {
+      'schema:keywords': [target, other.id].map((id) => statement('schema:keywords', id)),
+    });
+    let holder = await createHolder();
+    for (let i = 0; i < 3 && partitionOf(routeOf(holder.id)!) === receiver; i++) holder = await createHolder();
+    expect(partitionOf(routeOf(holder.id)!)).not.toBe(receiver);
+    const partition = partitionOf(routeOf(holder.id)!);
+    const { rows: [receipt] } = await admin.query(
+      'SELECT epoch, position FROM core.outbox WHERE partition_no=$1 AND subject=$2 AND type=$3',
+      [partition, holder.id, LINKS_CHANGED],
+    );
+    const birth = await readCommittedProjectionEnvelope(
+      pool, { partition, epoch: receipt.epoch, position: BigInt(receipt.position) }, 16, 'projector',
+    );
+    const change = birth?.events.find((event) => event.type === LINKS_CHANGED)?.data as RelationSourceEvent;
+    expect(change.changes).toHaveLength(2);
+    // Replay the real two-address payload with independent membership security cuts.
+    const deliver = (security_revision: number, present: boolean) =>
+      applyRelationProjection(pool, [{
+        position: birth!.position,
+        events: [{
+          type: LINKS_CHANGED,
+          data: {
+            ...change,
+            security_revision,
+            changes: change.changes.map((row) => ({ ...row, present })),
+          },
+        }],
+      }]);
+    const relay = linkProjection(pool);
+    let etag = tag.response.headers.get('etag')!;
+    const rename = async (en: string) => {
+      const response = await kernel.handle(new Request(`http://kernel.test/v1/subjects/${target}/terms`, {
+        method: 'PATCH',
+        headers: {
+          authorization: `Bearer ${realAccess.bearer('editor')}`,
+          'content-type': 'application/json',
+          'idempotency-key': key(),
+          'if-match': etag,
+        },
+        body: JSON.stringify({ labels: { en } }),
+      }));
+      expect(response.status).toBe(200);
+      etag = response.headers.get('etag')!;
+      expect((await relay.run(receiver)).status).toBe('read');
+    };
+    const installed = async () => (await admin.query(
+      `SELECT order_key, target_revision, source_security_revision::int AS security
+       FROM semantic.outbound_link WHERE route=$1 AND subject_id=$2 AND target_subject_id=$3 AND present`,
+      [routeOf(holder.id), holder.id, target],
+    )).rows;
+    let interrupted = false;
+    await withQueryAccounting({
+      connection: (dispatch) => dispatch(),
+      async query(sql, args, dispatch) {
+        const result = await dispatch();
+        if (!interrupted && sql.includes('semantic.current_label_fact') && JSON.stringify(args).includes(target)) {
+          interrupted = true;
+          await rename('During installation');
+        }
+        return result;
+      },
+    }, () => deliver(0, true));
+    expect(interrupted).toBe(true);
+    expect(await installed()).toEqual([
+      { order_key: labelOrderKey({ en: 'During installation' }), target_revision: 2, security: 0 },
+    ]);
+    await deliver(1, false);
+    await rename('While absent');
+    expect(await installed()).toEqual([]);
+    await deliver(2, true);
+    expect(await installed()).toEqual([
+      { order_key: labelOrderKey({ en: 'While absent' }), target_revision: 3, security: 2 },
+    ]);
+    expect((await inbound(target)).filter((row) => row.present && row.source_subject_id === holder.id)).toHaveLength(1);
   } finally {
     relays.resume();
   }

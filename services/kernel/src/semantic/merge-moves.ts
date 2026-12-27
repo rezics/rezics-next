@@ -8,9 +8,10 @@ import {
 import { withReadTransaction } from './read.ts';
 import type { Pool, PoolClient } from 'pg';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { installedDate } from './link-date.ts';
+import { installedKeys } from './link-endpoints.ts';
 import { LINKS_MOVING, LINKS_PROJECTED } from './events.ts';
 import { redirectOf } from './subject-redirect.ts';
+import readLinkRedirects from './read-link-redirects.sql';
 import firstMember from './merge-moves-first-member.sql';
 import insertMember from './merge-moves-insert-member.sql';
 import insertRedirect from './merge-moves-insert-redirect.sql';
@@ -57,6 +58,7 @@ type Outbound = {
   statement: string;
   slot: string;
   target: string | null;
+  character_target: string | null;
   filter_value: string;
   order_key: string;
   relation: boolean;
@@ -83,15 +85,17 @@ type ReversalLink = {
   filter_value: string;
   source_revision: number | null;
   source_security_revision: string | null;
+  source_key_revision: number | null;
+  source_date_version: string | null;
   present: boolean | null;
   source_type: string | null;
   order_key: string | null;
 };
-function recheckMovedDates(target: string, links: readonly (Link | ReversalLink)[]) {
+function recheckMovedKeys(target: string, links: readonly (Link | ReversalLink)[]) {
   return links.flatMap((link) => {
-    if (!link.present || link.outbound_order !== 'date') return [];
+    if (!link.present) return [];
     return [
-      installedDate(
+      installedKeys(
         {
           holder: link.source_subject_id,
           target,
@@ -104,6 +108,7 @@ function recheckMovedDates(target: string, links: readonly (Link | ReversalLink)
         'inbound',
         link.source_revision!,
         Number(link.source_security_revision),
+        link.outbound_order === 'date' ? 'date' : 'type',
       ),
     ];
   });
@@ -301,60 +306,52 @@ export async function moveMergePage(
     const sourceRoute = routeOf(id)!;
     const revision = page.value.outbound[0]!.source_revision;
     const securityRevision = page.value.outbound[0]!.source_security_revision;
-    await runIdentityTerminalCommand(
-      pool,
-      { maintenance: true, partition: partitionOf(sourceRoute) },
-      async (tx, { transactionId }) => {
-        await writeOutboundLinks(tx, {
-          route: sourceRoute,
-          transaction_id: transactionId,
-          changes: page.value.outbound.map((link) => ({
-            subject_id: id,
-            context_id: link.context_id,
-            suppressed: link.suppressed,
-            property: link.property,
-            filter_value: link.filter_value,
-            order_key: link.order_key,
-            target_subject_id: link.target ?? NIL,
-            statement_id: link.statement,
-            slot_id: link.slot,
-            relation: link.relation,
-            source_type: link.source_type,
-            source_order_key: link.source_order_key,
-            outbound_order: link.outbound_order,
-            source_revision: revision,
-            source_security_revision: securityRevision,
-            source_key_revision: link.source_key_revision,
-            source_date_version: link.source_date_version,
-            target_date_version: link.target_date_version,
-            target_revision: link.target_revision,
-            target_type: link.target_type,
-            external: link.external,
-            value: link.value,
-            present: false,
-          })),
-        });
-        return { value: null, events: [projected(id)] };
-      },
-    );
     const targets = new Map<number, Outbound[]>();
+    const visited = new Set<string>();
     for (const link of page.value.outbound) {
       if (!link.target) continue;
-      const targetRoute = routeOf(link.target)!;
+      enqueue(link);
+      if (link.character_target)
+        enqueue({ ...link, target: link.character_target, filter_value: link.character_target });
+    }
+    function enqueue(link: Outbound) {
+      const key = JSON.stringify([link.context_id, link.property, link.statement, link.filter_value, link.target]);
+      if (visited.has(key)) throw new Error('Repeated inverse withdrawal destination');
+      visited.add(key);
+      const targetRoute = routeOf(link.target!)!;
       const partition = partitionOf(targetRoute);
       const group = targets.get(partition) ?? [];
       group.push(link);
       targets.set(partition, group);
     }
-    for (const [partition, links] of targets) {
-      const byRoute = new Map<number, Outbound[]>();
-      for (const link of links) {
-        const targetRoute = routeOf(link.target!)!;
-        const group = byRoute.get(targetRoute) ?? [];
-        group.push(link);
-        byRoute.set(targetRoute, group);
+    // A cast target can itself have moved. Forward only its receiving
+    // address, keeping the original Character as the inverse filter.
+    while (targets.size) {
+      const [partition, pending] = targets.entries().next().value!;
+      targets.delete(partition);
+      for (let offset = 0; offset < pending.length; offset += 100) {
+        const received = await withdrawInverses(partition, pending.slice(offset, offset + 100));
+        for (const link of received.value) enqueue(link);
       }
-      await runIdentityTerminalCommand(pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
+    }
+    async function withdrawInverses(partition: number, links: Outbound[]) {
+      return runIdentityTerminalCommand(pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
+        const subjects = [...new Set(links.map((link) => link.target!))];
+        const heads = await readLinkRedirects.run(tx, { routes: subjects.map((id) => routeOf(id)!), subjects });
+        const redirects = new Map(heads.map((row) => [row.subject_id, row.target]));
+        const forwarded: Outbound[] = [];
+        const byRoute = new Map<number, Outbound[]>();
+        for (const link of links) {
+          const target = redirects.get(link.target!);
+          if (target) {
+            forwarded.push({ ...link, target });
+            continue;
+          }
+          const targetRoute = routeOf(link.target!)!;
+          const group = byRoute.get(targetRoute) ?? [];
+          group.push(link);
+          byRoute.set(targetRoute, group);
+        }
         for (const [targetRoute, routeLinks] of byRoute)
           await upsertInboundLinks.run(tx, {
             route: targetRoute,
@@ -377,9 +374,47 @@ export async function moveMergePage(
               filter_value: link.filter_value,
             })),
           });
-        return { value: null, events: [projected(id)] };
+        return { value: forwarded, events: [projected(id)] };
       });
     }
+    // Keep the base live and replayable through both inverse removals.
+    await runIdentityTerminalCommand(
+      pool,
+      { maintenance: true, partition: partitionOf(sourceRoute) },
+      async (tx, { transactionId }) => {
+        await writeOutboundLinks(tx, {
+          route: sourceRoute,
+          transaction_id: transactionId,
+          changes: page.value.outbound.map((link) => ({
+            subject_id: id,
+            context_id: link.context_id,
+            suppressed: link.suppressed,
+            property: link.property,
+            filter_value: link.filter_value,
+            order_key: link.order_key,
+            target_subject_id: link.target ?? NIL,
+            character_target: link.character_target,
+            statement_id: link.statement,
+            slot_id: link.slot,
+            relation: link.relation,
+            source_type: link.source_type,
+            source_order_key: link.source_order_key,
+            outbound_order: link.outbound_order,
+            source_revision: revision,
+            source_security_revision: securityRevision,
+            source_key_revision: link.source_key_revision,
+            source_date_version: link.source_date_version,
+            target_date_version: link.target_date_version,
+            target_revision: link.target_revision,
+            target_type: link.target_type,
+            external: link.external,
+            value: link.value,
+            present: false,
+          })),
+        });
+        return { value: null, events: [projected(id)] };
+      },
+    );
   }
   if (state.phase === 'outbound' && page.value.next.phase !== 'outbound') {
     await runIdentityTerminalCommand(pool, { maintenance: true, partition: partitionOf(sourceRoute) }, async (tx) => {
@@ -443,7 +478,7 @@ export async function moveMergePage(
           page.value.next.phase === 'done'
             ? projected(survivor)
             : moving(id, survivor, page.value.next, verification),
-          ...recheckMovedDates(survivor, page.value.links),
+          ...recheckMovedKeys(survivor, page.value.links),
         ],
       };
     },
@@ -505,6 +540,8 @@ export async function reverseAccountAgentLinks(
       } => link.source_revision !== null && link.source_security_revision !== null && link.present !== null,
     );
     if (restored.length) {
+      if (restored.some((row) => row.source_key_revision === null || row.source_date_version === null))
+        throw new Error('Missing prepared inverse key clocks');
       await runIdentityTerminalCommand(
         pool,
         { maintenance: true, partition: partitionOf(nodeRoute) },
@@ -523,6 +560,8 @@ export async function reverseAccountAgentLinks(
               statement_id: link.statement_id,
               source_revision: link.source_revision,
               source_security_revision: Number(link.source_security_revision),
+              source_key_revision: link.source_key_revision,
+              source_date_version: link.source_date_version,
               present: link.present,
               source_type: link.source_type ?? '',
               order_key: link.order_key ?? '',
@@ -541,7 +580,7 @@ export async function reverseAccountAgentLinks(
           });
           return {
             value: null,
-            events: [projected(options.movedFrom), ...recheckMovedDates(options.movedFrom, restored)],
+            events: [projected(options.movedFrom), ...recheckMovedKeys(options.movedFrom, restored)],
           };
         },
       );
