@@ -32,6 +32,11 @@ tie or are missing. Repeat that clue and any directory visibility in pin managem
 even when only one namesake is pinned. A missing pin target stays unavailable. Preserve native order.
 Labels never identify a write.
 
+Keep the pin menu trigger mounted and focusable during readback. After moving a pin, keep focus
+on its own actions. When the focused pin disappears, continue at its former position, the preceding
+pin at the end or the Pinned Collections heading after the last removal. A reader who moved to
+another control while waiting keeps that control.
+
 In Library, row, preview heading and curated pin links carry the admitted My collections title, layout and cursor.
 [My lists](../../../../../../docs/library/collections.md#lists-in-web) reuses this directory with a narrower return.
 Keep a title search and its cursor in the current viewer's tab. For an unfiltered page allow only the
