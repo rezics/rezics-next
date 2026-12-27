@@ -189,6 +189,40 @@ test('a cold Book window shares native analysis and keeps per-Book match decisio
   }
 });
 
+test('a warm Book window reuses 21 overlapping titles but still matches an edit against live text', async () => {
+  const calls: (readonly string[])[] = [];
+  const search = analyzing((_, texts) => calls.push(texts));
+  const disclosure = createSearchDisclosureApplication({
+    analyze: (index, analyzer, text, options) => analyzeInstalledMany(search, index, { analyzer, text }, options),
+  });
+  const open = () => disclosure.currentTextForIncarnation('subjects-test-1', 'first', () => Date.now() + 10_000);
+  const query = parseText('atlas');
+  const titles = Array.from({ length: 61 }, (_, i) => `Atlas ${i}`);
+  const books = titles.map((value, i) =>
+    releasedMultilingualSubject({
+      id: `018f0000-0000-7000-8000-00a0${String(i + 1).padStart(8, '0')}`,
+      type: 'schema:Book',
+      labels: [{ language: 'en', value }],
+      aliases: [],
+      descriptions: [],
+      statements: [],
+    }),
+  );
+  const first = open();
+  expect(await first.matcher.matchesTexts(books.slice(0, 41), query)).toEqual(Array(41).fill(true));
+  first.retain();
+  calls.length = 0;
+  const next = books.slice(20);
+  const warm = open();
+  expect(await warm.matcher.matchesTexts(next, query)).toEqual(Array(41).fill(true));
+  expect(calls).toEqual([['atlas'], titles.slice(41, 52), titles.slice(52)]);
+
+  calls.length = 0;
+  next[0] = { ...next[0]!, labels: [{ language: 'en', value: 'Renamed' }] };
+  expect(await warm.matcher.matchesTexts(next, query)).toEqual([false, ...Array(40).fill(true)]);
+  expect(calls).toEqual([['Renamed']]);
+});
+
 test('a combined token-limit failure falls back to independent native Book analysis', async () => {
   const books = ['海風航誌', '海風書庫'].map((value) =>
     releasedMultilingualSubject({ labels: [{ language: 'zh', value }], aliases: [], descriptions: [], statements: [] }),
