@@ -1,6 +1,6 @@
 # Can Cite prepare a bibliography from an incomplete book record?
 
-[Current Cite contract](../../catalogue/overview.md#assemble-a-bibliography-in-cite)
+[Current contract](../../catalogue/overview.md#assemble-a-bibliography-in-cite)
 
 **Use Cite for a short list of public REZICS books when you have the copies in hand.**
 You can supply a missing byline once, keep the translator, cite several passages and
@@ -34,6 +34,14 @@ On 27 December 2026 I opened these public forms without submitting a reference.
   useful route when starting from a physical book with no matching public record.
   I did not complete a citation or evaluate the resulting style.
 
+At 1280 × 900 both editors put a person’s name parts on one row. At 390 × 844
+ZoteroBib stacked the two fields with name controls immediately below. Citation
+Machine stacked the role and four fields. The last name input started at the bottom
+of my first viewport. **Add another contributor** repeated the role and all four
+fields. For a book already identified, a separate publication form would move the
+citation preview a long way from the byline. Keep the page location and title in
+the same editor and ask only for missing authors.
+
 I also read [Zotero 7.0.15’s creator setters](https://github.com/zotero/zotero/blob/7.0.15/chrome/content/zotero/xpcom/data/item.js#L1120-L1197)
 ([AGPL-3.0-or-later](https://github.com/zotero/zotero/blob/7.0.15/chrome/content/zotero/xpcom/data/item.js#L10-L13)).
 An item accepts a single name or separate parts at an explicit position. Replacing
@@ -63,8 +71,8 @@ page numbers separately from names. This example describes local data, independe
 of either public site's retrieval quality.
 
 **A case that changes the recommendation.** Suppose the title page names nine
-members of a research group individually. Using the group as one creator would
-lose eight credits and change the first author. Cite accepts eight authors per book.
+members of a research group individually. Using a group name would hide all nine
+individual credits and change the first author. Cite accepts eight authors per book.
 Import the checked book into a manager and maintain the full list there. Similarly,
 if a later catalogue reading supplies a different byline, compare it with the copy.
 Cite can discard the local names and use that record. A disputed existing credit
