@@ -8,7 +8,9 @@ import { Fragment, useState, type ReactNode } from 'react';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { LinkedEditionSearch } from './linked-edition-search';
 import { EditionReadingOptions } from './edition-reading';
-import { workDescription } from '../../pages/work-shelf';
+import { useEditionFilterVisit } from './edition-filter-visit';
+import { Button } from '@rezics/ui/shadcn/button';
+import { editionDescriptionLabel, workDescription } from '../../pages/work-shelf';
 import type { SelectedContext } from '@rezics/composition';
 import { qualifiedNotes } from '../../../subject/qualified-relations';
 import type { Reader } from '../../../subject/reader';
@@ -174,7 +176,7 @@ export function LiteraryNativeWindow({
   showVolumeGaps = false,
   compact = false,
 }: {
-  editionVisit?: { digest: string; viewer: string | null } | undefined;
+  editionVisit?: { digest: string; viewer: string | null; cursor: string | undefined } | undefined;
   comparison?: ((rows: LiteraryRow[], notes: (row: LiteraryRow) => string[]) => ReactNode) | undefined;
   searchEditions: boolean;
   window: LiteraryWindow;
@@ -215,9 +217,40 @@ export function LiteraryNativeWindow({
       return page.state === 'unavailable' ? undefined : rowsFor(page, true);
     },
   });
+  const visit = useEditionFilterVisit(
+    editionVisit && {
+      scope: JSON.stringify([
+        rootId,
+        native.node,
+        locale,
+        realm,
+        context,
+        editionVisit.digest,
+        editionVisit.viewer,
+        reader.spoilerLevel,
+        reader.suitability,
+      ]),
+      cursor: editionVisit.cursor,
+      focus: currentFocus,
+    },
+  );
+  const printing = (row: LiteraryRow) => ({
+    ...row,
+    printing: editionDescriptionLabel(row.description, row.label.text),
+  });
+  const items = editionVisit ? window.rows.map(printing) : [];
   const filter = useEditionFilters(
     comparison
-      ? { work: rootId, rows: native.rows, cards: native.caughtUp && native.workReleaseCards, items: window.rows }
+      ? {
+          work: rootId,
+          rows: native.rows,
+          cards: native.caughtUp && native.workReleaseCards,
+          items,
+          book: {
+            initial: visit.initial,
+            focused: items.find((row) => currentFocus === `${native.node}:${row.statement.id}`),
+          },
+        }
       : undefined,
     locale,
     reader.spoilerLevel,
@@ -226,7 +259,8 @@ export function LiteraryNativeWindow({
   const editionList = native.property === 'schema:exampleOfWork' && native.direction === 'inverse';
   const showNextNotice = canRead && native.next && (!rows.length || state !== 'ready');
   const showRestart = restartHref && (continued || state === 'unavailable');
-  const visible = comparison ? rows.filter(({ row }) => filter.matches(row)) : rows;
+  const visible = comparison ? rows.filter(({ row }) => filter.matches(printing(row))) : rows;
+  const readingKeyFor = (row: LiteraryRow) => JSON.stringify([row.key, row.id, filter.selectionKey]);
   const Link: PageLink = ({ href, ...props }) => <ExactEditionLink href={href} {...props} />;
   return (
     <section
@@ -242,7 +276,7 @@ export function LiteraryNativeWindow({
       )}
       {searchEditions && <LinkedEditionSearch work={rootId} title={rootLabel} locale={o.locale} />}
       {filter.controls && (
-        <details className="group/filter min-w-0 open:space-y-2">
+        <details open={filter.restored || undefined} className="group/filter min-w-0 open:space-y-2">
           <NativeDisclosureSummary className={literaryStyle.disclosure}>
             {m.favorites_filter_page({}, o)}
             <span className="font-normal text-muted-foreground group-open/filter:hidden">
@@ -251,6 +285,16 @@ export function LiteraryNativeWindow({
             </span>
           </NativeDisclosureSummary>
           {filter.controls}
+          {filter.selection && visit.next && nextHref && native.next && (
+            <Button
+              variant="outline"
+              type="button"
+              className="ui-control max-w-full whitespace-normal"
+              onClick={() => visit.next?.(nextHref, native.next!, filter.selection!)}
+            >
+              {m.literary_edition_next_page({}, o)}
+            </Button>
+          )}
         </details>
       )}
       {comparison && (
@@ -279,7 +323,7 @@ export function LiteraryNativeWindow({
       )}
       {visible.length > 0 && (
         <ul id={listId} className="min-w-0 divide-y divide-border">
-          {visible.map(({ row, cursor }) => {
+          {visible.map(({ row, cursor }, index) => {
             const type = pageText(definitions.types[row.type]?.labels, locale);
             const rowFocus = `${native.node}:${row.statement.id}`;
             const rowReturn = returnToFor(rowFocus, cursor);
@@ -310,8 +354,10 @@ export function LiteraryNativeWindow({
                   other.description?.value === row.description?.value &&
                   filter.notes(other).join(' · ') === notes.join(' · '),
               );
-            const readingKey =
-              edition && editionVisit ? JSON.stringify([row.key, row.id, filter.selectionKey]) : undefined;
+            const readingKey = edition && editionVisit ? readingKeyFor(row) : undefined;
+            const nextEdition =
+              readingKey &&
+              visible.slice(index + 1).find((item) => literaryGrain(item.row.type, definitions) === 'edition')?.row;
             const titleId = literaryFocusId(rowFocus);
             const infoId = titleId + '-edition';
             const evidence = !compact && (
@@ -350,7 +396,10 @@ export function LiteraryNativeWindow({
                   className={compact ? 'min-w-0 space-y-1 py-2' : 'min-w-0 scroll-my-20 space-y-3 py-4 sm:py-5'}
                 >
                   {edition ? (
-                    <div className="flex min-w-0 items-start gap-4">
+                    <div
+                      className="flex min-w-0 items-start gap-4"
+                      onClickCapture={(event) => visit.remember(event, rowFocus, filter.selection)}
+                    >
                       <Cover
                         subject={{ id: row.id, title: label, types: [row.type] }}
                         cover={row.cover?.withheld && reader.suitability !== 'show' ? null : (row.cover ?? null)}
@@ -395,6 +444,7 @@ export function LiteraryNativeWindow({
                             returnTo={rowReturn}
                             open={selected === readingKey}
                             toggle={() => setSelected(selected === readingKey ? undefined : readingKey)}
+                            next={nextEdition ? () => setSelected(readingKeyFor(nextEdition)) : undefined}
                           />
                         )}
                         <div className="min-w-0 sm:col-span-2">{evidence}</div>

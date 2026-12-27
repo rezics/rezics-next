@@ -99,7 +99,12 @@ const showcasePlan = createShowcaseSubjectPlan(release, digest);
 export const mergedEditionId = bookId(9901);
 export const staleComparisonEdition = bookEditions[14]!;
 const bunkoRecord = bookStatement('rezics:chapterCount', { amount: '+120', unit: '1' });
+const translationCredits = new Map([
+  [atlasEditions[2].id, { person: bookId(7), credit: bookStatement('schema:translator', bookId(7)) }],
+  [atlasEditions[0].id, { person: bookId(405), credit: bookStatement('schema:translator', bookId(405)) }],
+]);
 export type BookScenario =
+  | 'edition-find'
   | 'serial-updates'
   | 'branching-sequels'
   | 'edition-reading'
@@ -609,7 +614,7 @@ export function bookShowcasePage(
     withholdFirstAuthor?: boolean;
     withdrawEditionWork?: boolean;
     compareIsbn?: boolean;
-    readingEditions?: 'edition-reading' | 'edition-coverage';
+    readingEditions?: 'edition-reading' | 'edition-coverage' | 'edition-find';
     sort?: SubjectThreadSort;
     reviewQuery?: SubjectReviewQuery;
   } = {},
@@ -644,6 +649,21 @@ export function bookShowcasePage(
       const body = bookPageSubjectRead(id, locale, context.id, view === 'details');
       if (options.compareIsbn) applyComparisonIsbn(body);
       const listing = options.readingEditions && atlasEditions.find((edition) => edition.id === id);
+      if (options.readingEditions === 'edition-find') {
+        const translation = translationCredits.get(id);
+        if (translation) {
+          const { person, credit } = translation;
+          body.subject.statements = { ...body.subject.statements, 'schema:translator': [credit] };
+          body.related = {
+            ...body.related,
+            [person]: { ...bookSummary(person, locale), labels: bookSubjectMap.get(person)!.labels },
+          };
+        }
+        if (bookEditions.some((edition) => edition.id === id)) {
+          body.subject.labels = { en: book.label };
+          body.summary = { ...bookSummary(id, locale), label: { value: book.label, language: 'en' } };
+        }
+      }
       if (listing) {
         body.subject.labels = { en: book.label };
         if (options.readingEditions === 'edition-coverage' && id === atlasEditions[1].id)
@@ -747,7 +767,14 @@ export function bookShowcasePage(
       const rows = relationRows(id, read.property, read.kind === 'links', locale);
       if (options.readingEditions && id === book.id && read.kind === 'links' && read.property === editionProperty) {
         // Keep the three equal titles together beyond the first native page.
-        for (const listing of atlasEditions) {
+        const finding = options.readingEditions === 'edition-find';
+        if (finding)
+          for (const row of rows) {
+            row.label = book.label;
+            row.summary.label = { value: book.label, language: 'en' };
+          }
+        const order = finding ? [atlasEditions[2], atlasEditions[0], atlasEditions[1]] : atlasEditions;
+        for (const listing of order) {
           const index = rows.findIndex(({ subject }) => subject === listing.id);
           if (index < 0) continue;
           const row = rows.splice(index, 1)[0]!;
@@ -864,7 +891,9 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       member: request.headers.has('authorization'),
       limited: visit.scenario === 'limited',
       compareIsbn: visit.scenario === 'isbn-comparison',
-      ...((visit.scenario === 'edition-reading' || visit.scenario === 'edition-coverage') && {
+      ...((visit.scenario === 'edition-find' ||
+        visit.scenario === 'edition-reading' ||
+        visit.scenario === 'edition-coverage') && {
         readingEditions: visit.scenario,
       }),
       failEditions,
