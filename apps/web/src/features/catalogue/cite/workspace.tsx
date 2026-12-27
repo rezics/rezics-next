@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { FolderOpen, GitCompareArrows } from 'lucide-react';
+import { FileInput, FolderOpen, GitCompareArrows } from 'lucide-react';
 import { normalizeBookIsbn } from '../../../books/catalogue/isbn-intake';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
@@ -13,6 +13,7 @@ import type { Author } from './authors';
 import { Bibliography, Output } from './bibliography';
 import { Editor, FinderField, type Draft } from './editor';
 import type { Finder } from './find';
+import { CslIntake } from './csl-intake';
 import { checkRows, maxCitations, openProject, projectFile, refreshRow, type ReadSource, type Row } from './project';
 import { ProjectReview } from './project-review';
 import type { Source } from './source';
@@ -45,7 +46,8 @@ export function CiteWorkspace({
   const request = useRef<AbortController | null>(null);
   const main = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const [reviewing, setReviewing] = useState(false);
+  const [panel, setPanel] = useState<'compare' | 'import'>();
+  const intake = useRef<HTMLButtonElement>(null);
   const compare = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [origin] = useState(() => {
@@ -159,7 +161,13 @@ export function CiteWorkspace({
     });
     setRows(corrected);
     setRemoved(undefined);
-    reset('list');
+    if (panel === 'import') {
+      setDraft(undefined);
+      if (corrected.length === maxCitations) {
+        setPanel(undefined);
+        setFocus('list');
+      }
+    } else reset('list');
     if (draft.fromCsl) void recheck('csl', undefined, corrected);
   }
   function move(from: number, to: number) {
@@ -223,19 +231,42 @@ export function CiteWorkspace({
   const canFind = rows.length < maxCitations || choosing;
   return (
     <article
-      className={`mx-auto w-full min-w-0 space-y-6 px-1 pb-16 [overflow-wrap:anywhere] ${populated || reviewing ? 'max-w-6xl' : 'max-w-2xl'}`}
+      className={`mx-auto w-full min-w-0 space-y-6 px-1 pb-16 [overflow-wrap:anywhere] ${populated || panel ? 'max-w-6xl' : 'max-w-2xl'}`}
     >
       <ProductHeading product="cite" locale={locale} />
-      {reviewing && (
+      {panel === 'import' && (
+        <CslIntake
+          locale={locale}
+          origin={origin}
+          find={find}
+          read={read}
+          rows={rows}
+          draft={draft}
+          change={setDraft}
+          save={commit}
+          choose={(source) => {
+            const id = source.id;
+            const authors = rows.find((row) => row.id === id)?.authors ?? [];
+            setRows((current) => current.map((row) => (row.id === id ? refreshRow(row, source) : row)));
+            setDraft({ id, source, location: '', locationSource: id, position: null, authors, fromCsl: false });
+          }}
+          close={() => {
+            setPanel(undefined);
+            if (rows.length) setFocus('list');
+            else requestAnimationFrame(() => intake.current?.focus());
+          }}
+        />
+      )}
+      {panel === 'compare' && (
         <ProjectReview
           locale={locale}
           close={() => {
-            setReviewing(false);
+            setPanel(undefined);
             requestAnimationFrame(() => compare.current?.focus());
           }}
         />
       )}
-      {!rows.length && !active && (
+      {!panel && !rows.length && !active && (
         <input
           type="file"
           ref={file}
@@ -248,13 +279,13 @@ export function CiteWorkspace({
           }}
         />
       )}
-      {populated && !reviewing && (
+      {populated && !panel && (
         <Button type="button" variant="link" className="ui-control lg:hidden" onClick={() => setFocus('list')}>
           {m.cite_bibliography({}, o)} ({rows.length})
         </Button>
       )}
       <div
-        hidden={reviewing}
+        hidden={!!panel}
         className={`grid min-w-0 items-start gap-8 ${populated ? 'lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-10' : ''}`}
       >
         <div ref={main} tabIndex={-1} className="min-w-0 scroll-mt-36 space-y-4 outline-none lg:scroll-mt-24">
@@ -263,7 +294,7 @@ export function CiteWorkspace({
               {notice}
             </p>
           )}
-          {task ? (
+          {panel === 'import' ? null : task ? (
             <div className="space-y-3">
               <p role="status">{task === 'reading' ? m.candidate_loading({}, o) : m.cite_checking({}, o)}</p>
               <Button
@@ -359,16 +390,34 @@ export function CiteWorkspace({
             <p role="status">{m.cite_full({ limit: maxCitations }, o)}</p>
           )}
           {!active && (
-            <Button
-              ref={compare}
-              type="button"
-              className="ui-control"
-              variant="outline"
-              onClick={() => setReviewing(true)}
-            >
-              <GitCompareArrows aria-hidden />
-              {m.cite_history_compare({}, o)}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {canFind && (
+                <Button
+                  ref={intake}
+                  type="button"
+                  className="ui-control"
+                  variant="outline"
+                  onClick={() => {
+                    setOutput(false);
+                    setNotice('');
+                    setPanel('import');
+                  }}
+                >
+                  <FileInput aria-hidden />
+                  {m.cite_intake_open({}, o)}
+                </Button>
+              )}
+              <Button
+                ref={compare}
+                type="button"
+                className="ui-control"
+                variant="outline"
+                onClick={() => setPanel('compare')}
+              >
+                <GitCompareArrows aria-hidden />
+                {m.cite_history_compare({}, o)}
+              </Button>
+            </div>
           )}
         </div>
         {populated && (
