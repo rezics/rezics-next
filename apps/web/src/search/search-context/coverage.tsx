@@ -2,7 +2,12 @@ import { isConditionEntityIdentifier } from '../condition-entity';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../../resource-details';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import type { Labels } from '../../subject/public-labels';
+import { bookConditions, bookCriteriaType, isBookCount, isBookCountRange } from '../book-criteria-model';
+import { countRangeLabel, tagLabels, useBookTagLabels } from '../book-criteria';
+import { conditionConceptSuggestionFilter } from '../condition-concept-model';
+import { searchRequiresCurrentReader } from '../scoped-search-lifetime';
 import { conditionPresetCatalogue } from '../condition-preset-model';
 import { ConditionPresetName, ConditionPresetInspection } from '../condition-preset';
 import { requestLanguages } from '../../kernel/languages';
@@ -27,6 +32,22 @@ import { searchQuantityUnitText } from '../condition-quantity';
 
 const refreshClass = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere ui-touch-target';
 
+type CriteriaProps = {
+  state: SearchLoaderDeps;
+  data: Pick<
+    SearchPageData,
+    | 'conditionMetadata'
+    | 'hitTypes'
+    | 'typeLabels'
+    | 'typeChoices'
+    | 'selectedFacetLabels'
+    | 'refinementApplicability'
+    | 'discovery'
+  >;
+  locale: string;
+  bookTagNames?: Labels | undefined;
+};
+
 /** Result context always consumes the executed state, independently of the editable form. */
 export function SearchCoverage({
   state,
@@ -39,11 +60,11 @@ export function SearchCoverage({
   onFocus,
   actions,
   analysis,
-}: {
-  state: SearchLoaderDeps;
-  data: Pick<SearchPageData, 'conditionMetadata' | 'hitTypes' | 'typeLabels' | 'typeChoices' | 'selectedFacetLabels'>;
+  savedSearch,
+  bookTagNames,
+}: CriteriaProps & {
+  savedSearch?: boolean;
   observation: { as_of: string; freshness?: unknown };
-  locale: string;
   refreshHref?: string;
   onRefresh?: (() => void) | undefined;
   refreshRef?: Ref<HTMLButtonElement> | undefined;
@@ -52,6 +73,102 @@ export function SearchCoverage({
   analysis?: ReactNode;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
+  const freshness = resultFreshness(observation.freshness, observation.as_of);
+  const [open, setOpen] = useState(false);
+  const indexStatus = (
+    <p role="status" className="w-full">
+      {freshness.state === 'current'
+        ? m.search_context_current({}, options)
+        : freshness.state === 'catching-up'
+          ? m.search_context_catching_up({}, options)
+          : m.search_context_unavailable({}, options)}
+    </p>
+  );
+  const showStatus = freshness.state === 'catching-up';
+  return (
+    <div
+      data-search-coverage
+      className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere] has-[>details[open]]:w-full"
+    >
+      {showStatus && indexStatus}
+      <details
+        className="min-w-0 open:w-full"
+        onToggle={savedSearch ? (event) => setOpen(event.currentTarget.open) : undefined}
+      >
+        <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center rounded-sm underline underline-offset-4 focus-visible:ring-2 ui-touch-target">
+          {m.search_context_about({}, options)}
+        </NativeDisclosureSummary>
+        <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
+          <div className="flex min-w-0 flex-wrap items-start gap-2 text-foreground [&_[data-search-link-preview]]:order-none">
+            {actions}
+            {onRefresh && !state.cursor ? (
+              <Button
+                type="button"
+                variant="outline"
+                className={refreshClass}
+                ref={refreshRef}
+                onClick={(event) => {
+                  onFocus?.(event.currentTarget);
+                  onRefresh();
+                }}
+              >
+                {m.search_context_refresh({}, options)}
+              </Button>
+            ) : refreshHref ? (
+              <a href={refreshHref} className={cn(buttonVariants({ variant: 'outline' }), refreshClass)}>
+                {m.search_context_refresh({}, options)}
+              </a>
+            ) : null}
+          </div>
+          {analysis}
+          {!showStatus && indexStatus}
+          {savedSearch ? (
+            open && <SavedSearchCriteria state={state} data={data} locale={locale} />
+          ) : (
+            <SearchCriteria state={state} data={data} locale={locale} bookTagNames={bookTagNames} />
+          )}
+        </div>
+      </details>
+    </div>
+  );
+}
+
+// Mount only while the ready Feed explanation is open. Reopening must not reuse withdrawn names.
+function SavedSearchCriteria({ state, data, locale }: CriteriaProps) {
+  const book = bookCriteriaType(state) === 'schema:Book' && !searchRequiresCurrentReader(state);
+  const statement = (
+    data.refinementApplicability ?? (data.discovery?.status === 'ready' ? data.discovery.page.applicability : undefined)
+  )?.statement;
+  const names = useBookTagLabels(
+    bookConditions(book ? state.condition : undefined).tags,
+    book &&
+      !!data.conditionMetadata?.digest &&
+      (statement === 'all' || statement === 'partial') &&
+      !!conditionConceptSuggestionFilter(data.conditionMetadata),
+  );
+  return <SearchCriteria state={state} data={data} locale={locale} bookTagNames={names} />;
+}
+
+export function searchSortLabel(sort: SearchPageData['sort'], options: { locale: (typeof locales)[number] }) {
+  return {
+    relevance: m.search_sort_relevance,
+    rating: m.search_sort_rating,
+    distance: m.search_sort_distance,
+  }[sort]({}, options);
+}
+
+/** Keep the editable Feed name separate from the executed Search explanation. */
+export function SearchCriteria({
+  state,
+  data,
+  locale,
+  bookTagNames,
+  confirmation,
+}: CriteriaProps & { confirmation?: boolean }) {
+  const options = { locale: locales.find((value) => value === locale) ?? 'en' };
+  const book = bookTagNames && !searchRequiresCurrentReader(state) && bookCriteriaType(state);
+  const tags = bookConditions(book === 'schema:Book' ? state.condition : undefined).tags;
+  const tagLabel = bookTagNames && tagLabels(tags, bookTagNames, options);
   const unitMessages = {
     missing: () => m.search_quantity_unit_missing({}, options),
     unitless: () => m.search_quantity_unitless_count({}, options),
@@ -59,7 +176,6 @@ export function SearchCoverage({
     notAdmitted: (unit: string) => m.search_quantity_unit_not_admitted({ unit }, options),
     unavailable: (unit: string) => m.search_quantity_unit_label_unavailable({ unit }, options),
   };
-  const freshness = resultFreshness(observation.freshness, observation.as_of);
   const scope = state.resourceScope;
   const localized = (labels: Record<string, string> | undefined, id: string, peers?: readonly string[]) => {
     const label = localizedLabel(labels ?? {}, locale);
@@ -97,6 +213,7 @@ export function SearchCoverage({
     );
   };
   const presentation: PredicatePresentation = {
+    ...(tagLabel && { clauseLabels: new Map(tags.map((tag) => [tag.clause, tagLabel(tag)])) }),
     property: propertyName,
     catalogueType,
     discoveryType,
@@ -149,174 +266,156 @@ export function SearchCoverage({
         ? m.search_context_scope_filtered({}, options)
         : m.header_search_global({}, options);
   const technicalLanguages = languages.join(', ');
-  const indexStatus = (
-    <p role="status" className="w-full">
-      {freshness.state === 'current'
-        ? m.search_context_current({}, options)
-        : freshness.state === 'catching-up'
-          ? m.search_context_catching_up({}, options)
-          : m.search_context_unavailable({}, options)}
+  const preferences = (
+    <p>
+      {m.search_context_languages(
+        {
+          languages: languages.length
+            ? languages.map((tag) => languageDisplayName(tag, locale)).join(', ')
+            : m.search_context_default_languages({}, options),
+        },
+        options,
+      )}
     </p>
   );
-  const showStatus = freshness.state === 'catching-up';
   return (
-    <div
-      data-search-coverage
-      className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere] has-[>details[open]]:w-full"
-    >
-      {showStatus && indexStatus}
-      <details className="min-w-0 open:w-full">
-        <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center rounded-sm underline underline-offset-4 focus-visible:ring-2 ui-touch-target">
-          {m.search_context_about({}, options)}
-        </NativeDisclosureSummary>
-        <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
-          <div className="flex min-w-0 flex-wrap items-start gap-2 text-foreground [&_[data-search-link-preview]]:order-none">
-            {actions}
-            {onRefresh && !state.cursor ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={refreshClass}
-                ref={refreshRef}
-                onClick={(event) => {
-                  onFocus?.(event.currentTarget);
-                  onRefresh();
-                }}
-              >
-                {m.search_context_refresh({}, options)}
-              </Button>
-            ) : refreshHref ? (
-              <a href={refreshHref} className={cn(buttonVariants({ variant: 'outline' }), refreshClass)}>
-                {m.search_context_refresh({}, options)}
-              </a>
-            ) : null}
-          </div>
-          {analysis}
-          {!showStatus && indexStatus}
-          {state.query && <p>{m.search_context_query({ query: state.query }, options)}</p>}
-          <p>
-            {m.search_context_scope({ scope: scopeText }, options)}
-            {scope && (
+    <>
+      {state.query && (
+        <p className={confirmation ? 'font-medium' : undefined}>
+          {m.search_context_query({ query: state.query }, options)}
+        </p>
+      )}
+      {!confirmation && (
+        <p>
+          {m.search_context_scope({ scope: scopeText }, options)}
+          {scope && (
+            <>
+              {' '}
+              <ResourceIdentifier value={scope.id} locale={locale} label={scopeText} />
+            </>
+          )}
+        </p>
+      )}
+      {!confirmation && preferences}
+      {state.type && !confirmation && (
+        <p>
+          {m.search_context_catalogue_type({}, options)} {catalogueType(state.type)}
+        </p>
+      )}
+      {!!state.kinds?.length && (
+        <p>
+          {m.search_context_exact_type({}, options)}{' '}
+          {state.kinds.map((id, index) => (
+            <span key={id}>
+              {index ? ', ' : ''}
+              {discoveryType(id)}
+            </span>
+          ))}
+        </p>
+      )}
+      <ul className="min-w-0 break-words empty:hidden">
+        {Object.entries(state.facets).map(([propertyId, values]) => (
+          <li key={propertyId}>
+            {propertyName(propertyId)}:{' '}
+            {values.map((item, index) => (
+              <span key={index}>
+                {index ? ', ' : ''}
+                {value(propertyId, item)}
+              </span>
+            ))}
+          </li>
+        ))}
+        {Object.entries(state.ranges ?? {}).map(([propertyId, range]) => (
+          <li key={propertyId}>
+            {book && isBookCount(propertyId) && isBookCountRange(range) ? (
+              countRangeLabel(propertyId, range, options, false).text
+            ) : (
               <>
-                {' '}
-                <ResourceIdentifier value={scope.id} locale={locale} label={scopeText} />
+                {propertyName(propertyId)}: {rangeDescription(range, locale, (unit) => unitText(propertyId, unit))}
               </>
             )}
-          </p>
-          <p>
-            {m.search_context_languages(
-              {
-                languages: languages.length
-                  ? languages.map((tag) => languageDisplayName(tag, locale)).join(', ')
-                  : m.search_context_default_languages({}, options),
-              },
-              options,
+          </li>
+        ))}
+      </ul>
+      {state.condition && (
+        <PredicateDescription
+          value={state.condition}
+          locale={locale}
+          presentation={presentation}
+          unitText={unitText}
+          saved={saved}
+        />
+      )}
+      {resourcePredicate && (
+        <PredicateDescription
+          value={resourcePredicate}
+          locale={locale}
+          presentation={presentation}
+          unitText={unitText}
+          saved={saved}
+        />
+      )}
+      {invalidPredicate && <p>{m.search_context_predicate_unavailable({}, options)}</p>}
+      {!confirmation && state.cursor && <p>{m.search_context_refresh_help({}, options)}</p>}
+      <div className={confirmation ? 'flex items-start gap-2 pt-1 text-muted-foreground' : 'contents'}>
+        {confirmation && (
+          <div className="min-w-0 flex-1">
+            <p>
+              {state.type && <>{catalogueType(state.type)} · </>}
+              {m.search_sort_label({}, options)} · {searchSortLabel(state.sort ?? 'relevance', options)}
+            </p>
+            {preferences}
+          </div>
+        )}
+        <ResourceDetails label={m.search_context_technical_details({}, options)} locale={locale}>
+          <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
+            {state.type && (
+              <p>
+                {m.search_context_catalogue_type({}, options)} {reference(state.type)}
+              </p>
             )}
-          </p>
-          {state.type && (
-            <p>
-              {m.search_context_catalogue_type({}, options)} {catalogueType(state.type)}
-            </p>
-          )}
-          {!!state.kinds?.length && (
-            <p>
-              {m.search_context_exact_type({}, options)}{' '}
-              {state.kinds.map((id, index) => (
-                <span key={id}>
-                  {index ? ', ' : ''}
-                  {discoveryType(id)}
-                </span>
-              ))}
-            </p>
-          )}
-          <ul className="min-w-0 break-words empty:hidden">
-            {Object.entries(state.facets).map(([propertyId, values]) => (
-              <li key={propertyId}>
-                {propertyName(propertyId)}:{' '}
-                {values.map((item, index) => (
-                  <span key={index}>
-                    {index ? ', ' : ''}
-                    {value(propertyId, item)}
+            {!!state.kinds?.length && (
+              <p>
+                {m.search_context_exact_type({}, options)}{' '}
+                {state.kinds.map((id) => (
+                  <span key={id} className="me-1">
+                    {reference(id)}
                   </span>
                 ))}
-              </li>
-            ))}
-            {Object.entries(state.ranges ?? {}).map(([propertyId, range]) => (
-              <li key={propertyId}>
-                {propertyName(propertyId)}: {rangeDescription(range, locale, (unit) => unitText(propertyId, unit))}
-              </li>
-            ))}
-          </ul>
-          {state.condition && (
-            <PredicateDescription
-              value={state.condition}
-              locale={locale}
-              presentation={presentation}
-              unitText={unitText}
-              saved={saved}
-            />
-          )}
-          {resourcePredicate && (
-            <PredicateDescription
-              value={resourcePredicate}
-              locale={locale}
-              presentation={presentation}
-              unitText={unitText}
-              saved={saved}
-            />
-          )}
-          {invalidPredicate && <p>{m.search_context_predicate_unavailable({}, options)}</p>}
-          {state.cursor && <p>{m.search_context_refresh_help({}, options)}</p>}
-          <ResourceDetails label={m.search_context_technical_details({}, options)} locale={locale}>
-            <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
-              {state.type && (
-                <p>
-                  {m.search_context_catalogue_type({}, options)} {reference(state.type)}
-                </p>
+              </p>
+            )}
+            <p>
+              {m.search_context_languages(
+                { languages: technicalLanguages || m.search_context_default_languages({}, options) },
+                options,
               )}
-              {!!state.kinds?.length && (
-                <p>
-                  {m.search_context_exact_type({}, options)}{' '}
-                  {state.kinds.map((id) => (
+            </p>
+            <ul className="min-w-0 space-y-1 empty:hidden">
+              {Object.entries(state.facets).map(([propertyId, values]) => (
+                <li key={propertyId}>
+                  {reference(propertyId)}:{' '}
+                  {values.map((id) => (
                     <span key={id} className="me-1">
-                      {reference(id)}
+                      {technicalValue(id)}
                     </span>
                   ))}
-                </p>
-              )}
-              <p>
-                {m.search_context_languages(
-                  { languages: technicalLanguages || m.search_context_default_languages({}, options) },
-                  options,
-                )}
-              </p>
-              <ul className="min-w-0 space-y-1 empty:hidden">
-                {Object.entries(state.facets).map(([propertyId, values]) => (
-                  <li key={propertyId}>
-                    {reference(propertyId)}:{' '}
-                    {values.map((id) => (
-                      <span key={id} className="me-1">
-                        {technicalValue(id)}
-                      </span>
-                    ))}
-                  </li>
-                ))}
-                {Object.entries(state.ranges ?? {}).map(([propertyId, range]) => (
-                  <li key={propertyId}>
-                    {reference(propertyId)}: <code className="break-all">{JSON.stringify(range)}</code>
-                  </li>
-                ))}
-              </ul>
-              {state.condition && (
-                <PredicateDescription value={state.condition} locale={locale} presentation={technicalPresentation} />
-              )}
-              {resourcePredicate && (
-                <PredicateDescription value={resourcePredicate} locale={locale} presentation={technicalPresentation} />
-              )}
-            </div>
-          </ResourceDetails>
-        </div>
-      </details>
-    </div>
+                </li>
+              ))}
+              {Object.entries(state.ranges ?? {}).map(([propertyId, range]) => (
+                <li key={propertyId}>
+                  {reference(propertyId)}: <code className="break-all">{JSON.stringify(range)}</code>
+                </li>
+              ))}
+            </ul>
+            {state.condition && (
+              <PredicateDescription value={state.condition} locale={locale} presentation={technicalPresentation} />
+            )}
+            {resourcePredicate && (
+              <PredicateDescription value={resourcePredicate} locale={locale} presentation={technicalPresentation} />
+            )}
+          </div>
+        </ResourceDetails>
+      </div>
+    </>
   );
 }
