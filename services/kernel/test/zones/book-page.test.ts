@@ -21,7 +21,7 @@ test('a saved Books route charges its selected preview and withholds forthcoming
           props: { id: 'works', title: { en: 'Works' }, types: ['schema:Book'], sort: 'name', limit: 6 },
         },
         {
-          type: 'BookTabs',
+          type: 'ListTabs',
           props: {
             id: 'activity',
             title: { en: 'Activity' },
@@ -42,7 +42,38 @@ test('a saved Books route charges its selected preview and withholds forthcoming
         })),
       ],
     };
-    input.configuration.pages = [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document }];
+    const games = ['name', 'collections'].map((sort) => ({
+      type: 'TypeList',
+      props: { id: sort, title: sort, types: ['schema:VideoGame'], sort, limit: 6 },
+    }));
+    const group = {
+      type: 'ListTabs',
+      props: { id: 'order', title: 'Games', active: 'name', children: games },
+    };
+    const preview = {
+      type: 'TypeList',
+      props: { id: 'novels', title: 'Novels', types: ['schema:Book'], sort: 'name', limit: 6 },
+    };
+    const feed = {
+      type: 'BookFeed',
+      props: { id: 'reviews', title: 'Reviews', order: 'recentReviews', source: 'novels', limit: 3 },
+    };
+    input.configuration.pages = [
+      { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document },
+      {
+        id: '20f52547-7eed-4860-b852-737129b14476',
+        route: 'games',
+        document: { root: { props: {} }, content: [group] },
+      },
+      {
+        id: '8b8d2dea-1cde-4349-bffc-4fb2e7a24547',
+        route: 'mixed',
+        document: {
+          root: { props: {} },
+          content: [preview, { ...group, props: { ...group.props, children: [...games, feed] } }],
+        },
+      },
+    ];
     const { id, revision } = await fixture.create(input);
     const url = '/v1/zones/' + id;
     const publication = await fixture.call(
@@ -74,6 +105,24 @@ test('a saved Books route charges its selected preview and withholds forthcoming
     expect(read.body.reads[plan.nodes.works!].body).toEqual({ subjects: [], next: null });
     const saved = await fixture.configuration(id);
     expect(saved.body.configuration.pages[0].document).toEqual(document);
+    // Neither the unrelated Work preview nor its inactive feed requires a classification read.
+    for (const route of ['games', 'mixed']) {
+      const choice = { target: { route }, selection: { tabs: { order: 'collections' } } };
+      const selected = await fixture.call('editor', 'POST', url + ':readPage', choice);
+      expect(selected.status, JSON.stringify(selected.body)).toBe(200);
+      expect(selected.body).not.toHaveProperty('classifications');
+      const active = planReads(platformRegistry, selected.body.document as CompositionDocument, { subject: null });
+      expect(active.nodes).toEqual(route === 'games' ? { collections: 'r0' } : { novels: 'r0', collections: 'r1' });
+      expect(Object.keys(selected.body.reads).sort()).toEqual(Object.keys(active.reads).sort());
+      const invalid = await fixture.call('editor', 'POST', url + ':readPage', {
+        ...choice,
+        selection: {
+          ...choice.selection,
+          filters: [{ node: 'collections', property: 'schema:genre', scheme: workId, concept: workId }],
+        },
+      });
+      expect(invalid.status).toBe(400);
+    }
   } finally {
     await fixture.close();
   }

@@ -17,7 +17,7 @@ export function zoneLists(page: ReceivedZonePage) {
     if (type === 'Slot' && props.name === 'personal') {
       for (const child of walkStructuralContent(platformRegistry, props.children)) hidden.add(child.props.id);
     }
-    if (type === 'BookTabs' && Array.isArray(props.children)) {
+    if (type === 'ListTabs' && Array.isArray(props.children)) {
       for (const child of props.children) {
         if (child.props.id === props.active) groups.set(child.props.id, props.id);
         else hidden.add(child.props.id);

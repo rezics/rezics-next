@@ -56,6 +56,7 @@ export function typeListItems(locale: string) {
   };
   return {
     label: m.bd_list_types({}, options),
+    defaultItemProps: { value: typeField.shortcuts[0]!.value },
     arrayFields: { value: typeField },
     getItemSummary: ({ value }: { value: string }) => {
       if (typeof value !== 'string' || !value) return typeField.label;

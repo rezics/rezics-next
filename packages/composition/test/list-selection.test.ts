@@ -4,28 +4,28 @@ import { Compile } from 'typebox/schema';
 import { bundledRelease } from '../../definitions/src/bundled.ts';
 import {
   BOOK_THEMED_PREVIEW_LIMIT,
-  BookSelectionError,
+  ListSelectionError,
   bookFeedFilter,
   compositionSchema,
   MAX_BOOK_FILTERS,
-  MAX_BOOK_GROUPS,
-  MAX_BOOK_TABS,
+  MAX_LIST_GROUPS,
+  MAX_LIST_TABS,
   PageContinuationError,
   PageReadLimitError,
-  parseBookSelection,
+  parseListSelection,
   planReads,
   readCost,
   platformRegistry,
-  selectBookPage,
+  selectListPage,
   validateComposition,
   validateDocumentFilters,
   walkStructuralContent,
   type BookEditorialProps,
   type BookFeedRead,
   type BookFilter,
-  type BookSelection,
-  type BookTab,
-  type BookTabsProps,
+  type ListSelection,
+  type ListTab,
+  type ListTabsProps,
   type BookTypeList,
   type CompositionDocument,
   type CompositionNode,
@@ -37,9 +37,13 @@ const list = (id: string, limit = 12, filter?: string): BookTypeList => ({
   type: 'TypeList',
   props: { id, title: { en: id }, types: ['schema:Book'], sort: 'name', limit, ...(filter ? { filter } : {}) },
 });
-const tabs = (id: string, ...children: BookTab[]) => ({
-  type: 'BookTabs',
-  props: { id, title: { en: id }, active: children[0]!.props.id, children } satisfies BookTabsProps,
+const native = (id: string, ...types: string[]): ListTab => ({
+  type: 'TypeList',
+  props: { id, title: id, types, sort: 'collections', limit: 6 },
+});
+const tabs = (id: string, ...children: ListTab[]) => ({
+  type: 'ListTabs',
+  props: { id, title: { en: id }, active: children[0]!.props.id, children } satisfies ListTabsProps,
 });
 const plan = (document: CompositionDocument, node?: string) =>
   planReads(platformRegistry, document, {
@@ -73,8 +77,8 @@ test('each group selects its own current list while all declarations remain visi
   const copy = structuredClone(document);
   expect(validateComposition(platformRegistry, document)).toEqual([]);
   expect(plan(document).nodes).toEqual({ a: 'r0', c: 'r1', e: 'r2' });
-  const selection: BookSelection = { tabs: { discover: 'b', completed: 'f' } };
-  const selected = selectBookPage(document, selection);
+  const selection: ListSelection = { tabs: { discover: 'b', completed: 'f' } };
+  const selected = selectListPage(document, selection);
   expect(plan(selected).nodes).toEqual({ b: 'r0', c: 'r1', f: 'r2' });
   expect(plan(selected, 'b').reads.r0).toMatchObject({ cursor: 'opaque', body: { limit: 6 } });
   expect(() => plan(selected, 'a')).toThrow(PageContinuationError);
@@ -84,15 +88,33 @@ test('each group selects its own current list while all declarations remain visi
   expect(document).toEqual(copy);
 });
 
+test('a list switch needs no Work catalogue and never grants a Work filter to another list', () => {
+  const games = native('games', 'schema:VideoGame');
+  const cast = native('cast', 'wd:Q95074');
+  const mixed = native('mixed', 'schema:Book', 'schema:VideoGame');
+  const document = page(tabs('media', games, mixed), tabs('people', cast, native('artists', 'schema:Person')));
+  expect(validateComposition(platformRegistry, document)).toEqual([]);
+  expect(validateDocumentFilters(platformRegistry, document, bundledRelease)).toEqual([]);
+  const selection = { tabs: { media: 'mixed', people: 'artists' } };
+  const selected = selectListPage(document, selection);
+  expect(plan(selected).nodes).toEqual({ mixed: 'r0', artists: 'r1' });
+  expect(plan(selected).reads.r0).toMatchObject({
+    body: { filter: { type: { in: ['schema:Book', 'schema:VideoGame'] } }, sort: 'collections' },
+  });
+  for (const node of ['games', 'cast', 'mixed', 'artists'])
+    expect(() => selectListPage(document, { ...selection, filters: [{ ...tag, node }] })).toThrow(ListSelectionError);
+  expect(() => selectListPage(document, { tabs: { media: 'artists' } })).toThrow(ListSelectionError);
+});
+
 test('a tag and a genre refine only the active work list, retaining its type, fixed predicate and native order', () => {
   const fixed = { statement: { property: 'schema:wordCount', range: { gte: 100, unit: '1' } } };
   const works = list('works', 20, JSON.stringify({ and: [fixed] }));
   works.props.sort = 'collections';
   works.props.paged = true;
-  const document = page(tabs('group', list('other'), works), list('sibling'));
+  const document = page(tabs('group', native('other', 'schema:VideoGame'), works), list('sibling'));
   const input = structuredClone(document);
   const selection = { tabs: { group: 'works' }, filters: [tag, genre] };
-  const selected = selectBookPage(document, selection);
+  const selected = selectListPage(document, selection);
   expect(validateComposition(platformRegistry, selected)).toEqual([]);
   expect(validateDocumentFilters(platformRegistry, selected, bundledRelease)).toEqual([]);
   expect(plan(selected).reads).toEqual({
@@ -113,7 +135,7 @@ test('a tag and a genre refine only the active work list, retaining its type, fi
     },
     r1: { kind: 'search', body: { limit: 12, sort: 'name', filter: { type: { in: ['schema:Book'] } } } },
   });
-  expect(plan(selectBookPage(document, { ...selection, filters: [genre, tag] }))).toEqual(plan(selected));
+  expect(plan(selectListPage(document, { ...selection, filters: [genre, tag] }))).toEqual(plan(selected));
   expect(selection.filters).toEqual([tag, genre]);
   expect(document).toEqual(input);
 });
@@ -151,10 +173,10 @@ test('reject foreign groups, inactive lists, mixed types, incompatible nodes and
       { scheme: '' },
     ].map((change) => ({ filters: [{ ...tag, node: 'other', ...change }] })),
   ])
-    expect(() => selectBookPage(document, request)).toThrow(BookSelectionError);
-  expect(() => parseBookSelection({ filters: [tag, tag] })).toThrow(BookSelectionError);
-  const keys = Object.fromEntries(Array.from({ length: MAX_BOOK_GROUPS + 1 }, (_, i) => ['g' + i, 'a']));
-  expect(() => parseBookSelection({ tabs: keys })).toThrow(BookSelectionError);
+    expect(() => selectListPage(document, request)).toThrow(ListSelectionError);
+  expect(() => parseListSelection({ filters: [tag, tag] })).toThrow(ListSelectionError);
+  const keys = Object.fromEntries(Array.from({ length: MAX_LIST_GROUPS + 1 }, (_, i) => ['g' + i, 'a']));
+  expect(() => parseListSelection({ tabs: keys })).toThrow(ListSelectionError);
 });
 
 test('fixed filters still require release admission on inactive tabs and refinements cannot overflow the grammar', () => {
@@ -166,10 +188,10 @@ test('fixed filters still require release admission on inactive tabs and refinem
     list('works', 1, JSON.stringify({ and: Array.from({ length: 31 }, () => ({ saved: 'books/works' })) })),
   );
   expect(validateComposition(platformRegistry, full)).toEqual([]);
-  expect(() => selectBookPage(full, { filters: [tag] })).toThrow(BookSelectionError);
+  expect(() => selectListPage(full, { filters: [tag] })).toThrow(ListSelectionError);
 });
 
-test('tab declarations are bounded, closed and point to a local work list', () => {
+test('tab declarations are bounded, closed and point to a direct list', () => {
   const group = tabs('group', list('a'), list('b'));
   for (const change of [
     { active: 'other' },
@@ -179,9 +201,8 @@ test('tab declarations are bounded, closed and point to a local work list', () =
     { children: [list('a')] },
     { children: [list('a'), list('a')] },
     { children: [list('a'), { type: 'Text', props: { id: 'text', text: 'other' } }] },
-    { children: [list('a'), { type: 'TypeList', props: { ...list('edition').props, types: ['bf:Instance'] } }] },
     { children: [list('a'), tabs('nested', list('c'), list('d'))] },
-    { children: [list('a'), ...Array.from({ length: MAX_BOOK_TABS }, (_, i) => list('x' + i))] },
+    { children: [list('a'), ...Array.from({ length: MAX_LIST_TABS }, (_, i) => list('x' + i))] },
   ])
     expect(
       validateComposition(platformRegistry, page({ ...group, props: { ...group.props, ...change } })).length,
@@ -196,14 +217,14 @@ test('the most expensive combination may require moving a shared read to a diffe
   const over = page(...groups, ...fixed, list('one', 1));
   expect(Object.keys(plan(over).reads)).toHaveLength(6);
   expect(validateComposition(platformRegistry, over)).toEqual(limit);
-  expect(() => plan(selectBookPage(over, { tabs: { first: 'b' } }))).toThrow(PageReadLimitError);
+  expect(() => plan(selectListPage(over, { tabs: { first: 'b' } }))).toThrow(PageReadLimitError);
 });
 
 test('all independent choices count toward the distinct-read limit without enumerating the product', () => {
-  const groups = Array.from({ length: MAX_BOOK_GROUPS }, (_, g) =>
+  const groups = Array.from({ length: MAX_LIST_GROUPS }, (_, g) =>
     tabs(
       'g' + g,
-      ...Array.from({ length: MAX_BOOK_TABS }, (_, i) =>
+      ...Array.from({ length: MAX_LIST_TABS }, (_, i) =>
         list(`g${g}-t${i}`, 1, i === 0 ? undefined : JSON.stringify({ saved: `books/g${g}-t${i}` })),
       ),
     ),
@@ -218,11 +239,11 @@ test('a refinement or cursor splitting a previously shared read must fit the cur
   const document = page(...[24, 23, 22, 21, 20, 18].map((n) => list('n' + n, n)), list('works', 24));
   expect(validateComposition(platformRegistry, document)).toEqual([]);
   expect(() => plan(document, 'works')).toThrow(PageReadLimitError);
-  expect(() => plan(selectBookPage(document, { filters: [tag] }))).toThrow(PageReadLimitError);
+  expect(() => plan(selectListPage(document, { filters: [tag] }))).toThrow(PageReadLimitError);
 });
 
 test('a feed tab inherits its standalone work list even when it precedes the source', () => {
-  const feed: BookTab = {
+  const feed: ListTab = {
     type: 'BookFeed',
     props: { id: 'updates', source: 'works', title: 'Latest chapters', order: 'latestChapters', limit: 6 },
   };
@@ -230,7 +251,7 @@ test('a feed tab inherits its standalone work list even when it precedes the sou
   const document = page(group, list('works'));
   expect(validateComposition(platformRegistry, document)).toEqual([]);
   expect(plan(document).nodes).toEqual({ browse: 'r0', works: 'r0' });
-  const selected = selectBookPage(document, { tabs: { serial: 'updates' }, filters: [tag] });
+  const selected = selectListPage(document, { tabs: { serial: 'updates' }, filters: [tag] });
   const { reads, nodes } = plan(selected);
   expect(nodes).toEqual({ updates: 'r0', works: 'r1' });
   const read = reads.r0;
@@ -239,11 +260,11 @@ test('a feed tab inherits its standalone work list even when it precedes the sou
   expect(bookFeedFilter(selected, read)).toEqual(reads.r1.body.filter);
   expect(() => plan(selected, 'updates')).toThrow(PageContinuationError);
   expect(() =>
-    selectBookPage(document, {
+    selectListPage(document, {
       tabs: { serial: 'updates' },
       filters: [{ ...tag, node: 'updates' }],
     }),
-  ).toThrow(BookSelectionError);
+  ).toThrow(ListSelectionError);
   for (const source of ['missing', 'browse']) {
     const invalid = page(tabs('serial', list('browse'), { ...feed, props: { ...feed.props, source } }));
     expect(validateComposition(platformRegistry, invalid)).toEqual([
@@ -271,13 +292,24 @@ test('all editorial slots share one UTC schedule and charge at most one selected
   ]);
 });
 
-test('the exported schema binds a tab to a bounded node key and retains the editor text control', () => {
-  const group = tabs('group', list('a'), list('b'));
+test('schema and composition keep geography outside list tabs, including inactive choices', () => {
+  const group = tabs('group', native('games', 'schema:VideoGame'), native('editions', 'bf:Instance'));
   const validator = Compile(compositionSchema(platformRegistry) as never);
   expect(validator.Check(page(group))).toBe(true);
+  expect(validateComposition(platformRegistry, page(group))).toEqual([]);
+  const geo = { window: { kind: 'radius', center: [0, 0], radiusMeters: 500 } };
+  const nearby = { type: 'TypeList', props: { ...list('nearby').props, geo } };
+  expect(validateComposition(platformRegistry, page(nearby))).toEqual([]);
+  expect(() => selectListPage(page(nearby), { filters: [{ ...tag, node: 'nearby' }] })).toThrow(ListSelectionError);
+  const withGeo = page({ ...group, props: { ...group.props, children: [list('games'), nearby] } });
+  expect(validator.Check(withGeo)).toBe(false);
+  expect(validateComposition(platformRegistry, withGeo)).toContainEqual({
+    pointer: '/content/0/props/children/1',
+    code: 'invalid',
+  });
   expect(validator.Check(page({ ...group, props: { ...group.props, active: 'a/b' } }))).toBe(false);
   expect(validator.Check(page(tabs('group', list('a'))))).toBe(false);
-  const component = platformRegistry.components.find((item) => item.type === 'BookTabs');
+  const component = platformRegistry.components.find((item) => item.type === 'ListTabs');
   expect(component?.props).toMatchObject({ properties: { active: { '~safety': 'plainText', maxLength: 64 } } });
 });
 
@@ -331,7 +363,7 @@ test('editorial slots include chapter targets, linked Collections and each nativ
 });
 
 test('only the active feed is charged at runtime, and the largest reachable plan must fit at publication', () => {
-  const feed = (id: string, order: BookFeedRead['order']): BookTab => ({
+  const feed = (id: string, order: BookFeedRead['order']): ListTab => ({
     type: 'BookFeed',
     props: { id, source: 'works', title: id, order, limit: 12 },
   });
@@ -340,7 +372,7 @@ test('only the active feed is charged at runtime, and the largest reachable plan
     list('fixed-' + i, 24, JSON.stringify({ saved: 'books/list-' + i })),
   );
   const full = page(list('works', 8), ...fixed, group);
-  const select = (document: CompositionDocument) => selectBookPage(document, { tabs: { discovery: 'updates' } });
+  const select = (document: CompositionDocument) => selectListPage(document, { tabs: { discovery: 'updates' } });
   const slots = (document: CompositionDocument) =>
     Object.values(plan(document).reads).reduce((total, read) => total + readCost(read), 0);
   expect(slots(full)).toBe(116);

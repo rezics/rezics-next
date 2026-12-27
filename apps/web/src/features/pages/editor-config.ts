@@ -2,6 +2,8 @@ import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import {
   APPEARANCE,
   UI_LOCALES,
+  isBookList,
+  isListTab,
   pickText,
   platformRegistry,
   validateComposition,
@@ -158,10 +160,9 @@ function fieldFor(schema: Schema, component: string, prop: string, locale = 'en'
       type: 'array',
       ...(component === 'TypeList' && prop === 'types'
         ? typeListItems(locale)
-        : { arrayFields: { value: { type: 'text' } } }),
+        : { arrayFields: { value: { type: 'text' } }, defaultItemProps: { value: 'schema:name' } }),
       ...(schema.minItems !== undefined ? { min: schema.minItems } : {}),
       ...(schema.maxItems !== undefined ? { max: schema.maxItems } : {}),
-      defaultItemProps: { value: 'schema:name' },
     };
   }
 
@@ -211,6 +212,7 @@ function defaultFor(schema: Schema, component: string, prop: string, locale: str
   if (curie(schema)) return 'schema:name';
   if (subjectId(schema)) return '00000000-0000-8000-8000-000000000000';
   if (curieArray(schema)) {
+    if (component === 'TypeList' && prop === 'types') return [typeListItems(locale).defaultItemProps];
     const count = Math.max(0, schema.minItems ?? 0);
     if (schema.maxItems !== undefined && count > schema.maxItems) {
       throw new TypeError(`No valid default for ${component}.${prop}`);
@@ -387,7 +389,7 @@ function transformNode(
   };
 }
 
-function bookChoices(nodes: Pick<EditorNode, 'props'>[], locale: string) {
+function listChoices(nodes: Pick<EditorNode, 'props'>[], locale: string) {
   const options = presentationMessageOptions(locale);
   const choices = nodes
     .filter(({ props }) => props.id)
@@ -396,7 +398,7 @@ function bookChoices(nodes: Pick<EditorNode, 'props'>[], locale: string) {
       const name = title && pickText(title, locale).text.trim();
       const order = bookOrderLabels(locale)[props.order as keyof ReturnType<typeof bookOrderLabels>];
       const sort = listOrderLabels(locale)[props.sort as keyof ReturnType<typeof listOrderLabels>];
-      return { value: props.id as string, label: name || order || sort || m.bd_list_book({}, options) };
+      return { value: props.id as string, label: name || order || sort || m.curation_type({}, options) };
     });
   const peers = identityPeers(
     choices,
@@ -409,31 +411,26 @@ function bookChoices(nodes: Pick<EditorNode, 'props'>[], locale: string) {
   }));
 }
 
-/** The source must be an independent, non-geographic Work list on this page. */
-export function bookSources(registry: CompositionRegistry, document: CompositionDocument, locale: string) {
+function independentLists(registry: CompositionRegistry, document: CompositionDocument) {
   const independent = {
     ...registry,
-    components: registry.components.filter(({ type }) => type !== 'BookTabs'),
+    components: registry.components.filter(({ type }) => type !== 'ListTabs'),
   };
-  const sources = [...walkStructuralContent(independent, document.content)].filter(
-    ({ type, props }) =>
-      type === 'TypeList' &&
-      Array.isArray(props.types) &&
-      props.types.length === 1 &&
-      props.types[0] === 'schema:Book' &&
-      props.geo === undefined,
+  return [...walkStructuralContent(independent, document.content)].filter(
+    (node) => node.type === 'TypeList' && isListTab(node),
   );
-  return bookChoices(sources, locale);
 }
 
-export function bookTabChoices(children: unknown, locale: string) {
+/** The source must be an independent, non-geographic Work list on this page. */
+export function bookSources(registry: CompositionRegistry, document: CompositionDocument, locale: string) {
+  return listChoices(independentLists(registry, document).filter(isBookList), locale);
+}
+
+export function listTabChoices(children: unknown, locale: string) {
   if (!Array.isArray(children)) return [];
-  const tabs = (children as EditorNode[]).filter(({ type, props }) => {
-    if (type === 'BookFeed') return true;
-    const types = props.types;
-    return type === 'TypeList' && Array.isArray(types) && types.length === 1 && types[0]?.value === 'schema:Book';
-  });
-  return bookChoices(tabs, locale);
+  // Normalize Puck's type rows and cleared optional JSON fields just as Save does.
+  const tabs = toComposition({ root: { props: {} }, content: children }).content.filter(isListTab);
+  return listChoices(tabs, locale);
 }
 
 export function bookOrderLabels(locale: string): Record<BookFeedRead['order'], string> {
@@ -460,7 +457,11 @@ export function listOrderLabels(locale: string) {
 
 type EditorComponent = Omit<ComponentConfig, 'render'> & { render: () => null };
 
-function bookTabs(locale: string): EditorComponent {
+function listTabs(
+  registry: CompositionRegistry,
+  locale: string,
+  currentDocument?: () => CompositionDocument,
+): EditorComponent {
   const language = UI_LOCALES.find((item) => item === locale) ?? 'en';
   const options = presentationMessageOptions(locale);
   const active = bookReference(
@@ -468,16 +469,6 @@ function bookTabs(locale: string): EditorComponent {
     m.bd_order_choose_tab({}, options),
     m.bd_order_add_tab({}, options),
   );
-  const list = (sort: 'name' | 'collections') => ({
-    type: 'TypeList',
-    props: {
-      id: crypto.randomUUID(),
-      title: Object.fromEntries(UI_LOCALES.map((key) => [key, listOrderLabels(key)[sort]])),
-      types: [{ value: 'schema:Book' }],
-      sort,
-      limit: 6,
-    },
-  });
   return {
     label: m.bd_canvas_tabs({}, options),
     fields: {
@@ -487,11 +478,27 @@ function bookTabs(locale: string): EditorComponent {
     },
     // Puck preserves supplied child IDs on insertion. Issue a fresh pair for every group.
     get defaultProps() {
-      const first = list('name');
-      return { title: { [language]: '' }, active: first.props.id, children: [first, list('collections')] };
+      const source = currentDocument && independentLists(registry, currentDocument())[0]?.props;
+      const types = source?.types ?? [typeListItems(locale).defaultItemProps.value];
+      const children = (['name', 'collections'] as const).map((sort) => ({
+        type: 'TypeList',
+        props: {
+          id: crypto.randomUUID(),
+          title: Object.fromEntries(UI_LOCALES.map((key) => [key, listOrderLabels(key)[sort]])),
+          types,
+          ...(source?.filter === undefined ? {} : { filter: source.filter }),
+          sort,
+          limit: 6,
+        },
+      }));
+      return {
+        title: { [language]: '' },
+        active: children[0]!.props.id,
+        children: fromComposition({ root: { props: {} }, content: children }, registry).content,
+      };
     },
     resolveFields({ props }, { fields }) {
-      return { ...fields, active: { ...active, options: bookTabChoices(props.children, locale) } };
+      return { ...fields, active: { ...active, options: listTabChoices(props.children, locale) } };
     },
     permissions: { duplicate: false },
     render: () => null,
@@ -510,8 +517,8 @@ export function editorConfig(
   const components: Record<string, unknown> = {};
   for (const component of registry.components) {
     const schema = asSchema(component.props);
-    if (component.type === 'BookTabs') {
-      components[component.type] = bookTabs(locale);
+    if (component.type === 'ListTabs') {
+      components[component.type] = listTabs(registry, locale, currentDocument);
       continue;
     }
     const fields: Record<string, unknown> = {};

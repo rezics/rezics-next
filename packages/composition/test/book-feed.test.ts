@@ -30,7 +30,7 @@ test('a feed can precede its list and uses the full selected predicate, independ
 test('missing, mixed, edition, geographic and tab-dependent populations never fall back to all books', () => {
   const geographic = list(['schema:Book']);
   geographic.props.geo = {};
-  const tab = { type: 'BookTabs', props: { id: 'tabs', children: [list(['schema:Book'])] } };
+  const tab = { type: 'ListTabs', props: { id: 'tabs', children: [list(['schema:Book'])] } };
   for (const children of [[], [list(['schema:Book', 'bf:Instance'])], [list(['bf:Instance'])], [geographic], [tab]]) {
     const document = page(children);
     expect(validateBookFeedSources(document)).toEqual([{ pointer: '/content/0/props/source', code: 'invalid' }]);

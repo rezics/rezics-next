@@ -1,30 +1,28 @@
-import type { CompositionNode } from '@rezics/composition';
+import { isBookList } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { LinkIcon } from 'lucide-react';
 import { useId, useState } from 'react';
+import { topicSelection } from '../feeds/topics';
+import { zoneLists } from '../feeds/zone-lists';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import type { ReceivedZonePage } from './receive';
 import { matchesBookFilter, zoneVisitHref, type ZoneVisit } from './visit';
 
 /** Rebuild a single public list from the currently disclosed choices. Never forward a reader cursor. */
-export function bookFilterShareHref(
-  { visit, page, nodes }: { visit: ZoneVisit; page: ReceivedZonePage; nodes: ReadonlyMap<string, CompositionNode> },
-  node: string,
-) {
+export function bookFilterShareHref({ visit, page }: { visit: ZoneVisit; page: ReceivedZonePage }, node: string) {
   if (page.zone.visibility !== 'public' || visit.target.kind !== 'route') return;
-  const route = visit.target.route;
-  if (!page.zone.navigation.some((item) => item.route === route)) return;
   const filters = visit.selection?.filters?.filter((term) => term.node === node);
   if (!filters?.length || !filters.every((term) => page.classifications?.some((item) => matchesBookFilter(term, item))))
     return;
-  const parent = [...nodes.values()].find((item) => item.type === 'BookTabs' && item.props.active === node);
+  const source = zoneLists(page).get(node);
+  if (!source || !isBookList(source.list) || source.zone.route !== visit.target.route) return;
   return zoneVisitHref({
     locale: visit.locale,
     zoneId: page.zone.id,
     target: visit.target,
-    selection: { filters, ...(parent ? { tabs: { [parent.props.id]: node } } : {}) },
+    selection: topicSelection(source.zone, filters),
     focus: node,
   });
 }

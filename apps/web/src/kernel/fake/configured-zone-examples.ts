@@ -1,10 +1,10 @@
 import {
-  BookSelectionError,
+  ListSelectionError,
   parsePublicPageFilter,
   pickText,
   planReads,
   platformRegistry,
-  selectBookPage,
+  selectListPage,
   zonePageIndex,
   type ZoneConfiguration,
 } from '@rezics/composition';
@@ -145,9 +145,9 @@ export function readExample(id: string, input: ZonePageRequest) {
   if (!page) return { status: 404, code: 'not_found' };
   let document;
   try {
-    document = selectBookPage(page.document, input.selection);
+    document = selectListPage(page.document, input.selection);
   } catch (error) {
-    if (error instanceof BookSelectionError) return { status: 400, code: 'invalid_request' };
+    if (error instanceof ListSelectionError) return { status: 400, code: 'invalid_request' };
     throw error;
   }
   const plan = planReads(platformRegistry, document, { subject: null });

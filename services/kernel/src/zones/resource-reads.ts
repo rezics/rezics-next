@@ -114,7 +114,7 @@ function bookContinuation(
     list.props.sort !== preview.props.sort ||
     destination.some(
       ({ type, props }) =>
-        type === 'BookTabs' &&
+        type === 'ListTabs' &&
         Array.isArray(props.children) &&
         props.children.includes(list) &&
         props.active !== list.props.id,

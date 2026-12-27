@@ -3,6 +3,7 @@ import type { ZoneSlotProjection } from './slots';
 import { TermIdentity } from './term-identity';
 import {
   bookFeedFilter,
+  isListTab,
   MAX_BOOK_FILTERS,
   platformRegistry,
   walkStructuralContent,
@@ -40,7 +41,7 @@ import {
   appliesBookFilters,
   bookCollectionRow,
   bookFilterHref,
-  bookTabHref,
+  listTabHref,
   matchesBookFilter,
   zoneListMemberHref,
   zoneVisitHref,
@@ -74,7 +75,7 @@ export function bookPageContext(
   for (const node of walkStructuralContent(platformRegistry, page.document.content)) {
     nodes.set(node.props.id, node);
     if (
-      node.type === 'BookTabs' ||
+      node.type === 'ListTabs' ||
       node.type === 'BookEditorial' ||
       node.type === 'BookFeed' ||
       (node.type === 'TypeList' &&
@@ -391,18 +392,19 @@ function BookList(props: Record<string, unknown>) {
   );
 }
 
-function BookTabs(props: Record<string, unknown>) {
+function ListTabs(props: Record<string, unknown>) {
   const context = useContext(Books);
+  const overview = useContext(OverviewContext);
   const group = String(props.id);
   const children = context?.nodes.get(group)?.props.children;
   if (!context || !Array.isArray(children)) return null;
   const { visit } = context;
   const title = pageText(props.title, visit.locale);
-  const lists = children.filter(
-    (child): child is CompositionNode => child.type === 'TypeList' || child.type === 'BookFeed',
-  );
+  const lists = children.filter(isListTab);
   const active = lists.find((child) => child.props.id === props.active);
   if (!active) return null;
+  const slot = overview?.sections.get(active.props.id);
+  if (!slot || (!slot.ok && slot.status === 204)) return null;
   return (
     <section
       data-book-section={group}
@@ -416,11 +418,12 @@ function BookTabs(props: Record<string, unknown>) {
       <nav aria-label={title.text} className="flex min-w-0 flex-wrap items-baseline gap-x-5">
         {lists.map(({ props: { id, title } }) => {
           const label = pageText(title, visit.locale);
+          if (!label.text.trim()) return null;
           return (
             <a
               key={id}
               lang={label.lang}
-              href={bookTabHref(visit, group, active.props.id, id)}
+              href={listTabHref(visit, group, active.props.id, id)}
               aria-current={id === active.props.id ? 'page' : undefined}
               className="inline-flex ui-control min-w-0 max-w-full items-center rounded-sm text-sm font-medium wrap-anywhere text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:no-underline"
             >
@@ -818,4 +821,4 @@ function BookFeed(props: Record<string, unknown>) {
   );
 }
 
-export const bookPageComponents = { Section: BookSection, BookTabs, BookEditorial, BookFeed, TypeList: BookList };
+export const bookPageComponents = { Section: BookSection, ListTabs, BookEditorial, BookFeed, TypeList: BookList };

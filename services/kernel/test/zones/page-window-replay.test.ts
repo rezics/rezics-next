@@ -58,7 +58,7 @@ const bookPage: CompositionDocument = {
   root: { props: {} },
   content: [
     {
-      type: 'BookTabs',
+      type: 'ListTabs',
       props: {
         id: 'shelf',
         title: { en: 'Shelf' },

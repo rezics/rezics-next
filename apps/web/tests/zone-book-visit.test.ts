@@ -4,7 +4,7 @@ import { advanceZoneCallback } from '../src/zones/callback';
 import {
   bookCollectionRow,
   bookFilterHref,
-  bookTabHref,
+  listTabHref,
   parseZoneVisit,
   retainZoneCursor,
   zoneListHref,
@@ -46,17 +46,17 @@ test('Book terms round-trip through the Web router, with focus outside the nativ
   expect(parseZoneVisit(bookFilterHref(combined, tag.node))?.selection).toBeUndefined();
 });
 
-test('changing one Book tab retires its list and request while keeping sibling intent', () => {
+test('changing one tab retires its list and request while keeping sibling intent', () => {
   const current = {
     ...combined,
     cursor: 'opaque-3',
     selection: { ...combined.selection, tabs: { picks: 'classic', browse: 'works' } },
   };
-  const next = parseZoneVisit(bookTabHref(current, 'browse', 'works', 'editions'))!;
-  expect(next.selection).toEqual({ tabs: { picks: 'classic', browse: 'editions' } });
+  const next = parseZoneVisit(listTabHref(current, 'browse', 'works', 'games'))!;
+  expect(next.selection).toEqual({ tabs: { picks: 'classic', browse: 'games' } });
   expect(next.cursor).toBeUndefined();
   expect(next.focus).toBe('browse');
-  const sibling = parseZoneVisit(bookTabHref(current, 'picks', 'classic', 'new'))!;
+  const sibling = parseZoneVisit(listTabHref(current, 'picks', 'classic', 'new'))!;
   expect(sibling.selection).toEqual({ tabs: { picks: 'new', browse: 'works' }, filters: [genre, tag] });
   const original = advanceZoneCallback(undefined, current, '4');
   expect(advanceZoneCallback(original, sibling, '4').key).not.toBe(original.key);

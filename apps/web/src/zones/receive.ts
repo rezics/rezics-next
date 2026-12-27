@@ -1,7 +1,7 @@
 import type { BookFilter, CompositionDocument, View, ZoneImage } from '@rezics/composition';
 import { APPEARANCE, UI_LOCALES, VIEWS, isZoneHeaderMode, isZoneRoute, MAX_ZONE_PAGES } from '@rezics/composition';
 import type { ZonePublic } from './appearance.ts';
-import { readBookSelection, validZoneCursor } from './visit.ts';
+import { readListSelection, validZoneCursor } from './visit.ts';
 
 type PageTemplate = { scope: 'route' | 'type' | 'base' | 'generic'; key: string | null };
 
@@ -174,7 +174,7 @@ function classifications(value: unknown): BookClassification[] | undefined {
   for (const row of value) {
     if (!isRecord(row) || typeof row.label !== 'string' || !row.label.trim()) return;
     const { label, ...filter } = row;
-    const term = readBookSelection({ filters: [filter] })?.filters?.[0];
+    const term = readListSelection({ filters: [filter] })?.filters?.[0];
     if (!term) return;
     const { node, property, scheme, concept } = term;
     const identity = JSON.stringify([node, property, scheme, concept]);

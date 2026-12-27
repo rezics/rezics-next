@@ -196,7 +196,7 @@ export interface SchemaNode {
 
 const TYPE_NAME = /^[A-Z][A-Za-z0-9]{0,63}$/u;
 const closed = { additionalProperties: false } as const;
-export const MAX_BOOK_TABS = 8;
+export const MAX_LIST_TABS = 8;
 
 function asSchema(schema: TSchema): SchemaNode {
   return schema as SchemaNode;
@@ -676,7 +676,7 @@ export const platformRegistry = defineRegistry({
     bookEditorialComponent,
     bookFeedComponent,
     {
-      type: 'BookTabs',
+      type: 'ListTabs',
       props: Type.Object({ title: localizedText({ maxLength: 120 }), active: plainText({ maxLength: 64 }) }, closed),
       slots: ['children'],
     },

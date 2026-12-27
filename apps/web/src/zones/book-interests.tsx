@@ -1,5 +1,5 @@
 import type { SidebarSettings } from '@rezics/client';
-import { pickZoneName, type CompositionNode } from '@rezics/composition';
+import { isBookList, pickZoneName, type CompositionNode } from '@rezics/composition';
 import { useContext } from 'react';
 import { nativeTypeListPage } from '../features/pages/type-list-page-admission';
 import { OverviewContext, type Section } from '../features/pages/overview';
@@ -7,6 +7,7 @@ import { isRecord, pageText } from '../features/pages/shared';
 import { interestLabel } from '../feeds/interest-label';
 import { pinnedBookPlans } from '../feeds/book-pins';
 import { BookInterests } from '../feeds/book-discovery';
+import { zoneLists } from '../feeds/zone-lists';
 import { useRouter } from '@tanstack/react-router';
 import { useSession } from '../session/query';
 import { websiteSignInHref } from '../session/return-target';
@@ -24,16 +25,9 @@ type Source = {
 
 function sourceFor({ visit, page, nodes }: Source, node: string, slot: Section | undefined) {
   const list = nodes.get(node);
-  if (visit.target.kind !== 'route' || list?.type !== 'TypeList' || !slot?.ok) return;
+  if (visit.target.kind !== 'route' || !isBookList(list) || !slot?.ok) return;
   const { props } = list;
-  if (
-    props.geo !== undefined ||
-    !Array.isArray(props.types) ||
-    props.types.length !== 1 ||
-    props.types[0] !== 'schema:Book' ||
-    !nativeTypeListPage(slot.read, slot.body, props)
-  )
-    return;
+  if (!nativeTypeListPage(slot.read, slot.body, props)) return;
   const available = (page.classifications ?? []).flatMap((term) => {
     if (term.node !== node) return [];
     const { property, scheme, concept } = term;
@@ -41,6 +35,8 @@ function sourceFor({ visit, page, nodes }: Source, node: string, slot: Section |
     return label ? [{ property, scheme, concept, label }] : [];
   });
   if (!available.length) return;
+  const source = zoneLists(page).get(node);
+  if (!source || source.zone.route !== visit.target.route) return;
   // A preview list needs the same confirmed, paged destination that its See all link uses.
   let route = visit.target.route;
   if (props.paged !== true) {
@@ -67,13 +63,7 @@ function sourceFor({ visit, page, nodes }: Source, node: string, slot: Section |
     route = hint.route;
   }
   if (!page.zone.navigation.some((item) => item.route === route)) return;
-  const parent = [...nodes.values()].find(({ type, props }) => type === 'BookTabs' && props.active === node);
-  const zone: TopicZone = {
-    id: visit.zoneId,
-    route,
-    node,
-    ...(parent && route === visit.target.route ? { group: parent.props.id } : {}),
-  };
+  const zone: TopicZone = route === visit.target.route ? source.zone : { id: visit.zoneId, route, node };
   return { zone, revision: page.zone.revision, available, listTitle: pageText(props.title, visit.locale).text };
 }
 

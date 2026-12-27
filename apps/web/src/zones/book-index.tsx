@@ -31,7 +31,7 @@ export function mountedReadingEntries(
       continue;
     const node = nodes?.get(id);
     // The tab group is a single destination. Its active list must also be present in this response.
-    if (node?.type === 'BookTabs' && !section.querySelector(sectionSelector)) continue;
+    if (node?.type === 'ListTabs' && !section.querySelector(sectionSelector)) continue;
     const label = section.dataset.zoneList
       ? section.querySelector('h2')?.textContent
       : node?.type === 'BookEditorial'

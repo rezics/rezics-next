@@ -145,7 +145,18 @@ export function topicEncyclopediaConfiguration({
             end: [list('terms', glossary, ['skos:Concept'], [schemeId], 3)],
           },
         },
-        list('messengers', couriers, roles, [courierId], 6),
+        {
+          type: 'ListTabs',
+          props: {
+            id: 'roles',
+            title: copy('Meet the cast', '登場人物', '認識角色'),
+            active: 'messengers',
+            children: [
+              list('messengers', couriers, roles, [courierId], 6),
+              list('guides', guides, roles, [ghostId], 6),
+            ],
+          },
+        },
         list('works', works, workTypes, terms, 12),
         ...(broader.length ? [links('more', broader)] : []),
       ]),

@@ -24,7 +24,7 @@ Context, review query, literary review preview, thread sort, node continuation o
 | `members`                                              | Collection, Everything or state source with ID sort, limit, optional filter and continuation. Resolve viewer-self sources before issuing a FULL Collection members request. |
 | `account`                                              | `GET /v1/accounts?handle=…` for the public identity of the page account.                                                                                                    |
 | `accountThreads`, `accountPosts`, `accountCollections` | `GET /v1/accounts/{id}/threads`, `/posts` or `/collections` with the configured limit. Threads select discussion or review. Collections use BASIC.                          |
-| `bookFeed`, `bookEditorial`                            | Zone page reads with the [configured Books selection](#configured-books-sections).                                                                                          |
+| `bookFeed`, `bookEditorial`                            | Zone page reads with [list tabs and Work filters](#list-tabs-and-work-filters).                                                                                             |
 
 Use the [Web continuation rules](../../apps/web/src/features/pages/lists.md#composed-member-continuation)
 for member identity and completion. Retain original statuses, opaque cursors and independent failure
@@ -33,21 +33,26 @@ signals when several components share the page.
 `SubjectList` is the inverse `links` read of its `property` and `limit`, the same read `RelationGroups` uses.
 `TypeList` intersects its type restriction with the configured public predicate and is independent of `page.subject`.
 `planReads(registry, document, page)` accepts a valid document and returns `{ reads, nodes }`. It visits each parent
-before its children in registry slot order. Only the active child of each `BookTabs` group participates.
+before its children in registry slot order. Only the active child of each `ListTabs` group participates.
 Descriptors with equal RFC 8785 canonical JSON share a read. `reads` assigns `r0`, `r1`, … in order of first use.
 `nodes` maps each participating node ID to its key. Planning neither changes the document nor executes reads.
 
-### Configured Books sections
+### List tabs and Work filters
 
-Each of at most 16 independent `BookTabs` groups declares 2–8 direct children. Each child is a single-type
-`schema:Book` list or a `BookFeed`. A feed references a standalone, non-geographic Book list on the same page.
+Each of at most 16 independent `ListTabs` groups declares 2–8 direct children. Use non-geographic
+`TypeList` children with one or more admitted types, or `BookFeed` children. Validate every declaration
+against the release, including inactive choices. Keep every label in the selected document and plan only
+the active child of each group. A group needs no Work list unless it includes a feed.
+
+A feed references a standalone, non-geographic `schema:Book`-only list on the same page.
 The reference must resolve even when the feed is inactive. `bookFeedFilter` uses the source list's full selected
 predicate. Feed previews have no continuation. `BookEditorial` entries preserve authored order. Scheduled entries
 share one UTC calendar across the page. The server selects a daily candidate and authorizes the targets.
 
-`selectBookPage(document, selection)` returns a copy. The optional `tabs` map binds group IDs to child IDs.
-The optional `filters` array admits up to 16 exact selections. Each names an active Book list by `node`, a
-`property` of `schema:keywords` or `schema:genre`, and the `scheme` and `concept` UUIDs. The list retains its
+`selectListPage(document, selection)` returns a copy. The optional `tabs` map binds group IDs to child IDs.
+The optional `filters` array admits up to 16 exact selections. Each names an active, non-geographic
+`schema:Book`-only list by `node`, a `property` of `schema:keywords` or `schema:genre`, and the `scheme`
+and `concept` UUIDs. The list retains its
 configured type, predicate and ordering. All refinements combine with AND. The caller must still enforce the
 current definition release and source access. See [Books discovery](../../docs/catalogue/book-discovery-queries.md#a-bounded-native-page).
 
@@ -96,5 +101,5 @@ read. Actor, request deadline, cancellation and merged session follow the standa
 Bodies have request-local lifetime; aggregate and SSR responses are `private, no-store`.
 
 Check [deduplication and bindings](test/reads.test.ts), [Context propagation](test/context-reads.test.ts),
-[budget boundaries](test/budget.test.ts), [Book selections](test/book-selection.test.ts)
+[budget boundaries](test/budget.test.ts), [list selections](test/list-selection.test.ts)
 and [dependent documents](test/documents.test.ts).

@@ -41,6 +41,12 @@ export const Store: Story = {
   },
 };
 
+export const ListTabs: Story = {
+  name: 'Compare both catalogue orders on one page',
+  globals: { locale: 'en' },
+  render: () => <PageStory visitor="Signed Out" path={`/zones/${platformZoneId}/titles`} previewNewTabs />,
+};
+
 export const RankedReleases: Story = {
   name: 'Sort, narrow by year and return from a two-store game',
   globals: { locale: 'en' },

@@ -49,7 +49,9 @@ type has no publication year facet. A music shop can use `catalogue/music` with 
 and a software store can use `catalogue/software` with `schema:SoftwareApplication`.
 
 Each TypeList adds a statement condition on the exact Subject ID. The name and Collection-count views
-each have a matching view for games released since 2025. Changing one choice preserves the other.
+each have a matching view for games released since 2025. On the full Titles page
+(`zones-examples-platform-index--list-tabs`), choose **Most collected** in **All titles**.
+Only the order changes. Open Kite Courier and return to the same row in that order.
 Kite Courier has two listings and appears once. Drift Almanac is available only on the other store.
 Follow **About the platform** to see the operator, browse the same public listings in Search or find
 the desktop client. The client uses its own association and stays out of the game list.
@@ -63,7 +65,7 @@ payment authority. Record a publisher credit and a distribution listing separate
 ### Classify light novels
 
 [lightNovelZoneConfiguration](../../apps/web/src/zones/examples/light-novels.ts) uses `book/all` with
-a BookTabs group. All four lists require `wdt:P7937` pointing to the selected literary form Concept.
+a `ListTabs` group. All four lists require `wdt:P7937` pointing to the selected literary form Concept.
 Narrow the new-release list by publication year, rank the whole set by public collections, or add a
 `schema:keywords` motif. Reader-selected terms refine the fixed condition. The illustration handbook
 shares a shop and title words with the novels but lacks the literary form. A standalone novel and
@@ -87,7 +89,8 @@ The Zone does not carry prices, seller credentials or purchasing permissions.
 
 [topicEncyclopediaConfiguration](../../apps/web/src/zones/examples/topic-encyclopedia.ts) combines book,
 manga, game, character and concept scopes. The work and character indexes select shared
-`schema:keywords` Concepts. The glossary selects terms in one `skos:inScheme` vocabulary. A local essay
+`schema:keywords` Concepts. On Home, switch from **Messengers** to **Ghost guides** to see Ren Shigure.
+The mixed Works list and glossary stay visible. The glossary selects terms in one `skos:inScheme` vocabulary. A local essay
 compares railway stations across works. Follow Mio Asanagi from the series feature or the character
 index to the same Subject. Her Messenger tag also leads to the pilot Sora Nagi and Kite Courier.
 The work, character and term keep their own labels, descriptions, citations and relationships. Only

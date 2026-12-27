@@ -14,7 +14,7 @@ import {
   readBookCandidatePage,
 } from '../../../zones/candidates/book';
 import { videoGameSubjectResponse, videoGameWorks } from '../../../zones/candidates/game';
-import { selectBookPage, type CompositionDocument } from '@rezics/composition';
+import { selectListPage, type CompositionDocument } from '@rezics/composition';
 import type { ZonePageRequest } from '../../../zones/appearance';
 import { parseZoneVisit } from '../../../zones/visit';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
@@ -394,7 +394,7 @@ function prepareTutorial() {
     return Response.json({
       ...staticHome,
       zone: tutorialZone,
-      document: selectBookPage(tutorialDocument, selection),
+      document: selectListPage(tutorialDocument, selection),
       classifications: [
         {
           node: 'novels',
