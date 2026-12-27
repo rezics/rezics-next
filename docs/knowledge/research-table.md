@@ -98,6 +98,32 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    The view saved most recently opens first in the next copy. Browsing, changing
    filters and switching layouts leave saved settings alone until you save a view.
 
+## Send selected columns
+
+1. In a populated table or board choose **Export CSV**. **Current results**
+   keeps the search, filters and sort across every page. Board groups do
+   not change that order. **All records** restores file order and includes
+   filtered records in the download. **Blank template** sends only the
+   selected headings. Add data before importing a template.
+2. Start with Title and Year. Check the examples before adding other
+   columns. Move the selected columns up or down. Keep a title column for
+   [import into Notes](#bring-in-a-spreadsheet). Include a source when two
+   titles coincide. Check the header names if a property shares a name with
+   a fixed field.
+3. Choose **Preview CSV**. Check the counts, skipped columns and every page
+   you need. Record numbers, notebook references, property definitions
+   and views stay out. Property names and anything typed into the selected
+   fields still travel. Choose **Back** to change the selection.
+4. **Download CSV** requests a new file. Import as UTF-8 text with comma
+   separators, double quotes and formula evaluation off. Opening a file
+   directly can evaluate formulas and discard leading zeros. A possible
+   formula requires confirmation to keep the literal text. If unsure,
+   remove the column or use a trusted text reader. See the
+   [handoff comparison](../research/product-visits/tableout.md).
+5. If the request fails, retry or select the complete text below the error
+   and save as UTF-8 CSV. **Close** returns to the original page with edits
+   and undo intact. Keep a JSON backup separately.
+
 ## Keep the whole table
 
 1. Finish editing. Choose **Keep a copy** and **Download JSON**. The file includes all
@@ -168,6 +194,16 @@ first error is record five and only four records are mounted. Each draft cell
 also has a 4,096 unit ceiling. Adding requires enough row and ID space for
 the whole selection. The candidate must pass the JSON backup reader before
 one local change. No upload, automatic save or notebook lookup occurs.
+
+The [CSV writer](../../apps/web/src/knowledge/table/csv-output.ts) projects up
+to 200 × 9 cells plus nine headers. It uses the fixed field names and status
+codes above, property names as typed, empty fields for absent values and
+decimal digits for numbers. It quotes every field, doubles embedded quotes,
+keeps LF inside findings and uses CRLF between records. Even at three UTF-8
+bytes per text unit the data and framing fit under 1.5 MiB. Preview mounts
+four records at once. Duplicate headings, NUL and malformed Unicode block
+delivery. The check for possible formulas includes headings and later pages.
+It is a warning heuristic. CSV cannot enforce spreadsheet cell types.
 
 Opening, filtering and editing a row never resolve file references. The
 [private inspection](../../apps/web/src/knowledge/table/note-access.ts) sends
