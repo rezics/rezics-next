@@ -42,11 +42,11 @@ export type RecipeScenario =
   | 'concealed'
   | 'reader-unavailable';
 /** Declared examples for isolated stories and request tests. No application route uses these mutations. */
-export function recipeFixture(scenario: RecipeScenario = 'ready', locale = 'en') {
+export function recipeFixture(scenario: RecipeScenario = 'ready', locale = 'en', subject = recipeId) {
   const release = structuredClone(definitions.release) as Release;
   const publicRead = structuredClone(recording) as unknown as SubjectRead;
   Object.assign(publicRead.subject, {
-    id: recipeId,
+    id: subject,
     type: 'schema:Recipe',
     labels: { en: 'Lentil soup' },
     descriptions: {},
@@ -99,7 +99,7 @@ export function recipeFixture(scenario: RecipeScenario = 'ready', locale = 'en')
         revision,
         origin: 'account',
         author: '00000000-0000-4000-8000-00000000f004',
-        subjectId: recipeId,
+        subjectId: subject,
         candidateId: id,
         availability: 'available',
         digest: 'd'.repeat(64),
@@ -148,7 +148,7 @@ export function recipeFixture(scenario: RecipeScenario = 'ready', locale = 'en')
         return documents.has(path.split('/').at(-1)!)
           ? json({ document: documents.get(path.split('/').at(-1)!) })
           : json({ code: 'not_found' }, 404);
-      if (path === `/v1/subjects/${recipeId}` && request.method === 'GET') {
+      if (path === `/v1/subjects/${subject}` && request.method === 'GET') {
         if (active === 'concealed') return json({ code: 'not_found' }, 404);
         if (active === 'reader-unavailable') return json({ code: 'semantic_not_ready' }, 503);
         return json(publicRead);
@@ -173,7 +173,7 @@ export function recipeFixture(scenario: RecipeScenario = 'ready', locale = 'en')
             ),
           });
           receipts.set(key!, { subject: structuredClone(publicRead.subject) });
-        } else if (path === `/v1/subjects/${recipeId}/candidates`) {
+        } else if (path === `/v1/subjects/${subject}/candidates`) {
           const statement = selected((body as { statement: StatementInput }).statement);
           revision++;
           candidates.set(statement.id, {
@@ -265,7 +265,7 @@ export function recipeFixture(scenario: RecipeScenario = 'ready', locale = 'en')
   const review = (property: string): CandidateTransport => ({
     reader: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10',
     read: async (_property, cursor, session, _work, slot) => {
-      const read = await readCandidates(client, 'Bearer fixture', recipeId, property, cursor, slot, session);
+      const read = await readCandidates(client, 'Bearer fixture', subject, property, cursor, slot, session);
       return read.ok
         ? {
             ...read,
@@ -291,7 +291,7 @@ export function recipeFixture(scenario: RecipeScenario = 'ready', locale = 'en')
     setScenario: (next: RecipeScenario) => {
       active = next;
     },
-    corrections: { ...transport, load: () => readRecipeEditor(client, locale, recipeId) },
+    corrections: { ...transport, load: () => readRecipeEditor(client, locale, subject) },
   };
 }
 export function recipeExample(): RecipeItem {
@@ -331,7 +331,10 @@ export function recipeExample(): RecipeItem {
 }
 export const routes: FakeRoute[] = [];
 
-export function recipeCookingExample(fixture: ReturnType<typeof recipeFixture>, kind: 'measured' | 'wording') {
+export function recipeCookingExample(
+  fixture: ReturnType<typeof recipeFixture>,
+  kind: 'measured' | 'wording' | 'salad',
+) {
   const item = recipeExample();
   const fields = item.statements;
   if (kind === 'wording') {
@@ -348,6 +351,24 @@ export function recipeCookingExample(fixture: ReturnType<typeof recipeFixture>, 
   fields['schema:recipeYield']![0]!.value = { type: 'value', content: { amount: '+3', unit: '1' } };
   const material = fields['wdt:P186']![0]!;
   const part = (id: string, content: unknown) => ({ property: { id }, value: { type: 'value' as const, content } });
+  if (kind === 'salad') {
+    item.labels = { en: 'Carrot salad' };
+    delete fields['schema:recipeInstructions'];
+    delete fields['schema:cookTime'];
+    const carrot = '00000000-0000-4000-8000-00000000f012';
+    fixture.publicRead.related[carrot] = { labels: { en: 'Carrots' }, type: 'wd:Q2095' };
+    fields['wdt:P186'] = ['Base', 'Garnish'].map((section, index) => ({
+      ...structuredClone(material),
+      value: { type: 'value', content: carrot },
+      qualifiers: [
+        part('schema:position', String(index + 1)),
+        part('rezics:listSection', { language: 'en', text: section }),
+        part('wdt:P1114', { amount: index ? '+15' : '+250', unit: gram }),
+        part('rezics:note', { language: 'en', text: index ? 'Shaved' : 'Grated' }),
+      ],
+    }));
+    return item;
+  }
   const ingredients = [
     ['Lentils', { amount: '+200', unit: gram }, 'Rinsed'],
     ['Onions', { amount: '+1.5', unit: '1' }, 'Finely chopped'],

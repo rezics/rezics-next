@@ -37,9 +37,14 @@ export function emptyVersions(): Versions {
   return { A: { name: '', notes: '', amounts: {} }, B: { name: '', notes: '', amounts: {} } };
 }
 
-export function adjustedAmount({ row, scalable }: Ingredient, side: Versions[Side], servings: string, base: string) {
+export function adjustedAmount(
+  { row, scalable }: Ingredient,
+  side: Versions[Side] | undefined,
+  servings: string,
+  base: string,
+) {
   if (!scalable) return;
-  const amount = side.amounts[row.id];
+  const amount = side?.amounts[row.id];
   if (amount && !validAmount(amount)) return;
   // A personal amount is a single choice. Bounds belong only to the recorded quantity.
   const value = amount ? { amount: '+' + amount.replace(',', '.'), unit: scalable.value.unit } : scalable.value;
@@ -102,6 +107,15 @@ export async function openVersions(file: File, input: VersionInput) {
   return { versions: parsed.versions, servings: parsed.servings ?? undefined };
 }
 
+export function ingredientWording(part: Snak, { related }: SubjectRead, locale: string) {
+  if (part.value.type !== 'value') return;
+  const value = part.value.content;
+  if (value && typeof value === 'object' && 'text' in value && typeof value.text === 'string') return value.text;
+  if (typeof value === 'string' && part.property.data_type === 'string') return value;
+  if (typeof value === 'string' && part.property.data_type === 'wikibase-item' && Object.hasOwn(related, value))
+    return pickText(related[value]?.labels ?? {}, locale).text;
+}
+
 export function cookingSheet({ recipe, list, servings, versions, locale }: VersionInput) {
   const o = { locale: locale as never };
   const { subject, related } = recipe;
@@ -115,20 +129,12 @@ export function cookingSheet({ recipe, list, servings, versions, locale }: Versi
   if (list.partial) lines.push(m.recipe_cook_partial({}, o));
   if (list.base && servings)
     lines.push(m.recipe_cook_base({ count: list.base }, o), m.recipe_cook_servings({}, o) + ' ' + servings);
-  function wording(part: Snak) {
-    if (part.value.type !== 'value') return;
-    const value = part.value.content;
-    if (value && typeof value === 'object' && 'text' in value && typeof value.text === 'string') return value.text;
-    if (typeof value === 'string' && part.property.data_type === 'string') return value;
-    if (typeof value === 'string' && part.property.data_type === 'wikibase-item' && Object.hasOwn(related, value))
-      return pickText(related[value]?.labels ?? {}, locale).text;
-  }
   for (const entry of list.rows) {
     const { row, scalable } = entry;
-    lines.push('', wording(row) || m.candidate_value_unavailable({}, o));
+    lines.push('', ingredientWording(row, recipe, locale) || m.candidate_value_unavailable({}, o));
     for (const part of row.qualifiers) {
       if (['rezics:listSection', 'rezics:note', 'wdt:P1932'].includes(part.property.id)) {
-        const text = wording(part);
+        const text = ingredientWording(part, recipe, locale);
         if (text) lines.push('  ' + text);
       }
       if (part.property.id === 'wdt:P1114') {
