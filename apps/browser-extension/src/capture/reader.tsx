@@ -67,10 +67,7 @@ export function PassageInput({ open }: { open: (item: SavedClip) => void }) {
           else file.current?.click();
         }}
       >
-        <FileInput aria-hidden />{' '}
-        <span>
-          Open <span className="clip-file-kind">passage </span>file
-        </span>
+        <FileInput aria-hidden /> <span>Open passage file</span>
       </Button>
       {error && <p role="alert">{error}</p>}
     </>

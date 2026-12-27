@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { ClipTemplate } from '@rezics/web-clipper';
+import { transferLibrary } from './backup-store';
 import { locate, pickField, readPage } from './browser';
 import { choices, listDiscussions, search } from './lookup';
 import { getClip, listClips, updateClip, readSelection, listSets, writeSet } from './saved';
@@ -17,6 +18,8 @@ const browser = {
   search,
   choices,
   listDiscussions,
+  transferLibrary,
+  selectBackup: (file?: File) => file,
   selectPassage: (file?: File) => file,
   selectTemplate: (file?: File) => file,
   listTemplates: (): Promise<Record<string, unknown>> => chrome.storage.local.get(null),
