@@ -1,3 +1,5 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
@@ -8,11 +10,146 @@ import { FilePreview } from '../features/asset-tools/workspace';
 import { m } from '../paraglide/messages.js';
 import { WalletReceiptLink } from './wallet-receipt-link';
 import { formatEconomyAmount, parseEconomyAmount, economyAmountInput } from './amount';
-import { shopWebFileLimit, type ShopAdmission, type ShopFile, type ShopOrder } from './asset-shop';
-import { Terms, type SubmitShop } from './asset-shop-offers';
+import { shopWebFileLimit, type ShopAdmission, type ShopFile, type ShopOrder, type ShopPage } from './asset-shop';
+import { BuyerTerms, Terms, type SubmitShop } from './asset-shop-offers';
 import { EconomyFacts, EconomyTime } from './frame';
 
 const statuses = { held: m.economy_settlement_pending, settled: m.economy_settled, refunded: m.economy_shop_refunded };
+
+export function matchingPurchases(orders: ShopOrder[], query: string, peers: readonly string[]) {
+  const text = query.trim().toLowerCase();
+  if (!text) return orders;
+  return orders.filter(({ offer, orderId, transactions }) =>
+    [
+      offer.title,
+      offer.version,
+      offer.license.name,
+      offer.id,
+      offer.productId,
+      offer.targetId,
+      ...offer.files.map((file) => file.name),
+      orderId,
+      shortenIdentifier(orderId, peers),
+      ...transactions,
+      ...transactions.map((id) => shortenIdentifier(id, transactions)),
+    ].some((value) => value.toLowerCase().includes(text)),
+  );
+}
+
+export function PurchaseFilter({ value, change }: { value: string; change: (text: string) => void }) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <div className="min-w-0 max-w-xl flex-auto space-y-1">
+        <FieldLabel htmlFor={id}>{m.economy_shop_find_order()}</FieldLabel>
+        <Input
+          ref={input}
+          type="search"
+          id={id}
+          autoComplete="off"
+          maxLength={144}
+          value={value}
+          onChange={(event) => change(event.currentTarget.value)}
+        />
+      </div>
+      {value && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ui-control-sm"
+          onClick={() => {
+            change('');
+            input.current?.focus();
+          }}
+        >
+          {m.refinement_clear()}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function ReceiptLinks({
+  order,
+  locale,
+  asset,
+  seller,
+}: {
+  order: ShopOrder;
+  locale: string;
+  asset: string;
+  seller: boolean;
+}) {
+  return (
+    <>
+      {/* The buyer's charge comes first, followed by refunds. Sellers only receive their payout. */}
+      {order.transactions.map((transaction, index) => (
+        <div key={transaction}>
+          <WalletReceiptLink
+            locale={locale}
+            asset={asset}
+            transaction={transaction}
+            peers={order.transactions}
+            label={
+              seller
+                ? m.economy_wallet_view_receipt()
+                : index === 0
+                  ? m.economy_shop_payment_receipt()
+                  : m.economy_shop_refund_receipt()
+            }
+          />
+        </div>
+      ))}
+    </>
+  );
+}
+
+export function MatchingOrders({
+  offer,
+  page,
+  locale,
+  peers,
+}: {
+  offer: ShopOrder['offer'];
+  page: ShopPage;
+  locale: string;
+  peers: readonly string[];
+}) {
+  const matches = page.orders.filter(
+    ({ offer: captured }) =>
+      captured.id === offer.id && captured.productId === offer.productId && captured.targetId === offer.targetId,
+  );
+  if (!matches.length) return null;
+  return (
+    <details>
+      <NativeDisclosureSummary className="w-fit min-h-8 py-1 text-sm font-medium">
+        <span>
+          {m.economy_shop_matching_orders()} ({matches.length})
+        </span>
+        <span className="sr-only">
+          {' '}
+          · {offer.title} · {offer.version} · {offer.license.name}
+        </span>
+      </NativeDisclosureSummary>
+      <ul className="divide-y border-s-2 ps-3">
+        {matches.map((order) => (
+          <li key={order.orderId} className="space-y-1 py-2 text-sm">
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <span className="font-semibold">{statuses[order.status]()}</span>
+              <EconomyTime locale={locale} time={order.createdAt} />
+              <ResourceIdentifier value={order.orderId} peers={peers} label={order.offer.title} locale={locale} />
+            </div>
+            <BuyerTerms offer={order.offer} locale={locale} />
+            <div className="flex flex-wrap gap-x-4">
+              <ReceiptLinks order={order} locale={locale} asset={page.assetId} seller={false} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 export function ShopReceipt({
   order,
@@ -61,30 +198,14 @@ export function ShopReceipt({
         </h3>
         <span>{statuses[order.status]()}</span>
       </div>
+      {!seller && <BuyerTerms offer={offer} locale={locale} />}
       <div className="grid gap-4 @3xl:grid-cols-2">
         <div className="space-y-2 text-sm">
           <p>
             <EconomyTime locale={locale} time={order.createdAt} /> ·{' '}
             <ResourceIdentifier value={orderId} peers={peers} label={offer.title} locale={locale} />
           </p>
-          {/* The buyer's charge comes first, followed by refunds. Sellers only receive their payout. */}
-          {order.transactions.map((transaction, index) => (
-            <div key={transaction}>
-              <WalletReceiptLink
-                locale={locale}
-                asset={asset}
-                transaction={transaction}
-                peers={order.transactions}
-                label={
-                  seller
-                    ? m.economy_wallet_view_receipt()
-                    : index === 0
-                      ? m.economy_shop_payment_receipt()
-                      : m.economy_shop_refund_receipt()
-                }
-              />
-            </div>
-          ))}
+          <ReceiptLinks order={order} locale={locale} asset={asset} seller={seller} />
         </div>
         <EconomyFacts
           entries={[
@@ -103,10 +224,12 @@ export function ShopReceipt({
           ]}
         />
       </div>
-      <details>
-        <summary className="cursor-pointer py-1 text-sm font-medium">{m.economy_shop_terms()}</summary>
-        <Terms offer={offer} locale={locale} />
-      </details>
+      {seller && (
+        <details>
+          <summary className="cursor-pointer py-1 text-sm font-medium">{m.economy_shop_terms()}</summary>
+          <Terms offer={offer} locale={locale} />
+        </details>
+      )}
       {canDownload && (
         <div className="flex flex-wrap gap-2">
           {offer.files.map((file) =>

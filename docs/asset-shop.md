@@ -250,6 +250,53 @@ for a paid period cannot charge again. An elapsed unpaid period has no access. A
 entire period the buyer must enroll again. A changed or withdrawn plan blocks renewal under the
 old terms. An existing buyer can stop renewal even after the plan is withdrawn.
 
+## Find a buyer's licence
+
+In the private Wallet shop, a buyer can have a refunded order and a later purchase of the
+same offer. A different licence for the same file may come from a subscription claim.
+Compare the release, licence name and seat count before opening **Licence and files**.
+In **Subscriptions**, read the start and end with the period status. A release marked
+**Kept after expiry** has its own claim. **Paid period only** describes that plan's
+coverage of the release. Neither label determines whether a file can be delivered now.
+
+**Open listings** shows matching orders from the loaded page. Compare each order's
+status, date, reference and captured terms with the current offer. Closing the disclosure
+keeps the listing search and selections in place. **My purchases** also finds orders
+by title, version, licence, file, offer code, catalogue reference, order or transaction ID.
+The filter applies to one page at a time. An empty result says nothing about older pages.
+
+The [Wallet caller](../apps/web/src/economy/current.tsx) mounts the
+[shop](../apps/web/src/economy/asset-shop-view.tsx) only with admission.
+The [buyer read](../services/kernel/src/commerce/asset-shop.ts) returns up to 32 offers
+and 12 orders. Compare offer code, product and target together within that result.
+A shared title or digest cannot substitute for this match. The match locates history
+and makes no assertion that the captured licence is unchanged. Keep refunded records
+and use each order's own transaction sequence. The separate
+[subscription read](../services/kernel/src/commerce/asset-subscriptions.ts) supplies
+up to four subscriptions per page and eight releases per plan. Use its claim list
+independently of period status and file permissions. Ownership can include a claim
+with no matching order. All comparison work stays on the loaded records.
+
+### Reference decisions
+
+[itch.io's purchase guide](https://itch.io/docs/buying/already-bought) describes
+a transaction-specific page containing the associated downloads and a way back from
+the account library. [WooCommerce's customer account guide](https://woocommerce.com/document/the-my-account-page/)
+separates order history from downloadable items. In WooCommerce 9.8.5 the
+[orders template](https://github.com/woocommerce/woocommerce/blob/9.8.5/plugins/woocommerce/templates/myaccount/orders.php)
+links the number to that order and presents its date and status. The
+[download rows](https://github.com/woocommerce/woocommerce/blob/9.8.5/plugins/woocommerce/templates/order/order-downloads.php)
+use each download's expiry and file link. The [Subscriptions FAQ](https://woocommerce.com/document/subscriptions/faq/)
+ties downloads to an active or pending-cancellation subscription and explains that a
+separate file expiry can cut access short.
+
+Our choice is to keep the receipt beside the exact listing and the period beside
+the included licences. A public recovery link would bypass the intended private visit.
+A single expiry per file would conflate a temporary licence with a separate claim.
+The references cover documented behaviour and source only. The
+[Web example](../apps/web/src/stories/commerce/economy/shop-records.stories.tsx)
+uses synthetic reads with all command and file capabilities disabled.
+
 ## Review, receive and close an order
 
 The [shared solver](../packages/distribution/README.md) expands up to eight root offers into at most
