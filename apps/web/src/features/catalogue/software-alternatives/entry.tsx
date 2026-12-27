@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { Search } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { m } from '../../../paraglide/messages.js';
+import { searchSessionOwner } from '../../../search/search-session-owner';
 import { useSession } from '../../../session/query';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 import type { SoftwareFacts } from '../software-releases/model';
@@ -20,11 +21,21 @@ type Props = {
 
 export function SoftwareAlternatives(props: Props) {
   const session = useSession();
-  if (session.state !== 'signed-out' && !(session.state === 'signed-in' && session.subject)) return null;
-  return <Entry {...props} reader={session.state === 'signed-in' ? (session.subject ?? null) : null} />;
+  const owner = searchSessionOwner(session);
+  if (!owner) return null;
+  return <Entry {...props} owner={owner} reader={session.state === 'signed-in' ? (session.subject ?? null) : null} />;
 }
 
-function Entry({ source, queryKey, id, locale, fields, title, reader }: Props & { reader: string | null }) {
+function Entry({
+  source,
+  queryKey,
+  id,
+  locale,
+  fields,
+  title,
+  owner,
+  reader,
+}: Props & { owner: string; reader: string | null }) {
   const reading = useSubjectCommunityReading({
     source,
     queryKey,
@@ -41,7 +52,7 @@ function Entry({ source, queryKey, id, locale, fields, title, reader }: Props & 
         <Search aria-hidden />
         {m.software_alt_find({}, o)}
       </DialogTrigger>
-      <DialogContent className="max-h-[92dvh] grid-rows-[auto_minmax(0,1fr)] p-4 sm:max-w-2xl sm:p-6">
+      <DialogContent className="overflow-clip grid-rows-[auto_minmax(0,1fr)] gap-3 p-4 sm:max-w-2xl sm:p-6">
         <div className="min-w-0 pe-9">
           <DialogTitle>{m.software_alt_find({}, o)}</DialogTitle>
           <DialogDescription className="mt-1 line-clamp-2 wrap-anywhere">
@@ -55,6 +66,7 @@ function Entry({ source, queryKey, id, locale, fields, title, reader }: Props & 
         </div>
         <Suspense fallback={<p role="status">{m.candidate_loading({}, o)}</p>}>
           <Finder
+            owner={owner}
             id={id}
             locale={locale}
             current={reading.isCurrent}

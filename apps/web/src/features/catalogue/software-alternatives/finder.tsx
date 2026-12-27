@@ -9,16 +9,18 @@ import { readWithin } from '../../../kernel/read-deadline';
 import { m } from '../../../paraglide/messages.js';
 import { isWithinGlobalSearchQueryLimit } from '../../../search/query-text-limit';
 import { searchReadTimeout } from '../../../search/search-read-timeout';
+import { SearchRecovery } from '../../../search/search-recovery-view';
 import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../../../search/visited-pages';
 import { csrfHeaders } from '../../../session/browser-state';
 import type { SoftwareDestination } from '../software-releases/model';
 import { useReadingSuspension } from '../subject-comparison/picker';
 import { Review } from './review';
-import { searchReleases, type Results } from './search';
+import { searchReleases } from './search';
 
 export type Needs = { text: string; store: string; system: string; license: string };
 type Props = {
+  owner: string;
   id: string;
   locale: string;
   current: () => boolean;
@@ -26,7 +28,7 @@ type Props = {
   licenseLabel: string;
 };
 type Visit = { needs: Needs; cursor: string | undefined; trail: PageTrail };
-type Read = Results | { state: 'failed' | 'restart' };
+type Read = Awaited<ReturnType<typeof searchReleases>>;
 const initial = { text: '', store: '', system: '', license: '' };
 
 function options(stores: SoftwareDestination[]) {
@@ -116,7 +118,7 @@ function Criteria({
 }
 
 export default function Finder(props: Props) {
-  const { id, locale, current, stores } = props;
+  const { id, locale, current, stores, owner } = props;
   const o = { locale: locale as never };
   const [visit, setVisit] = useState<Visit>();
   const [read, setRead] = useState<Read>();
@@ -143,19 +145,19 @@ export default function Finder(props: Props) {
     void readWithin(
       (signal) =>
         searchReleases({
-          data: { locale, text, store, ...(cursor && { cursor }) },
+          data: { locale, owner, text, store, ...(cursor && { cursor }) },
           headers: csrfHeaders(),
           signal,
         }),
       controller.signal,
       searchReadTimeout,
     )
-      .catch(() => ({ state: 'failed' as const }))
+      .catch(() => ({ state: 'error', recovery: { status: 'unavailable' } }) as const)
       .then((result) => {
         if (!controller.signal.aborted && isCurrent()) setRead(result);
       });
     return () => controller.abort();
-  }, [visit, paused, locale]);
+  }, [visit, paused, locale, owner]);
 
   function request(next: Visit) {
     edit(false);
@@ -219,21 +221,14 @@ export default function Finder(props: Props) {
         {!read ? (
           <p role="status">{m.candidate_loading({}, o)}</p>
         ) : read.state !== 'ready' ? (
-          <>
-            <p role="alert">
-              {read.state === 'restart' ? m.release_search_child_restart_needed({}, o) : m.search_failed({}, o)}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {read.state === 'failed' && (
-                <Button onClick={() => request({ ...visit })}>{m.subject_section_retry({}, o)}</Button>
-              )}
-              {cursor && (
-                <Button variant="outline" onClick={() => start(needs)}>
-                  {m.search_population_restart({}, o)}
-                </Button>
-              )}
-            </div>
-          </>
+          <SearchRecovery
+            state={read.recovery}
+            locale={locale}
+            retryHref={window.location.pathname}
+            restartHref={window.location.pathname}
+            onRetry={() => request({ ...visit })}
+            onRestart={() => start(needs)}
+          />
         ) : (
           <>
             {read.freshness !== 'current' && (
