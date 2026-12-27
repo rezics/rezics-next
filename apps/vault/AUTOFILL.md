@@ -106,8 +106,12 @@ are case-sensitive. A different port is a different origin. Vault does not compa
   new entry a distinct title to make it easier to recognize. If the matches change, review
   them again. To resolve a conflict instead, cancel the draft and choose **Review conflicts**.
 
-Saving a new login never overwrites a match or fills a website. Choose a login
-and confirm separately. If the page changes or the fill request expires while you edit, you can
+Saving a new login never overwrites a match or fills a website. If the receipt offers
+**Review sign-up**, use it to check the login you just saved before [filling a sign-up form](#create-an-account-on-a-website).
+You submit the form yourself. For an existing account, choose **Review sign-in** for one
+match or **Choose a login** for several. **Add another login** starts a separate entry.
+
+If the page changes or the fill request expires while you edit, you can
 still save the draft for its original site. Check the original address and destination before
 you save. **Login saved in Vault** confirms the save even when the page request has ended.
 Choose **Done** and find the entry under **Logins**. To fill a sign-in form, open Vault from
@@ -133,7 +137,7 @@ in the ordinary chooser. If the page request ended, open Vault from the website 
    from the toolbar and **Add login for this site**. Check the origin, destination and readers.
 2. Enter the username or email in Vault and choose **Generate password**. Choose **Save**.
    Vault saves the login locally. The website has received nothing yet.
-3. Choose **Review sign-up** for the login just saved. Check the account and site again.
+3. Choose **Review sign-up** for the login just saved. Check the website and username again.
    Choose **Fill sign-up form** only when the site should receive those details. Vault fills the
    username and new password, repeating the password in the confirmation field if present.
 4. Check the form and submit it yourself. Saving a login does not create the account.

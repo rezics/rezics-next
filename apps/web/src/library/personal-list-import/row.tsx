@@ -9,7 +9,7 @@ import type { VndbScoreNotice } from './controller';
 import type { VndbBaseline, VndbReviewInput, VndbRow } from './contract';
 import { ImportAction, ImportCheck } from '../../features/import-review/controls';
 import { VndbEvidence } from './fields';
-import { reviewStatus, vndbStateLabel } from './review-status';
+import { reviewedStateLabel, reviewStatus, vndbStateLabel } from './review-status';
 import { VndbScoreReview } from './score-review';
 import { VndbProgressReview } from './progress-review';
 import { VndbTargetSearch } from './target';
@@ -146,6 +146,14 @@ export function VndbRowReview({
     }
   }
 
+  const savedState =
+    row.decision?.status === 'reviewed' && row.decision.action === 'state' && row.decision.targetId === displayedTarget
+      ? row.decision.state
+      : null;
+  const score = row.scoreDecision;
+  const savedScore =
+    score && 'action' in score && score.status === 'reviewed' && score.targetId === displayedTarget ? score : null;
+
   const stateOptions = [
     { value: null, label: m.library_vndb_state_choose() },
     ...states.map((item) => ({ value: item.id, label: item.label })),
@@ -162,7 +170,23 @@ export function VndbRowReview({
             VNDB {row.identifier?.value} · {matchStatus(row.match.status)}
           </p>
           <h3 className="h-auto break-words text-lg font-semibold">{row.title || m.library_vndb_untitled()}</h3>
-          {row.decision ? (
+          {savedState || savedScore ? (
+            <div role="status" className="space-y-1 text-sm [overflow-wrap:anywhere]">
+              <p className="text-muted-foreground">{m.library_vndb_choice_saved()}</p>
+              {savedState ? (
+                <p>
+                  {m.library_import_state()} · {reviewedStateLabel(row, savedState)}
+                </p>
+              ) : null}
+              {savedScore?.action === 'clear' ? <p>{m.library_vndb_score_selected_clear()}</p> : null}
+              {savedScore?.action === 'vote' && savedScore.units !== null ? (
+                <p>
+                  {m.library_vndb_score_units()} · {savedScore.units}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {row.decision && !savedState ? (
             <p className="text-sm" role="status">
               {m.library_vndb_review_status({
                 status:

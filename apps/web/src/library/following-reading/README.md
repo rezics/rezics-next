@@ -65,8 +65,13 @@ or self byline offers no action. Put the audience choices directly in this dialo
 the selected choice. After creation show the same editor used by Following. An interrupted write retains
 its target and audience across dismissal. Retry sends only the original command.
 
-Use Manage visibility in Following to review or filter existing records. A hidden target can still be
-made private. A visitor gets the [public projection](../../../../../services/kernel/src/library/cost-follows.md#following-visibility)
+Use Manage visibility in Following to review or filter existing records. When the owner record explicitly
+returns a null target, show the current audience and reference. Offer **Make private** only for a public
+follow with a current transaction, credential and permission. Confirm the one-way change here without
+looking up the target. Explain a private or read-only record in place. If the change leaves the Public
+filter, keep the same reference on the verified receipt beside the link to Private.
+
+A visitor gets the [public projection](../../../../../services/kernel/src/library/cost-follows.md#following-visibility)
 with the visitor's current access. Private lists, counts, feed selection and Realm membership are independent.
 
 ## Finding and saving a follow
