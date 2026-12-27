@@ -10355,6 +10355,7 @@
   "library_passage_error": "Deine Lesezeichen konnten nicht geprüft werden.",
   "library_passage_guide": "Wähle ein Lesezeichen, um das Kapitel zu prüfen oder zwei Textstellen zu vergleichen.",
   "library_passage_refresh": "Lesezeichen aktualisieren",
+  "library_comparison_bookmark": "Lesezeichen {ref}",
   "library_comparison_notes": "Vergleichsnotizen",
   "library_comparison_find": "Notiz suchen",
   "library_comparison_personal": "Meine Notiz zu A und B",

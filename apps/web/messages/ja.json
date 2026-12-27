@@ -10355,6 +10355,7 @@
   "library_passage_error": "しおりを確認できませんでした。",
   "library_passage_guide": "しおりを選んで章を確認したり、2つの箇所を比較したりできます。",
   "library_passage_refresh": "ブックマークを更新",
+  "library_comparison_bookmark": "ブックマーク {ref}",
   "library_comparison_notes": "比較メモ",
   "library_comparison_find": "メモを検索",
   "library_comparison_personal": "A と B についての自分のメモ",

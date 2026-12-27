@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeftRightIcon, BookOpenIcon, Columns2Icon, XIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { languageName } from '../../subject/language';
+import { ComparisonReference } from './comparison-reference';
 import type { PassageKey, PassageRead, PassageResult } from './passage-directory-read';
 import type { Comparison, PassageOrigin } from './passage-directory-return';
 import { passageId } from './study-deck';
@@ -150,11 +150,6 @@ function ReadingSide({
     return () => controller.abort();
   }, [attempt, pair, target, request, denied]);
   const answer = source?.state === 'answer' ? source : undefined;
-  const ref = shortenIdentifier(
-    target.publicationRevisionId,
-    pair.map((item) => item.publicationRevisionId),
-  );
-  const sameRelease = pair.filter((item) => item.publicationRevisionId === target.publicationRevisionId);
   const label = side(index);
   return (
     <article
@@ -180,21 +175,7 @@ function ReadingSide({
               {m.library_passage_current()} · <bdi>{answer.book}</bdi>
             </p>
           )}
-          <p className="text-xs text-muted-foreground">
-            {m.library_passage_release({ ref })}
-            {sameRelease.length > 1 && (
-              <>
-                {' '}
-                ·{' '}
-                <bdi dir="ltr">
-                  {shortenIdentifier(
-                    target.id,
-                    pair.map((item) => item.id),
-                  )}
-                </bdi>
-              </>
-            )}
-          </p>
+          <ComparisonReference target={target} peers={pair} />
         </div>
         {pair.length === 2 && (
           <Button

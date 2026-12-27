@@ -10,10 +10,11 @@ import {
   ComboboxList,
 } from '@rezics/ui/shadcn/combobox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
+import { ComparisonReference } from './comparison-reference';
 import type { PassageResult } from './passage-directory-read';
 import type { Comparison } from './passage-directory-return';
+import { passageId } from './study-deck';
 import { comparisonNotes, noteLimit, observationLimit, pairId, type ComparisonNote } from './comparison-notes';
 
 type Pair = ComparisonNote['pair'];
@@ -30,7 +31,7 @@ type Props = {
 
 function FindNote({ rows, disabled, change }: { rows: ComparisonNote[]; disabled: boolean; change: Props['change'] }) {
   const label = m.library_comparison_find();
-  const ids = rows.flatMap(({ pair }) => pair.map((item) => item.id));
+  const peers = rows.flatMap(({ pair }) => pair);
   return (
     <div className="flex max-w-2xl flex-wrap items-center gap-2 text-sm">
       <span className="flex items-center gap-2 font-medium">
@@ -54,9 +55,12 @@ function FindNote({ rows, disabled, change }: { rows: ComparisonNote[]; disabled
               <ComboboxItem key={pairId(item.pair)} value={item}>
                 <span className="grid min-w-0 gap-1 wrap-anywhere">
                   <bdi>{item.text}</bdi>
-                  <bdi dir="ltr" className="text-xs text-muted-foreground">
-                    A · {shortenIdentifier(item.pair[0].id, ids)} · B · {shortenIdentifier(item.pair[1].id, ids)}
-                  </bdi>
+                  {item.pair.map((target, index) => (
+                    <span key={passageId(target)} className="flex min-w-0 items-baseline gap-2 text-xs">
+                      <span className="font-semibold">{index === 0 ? 'A' : 'B'}</span>
+                      <ComparisonReference target={target} peers={peers} />
+                    </span>
+                  ))}
                 </span>
               </ComboboxItem>
             )}

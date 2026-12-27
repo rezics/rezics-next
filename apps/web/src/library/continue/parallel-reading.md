@@ -27,7 +27,9 @@ in the editor leaves the saved version alone. Swapping sides or replacing a book
 selects a different pair. The observation stays with its original order.
 
 On a later visit open **Find a note** under Account bookmarks. Choose a result by
-wording and bookmark references, even if neither publication is on the current page.
+wording, even if neither publication is on the current page. Match A and B by the
+[publication and bookmark references](comparison-reference.tsx) shown both in the
+list and on each side. A single publication can contain several bookmarks.
 Library checks each passage again. If a bookmark disappears or the edition becomes
 unavailable, you can still edit the observation and read any available side.
 Confirming **Delete** removes just this note. Clearing browser data removes all local

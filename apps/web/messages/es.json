@@ -10355,6 +10355,7 @@
   "library_passage_error": "No se pudieron consultar los marcadores.",
   "library_passage_guide": "Elige un marcador para consultar el capítulo o comparar dos pasajes.",
   "library_passage_refresh": "Actualizar marcadores",
+  "library_comparison_bookmark": "Marcador {ref}",
   "library_comparison_notes": "Notas de comparación",
   "library_comparison_find": "Buscar una nota",
   "library_comparison_personal": "Mi nota sobre A y B",
