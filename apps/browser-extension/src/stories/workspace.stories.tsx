@@ -128,7 +128,10 @@ export const ReturnToDraft: Story = {
     await change('Coastal archive', 'Personal');
     await canvas.findByText('Studio mail');
     await change('Personal', 'Coastal archive');
-    await userEvent.click(await canvas.findByRole('button', { name: 'Where the winter counts overlap' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^Review field notes/ }));
+    const review = within(await body.findByRole('dialog', { name: 'Open layout' }));
+    await expect(review.getByRole('button', { name: 'Open tabs' })).toBeDisabled();
+    await userEvent.click(review.getByRole('button', { name: 'Switch to tab 5' }));
     await expect(await note()).toHaveValue(draft);
   },
 };

@@ -248,7 +248,7 @@ export function reviewLayout(space: Workspace, layout: Layout, tabs: Tab[]) {
     if (!item) return { item, matches: [], repeat: undefined };
     const url = destination(item);
     const repeat = first.get(url);
-    if (!repeat) {
+    if (repeat === undefined) {
       first.set(url, index + 1);
       matches.set(url, []);
     }
@@ -261,7 +261,10 @@ export function reviewLayout(space: Workspace, layout: Layout, tabs: Tab[]) {
     if (group) group.push({ id, index, windowId, discarded, pendingUrl });
     else other++;
   }
-  return { space, layout, rows, other, windowId: tabs[0]?.windowId };
+  const all = rows.flatMap(({ item }) => item?.id ?? []);
+  const missing = rows.flatMap(({ item, matches, repeat }) => (item && !matches.length && !repeat ? item.id : []));
+  const existing = rows.reduce((count, row) => count + (row.repeat ? 0 : row.matches.length), 0);
+  return { space, layout, rows, all, missing, existing, other, windowId: tabs[0]?.windowId };
 }
 
 export type LayoutReview = ReturnType<typeof reviewLayout>;
@@ -345,7 +348,11 @@ async function openTargets(space: Workspace, targets: Target[], split: boolean, 
     throw new Error('Choose available tabs in this window.');
   const created = new Set<number>();
   const review = async () => {
-    if (layout) return checkReview(layout, self, created);
+    if (layout) {
+      if (created.size && (await regularWindow()).windowId !== self.windowId)
+        throw new Error('Your window changed. Reopen the layout to review it.');
+      return checkReview(layout, self, created);
+    }
     checkItems(currentSpace(await readLibrary(), space), saved);
   };
   await review();

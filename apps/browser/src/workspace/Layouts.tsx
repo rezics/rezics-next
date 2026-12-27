@@ -619,15 +619,12 @@ function SwitchTab({ matches, slot }: { matches: LayoutReview['rows'][number]['m
 
 export function RestoreLayout({ space, layout, tabs, close }: WindowProps & { layout: Layout } & Close) {
   const [review] = useState(() => reviewLayout(space, layout, tabs));
-  const { rows, other } = review;
+  const { rows, all, missing, existing, other } = review;
   const { open, partial, busy } = useOpenTargets();
   const [editing, edit] = useState(false);
-  const all = rows.flatMap(({ item }) => item?.id ?? []);
-  const missing = rows.flatMap(({ item, matches, repeat }) => (item && !matches.length && !repeat ? item.id : []));
   const [selected, select] = useState(() => new Set(missing));
   const { items, split } = selectedLayout(review, selected);
   const gaps = rows.length - all.length;
-  const existing = rows.reduce((count, row) => count + (row.repeat ? 0 : row.matches.length), 0);
   if (editing) return <LayoutEditor space={review.space} layout={review.layout} close={close} />;
   return (
     <Dialog
@@ -644,41 +641,47 @@ export function RestoreLayout({ space, layout, tabs, close }: WindowProps & { la
           <bdi>{review.layout.name}</bdi>
         </strong>
         <p>
-          {existing} matching · {other} other tabs here. All stay open.
+          {existing} matching · {other} other {other === 1 ? 'tab' : 'tabs'} in this workspace and window. All stay
+          open.
         </p>
       </div>
       <fieldset disabled={partial || busy} className="grid min-w-0 gap-1">
         <legend className="font-semibold">
-          Open in new tabs · {items.length} of {rows.length}
+          {all.length ? 'Open in new tabs · ' + items.length + ' of ' + rows.length : 'Saved items'}
         </legend>
-        <div className="actions">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ui-control-sm"
-            disabled={!all.length}
-            onClick={() => select(new Set(missing))}
-          >
-            Missing ({missing.length})
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ui-control-sm"
-            disabled={!all.length}
-            onClick={() => select(new Set(all))}
-          >
-            Select all
-          </Button>
-          <Button type="button" variant="ghost" size="sm" className="ui-control-sm" onClick={() => select(new Set())}>
-            Clear
-          </Button>
-        </div>
+        {!!all.length && (
+          <div className="actions">
+            {!!missing.length && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="ui-control-sm"
+                onClick={() => select(new Set(missing))}
+              >
+                Missing ({missing.length})
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="ui-control-sm"
+              onClick={() => select(new Set(all))}
+            >
+              Select all
+            </Button>
+            <Button type="button" variant="ghost" size="sm" className="ui-control-sm" onClick={() => select(new Set())}>
+              Clear
+            </Button>
+          </div>
+        )}
         <ol
           aria-label="Opening order"
-          className="min-w-0 divide-y border-y max-md:max-h-[clamp(10rem,calc(85dvh-26rem),38dvh)]"
+          className={
+            'min-w-0 divide-y border-y ' +
+            (items.length || gaps ? 'max-md:max-h-[clamp(10rem,calc(85dvh-29rem),38dvh)]' : '')
+          }
         >
           {rows.map(({ item, matches, repeat }, index) => (
             <li key={index} className="grid min-w-0 gap-1 p-1.5">
@@ -696,7 +699,12 @@ export function RestoreLayout({ space, layout, tabs, close }: WindowProps & { la
                     />
                     <span className="grid min-w-0 gap-0.5">
                       <small>
-                        {index + 1} · {matches.length ? matches.length + ' open' : 'Not open'}
+                        {index + 1} ·{' '}
+                        {matches.length > 1
+                          ? 'Open in ' + matches.length + ' tabs'
+                          : matches.length
+                            ? 'Already open'
+                            : 'Not open'}
                         {repeat && ' · Same address as ' + repeat}
                         {matches.length > 0 &&
                           selected.has(item.id) &&
@@ -729,7 +737,7 @@ export function RestoreLayout({ space, layout, tabs, close }: WindowProps & { la
       <div aria-live="polite" className="grid min-w-0 gap-1">
         {items.length ? (
           <p>
-            First new tab active.{' '}
+            Item {review.layout.itemIds.indexOf(items[0]!.id) + 1} becomes active.{' '}
             {split
               ? 'Items 1 and 2 open side by side.'
               : review.layout.split &&
