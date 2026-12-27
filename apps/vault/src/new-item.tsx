@@ -20,6 +20,7 @@ export function destinations(state: State) {
 
 export function NewItem({
   site,
+  anotherLogin,
   state,
   views,
   current,
@@ -29,6 +30,7 @@ export function NewItem({
   disabled,
 }: {
   site?: string;
+  anotherLogin?: boolean;
   state: State;
   views: View[];
   current?: View;
@@ -94,6 +96,7 @@ export function NewItem({
     }
     setItem(id);
   }
+  const addLogin = anotherLogin ? 'Add another login' : 'Add login for this site';
   const prefixes = searchPrefixes(views.map((view) => view.directory.id));
   const searchable = views.length > 5;
   const filtered = searchable
@@ -108,7 +111,7 @@ export function NewItem({
       {views.length > 0 ? (
         <Button className="ui-control" variant={site ? 'outline' : 'default'} disabled={disabled} onClick={start}>
           {site ? (
-            'Add login for this site'
+            addLogin
           ) : (
             <>
               <Plus />

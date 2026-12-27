@@ -254,8 +254,10 @@ labels and descriptions independently of authored value languages. Distinguish m
 empty metadata, loading, invalid addresses, concealed definitions and unavailable reads.
 
 Help opens a separate tab. Keep private drafts, contextual handoffs and uncertain writes in the
-original tab. Return to the localized creation entry or canonical Subject editor with its field
-and statement. Link directly to a specialist creator when it owns that Type. Its form names the
+original tab. Each editor link opens the localized creation entry or canonical Subject editor in
+the guide tab, preserving the field and statement address. Tell writers beside each link to resume
+unsaved work in the original tab. A direct guide visit without an editor address offers creation.
+Link directly to a specialist creator when it owns that Type. Its form names the
 selected Type and keeps the full ID in technical details. Only the editor and its private session
 can validate or submit a correction.
 
