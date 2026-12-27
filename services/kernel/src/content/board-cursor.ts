@@ -1,7 +1,8 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { BoardQuestionStatus, ReplyFrontier } from './board-question-status.ts';
+import type { ReplyStatus } from './discussion-activity-schema.ts';
+import type { ReplyResume } from './discussion-activity.ts';
 import {
   isBoardCursorKey,
   isBoardPinRevision,
@@ -18,7 +19,7 @@ export type BoardCursorBinding = {
   query: string;
   sort: BoardCursorSort;
   questionsOnly?: 'yes';
-  questionStatus?: BoardQuestionStatus;
+  replyStatus?: ReplyStatus;
   answerRevision?: number;
   reader?: string;
   /** Decimal board-home pin-set counter, read with the candidate range. */
@@ -27,8 +28,8 @@ export type BoardCursorBinding = {
   viewer: BoardCursorViewer;
 };
 
-export type BoardCursorKey = { createdAt: string; threadId: string; replyAfter?: ReplyFrontier };
-export type BoardRankCursorKey = { rank: number; threadId: string; replyAfter?: ReplyFrontier };
+export type BoardCursorKey = { publishedAt: string; threadId: string; replyAfter?: ReplyResume };
+export type BoardRankCursorKey = { rank: number; threadId: string; replyAfter?: ReplyResume };
 
 export type BoardCursorResult =
   | { ok: true; epoch: number; after: BoardCursorKey }
@@ -65,11 +66,11 @@ function coreBinding(binding: BoardCursorBinding): CursorBinding {
       query: normalizeBoardQuery(binding.query),
       sort: binding.sort,
       ...(binding.questionsOnly === undefined ? {} : { questionsOnly: binding.questionsOnly }),
-      ...(binding.questionStatus === undefined ? {} : { questionStatus: binding.questionStatus }),
+      ...(binding.replyStatus === undefined ? {} : { replyStatus: binding.replyStatus }),
       viewer,
       ...(binding.answerRevision === undefined ? {} : { answerRevision: binding.answerRevision }),
       ...(binding.reader === undefined ? {} : { reader: binding.reader }),
-      representation: 'pinned-cohort-v2',
+      representation: 'published-cohort-v3',
       pinRevision: binding.pinRevision,
     },
   };
@@ -124,27 +125,26 @@ function decodePosition(
 }
 
 // Store the partial proof inside the same protected position as the board key.
-function replyPosition(after: unknown[]): { replyAfter?: ReplyFrontier } {
+function replyPosition(after: unknown[]): { replyAfter?: ReplyResume } {
   if (after.length === 2) return {};
-  const [, , createdAt, postId, epoch, position] = after;
+  const [, threadId, at, postId, source] = after;
   if (
-    after.length !== 6 ||
-    !isUtcTimestamp(createdAt) ||
+    after.length !== 5 ||
+    typeof threadId !== 'string' ||
+    !isUtcTimestamp(at) ||
     typeof postId !== 'string' ||
     !UUID.test(postId) ||
-    typeof epoch !== 'string' ||
-    !Number.isSafeInteger(Number(epoch)) ||
-    Number(epoch) < 1 ||
-    typeof position !== 'string' ||
-    !/^\d{1,20}$/.test(position)
+    typeof source !== 'string' ||
+    !/^[1-9]\d{0,15}\.\d{1,20}$/.test(source)
   )
     throw new TypeError('Invalid board reply position');
-  return { replyAfter: { createdAt, postId, epoch: Number(epoch), position } };
+  return { replyAfter: { threadId, at, postId, source } };
 }
 
 function replySuffix(key: BoardCursorKey | BoardRankCursorKey) {
   const reply = key.replyAfter;
-  return reply ? [reply.createdAt, reply.postId, String(reply.epoch), reply.position] : [];
+  if (reply && reply.threadId !== key.threadId) throw new TypeError('Invalid board reply position');
+  return reply ? [reply.at, reply.postId, reply.source] : [];
 }
 
 /** Encode the last scanned row using the shared signed cursor format and lifetime. */
@@ -157,7 +157,7 @@ export function encodeBoardCursor(
 ): string {
   if (binding.sort !== 'newest' && binding.sort !== 'oldest') throw new TypeError('Invalid board sort');
   if (!isBoardCursorKey(after)) throw new TypeError('Invalid board cursor key');
-  return encodePosition(ring, binding, epoch, [after.createdAt, after.threadId, ...replySuffix(after)], now);
+  return encodePosition(ring, binding, epoch, [after.publishedAt, after.threadId, ...replySuffix(after)], now);
 }
 
 /** Decode for the caller's current epoch; malformed tokens and bindings return a typed failure. */
@@ -178,7 +178,7 @@ export function decodeBoardCursor(
     return {
       ok: true,
       epoch: decoded.epoch,
-      after: { createdAt: decoded.after[0], threadId: decoded.after[1], ...replyPosition(decoded.after) },
+      after: { publishedAt: decoded.after[0], threadId: decoded.after[1], ...replyPosition(decoded.after) },
     };
   } catch {
     return { ok: false, reason: 'invalid' };

@@ -47,13 +47,21 @@ New pins lead the section; existing pins keep their position; unpinning compacts
 `409 conflict` means the five slots are full. The board row lock serializes competing commands.
 Same-board membership comes from the current thread row and board projection; a thread and its opening may have a different native home from the board.
 
-Only an initial board page includes current `pinnedThreads` (at most five), newest pin first. Continuations return
-`pinnedThreads: []`. All four sorts exclude the same cohort observed with the initial ordinary candidate range.
-The page query applies to both sections. Sparse progress records every scanned candidate, including pinned and
-undisclosed candidates, and can continue past the fixed 200-candidate window without unbounded refill.
+New and Oldest seek by first publication time and Thread ID, including questions. A saved draft
+enters this range on publication. The [Board seek](page-board-thread-keys.sql) uses the published-only
+`board_thread_publication_idx` in either direction and keeps microsecond precision in the cursor.
+Internal projection traversal keeps its separate creation key. Private reply search uses the publication
+range even when returning to a mutable ranking.
+
+On an initial page, `pinnedThreads` contains up to five pins, newest pin first. The ordinary range
+excludes this cohort and continuations return `pinnedThreads: []`. Opening text and Questions only
+apply to both sections. The [presence and absence queues](reviews-contract.md) include pins in ordinary
+order so an unfinished reply window can resume on the same Thread. Recent order uses ordinary placement
+for all reply filters. Sparse pages record scanned candidates, including withheld rows, and can continue
+beyond the bounded range without an unbounded refill.
 
 Effective pin/unpin operations increment a board-home `pin_revision` atomically with the slots;
-no-ops, receipt replays, slow mode and feed/rank updates leave it unchanged. The versioned `pinned-cohort-v2`
+no-ops, receipt replays, slow mode and feed/rank updates leave it unchanged. The versioned `published-cohort-v3`
 cursor authenticates that revision together with board, normalized query, sort, viewer, home epoch and exact ordinary
 keyset. Its scanned key is encrypted, since even a hidden pin may be the last scanned row. No cohort identities or
 client-selected cohort flags appear in its readable payload. Old representations or any changed revision return
@@ -94,7 +102,7 @@ Board parent, native home epochs and pin generation. A changed observed source o
 the prior cursor. Native dependency failure remains unavailable, separate from denial or unpinned state.
 The existing pin command and its authorize-before-receipt protocol are unchanged.
 
-The place routes pass the selected policy to [`boards.ts`](boards.ts), [`board-pin.ts`](board-pin.ts) and [`board-pin-advice.ts`](board-pin-advice.ts). The created
+The place routes pass the selected policy to [`boards.ts`](boards.ts), [`board-pin.ts`](board-pin.ts) and [`board-pin-advice.ts`](board-pin-advice.ts). The publication
 and rank cursors bind that policy and its pin generation. The native publication-place journey checks pin
 writes, current thread selection, and advice.
 [`publication-place-controls.test.ts`](../../test/content/publication-place-controls.test.ts)
@@ -185,27 +193,29 @@ Board point and Realm-board directory snapshots carry the visit deadline through
 
 ## Publication thread page raw-work units
 
-For `GET /v1/publication-places/{placeId}/threads?kind=discussion|review`, let `Q` be the maximum candidate identity window (200 on continuation; the
-opening request has 21 ordinary candidates), `s` the requested page limit (at most 100), and `P` the initial pin
-cohort (at most 5, and zero on continuation). Candidate selection may use two snapshots, but they partition the
-window: one identity is selected at most once. The final disclosure rechecks at most `s + 1` ordinary entries;
-an initial page separately selects and discloses at most `P` pins.
+For `GET /v1/publication-places/{placeId}/threads?kind=discussion|review`, let `s` be the requested
+limit (at most 100). Chronological and ranked ranges take up to 200 candidates, reduced to
+`min(200, 2(s + 1) + 1)` for a reply filter. The opening reader requests 21 ordinary candidates
+including lookahead. [Recent order](discussion-order.ts) owns a separate bounded frontier.
+Final disclosure checks at most `s + 1` ordinary entries plus up to five first-page pins.
 
-The complete raw row ceiling is the sum of five disjoint stage totals: `C_rows` for the created-at or rank range;
-`S_rows` for the one or two candidate-selection batches over at most `Q` identities; `F_rows` for final disclosure
-of at most `s + 1` ordinary entries; `P_rows` for selection and final disclosure of at most `2P` pin references;
-and `B_rows` for fixed Board, pin-revision, Realm and prepared Access observations/rechecks. Each total is the sum
-of PostgreSQL plan rows plus rows removed by filters/rechecks multiplied by actual loops, across every statement
-and every reached nested Access operation. Indexed blocks grow logarithmically in indexed relation sizes. The
-check retains each stage's row evidence, statement count, buffer blocks and request/response bytes; control and
-catalog statements and any independent background statements/rows/blocks/bytes remain separately visible.
-Hidden, query-mismatched, erased, withheld, pinned and discarded candidates already examined remain charged.
-Output length or terminal deduplication never reduces these raw units.
+Charge each source range, candidate-selection batch, ordinary and pinned disclosure, and Board,
+pin-revision, Realm and Access observation. Include reply evidence and answer checks for discussion
+rows. A reply filter can need these both before admission and on final disclosure. The
+[activity reader](discussion-activity.ts) checks up to 96 Post targets per batch, plus a raw
+lookahead per Thread, and repeats the source read to verify its witnesses. Account for recent
+ordering's work once when the returned evidence supplies the activity.
 
-Newest and oldest traverse the created-at keyset in opposite directions. Active and hot use their distinct rank
-keysets. The producer checks the current publication policy and Realm, and applies current Thread, Post and
-revision disclosure. The HTTP wrapper resolves one exact place and purpose before using that producer. Protected
-Realm membership and ban checks apply before serialization.
+Sum PostgreSQL plan rows and rows removed by filters and rechecks multiplied by actual loops
+across every statement and nested Access operation. Indexed blocks grow logarithmically in indexed
+relation sizes. Retain stage row evidence, statement count, buffer blocks and request and response
+bytes. Keep control, catalog and independent background work separately visible. Hidden, mismatched,
+erased, withheld, pinned and discarded candidates already examined remain charged. Output length
+and terminal deduplication never reduce these raw units.
+
+Newest and Oldest traverse the publication keyset in opposite directions. Native Active and Hot
+use their distinct rank keysets. Check current publication policy, Realm membership and bans where
+applicable, and current Thread, Post and revision disclosure before serialization.
 
 Content setup writes one installation marker and one Global `reaction:set` grant once. The Global grant growth
 check uses scales [256, 1024, 4096] with the series rule.

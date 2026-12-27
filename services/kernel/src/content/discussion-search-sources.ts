@@ -20,7 +20,7 @@ export const BoardSearchInput = t.Object(
         sort: board.sort,
         query: board.query,
         questionsOnly: board.questionsOnly,
-        questionStatus: board.questionStatus,
+        replyStatus: board.replyStatus,
       },
       closed,
     ),
@@ -55,8 +55,8 @@ export async function searchBoardReplies(
   const scope = { placeId, kind: 'discussion' } as const;
   const boardId = await readPublicationPolicy(deps.pool, scope, context.deadline);
   if (!boardId) throw new ProblemError('not_found');
-  const { sort = 'newest', query, questionsOnly, questionStatus } = input.selection;
-  const selection = { placeId, boardId, sort, query, questionsOnly, questionStatus };
+  const { sort = 'newest', query, questionsOnly, replyStatus } = input.selection;
+  const selection = { placeId, boardId, sort, query, questionsOnly, replyStatus };
   const result = await searchDiscussionSelection(
     deps,
     context,

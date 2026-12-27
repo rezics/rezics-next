@@ -63,7 +63,14 @@ async function thread(
   at = '2026-10-24T00:00:00.000Z',
 ) {
   const source = await recordDiscussionPost(db.pool, place, { route: threadRoute, author: fixture.actor, text, at });
-  await applyBoardCandidate(db.pool, { id: source.id, boardId: place.policyId, createdAt: at, epoch: 1, position: 1n });
+  await applyBoardCandidate(db.pool, {
+    id: source.id,
+    boardId: place.policyId,
+    createdAt: at,
+    publishedAt: at,
+    epoch: 1,
+    position: 1n,
+  });
   return source;
 }
 
@@ -180,7 +187,7 @@ test('signed discussion cursors bind the place, normalized query, sort, viewer, 
       query: 'searchable',
       sort: 'newest',
       viewer: null,
-      representation: 'pinned-cohort-v2',
+      representation: 'published-cohort-v3',
       pinRevision: '0',
     },
   };
@@ -288,6 +295,7 @@ test('entire hidden candidate page makes bounded progress from the last scanned 
       id: newId(threadRoute),
       boardId: place.policyId,
       createdAt: '2026-10-24T00:00:00.000Z',
+      publishedAt: '2026-10-24T00:00:00.000Z',
       epoch: 1,
       position: 1n,
     });
@@ -355,6 +363,7 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
       id: newId(threadRoute),
       boardId: place.policyId,
       createdAt: '2026-10-23T00:00:00.000Z',
+      publishedAt: '2026-10-23T00:00:00.000Z',
       epoch: 1,
       position: 1n,
     });
@@ -382,11 +391,11 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
           [boardRoute, boardIds, [fixture.actor, fixture.recipient]],
         );
         await client.query(
-          `INSERT INTO content.publication_policy_thread(route, board_id, thread_id, created_at, source_epoch, source_position)
-           SELECT $1::integer, board_id, thread_id, '2026-10-24T00:00:00.000Z'::timestamptz, 1, 1::bigint
+          `INSERT INTO content.publication_policy_thread(route, board_id, thread_id, created_at, published_at, source_epoch, source_position)
+           SELECT $1::integer, board_id, thread_id, '2026-10-24T00:00:00.000Z'::timestamptz, '2026-10-24T00:00:00.000Z'::timestamptz, 1, 1::bigint
            FROM unnest($2::uuid[], $3::uuid[]) AS row(board_id, thread_id)
            UNION ALL
-           SELECT $1::integer, $4::uuid, candidate_id, '2026-10-23T00:00:00.000Z'::timestamptz, 1, 1::bigint
+           SELECT $1::integer, $4::uuid, candidate_id, '2026-10-23T00:00:00.000Z'::timestamptz, '2026-10-23T00:00:00.000Z'::timestamptz, 1, 1::bigint
            FROM unnest($5::uuid[]) AS candidate_id`,
           [boardRoute, boardIds, threadIds, place.policyId, candidateIds],
         );

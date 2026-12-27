@@ -1,7 +1,4 @@
-SELECT thread_id,
-       to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
+SELECT thread_id AS "threadId", published_at AS "publishedAt",
+       to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorTime"
 FROM content.publication_policy_thread
-WHERE route = :route::integer AND board_id = :board_id::uuid
-  AND (created_at, thread_id) < (:created_at::timestamptz, :thread_id::uuid)
-ORDER BY publication_policy_thread.created_at DESC, thread_id DESC
-LIMIT :limit::integer;
+WHERE route = :route::integer AND board_id = :board_id::uuid AND published_at IS NOT NULL;

@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
-import replyKeys from '../../src/content/answer-reply-keys.sql';
 import activityWindow from '../../src/content/discussion-reply-window.sql';
 import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -98,8 +97,7 @@ test('managed filters distinguish visible replies from an exact accepted revisio
     const measured = await capture(w.db, () => ids(both + '&' + open));
     expect(measured.value.sort()).toEqual([ordinary.id, question.id].sort());
     // Activity reads a bounded reply window. The answer predicate must not start a second reply scan.
-    expect(measured.capture.statements).toContain(activityWindow.sql);
-    expect(measured.capture.statements).not.toContain(replyKeys.sql);
+    expect(measured.capture.statements.filter((statement) => statement === activityWindow.sql)).toHaveLength(2);
     expect(await ids(both + '&replyStatus=no-replies')).toEqual([question.id]);
     expect(await ids(both + '&replyStatus=unaccepted&questionsOnly=yes')).toEqual([]);
     const replied = await list(realmId, both + '&replyStatus=unaccepted');

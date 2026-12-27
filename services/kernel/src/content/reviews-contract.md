@@ -89,32 +89,36 @@ writer receives the opaque selection ID after withdrawal or while the reply is c
 selection also carries `canClear: true` for that writer. Other readers see the same null selection ID and null
 answer as an empty discussion, without either capability.
 
-An enabled policy exposes a `questions` array in Board reading and search, even when empty.
-Other Boards omit it and reject `questionStatus`. Each status is for the admitted visitor.
-`answered` requires the exact selected reply revision under today's policy. All answered rows,
-including mixed results, carry its Post and revision IDs. The exact reader rechecks access on
-arrival. Lists omit the body, writer advice and selection token. Otherwise a current readable reply
-yields `unaccepted`, and an exhausted range with no such reply yields `no-public-replies`.
-`incomplete` is response-only and establishes neither absence nor a match.
+Every discussion Board supports `replyStatus` on the Thread list, opening page and private reply search.
+The predicate is independent of `questionsOnly=yes`, which requires an explicit question and a readable
+opening on each ordinary or pinned result. Either filter works alone or with opening text and ordering.
+Review Boards reject both filters.
 
-The [reader](board-question-status.ts) checks one selected revision per candidate. An answered
-filter needs no other reply probes. To distinguish the other two states, each pass seeks 24 indexed
-raw reply keys and one lookahead per Thread. Recheck each potential witness through normal Post and
-ancestor disclosure. A mixed page can show incomplete coverage. A presence or absence filter stops
-at the first unresolved candidate and returns a continuation, even on an empty page. These two
-queues include pins in ordinary sort order. Other windows retain the separate pin group.
+- `no-replies` requires an exhausted range with no reply visible to this reader.
+- `unaccepted` requires a visible reply and no visible accepted answer. With answer selection off,
+  this includes every discussion with a visible reply.
+- `answered` requires a policy that permits selection and a visible exact selected revision.
+  A Board with answers off rejects this filter.
 
-Chronological and ranked status cursors bind the visitor, predicates and policy revision.
-The protected position can include the same Thread and a reply frontier bound to its home epoch
-and source position. Resume after that raw reply and confirm the selection and positive witnesses
-again before release. A moved source requires a fresh observation. Reply and activity projections
-cannot supply a missing witness. Production throughput has not been measured.
+The row's `activity.replyStatus` describes this reader's view. The response-only value `unknown`
+establishes neither absence nor a match. An enabled Board also supplies `questions`, even when
+empty. Its statuses follow the same vocabulary, including on ordinary discussions. Answered rows
+carry the selected Post and revision IDs. The [selection reader](board-question-status.ts) checks
+the exact version, even if the head changed. The destination rechecks access. Lists omit the answer
+body, writer advice and selection token.
 
-The mounted publication thread list accepts `questionsOnly=yes` for discussions in any publication place.
-The internal opening-page reader uses the same predicate. Both ordinary and pinned entries must have
-the immutable `question: true` marker and a currently readable opening. The filter
-combines with text search, each supported sort and, where configured, `questionStatus`. Status alone keeps its
-existing classification rules. Chronological and ranked cursors bind both filters independently.
+The [activity window](discussion-activity.ts) supplies both the latest visible reply and the evidence for
+presence or absence. Verify eligible published and protected Posts through current Post and ancestor
+disclosure. A public count cannot establish either result. Unfiltered lists use one observation per
+Thread. An answered filter needs only selection evidence for admission. Recent order reuses the
+evidence from ordering.
+
+For other orders, a presence or absence filter seeks up to 24 reply keys and one lookahead per Thread
+on each pass. Stop at the first unresolved candidate and return a continuation even on an empty page.
+The protected position can retain the same Thread and a reply frontier bound to its home epoch and
+source position. Resume after that reply and recheck the filter before release. A changed source
+requires a fresh observation. Cursors bind the reader, policy revision and filters independently.
+See [publication pins](boards-contract.md#publication-pins) for the exception to separate pin placement.
 
 ## Review-backed question witnesses
 
