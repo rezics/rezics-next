@@ -1,18 +1,20 @@
-import { createFileRoute, notFound } from '@tanstack/react-router';
-import { ComparisonPage, comparisonSearch } from '../../features/catalogue/subject-comparison/page';
+import { createFileRoute, notFound, useRouterState } from '@tanstack/react-router';
+import { ComparisonPage, comparisonSearch, InvalidComparison } from '../../features/catalogue/subject-comparison/page';
 import { preparePrivatePage } from '../../kernel/client';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 
 export const Route = createFileRoute('/catalogue/compare')({
-  staticData: { publicCache: false },
+  // Keep the anonymous reader mounted as it commits an admitted pair. A scope change still retires it.
+  staticData: { publicCache: false, readingWindowSearch: /^(left|right|view)$/ },
   staleTime: 0,
   gcTime: 0,
   validateSearch: (input: Record<string, unknown>) => comparisonSearch(input) ?? { left: '', right: '' },
   beforeLoad: ({ search }) => {
     preparePrivatePage();
-    if (!search.left || !search.right) throw notFound();
+    if (search.left === '' || search.right === '') throw notFound();
   },
+  notFoundComponent: () => <InvalidComparison locale={getLocale()} />,
   head: () => ({ meta: [{ title: m.subject_compare_title() }, { name: 'robots', content: 'noindex,nofollow' }] }),
   component: CompareRoute,
 });
@@ -20,12 +22,20 @@ export const Route = createFileRoute('/catalogue/compare')({
 function CompareRoute() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const changing = useRouterState({
+    select: (state) => {
+      if (!state.isLoading) return false;
+      const next = comparisonSearch(state.location.search);
+      return !next || next.left !== search.left || next.right !== search.right;
+    },
+  });
   const locale = getLocale();
   return (
     <ComparisonPage
       key={locale}
       locale={locale}
       search={search}
+      changing={changing}
       navigate={(next, replace) => navigate({ search: next, replace, resetScroll: !replace })}
     />
   );

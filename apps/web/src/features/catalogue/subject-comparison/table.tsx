@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { identityPeers, type ShortIdentifierProps } from '@rezics/ui/short-identifier';
@@ -231,9 +232,19 @@ export function ComparisonTable({
   return (
     <>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className={`min-w-48 flex-1 text-sm text-muted-foreground ${change ? 'basis-full' : ''}`}>
-          {m.subject_compare_scope({}, o)}
-        </p>
+        {change ? (
+          <div className="basis-full text-sm">
+            <p className="text-muted-foreground">{m.subject_compare_scope({}, o)}</p>
+            <details>
+              <NativeDisclosureSummary className="cursor-pointer font-medium">
+                {m.subject_compare_basis({}, o)}
+              </NativeDisclosureSummary>
+              <p className="max-w-prose py-2 text-muted-foreground">{m.subject_compare_method({}, o)}</p>
+            </details>
+          </div>
+        ) : (
+          <p className="min-w-48 flex-1 text-sm text-muted-foreground">{m.subject_compare_scope({}, o)}</p>
+        )}
         {tools}
         {visible && (
           <Button
