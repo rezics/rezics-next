@@ -10812,7 +10812,7 @@
   "library_report_access": "접근 권한이 있으면 링크로 기록한 장을 열 수 있습니다. §는 블록을 표시합니다. 장 본문은 포함되지 않습니다.",
   "library_report_missing": "책갈피가 삭제되었습니다.",
   "library_report_changed": "구절이 변경되었습니다. 원래 위치를 확인하세요.",
-  "library_report_recheck": "출처가 변경되었습니다. 다운로드하기 전에 갱신된 보고서를 확인하세요.",
+  "library_report_recheck": "출처가 변경되었습니다. 갱신된 보고서를 확인하세요.",
   "library_report_limit": "보고서가 가득 찼습니다({count}개). 다른 항목을 추가하려면 먼저 하나를 삭제하세요.",
   "library_passage_back": "계정 책갈피로 돌아가기",
   "library_passage_current": "현재 책 제목",

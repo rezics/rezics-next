@@ -10812,7 +10812,7 @@
   "library_report_access": "Los enlaces abren el capítulo registrado si tienes acceso. § indica el bloque. No se incluye el texto del capítulo.",
   "library_report_missing": "Marcador eliminado.",
   "library_report_changed": "El pasaje ha cambiado. Revisa la posición original.",
-  "library_report_recheck": "Ha cambiado una fuente. Revisa el informe actualizado antes de descargarlo.",
+  "library_report_recheck": "Ha cambiado una fuente. Revisa el informe actualizado.",
   "library_report_limit": "El informe está lleno ({count}). Elimina un elemento antes de añadir otro.",
   "library_passage_back": "Volver a los marcadores de la cuenta",
   "library_passage_current": "Título actual del libro",

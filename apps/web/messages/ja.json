@@ -10812,7 +10812,7 @@
   "library_report_access": "閲覧権限があればリンクから記録した章を開けます。§ はブロックを示します。章の本文は含みません。",
   "library_report_missing": "しおりは削除されました。",
   "library_report_changed": "該当箇所が変わりました。元の位置を確認してください。",
-  "library_report_recheck": "出典が変わりました。ダウンロード前に更新後のレポートを確認してください。",
+  "library_report_recheck": "出典が変わりました。更新後のレポートを確認してください。",
   "library_report_limit": "上限（{count} 件）です。別の項目を追加するには先に1件削除してください。",
   "library_passage_back": "アカウントのしおりに戻る",
   "library_passage_current": "現在の書名",
