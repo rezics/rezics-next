@@ -1,5 +1,7 @@
 import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { createContext, useContext } from 'react';
+import { getLocale } from '../paraglide/runtime.js';
+import { productName } from '../shell/product-navigation';
 import { m } from '../paraglide/messages.js';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
 
@@ -55,7 +57,7 @@ export function CreatorCommerceNavigation({
         })}
         <div className="mt-2 border-t border-sidebar-border pt-2">
           <a className={shellNavigationLinkClass} href={`/${locale}/studio`}>
-            {m.studio_title()}
+            {productName('studio', getLocale())}
           </a>
         </div>
       </div>

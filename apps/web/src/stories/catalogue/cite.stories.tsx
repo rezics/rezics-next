@@ -5,6 +5,8 @@ import { CiteWorkspace } from '../../features/catalogue/cite/workspace';
 import { literaryDirection } from '../../features/catalogue/literary-reader/examples';
 import { musicSubjects } from '../../kernel/fake/music-showcase';
 import { bookEditions, bookShowcaseDefinitions, bookSubjectRead } from '../../kernel/fixtures/book-showcase';
+import { AppShell } from '../../shell/app-shell';
+import { PatternStory } from '../page';
 import { getLocale } from '../../paraglide/runtime.js';
 import { defaultReader } from '../../subject/reader';
 import type { Related } from '../../subject/types';
@@ -52,15 +54,16 @@ function WriterStory({ start }: { start?: 'edition' | 'missing' }) {
     }),
   );
   return (
-    <div className="px-3 py-5 sm:px-8 sm:py-10">
-      <CiteWorkspace
-        product="Cite"
-        locale={locale}
-        initial={start === 'edition' ? bookEditions[2]!.id : start === 'missing' ? bookEditions[6]!.id : undefined}
-        read={read}
-        find={find}
-      />
-    </div>
+    <PatternStory path="/cite" visitor="Signed Out">
+      <AppShell>
+        <CiteWorkspace
+          locale={locale}
+          initial={start === 'edition' ? bookEditions[2]!.id : start === 'missing' ? bookEditions[6]!.id : undefined}
+          read={read}
+          find={find}
+        />
+      </AppShell>
+    </PatternStory>
   );
 }
 const meta = {

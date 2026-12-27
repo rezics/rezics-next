@@ -1,9 +1,8 @@
 import { createFileRoute, Link, useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
-import { ArrowLeft } from 'lucide-react';
 import { useLayoutEffect, useState } from 'react';
 import * as v from 'valibot';
 import { readDraft, readPublication, uuid, type Viewer } from '../conversations/actions';
-import { layout, Loading, Read, row, textLink } from '../conversations/common';
+import { layout, Loading, Read, textLink } from '../conversations/common';
 import { Drafts, newPosition } from '../conversations/discovery';
 import { Fork, Studio } from '../conversations/studio';
 import { m } from '../paraglide/messages.js';
@@ -11,7 +10,7 @@ import { browserSessionOwner, type BrowserSessionOwnerSnapshot } from '../sessio
 import { requireSignedIn } from '../session/guard';
 import { useSession } from '../session/query';
 import { websiteEntryReturn, websiteSignInHref } from '../session/return-target';
-import { pageHead } from '../shell/head';
+import { productHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 import { hostedId } from '../studio/hosted-contract';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
@@ -37,8 +36,7 @@ export const Route = createFileRoute('/studio_/conversations')({
     finders.delete(browserSessionOwner.getSnapshot());
   },
   validateSearch: (input: unknown) => v.parse(address, input),
-  head: ({ match }) =>
-    pageHead({ title: m.conversation_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
+  head: ({ match }) => productHead('dialogue', pageHeadContext(match.pathname), { robots: 'noindex, nofollow' }),
   component: ConversationStudio,
 });
 
@@ -88,17 +86,11 @@ function Desk({ viewer }: { viewer: Viewer }) {
       key={JSON.stringify(search)}
     >
       <div className={layout}>
-        <div className={row + ' justify-between'}>
-          <Link preload={false} className={textLink} to="/studio/conversations" search={{}}>
-            <ArrowLeft aria-hidden className="size-4" />
-            {m.conversation_workspace_drafts()}
+        {'create' in search && search.create === '1' && (
+          <Link preload={false} className={textLink} to="/studio/conversations" search={{ create: 'blank' }}>
+            {m.conversation_manual()}
           </Link>
-          {'create' in search && search.create === '1' && (
-            <Link preload={false} className={textLink} to="/studio/conversations" search={{ create: 'blank' }}>
-              {m.conversation_manual()}
-            </Link>
-          )}
-        </div>
+        )}
         {'draftId' in search ? (
           <SavedDraft viewer={viewer} id={search.draftId} />
         ) : 'fork' in search ? (

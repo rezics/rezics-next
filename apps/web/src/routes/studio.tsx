@@ -13,7 +13,7 @@ import { manuscriptCopy } from '../studio/manuscript-editor-copy';
 import { useSession } from '../session/query';
 import { requireSignedIn } from '../session/guard';
 import { ClosedErrorPage } from '../shell/closed';
-import { pageHead } from '../shell/head';
+import { productHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 import { StudioMessage, StudioPreparing } from './-studio-state';
 
@@ -142,10 +142,7 @@ export const Route = createFileRoute('/studio')({
           },
         }).catch(() => null)
       : Promise.resolve(null),
-  head: ({ match }) => {
-    const context = pageHeadContext(match.pathname);
-    return pageHead({ title: m.studio_title({}, { locale: context.locale }), robots: 'noindex, nofollow' }, context);
-  },
+  head: ({ match }) => productHead('studio', pageHeadContext(match.pathname), { robots: 'noindex, nofollow' }),
   errorComponent: StudioRouteError,
   component: StudioRoute,
 });

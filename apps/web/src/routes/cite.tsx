@@ -6,7 +6,7 @@ import { preparePrivatePage } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
-import { pageHead } from '../shell/head';
+import { productHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 import { productName } from '../shell/product-navigation';
 import { referenceId } from '../subject/pasted-reference';
@@ -21,8 +21,7 @@ export const Route = createFileRoute('/cite')({
     preparePrivatePage();
   },
   validateSearch: (input: unknown) => v.parse(address, input),
-  head: ({ match }) =>
-    pageHead({ title: productName('cite', getLocale()), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
+  head: ({ match }) => productHead('cite', pageHeadContext(match.pathname), { robots: 'noindex, nofollow' }),
   component: CiteRoute,
 });
 
@@ -44,7 +43,7 @@ function CiteRoute() {
       navigationContext={({ pathname, search }) => JSON.stringify([pathname, search])}
       navigationMessages={{ title: m.cite_leave({ product }), unsaved: m.cite_loss(), pending: m.cite_loss() }}
     >
-      <CiteWorkspace product={product} locale={locale} initial={source} {...citationTools(locale)} />
+      <CiteWorkspace locale={locale} initial={source} {...citationTools(locale)} />
     </AuthoringDepartureBoundary>
   );
 }

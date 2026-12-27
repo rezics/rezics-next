@@ -13,8 +13,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { productName } from '../shell/product-navigation';
 import { m } from '../paraglide/messages.js';
-import { localizeHref } from '../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import type { Days } from './activity';
@@ -182,7 +183,7 @@ export function InsightsRail({ realmId, activity, conversations }: Rail) {
         [MessagesSquare, m.rwcreatorreply_title(), conversations ?? '/insights/conversations'],
       ];
   return (
-    <ShellContextNavigation workspace label={realmId ? m.rw_realm_manage() : m.studio_title()}>
+    <ShellContextNavigation workspace label={realmId ? m.rw_realm_manage() : productName('studio', getLocale())}>
       <ul className="grid min-w-0 gap-1">
         {links.map(([Icon, name, href]) => (
           <li key={href}>
@@ -224,7 +225,7 @@ export function WorkspaceNavigation({ scope, days, ready, visit }: Props) {
       ? [bookInsightsHref(days, scope.id), m.rw_insights_book()]
       : scope.kind === 'book'
         ? [bookInsightsHref(days), m.rw_insights_switch_book()]
-        : ['/studio', m.studio_title()];
+        : ['/studio', productName('studio', getLocale())];
   return (
     <>
       {ready && (realm ? <InsightsRail realmId={scope.id} activity={current} /> : <InsightsRail activity={current} />)}

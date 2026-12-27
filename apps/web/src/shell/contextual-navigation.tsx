@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useMatch, useRouterState } from '@tanstack/react-router';
 import { dismissMenuForNavigation, type NavigationMenuOpener } from '@rezics/ui/menu';
 import { getLocale } from '../paraglide/runtime.js';
-import { productForPath, type ProductId } from './product-navigation';
+import { productForPath, productName, type ProductId } from './product-navigation';
 
 type Owner = {
   identity: object;
@@ -258,13 +258,18 @@ function ContextNavigationRegion({
 }: ShellContextNavigationProps & { standalone?: boolean }) {
   const headingId = useId();
   const Region = standalone ? 'nav' : 'section';
+  const product = useShellProduct();
+  const inHeader = product && label === productName(product, getLocale());
   return (
     <Region
       aria-labelledby={headingId}
       data-shell-context-navigation
       className={workspace ? 'min-w-0 py-2' : 'mt-3 min-w-0 border-t border-sidebar-border pt-3'}
     >
-      <h2 id={headingId} className="mb-2 px-2 text-xs font-semibold wrap-anywhere text-muted-foreground">
+      <h2
+        id={headingId}
+        className={`mb-2 px-2 text-xs font-semibold wrap-anywhere text-muted-foreground ${inHeader ? 'md:sr-only' : ''}`}
+      >
         {label}
       </h2>
       <div className="min-w-0">{children}</div>

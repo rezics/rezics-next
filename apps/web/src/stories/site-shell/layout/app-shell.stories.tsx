@@ -18,6 +18,7 @@ import { classicBooks, classicSummary } from '../../../kernel/fixtures/classic-b
 import { subjectHref } from '../../../subject/subject-href';
 import { BookCard } from '../../../books/book-card';
 import { creatorEntryCopy } from '../../../studio/creator-entry-copy';
+import { productName } from '../../../shell/product-navigation';
 import { m } from '../../../paraglide/messages.js';
 import { PatternStory, pageReady } from '../../page';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -109,7 +110,7 @@ function PreparedShellPreview({
         ) : null
       }
     >
-      <PageHeading>{workspace ? m.studio_title() : m.books_catalogue_title()}</PageHeading>
+      <PageHeading>{workspace ? productName('studio', getLocale()) : m.books_catalogue_title()}</PageHeading>
       {workspace ? <WorkspacePreview /> : <BookSelection />}
     </AppShell>
   );
@@ -316,7 +317,7 @@ export const FoldedCommunities: Story = {
       'href',
       `/${getLocale()}/discussions`,
     );
-    await expect(discover.getByRole('link', { name: m.collection_discovery_nav() })).toHaveAttribute(
+    await expect(discover.getByRole('link', { name: productName('lists', getLocale()) })).toHaveAttribute(
       'href',
       `/${getLocale()}/collections`,
     );
@@ -381,7 +382,10 @@ export const CreationActions: Story = {
       'href',
       `/${getLocale()}/studio?section=create`,
     );
-    await expect(menu.getByRole('link', { name: m.studio_title() })).toHaveAttribute('href', `/${getLocale()}/studio`);
+    await expect(menu.getByRole('link', { name: productName('studio', getLocale()) })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/studio`,
+    );
     await expect(menu.getByRole('link', { name: m.shell_global_discussion() })).toBeVisible();
     await expect(await menu.findByRole('link', { name: m.library_collection_new() })).toHaveAttribute(
       'href',
@@ -438,7 +442,7 @@ export const CreationMenuSignedOut: Story = {
       'href',
       `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/studio?section=create`)}`,
     );
-    await expect(menu.getByRole('link', { name: m.studio_title() })).toHaveAttribute(
+    await expect(menu.getByRole('link', { name: productName('studio', getLocale()) })).toHaveAttribute(
       'href',
       `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/studio`)}`,
     );

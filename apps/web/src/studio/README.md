@@ -45,8 +45,9 @@ account page and **New discussion draft** when the visit can create one.
 The Book inventory, return suggestion and discussion drafts settle independently.
 A preparing draft list, sparse Book page or incomplete coverage cannot establish that the account has no work.
 
-Shell hosts one workspace rail. On phones, the current section and the header open the same menu.
-Escape returns focus to the opener. A selection closes the menu and opens the named section.
+Choose the Studio name to return to Overview. A section heading names the current work area.
+The desktop rail and the phone header menu offer the same sections. Escape returns focus to the menu
+button. Choosing a section closes the menu. Find Dialogue and REZICS Home in the Products menu.
 **My atlases** opens the current reader’s atlas list. Its plus button opens a new atlas when writing is available.
 Works uses `/studio?books=1` with the existing
 [owner inventory](works.md#hosted-author-inventory), exact Book destinations and bounded editing tools. Overview and Works show catalogue visibility.

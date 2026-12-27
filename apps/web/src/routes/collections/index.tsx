@@ -14,7 +14,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { searchPageHref } from '../../search/search-address';
 import { publicCollectionKind } from '../../library/public-collection-discovery/request';
-import { pageHead } from '../../shell/head';
+import { productHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -52,13 +52,7 @@ export const Route = createFileRoute('/collections/')({
     );
   },
   head: ({ match }) =>
-    pageHead(
-      {
-        title: m.collection_discovery_heading(),
-        description: m.collection_discovery_intro(),
-      },
-      pageHeadContext(match.pathname),
-    ),
+    productHead('lists', pageHeadContext(match.pathname), { description: m.collection_discovery_intro() }),
   component: () => {
     const address = Route.useSearch();
     const locale = getLocale();

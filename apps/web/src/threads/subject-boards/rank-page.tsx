@@ -10,7 +10,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { websiteSignInHref } from '../../session/return-target';
-import { PageHeading } from '../../shell/page-heading';
+import { ProductHeading } from '../../shell/page-heading';
 import { AuthoringDepartureProvider } from '../authoring-departure';
 import { BoardLayout, createBoard } from './layout';
 import { BoardFormats } from './layout-tools';
@@ -114,7 +114,7 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
     <section
       ref={workspace}
       inert={pending}
-      className="mx-auto w-full min-w-0 max-w-5xl space-y-3 px-2 py-2 sm:space-y-6 sm:px-6 sm:py-8"
+      className="mx-auto w-full min-w-0 max-w-5xl space-y-3 px-2 py-2 sm:space-y-6 sm:px-6 sm:py-4"
       onKeyDown={(event) => {
         if (
           dialog ||
@@ -138,8 +138,11 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
       }}
     >
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <PageHeading className="me-auto">Rank</PageHeading>
-        <p role="status" className="order-last flex basis-full items-center gap-1.5 text-sm text-muted-foreground">
+        <ProductHeading product="rank" />
+        <p
+          role="status"
+          className="me-auto flex min-w-0 flex-1 basis-64 items-center gap-1.5 text-sm text-muted-foreground"
+        >
           {stored ? (
             <>
               <Check className="size-4" aria-hidden />

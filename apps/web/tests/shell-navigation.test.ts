@@ -1,4 +1,5 @@
 import { clientId, sessionClient } from './support/session-client';
+import { productName } from '../src/shell/product-navigation';
 import { readMessages } from './support/locale-messages';
 import { startDevServer } from './support/dev-server.ts';
 import { browserSessionToken, waitForPersonalRead } from './session-token';
@@ -343,13 +344,14 @@ test.serial(
           ['library_nav_collections', 'library/collections'],
           ['library_nav_following', 'library/following'],
           ['settings_heading', 'settings'],
-          ['studio_title', 'studio'],
           ['nav_drafts', 'drafts'],
         ] as const) {
           const link = menu.getByRole('link', { name: copy[key]!, exact: true });
           await link.waitFor();
           expect(await link.getAttribute('href')).toBe(`/${locale}/${path}`);
         }
+        const studio = menu.getByRole('link', { name: productName('studio', locale), exact: true });
+        expect(await studio.getAttribute('href')).toBe(`/${locale}/studio`);
         await menu.getByRole('button', { name: copy.shell_theme!, exact: true }).waitFor();
         await closeAccountMenu(page);
         const surface =

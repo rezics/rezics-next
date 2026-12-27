@@ -8,6 +8,14 @@ import { ShellPathLink } from './path-link';
 import { productIcons } from './product-icons';
 import { productName, productPaths, productsPath, relatedProducts, type ProductId } from './product-navigation';
 
+// Only describe a destination when it is the same for every reader.
+const startTitles: Partial<Record<ProductId, typeof m.rw_studio_overview>> = {
+  studio: m.rw_studio_overview,
+  lists: m.collection_discovery_heading,
+  compare: m.subject_compare_reset,
+  worlds: m.atlas_entry_public,
+};
+
 /** The product name always goes to its start. Opening the neighboring menu keeps the current work in place. */
 export function ProductHeader({ product, locale, address }: { product: ProductId; locale: Locale; address: string }) {
   const Icon = productIcons[product];
@@ -28,6 +36,7 @@ export function ProductHeader({ product, locale, address }: { product: ProductId
     <div className="flex min-w-0 items-center min-[24rem]:gap-1 md:gap-3">
       <ShellPathLink
         data-product-start
+        title={startTitles[product]?.({}, { locale })}
         className="ui-touch-target flex min-h-10 min-w-0 items-center gap-2 rounded-md px-1 text-base leading-tight min-[24rem]:text-lg font-semibold tracking-tight wrap-anywhere hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         path={productPaths[product]}
         href={`/${locale}${productPaths[product]}`}

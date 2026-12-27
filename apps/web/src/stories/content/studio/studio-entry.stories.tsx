@@ -4,6 +4,7 @@ import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { ownDraftStoryEntry, ownDraftStoryIds, ownDraftStoryPage } from '../../../kernel/fake/own-drafts';
 import { classicBooks } from '../../../kernel/fixtures/classic-books';
 import { m } from '../../../paraglide/messages.js';
+import { productName } from '../../../shell/product-navigation';
 import { getLocale } from '../../../paraglide/runtime.js';
 import type { HostedOwnerInventory } from '../../../studio/hosted-contract';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
@@ -304,15 +305,18 @@ export const SectionMenu: Story = {
     const root = canvasElement.ownerDocument;
     const body = within(root.body);
     const page = within(await within(canvasElement).findByRole('main'));
-    await expect(await page.findByRole('heading', { name: m.studio_title(), level: 1 })).toBeVisible();
-    const name = `${m.studio_title()} · ${m.rw_studio_overview()}`;
+    const studio = productName('studio', getLocale());
+    const header = within(await body.findByRole('banner'));
+    await expect(header.getByRole('link', { name: studio })).toHaveAttribute('href', `/${getLocale()}/studio`);
+    await expect(await page.findByRole('heading', { name: m.rw_studio_overview(), level: 1 })).toBeVisible();
+    const name = m.shell_open_navigation();
     const phone = root.defaultView!.matchMedia('(max-width: 767px)').matches;
     if (phone) {
-      const button = await page.findByRole('button', { name });
+      const button = await header.findByRole('button', { name });
       button.focus();
       await userEvent.keyboard('{Enter}');
       const dialog = await body.findByRole('dialog', { name: m.shell_navigation() });
-      await expect(await within(dialog).findByRole('region', { name: m.studio_title() })).toBeVisible();
+      await expect(await within(dialog).findByRole('region', { name: studio })).toBeVisible();
       await userEvent.keyboard('{Escape}');
       await waitFor(() => {
         expect(body.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull();
@@ -320,19 +324,17 @@ export const SectionMenu: Story = {
       });
       await userEvent.click(button);
     } else {
-      await expect(page.queryByRole('button', { name })).toBeNull();
+      await expect(header.queryByRole('button', { name })).toBeNull();
     }
-    const nav = within(await body.findByRole('region', { name: m.studio_title() }));
+    const nav = within(await body.findByRole('region', { name: studio }));
     await expect(nav.getByRole('link', { name: m.rw_studio_overview() })).toHaveAttribute('aria-current', 'page');
     await expect(nav.getByRole('link', { name: m.rw_insights_title() })).toBeVisible();
     await userEvent.click(nav.getByRole('link', { name: m.nav_drafts() }));
     await waitFor(() => expect(body.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull());
     await expect(await page.findByRole('heading', { name: m.nav_drafts(), level: 1 })).toBeVisible();
     await expect(await page.findByRole('link', { name: /How we mapped the winter shoreline/ })).toBeVisible();
-    if (phone) {
-      const current = `${m.studio_title()} · ${m.nav_drafts()}`;
-      await expect(await page.findByRole('button', { name: current })).toBeVisible();
-    }
+    await userEvent.click(header.getByRole('link', { name: studio }));
+    await expect(await page.findByRole('heading', { name: m.rw_studio_overview(), level: 1 })).toBeVisible();
   },
 };
 
