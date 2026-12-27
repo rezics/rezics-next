@@ -1302,10 +1302,15 @@ CREATE FUNCTION semantic.capture_copy_erasure() RETURNS trigger
     AS $$
 DECLARE r record; existing_key bigint;
 BEGIN
+ -- A different slot cannot inherit the current assertion's erasure key.
+ IF TG_TABLE_NAME='outbound_link' AND TG_OP='UPDATE' THEN
+  IF OLD.slot_id IS DISTINCT FROM NEW.slot_id THEN
+   RAISE EXCEPTION 'Outbound membership cannot change slot' USING ERRCODE='23514';
+  END IF;
+ END IF;
  IF current_setting('semantic.erasure_cleanup',true)='on' THEN RETURN NEW; END IF;
- -- The candidate key is used only to attach incoming roles. Each native
- -- ON CONFLICT keeps the stored key, and deferred capture still runs for
- -- both the native basis and any later inherited roles.
+ -- Updates already carry the stored key. Deferred capture still checks
+ -- the native basis and later inherited roles even without explicit roles.
  IF NEW.erasure_roles='[]'::jsonb THEN RETURN NEW; END IF;
  -- BEFORE INSERT also runs for ON CONFLICT. Use the exact receiving native key, never the discarded sequence value.
  IF TG_OP='INSERT' THEN
@@ -1314,8 +1319,10 @@ BEGIN
     AND x.context_id=NEW.context_id AND x.property=NEW.property AND x.source_subject_id=NEW.source_subject_id
     AND x.statement_id=NEW.statement_id AND x.filter_value=NEW.filter_value;
   ELSE
+   -- A rename or remapped target keeps the same outbound membership.
    SELECT erasure_key INTO existing_key FROM semantic.outbound_link x WHERE x.route=NEW.route AND x.subject_id=NEW.subject_id
-    AND x.context_id=NEW.context_id AND x.property=NEW.property AND x.statement_id=NEW.statement_id AND x.filter_value=NEW.filter_value AND x.order_key=NEW.order_key AND x.target_subject_id=NEW.target_subject_id;
+    AND x.context_id=NEW.context_id AND x.property=NEW.property
+    AND x.filter_value=NEW.filter_value AND x.statement_id=NEW.statement_id;
   END IF;
   IF existing_key IS NOT NULL THEN NEW.erasure_key:=existing_key; END IF;
  END IF;

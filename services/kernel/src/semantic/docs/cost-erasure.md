@@ -146,6 +146,27 @@ a sealed account is refused. Rolling the migration down refuses to collapse dist
   actual sealed traversal, shared custody and native holds; it also requires exact sealed replay,
   wrong-position/new-origin refusal and rollback of the rejected source commit/write basis.
 
+## Outbound link custody
+
+An outbound membership has one slot for its `(route, subject_id, context_id, property,
+filter_value, statement_id)`. Renaming or remapping a target, withdrawal and restoration
+keep the same physical erasure key for that assertion. Even an absent row with no incoming
+roles rejects a different slot. A new independent assertion needs a new statement or
+proven physical retirement with its own removal receipt. A missing row alone cannot
+discharge a predecessor's erasure obligation. Inverse addresses keep separate custody.
+
+[Copy capture](../../../db/semantic/schema.sql) compares the slots on update without a
+lookup. A role-bearing insert probes one exact membership for the receiving key before
+attaching roles. A competing outbound insert must roll back together with its role writes.
+Empty role lists skip that lookup. Deferred capture still handles the native basis, later
+inherited roles and the exact first-install receipt rules.
+
+For a single membership receiving `R` updates in separate transactions with `r` explicit
+role pairs each, budget `r × R` copy-role writes plus independent Source deliveries and
+shared obligations. One physical key may reopen a completed locator. Each transaction
+and source position still needs proof. Mapping retains its eight-pair union limit.
+See [link copy coverage](../../../test/semantic/link-copy-capture.test.ts).
+
 ## Receiving capture of both command write bases
 
 The funded receiving trigger reads the job's original write basis and the distinct native
