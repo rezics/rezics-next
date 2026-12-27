@@ -10,7 +10,7 @@ import { appendDiscoveryStart } from './discovery.ts';
 import readDiscoveryBoard from './discovery-board.sql';
 import { createHash, createHmac } from 'node:crypto';
 import canonicalize from 'canonicalize';
-import { documentPhotoAlts, parseStoredDocument } from '@rezics/document';
+import { documentPhotoAlts, documentTextWithoutSpoilers, parseStoredDocument } from '@rezics/document';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -50,7 +50,12 @@ import { MAX_REVIEW_CITATIONS, type StoredReviewCitations } from './review-citat
 import { readVisibleRatingQuestion } from '../rating/question-directory.ts';
 import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
 import questionScaleRead from '../rating/question-scale-read.sql';
-import { InvalidDocumentError, validateContentDocument, type ValidatedContentDocument } from './document.ts';
+import {
+  discoveryText,
+  InvalidDocumentError,
+  validateContentDocument,
+  type ValidatedContentDocument,
+} from './document.ts';
 import {
   publicationSelector,
   publicDiscussionPlace,
@@ -713,7 +718,7 @@ async function appendRevision(
     revision_id: value.revisionId,
     body: Buffer.from(validated.canonicalBytes),
     body_sha256: Buffer.from(validated.sha256, 'hex'),
-    search_text: validated.searchText,
+    search_text: discoveryText(documentTextWithoutSpoilers(validated.snapshot)),
     licence: validated.licence,
     subject_ids: validated.subjectIds,
     board_id: boardId,

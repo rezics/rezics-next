@@ -1,6 +1,10 @@
 SELECT t.board_id, t.publication_place_id, t.author_account_id, t.first_post_id, t.question,
        t.classification_revision, t.classification_choices, t.classification_opening,
        p.head_revision_id, r.subject_ids,
+       CASE WHEN :term::text = '' THEN true
+            WHEN strpos(lower(:headline::text), lower(:term::text)) > 0 THEN true
+            ELSE strpos(lower(r.search_text), lower(:term::text)) > 0
+       END AS text_matches,
        to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
 FROM content.thread t
 JOIN content.post p ON (p.route, p.thread_id, p.post_id) = (t.route, t.thread_id, t.first_post_id)

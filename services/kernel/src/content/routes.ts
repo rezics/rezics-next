@@ -477,6 +477,12 @@ async function parseContentBody(
   }
 }
 
+/** A collapsed or repeated search must never broaden a managed selection. */
+function requireSingleOpeningQuery(request: Request, term?: string) {
+  const values = new URL(request.url).searchParams.getAll('query');
+  if (values.length !== (term === undefined ? 0 : 1) || values[0] !== term) throw new ProblemError('invalid_request');
+}
+
 async function contentOperation<T>(operation: (applied: () => void) => Promise<T>): Promise<T> {
   let applied = false;
   try {
@@ -728,8 +734,9 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           description: 'Browse eligible fields and current discussions while the public discussion directory is open.',
         },
       },
-      async ({ params: { realmId }, query, actor, admission, job, set }) => {
+      async ({ params: { realmId }, query, request, actor, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
+        requireSingleOpeningQuery(request, query.query);
         return contentOperation(() =>
           admission.run('normal', job, () =>
             readPublicDiscussionClassifications(dependencies, realmId, { actor, deadline: job.deadline }, query),
@@ -817,9 +824,10 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           security: writeSecurity,
         },
       },
-      async ({ params: { realmId }, query, actor, admission, job, set }) => {
+      async ({ params: { realmId }, query, request, actor, admission, job, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         set.headers['cache-control'] = 'private, no-store';
+        requireSingleOpeningQuery(request, query.query);
         return contentOperation(() =>
           admission.run('normal', job, () =>
             readDiscussionClassifications(dependencies, realmId, { actor, deadline: job.deadline }, query),
@@ -848,9 +856,10 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           security: writeSecurity,
         },
       },
-      async ({ params: { realmId }, actor, admission, job, set }) => {
+      async ({ params: { realmId }, request, actor, admission, job, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         set.headers['cache-control'] = 'private, no-store';
+        requireSingleOpeningQuery(request);
         return contentOperation(() =>
           admission.run('normal', job, () =>
             readDiscussionClassifications(

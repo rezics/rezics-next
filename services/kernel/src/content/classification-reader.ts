@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto';
 import { realmParticipationAnchor } from '../community/participation.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import { accessCheck } from './access-port.ts';
 import { readManagedAnswerStatus } from './board-question-status.ts';
+import { discoveryText } from './document.ts';
 import {
   classificationGate,
   classificationLabels,
@@ -53,6 +55,12 @@ type Source = NonNullable<Awaited<ReturnType<typeof source.run>>>;
 
 function invalid(): never {
   throw new ProblemError('invalid_request');
+}
+
+function openingTerm(value?: string) {
+  if (value === undefined) return '';
+  if (value.length > 256 || !value.isWellFormed() || /\p{Cc}/u.test(value)) invalid();
+  return discoveryText(value) || invalid();
 }
 
 function selection(
@@ -105,6 +113,7 @@ export async function currentOpening(
   realmId: string,
   boardId: string,
   threadId: string,
+  term = '',
 ) {
   const route = routeOf(threadId);
   if (route === null) return null;
@@ -120,7 +129,9 @@ export async function currentOpening(
   if (!first || first.kind !== 'discussion' || first.documentKind !== 'opening' || !retain) return null;
   let row: Source | null = null;
   const current = await retain(async (client) => {
-    row = (await source.run(client, { route, thread_id: threadId })) ?? null;
+    // Match only the title carried by this disclosure, including its length limit.
+    const headline = term && first.title ? discoveryText(first.title) : '';
+    row = (await source.run(client, { route, thread_id: threadId, term, headline })) ?? null;
   });
   const opening = current.value;
   // SQL evidence was gathered inside the retained disclosure, which can also fail closed.
@@ -132,7 +143,8 @@ export async function currentOpening(
     assignment.board_id !== boardId ||
     assignment.first_post_id !== opening.id ||
     assignment.head_revision_id !== opening.revisionId ||
-    opening.revisionId !== first.revisionId
+    opening.revisionId !== first.revisionId ||
+    (term && (opening.title !== first.title || !assignment.text_matches))
   )
     return null;
   return { opening, assignment, anchor: current.anchor };
@@ -173,6 +185,7 @@ async function readClassificationWindow(
   if (directory && (fieldsOnly || !!query.threadId !== !!expectedOpeningRevisionId)) invalid();
   if (query.threadId && routeOf(query.threadId) === null) invalid();
   if (query.subjectId && routeOf(query.subjectId) === null) invalid();
+  const term = openingTerm(query.query);
   const observe = async () => {
     const verify = directory
       ? await prepareClassificationRead(deps, realm, context)
@@ -239,6 +252,8 @@ async function readClassificationWindow(
       revision,
       generation: initial.value.generation,
       filters: filter.filters.join(','),
+      // The query binding also carries up to 32 choice IDs and is limited to 2,048 bytes.
+      queryDigest: term ? createHash('sha256').update(term).digest('hex') : null,
       descendants: filter.descendants,
       match: query.match ?? 'all',
       emptyFieldId: query.emptyFieldId ?? null,
@@ -292,7 +307,7 @@ async function readClassificationWindow(
   const discussions: DiscussionResponse['discussions'] = [];
   let thread: DiscussionResponse['thread'] = null;
   for (const { thread_id: id, cursor_time } of rows.slice(0, PAGE_SIZE)) {
-    const observed = await currentOpening(deps, context, realmId, boardId, id);
+    const observed = await currentOpening(deps, context, realmId, boardId, id, term);
     if (!observed) continue;
     const { opening, assignment } = observed;
     if (query.questionsOnly && !assignment.question) continue;
